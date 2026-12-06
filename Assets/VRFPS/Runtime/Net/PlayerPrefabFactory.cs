@@ -27,15 +27,17 @@ namespace VRFPS.Net
                 new Vector3(0.18f, 0.22f, 0.22f), new Vector3(0f, 0f, -0.05f));
             avatar.LeftHand = Tracked(root.transform, "LeftHand");
             avatar.RightHand = Tracked(root.transform, "RightHand");
-            avatar.LeftGrip = GripFrame(avatar.LeftHand);
-            avatar.RightGrip = GripFrame(avatar.RightHand);
-            Visual(avatar.LeftGrip, "LeftHandVisual", PrimitiveType.Cube, new Vector3(0.05f, 0.11f, 0.09f), Vector3.zero);
-            Visual(avatar.RightGrip, "RightHandVisual", PrimitiveType.Cube, new Vector3(0.05f, 0.11f, 0.09f), Vector3.zero);
+            avatar.LeftGrip = GripFrame(avatar.LeftHand, "LeftGrip");
+            avatar.RightGrip = GripFrame(avatar.RightHand, "RightGrip");
+            // Mains gantées articulées, placées dans le repère de prise ; flexion des doigts synchronisée.
+            root.AddComponent<VRFPS.Player.Hands.HandPoseSync>();
+            VRFPS.Player.Hands.HandVisual.Create(avatar.LeftGrip, VRFPS.Core.HandSide.Left);
+            VRFPS.Player.Hands.HandVisual.Create(avatar.RightGrip, VRFPS.Core.HandSide.Right);
         }
 
-        static Transform GripFrame(Transform hand)
+        static Transform GripFrame(Transform hand, string name)
         {
-            var t = new GameObject("Grip").transform;
+            var t = new GameObject(name).transform;
             t.SetParent(hand, false);
             t.localRotation = Quaternion.Euler(PlayerAvatar.GripEuler);
             return t;

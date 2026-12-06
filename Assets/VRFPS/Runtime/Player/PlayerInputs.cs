@@ -33,6 +33,45 @@ namespace VRFPS.Player
         public Pose HandPose(HandSide h) { var t = Hand(h); return new Pose(t.position, t.rotation); }
         public Pose HeadPose => new Pose(Head.position, Head.rotation);
 
+        // Valeurs analogiques pour les mains articulées (gâchettes 0..1, pouce posé sur joystick/boutons).
+        readonly InputAction[] _gripAxis = new InputAction[2];
+        readonly InputAction[] _triggerAxis = new InputAction[2];
+        readonly InputAction[] _thumbTouch = new InputAction[2];
+
+        /// <summary>Gâchette latérale analogique (0..1) ; sans axe sur la manette : 0 ou 1 selon le bouton.</summary>
+        public float GripValue(HandSide h) => Analog(_gripAxis[(int)h], GripHeld(h));
+        /// <summary>Gâchette analogique (0..1) ; sans axe sur la manette : 0 ou 1 selon le bouton.</summary>
+        public float TriggerValue(HandSide h) => Analog(_triggerAxis[(int)h], TriggerHeld(h));
+        /// <summary>Pouce posé sur le joystick ou un bouton (capteurs de contact OpenXR).</summary>
+        public bool ThumbTouched(HandSide h)
+        {
+            var a = _thumbTouch[(int)h];
+            if (a == null) return false;
+            var controls = a.controls;
+            for (int i = 0; i < controls.Count; i++)
+                if (controls[i] is UnityEngine.InputSystem.Controls.ButtonControl b && b.isPressed) return true;
+            return false;
+        }
+        /// <summary>La manette a au moins un capteur de contact pour le pouce.</summary>
+        public bool HasThumbTouch(HandSide h) => _thumbTouch[(int)h] != null && _thumbTouch[(int)h].controls.Count > 0;
+
+        static float Analog(InputAction a, bool pressed) =>
+            a != null && a.controls.Count > 0 ? Mathf.Clamp01(a.ReadValue<float>()) : pressed ? 1f : 0f;
+
+        void CreateAnalogActions()
+        {
+            foreach (HandSide h in new[] { HandSide.Left, HandSide.Right })
+            {
+                _gripAxis[(int)h] = new InputAction($"GripValue{h}", InputActionType.Value, $"{Dev(h)}/{{Grip}}", expectedControlType: "Axis");
+                _triggerAxis[(int)h] = new InputAction($"TriggerValue{h}", InputActionType.Value, $"{Dev(h)}/{{Trigger}}", expectedControlType: "Axis");
+                var touch = new InputAction($"ThumbTouch{h}", InputActionType.PassThrough);
+                touch.AddBinding($"{Dev(h)}/{{Primary2DAxisTouch}}");
+                touch.AddBinding($"{Dev(h)}/{{PrimaryTouch}}");
+                touch.AddBinding($"{Dev(h)}/{{SecondaryTouch}}");
+                _thumbTouch[(int)h] = touch;
+            }
+        }
+
         static string Dev(HandSide h) => h == HandSide.Left ? "<XRController>{LeftHand}" : "<XRController>{RightHand}";
 
         void Awake()
@@ -52,6 +91,7 @@ namespace VRFPS.Player
             _b = Button("B", $"{Dev(HandSide.Right)}/{{SecondaryButton}}", () => ReloadPressed?.Invoke(), null);
             _move = new InputAction("Move", InputActionType.Value, $"{Dev(HandSide.Left)}/{{Primary2DAxis}}", expectedControlType: "Vector2");
             _turn = new InputAction("Turn", InputActionType.Value, $"{Dev(HandSide.Right)}/{{Primary2DAxis}}", expectedControlType: "Vector2");
+            CreateAnalogActions();
         }
 
         static InputAction Button(string name, string binding, Action pressed, Action released)
@@ -72,6 +112,9 @@ namespace VRFPS.Player
             foreach (var a in _trigger) if (a != null) f(a);
             foreach (var a in _tracked) if (a != null) f(a);
             foreach (var a in new[] { _x, _y, _a, _b, _move, _turn }) if (a != null) f(a);
+            foreach (var a in _gripAxis) if (a != null) f(a);
+            foreach (var a in _triggerAxis) if (a != null) f(a);
+            foreach (var a in _thumbTouch) if (a != null) f(a);
         }
     }
 }

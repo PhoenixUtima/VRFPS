@@ -1,0 +1,187 @@
+using System;
+using UnityEngine;
+using VRFPS.Core;
+using VRFPS.Weapons;
+
+namespace VRFPS.Player.Hands
+{
+    /// <summary>
+    /// Main gantée visible, enfant du repère de prise (<c>PlayerAvatar.LeftGrip/RightGrip</c>).
+    /// Libre : suit la manette, doigts selon les gâchettes. Sur la poignée : collée au <c>GripPoint</c> de l'arme,
+    /// pose crosse. Sur le canon : collée au garde-main (point le plus proche de la zone), pose de soutien.
+    /// Mêmes règles chez le propriétaire et chez les autres joueurs (flexion reçue par <see cref="HandPoseSync"/>).
+    /// Aucun collider : rien ne doit gêner les rayons de tir. Aucune allocation par image.
+    /// </summary>
+    [DefaultExecutionOrder(200)] // après WeaponRig (100) : l'arme est déjà posée pour cette image
+    public class HandVisual : MonoBehaviour
+    {
+        public HandSide Side;
+        public SkinnedMeshRenderer Skin;
+        public Transform[] Bones = new Transform[HandSkeleton.BoneCount];
+
+        [Header("Réglages au casque")]
+        [Tooltip("Position de la main libre dans le repère de prise (m).")]
+        public Vector3 FreeOffset = Vector3.zero;
+        [Tooltip("Rotation de la main libre dans le repère de prise (degrés).")]
+        public Vector3 FreeEuler = Vector3.zero;
+        [Tooltip("Part du rayon de la zone du canon prise comme rayon du garde-main.")]
+        public float SupportRadiusFactor = 0.85f;
+
+        public HandPoseMode Mode { get; private set; } = HandPoseMode.Free;
+        /// <summary>Avancement de la transition vers la pose actuelle (0 → 1 en <see cref="HandPoseInput.AttachSeconds"/>).</summary>
+        public float Transition { get; private set; } = 1f;
+        public HandFlex Flex => _flex;
+
+        PlayerLoadoutView _owner;
+        HandFlex _flex;
+        Vector3 _attachedPos, _fromPos;
+        Quaternion _attachedRot = Quaternion.identity, _fromRot = Quaternion.identity;
+        readonly float[] _target = new float[HandJoint.Count];
+        readonly float[] _from = new float[HandJoint.Count];
+        readonly float[] _shown = new float[HandJoint.Count];
+        HandSkeleton.Bone[] _defs;
+
+        /// <summary>Construit la main (os + maillage skinné) sous le repère de prise.</summary>
+        public static HandVisual Create(Transform gripFrame, HandSide side, Material material = null)
+        {
+            var go = new GameObject(side == HandSide.Left ? "LeftHandVisual" : "RightHandVisual");
+            go.transform.SetParent(gripFrame, false);
+            var hv = go.AddComponent<HandVisual>();
+            hv.Side = side;
+            var defs = HandSkeleton.Get(side);
+            for (int i = 0; i < HandSkeleton.BoneCount; i++)
+            {
+                // Noms uniques dans le prefab (G/D) : la régénération garde les mêmes identifiants (pas de bruit git).
+                var t = new GameObject(defs[i].Name + (side == HandSide.Left ? "_G" : "_D")).transform;
+                t.SetParent(defs[i].Parent < 0 ? go.transform : hv.Bones[defs[i].Parent], false);
+                t.localPosition = defs[i].LocalPos;
+                t.localRotation = defs[i].BaseRot;
+                hv.Bones[i] = t;
+            }
+            var smr = go.AddComponent<SkinnedMeshRenderer>();
+            smr.sharedMesh = GloveMeshBuilder.Get(side);
+            smr.bones = hv.Bones;
+            smr.rootBone = hv.Bones[HandSkeleton.Palm];
+            smr.quality = SkinQuality.Bone1;
+            smr.updateWhenOffscreen = false;
+            smr.localBounds = new Bounds(new Vector3(0f, 0f, 0.02f), new Vector3(0.3f, 0.3f, 0.3f));
+            if (material) smr.sharedMaterial = material;
+            hv.Skin = smr;
+            hv.InitPose();
+            return hv;
+        }
+
+        void Awake()
+        {
+            if (Skin)
+            {
+                if (!Skin.sharedMesh) Skin.sharedMesh = GloveMeshBuilder.Get(Side);
+                if (!Skin.sharedMaterial) Skin.sharedMaterial = GloveTexture.Fallback();
+            }
+            _owner = new PlayerLoadoutView(this);
+            InitPose();
+        }
+
+        void InitPose()
+        {
+            _defs = HandSkeleton.Get(Side);
+            HandPoses.Free(HandFlex.Open, _shown);
+            ApplyAngles(_shown);
+        }
+
+        void LateUpdate()
+        {
+            float dt = Time.deltaTime;
+            _flex = HandFlex.Smooth(_flex, _owner.Flex(Side), dt, HandPoseInput.SmoothTime);
+
+            var mode = HandPoseMode.Free;
+            var view = _owner.View;
+            if (view && view.gameObject.activeInHierarchy)
+            {
+                var grip = _owner.Grip;
+                if (grip.GripHand == Side && view.GripPoint) mode = HandPoseMode.Crosse;
+                else if (grip.BarrelHand == Side && view.BarrelZone is CapsuleCollider) mode = HandPoseMode.Support;
+            }
+
+            var frame = transform.parent;
+            if (mode != HandPoseMode.Free && frame)
+            {
+                var world = mode == HandPoseMode.Crosse ? CrossePose(view) : SupportPose((CapsuleCollider)view.BarrelZone, frame);
+                _attachedPos = frame.InverseTransformPoint(world.position);
+                _attachedRot = Quaternion.Inverse(frame.rotation) * world.rotation;
+            }
+
+            if (mode != Mode)
+            {
+                // Nouvelle pose : on part de ce qui est affiché (aucun saut), en AttachSeconds.
+                _fromPos = transform.localPosition;
+                _fromRot = transform.localRotation;
+                Array.Copy(_shown, _from, _shown.Length);
+                Transition = 0f;
+                Mode = mode;
+            }
+            Transition = HandPoseInput.StepAttach(Transition, true, dt);
+            float w = HandPoseInput.Ease(Transition);
+
+            Vector3 pos; Quaternion rot;
+            if (mode == HandPoseMode.Free) { pos = FreeOffset; rot = Quaternion.Euler(FreeEuler); }
+            else { pos = _attachedPos; rot = _attachedRot; }
+            HandPoses.Solve(mode, _flex, _target);
+
+            if (w >= 1f)
+            {
+                transform.localPosition = pos;
+                transform.localRotation = rot;
+                Array.Copy(_target, _shown, _target.Length);
+            }
+            else
+            {
+                transform.localPosition = Vector3.Lerp(_fromPos, pos, w);
+                transform.localRotation = Quaternion.Slerp(_fromRot, rot, w);
+                HandPoses.Blend(_from, _target, w, _shown);
+            }
+            ApplyAngles(_shown);
+        }
+
+        /// <summary>Pose crosse : centre du poing au point de prise, main inclinée comme la poignée.</summary>
+        public static Pose CrossePose(WeaponView view) =>
+            new Pose(view.GripPoint.position, view.GripPoint.rotation * Quaternion.Euler(HandPoses.CrosseTiltDeg, 0f, 0f));
+
+        /// <summary>Pose de soutien : collée au point de l'axe du garde-main le plus proche de la manette.</summary>
+        public Pose SupportPose(CapsuleCollider zone, Transform frame)
+        {
+            HandPoseSnap.CapsuleAxis(zone.center, zone.direction, zone.height, zone.radius, out var a, out var b);
+            var zt = zone.transform;
+            var s = zt.lossyScale;
+            float radius = zone.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
+            return HandPoseSnap.OnBarrel(zt.TransformPoint(a), zt.TransformPoint(b), frame.position, frame.rotation,
+                Mathf.Max(0f, radius * SupportRadiusFactor - HandPoses.FistRadius), Side == HandSide.Right ? 1f : -1f);
+        }
+
+        /// <summary>Oriente les os d'après des angles de pose (<see cref="HandJoint"/>).</summary>
+        public void ApplyAngles(float[] angles)
+        {
+            for (int i = 1; i < HandSkeleton.BoneCount; i++)
+                if (Bones[i]) Bones[i].localRotation = HandSkeleton.LocalRotation(_defs, i, angles, Side);
+        }
+
+        /// <summary>Accès au joueur (prise, arme affichée, flexion synchronisée), résolu une fois.</summary>
+        sealed class PlayerLoadoutView
+        {
+            readonly PlayerLoadout _loadout;
+            readonly WeaponRig _rig;
+            readonly HandPoseSync _sync;
+
+            public PlayerLoadoutView(Component c)
+            {
+                _loadout = c.GetComponentInParent<PlayerLoadout>();
+                _rig = c.GetComponentInParent<WeaponRig>();
+                _sync = c.GetComponentInParent<HandPoseSync>();
+            }
+
+            public WeaponView View => _rig && _loadout ? _rig.Current : null;
+            public VRFPS.Net.GripNet Grip => _loadout ? _loadout.Grip.Value : VRFPS.Net.GripNet.None;
+            public HandFlex Flex(HandSide side) => _sync ? _sync.Get(side) : HandFlex.Open;
+        }
+    }
+}
