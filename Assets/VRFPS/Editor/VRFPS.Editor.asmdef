@@ -1,0 +1,28 @@
+{
+    "name": "VRFPS.Editor",
+    "rootNamespace": "VRFPS.EditorTools",
+    "references": [
+        "VRFPS.Core",
+        "VRFPS.Runtime",
+        "Unity.XR.Management",
+        "Unity.XR.Management.Editor",
+        "Unity.XR.OpenXR",
+        "Unity.XR.OpenXR.Editor",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.InputSystem",
+        "Unity.Netcode.Runtime"
+    ],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        { "name": "com.unity.xr.openxr", "expression": "1.0.0", "define": "VRFPS_HAS_OPENXR" },
+        { "name": "com.unity.render-pipelines.universal", "expression": "1.0.0", "define": "VRFPS_HAS_URP" }
+    ],
+    "noEngineReferences": false
+}
