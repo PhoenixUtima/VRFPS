@@ -26,6 +26,7 @@ namespace VRFPS.EditorTools
 
         public static void BuildAll()
         {
+            SoundBankBuilder.Build();
             PrefabBuilder.BuildAll();
             BuildRange();
             Debug.Log("[VRFPS] scène OK");
