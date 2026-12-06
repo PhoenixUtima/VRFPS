@@ -15,8 +15,8 @@ namespace VRFPS.Net
             root.AddComponent<WeaponFiring>();
             root.AddComponent<VRFPS.Sights.OpticMount>();
             root.AddComponent<VRFPS.Sights.RailMount>();
-            root.AddComponent<VRFPS.UI.WeaponInventoryPanel>();
-            root.AddComponent<VRFPS.UI.OpticInventoryPanel>();
+            root.AddComponent<VRFPS.UI.WeaponWheel>();
+            root.AddComponent<VRFPS.UI.OpticWheel>();
             root.AddComponent<VRFPS.Player.HandInteraction>();
             root.AddComponent<VRFPS.UI.ReticleHud>();
             root.AddComponent<VRFPS.UI.HelmetHud>();

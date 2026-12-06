@@ -31,8 +31,9 @@ namespace VRFPS.EditorTools
             root.GetComponent<WeaponRig>().Prefabs = weapons;
             root.GetComponent<VRFPS.Sights.OpticMount>().Prefabs = optics;
             var holo = Materials.WithShader("Holo", "VRFPS/Holo");
-            root.GetComponent<VRFPS.UI.WeaponInventoryPanel>().HoloMaterial = holo;
-            root.GetComponent<VRFPS.UI.OpticInventoryPanel>().HoloMaterial = holo;
+            var disc = Materials.WithShader("HoloDisc", "VRFPS/HoloDisc");
+            root.GetComponent<VRFPS.UI.WeaponWheel>().DiscMaterial = disc;
+            root.GetComponent<VRFPS.UI.OpticWheel>().DiscMaterial = disc;
             root.GetComponent<VRFPS.Sights.RailMount>().GhostMaterial = holo;
             return Save(root, PlayerPath);
         }

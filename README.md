@@ -32,8 +32,9 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Voir les balles restantes (hologramme) | gâchette principale de la main sur le canon |
 | Recharger | **B** |
 | Changer le mode de tir (coup par coup / rafale / auto) | **A** |
-| Panneau des armes | **X**, puis attraper une arme : elle remplace celle que vous teniez |
-| Panneau des viseurs | **Y**, puis attraper un viseur et le poser sur le rail |
+| Menu des armes (en rond) | **X**, pousser le joystick gauche vers l'arme puis le relâcher : elle remplace celle que vous teniez ; X à nouveau ferme sans rien changer |
+| Menu des viseurs (en rond) | **Y**, même geste : le viseur est monté sur le rail (« Mire » = sans viseur) ; les viseurs grisés sont incompatibles ou déjà sur une autre arme |
+| Régler / retirer le viseur | gâchette latérale de la main libre sur le viseur monté : le faire glisser sur le rail, ou l'en éloigner pour le ranger |
 | Retirer un viseur | main libre sur le viseur, gâchette latérale, l'éloigner du rail |
 | Régler la position du viseur | l'attraper et le faire glisser le long du rail |
 | Remettre le score à zéro | appuyer avec la main sur le bouton rouge de l'établi |
@@ -84,7 +85,7 @@ l'éditeur sera écrasée à la prochaine génération : modifier plutôt les g�
 | `Assets/VRFPS/Runtime/Weapons` | arme en main, recul, tir validé par l'hôte |
 | `Assets/VRFPS/Runtime/Sights` | montage des viseurs, rail, caméra de lunette |
 | `Assets/VRFPS/Runtime/Range` | cibles, cibles mobiles, score, bouton reset |
-| `Assets/VRFPS/Runtime/UI` | panneaux X/Y, HUD du viseur, visière, hologramme de munitions |
+| `Assets/VRFPS/Runtime/UI` | menus en rond X/Y, HUD du viseur, visière, hologramme de munitions |
 | `Assets/VRFPS/Shaders` | point rouge/holo collimaté, lentille de lunette, hologramme |
 | `Assets/VRFPS/Editor` | mise en place du projet, générateurs de prefabs et de scène |
 | `Assets/VRFPS/Tests` | tests EditMode et PlayMode (réseau avec `NetcodeIntegrationTest`) |
@@ -98,8 +99,9 @@ Ces points ne peuvent pas être testés automatiquement :
   `PlayerAvatar.GripEuler` (90° par défaut).
 - **Lunette ×8** : grossissement seulement dans la lentille ; ombre qui apparaît quand on décale l'œil ; réticule qui se décale.
 - **Point rouge / holo** : le réticule reste sur la cible quand on bouge la tête.
-- **Rail et panneaux** : retirer la lunette du fusil, ouvrir Y, prendre le point rouge, le glisser sur le rail, régler sa position ;
-  X pour passer au fusil de précision et revenir (l'arme retrouve son viseur et ses munitions).
+- **Menus en rond** : X puis Y, animation d'ouverture et de fermeture, choix au joystick gauche (le déplacement est coupé pendant ce temps) ;
+  monter la lunette ×4 sur le fusil, puis la faire glisser sur le rail ; X pour passer au fusil de précision et revenir
+  (l'arme retrouve son viseur et ses munitions).
 - **HUD** : le HUD du viseur apparaît quand l'œil est bien placé et la visière s'efface ; la visière ne gêne jamais le centre ;
   gâchette de la main du canon → hologramme des balles ; A change le mode de tir et l'affichage suit.
 - **Performance** : au moins 72 images/s en permanence, lunette ×8 comprise (Frame Timing / OVR Metrics).

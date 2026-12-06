@@ -8,8 +8,8 @@ using VRFPS.Weapons;
 namespace VRFPS.Player
 {
     /// <summary>
-    /// Répartit les appuis du propriétaire. Gâchette latérale, par priorité : panneau d'armes, panneau de viseurs,
-    /// optique montée (main libre), puis l'arme (poignée / canon au contact). X / Y ouvrent ou ferment les panneaux.
+    /// Répartit les appuis du propriétaire. Gâchette latérale, par priorité : optique montée (main libre),
+    /// puis l'arme (poignée / canon au contact). X / Y ouvrent ou ferment les menus en rond (armes / viseurs).
     /// Les tests appellent ces méthodes directement (entrées simulées).
     /// </summary>
     public class HandInteraction : NetworkBehaviour
@@ -18,16 +18,16 @@ namespace VRFPS.Player
         PlayerAvatar _avatar;
         WeaponRig _rig;
         RailMount _rail;
-        WeaponInventoryPanel _weaponPanel;
-        OpticInventoryPanel _opticPanel;
+        WeaponWheel _weaponWheel;
+        OpticWheel _opticWheel;
 
         void Awake()
         {
             _avatar = GetComponent<PlayerAvatar>();
             _rig = GetComponent<WeaponRig>();
             _rail = GetComponent<RailMount>();
-            _weaponPanel = GetComponent<WeaponInventoryPanel>();
-            _opticPanel = GetComponent<OpticInventoryPanel>();
+            _weaponWheel = GetComponent<WeaponWheel>();
+            _opticWheel = GetComponent<OpticWheel>();
         }
 
         public override void OnNetworkSpawn()
@@ -37,8 +37,8 @@ namespace VRFPS.Player
             if (!_inputs) return;
             _inputs.GripPressed += GripPressed;
             _inputs.GripReleased += GripReleased;
-            _inputs.WeaponPanelPressed += ToggleWeaponPanel;
-            _inputs.OpticPanelPressed += ToggleOpticPanel;
+            _inputs.WeaponPanelPressed += ToggleWeaponWheel;
+            _inputs.OpticPanelPressed += ToggleOpticWheel;
         }
 
         public override void OnNetworkDespawn()
@@ -46,16 +46,14 @@ namespace VRFPS.Player
             if (!_inputs) return;
             _inputs.GripPressed -= GripPressed;
             _inputs.GripReleased -= GripReleased;
-            _inputs.WeaponPanelPressed -= ToggleWeaponPanel;
-            _inputs.OpticPanelPressed -= ToggleOpticPanel;
+            _inputs.WeaponPanelPressed -= ToggleWeaponWheel;
+            _inputs.OpticPanelPressed -= ToggleOpticWheel;
         }
 
         public void GripPressed(HandSide hand)
         {
             if (!IsOwner) return;
             var palm = _avatar.Hand(hand).position;
-            if (_weaponPanel.TryGrab(hand, palm)) return;
-            if (_opticPanel.TryGrab(hand, palm)) return;
             if (_rail.TryGrabMounted(hand, palm)) return;
             _rig.TryGrabWeapon(hand);
         }
@@ -67,18 +65,18 @@ namespace VRFPS.Player
             _rig.ReleaseWeapon(hand);
         }
 
-        public void ToggleWeaponPanel()
+        public void ToggleWeaponWheel()
         {
             if (!IsOwner) return;
-            _opticPanel.Close();
-            _weaponPanel.Toggle();
+            _opticWheel.Close();
+            _weaponWheel.Toggle();
         }
 
-        public void ToggleOpticPanel()
+        public void ToggleOpticWheel()
         {
             if (!IsOwner) return;
-            _weaponPanel.Close();
-            _opticPanel.Toggle();
+            _weaponWheel.Close();
+            _opticWheel.Toggle();
         }
     }
 }

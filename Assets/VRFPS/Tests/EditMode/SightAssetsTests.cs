@@ -12,6 +12,7 @@ namespace VRFPS.Tests
         [TestCase("VRFPS/ReflexSight")]
         [TestCase("VRFPS/ScopeLens")]
         [TestCase("VRFPS/Holo")]
+        [TestCase("VRFPS/HoloDisc")]
         public void Shader_CompilesWithoutError(string name)
         {
             var s = Shader.Find(name);
@@ -21,15 +22,16 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void PlayerPanels_AndGhost_UseHoloMaterial()
+        public void PlayerWheels_AndGhost_UseHoloMaterials()
         {
             var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
-            var w = player.GetComponent<VRFPS.UI.WeaponInventoryPanel>();
-            var o = player.GetComponent<VRFPS.UI.OpticInventoryPanel>();
+            var w = player.GetComponent<VRFPS.UI.WeaponWheel>();
+            var o = player.GetComponent<VRFPS.UI.OpticWheel>();
             var r = player.GetComponent<RailMount>();
             Assert.IsTrue(w && o && r && player.GetComponent<VRFPS.Player.HandInteraction>());
-            foreach (var m in new[] { w.HoloMaterial, o.HoloMaterial, r.GhostMaterial })
-                Assert.AreEqual("VRFPS/Holo", m ? m.shader.name : null);
+            foreach (var m in new[] { w.DiscMaterial, o.DiscMaterial })
+                Assert.AreEqual("VRFPS/HoloDisc", m ? m.shader.name : null);
+            Assert.AreEqual("VRFPS/Holo", r.GhostMaterial ? r.GhostMaterial.shader.name : null);
         }
 
         [Test]
