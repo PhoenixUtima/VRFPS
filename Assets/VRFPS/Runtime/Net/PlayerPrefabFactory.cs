@@ -13,6 +13,7 @@ namespace VRFPS.Net
             root.AddComponent<PlayerLoadout>();
             root.AddComponent<WeaponRig>();
             root.AddComponent<WeaponFiring>();
+            root.AddComponent<VRFPS.Sights.OpticMount>();
 
             avatar.Head = Tracked(root.transform, "Head");
             avatar.HeadVisual = Visual(avatar.Head, "HeadVisual", PrimitiveType.Cube,

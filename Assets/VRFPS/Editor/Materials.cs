@@ -9,6 +9,23 @@ namespace VRFPS.EditorTools
     {
         public const string Dir = "Assets/VRFPS/Materials";
 
+        /// <summary>Matériau sur un shader du projet (VRFPS/...), créé une fois puis mis à jour.</summary>
+        public static Material WithShader(string name, string shader)
+        {
+            Directory.CreateDirectory(Dir);
+            var path = $"{Dir}/{name}.mat";
+            var s = Shader.Find(shader) ?? throw new System.Exception("Shader introuvable : " + shader);
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!mat)
+            {
+                mat = new Material(s);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = s;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         public static Material Get(string name, Color color, bool emissive = false, float smoothness = 0.4f)
         {
             Directory.CreateDirectory(Dir);

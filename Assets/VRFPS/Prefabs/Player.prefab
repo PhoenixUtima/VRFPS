@@ -521,6 +521,7 @@ GameObject:
   - component: {fileID: 1871292625538986094}
   - component: {fileID: 2085287357763639404}
   - component: {fileID: 2167512740682259872}
+  - component: {fileID: 545959740721509118}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -635,3 +636,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.WeaponFiring
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &545959740721509118
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68a00635f5c580c47a9d4e95f60096bd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Sights.OpticMount
+  ShowTopMostFoldoutHeaderGroup: 1
+  Prefabs:
+  - {fileID: 0}
+  - {fileID: 8446149405840119382, guid: 79495e885ef434d409a2758767a91540, type: 3}
+  - {fileID: 8432853685455629, guid: 0af5c4ab999c0024897caebc658ab454, type: 3}
+  - {fileID: 558629962091793386, guid: 59d3f8f1721fd384c8aff7cffba77888, type: 3}
+  - {fileID: 756844279261001618, guid: 1443f2a9ead55b34c96b1cc335ebf159, type: 3}

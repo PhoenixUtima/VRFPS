@@ -17,17 +17,19 @@ namespace VRFPS.EditorTools
         public static void BuildAll()
         {
             var weapons = WeaponPrefabBuilder.BuildAll();
-            BuildPlayer(weapons);
+            var optics = OpticPrefabBuilder.BuildAll();
+            BuildPlayer(weapons, optics);
             AssetDatabase.SaveAssets();
             Debug.Log("[VRFPS] prefabs OK");
         }
 
-        public static GameObject BuildPlayer(WeaponView[] weapons)
+        public static GameObject BuildPlayer(WeaponView[] weapons, VRFPS.Sights.OpticView[] optics)
         {
             var root = new GameObject("Player");
             root.AddComponent<NetworkObject>();
             PlayerPrefabFactory.Populate(root);
             root.GetComponent<WeaponRig>().Prefabs = weapons;
+            root.GetComponent<VRFPS.Sights.OpticMount>().Prefabs = optics;
             return Save(root, PlayerPath);
         }
 
