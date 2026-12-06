@@ -51,7 +51,8 @@ namespace VRFPS.Player.Hands
             var defs = HandSkeleton.Get(side);
             for (int i = 0; i < HandSkeleton.BoneCount; i++)
             {
-                var t = new GameObject(defs[i].Name).transform;
+                // Noms uniques dans le prefab (G/D) : la régénération garde les mêmes identifiants (pas de bruit git).
+                var t = new GameObject(defs[i].Name + (side == HandSide.Left ? "_G" : "_D")).transform;
                 t.SetParent(defs[i].Parent < 0 ? go.transform : hv.Bones[defs[i].Parent], false);
                 t.localPosition = defs[i].LocalPos;
                 t.localRotation = defs[i].BaseRot;
