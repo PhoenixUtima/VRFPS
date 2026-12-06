@@ -36,6 +36,7 @@ Material:
     - _LineWidth: 0.004
     - _ReliefTol: 0.04
     - _ShadowShift: 0.6
+    - _ShowReticle: 1
     m_Colors:
     - _IdleColor: {r: 0.02, g: 0.03, b: 0.05, a: 1}
     - _ReticleColor: {r: 0, g: 0, b: 0, a: 1}

@@ -15,6 +15,7 @@ namespace VRFPS.Sights
         public const float MaxEyeDistance = 0.3f;
         static readonly int ScopeTexId = Shader.PropertyToID("_ScopeTex");
         static readonly int ActiveId = Shader.PropertyToID("_Active");
+        static readonly int ReticleId = Shader.PropertyToID("_ShowReticle");
 
         static ScopeCamera s_local;
         public static bool HasLocal => s_local;
@@ -31,6 +32,8 @@ namespace VRFPS.Sights
 
         public Camera Camera { get; private set; }
         public OpticView Bound { get; private set; }
+        /// <summary>Vrai quand on regarde la lunette par l'objectif (image dézoomée).</summary>
+        public bool Reversed { get; private set; }
 
         MaterialPropertyBlock _block;
         RenderTexture _rt;
@@ -61,12 +64,11 @@ namespace VRFPS.Sights
                 _rt = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32) { name = "ScopeRT", antiAliasing = 2 };
             }
             Camera.targetTexture = _rt;
-            Camera.nearClipPlane = Mathf.Max(0.05f, scope.TubeLength + 0.02f);
         }
 
         public void Unbind()
         {
-            SetLens(false);
+            SetLens(false, false);
             Bound = null;
             Camera.enabled = false;
         }
@@ -75,34 +77,55 @@ namespace VRFPS.Sights
         {
             if (!Bound || !Bound.isActiveAndEnabled)
             {
-                if (Camera.enabled) { Camera.enabled = false; SetLens(false); }
+                if (Camera.enabled) { Camera.enabled = false; SetLens(false, false); }
                 return;
             }
             var eye = UnityEngine.Camera.main;
             var lens = Bound.LensCenter;
-            bool on = false;
+            float mag = ScopeOptics.Magnification(Bound.Type);
+            bool rear = false, front = false;
             if (eye)
             {
-                var d = eye.transform.position - lens.position;
-                float dist = d.magnitude;
-                on = dist <= MaxEyeDistance && Vector3.Dot(d, lens.forward) < 0f;
-                if (on)
-                {
-                    transform.SetPositionAndRotation(lens.position, lens.rotation);
-                    Camera.fieldOfView = ScopeOptics.CameraFovDeg(Bound.LensRadius, dist, ScopeOptics.Magnification(Bound.Type));
-                }
+                var e = eye.transform.position;
+                var d = e - lens.position;
+                rear = d.magnitude <= MaxEyeDistance && Vector3.Dot(d, lens.forward) < 0f;
+                var f = Bound.FrontLensCenter;
+                front = !rear && f && Bound.FrontLens && (e - f.position).magnitude <= MaxEyeDistance && Vector3.Dot(e - f.position, lens.forward) > 0f;
             }
-            Camera.enabled = on;
-            SetLens(on);
+            if (rear)
+            {
+                // Image fixe : champ constant, caméra dans l'axe, l'intérieur du tube hors champ.
+                transform.SetPositionAndRotation(lens.position, lens.rotation);
+                Camera.nearClipPlane = Mathf.Max(0.05f, Bound.TubeLength + 0.02f);
+                Camera.fieldOfView = ScopeOptics.FixedFovDeg(Bound.LensRadius, mag);
+            }
+            else if (front)
+            {
+                // Par l'objectif : on voit ce qu'il y a derrière la lunette, rapetissé.
+                transform.SetPositionAndRotation(lens.position, Quaternion.LookRotation(-lens.forward, lens.up));
+                Camera.nearClipPlane = 0.05f;
+                Camera.fieldOfView = ScopeOptics.ReversedFovDeg(Bound.LensRadius, mag);
+            }
+            Reversed = front;
+            Camera.enabled = rear || front;
+            SetLens(rear, front);
         }
 
-        void SetLens(bool active)
+        void SetLens(bool rear, bool front)
         {
-            if (!Bound || !Bound.Lens) return;
-            Bound.Lens.GetPropertyBlock(_block);
+            if (!Bound) return;
+            Apply(Bound.Lens, rear, 1f);
+            Apply(Bound.FrontLens, front, 0f);
+        }
+
+        void Apply(Renderer r, bool active, float reticle)
+        {
+            if (!r) return;
+            r.GetPropertyBlock(_block);
             if (_rt) _block.SetTexture(ScopeTexId, _rt);
             _block.SetFloat(ActiveId, active ? 1f : 0f);
-            Bound.Lens.SetPropertyBlock(_block);
+            _block.SetFloat(ReticleId, reticle);
+            r.SetPropertyBlock(_block);
         }
 
         void OnDestroy()

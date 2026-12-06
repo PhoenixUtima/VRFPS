@@ -34,6 +34,16 @@ namespace VRFPS.Tests
             Assert.AreEqual("VRFPS/Holo", r.GhostMaterial ? r.GhostMaterial.shader.name : null);
         }
 
+        [TestCase("Scope4x")]
+        [TestCase("Scope8x")]
+        public void Scopes_HaveAFrontLens_FacingForward(string name)
+        {
+            var v = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{name}.prefab").GetComponent<OpticView>();
+            Assert.IsTrue(v.FrontLens && v.FrontLensCenter, "lentille d'objectif");
+            Assert.Greater(v.FrontLensCenter.position.z, v.LensCenter.position.z + 0.15f, "à l'avant du tube");
+            Assert.Less(Vector3.Dot(v.FrontLens.transform.forward, Vector3.forward), -0.99f, "quad visible depuis l'avant");
+        }
+
         [Test]
         public void Player_WearsAThighHolster_WithAModel()
         {

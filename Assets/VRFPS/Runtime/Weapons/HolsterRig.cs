@@ -32,7 +32,6 @@ namespace VRFPS.Weapons
         readonly Dictionary<WeaponId, Shown> _shown = new Dictionary<WeaponId, Shown>();
 
         public Quaternion BodyYaw => Quaternion.Euler(0f, _bodyYaw, 0f);
-        public float FloorY => transform.position.y;
 
         void Awake()
         {
@@ -46,13 +45,13 @@ namespace VRFPS.Weapons
         public WeaponLocation? HolsterAt(Vector3 palm)
         {
             UpdateYaw();
-            return HolsterLayout.HolsterAt(palm, _avatar.Head.position, BodyYaw, FloorY);
+            return HolsterLayout.HolsterAt(palm, _avatar.Head.position, BodyYaw);
         }
 
         public Vector3 GrabPoint(WeaponLocation holster)
         {
             UpdateYaw();
-            return HolsterLayout.GrabPoint(holster, _avatar.Head.position, BodyYaw, FloorY);
+            return HolsterLayout.GrabPoint(holster, _avatar.Head.position, BodyYaw);
         }
 
         /// <summary>Copie affichée de l'arme si elle est dans un étui.</summary>
@@ -94,7 +93,7 @@ namespace VRFPS.Weapons
                     _shown[id] = s;
                 }
                 var pose = HolsterLayout.WeaponPose(loc, prefab.GripPoint ? prefab.GripPoint.localPosition : Vector3.zero,
-                    _avatar.Head.position, BodyYaw, FloorY);
+                    _avatar.Head.position, BodyYaw);
                 s.View.transform.SetPositionAndRotation(pose.position, pose.rotation);
             }
         }
@@ -111,7 +110,7 @@ namespace VRFPS.Weapons
             }
             var pistol = (int)WeaponId.Pistol < _rig.Prefabs.Length ? _rig.Prefabs[(int)WeaponId.Pistol] : null;
             var grip = pistol && pistol.GripPoint ? pistol.GripPoint.localPosition : Vector3.zero;
-            var pose = HolsterLayout.WeaponPose(WeaponLocation.Thigh, grip, _avatar.Head.position, BodyYaw, FloorY);
+            var pose = HolsterLayout.WeaponPose(WeaponLocation.Thigh, grip, _avatar.Head.position, BodyYaw);
             _thighHolster.SetPositionAndRotation(pose.position, pose.rotation);
         }
 

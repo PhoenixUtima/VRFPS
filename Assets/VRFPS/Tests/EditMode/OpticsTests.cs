@@ -89,6 +89,24 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void FixedFov_DoesNotDependOnEyeDistance_AndZooms()
+        {
+            float f8 = ScopeOptics.FixedFovDeg(0.018f, 8f);
+            Assert.AreEqual(ScopeOptics.CameraFovDeg(0.018f, ScopeOptics.NominalEyeRelief, 8f), f8, 1e-4f);
+            Assert.Less(f8, ScopeOptics.FixedFovDeg(0.018f, 4f));
+        }
+
+        [Test]
+        public void ReversedFov_IsWide_Dezoom()
+        {
+            float r4 = ScopeOptics.ReversedFovDeg(0.017f, 4f);
+            float r8 = ScopeOptics.ReversedFovDeg(0.018f, 8f);
+            Assert.Greater(r4, 2f * ScopeOptics.FixedFovDeg(0.017f, 1f), "bien plus large que la lentille vue à l'œil nu");
+            Assert.Greater(r8, r4, "le ×8 à l'envers dézoome davantage");
+            Assert.LessOrEqual(r8, ScopeOptics.MaxReversedFov);
+        }
+
+        [Test]
         public void Magnification()
         {
             Assert.AreEqual(4f, ScopeOptics.Magnification(Optic.Scope4x));

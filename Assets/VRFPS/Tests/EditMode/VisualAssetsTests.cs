@@ -219,5 +219,21 @@ namespace VRFPS.Tests
                 }
             }
         }
+
+        const float PadTop = 0.015f; // RangeDecor.PadTop (assemblage éditeur non référencé par les tests)
+
+        [Test]
+        public void Scene_FiringPad_HasACollider_AtItsVisibleTop()
+        {
+            // Sinon les douilles s'arrêtent sur le sol (y = 0) et disparaissent sous la dalle.
+            Physics.SyncTransforms();
+            foreach (var x in new[] { -3f, 0.8f, 4.5f })
+            {
+                var hits = Physics.RaycastAll(new Vector3(x, 1f, -0.9f), Vector3.down, 2f, ~0, QueryTriggerInteraction.Ignore)
+                    .Where(h => !(h.collider is CharacterController)).OrderBy(h => h.distance).ToArray();
+                Assert.IsNotEmpty(hits, $"x = {x}");
+                Assert.AreEqual(PadTop, hits[0].point.y, 0.003f, hits[0].collider.name);
+            }
+        }
     }
 }

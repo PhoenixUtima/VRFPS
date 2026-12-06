@@ -1,13 +1,14 @@
-// Lentille oculaire de lunette. Affiche l'image de la caméra de lunette (_ScopeTex) dans le disque
-// de la lentille. Par œil : décalage latéral de l'œil dans le plan de la lentille (même calcul
-// qu'EyeBox.LateralOffset) → l'image et le réticule se décalent, et une ombre en anneau se referme
-// (noir complet quand l'écart atteint _EyeRadius) ; le dégagement oculaire réduit aussi l'ouverture.
+// Lentille de lunette (oculaire, ou objectif quand on regarde à l'envers). Affiche l'image de la caméra
+// de lunette (_ScopeTex) en image fixe dans le disque de la lentille : pas d'ombre ni de décalage selon
+// la position de l'œil (choix de l'utilisateur : visée plus simple). Léger assombrissement du bord.
+// _ShowReticle : réticule « duplex » (oculaire) ou non (objectif).
 Shader "VRFPS/ScopeLens"
 {
     Properties
     {
         [NoScaleOffset] _ScopeTex ("Scope Image", 2D) = "black" {}
         _Active ("Active", Float) = 0
+        _ShowReticle ("Show Reticle", Float) = 1
         _EyeRelief ("Eye Relief (m)", Float) = 0.08
         _ReliefTol ("Eye Relief Tolerance (m)", Float) = 0.04
         _EyeRadius ("Eye Box Radius (m)", Float) = 0.015
@@ -37,6 +38,7 @@ Shader "VRFPS/ScopeLens"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Active;
+                float _ShowReticle;
                 float _EyeRelief;
                 float _ReliefTol;
                 float _EyeRadius;
@@ -83,23 +85,9 @@ Shader "VRFPS/ScopeLens"
                 float2 p = i.uv * 2 - 1;             // disque de la lentille, rayon 1
                 if (dot(p, p) > 1) discard;
 
-                // Œil dans le repère de la lentille (par œil).
-                float3 center = TransformObjectToWorld(float3(0, 0, 0));
-                float3 right = normalize(TransformObjectToWorldDir(float3(1, 0, 0)));
-                float3 up = normalize(TransformObjectToWorldDir(float3(0, 1, 0)));
-                float3 fwd = normalize(TransformObjectToWorldDir(float3(0, 0, 1)));
-                float3 d = GetCameraPositionWS() - center;
-                float2 lat = float2(dot(d, right), dot(d, up));
-                float behind = -dot(d, fwd);
-                float2 latN = lat / _EyeRadius;
-
-                // Ouverture : se referme avec l'écart latéral (noir à _EyeRadius) et l'écart de dégagement.
-                float open = saturate(1 - length(latN)) * saturate(1 - 0.6 * abs(behind - _EyeRelief) / _ReliefTol);
-                open *= step(0, behind);
-                float vis = 1 - smoothstep(open - 0.15, open, length(p - latN * _ShadowShift));
-
-                // Image (et réticule, au premier plan focal) décalés par la parallaxe de l'œil.
-                float2 q = p - latN * _ImageShift;
+                // Image fixe, bord légèrement assombri.
+                float vis = 1 - 0.55 * smoothstep(0.82, 1.0, length(p));
+                float2 q = p;
                 half3 img = _Active > 0.5
                     ? SAMPLE_TEXTURE2D(_ScopeTex, sampler_ScopeTex, q * 0.5 + 0.5).rgb
                     : _IdleColor.rgb;
@@ -109,7 +97,7 @@ Shader "VRFPS/ScopeLens"
                 float reticle = max(Band(q.y, _LineWidth), Band(q.x, _LineWidth));
                 reticle = max(reticle, Band(q.y, thick) * step(0.45, abs(q.x)));
                 reticle = max(reticle, Band(q.x, thick) * step(0.45, abs(q.y)));
-                half3 col = lerp(img, _ReticleColor.rgb, reticle * _ReticleColor.a);
+                half3 col = lerp(img, _ReticleColor.rgb, reticle * _ReticleColor.a * step(0.5, _ShowReticle) * step(0.5, _Active));
                 return half4(col * vis, 1);
             }
             ENDHLSL

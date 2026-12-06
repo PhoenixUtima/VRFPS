@@ -62,8 +62,9 @@ namespace VRFPS.Fx
     public static class FxRules
     {
         // ---------- Plafonds et durées ----------
-        public const int MaxCasings = 40;
-        public const float CasingLife = 6f;
+        public const int MaxCasings = 120;
+        /// <summary>Durée au sol avant disparition (s) ; réglable plus tard dans le menu (rester / disparaître / durée).</summary>
+        public const float CasingLife = 45f;
         public const int MaxMarks = 48;
         public const int FlashesPerWeapon = 4;
         /// <summary>Tintements signalés par douille (les rebonds suivants sont silencieux).</summary>

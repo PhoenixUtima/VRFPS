@@ -150,9 +150,9 @@ namespace VRFPS.Tests
         [Test]
         public void Layout_BackHolsters_BehindShoulders_ThighLow()
         {
-            var br = HolsterLayout.GrabPoint(BR, Head, Quaternion.identity, 0f);
-            var bl = HolsterLayout.GrabPoint(BL, Head, Quaternion.identity, 0f);
-            var th = HolsterLayout.GrabPoint(TH, Head, Quaternion.identity, 0f);
+            var br = HolsterLayout.GrabPoint(BR, Head, Quaternion.identity);
+            var bl = HolsterLayout.GrabPoint(BL, Head, Quaternion.identity);
+            var th = HolsterLayout.GrabPoint(TH, Head, Quaternion.identity);
             Assert.Greater(br.x, 0.1f); Assert.Less(br.z, -0.05f); Assert.Less(br.y, Head.y);
             Assert.AreEqual(-br.x, bl.x, 1e-5f); Assert.AreEqual(br.z, bl.z, 1e-5f);
             Assert.Greater(th.x, 0.1f);
@@ -163,7 +163,7 @@ namespace VRFPS.Tests
         public void Layout_FollowsBodyYaw()
         {
             var yaw = Quaternion.Euler(0f, 90f, 0f);   // le corps regarde vers +X
-            var br = HolsterLayout.GrabPoint(BR, Head, yaw, 0f);
+            var br = HolsterLayout.GrabPoint(BR, Head, yaw);
             Assert.Less(br.z, -0.1f, "épaule droite côté -Z");
             Assert.Less(br.x, -0.05f, "derrière = -X");
         }
@@ -171,9 +171,39 @@ namespace VRFPS.Tests
         [Test]
         public void HolsterAt_FindsNearestInReach()
         {
-            var br = HolsterLayout.GrabPoint(BR, Head, Quaternion.identity, 0f);
-            Assert.AreEqual(BR, HolsterLayout.HolsterAt(br + new Vector3(0.03f, 0.02f, 0f), Head, Quaternion.identity, 0f));
-            Assert.IsNull(HolsterLayout.HolsterAt(Head + new Vector3(0f, -0.3f, 0.4f), Head, Quaternion.identity, 0f), "devant soi");
+            var br = HolsterLayout.GrabPoint(BR, Head, Quaternion.identity);
+            Assert.AreEqual(BR, HolsterLayout.HolsterAt(br + new Vector3(0.03f, 0.02f, 0f), Head, Quaternion.identity));
+            Assert.IsNull(HolsterLayout.HolsterAt(Head + new Vector3(0f, -0.3f, 0.4f), Head, Quaternion.identity), "devant soi");
+        }
+
+        [Test]
+        public void Layout_FollowsTheHead_NotTheGround()
+        {
+            var onHill = Head + new Vector3(0f, 9f, 0f);   // en haut d'une butte : l'origine du joueur peut rester en bas
+            var th = HolsterLayout.GrabPoint(TH, onHill, Quaternion.identity);
+            Assert.That(th.y, Is.InRange(onHill.y - 0.95f, onHill.y - 0.65f));
+            var br = HolsterLayout.GrabPoint(BR, onHill, Quaternion.identity);
+            Assert.AreEqual(onHill.y - 0.14f, br.y, 0.05f);
+        }
+
+        [Test]
+        public void HolsterAt_BackZone_IsGenerous()
+        {
+            var id = Quaternion.identity;
+            Assert.AreEqual(BR, HolsterLayout.HolsterAt(Head + new Vector3(0.05f, -0.05f, -0.15f), Head, id), "derrière la tête, côté droit");
+            Assert.AreEqual(BR, HolsterLayout.HolsterAt(Head + new Vector3(0.3f, -0.35f, -0.08f), Head, id), "par-dessus l'épaule, bas");
+            Assert.AreEqual(BR, HolsterLayout.HolsterAt(Head + new Vector3(0.2f, 0.15f, 0f), Head, id), "à hauteur de l'oreille");
+            Assert.AreEqual(BL, HolsterLayout.HolsterAt(Head + new Vector3(-0.25f, 0.1f, -0.05f), Head, id), "côté gauche");
+            Assert.IsNull(HolsterLayout.HolsterAt(Head + new Vector3(0.2f, -0.3f, 0.3f), Head, id), "devant soi (visée)");
+            Assert.IsNull(HolsterLayout.HolsterAt(Head + new Vector3(0.05f, -0.1f, 0.15f), Head, id), "arme contre la joue");
+            Assert.IsNull(HolsterLayout.HolsterAt(Head + new Vector3(0.1f, -0.6f, -0.1f), Head, id), "au niveau de la taille");
+        }
+
+        [Test]
+        public void HolsterAt_Thigh_HasRoomyReach()
+        {
+            var th = HolsterLayout.GrabPoint(TH, Head, Quaternion.identity);
+            Assert.AreEqual(TH, HolsterLayout.HolsterAt(th + new Vector3(0.12f, 0.08f, 0.05f), Head, Quaternion.identity));
         }
 
         [Test]
@@ -190,8 +220,8 @@ namespace VRFPS.Tests
             var grip = new Vector3(0f, -0.05f, 0.1f);
             foreach (var h in new[] { BL, BR, TH })
             {
-                var pose = HolsterLayout.WeaponPose(h, grip, Head, Quaternion.identity, 0f);
-                var gp = HolsterLayout.GrabPoint(h, Head, Quaternion.identity, 0f);
+                var pose = HolsterLayout.WeaponPose(h, grip, Head, Quaternion.identity);
+                var gp = HolsterLayout.GrabPoint(h, Head, Quaternion.identity);
                 Assert.Less(Vector3.Distance(pose.position + pose.rotation * grip, gp), 1e-4f, h.ToString());
                 Assert.Less((pose.rotation * Vector3.forward).y, -0.7f, h + " : canon vers le bas");
             }

@@ -17,8 +17,9 @@ namespace VRFPS.Core
         }
 
         /// <summary>
-        /// Pose collée : centre du poing sur le point de l'axe le plus proche de la main, axe du poing tourné
-        /// vers la bouche (rotation minimale depuis la main réelle : on garde son roulis autour du canon),
+        /// Pose collée : centre du poing sur le point de l'axe le plus proche de la main, axe du poing aligné sur le
+        /// canon dans le sens le plus proche de la main réelle (vers la bouche paume en haut, vers l'arrière paume en
+        /// bas), par rotation minimale : on garde le roulis du poignet autour du canon,
         /// puis décalage <paramref name="radialOffset"/> vers le dos de la main (garde-main plus épais que le poing).
         /// </summary>
         /// <param name="backSign">+1 main droite, −1 main gauche (dos de la main = backSign · X).</param>
@@ -28,11 +29,8 @@ namespace VRFPS.Core
             var axis = axisEnd - axisStart;
             var dir = axis.sqrMagnitude > 1e-12f ? axis.normalized : handRot * Vector3.up;
             var up = handRot * Vector3.up;
-            Quaternion rot;
-            if (Vector3.Dot(up, dir) < -0.9999f)
-                rot = Quaternion.AngleAxis(180f, handRot * Vector3.forward) * handRot; // à contresens : demi-tour sur l'avant
-            else
-                rot = Quaternion.FromToRotation(up, dir) * handRot;
+            if (Vector3.Dot(up, dir) < 0f) dir = -dir; // poignet retourné : le poing tient le canon à l'envers
+            var rot = Quaternion.FromToRotation(up, dir) * handRot;
             var pos = ClosestOnSegment(axisStart, axisEnd, handPos) + rot * Vector3.right * (backSign * radialOffset);
             return new Pose(pos, rot);
         }

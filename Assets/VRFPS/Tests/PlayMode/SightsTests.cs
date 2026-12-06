@@ -68,6 +68,11 @@ namespace VRFPS.Tests
             o.Type = type;
             o.LensCenter = Child(go.transform, "Lens", new Vector3(0f, 0.04f, -0.1f));
             o.LensRadius = 0.018f;
+            if (o.IsScope)
+            {
+                o.FrontLensCenter = Child(go.transform, "FrontLens", new Vector3(0f, 0.04f, 0.25f));
+                o.FrontLens = o.FrontLensCenter.gameObject.AddComponent<MeshRenderer>();
+            }
             return o;
         }
 
@@ -132,11 +137,36 @@ namespace VRFPS.Tests
             Assert.AreSame(scope, sc.Bound);
             Assert.IsTrue(sc.Camera.enabled);
             Assert.AreEqual(1024, sc.Camera.targetTexture.width);
-            Assert.AreEqual(ScopeOptics.CameraFovDeg(0.018f, 0.08f, 8f), sc.Camera.fieldOfView, 0.05f);
+            Assert.AreEqual(ScopeOptics.FixedFovDeg(0.018f, 8f), sc.Camera.fieldOfView, 0.05f);
+            Assert.IsFalse(sc.Reversed);
+
+            // Image fixe : même champ quand l'œil s'éloigne ou se décale.
+            _eye.transform.position = lens.position - lens.forward * 0.18f + lens.right * 0.02f;
+            yield return null; yield return null;
+            Assert.IsTrue(sc.Camera.enabled);
+            Assert.AreEqual(ScopeOptics.FixedFovDeg(0.018f, 8f), sc.Camera.fieldOfView, 0.05f);
 
             _eye.transform.position = lens.position - lens.forward * 0.5f;
             yield return null; yield return null;
             Assert.IsFalse(sc.Camera.enabled);
+        }
+
+        [UnityTest]
+        public IEnumerator ScopeCamera_LookingIntoTheObjective_Dezooms()
+        {
+            yield return Equip(WeaponId.Sniper);
+            var scope = Rig.Current.GetComponentInChildren<OpticView>();
+            Assert.IsNotNull(scope.FrontLens, "lentille d'objectif");
+            var front = scope.FrontLensCenter;
+            _eye.transform.SetPositionAndRotation(front.position + scope.LensCenter.forward * 0.1f,
+                Quaternion.LookRotation(-scope.LensCenter.forward, Vector3.up));
+            yield return null; yield return null;
+
+            var sc = ScopeCamera.Local;
+            Assert.IsTrue(sc.Camera.enabled);
+            Assert.IsTrue(sc.Reversed);
+            Assert.AreEqual(ScopeOptics.ReversedFovDeg(0.018f, 8f), sc.Camera.fieldOfView, 0.05f);
+            Assert.Greater(Vector3.Dot(sc.transform.forward, -scope.LensCenter.forward), 0.99f, "filme vers l'arrière de la lunette");
         }
 
         [UnityTest]

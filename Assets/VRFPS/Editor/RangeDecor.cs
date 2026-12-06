@@ -218,6 +218,8 @@ namespace VRFPS.EditorTools
             var k = new MeshKit();
             k.Box(0, new Vector3(0f, PadTop - 0.15f, (PadFront + PadBack) * 0.5f), new Vector3(PadHalfX * 2f, 0.3f, PadFront - PadBack), 0.02f);
             Make(k, "FiringPad", fp, concrete);
+            // Collider à la surface visible de la dalle (sinon les douilles s'arrêtent dessous, sur le sol à y = 0).
+            Blocker(fp, "FiringPadCollider", new Vector3(0f, PadTop - 0.15f, (PadFront + PadBack) * 0.5f), new Vector3(PadHalfX * 2f, 0.3f, PadFront - PadBack));
 
             BuildCanopy(fp);
 
@@ -475,8 +477,10 @@ namespace VRFPS.EditorTools
             go.transform.localPosition = center + tilt * new Vector3(0f, 0f, -size.z * 0.5f - 0.002f);
             go.transform.localRotation = tilt;
             var tmp = go.AddComponent<TextMeshPro>();
-            tmp.rectTransform.sizeDelta = new Vector2(size.x * 0.92f, size.y * 0.9f);
-            tmp.fontSize = size.y * 6.5f;
+            // Libellés longs (« 100 m », « 200 m ») : texte réduit pour ne pas déborder du panneau (réglage de l'utilisateur).
+            bool longLabel = text.Length >= 5;
+            tmp.rectTransform.sizeDelta = new Vector2(size.x * (longLabel ? 1.2f : 0.92f), size.y * 0.9f);
+            tmp.fontSize = size.y * (longLabel ? 5.36f : 6.5f);
             tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = new Color(0.08f, 0.08f, 0.08f);

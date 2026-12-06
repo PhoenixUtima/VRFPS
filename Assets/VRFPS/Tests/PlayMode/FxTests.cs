@@ -155,10 +155,10 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator Casings_PoolIsCappedAt40()
+        public IEnumerator Casings_PoolIsCapped()
         {
             var view = View(WeaponId.Rifle, new Vector3(0f, 1.3f, 0f));
-            for (int i = 0; i < 70; i++) Fx.Shot(view, WeaponId.Rifle, Vector3.zero, Vector3.forward);
+            for (int i = 0; i < FxRules.MaxCasings + 30; i++) Fx.Shot(view, WeaponId.Rifle, Vector3.zero, Vector3.forward);
             yield return null;
             Assert.AreEqual(FxRules.MaxCasings, Fx.ActiveCasings);
             Assert.LessOrEqual(Object.FindObjectsByType<Casing>(FindObjectsInactive.Include).Length, FxRules.MaxCasings);
