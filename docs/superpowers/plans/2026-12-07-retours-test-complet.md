@@ -7,14 +7,14 @@ proposition) et **ajouts** (avec mes propositions, à valider).
 
 | # | Retour | Ce que je fais | État |
 |---|---|---|---|
-| A1 | L'étui de cuisse reste à hauteur du sol, même en haut des collines | Étuis placés par rapport au casque seulement (plus par rapport à l'origine du joueur) | voir journal |
-| A2 | Armes du dos trop dures à prendre et à ranger | Zone du dos agrandie : main derrière la tête, au-dessus des épaules, côté gauche ou droit selon la main | voir journal |
-| A3 | Main sur le canon : un poignet tourné de 180° (paume vers le bas) n'en fait que 90° à l'écran | La main du canon suit la vraie rotation du poignet autour du canon | voir journal |
-| A4 | Lunettes ×4 / ×8 : trop dures à utiliser (boîte à œil réaliste) | Image fixe, comme un écran filmé par une caméra au bout du viseur ; tenue à l'envers → dézoom | voir journal |
-| A5 | Prise de l'arme : la main traverse l'arme ; doit pouvoir se prendre de partout | Prise n'importe où (là où on attrape) ; près de la poignée → la main se cale sur la poignée ; index le long du pontet, sur la détente seulement quand on touche la gâchette de la manette | voir journal |
-| A6 | Doigts trop longs | Phalanges raccourcies | voir journal |
-| A7 | Les douilles traversent le sol et disparaissent | Collision corrigée ; elles restent au sol un moment (réglage prévu dans le menu) | voir journal |
-| A8 | À 0 munition il faut relancer | Bac à munitions par couloir (bouche-trou en attendant le rechargement manuel) | voir journal |
+| A1 | L'étui de cuisse reste à hauteur du sol, même en haut des collines | Étuis placés par rapport au casque seulement (plus par rapport à l'origine du joueur) | fait (db5df58) ; accroupi corrigé (0b4ff23) |
+| A2 | Armes du dos trop dures à prendre et à ranger | Zone du dos agrandie : main derrière la tête, au-dessus des épaules, côté gauche ou droit selon la main | fait (db5df58) ; poitrine exclue (0b4ff23) |
+| A3 | Main sur le canon : un poignet tourné de 180° (paume vers le bas) n'en fait que 90° à l'écran | La main du canon suit la vraie rotation du poignet autour du canon | fait (db5df58) ; plus de bascule (0b4ff23) |
+| A4 | Lunettes ×4 / ×8 : trop dures à utiliser (boîte à œil réaliste) | Image fixe, comme un écran filmé par une caméra au bout du viseur ; tenue à l'envers → dézoom | fait (db5df58) ; objectif visible, masque par œil (0b4ff23) |
+| A5 | Prise de l'arme : la main traverse l'arme ; doit pouvoir se prendre de partout | Prise n'importe où (là où on attrape) ; près de la poignée → la main se cale sur la poignée ; index le long du pontet, sur la détente seulement quand on touche la gâchette de la manette | index sécurité/détente fait (733ba2a) ; main sur la poignée et prise n'importe où : en cours |
+| A6 | Doigts trop longs | Phalanges raccourcies | fait (733ba2a) |
+| A7 | Les douilles traversent le sol et disparaissent | Collision corrigée ; elles restent au sol un moment (réglage prévu dans le menu) | fait (db5df58) |
+| A8 | À 0 munition il faut relancer | Bac à munitions par couloir (bouche-trou en attendant le rechargement manuel) | fait (733ba2a) |
 | A9 | Textes « 100 m » et « 200 m » réduits par l'utilisateur dans la scène | Réglage reporté dans le générateur (RangeDecor.SignBoard) ; diff d'origine gardé dans `.superpowers/backup/` | fait |
 
 ## B. Ajouts demandés (à concevoir, à valider avant de coder)
@@ -43,4 +43,8 @@ proposition) et **ajouts** (avec mes propositions, à valider).
 
 ## Journal
 
-(Rempli au fur et à mesure.)
+- **db5df58** : étuis relatifs au casque, zone du dos agrandie, roulis de la main du canon, lunettes en image fixe et dézoom à l'envers, douilles qui restent au sol (120, 45 s), panneaux 100/200 m.
+- **733ba2a** : bac à munitions sur chaque établi (bouche-trou), doigts raccourcis, index le long du pontet tant que la gâchette n'est pas touchée (contact de gâchette OpenXR, synchronisé), outils de mesure des prises, 3 dossiers de conception des ajouts.
+- **0b4ff23** : corrections de la relecture (session parallèle) : lentille avant visible, masque par œil, cône de la caméra de lunette, hystérésis de la main du canon, étui de cuisse accroupi, poitrine exclue de la zone du dos, fuite de RenderTexture.
+- En cours dans des sessions parallèles : prise n'importe où sur l'arme (branche feat/prise-partout), main calée sur la poignée sans la traverser (branche feat/prise-poignee).
+- Reste connu (mineur) : l'étui de cuisse descend de quelques cm quand on baisse la tête pour le regarder.
