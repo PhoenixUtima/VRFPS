@@ -58,7 +58,7 @@ Le prototype prend la forme d'un **stand de tir** : il sert à valider les sensa
 - **Armes** : **X** intervertit l'arme en main avec une arme de l'inventaire. Ramassage au sol / étagère **après le prototype**.
 - **Recharger : B.** **A : mode de tir** (coup par coup / rafale / auto selon l'arme), affiché dans l'hologramme de munitions ; à terme remplacé par un sélecteur sur l'arme basculé au pouce.
 - **Gâchettes** : la gâchette de la manette qui tient la poignée tire ; la gâchette de l'autre manette (sur le canon) affiche les balles restantes en hologramme.
-- **Prise par la gâchette latérale (grip)** : une main = l'arme tenue par la poignée ; deuxième main = elle attrape le canon si elle est assez proche. Changer de main : lâcher la 2ᵉ main, lui faire prendre la poignée, lâcher la poignée avec la 1ʳᵉ, reprendre le canon avec la 1ʳᵉ.
+- **Prise par la gâchette latérale (grip)** : une main = l'arme tenue par la poignée ; deuxième main = elle attrape le canon là où elle le touche vraiment (pas de prise dans le vide). Changer de main : lâcher la 2ᵉ main, lui faire prendre la poignée, lâcher la poignée avec la 1ʳᵉ, reprendre le canon avec la 1ʳᵉ.
 - **Long terme** : le moins de boutons possible, tout passe par les gâchettes principale et latérale ; les boutons du prototype sont provisoires.
 
 ## 6. Conception technique
@@ -72,12 +72,12 @@ Le prototype prend la forme d'un **stand de tir** : il sert à valider les sensa
 ### 6.2 Joueur
 - Prefab joueur réseau : tête + deux mains synchronisées (transform piloté par le propriétaire).
 - Ce qui ne concerne que le joueur local (caméras, lunettes rendues, HUD) n'existe que chez lui.
-- Locomotion : déplacement au joystick (gauche) + rotation par crans (droit), téléportation en option. *(choix de Claude : standard VR, limite la nausée)*
+- Locomotion : **déplacement fluide** au joystick (gauche) + rotation par crans (droit). **Pas de téléportation** (décision utilisateur).
 - Réglage de l'œil directeur. Pas de réglage droitier/gaucher : la main qui tient la poignée devient la main de tir, quelle qu'elle soit. *(choix de Claude)*
 
 ### 6.3 Prise de l'arme (gâchette latérale)
 - **Une main** : appuyer sur la gâchette latérale près de l'arme → l'arme est tenue **par la poignée** (elle se cale dans la main) ; cette main devient la **main de tir**.
-- **Deux mains** : l'autre main appuie sur sa gâchette latérale ; si elle est **assez proche du canon / garde-main** (seuil de distance), elle l'attrape et l'arme s'oriente de la poignée vers cette main (visée stabilisée). Trop loin : rien ne se passe.
+- **Deux mains** : l'autre main appuie sur sa gâchette latérale ; si la paume **touche réellement le canon / garde-main** (zone qui épouse la pièce, tolérance de 3 cm), elle l'attrape et l'arme s'oriente de la poignée vers cette main (visée stabilisée). Main dans le vide : rien ne se passe.
 - **Changer de main** (geste réaliste, sans bouton) : la main du canon lâche → elle prend la poignée (passage de relais : la poignée change de main dès que la nouvelle main la saisit, l'ancienne se retrouve libre) → l'ancienne main de tir lâche → elle reprend le canon. La main de tir et la main du canon s'inversent automatiquement.
 - Lâcher la poignée sans autre main sur l'arme : l'arme retourne dans l'inventaire (pas de chute au sol dans le prototype). *(choix de Claude ; le sol et les étagères viendront après)*
 - À une main, une arme longue a plus de balancement et de recul qu'à deux mains ; le pistolet se tient bien à une main. *(choix de Claude, pour le réalisme)*

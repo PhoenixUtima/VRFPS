@@ -152,12 +152,12 @@ Valeurs (positions de rail en mètres depuis l'arrière du rail) :
   public enum GrabResult { None, TookGrip, TookBarrel, HandoffGrip }
   public enum ReleaseResult { None, ReleasedBarrel, ReleasedGrip, ReturnedToInventory }
   public sealed class GripModel {
-    public const float GripReach = 0.10f, BarrelReach = 0.12f, TrackingLossSeconds = 0.5f;
+    public const float ContactTolerance = 0.03f, TrackingLossSeconds = 0.5f;   // prise au contact réel
     public HandSide? GripHand { get; }   public HandSide? BarrelHand { get; }
     public bool IsHeld { get; }          public bool TwoHanded { get; }
     public HandSide? FiringHand => GripHand;   public HandSide? AmmoHoloHand => BarrelHand;
     public void ForceGrip(HandSide hand);                      // arme sortie de l'inventaire
-    public GrabResult TryGrab(HandSide hand, float distToGrip, float distToBarrel);
+    public GrabResult TryGrab(HandSide hand, float gripSurfaceDist, float barrelSurfaceDist); // distance paume → surface de la zone (0 = contact/dedans)
     public ReleaseResult Release(HandSide hand);
     public ReleaseResult TrackingLost(HandSide hand);          // = Release
     public void Clear();
@@ -170,10 +170,10 @@ Valeurs (positions de rail en mètres depuis l'arrière du rail) :
   Règles : une main libre qui presse le grip prend la pièce **libre ou relayable la plus proche à portée** ; prendre la poignée tenue par l'autre main = `HandoffGrip` (l'ancienne main devient libre, son relâchement suivant renvoie `None`) ; lâcher la poignée avec une main sur le canon = `ReleasedGrip`, l'arme reste tenue par le canon, sans main de tir ; lâcher la dernière main = `ReturnedToInventory`. `TwoHandAim` : `LookRotation(barrel − grip, gripRot * up)` ; mains plus proches que `MinHandSpacing` → `gripRot`.
 
 - [ ] **Step 1 : tests** —
-  - `ForceGrip_SetsFiringHand` ; `SecondHand_NearBarrel_TakesBarrel` (dist 0.08) ; `SecondHand_TooFar_Nothing` (dist 0.20 → None, TwoHanded false).
-  - `FullHandSwap_Sequence` : ForceGrip(Right) ; TryGrab(Left, 0.30, 0.05)=TookBarrel ; Release(Left)=ReleasedBarrel ; TryGrab(Left, 0.04, 0.25)=HandoffGrip (GripHand Left) ; Release(Right)=None ; TryGrab(Right, 0.30, 0.06)=TookBarrel → FiringHand Left, AmmoHoloHand Right.
+  - `ForceGrip_SetsFiringHand` ; `SecondHand_OnBarrel_TakesBarrel` (dist 0.0 et 0.02) ; `SecondHand_NotTouching_Nothing` (dist 0.05 → None, TwoHanded false : on n'attrape pas le vide).
+  - `FullHandSwap_Sequence` : ForceGrip(Right) ; TryGrab(Left, 0.30, 0.0)=TookBarrel ; Release(Left)=ReleasedBarrel ; TryGrab(Left, 0.0, 0.25)=HandoffGrip (GripHand Left) ; Release(Right)=None ; TryGrab(Right, 0.30, 0.01)=TookBarrel → FiringHand Left, AmmoHoloHand Right.
   - `ReleaseGrip_WithBarrelHeld_KeepsWeapon_NoFiringHand` ; `ReleaseLastHand_ReturnsToInventory`.
-  - `BothHandsSameFrame_NeverShareAPart` : arme non tenue après Clear puis ForceGrip(Right) ; TryGrab(Left, 0.05, 0.05) puis TryGrab(Right, 0.05, 0.05) → GripHand ≠ BarrelHand, aucune pièce attribuée deux fois.
+  - `BothHandsSameFrame_NeverShareAPart` : arme non tenue après Clear puis ForceGrip(Right) ; TryGrab(Left, 0.01, 0.01) puis TryGrab(Right, 0.01, 0.01) → GripHand ≠ BarrelHand, aucune pièce attribuée deux fois.
   - `TrackingLost_OnGripHand_ActsAsRelease` (avec main sur canon → ReleasedGrip).
   - `TwoHandAim_PointsAtBarrelHand` (grip (0,0,0), barrel (0,0,0.4) → forward ≈ (0,0,1) à 1e-4) ; `TwoHandAim_HandsTooClose_ReturnsGripRot`.
 - [ ] **Step 2 :** lancer, attendu FAIL.
@@ -234,7 +234,7 @@ Valeurs (positions de rail en mètres depuis l'arrière du rail) :
   - `SessionBootstrap` : au démarrage lance l'hôte (`127.0.0.1:7777`) ; un joueur virtuel Multiplayer Play Mode tagué `Client` rejoint en client ; sans casque détecté, active le simulateur de casque XRI.
   - `SceneBuilder.BuildAll()` : génère `Assets/VRFPS/Scenes/Range.unity` (sol, XR Origin avec `ContinuousMoveProvider` joystick gauche 2 m/s et `SnapTurnProvider` 45° joystick droit, NetworkManager, SessionBootstrap) ; `PrefabBuilder.BuildAll()` génère le prefab joueur.
 - Réglage œil directeur : `PlayerPrefs` clé `vrfps.dominantEye` (0 gauche, 1 droit, défaut 1).
-- Téléportation : reportée (option du spec, hors prototype).
+- **Pas de téléportation** (décision utilisateur) : déplacement fluide au joystick uniquement.
 
 - [ ] **Step 1 :** importer le simulateur de casque depuis les samples du paquet XRI installé (copier `Samples~/XR Device Simulator` ou l'équivalent de la version résolue vers `Assets/Samples/`).
 - [ ] **Step 2 : tests PlayMode** — `Host_SpawnsOnePlayer` (StartHost dans la scène générée → 1 `PlayerAvatar`, IsOwner) ; `LateJoiner_SeesLoadoutAndGrip` (hôte écrit LoadoutNet {Rifle, Scope4x à 0.12} et GripNet {Right, Left} ; un 2ᵉ NetworkManager client rejoint ensuite → il lit les mêmes valeurs sur l'avatar de l'hôte en moins de 2 s).
@@ -251,9 +251,9 @@ Valeurs (positions de rail en mètres depuis l'arrière du rail) :
 **Interfaces :**
 - Consumes : `PlayerInputs`, `GripModel`, `TwoHandAim`, `FireControl`, `WeaponInventory`, `LoadoutNet`, `GripNet`, `AmmoNet`, `WeaponCatalog`.
 - Produces :
-  - `WeaponView` (sur chaque prefab d'arme) : `Transform GripPoint, BarrelPoint, Muzzle, RailStart, RailEnd, IronSights` ; `WeaponId Id`.
+  - `WeaponView` (sur chaque prefab d'arme) : `Transform GripPoint, BarrelPoint, Muzzle, RailStart, RailEnd, IronSights` ; `CapsuleCollider GripZone, BarrelZone` (triggers épousant la poignée et le garde-main/canon réels) ; `WeaponId Id`. Chaque main a un point de paume (`PlayerInputs.HandPose` + décalage paume).
   - `PlayerLoadout` (NetworkBehaviour sur le joueur) : `NetworkVariable<LoadoutNet>` et `NetworkVariable<GripNet>` (écriture propriétaire), `NetworkVariable<AmmoNet>` (écriture serveur) ; expose `WeaponInventory Inventory`, `OpticInventory Optics`, `GripModel Grip`, `event Action Changed`.
-  - `WeaponRig` (sur le joueur) : instancie localement la vue de l'arme en main chez tous les clients ; chez le propriétaire, traduit `GripPressed/Released` en `GripModel.TryGrab/Release` avec les distances main→`GripPoint` / `BarrelPoint` ; pose l'arme sur `GripPoint` (une main) ou via `TwoHandAim` (deux mains) ; chez les autres, reconstruit la pose depuis `GripNet` + mains synchronisées ; suit `IsTracked` et appelle `TrackingLost` après 0,5 s.
+  - `WeaponRig` (sur le joueur) : instancie localement la vue de l'arme en main chez tous les clients ; chez le propriétaire, traduit `GripPressed/Released` en `GripModel.TryGrab/Release` avec la distance paume → surface de `GripZone` / `BarrelZone` (`Collider.ClosestPoint`, 0 si la paume est dedans) ; pose l'arme sur `GripPoint` (une main) ou via `TwoHandAim` (deux mains) ; chez les autres, reconstruit la pose depuis `GripNet` + mains synchronisées ; suit `IsTracked` et appelle `TrackingLost` après 0,5 s.
   - `RecoilSway` : recul visuel (remontée 4° pistolet / 3° fusil / 8° pompe / 6° précision, retour en 0,12 s) multiplié par 2 pour une arme longue tenue à une main ; balancement 0,8° (arme longue à une main) contre 0,15° sinon.
   - `WeaponFiring` : chez le propriétaire, `FireControl.Tick` avec la gâchette de `FiringHand` → effets locaux immédiats + `[Rpc(SendTo.Server)] FireRpc(Vector3 origin, Vector3 dir, WeaponId id, uint shotSeq)` ; l'hôte vérifie munitions et cadence (intervalle ≥ 0,8 × 60/RPM), lance `Pellets` rayons (dispersion `SpreadDeg`, aléa seedé par `shotSeq`), appelle `Target.ApplyHit` (Task 9) sur l'interface `IShootable { void ApplyHit(float damage, Vector3 point, ulong shooter); }`, met à jour `AmmoNet`, puis `[Rpc(SendTo.ClientsAndHost)] ShotFxRpc(...)` ignoré par le tireur. B → `ReloadRpc`, A → `FireControl.CycleMode` écrit dans `LoadoutNet`. Changer d'arme annule le rechargement.
 
@@ -261,7 +261,7 @@ Valeurs (positions de rail en mètres depuis l'arrière du rail) :
 - [ ] **Step 2 :** lancer, attendu FAIL.
 - [ ] **Step 3 :** implémenter ; générer les prefabs d'armes (`PrefabBuilder.BuildAll`). Tant que les panneaux n'existent pas (Task 11), une touche de debug clavier `1-4` équipe une arme dans `WeaponRig`, retirée en Task 11.
 - [ ] **Step 4 :** lancer EditMode + PlayMode, attendu PASS.
-- [ ] **Step 5 : point casque (utilisateur)** — prise à une main, deuxième main sur le canon (et refus si trop loin), changement de main complet par le geste, recul plus fort à une main, tir.
+- [ ] **Step 5 : point casque (utilisateur)** — prise à une main, deuxième main sur le canon seulement quand elle le touche vraiment (rien si elle presse dans le vide), changement de main complet par le geste, recul plus fort à une main, tir.
 - [ ] **Step 6 :** commit `feat: armes en main, deux mains, recul, tir validé par l'hôte`.
 
 ### Task 9 : Stand de tir, cibles, score
