@@ -74,6 +74,8 @@ namespace VRFPS.EditorTools
             cam.clearFlags = CameraClearFlags.Skybox;
             cam.farClipPlane = 2000f;
             cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            Shoot(cam, new Vector3(0f, 1.6f, -0.8f), new Vector3(0f, 1.2f, 30f), "warmup", 90f, 64, 64); // premier rendu incomplet
+            File.Delete($"{OutDir}/warmup.png");
             Shoot(cam, new Vector3(0f, 1.6f, -0.8f), new Vector3(0f, 1.2f, 30f), "range_firingline", 90f, 1600, 1000);
             Shoot(cam, new Vector3(0f, 1.6f, -0.8f), new Vector3(-6f, 1.0f, 8f), "range_left", 90f, 1600, 1000);
             Shoot(cam, new Vector3(-1.2f, 1.5f, -1.5f), new Vector3(0.5f, 0.9f, 0.6f), "range_bench", 70f, 1600, 1000);
@@ -81,6 +83,31 @@ namespace VRFPS.EditorTools
             Shoot(cam, new Vector3(0f, 1.6f, 40f), new Vector3(3f, 1.0f, 100f), "range_downrange", 75f, 1600, 1000);
             Shoot(cam, new Vector3(30f, 30f, -30f), new Vector3(0f, 0f, 80f), "range_aerial", 70f, 1600, 1000);
             Debug.Log("[VRFPS] captures stand OK");
+            ReportBudget();
+        }
+
+        /// <summary>Budget de la scène ouverte : triangles affichés (hors textes) et matériaux distincts.</summary>
+        public static void ReportBudget()
+        {
+            long tris = 0;
+            var mats = new System.Collections.Generic.HashSet<Material>();
+            foreach (var mf in Object.FindObjectsByType<MeshFilter>())
+            {
+                var mr = mf.GetComponent<MeshRenderer>();
+                if (!mf.sharedMesh || !mr || mf.GetComponent<TMPro.TMP_Text>()) continue;
+                for (int s = 0; s < mf.sharedMesh.subMeshCount; s++) tris += mf.sharedMesh.GetIndexCount(s) / 3;
+                foreach (var m in mr.sharedMaterials) if (m) mats.Add(m);
+            }
+            Debug.Log($"[VRFPS] budget scène : {tris} triangles, {mats.Count} matériaux");
+            foreach (var name in new[] { "Pistol", "Rifle", "Shotgun", "Sniper" })
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{name}.prefab");
+                if (!prefab) continue;
+                long t = 0;
+                foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>(true))
+                    if (mf.sharedMesh) for (int s = 0; s < mf.sharedMesh.subMeshCount; s++) t += mf.sharedMesh.GetIndexCount(s) / 3;
+                Debug.Log($"[VRFPS] budget {name} : {t} triangles");
+            }
         }
 
         static Camera MakeCamera(Color bg)

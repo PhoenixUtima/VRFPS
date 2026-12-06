@@ -88,17 +88,17 @@ namespace VRFPS.EditorTools
         public static Material GunRubber => Textured("GunRubber", "Rubber", 0.06f, Color.white);
 
         // Décor (tuiles de l'ordre du mètre).
-        public static Material Gravel => Textured("Ground", "Gravel", 3f, Color.white);
+        public static Material Gravel => Textured("Ground", "Gravel", 2f, Color.white);
         public static Material Dirt => Textured("Berm", "Dirt", 4f, Color.white);
         public static Material Grass => Textured("Grass", "GrassDry", 4f, Color.white);
+        public static Material Hills => Textured("Hills", "GrassDry", 8f, new Color(0.72f, 0.8f, 0.62f), normalScale: 0.5f);
         public static Material Concrete => Textured("Concrete", "Concrete", 3f, Color.white);
-        public static Material Wood => Textured("Bench", "Wood", 1.2f, Color.white);
+        public static Material Wood => Textured("Bench", "Wood", 8f * 0.1517f, Color.white); // 8 planches de l'établi par tuile
         public static Material Bark => Textured("Bark", "Bark", 1.5f, Color.white);
-        public static Material Foliage => Textured("Foliage", "Foliage", 2f, Color.white);
+        public static Material Foliage => Textured("Foliage", "Foliage", 2f, new Color(0.78f, 0.8f, 0.68f));
         public static Material SteelWhite => Textured("TargetSteel", "PaintedSteel", 1f, Color.white, "White");
         public static Material SteelOrange => Textured("TargetOrange", "PaintedSteel", 1f, Color.white, "Orange");
         public static Material SteelGreen => Textured("PaintedGreen", "PaintedSteel", 1f, Color.white, "Green");
-        public static Material SteelRed => Textured("TargetRed", "PaintedSteel", 1f, new Color(0.85f, 0.12f, 0.08f), "White");
         public static Material PaintWhite => Textured("LineWhite", "PaintedSteel", 0.6f, new Color(0.95f, 0.95f, 0.92f), "White", 0.5f);
         public static Material PaintYellow => Textured("LineYellow", "PaintedSteel", 0.6f, new Color(0.95f, 0.75f, 0.12f), "White", 0.5f);
         public static Material Sandbag => Textured("Sandbag", "Burlap", 0.5f, Color.white);

@@ -268,7 +268,8 @@ namespace VRFPS.EditorTools
             yield return new Set
             {
                 Name = "Wood", Size = 1024, Relief = 5f,
-                Shade = (u, v, _) =>
+                // Planches empilées selon v, fil du bois selon u (le long des planches de l'établi).
+                Shade = (v, u, _) =>
                 {
                     const int planks = 8;
                     int pi = Mathf.FloorToInt(u * planks);
@@ -282,7 +283,7 @@ namespace VRFPS.EditorTools
                     // Bout de planche : un joint en travers, décalé selon la planche.
                     float end = Mathf.Abs(Frac(v + pr) - 0.5f) * 2f;
                     float seam = Mathf.Max(1f - Smooth(0.0f, 0.05f, Mathf.Min(lu, 1f - lu)),
-                        1f - Smooth(0.996f, 0.999f, end));
+                        Smooth(0.996f, 0.999f, end));
                     var light = Mix(C(0.58f, 0.45f, 0.31f), C(0.5f, 0.47f, 0.42f), pr * 0.6f); // grisaillé
                     var dark = Mix(C(0.40f, 0.29f, 0.19f), C(0.36f, 0.33f, 0.29f), pr * 0.6f);
                     var col = Mix(dark, light, ring * 0.6f + fiber * 0.4f);
@@ -340,19 +341,19 @@ namespace VRFPS.EditorTools
                 Shade = (u, v, k) =>
                 {
                     float peel = Fbm(u, v, 48, 2, 131);
-                    float wear = Fbm(u, v, 6, 5, 133);
-                    float chip = Smooth(0.70f, 0.74f, wear + Fbm(u, v, 40, 2, 135) * 0.12f);
+                    float wear = Fbm(u, v, 12, 4, 133);
+                    float chip = Smooth(0.78f, 0.80f, wear + Fbm(u, v, 64, 2, 135) * 0.1f);
                     var dent = Voronoi(u, v, 10, 137, 1f);
                     float dz = CellRand(dent.Id, 1) < 0.3f ? 1f - Smooth(0.0f, 0.22f, dent.F1) : 0f;
                     float dirt = Fbm(u, v, 5, 4, 139);
                     var paint = k == 0 ? C(0.86f, 0.86f, 0.83f) : k == 1 ? C(0.88f, 0.40f, 0.09f) : C(0.33f, 0.38f, 0.31f);
                     paint = Mix(paint, Mul(paint, 0.78f) * new Color(1f, 0.96f, 0.88f), Smooth(0.5f, 0.8f, dirt));
-                    var steel = C(0.32f, 0.30f, 0.28f);
+                    var steel = Mix(C(0.45f, 0.44f, 0.42f), C(0.42f, 0.30f, 0.2f), Smooth(0.4f, 0.7f, dirt)); // apprêt, rouille
                     var col = Mix(paint, steel, chip);
                     float h = 0.6f + peel * 0.06f - chip * 0.08f - dz * dz * 0.35f;
                     return new Px
                     {
-                        Albedo = col, Height = h, Metal = chip,
+                        Albedo = col, Height = h, Metal = chip * 0.5f,
                         Ao = 1f - dz * 0.25f,
                         Smooth = Mathf.Lerp(0.42f - dirt * 0.15f, 0.35f, chip),
                     };
