@@ -34,6 +34,22 @@ namespace VRFPS.Weapons
         /// <summary>Chez le propriétaire : un tir vient de partir.</summary>
         public event Action<WeaponId> LocalShot;
 
+        // ---------- Événements pour les effets (sons, particules), levés sur chaque machine ----------
+        /// <summary>Un tir part (chez le tireur immédiatement, chez les autres à réception). Bouche du canon : position, direction.</summary>
+        public static event Action<WeaponFiring, WeaponId, Vector3, Vector3> AnyShot;
+        /// <summary>Impact d'une balle ou d'un plomb (sur chaque machine).</summary>
+        public static event Action<WeaponFiring, ImpactInfo> AnyImpact;
+        /// <summary>Rechargement accepté par l'hôte (sur chaque machine).</summary>
+        public static event Action<WeaponFiring, WeaponId> AnyReloadStarted;
+        /// <summary>Chez le propriétaire : gâchette pressée chargeur vide (clic à vide).</summary>
+        public static event Action<WeaponFiring, WeaponId> AnyDryFire;
+        /// <summary>Chez le propriétaire : mode de tir changé (A).</summary>
+        public static event Action<WeaponFiring, WeaponId, FireMode> AnyFireModeChanged;
+
+        /// <summary>Arme actuellement affichée (pour placer les effets), ou null.</summary>
+        public WeaponView View => _rig ? _rig.Current : null;
+        bool _triggerWasHeld;
+
         public FireControl Control(WeaponId id) => _fire[id];
 
         void Awake()
@@ -87,6 +103,8 @@ namespace VRFPS.Weapons
             var hand = _loadout.GripModel.FiringHand;
             bool held = hand.HasValue && _inputs && _inputs.TriggerHeld(hand.Value);
             var ammo = state.Ammo;
+            if (held && !_triggerWasHeld && ammo.Magazine == 0 && !_fire[id].IsReloading) AnyDryFire?.Invoke(this, id);
+            _triggerWasHeld = held;
             int shots = _fire[id].Tick(Time.time, held, ref ammo);
             state.Ammo = ammo;
 
@@ -95,6 +113,7 @@ namespace VRFPS.Weapons
                 var muzzle = _rig.Current.Muzzle;
                 RequestFire(id, muzzle.position, muzzle.forward);
                 _rig.OnShot();
+                AnyShot?.Invoke(this, id, muzzle.position, muzzle.forward);
                 Haptics.Pulse(hand!.Value, 0.7f, 0.06f);
                 var support = _loadout.GripModel.BarrelHand;
                 if (support.HasValue) Haptics.Pulse(support.Value, 0.35f, 0.05f);
@@ -126,8 +145,10 @@ namespace VRFPS.Weapons
         {
             var id = _loadout.InHand;
             if (!id.HasValue) return;
-            _loadout.Inventory.Get(id.Value).Mode = _fire[id.Value].CycleMode();
+            var mode = _fire[id.Value].CycleMode();
+            _loadout.Inventory.Get(id.Value).Mode = mode;
             _loadout.Publish();
+            AnyFireModeChanged?.Invoke(this, id.Value, mode);
         }
 
         // ---------- Hôte ----------
@@ -163,15 +184,20 @@ namespace VRFPS.Weapons
             }
             var spec = WeaponCatalog.Get(id);
             var rng = new System.Random(unchecked((int)(seq * 2654435761u ^ (uint)OwnerClientId)));
-            var impacts = new List<Vector3>(spec.Pellets);
+            var points = new List<Vector3>(spec.Pellets);
+            var normals = new List<Vector3>(spec.Pellets);
+            var kinds = new List<byte>(spec.Pellets);
             for (int p = 0; p < spec.Pellets; p++)
             {
                 var dir = Spread(direction.normalized, spec.SpreadDeg, rng);
                 if (!Physics.Raycast(origin, dir, out var hit, MaxRange, ~0, QueryTriggerInteraction.Ignore)) continue;
-                impacts.Add(hit.point);
-                hit.collider.GetComponentInParent<IShootable>()?.ApplyHit(spec.DamagePerPellet, hit.point, OwnerClientId);
+                var target = hit.collider.GetComponentInParent<IShootable>();
+                points.Add(hit.point);
+                normals.Add(hit.normal);
+                kinds.Add((byte)(target != null ? ImpactSurface.Steel : ImpactSurface.Ground));
+                target?.ApplyHit(spec.DamagePerPellet, hit.point, OwnerClientId);
             }
-            ShotFxRpc((byte)id, impacts.ToArray());
+            ShotFxRpc((byte)id, origin, direction, points.ToArray(), normals.ToArray(), kinds.ToArray());
         }
 
         bool ServerAccept(WeaponId id)
@@ -196,7 +222,11 @@ namespace VRFPS.Weapons
             var spec = WeaponCatalog.Get(id);
             if (!_loadout.Ammo.Value.Get(id).CanReload(spec.MagazineSize)) return;
             _serverReloadEnd[id] = Time.time + spec.ReloadSeconds;
+            ReloadFxRpc((byte)id);
         }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        void ReloadFxRpc(byte weapon) => AnyReloadStarted?.Invoke(this, (WeaponId)weapon);
 
         void ServerTickReloads()
         {
@@ -224,10 +254,20 @@ namespace VRFPS.Weapons
         // ---------- Tous ----------
 
         [Rpc(SendTo.ClientsAndHost)]
-        void ShotFxRpc(byte weapon, Vector3[] impacts)
+        void ShotFxRpc(byte weapon, Vector3 origin, Vector3 direction, Vector3[] points, Vector3[] normals, byte[] kinds)
         {
-            if (!IsOwner && _rig) _rig.OnShot();
-            foreach (var p in impacts) SpawnImpact(p);
+            var id = (WeaponId)weapon;
+            if (!IsOwner)
+            {
+                if (_rig) _rig.OnShot();
+                var muzzle = View ? View.Muzzle : null;
+                AnyShot?.Invoke(this, id, muzzle ? muzzle.position : origin, muzzle ? muzzle.forward : direction);
+            }
+            for (int i = 0; i < points.Length; i++)
+            {
+                SpawnImpact(points[i]);
+                AnyImpact?.Invoke(this, new ImpactInfo(id, points[i], normals[i], (ImpactSurface)kinds[i], origin));
+            }
         }
 
         static void SpawnImpact(Vector3 point)
@@ -239,5 +279,18 @@ namespace VRFPS.Weapons
             go.transform.localScale = Vector3.one * 0.025f;
             Destroy(go, ImpactSeconds);
         }
+    }
+
+    public enum ImpactSurface : byte { Ground, Steel }
+
+    /// <summary>Un impact : arme, point, normale de la surface, type de surface, point de départ du tir.</summary>
+    public readonly struct ImpactInfo
+    {
+        public readonly WeaponId Weapon;
+        public readonly Vector3 Point, Normal, Origin;
+        public readonly ImpactSurface Surface;
+
+        public ImpactInfo(WeaponId weapon, Vector3 point, Vector3 normal, ImpactSurface surface, Vector3 origin)
+        { Weapon = weapon; Point = point; Normal = normal; Surface = surface; Origin = origin; }
     }
 }

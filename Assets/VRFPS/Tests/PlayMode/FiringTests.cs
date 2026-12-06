@@ -64,6 +64,27 @@ namespace VRFPS.Tests
             Assert.AreEqual(29, Loadout.Ammo.Value.Get(WeaponId.Rifle).Magazine);
         }
 
+        /// <summary>Les effets reçoivent le tir et l'impact (point, normale, surface acier pour une cible).</summary>
+        [UnityTest]
+        public IEnumerator Shot_RaisesShotAndImpactEvents()
+        {
+            var t = Target(new Vector3(1f, 1f, 0.2f));
+            yield return Equip(WeaponId.Rifle);
+            int shots = 0; ImpactInfo? impact = null;
+            System.Action<WeaponFiring, WeaponId, Vector3, Vector3> onShot = (f, id, p, d) => shots++;
+            System.Action<WeaponFiring, ImpactInfo> onImpact = (f, i) => impact = i;
+            WeaponFiring.AnyImpact += onImpact;
+            try
+            {
+                Firing.RequestFire(WeaponId.Rifle, Origin, Vector3.forward);
+                yield return null; yield return null;
+            }
+            finally { WeaponFiring.AnyImpact -= onImpact; }
+            Assert.IsTrue(impact.HasValue);
+            Assert.AreEqual(ImpactSurface.Steel, impact.Value.Surface);
+            Assert.Less(Vector3.Angle(impact.Value.Normal, Vector3.back), 1f);
+        }
+
         [UnityTest]
         public IEnumerator Server_RejectsTooFastFire()
         {

@@ -19,10 +19,24 @@ namespace VRFPS.Range
         static readonly List<Target> s_All = new List<Target>();
         public static IReadOnlyList<Target> All => s_All;
 
+        /// <summary>Sur chaque machine : la cible tombe (true) ou se relève (false). Pour les sons et effets.</summary>
+        public static event System.Action<Target, bool> AnyDownChanged;
+
         float _raiseAt;
 
-        public override void OnNetworkSpawn() => s_All.Add(this);
-        public override void OnNetworkDespawn() => s_All.Remove(this);
+        public override void OnNetworkSpawn()
+        {
+            s_All.Add(this);
+            Down.OnValueChanged += OnDownChanged;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            s_All.Remove(this);
+            Down.OnValueChanged -= OnDownChanged;
+        }
+
+        void OnDownChanged(bool was, bool now) => AnyDownChanged?.Invoke(this, now);
 
         public void ApplyHit(float damage, Vector3 point, ulong shooter)
         {
