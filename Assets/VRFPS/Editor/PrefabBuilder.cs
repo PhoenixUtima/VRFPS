@@ -16,6 +16,7 @@ namespace VRFPS.EditorTools
 
         public static void BuildAll()
         {
+            FxBuilder.BuildAll(); // effets (particules, douilles, marques) : Prefabs/Fx, Resources/VRFPS/FxLibrary
             var weapons = WeaponPrefabBuilder.BuildAll();
             var optics = OpticPrefabBuilder.BuildAll();
             BuildPlayer(weapons, optics);

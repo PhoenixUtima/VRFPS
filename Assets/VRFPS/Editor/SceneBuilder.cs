@@ -48,6 +48,7 @@ namespace VRFPS.EditorTools
             ground.GetComponent<Renderer>().sharedMaterial = Materials.Get("Ground", new Color(0.32f, 0.33f, 0.3f), smoothness: 0.1f);
 
             BuildLanes();
+            FxBuilder.PlaceAmbientDust(); // poussière dans le soleil sous l'auvent
             BuildRig();
             BuildNetwork();
 

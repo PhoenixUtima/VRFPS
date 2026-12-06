@@ -272,12 +272,9 @@ namespace VRFPS.Weapons
 
         static void SpawnImpact(Vector3 point)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "Impact";
-            Destroy(go.GetComponent<Collider>());
-            go.transform.position = point;
-            go.transform.localScale = Vector3.one * 0.025f;
-            Destroy(go, ImpactSeconds);
+            // Marque d'impact (objet « Impact »), étincelles, poussière : VRFPS.Fx.FxManager, abonné à AnyImpact
+            // (levé juste après). Ici, on s'assure seulement que le gestionnaire existe.
+            VRFPS.Fx.FxManager.Ensure();
         }
     }
 
