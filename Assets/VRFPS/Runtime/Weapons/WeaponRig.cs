@@ -1,7 +1,6 @@
 using System;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using VRFPS.Core;
 using VRFPS.Net;
 using VRFPS.Player;
@@ -38,23 +37,12 @@ namespace VRFPS.Weapons
             _loadout = GetComponent<PlayerLoadout>();
             _loadout.Changed += Refresh;
             Refresh();
-            if (!IsOwner) return;
-            _inputs = FindAnyObjectByType<PlayerInputs>();
-            if (_inputs)
-            {
-                _inputs.GripPressed += OnGripPressed;
-                _inputs.GripReleased += OnGripReleased;
-            }
+            if (IsOwner) _inputs = FindAnyObjectByType<PlayerInputs>();
         }
 
         public override void OnNetworkDespawn()
         {
             if (_loadout) _loadout.Changed -= Refresh;
-            if (_inputs)
-            {
-                _inputs.GripPressed -= OnGripPressed;
-                _inputs.GripReleased -= OnGripReleased;
-            }
             if (_view) Destroy(_view.gameObject);
         }
 
@@ -72,19 +60,29 @@ namespace VRFPS.Weapons
 
         Vector3 Palm(HandSide hand) => _avatar.Hand(hand).position;
 
-        void OnGripPressed(HandSide hand)
+        /// <summary>Distance paume → surface de la zone du canon de l'arme en main (∞ sans arme).</summary>
+        public float BarrelDistance(HandSide hand) =>
+            _view ? WeaponView.SurfaceDistance(_view.BarrelZone, Palm(hand)) : float.PositiveInfinity;
+
+        /// <summary>Propriétaire : la main presse la gâchette latérale — prise au contact réel de la poignée ou du canon.</summary>
+        public bool TryGrabWeapon(HandSide hand)
         {
-            if (!_view) return;
+            if (!IsOwner || !_view) return false;
             var palm = Palm(hand);
             var r = _loadout.GripModel.TryGrab(hand,
                 WeaponView.SurfaceDistance(_view.GripZone, palm),
                 WeaponView.SurfaceDistance(_view.BarrelZone, palm));
-            if (r == GrabResult.None) return;
+            if (r == GrabResult.None) return false;
             _loadout.Publish();
             Haptics.Pulse(hand, 0.2f, 0.03f);
+            return true;
         }
 
-        void OnGripReleased(HandSide hand) => Handle(_loadout.GripModel.Release(hand));
+        /// <summary>Propriétaire : la main relâche la gâchette latérale.</summary>
+        public void ReleaseWeapon(HandSide hand)
+        {
+            if (IsOwner) Handle(_loadout.GripModel.Release(hand));
+        }
 
         void Handle(ReleaseResult r)
         {
@@ -95,16 +93,6 @@ namespace VRFPS.Weapons
         void Update()
         {
             if (!IsSpawned || !IsOwner) return;
-
-            // Touches de debug 1-4 (retirées avec les panneaux d'inventaire, Task 11).
-            var kb = Keyboard.current;
-            if (kb != null)
-            {
-                if (kb.digit1Key.wasPressedThisFrame) _loadout.Equip(WeaponId.Pistol, HandSide.Right);
-                if (kb.digit2Key.wasPressedThisFrame) _loadout.Equip(WeaponId.Rifle, HandSide.Right);
-                if (kb.digit3Key.wasPressedThisFrame) _loadout.Equip(WeaponId.Shotgun, HandSide.Right);
-                if (kb.digit4Key.wasPressedThisFrame) _loadout.Equip(WeaponId.Sniper, HandSide.Right);
-            }
 
             if (!_inputs) return;
             foreach (HandSide hand in new[] { HandSide.Left, HandSide.Right })

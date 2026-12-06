@@ -30,6 +30,10 @@ namespace VRFPS.EditorTools
             PlayerPrefabFactory.Populate(root);
             root.GetComponent<WeaponRig>().Prefabs = weapons;
             root.GetComponent<VRFPS.Sights.OpticMount>().Prefabs = optics;
+            var holo = Materials.WithShader("Holo", "VRFPS/Holo");
+            root.GetComponent<VRFPS.UI.WeaponInventoryPanel>().HoloMaterial = holo;
+            root.GetComponent<VRFPS.UI.OpticInventoryPanel>().HoloMaterial = holo;
+            root.GetComponent<VRFPS.Sights.RailMount>().GhostMaterial = holo;
             return Save(root, PlayerPath);
         }
 

@@ -522,6 +522,10 @@ GameObject:
   - component: {fileID: 2085287357763639404}
   - component: {fileID: 2167512740682259872}
   - component: {fileID: 545959740721509118}
+  - component: {fileID: 3649158197108676248}
+  - component: {fileID: 4052587134167256255}
+  - component: {fileID: 8664459135182955748}
+  - component: {fileID: 1075015138926420868}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -655,3 +659,55 @@ MonoBehaviour:
   - {fileID: 8432853685455629, guid: 0af5c4ab999c0024897caebc658ab454, type: 3}
   - {fileID: 558629962091793386, guid: 59d3f8f1721fd384c8aff7cffba77888, type: 3}
   - {fileID: 756844279261001618, guid: 1443f2a9ead55b34c96b1cc335ebf159, type: 3}
+--- !u!114 &3649158197108676248
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 665b163fcc828a0418870605c1a63ac7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Sights.RailMount
+  GhostMaterial: {fileID: 2100000, guid: 416dd6e6677bf674e98a5821813924c9, type: 2}
+--- !u!114 &4052587134167256255
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e846923618a590740b43c8c2850d3a2d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.UI.WeaponInventoryPanel
+  HoloMaterial: {fileID: 2100000, guid: 416dd6e6677bf674e98a5821813924c9, type: 2}
+--- !u!114 &8664459135182955748
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f4174719539ab54d9e545fe811eff73, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.UI.OpticInventoryPanel
+  HoloMaterial: {fileID: 2100000, guid: 416dd6e6677bf674e98a5821813924c9, type: 2}
+--- !u!114 &1075015138926420868
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 12c1e919d12eec74993cc8bf0e8a1795, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Player.HandInteraction
+  ShowTopMostFoldoutHeaderGroup: 1

@@ -1,0 +1,203 @@
+using UnityEngine;
+using VRFPS.Core;
+using VRFPS.Net;
+using VRFPS.Weapons;
+
+namespace VRFPS.Sights
+{
+    /// <summary>
+    /// Viseurs à la main (propriétaire). Une main libre attrape l'optique montée : près du rail elle glisse
+    /// (RailPos), éloignée de plus de SnapDistance elle se détache (retour à l'inventaire, portée en main).
+    /// Une optique portée près du rail d'une arme compatible affiche un fantôme à la position d'accroche ;
+    /// lâchée là, elle se monte ; lâchée ailleurs, elle reste dans l'inventaire. Tout passe par LoadoutNet.
+    /// </summary>
+    public class RailMount : MonoBehaviour
+    {
+        public const float GrabReach = 0.05f;
+        public Material GhostMaterial;
+
+        enum Mode { None, Sliding, Carrying }
+
+        class HandState
+        {
+            public Mode Mode;
+            public Optic Optic;
+            public Vector3 Offset;
+            public OpticView Visual;
+            public OpticView Ghost;
+            public bool SnapValid;
+            public float SnapPos;
+        }
+
+        readonly HandState[] _hands = { new HandState(), new HandState() };
+        PlayerLoadout _loadout;
+        PlayerAvatar _avatar;
+        WeaponRig _rig;
+        OpticMount _mount;
+
+        void Awake()
+        {
+            _loadout = GetComponent<PlayerLoadout>();
+            _avatar = GetComponent<PlayerAvatar>();
+            _rig = GetComponent<WeaponRig>();
+            _mount = GetComponent<OpticMount>();
+        }
+
+        public Optic? Carried(HandSide hand)
+        {
+            var s = _hands[(int)hand];
+            return s.Mode == Mode.Carrying ? s.Optic : (Optic?)null;
+        }
+
+        public bool GhostVisible(HandSide hand)
+        {
+            var s = _hands[(int)hand];
+            return s.Mode == Mode.Carrying && s.SnapValid;
+        }
+
+        public bool Busy(HandSide hand) => _hands[(int)hand].Mode != Mode.None;
+
+        /// <summary>Distance paume → corps de l'optique (pied + axe de visée sur la longueur du tube).</summary>
+        public static float Distance(OpticView optic, Vector3 palm)
+        {
+            float d = Vector3.Distance(palm, optic.transform.position);
+            if (!optic.LensCenter) return d;
+            var a = optic.LensCenter.position;
+            var b = a + optic.LensCenter.forward * Mathf.Max(optic.TubeLength, 0.03f);
+            var ab = b - a;
+            float t = Mathf.Clamp01(Vector3.Dot(palm - a, ab) / ab.sqrMagnitude);
+            return Mathf.Min(d, Vector3.Distance(palm, a + ab * t));
+        }
+
+        public bool TryGrabMounted(HandSide hand, Vector3 palm)
+        {
+            var s = _hands[(int)hand];
+            if (s.Mode != Mode.None || _loadout.GripModel.PartOf(hand) != GripPart.None) return false;
+            var optic = _mount.Current;
+            if (!optic || !_rig.Current) return false;
+            float d = Distance(optic, palm);
+            if (d > GrabReach || _rig.BarrelDistance(hand) < d) return false;
+            s.Mode = Mode.Sliding;
+            s.Optic = optic.Type;
+            s.Offset = optic.transform.position - palm;
+            Haptics.Pulse(hand, 0.15f, 0.02f);
+            return true;
+        }
+
+        public void BeginCarry(HandSide hand, Optic optic)
+        {
+            var s = _hands[(int)hand];
+            Clear(s);
+            s.Mode = Mode.Carrying;
+            s.Optic = optic;
+            s.Offset = Vector3.zero;
+            Haptics.Pulse(hand, 0.15f, 0.02f);
+        }
+
+        /// <summary>Relâchement de la gâchette latérale ; renvoie vrai si cette main tenait une optique.</summary>
+        public bool Release(HandSide hand)
+        {
+            var s = _hands[(int)hand];
+            if (s.Mode == Mode.None) return false;
+            if (s.Mode == Mode.Carrying && s.SnapValid && _loadout.Inventory.InHand is WeaponId id)
+            {
+                if (_loadout.Optics.TryAttach(_loadout.Inventory.Get(id), s.Optic, s.SnapPos))
+                {
+                    _loadout.Publish();
+                    Haptics.Pulse(hand, 0.3f, 0.04f);
+                }
+            }
+            Clear(s);
+            return true;
+        }
+
+        void Clear(HandState s)
+        {
+            if (s.Visual) Destroy(s.Visual.gameObject);
+            if (s.Ghost) Destroy(s.Ghost.gameObject);
+            s.Visual = s.Ghost = null;
+            s.Mode = Mode.None;
+            s.SnapValid = false;
+        }
+
+        void Update()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var s = _hands[i];
+                if (s.Mode == Mode.None) continue;
+                var hand = _avatar.Hand((HandSide)i);
+                var point = hand.position + s.Offset;
+                var view = _rig.Current;
+
+                if (s.Mode == Mode.Sliding)
+                {
+                    var inHand = _loadout.Inventory.InHand;
+                    if (!view || !inHand.HasValue || _loadout.Inventory.Get(inHand.Value).Optic != s.Optic)
+                    {
+                        Clear(s);
+                        continue;
+                    }
+                    var state = _loadout.Inventory.Get(inHand.Value);
+                    if (RailMath.TrySnap(point, view.RailStart.position, view.RailEnd.position, out float pos))
+                    {
+                        var spec = WeaponCatalog.Get(state.Id);
+                        pos = Mathf.Clamp(pos, spec.RailMin, spec.RailMax);
+                        if (Mathf.Abs(pos - state.RailPos) > 0.001f)
+                        {
+                            state.RailPos = pos;
+                            _loadout.Publish();
+                        }
+                        continue;
+                    }
+                    _loadout.Optics.Detach(state);
+                    _loadout.Publish();
+                    s.Mode = Mode.Carrying;
+                    Haptics.Pulse((HandSide)i, 0.25f, 0.03f);
+                }
+
+                // Portée en main : le visuel suit la main, le fantôme montre l'accroche possible.
+                if (!s.Visual) s.Visual = Spawn(s.Optic, false);
+                if (s.Visual) s.Visual.transform.SetPositionAndRotation(point, hand.rotation);
+
+                s.SnapValid = view && WeaponCatalog.IsCompatible(view.Id, s.Optic)
+                              && RailMath.TrySnap(point, view.RailStart.position, view.RailEnd.position, out s.SnapPos);
+                if (s.SnapValid)
+                {
+                    var spec = WeaponCatalog.Get(view.Id);
+                    s.SnapPos = Mathf.Clamp(s.SnapPos, spec.RailMin, spec.RailMax);
+                    if (!s.Ghost) s.Ghost = Spawn(s.Optic, true);
+                    if (s.Ghost)
+                    {
+                        s.Ghost.gameObject.SetActive(true);
+                        s.Ghost.transform.SetParent(view.transform, false);
+                        s.Ghost.transform.localPosition = OpticMount.RailLocalPosition(view, s.SnapPos);
+                        s.Ghost.transform.localRotation = Quaternion.identity;
+                    }
+                }
+                else if (s.Ghost) s.Ghost.gameObject.SetActive(false);
+            }
+        }
+
+        OpticView Spawn(Optic optic, bool ghost)
+        {
+            var prefab = (int)optic < _mount.Prefabs.Length ? _mount.Prefabs[(int)optic] : null;
+            if (!prefab) return null;
+            var v = Instantiate(prefab);
+            v.name = prefab.name + (ghost ? " (fantôme)" : " (en main)");
+            if (ghost && GhostMaterial)
+                foreach (var r in v.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mats = r.sharedMaterials;
+                    for (int m = 0; m < mats.Length; m++) mats[m] = GhostMaterial;
+                    r.sharedMaterials = mats;
+                }
+            return v;
+        }
+
+        void OnDestroy()
+        {
+            foreach (var s in _hands) Clear(s);
+        }
+    }
+}

@@ -11,12 +11,25 @@ namespace VRFPS.Tests
     {
         [TestCase("VRFPS/ReflexSight")]
         [TestCase("VRFPS/ScopeLens")]
+        [TestCase("VRFPS/Holo")]
         public void Shader_CompilesWithoutError(string name)
         {
             var s = Shader.Find(name);
             Assert.IsNotNull(s, name);
             Assert.IsFalse(ShaderUtil.ShaderHasError(s), name);
             Assert.IsTrue(s.isSupported, name);
+        }
+
+        [Test]
+        public void PlayerPanels_AndGhost_UseHoloMaterial()
+        {
+            var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
+            var w = player.GetComponent<VRFPS.UI.WeaponInventoryPanel>();
+            var o = player.GetComponent<VRFPS.UI.OpticInventoryPanel>();
+            var r = player.GetComponent<RailMount>();
+            Assert.IsTrue(w && o && r && player.GetComponent<VRFPS.Player.HandInteraction>());
+            foreach (var m in new[] { w.HoloMaterial, o.HoloMaterial, r.GhostMaterial })
+                Assert.AreEqual("VRFPS/Holo", m ? m.shader.name : null);
         }
 
         [Test]
