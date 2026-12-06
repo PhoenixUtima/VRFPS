@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c590c5cbeea390429ab342f9a1445bd, type: 3}
+  m_Name: FxLibrary
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Fx.FxLibrary
+  Flashes:
+  - {fileID: 6305817019725794692, guid: 69a0de3451a78cc4681eae3896b6b7ca, type: 3}
+  - {fileID: 7846253045985525452, guid: 16aedf2c156670c4ab1c03858a225bb4, type: 3}
+  - {fileID: 2666829998132063739, guid: 46c884598f5682a438897a66dd9d735e, type: 3}
+  - {fileID: 2055146924680207487, guid: eed3166d81175fa41af5088bdca4888d, type: 3}
+  Smoke: {fileID: 5230840277077701031, guid: 99fabe3ec07b12a46b6b0b1ee533dee3, type: 3}
+  Sparks: {fileID: 86864913333603716, guid: b432c20293a6c3c4ebc0adf4f866e08e, type: 3}
+  Glow: {fileID: 1044701884378802991, guid: a0da9c41774d5cd49b37ee417451a8f4, type: 3}
+  Chips: {fileID: 9101370095820573033, guid: e34f20a98de8ae247a0628808a4f8370, type: 3}
+  Dust: {fileID: 2633085872171815685, guid: e39387485b595154ab9e7b33c7bb9113, type: 3}
+  Clods: {fileID: 8745255844270881600, guid: 8d6388fcee28c0641a096902aff89256, type: 3}
+  CasingPrefab: {fileID: 2542708173119640418, guid: 650824cd0cd8d084fb2ecd5795f59327, type: 3}
+  CasingMeshes:
+  - {fileID: 4300000, guid: 5b7c7accc24d5474b8fd3a5e39f0d41b, type: 2}
+  - {fileID: 4300000, guid: 8ed5ca32d22edc34eb9477e0cf568652, type: 2}
+  - {fileID: 4300000, guid: fcabe36cfe7ae0342997ca507f586ec4, type: 2}
+  - {fileID: 4300000, guid: 6e4bef192637fdf488f3b437198805d0, type: 2}
+  Brass: {fileID: 2100000, guid: 0d234049d4a26a54ebc357a669d7a3eb, type: 2}
+  ShellPlastic: {fileID: 2100000, guid: 65d5a80ec73e64946a6d827a21c81b7a, type: 2}
+  MarkPrefab: {fileID: 7171811574862356434, guid: 7f61c51ad3e1b9b4a8e26ea07f95b4e0, type: 3}
+  SteelMark: {fileID: 2100000, guid: 48af75ed576b88045840c212a99a0ce5, type: 2}
+  GroundMark: {fileID: 2100000, guid: a833f1e24a7270d4e97368131b875485, type: 2}
+  AmbientDust: {fileID: 7528822123069407082, guid: 2e3ea646401d0db479d7493b8547961e, type: 3}
