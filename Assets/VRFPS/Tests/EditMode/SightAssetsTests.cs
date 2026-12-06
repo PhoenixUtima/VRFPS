@@ -44,6 +44,36 @@ namespace VRFPS.Tests
             Assert.Less(Vector3.Dot(v.FrontLens.transform.forward, Vector3.forward), -0.99f, "quad visible depuis l'avant");
         }
 
+        [TestCase("Scope4x")]
+        [TestCase("Scope8x")]
+        public void Scopes_FrontLens_IsNotHiddenByTheBody(string name)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{name}.prefab");
+            var go = (GameObject)Object.Instantiate(prefab, new Vector3(0f, 50f, 0f), Quaternion.identity);
+            try
+            {
+                foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+                    if (mf.name != "FrontLens" && mf.name != "Lens") mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+                Physics.SyncTransforms();
+                var v = go.GetComponent<OpticView>();
+                var target = v.FrontLensCenter.position;
+                var from = target + Vector3.forward * 0.3f;
+                bool blocked = Physics.Raycast(from, Vector3.back, out var hit, 0.3f - 0.0005f);
+                Assert.IsFalse(blocked, blocked ? $"masquée par {hit.collider.name} à {hit.distance:0.0000} m" : "");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [TestCase("Scope4x")]
+        [TestCase("Scope8x")]
+        public void ScopeLens_HasAnEyeMask_ForTheOtherEye(string name)
+        {
+            var v = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{name}.prefab").GetComponent<OpticView>();
+            var mat = v.Lens.sharedMaterial;
+            Assert.IsTrue(mat.HasProperty("_EyeMaskRadius"));
+            Assert.That(mat.GetFloat("_EyeMaskRadius"), Is.InRange(0.015f, 0.03f), "assez large pour viser facilement, l'autre œil (≈3 cm) ne voit pas l'image");
+        }
+
         [Test]
         public void Player_WearsAThighHolster_WithAModel()
         {

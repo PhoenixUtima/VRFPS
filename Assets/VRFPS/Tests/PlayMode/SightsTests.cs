@@ -152,6 +152,21 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator ScopeCamera_EyeBesideTheScope_DoesNotRender()
+        {
+            yield return Equip(WeaponId.Sniper);
+            var scope = Rig.Current.GetComponentInChildren<OpticView>();
+            var lens = scope.LensCenter;
+            // Arme tenue verticale près du visage : l'œil sur le côté, dans le demi-espace mais hors de l'axe.
+            _eye.transform.position = lens.position - lens.forward * 0.02f + lens.right * 0.15f;
+            yield return null; yield return null;
+            Assert.IsFalse(ScopeCamera.Local.Camera.enabled, "côté oculaire");
+            _eye.transform.position = scope.FrontLensCenter.position + lens.forward * 0.02f + lens.right * 0.15f;
+            yield return null; yield return null;
+            Assert.IsFalse(ScopeCamera.Local.Camera.enabled, "côté objectif");
+        }
+
+        [UnityTest]
         public IEnumerator ScopeCamera_LookingIntoTheObjective_Dezooms()
         {
             yield return Equip(WeaponId.Sniper);

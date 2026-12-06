@@ -26,10 +26,28 @@ namespace VRFPS.Core
         public static Pose OnBarrel(Vector3 axisStart, Vector3 axisEnd, Vector3 handPos, Quaternion handRot,
             float radialOffset, float backSign)
         {
+            bool reversed = false;
+            return OnBarrel(axisStart, axisEnd, handPos, handRot, radialOffset, backSign, ref reversed);
+        }
+
+        /// <summary>Seuil d'hystérésis du retournement : poing presque perpendiculaire au canon → on garde le côté.</summary>
+        public const float FlipHysteresis = 0.25f;
+
+        /// <summary>
+        /// Comme ci-dessus, avec hystérésis : <paramref name="reversed"/> (gardé par l'appelant d'une image à l'autre)
+        /// ne change que quand le poing est franchement dans l'autre sens (|cos| ≥ <see cref="FlipHysteresis"/>), pour
+        /// qu'un poing tenu à la verticale (garde-main pris comme une poignée) ne bascule pas d'une image à l'autre.
+        /// </summary>
+        public static Pose OnBarrel(Vector3 axisStart, Vector3 axisEnd, Vector3 handPos, Quaternion handRot,
+            float radialOffset, float backSign, ref bool reversed)
+        {
             var axis = axisEnd - axisStart;
             var dir = axis.sqrMagnitude > 1e-12f ? axis.normalized : handRot * Vector3.up;
             var up = handRot * Vector3.up;
-            if (Vector3.Dot(up, dir) < 0f) dir = -dir; // poignet retourné : le poing tient le canon à l'envers
+            float cos = Vector3.Dot(up, dir);
+            if (cos <= -FlipHysteresis) reversed = true;
+            else if (cos >= FlipHysteresis) reversed = false;
+            if (reversed) dir = -dir; // poignet retourné : le poing tient le canon à l'envers
             var rot = Quaternion.FromToRotation(up, dir) * handRot;
             var pos = ClosestOnSegment(axisStart, axisEnd, handPos) + rot * Vector3.right * (backSign * radialOffset);
             return new Pose(pos, rot);

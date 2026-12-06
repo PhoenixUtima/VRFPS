@@ -147,6 +147,8 @@ namespace VRFPS.Player.Hands
         public static Pose CrossePose(WeaponView view) =>
             new Pose(view.GripPoint.position, view.GripPoint.rotation * Quaternion.Euler(HandPoses.CrosseTiltDeg, 0f, 0f));
 
+        bool _barrelReversed;
+
         /// <summary>Pose de soutien : collée au point de l'axe du garde-main le plus proche de la manette.</summary>
         public Pose SupportPose(CapsuleCollider zone, Transform frame)
         {
@@ -155,7 +157,8 @@ namespace VRFPS.Player.Hands
             var s = zt.lossyScale;
             float radius = zone.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
             return HandPoseSnap.OnBarrel(zt.TransformPoint(a), zt.TransformPoint(b), frame.position, frame.rotation,
-                Mathf.Max(0f, radius * SupportRadiusFactor - HandPoses.FistRadius), Side == HandSide.Right ? 1f : -1f);
+                Mathf.Max(0f, radius * SupportRadiusFactor - HandPoses.FistRadius), Side == HandSide.Right ? 1f : -1f,
+                ref _barrelReversed);
         }
 
         /// <summary>Oriente les os d'après des angles de pose (<see cref="HandJoint"/>).</summary>

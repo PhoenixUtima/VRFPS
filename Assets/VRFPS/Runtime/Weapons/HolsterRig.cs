@@ -9,7 +9,8 @@ namespace VRFPS.Weapons
 {
     /// <summary>
     /// Armes rangées sur le corps (dos gauche / droit, cuisse), visibles chez tous les joueurs d'après l'état partagé.
-    /// Le repère du corps est déduit de la tête (cap avec zone morte, sol = origine du joueur).
+    /// Le repère du corps est déduit de la tête (cap avec zone morte). La hauteur des yeux au-dessus du sol (accroupi,
+    /// assis) est mesurée chez le propriétaire dans son rig XR et partagée, pour placer l'étui de cuisse.
     /// </summary>
     [DefaultExecutionOrder(110)]
     public class HolsterRig : NetworkBehaviour
@@ -27,6 +28,12 @@ namespace VRFPS.Weapons
         OpticMount _mount;
         float _bodyYaw;
         bool _yawReady;
+        Transform _xrOrigin;
+
+        readonly NetworkVariable<float> _eyeHeight = new NetworkVariable<float>(HolsterLayout.StandingEyeHeight,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>Hauteur des yeux au-dessus du sol du joueur (m).</summary>
+        public float EyeHeight => _eyeHeight.Value;
 
         struct Shown { public WeaponView View; public WeaponSlotNet Slot; }
         readonly Dictionary<WeaponId, Shown> _shown = new Dictionary<WeaponId, Shown>();
@@ -45,13 +52,13 @@ namespace VRFPS.Weapons
         public WeaponLocation? HolsterAt(Vector3 palm)
         {
             UpdateYaw();
-            return HolsterLayout.HolsterAt(palm, _avatar.Head.position, BodyYaw);
+            return HolsterLayout.HolsterAt(palm, _avatar.Head.position, BodyYaw, EyeHeight);
         }
 
         public Vector3 GrabPoint(WeaponLocation holster)
         {
             UpdateYaw();
-            return HolsterLayout.GrabPoint(holster, _avatar.Head.position, BodyYaw);
+            return HolsterLayout.GrabPoint(holster, _avatar.Head.position, BodyYaw, EyeHeight);
         }
 
         /// <summary>Copie affichée de l'arme si elle est dans un étui.</summary>
@@ -68,6 +75,7 @@ namespace VRFPS.Weapons
         {
             if (!IsSpawned || !_avatar.Head) return;
             UpdateYaw();
+            MeasureEyeHeight();
             PoseThighHolster();
             var net = _loadout.Loadout.Value;
             foreach (var spec in WeaponCatalog.All)
@@ -93,9 +101,23 @@ namespace VRFPS.Weapons
                     _shown[id] = s;
                 }
                 var pose = HolsterLayout.WeaponPose(loc, prefab.GripPoint ? prefab.GripPoint.localPosition : Vector3.zero,
-                    _avatar.Head.position, BodyYaw);
+                    _avatar.Head.position, BodyYaw, EyeHeight);
                 s.View.transform.SetPositionAndRotation(pose.position, pose.rotation);
             }
+        }
+
+        /// <summary>Propriétaire : hauteur des yeux dans le rig XR (son origine est au sol), partagée au-delà de 2 cm.</summary>
+        void MeasureEyeHeight()
+        {
+            if (!IsOwner) return;
+            if (!_xrOrigin)
+            {
+                var loco = FindAnyObjectByType<VRFPS.Player.RigLocomotion>();
+                if (!loco) return;
+                _xrOrigin = loco.transform;
+            }
+            float h = _xrOrigin.InverseTransformPoint(_avatar.Head.position).y;
+            if (Mathf.Abs(h - _eyeHeight.Value) > 0.02f) _eyeHeight.Value = h;
         }
 
         /// <summary>L'étui reste sur la cuisse, pistolet rangé ou non.</summary>
@@ -110,7 +132,7 @@ namespace VRFPS.Weapons
             }
             var pistol = (int)WeaponId.Pistol < _rig.Prefabs.Length ? _rig.Prefabs[(int)WeaponId.Pistol] : null;
             var grip = pistol && pistol.GripPoint ? pistol.GripPoint.localPosition : Vector3.zero;
-            var pose = HolsterLayout.WeaponPose(WeaponLocation.Thigh, grip, _avatar.Head.position, BodyYaw);
+            var pose = HolsterLayout.WeaponPose(WeaponLocation.Thigh, grip, _avatar.Head.position, BodyYaw, EyeHeight);
             _thighHolster.SetPositionAndRotation(pose.position, pose.rotation);
         }
 

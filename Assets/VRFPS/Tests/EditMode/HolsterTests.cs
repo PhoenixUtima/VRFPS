@@ -187,6 +187,27 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Thigh_FollowsCrouching_ThroughEyeHeight()
+        {
+            var id = Quaternion.identity;
+            float standing = HolsterLayout.GrabPoint(TH, Head, id, HolsterLayout.StandingEyeHeight).y;
+            Assert.AreEqual(Head.y - HolsterLayout.ThighDrop, standing, 1e-4f, "debout : inchangé");
+            var crouchHead = new Vector3(Head.x, 1.0f, Head.z);
+            float crouched = HolsterLayout.GrabPoint(TH, crouchHead, id, 1.0f).y;
+            Assert.That(crouched, Is.InRange(0.4f, 0.55f), "accroupi : à la cuisse, pas à la cheville");
+            Assert.AreEqual(TH, HolsterLayout.HolsterAt(HolsterLayout.GrabPoint(TH, crouchHead, id, 1.0f), crouchHead, id, 1.0f));
+        }
+
+        [Test]
+        public void HolsterAt_ChestAndFrontOfShoulder_AreNotTheBack()
+        {
+            var id = Quaternion.identity;
+            Assert.IsNull(HolsterLayout.HolsterAt(Head + new Vector3(0.12f, -0.3f, 0.0f), Head, id), "main contre la poitrine");
+            Assert.IsNull(HolsterLayout.HolsterAt(Head + new Vector3(0.2f, -0.25f, -0.02f), Head, id), "devant l'épaule");
+            Assert.AreEqual(BR, HolsterLayout.HolsterAt(Head + new Vector3(0.2f, -0.25f, -0.12f), Head, id), "derrière l'épaule");
+        }
+
+        [Test]
         public void HolsterAt_BackZone_IsGenerous()
         {
             var id = Quaternion.identity;

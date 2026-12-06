@@ -326,6 +326,26 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void OnBarrel_NearPerpendicular_KeepsPreviousSide_NoFlicker()
+        {
+            var start = new Vector3(0f, 1f, 0f); var end = new Vector3(0f, 1f, 0.4f);
+            // Poing presque perpendiculaire au canon : le signe du produit scalaire oscille autour de 0.
+            bool reversed = false;
+            Quaternion? last = null;
+            foreach (float tilt in new[] { 2f, -2f, 3f, -4f, 1f, -1f })
+            {
+                var handRot = Quaternion.Euler(90f + tilt, 0f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
+                var p = HandPoseSnap.OnBarrel(start, end, new Vector3(0f, 0.95f, 0.2f), handRot, 0f, 1f, ref reversed);
+                if (last.HasValue) Assert.Less(Quaternion.Angle(last.Value, p.rotation), 20f, $"pas de bascule à {tilt}°");
+                last = p.rotation;
+            }
+            Assert.IsFalse(reversed);
+            var down = Quaternion.LookRotation(Vector3.up, Vector3.back); // poing pointé vers l'arrière du canon
+            HandPoseSnap.OnBarrel(start, end, new Vector3(0f, 0.95f, 0.2f), down, 0f, 1f, ref reversed);
+            Assert.IsTrue(reversed, "franchement retourné : bascule");
+        }
+
+        [Test]
         public void OnBarrel_KeepsRollAroundBarrel()
         {
             var start = Vector3.zero; var end = new Vector3(0f, 0f, 0.3f);

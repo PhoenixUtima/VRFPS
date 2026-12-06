@@ -13,6 +13,8 @@ namespace VRFPS.Sights
     public class ScopeCamera : MonoBehaviour
     {
         public const float MaxEyeDistance = 0.3f;
+        /// <summary>Cosinus minimal entre l'axe de la lunette et la direction de l'œil (cône d'environ 60°).</summary>
+        public const float MinAxisCos = 0.5f;
         static readonly int ScopeTexId = Shader.PropertyToID("_ScopeTex");
         static readonly int ActiveId = Shader.PropertyToID("_Active");
         static readonly int ReticleId = Shader.PropertyToID("_ShowReticle");
@@ -60,7 +62,7 @@ namespace VRFPS.Sights
             int size = TextureSize(scope.Type);
             if (!_rt || _rt.width != size)
             {
-                if (_rt) _rt.Release();
+                if (_rt) { _rt.Release(); Destroy(_rt); }
                 _rt = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32) { name = "ScopeRT", antiAliasing = 2 };
             }
             Camera.targetTexture = _rt;
@@ -88,9 +90,11 @@ namespace VRFPS.Sights
             {
                 var e = eye.transform.position;
                 var d = e - lens.position;
-                rear = d.magnitude <= MaxEyeDistance && Vector3.Dot(d, lens.forward) < 0f;
+                // Œil proche ET dans un cône autour de l'axe (arme portée près du visage, œil sur le côté : rien).
+                rear = d.magnitude <= MaxEyeDistance && Vector3.Dot(d.normalized, -lens.forward) > MinAxisCos;
                 var f = Bound.FrontLensCenter;
-                front = !rear && f && Bound.FrontLens && (e - f.position).magnitude <= MaxEyeDistance && Vector3.Dot(e - f.position, lens.forward) > 0f;
+                var df = f ? e - f.position : Vector3.zero;
+                front = !rear && f && Bound.FrontLens && df.magnitude <= MaxEyeDistance && Vector3.Dot(df.normalized, lens.forward) > MinAxisCos;
             }
             if (rear)
             {
@@ -130,7 +134,7 @@ namespace VRFPS.Sights
 
         void OnDestroy()
         {
-            if (_rt) _rt.Release();
+            if (_rt) { _rt.Release(); Destroy(_rt); }
             if (s_local == this) s_local = null;
         }
     }

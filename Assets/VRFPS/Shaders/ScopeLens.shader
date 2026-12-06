@@ -1,6 +1,8 @@
 // Lentille de lunette (oculaire, ou objectif quand on regarde à l'envers). Affiche l'image de la caméra
 // de lunette (_ScopeTex) en image fixe dans le disque de la lentille : pas d'ombre ni de décalage selon
 // la position de l'œil (choix de l'utilisateur : visée plus simple). Léger assombrissement du bord.
+// Masque par œil (sans décalage d'image) : l'œil qui n'est pas dans l'axe (à plus de _EyeMaskRadius sur le côté,
+// l'autre œil en VR) voit la lentille noire, sinon les deux yeux fixent une image collée à 8 cm (diplopie).
 // _ShowReticle : réticule « duplex » (oculaire) ou non (objectif).
 Shader "VRFPS/ScopeLens"
 {
@@ -14,6 +16,7 @@ Shader "VRFPS/ScopeLens"
         _EyeRadius ("Eye Box Radius (m)", Float) = 0.015
         _ImageShift ("Image Shift per Eye Box", Float) = 0.15
         _ShadowShift ("Shadow Shift per Eye Box", Float) = 0.6
+        _EyeMaskRadius ("Eye Mask Radius (m)", Float) = 0.025
         _ReticleColor ("Reticle Color", Color) = (0, 0, 0, 1)
         _LineWidth ("Reticle Line Half Width (lens units)", Float) = 0.004
         _IdleColor ("Inactive Glass Color", Color) = (0.02, 0.03, 0.05, 1)
@@ -44,6 +47,7 @@ Shader "VRFPS/ScopeLens"
                 float _EyeRadius;
                 float _ImageShift;
                 float _ShadowShift;
+                float _EyeMaskRadius;
                 half4 _ReticleColor;
                 float _LineWidth;
                 half4 _IdleColor;
@@ -87,6 +91,13 @@ Shader "VRFPS/ScopeLens"
 
                 // Image fixe, bord légèrement assombri.
                 float vis = 1 - 0.55 * smoothstep(0.82, 1.0, length(p));
+
+                // Écart latéral de cet œil à l'axe de la lentille (par œil en stéréo instanciée).
+                float3 d = GetCameraPositionWS() - TransformObjectToWorld(float3(0, 0, 0));
+                float3 right = normalize(TransformObjectToWorldDir(float3(1, 0, 0)));
+                float3 up = normalize(TransformObjectToWorldDir(float3(0, 1, 0)));
+                float lat = length(float2(dot(d, right), dot(d, up)));
+                vis *= 1 - smoothstep(_EyeMaskRadius * 0.75, _EyeMaskRadius, lat);
                 float2 q = p;
                 half3 img = _Active > 0.5
                     ? SAMPLE_TEXTURE2D(_ScopeTex, sampler_ScopeTex, q * 0.5 + 0.5).rgb
