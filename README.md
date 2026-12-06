@@ -1,0 +1,105 @@
+# VRFPS — prototype de FPS en réalité virtuelle (PC VR)
+
+Stand de tir en solo, mais conçu pour le multijoueur : le solo est une partie hébergée par un seul joueur
+(Netcode for GameObjects). Le joueur tient les armes à une ou deux mains, vise dans de vraies lunettes
+(image grossie dans la lentille, ombre quand l'œil est mal placé), monte les viseurs à la main sur un rail,
+et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
+
+- Conception : `docs/superpowers/specs/2026-12-06-proto-fps-vr-design.md`
+- Plan d'implémentation : `docs/superpowers/plans/2026-12-06-proto-fps-vr.md`
+
+## Prérequis
+
+- Unity **6000.4.10f1** avec URP (déjà configuré dans le projet).
+- Casque PC VR via OpenXR : Quest avec **Meta Horizon Link** (testé), Valve Index ou HTC Vive.
+- Sans casque : le simulateur de casque XRI se lance tout seul (souris + clavier).
+
+## Lancer
+
+1. Ouvrir le dossier dans Unity Hub.
+2. Ouvrir la scène `Assets/VRFPS/Scenes/Range.unity`.
+3. Casque branché et Link actif, appuyer sur **Play**. La partie démarre en hôte (solo) sur 127.0.0.1:7777.
+
+## Commandes
+
+| Action | Commande |
+|---|---|
+| Se déplacer (fluide, sans téléportation) | joystick gauche, relatif au regard, 2 m/s |
+| Tourner | joystick droit, crans de 45° |
+| Tenir l'arme par la poignée | gâchette latérale, la main **au contact** de la poignée |
+| Tenir le canon (deux mains) | gâchette latérale de l'autre main, **au contact** du garde-main |
+| Tirer | gâchette principale de la main sur la poignée |
+| Voir les balles restantes (hologramme) | gâchette principale de la main sur le canon |
+| Recharger | **B** |
+| Changer le mode de tir (coup par coup / rafale / auto) | **A** |
+| Panneau des armes | **X**, puis attraper une arme : elle remplace celle que vous teniez |
+| Panneau des viseurs | **Y**, puis attraper un viseur et le poser sur le rail |
+| Retirer un viseur | main libre sur le viseur, gâchette latérale, l'éloigner du rail |
+| Régler la position du viseur | l'attraper et le faire glisser le long du rail |
+| Remettre le score à zéro | appuyer avec la main sur le bouton rouge de l'établi |
+
+Pour changer de main : lâcher le canon, prendre la poignée avec cette main, lâcher la poignée avec la
+première main, puis reprendre le canon avec elle. Presser la gâchette latérale dans le vide n'attrape rien.
+
+Œil directeur (pour le HUD du viseur) : droit par défaut. Pour le passer à gauche, mettre
+`PlayerPrefs` `vrfps.dominantEye` à `left`.
+
+## Tester à deux (Multiplayer Play Mode)
+
+1. *Window > Multiplayer > Multiplayer Play Mode*, activer **Player 2**.
+2. Donner à Player 2 le tag **`Client`** : il rejoint alors l'hôte en client (sans tag, chaque instance héberge).
+3. Play : l'éditeur principal héberge, Player 2 rejoint. Il doit voir l'arme, le viseur, les mains et les tirs
+   de l'hôte, et les cibles tomber chez les deux.
+
+Le même scénario est vérifié automatiquement par `TwoPlayerTests` (hôte et client dans le même processus).
+
+## Commandes en batch (Unity fermé)
+
+```bash
+U="/c/Program Files/Unity/Hub/Editor/6000.4.10f1/Editor/Unity.exe"
+
+# Mise en place (une fois) : paquets, puis réglages URP/OpenXR/Input, puis ressources TextMeshPro
+"$U" -batchmode -quit -projectPath . -executeMethod VRFPS.EditorTools.ProjectSetup.AddPackages
+"$U" -batchmode -quit -projectPath . -executeMethod VRFPS.EditorTools.ProjectSetup.Configure
+"$U" -batchmode -quit -projectPath . -importPackage "Library/PackageCache/com.unity.ugui@<version>/Package Resources/TMP Essential Resources.unitypackage"
+
+# Régénérer prefabs (armes, viseurs, joueur) et scène du stand
+"$U" -batchmode -quit -nographics -projectPath . -executeMethod VRFPS.EditorTools.SceneBuilder.BuildAll
+
+# Tests (résultats dans .superpowers/logs/)
+tools/run-tests.sh EditMode
+tools/run-tests.sh PlayMode
+```
+
+Les prefabs et la scène sont **générés par code** (`Assets/VRFPS/Editor`). Une retouche faite à la main dans
+l'éditeur sera écrasée à la prochaine génération : modifier plutôt les générateurs.
+
+## Organisation
+
+| Dossier | Contenu |
+|---|---|
+| `Assets/VRFPS/Core` | règles pures, testées sans scène : catalogue d'armes, tir, munitions, prise, inventaires, rail, zone de l'œil, optique, stand |
+| `Assets/VRFPS/Runtime/Net` | joueur en réseau, états synchronisés, démarrage de la session |
+| `Assets/VRFPS/Runtime/Player` | entrées, déplacement, répartition des prises |
+| `Assets/VRFPS/Runtime/Weapons` | arme en main, recul, tir validé par l'hôte |
+| `Assets/VRFPS/Runtime/Sights` | montage des viseurs, rail, caméra de lunette |
+| `Assets/VRFPS/Runtime/Range` | cibles, cibles mobiles, score, bouton reset |
+| `Assets/VRFPS/Runtime/UI` | panneaux X/Y, HUD du viseur, visière, hologramme de munitions |
+| `Assets/VRFPS/Shaders` | point rouge/holo collimaté, lentille de lunette, hologramme |
+| `Assets/VRFPS/Editor` | mise en place du projet, générateurs de prefabs et de scène |
+| `Assets/VRFPS/Tests` | tests EditMode et PlayMode (réseau avec `NetcodeIntegrationTest`) |
+
+## À vérifier dans le casque
+
+Ces points ne peuvent pas être testés automatiquement :
+
+- **Prise** : une main sur la poignée ; la deuxième sur le canon seulement quand elle le touche ; changement de main complet par le geste ;
+  recul plus fort quand on tient une arme longue à une main. L'orientation de l'arme dans la main se règle avec
+  `WeaponRig.HandToGripEuler` (prefab joueur).
+- **Lunette ×8** : grossissement seulement dans la lentille ; ombre qui apparaît quand on décale l'œil ; réticule qui se décale.
+- **Point rouge / holo** : le réticule reste sur la cible quand on bouge la tête.
+- **Rail et panneaux** : retirer la lunette du fusil, ouvrir Y, prendre le point rouge, le glisser sur le rail, régler sa position ;
+  X pour passer au fusil de précision et revenir (l'arme retrouve son viseur et ses munitions).
+- **HUD** : le HUD du viseur apparaît quand l'œil est bien placé et la visière s'efface ; la visière ne gêne jamais le centre ;
+  gâchette de la main du canon → hologramme des balles ; A change le mode de tir et l'affichage suit.
+- **Performance** : au moins 72 images/s en permanence, lunette ×8 comprise (Frame Timing / OVR Metrics).
