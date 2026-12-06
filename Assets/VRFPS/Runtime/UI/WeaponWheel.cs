@@ -71,14 +71,16 @@ namespace VRFPS.UI
             {
                 var spec = WeaponCatalog.Get(id);
                 var ammo = _loadout.Inventory.Get(id).Ammo;
-                bool inHand = _loadout.Inventory.InHand == id;
+                var loc = _loadout.Inventory.Location(id);
+                bool inHand = loc == WeaponLocation.Hand;
+                bool dropped = loc == WeaponLocation.Dropped;
                 var prefab = _rig && (int)id < _rig.Prefabs.Length ? _rig.Prefabs[(int)id] : null;
                 items.Add(new RadialMenu.Item
                 {
                     Label = spec.DisplayName,
-                    Detail = inHand ? $"en main · {ammo.Magazine}/{ammo.Reserve}" : $"{ammo.Magazine}/{ammo.Reserve}",
+                    Detail = $"{Where(loc)} · {ammo.Magazine}/{ammo.Reserve}",
                     Icon = prefab ? prefab.gameObject : null,
-                    Enabled = !inHand,
+                    Enabled = !inHand && !dropped,
                     Current = inHand,
                 });
             }
@@ -93,6 +95,16 @@ namespace VRFPS.UI
             _menu.OpenAt(new Pose(pos, rot), head, items, WheelRadius, SlotSize, IconSize);
         }
 
+        public static string Where(WeaponLocation loc) => loc switch
+        {
+            WeaponLocation.Hand => "en main",
+            WeaponLocation.BackLeft => "dos gauche",
+            WeaponLocation.BackRight => "dos droit",
+            WeaponLocation.Thigh => "cuisse",
+            WeaponLocation.Dropped => "au sol",
+            _ => "réserve",
+        };
+
         /// <summary>Gâchette latérale : prend l'arme de la case à portée de la paume. Vrai si l'appui est consommé.</summary>
         public bool TryGrab(HandSide hand, Vector3 palm)
         {
@@ -100,9 +112,11 @@ namespace VRFPS.UI
             int i = _menu.Nearest(palm, SlotReach);
             if (i < 0) return false;
             var id = _ids[i];
-            if (_loadout.Inventory.InHand == id) { _menu.Deny(); return true; }
+            var loc = _loadout.Inventory.Location(id);
+            if (loc == WeaponLocation.Hand || loc == WeaponLocation.Dropped) { _menu.Deny(); Haptics.Pulse(hand, 0.15f, 0.04f); return true; }
             if (!_loadout.Equip(id, hand)) { _menu.Deny(); return true; }
             _menu.Flash(i);
+            Haptics.Pulse(hand, 0.35f, 0.04f);
             Close();
             return true;
         }
@@ -112,6 +126,7 @@ namespace VRFPS.UI
             if (!IsOpen) return;
             if (Vector3.Distance(_avatar.Head.position, _openHead) > AutoCloseDistance) { Close(); return; }
             int best = -1;
+            HandSide bestSide = HandSide.Left;
             float bestD = float.MaxValue;
             foreach (var side in new[] { HandSide.Left, HandSide.Right })
             {
@@ -119,8 +134,9 @@ namespace VRFPS.UI
                 int i = _menu.Nearest(p, SlotReach);
                 if (i < 0) continue;
                 float d = Vector3.Distance(_menu.SlotPosition(i), p);
-                if (d < bestD) { best = i; bestD = d; }
+                if (d < bestD) { best = i; bestD = d; bestSide = side; }
             }
+            if (best >= 0 && best != _menu.Highlighted) Haptics.Pulse(bestSide, 0.1f, 0.015f);
             _menu.SetHover(best);
         }
 

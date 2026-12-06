@@ -16,22 +16,39 @@ namespace VRFPS.Weapons
     {
         public WeaponView[] Prefabs = new WeaponView[4];
         public const float FlashSeconds = 0.05f;
+        /// <summary>Enfoncement (m) au-delà duquel l'arme est considérée contre un mur.</summary>
+        public const float WallContactEpsilon = 0.002f;
+        public const int WallIterations = 3;
 
         PlayerAvatar _avatar;
         PlayerLoadout _loadout;
         PlayerInputs _inputs;
+        HolsterRig _holsters;
         WeaponView _view;
+        BoxCollider _body;
+        readonly Collider[] _overlaps = new Collider[16];
+        bool _inWall;
+        float _nextWallPulse;
+        Vector3 _lastPos, _velocity, _angular;
+        Quaternion _lastRot;
+        bool _hasLast;
         WeaponId? _viewId;
         readonly RecoilSway _recoil = new RecoilSway();
         readonly float[] _untrackedSince = { -1f, -1f };
 
         public WeaponView Current => _view;
+        /// <summary>De combien l'arme tenue a été repoussée hors des murs à cette image (m).</summary>
+        public float WallPush { get; private set; }
+        public bool InWallContact => WallPush > WallContactEpsilon;
+        /// <summary>Vitesse de l'arme tenue (pour la lancer en la lâchant).</summary>
+        public Vector3 Velocity => _velocity;
         public event Action<WeaponView> ViewChanged;
 
         public override void OnNetworkSpawn()
         {
             _avatar = GetComponent<PlayerAvatar>();
             _loadout = GetComponent<PlayerLoadout>();
+            _holsters = GetComponent<HolsterRig>();
             _loadout.Changed += Refresh;
             Refresh();
             if (IsOwner) _inputs = FindAnyObjectByType<PlayerInputs>();
@@ -50,8 +67,13 @@ namespace VRFPS.Weapons
             if (_view) Destroy(_view.gameObject);
             _view = null;
             var prefab = id.HasValue ? Prefabs[(int)id.Value] : null;
-            if (prefab) _view = Instantiate(prefab, transform);
+            if (prefab)
+            {
+                _view = Instantiate(prefab, transform);
+                _body = WeaponDisplay.EnsureBody(_view, true);
+            }
             _viewId = id;
+            _hasLast = false;
             ViewChanged?.Invoke(_view);
         }
 
@@ -78,13 +100,73 @@ namespace VRFPS.Weapons
         /// <summary>Propriétaire : la main relâche la gâchette latérale.</summary>
         public void ReleaseWeapon(HandSide hand)
         {
-            if (IsOwner) Handle(_loadout.GripModel.Release(hand));
+            if (!IsOwner) return;
+            var r = _loadout.GripModel.Release(hand);
+            if (r != ReleaseResult.ReturnedToInventory)
+            {
+                if (r != ReleaseResult.None) _loadout.Publish();
+                return;
+            }
+            // Dernière main : dans un étui → rangée, ailleurs → au sol (lancée avec la vitesse de l'arme).
+            var palm = Palm(hand);
+            var holster = _holsters ? _holsters.HolsterAt(palm) : null;
+            var pose = _view ? new Pose(_view.transform.position, _view.transform.rotation) : new Pose(palm, Quaternion.identity);
+            var outcome = _loadout.ReleaseHeld(holster, pose, _velocity, _angular);
+            Haptics.Pulse(hand, outcome == PlayerLoadout.ReleaseOutcome.Holstered ? 0.5f : 0.2f,
+                outcome == PlayerLoadout.ReleaseOutcome.Holstered ? 0.05f : 0.03f);
         }
 
         void Handle(ReleaseResult r)
         {
+            // Perte de suivi : l'arme est rangée, jamais lâchée au sol.
             if (r == ReleaseResult.ReturnedToInventory) _loadout.Stow();
             else if (r != ReleaseResult.None) _loadout.Publish();
+        }
+
+        /// <summary>
+        /// Repousse l'arme hors du décor (murs, sol, cibles) : translation minimale calculée sur sa boîte englobante.
+        /// Ignore le joueur lui-même, les déclencheurs et les objets physiques libres (douilles, armes au sol).
+        /// </summary>
+        Vector3 ResolveWalls(Vector3 pos, Quaternion rot)
+        {
+            WallPush = 0f;
+            if (!_body) return pos;
+            var total = Vector3.zero;
+            var half = _body.size * 0.5f;
+            for (int iter = 0; iter < WallIterations; iter++)
+            {
+                var center = pos + rot * _body.center;
+                int n = Physics.OverlapBoxNonAlloc(center, half, _overlaps, rot, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                bool moved = false;
+                for (int i = 0; i < n; i++)
+                {
+                    var c = _overlaps[i];
+                    if (!c || c.transform.IsChildOf(transform) || c is CharacterController) continue;
+                    var rb = c.attachedRigidbody;
+                    if (rb && !rb.isKinematic) continue;
+                    if (!Physics.ComputePenetration(_body, pos, rot, c, c.transform.position, c.transform.rotation, out var dir, out var dist)) continue;
+                    pos += dir * dist;
+                    total += dir * dist;
+                    moved = true;
+                }
+                if (!moved) break;
+            }
+            WallPush = total.magnitude;
+            return pos;
+        }
+
+        void WallHaptics()
+        {
+            bool contact = InWallContact;
+            if (contact && (!_inWall || Time.time >= _nextWallPulse))
+            {
+                float amp = !_inWall ? 0.45f : Mathf.Clamp(0.1f + WallPush * 6f, 0.1f, 0.6f);
+                var g = _loadout.GripModel;
+                if (g.GripHand.HasValue) Haptics.Pulse(g.GripHand.Value, amp, 0.03f);
+                if (g.BarrelHand.HasValue) Haptics.Pulse(g.BarrelHand.Value, amp * 0.8f, 0.03f);
+                _nextWallPulse = Time.time + 0.06f;
+            }
+            _inWall = contact;
         }
 
         void Update()
@@ -115,7 +197,7 @@ namespace VRFPS.Weapons
             var grip = _loadout.Grip.Value;
             bool held = grip.GripHand.HasValue || grip.BarrelHand.HasValue;
             if (_view.gameObject.activeSelf != held) _view.gameObject.SetActive(held);
-            if (!held) return;
+            if (!held) { WallPush = 0f; _hasLast = false; return; }
 
             var spec = WeaponCatalog.Get(_view.Id);
             var gripLocal = _view.GripPoint.localPosition;
@@ -149,10 +231,36 @@ namespace VRFPS.Weapons
             }
 
             _recoil.Apply(ref pos, ref rot, pos + rot * gripLocal, spec, twoHanded, Time.time, Time.deltaTime);
+            pos = ResolveWalls(pos, rot);
             _view.transform.SetPositionAndRotation(pos, rot);
+            TrackVelocity(pos, rot);
+            if (IsOwner) WallHaptics();
 
             // L'ancienne sphère de flash reste cachée : l'éclair est fait par les particules (VRFPS.Fx).
             if (_view.MuzzleFlash && _view.MuzzleFlash.activeSelf) _view.MuzzleFlash.SetActive(false);
+        }
+
+        void TrackVelocity(Vector3 pos, Quaternion rot)
+        {
+            float dt = Time.deltaTime;
+            if (_hasLast && dt > 1e-5f)
+            {
+                var v = (pos - _lastPos) / dt;
+                (rot * Quaternion.Inverse(_lastRot)).ToAngleAxis(out float deg, out var axis);
+                if (deg > 180f) deg -= 360f;
+                var w = float.IsFinite(axis.x) ? axis * (deg * Mathf.Deg2Rad / dt) : Vector3.zero;
+                float k = 1f - Mathf.Exp(-dt / 0.05f);
+                _velocity = Vector3.Lerp(_velocity, v, k);
+                _angular = Vector3.Lerp(_angular, w, k);
+            }
+            else
+            {
+                _velocity = Vector3.zero;
+                _angular = Vector3.zero;
+            }
+            _lastPos = pos;
+            _lastRot = rot;
+            _hasLast = true;
         }
 
         /// <summary>Tir effectué : recul et flash (chez le tireur, immédiatement ; chez les autres, à réception).</summary>

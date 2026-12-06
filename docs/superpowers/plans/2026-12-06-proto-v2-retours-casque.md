@@ -31,6 +31,16 @@ Retours de l'utilisateur après le premier essai (2026-12-06) :
 - Le menu des viseurs contient « Mire » (aucun viseur). Choisir un viseur le monte directement sur le rail, à sa position par défaut ; les viseurs incompatibles sont grisés.
 - On peut toujours faire glisser le viseur monté sur le rail, ou l'en retirer à la main.
 
+### Rangement des armes (demande suivante de l'utilisateur)
+- Choix de l'utilisateur : deux armes longues dans le dos (une par épaule, dégainées et rangées par-dessus l'épaule), le pistolet à la cuisse droite ; la troisième arme longue est en réserve, accessible par le menu X qui l'échange avec une arme du dos.
+- Choix de l'utilisateur : une arme lâchée ailleurs que dans un étui tombe au sol ; on la ramasse à la main.
+- Mes choix : le buste suit le cap de la tête avec une zone morte de 35° ; perte de suivi de la manette → l'arme est rangée, jamais lâchée ; une arme tombée sous le monde (y < −20 m) revient dans un étui libre ; seul son propriétaire peut ramasser son arme ; l'arme au sol est simulée par l'hôte.
+- Tous les viseurs sont compatibles avec toutes les armes (demande de l'utilisateur). Un viseur monté sur une autre arme reste grisé.
+
+### Murs et vibrations (demande de l'utilisateur)
+- L'arme tenue est repoussée hors du décor (boîte englobante, jusqu'à 3 itérations), sans bloquer la main ; le joueur, les déclencheurs et les objets physiques libres (douilles, armes au sol) sont ignorés.
+- Vibrations : contact du mur (plus fort selon l'enfoncement), dégainer, ranger, ramasser, lâcher, survol et choix dans les menus.
+
 ### Mains
 - Mains gantées construites par code : paume, phalanges et pouce articulés.
 - Les doigts suivent la gâchette latérale (majeur, annulaire, auriculaire) et la gâchette (index).

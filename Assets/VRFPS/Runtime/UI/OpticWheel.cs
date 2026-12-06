@@ -113,7 +113,10 @@ namespace VRFPS.UI
         {
             if (!IsOpen) return;
             var e = _menu.Step(stick);
+            if (e.Kind == RadialEventKind.Hover) Haptics.Pulse(HandSide.Left, 0.08f, 0.012f);
+            if (e.Kind == RadialEventKind.Denied) Haptics.Pulse(HandSide.Left, 0.15f, 0.04f);
             if (e.Kind != RadialEventKind.Confirm) return;
+            Haptics.Pulse(HandSide.Left, 0.3f, 0.03f);
             Apply(Order[e.Index]);
             Close();
         }

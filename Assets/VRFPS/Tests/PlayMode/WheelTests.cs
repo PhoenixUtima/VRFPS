@@ -235,18 +235,16 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator Y_IncompatibleOptic_IsDenied()
+        public IEnumerator Y_OpticMountedOnAnotherWeapon_IsDenied()
         {
-            yield return Setup(WeaponId.Pistol);
-            Loadout.Optics.Detach(Loadout.Inventory.Get(WeaponId.Sniper)); // Scope8x dans l'inventaire
-            Loadout.Publish();
+            yield return Setup(WeaponId.Pistol); // la lunette ×8 est sur le fusil de précision
             Hands.ToggleOpticWheel();
             Assert.IsFalse(OWheel.IsSelectable(Optic.Scope8x));
             OWheel.Step(RadialMenu.StickToward(OpticWheel.IndexOf(Optic.Scope8x), OWheel.Count));
             yield return null;
             OWheel.Step(Vector2.zero);
             yield return null;
-            Assert.IsTrue(Loadout.Optics.Contains(Optic.Scope8x));
+            Assert.AreEqual(Optic.Scope8x, Loadout.Inventory.Get(WeaponId.Sniper).Optic, "reste sur le fusil de précision");
             Assert.AreNotEqual(Optic.Scope8x, Loadout.Inventory.Get(WeaponId.Pistol).Optic);
             Assert.IsTrue(OWheel.IsOpen, "un refus laisse le menu ouvert");
         }

@@ -287,6 +287,8 @@ namespace VRFPS.EditorTools
             if (list)
             {
                 if (!list.Contains(player)) list.Add(new NetworkPrefab { Prefab = player });
+                var dropped = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.DroppedPath);
+                if (dropped && !list.Contains(dropped)) list.Add(new NetworkPrefab { Prefab = dropped });
                 if (!nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Contains(list))
                     nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(list);
                 EditorUtility.SetDirty(list);

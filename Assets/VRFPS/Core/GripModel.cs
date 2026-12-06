@@ -30,6 +30,13 @@ namespace VRFPS.Core
             GripHand = hand;
         }
 
+        /// <summary>Arme ramassée par le canon : elle pend depuis cette main.</summary>
+        public void ForceBarrel(HandSide hand)
+        {
+            Clear();
+            BarrelHand = hand;
+        }
+
         /// <summary>Remet un état reçu du réseau.</summary>
         public void Set(HandSide? gripHand, HandSide? barrelHand)
         {

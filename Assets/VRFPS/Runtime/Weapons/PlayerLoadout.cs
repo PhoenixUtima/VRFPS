@@ -1,3 +1,4 @@
+using UnityEngine;
 using System;
 using Unity.Netcode;
 using VRFPS.Core;
@@ -19,6 +20,11 @@ namespace VRFPS.Weapons
 
         public readonly NetworkVariable<AmmoNet> Ammo = new NetworkVariable<AmmoNet>(
             AmmoNet.Default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        /// <summary>Prefab réseau de l'arme lâchée au sol (sans lui, une arme lâchée est rangée).</summary>
+        public DroppedWeapon DroppedPrefab;
+
+        public enum ReleaseOutcome { Holstered, Dropped, Stowed }
 
         /// <summary>Modèle local du propriétaire.</summary>
         public WeaponInventory Inventory { get; } = new WeaponInventory();
@@ -42,6 +48,9 @@ namespace VRFPS.Weapons
             Loadout.OnValueChanged -= OnAnyChanged;
             Grip.OnValueChanged -= OnAnyChanged;
             Ammo.OnValueChanged -= OnAmmoChanged;
+            if (!IsServer) return;
+            foreach (var w in DroppedWeapon.All.ToArray())
+                if (w && w.IsSpawned && w.OwnerPlayer == OwnerClientId) w.NetworkObject.Despawn(true);
         }
 
         void OnAnyChanged<T>(T _, T __) => Changed?.Invoke();
@@ -68,6 +77,76 @@ namespace VRFPS.Weapons
             GripModel.ForceGrip(hand);
             Publish();
             return true;
+        }
+
+        /// <summary>Propriétaire : la main tendue vers un étui dégaine l'arme qui s'y trouve.</summary>
+        public bool Draw(WeaponLocation holster, HandSide hand)
+        {
+            if (!IsOwner || !Inventory.TryDraw(holster, out _)) return false;
+            GripModel.ForceGrip(hand);
+            Publish();
+            return true;
+        }
+
+        /// <summary>
+        /// Propriétaire : la dernière main lâche l'arme. Dans un étui libre qui l'accepte → rangée ; ailleurs → elle
+        /// tombe au sol avec la vitesse de la main.
+        /// </summary>
+        public ReleaseOutcome ReleaseHeld(WeaponLocation? holsterAtPalm, Pose weaponPose, Vector3 velocity, Vector3 angularVelocity)
+        {
+            if (holsterAtPalm.HasValue && Inventory.TryHolster(holsterAtPalm.Value))
+            {
+                GripModel.Clear();
+                Publish();
+                return ReleaseOutcome.Holstered;
+            }
+            if (!DroppedPrefab)
+            {
+                Stow();
+                return ReleaseOutcome.Stowed;
+            }
+            var id = Inventory.Drop();
+            GripModel.Clear();
+            Publish();
+            if (id.HasValue) SpawnDroppedRpc((byte)id.Value, weaponPose.position, weaponPose.rotation, velocity, angularVelocity);
+            return ReleaseOutcome.Dropped;
+        }
+
+        [Rpc(SendTo.Server)]
+        void SpawnDroppedRpc(byte weapon, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 angular)
+        {
+            if (!DroppedPrefab) return;
+            var w = Instantiate(DroppedPrefab, position, rotation);
+            w.Init((WeaponId)weapon, OwnerClientId, velocity, angular);
+            w.NetworkObject.Spawn(true);
+        }
+
+        /// <summary>Propriétaire : ramasse une de ses armes au sol (par la poignée, ou par le canon).</summary>
+        public bool PickUp(DroppedWeapon weapon, HandSide hand, bool byBarrel)
+        {
+            if (!IsOwner || !weapon || weapon.OwnerPlayer != OwnerClientId || !Inventory.TryPickUp(weapon.Id)) return false;
+            if (byBarrel) GripModel.ForceBarrel(hand);
+            else GripModel.ForceGrip(hand);
+            Publish();
+            weapon.Hide();
+            DespawnDroppedRpc(weapon.NetworkObjectId);
+            return true;
+        }
+
+        /// <summary>Propriétaire : arme tombée hors du monde, remise dans un étui libre (sinon en réserve).</summary>
+        public void RecoverDropped(DroppedWeapon weapon)
+        {
+            if (!IsOwner || !Inventory.Recover(weapon.Id)) return;
+            Publish();
+            DespawnDroppedRpc(weapon.NetworkObjectId);
+        }
+
+        [Rpc(SendTo.Server)]
+        void DespawnDroppedRpc(ulong networkObjectId)
+        {
+            if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(networkObjectId, out var no)) return;
+            var w = no.GetComponent<DroppedWeapon>();
+            if (w && w.OwnerPlayer == OwnerClientId) no.Despawn(true);
         }
 
         /// <summary>Propriétaire : range l'arme en main.</summary>

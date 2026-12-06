@@ -32,12 +32,17 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Voir les balles restantes (hologramme) | gâchette principale de la main sur le canon |
 | Recharger | **B** |
 | Changer le mode de tir (coup par coup / rafale / auto) | **A** |
-| Menu des armes (en rond) | **X** : il apparaît devant la main gauche et reste en place ; attraper une arme à la gâchette latérale (l'une ou l'autre main) : elle va dans cette main et remplace celle que vous teniez ; X à nouveau ferme ; on peut se déplacer pendant ce temps |
-| Menu des viseurs (en rond) | **Y**, même geste : le viseur est monté sur le rail (« Mire » = sans viseur) ; les viseurs grisés sont incompatibles ou déjà sur une autre arme |
+| Dégainer une arme longue | main par-dessus l'épaule (droite : fusil, gauche : précision au départ), gâchette latérale |
+| Dégainer le pistolet | main sur la cuisse droite, gâchette latérale |
+| Ranger l'arme | la lâcher par-dessus une épaule libre (arme longue) ou sur la cuisse (pistolet) |
+| Lâcher l'arme | la lâcher ailleurs : elle tombe au sol (avec l'élan de la main) ; la ramasser à la main, par la poignée ou par le canon |
+| Menu des armes (en rond) | **X** : il apparaît devant la main gauche et reste en place ; attraper une arme à la gâchette latérale (l'une ou l'autre main) : elle va dans cette main, celle que vous teniez prend sa place (dos, cuisse ou réserve) ; les armes au sol sont grisées ; X à nouveau ferme ; on peut se déplacer pendant ce temps |
+| Menu des viseurs (en rond) | **Y** : joystick gauche vers la case puis relâcher ; le viseur est monté sur le rail (« Mire » = sans viseur) ; tous les viseurs vont sur toutes les armes, ceux déjà montés sur une autre arme sont grisés |
 | Régler / retirer le viseur | gâchette latérale de la main libre sur le viseur monté : le faire glisser sur le rail, ou l'en éloigner pour le ranger |
-| Retirer un viseur | main libre sur le viseur, gâchette latérale, l'éloigner du rail |
-| Régler la position du viseur | l'attraper et le faire glisser le long du rail |
 | Remettre le score à zéro | appuyer avec la main sur le bouton rouge de l'établi |
+
+L'arme tenue ne traverse pas les murs : elle est repoussée hors du décor et la manette vibre au contact.
+Vibrations aussi pour : dégainer, ranger, ramasser, lâcher, survol et choix dans les menus.
 
 Pour changer de main : lâcher le canon, prendre la poignée avec cette main, lâcher la poignée avec la
 première main, puis reprendre le canon avec elle. Presser la gâchette latérale dans le vide n'attrape rien.
@@ -102,6 +107,10 @@ Ces points ne peuvent pas être testés automatiquement :
 - **Menus en rond** : X (prendre l'arme à la main, la case survolée s'éclaire) puis Y (choix au joystick gauche, déplacement coupé pendant ce temps), animations d'ouverture et de fermeture ;
   monter la lunette ×4 sur le fusil, puis la faire glisser sur le rail ; X pour passer au fusil de précision et revenir
   (l'arme retrouve son viseur et ses munitions).
+- **Dos / cuisse** : les armes rangées se voient sur le corps (dos gauche, dos droit, cuisse droite) et suivent le buste
+  quand on tourne la tête au-delà de 35° ; dégainer par-dessus l'épaule, ranger au même endroit ; lâcher ailleurs → au sol,
+  ramassage à la main. Les points d'accroche se règlent dans `HolsterLayout` (portée 16 cm au dos, 14 cm à la cuisse).
+- **Murs** : l'arme glisse le long du mur sans le traverser ; vibration au contact, plus forte quand on pousse.
 - **HUD** : le HUD du viseur apparaît quand l'œil est bien placé et la visière s'efface ; la visière ne gêne jamais le centre ;
   gâchette de la main du canon → hologramme des balles ; A change le mode de tir et l'affichage suit.
 - **Performance** : au moins 72 images/s en permanence, lunette ×8 comprise (Frame Timing / OVR Metrics).

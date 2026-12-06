@@ -1,0 +1,120 @@
+using System.Collections.Generic;
+using Unity.Netcode;
+using Unity.Netcode.Components;
+using UnityEngine;
+using VRFPS.Core;
+
+namespace VRFPS.Weapons
+{
+    /// <summary>
+    /// Arme lâchée hors d'un étui : objet physique partagé (simulé par l'hôte), à ramasser à la main par son
+    /// propriétaire (poignée → prise par la poignée ; canon → l'arme pend depuis la main). Une arme tombée
+    /// hors du monde revient dans un étui libre.
+    /// </summary>
+    public class DroppedWeapon : NetworkBehaviour
+    {
+        public const float LostBelowY = -20f;
+        public const float Mass = 3f;
+
+        public static readonly List<DroppedWeapon> All = new List<DroppedWeapon>();
+
+        readonly NetworkVariable<byte> _weapon = new NetworkVariable<byte>();
+        readonly NetworkVariable<ulong> _owner = new NetworkVariable<ulong>();
+
+        public WeaponId Id => (WeaponId)_weapon.Value;
+        public ulong OwnerPlayer => _owner.Value;
+        public WeaponView View { get; private set; }
+        public BoxCollider Body { get; private set; }
+
+        Vector3 _launchVelocity, _launchAngular;
+        bool _recovering;
+
+        /// <summary>Ajoute les composants nécessaires (prefab généré ou prefab de test).</summary>
+        public static DroppedWeapon Configure(GameObject go)
+        {
+            var rb = go.GetComponent<Rigidbody>();
+            if (!rb) rb = go.AddComponent<Rigidbody>();
+            rb.mass = Mass;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            var nt = go.GetComponent<NetworkTransform>();
+            if (!nt) nt = go.AddComponent<NetworkTransform>();
+            nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+            nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
+            nt.Interpolate = true;
+            if (!go.GetComponent<NetworkRigidbody>()) go.AddComponent<NetworkRigidbody>();
+            var dw = go.GetComponent<DroppedWeapon>();
+            return dw ? dw : go.AddComponent<DroppedWeapon>();
+        }
+
+        /// <summary>Hôte, avant Spawn.</summary>
+        public void Init(WeaponId id, ulong owner, Vector3 velocity, Vector3 angular)
+        {
+            _weapon.Value = (byte)id;
+            _owner.Value = owner;
+            _launchVelocity = velocity;
+            _launchAngular = angular;
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            All.Add(this);
+            BuildVisual();
+            if (IsServer && TryGetComponent<Rigidbody>(out var rb))
+            {
+                rb.linearVelocity = _launchVelocity;
+                rb.angularVelocity = _launchAngular;
+            }
+        }
+
+        public override void OnNetworkDespawn() => All.Remove(this);
+
+        public override void OnDestroy()
+        {
+            All.Remove(this);
+            base.OnDestroy();
+        }
+
+        PlayerLoadout OwnerLoadout()
+        {
+            foreach (var l in FindObjectsByType<PlayerLoadout>(FindObjectsSortMode.None))
+                if (l.IsSpawned && l.OwnerClientId == OwnerPlayer) return l;
+            return null;
+        }
+
+        void BuildVisual()
+        {
+            var loadout = OwnerLoadout();
+            var rig = loadout ? loadout.GetComponent<WeaponRig>() : null;
+            var prefab = rig && (int)Id < rig.Prefabs.Length ? rig.Prefabs[(int)Id] : null;
+            if (!prefab) return;
+            var mount = loadout.GetComponent<VRFPS.Sights.OpticMount>();
+            View = WeaponDisplay.BuildCopy(prefab, mount ? mount.Prefabs : null, loadout.Loadout.Value.Get(Id), transform, true);
+            Body = WeaponDisplay.EnsureBody(View, false);
+            name = "Dropped " + prefab.name;
+        }
+
+        /// <summary>Propriétaire, juste après l'avoir ramassée : cache la copie en attendant sa disparition.</summary>
+        public void Hide()
+        {
+            if (View) View.gameObject.SetActive(false);
+        }
+
+        /// <summary>Distances paume → poignée, canon et volume de l'arme (∞ si invisible).</summary>
+        public void Distances(Vector3 palm, out float grip, out float barrel, out float body)
+        {
+            bool visible = View && View.gameObject.activeInHierarchy;
+            grip = visible ? WeaponView.SurfaceDistance(View.GripZone, palm) : float.PositiveInfinity;
+            barrel = visible ? WeaponView.SurfaceDistance(View.BarrelZone, palm) : float.PositiveInfinity;
+            body = visible ? WeaponView.SurfaceDistance(Body, palm) : float.PositiveInfinity;
+        }
+
+        void Update()
+        {
+            if (!IsSpawned || _recovering || transform.position.y > LostBelowY) return;
+            if (NetworkManager.LocalClientId != OwnerPlayer) return;
+            var l = OwnerLoadout();
+            if (l && l.IsOwner) { _recovering = true; l.RecoverDropped(this); }
+        }
+    }
+}

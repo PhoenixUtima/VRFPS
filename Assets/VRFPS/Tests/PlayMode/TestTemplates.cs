@@ -35,6 +35,11 @@ namespace VRFPS.Tests
                 v.RailStart = Child(go.transform, "RailStart", new Vector3(0f, 0.08f, -0.06f));
                 v.RailEnd = Child(go.transform, "RailEnd", new Vector3(0f, 0.08f, 0.14f));
                 v.IronSights = Child(go.transform, "Irons", Vector3.zero).gameObject;
+                var gz = Child(go.transform, "GripZone", Vector3.zero).gameObject.AddComponent<CapsuleCollider>();
+                gz.isTrigger = true; gz.radius = 0.03f; gz.height = 0.12f;
+                var bz = Child(go.transform, "BarrelZone", new Vector3(0f, 0.05f, 0.3f)).gameObject.AddComponent<CapsuleCollider>();
+                bz.isTrigger = true; bz.radius = 0.035f; bz.height = 0.2f; bz.direction = 2;
+                v.GripZone = gz; v.BarrelZone = bz;
                 rig.Prefabs[i] = v;
             }
             var mount = playerPrefab.GetComponent<OpticMount>();

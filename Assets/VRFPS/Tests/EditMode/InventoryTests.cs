@@ -88,14 +88,14 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Attach_Incompatible_Refused()
+        public void Attach_ScopeOnPistol_Accepted()
         {
             var inv = new WeaponInventory(); var optics = new OpticInventory();
             optics.Detach(inv.Get(WeaponId.Sniper));          // Scope8x en inventaire
-            var rifle = inv.Get(WeaponId.Rifle);
-            Assert.IsFalse(optics.TryAttach(rifle, Optic.Scope8x, 0.1f));
-            Assert.AreEqual(Optic.RedDot, rifle.Optic);       // rien n'a bougé
-            Assert.IsTrue(optics.Contains(Optic.Scope8x));
+            var pistol = inv.Get(WeaponId.Pistol);
+            Assert.IsTrue(optics.TryAttach(pistol, Optic.Scope8x, 0.01f));
+            Assert.AreEqual(Optic.Scope8x, pistol.Optic);
+            Assert.IsFalse(optics.Contains(Optic.Scope8x));
         }
 
         [Test]

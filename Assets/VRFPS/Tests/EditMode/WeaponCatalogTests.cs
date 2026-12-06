@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
 using VRFPS.Core;
@@ -33,12 +34,11 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Compatibility()
+        public void Compatibility_EveryOpticOnEveryWeapon()
         {
-            Assert.IsFalse(WeaponCatalog.IsCompatible(WeaponId.Pistol, Optic.Scope8x));
-            Assert.IsTrue(WeaponCatalog.IsCompatible(WeaponId.Sniper, Optic.Scope8x));
-            Assert.IsTrue(WeaponCatalog.IsCompatible(WeaponId.Shotgun, Optic.None));
-            Assert.IsFalse(WeaponCatalog.IsCompatible(WeaponId.Rifle, Optic.Scope8x));
+            foreach (var w in WeaponCatalog.All)
+                foreach (Optic o in Enum.GetValues(typeof(Optic)))
+                    Assert.IsTrue(WeaponCatalog.IsCompatible(w.Id, o), $"{w.Id} + {o}");
         }
 
         [Test]

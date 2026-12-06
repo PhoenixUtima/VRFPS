@@ -1,3 +1,4 @@
+using UnityEngine;
 using Unity.Netcode;
 using VRFPS.Core;
 using VRFPS.Net;
@@ -19,12 +20,16 @@ namespace VRFPS.Player
         PlayerAvatar _avatar;
         WeaponRig _rig;
         RailMount _rail;
+        PlayerLoadout _loadout;
+        HolsterRig _holsters;
         WeaponWheel _weaponWheel;
         OpticWheel _opticWheel;
 
         void Awake()
         {
             _avatar = GetComponent<PlayerAvatar>();
+            _loadout = GetComponent<PlayerLoadout>();
+            _holsters = GetComponent<HolsterRig>();
             _rig = GetComponent<WeaponRig>();
             _rail = GetComponent<RailMount>();
             _weaponWheel = GetComponent<WeaponWheel>();
@@ -57,7 +62,37 @@ namespace VRFPS.Player
             var palm = _avatar.Hand(hand).position;
             if (_weaponWheel.TryGrab(hand, palm)) return;
             if (_rail.TryGrabMounted(hand, palm)) return;
-            _rig.TryGrabWeapon(hand);
+            if (_rig.TryGrabWeapon(hand)) return;
+            if (TryDraw(hand, palm)) return;
+            TryPickUp(hand, palm);
+        }
+
+        /// <summary>Main par-dessus l'épaule ou à la cuisse : dégaine l'arme rangée là.</summary>
+        bool TryDraw(HandSide hand, Vector3 palm)
+        {
+            var h = _holsters ? _holsters.HolsterAt(palm) : null;
+            if (!h.HasValue || !_loadout.Draw(h.Value, hand)) return false;
+            Haptics.Pulse(hand, 0.35f, 0.04f);
+            return true;
+        }
+
+        /// <summary>Main au contact d'une de ses armes au sol : la ramasse (poignée, sinon canon, sinon n'importe où → poignée).</summary>
+        bool TryPickUp(HandSide hand, Vector3 palm)
+        {
+            DroppedWeapon best = null;
+            bool byBarrel = false;
+            float bestD = GripModel.ContactTolerance;
+            foreach (var w in DroppedWeapon.All)
+            {
+                if (!w || w.OwnerPlayer != OwnerClientId) continue;
+                w.Distances(palm, out var g, out var b, out var body);
+                if (g <= bestD) { best = w; bestD = g; byBarrel = false; }
+                else if (b <= bestD && b < g) { best = w; bestD = b; byBarrel = true; }
+                else if (body <= bestD) { best = w; bestD = body; byBarrel = false; }
+            }
+            if (!best || !_loadout.PickUp(best, hand, byBarrel)) return false;
+            Haptics.Pulse(hand, 0.3f, 0.03f);
+            return true;
         }
 
         public void GripReleased(HandSide hand)

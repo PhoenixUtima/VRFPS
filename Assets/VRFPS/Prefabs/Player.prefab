@@ -1651,6 +1651,7 @@ GameObject:
   - component: {fileID: 4742308448346679471}
   - component: {fileID: 1871292625538986094}
   - component: {fileID: 2085287357763639404}
+  - component: {fileID: 8569476827391736019}
   - component: {fileID: 2167512740682259872}
   - component: {fileID: 545959740721509118}
   - component: {fileID: 3649158197108676248}
@@ -1745,6 +1746,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.PlayerLoadout
   ShowTopMostFoldoutHeaderGroup: 1
+  DroppedPrefab: {fileID: 6392104251975548748, guid: 2ef2d16ce2ef60c4097172ec6f987489, type: 3}
 --- !u!114 &2085287357763639404
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1763,6 +1765,19 @@ MonoBehaviour:
   - {fileID: 7084866684099244514, guid: c28b44b67324d774d8e8c573a0efc408, type: 3}
   - {fileID: 7673032722841679947, guid: 0a3d323f2b630b74f9f77d26d79dd568, type: 3}
   - {fileID: 1784764574865691662, guid: b8957e3dd0e067b47aa2f3ff0f592a5a, type: 3}
+--- !u!114 &8569476827391736019
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69ecbd57c1eafb041940faeb7cab9bfc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.HolsterRig
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &2167512740682259872
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -13,6 +13,7 @@ namespace VRFPS.EditorTools
     {
         public const string PrefabDir = "Assets/VRFPS/Prefabs";
         public const string PlayerPath = PrefabDir + "/Player.prefab";
+        public const string DroppedPath = PrefabDir + "/DroppedWeapon.prefab";
 
         public static void BuildAll()
         {
@@ -36,8 +37,18 @@ namespace VRFPS.EditorTools
             root.GetComponent<VRFPS.UI.WeaponWheel>().DiscMaterial = disc;
             root.GetComponent<VRFPS.UI.OpticWheel>().DiscMaterial = disc;
             root.GetComponent<VRFPS.Sights.RailMount>().GhostMaterial = holo;
+            root.GetComponent<PlayerLoadout>().DroppedPrefab = BuildDropped();
             VRFPS.Player.Hands.GloveAssets.SaveAndAssign(root); // matériau, texture et maillages des gants
             return Save(root, PlayerPath);
+        }
+
+        /// <summary>Arme lâchée au sol : objet réseau physique (simulé par l'hôte).</summary>
+        static DroppedWeapon BuildDropped()
+        {
+            var go = new GameObject("DroppedWeapon");
+            go.AddComponent<NetworkObject>();
+            DroppedWeapon.Configure(go);
+            return Save(go, DroppedPath).GetComponent<DroppedWeapon>();
         }
 
         internal static GameObject Save(GameObject root, string path)

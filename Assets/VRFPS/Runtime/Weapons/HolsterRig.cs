@@ -1,0 +1,100 @@
+using System.Collections.Generic;
+using Unity.Netcode;
+using UnityEngine;
+using VRFPS.Core;
+using VRFPS.Net;
+using VRFPS.Sights;
+
+namespace VRFPS.Weapons
+{
+    /// <summary>
+    /// Armes rangées sur le corps (dos gauche / droit, cuisse), visibles chez tous les joueurs d'après l'état partagé.
+    /// Le repère du corps est déduit de la tête (cap avec zone morte, sol = origine du joueur).
+    /// </summary>
+    [DefaultExecutionOrder(110)]
+    public class HolsterRig : NetworkBehaviour
+    {
+        PlayerAvatar _avatar;
+        PlayerLoadout _loadout;
+        WeaponRig _rig;
+        OpticMount _mount;
+        float _bodyYaw;
+        bool _yawReady;
+
+        struct Shown { public WeaponView View; public WeaponSlotNet Slot; }
+        readonly Dictionary<WeaponId, Shown> _shown = new Dictionary<WeaponId, Shown>();
+
+        public Quaternion BodyYaw => Quaternion.Euler(0f, _bodyYaw, 0f);
+        public float FloorY => transform.position.y;
+
+        void Awake()
+        {
+            _avatar = GetComponent<PlayerAvatar>();
+            _loadout = GetComponent<PlayerLoadout>();
+            _rig = GetComponent<WeaponRig>();
+            _mount = GetComponent<OpticMount>();
+        }
+
+        /// <summary>Étui à portée de la paume, ou null.</summary>
+        public WeaponLocation? HolsterAt(Vector3 palm)
+        {
+            UpdateYaw();
+            return HolsterLayout.HolsterAt(palm, _avatar.Head.position, BodyYaw, FloorY);
+        }
+
+        public Vector3 GrabPoint(WeaponLocation holster)
+        {
+            UpdateYaw();
+            return HolsterLayout.GrabPoint(holster, _avatar.Head.position, BodyYaw, FloorY);
+        }
+
+        /// <summary>Copie affichée de l'arme si elle est dans un étui.</summary>
+        public WeaponView ViewFor(WeaponId id) => _shown.TryGetValue(id, out var s) ? s.View : null;
+
+        void UpdateYaw()
+        {
+            float head = HolsterLayout.HeadYaw(_avatar.Head.rotation);
+            _bodyYaw = _yawReady ? HolsterLayout.FollowYaw(_bodyYaw, head) : head;
+            _yawReady = true;
+        }
+
+        void LateUpdate()
+        {
+            if (!IsSpawned || !_avatar.Head) return;
+            UpdateYaw();
+            var net = _loadout.Loadout.Value;
+            foreach (var spec in WeaponCatalog.All)
+            {
+                var id = spec.Id;
+                var loc = net.Location(id);
+                var slot = net.Get(id);
+                bool holstered = WeaponInventory.IsHolster(loc);
+                _shown.TryGetValue(id, out var s);
+                if (!holstered)
+                {
+                    if (s.View) Destroy(s.View.gameObject);
+                    _shown.Remove(id);
+                    continue;
+                }
+                var prefab = (int)id < _rig.Prefabs.Length ? _rig.Prefabs[(int)id] : null;
+                if (!prefab) continue;
+                if (!s.View || !s.Slot.Equals(slot))
+                {
+                    if (s.View) Destroy(s.View.gameObject);
+                    s = new Shown { View = WeaponDisplay.BuildCopy(prefab, _mount ? _mount.Prefabs : null, slot, transform, false), Slot = slot };
+                    s.View.name = "Holstered " + prefab.name;
+                    _shown[id] = s;
+                }
+                var pose = HolsterLayout.WeaponPose(loc, prefab.GripPoint ? prefab.GripPoint.localPosition : Vector3.zero,
+                    _avatar.Head.position, BodyYaw, FloorY);
+                s.View.transform.SetPositionAndRotation(pose.position, pose.rotation);
+            }
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            foreach (var s in _shown.Values) if (s.View) Destroy(s.View.gameObject);
+            _shown.Clear();
+        }
+    }
+}

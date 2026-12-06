@@ -101,5 +101,16 @@ namespace VRFPS.Tests
             Assert.AreEqual(ReleaseResult.ReleasedGrip, g.TrackingLost(HandSide.Right));
             Assert.IsNull(g.GripHand);
         }
+
+        [Test]
+        public void ForceBarrel_HeldByBarrelOnly()
+        {
+            var g = new GripModel();
+            g.ForceGrip(HandSide.Right);
+            g.ForceBarrel(HandSide.Left);
+            Assert.AreEqual(HandSide.Left, g.BarrelHand);
+            Assert.IsNull(g.GripHand);
+            Assert.AreEqual(ReleaseResult.ReturnedToInventory, g.Release(HandSide.Left));
+        }
     }
 }
