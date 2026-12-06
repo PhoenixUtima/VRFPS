@@ -12,8 +12,8 @@ Le prototype prend la forme d'un **stand de tir** : il sert à valider les sensa
 
 **Objectifs du prototype**
 - Arme tenue à une main ou à deux mains, la deuxième main sur le garde-main stabilise et oriente l'arme.
-- 4 armes, changées via une roue.
-- Plusieurs viseurs par arme, changés sur l'arme.
+- 4 armes, interverties depuis un inventaire (X).
+- Plusieurs viseurs par arme, changés à la main sur le rail, rangés dans un inventaire (Y).
 - Lunettes réalistes (zoom uniquement dans la lentille, ombre de lunette si l'œil est mal placé).
 - HUD dans le réticule quand l'œil est bien aligné dans le viseur.
 - HUD de casque « façon Tony Stark » le reste du temps.
@@ -54,8 +54,12 @@ Le prototype prend la forme d'un **stand de tir** : il sert à valider les sensa
 - Prise de l'arme à une ou deux mains.
 - Lunette réaliste.
 - HUD **dans le réticule** quand on voit assez dedans ; **sinon HUD façon Tony Stark**.
-- Changement d'arme par **roue** ; ramassage au sol / étagère **après le prototype**.
-- Changement de viseur visible sur l'arme.
+- **Viseurs sur rail, à la main** : on retire le viseur du rail, il part dans un inventaire de viseurs (ouvert avec **Y**), on y attrape un autre viseur et on le glisse sur le rail.
+- **Armes** : **X** intervertit l'arme en main avec une arme de l'inventaire. Ramassage au sol / étagère **après le prototype**.
+- **Recharger : B.** A libre pour le moment.
+- **Gâchettes** : la gâchette de la manette qui tient la poignée tire ; la gâchette de l'autre manette (sur le canon) affiche les balles restantes en hologramme.
+- **Prise par la gâchette latérale (grip)** : une main = l'arme tenue par la poignée ; deuxième main = elle attrape le canon si elle est assez proche. Changer de main : lâcher la 2ᵉ main, lui faire prendre la poignée, lâcher la poignée avec la 1ʳᵉ, reprendre le canon avec la 1ʳᵉ.
+- **Long terme** : le moins de boutons possible, tout passe par les gâchettes principale et latérale ; les boutons du prototype sont provisoires.
 
 ## 6. Conception technique
 
@@ -69,11 +73,13 @@ Le prototype prend la forme d'un **stand de tir** : il sert à valider les sensa
 - Prefab joueur réseau : tête + deux mains synchronisées (transform piloté par le propriétaire).
 - Ce qui ne concerne que le joueur local (caméras, lunettes rendues, HUD) n'existe que chez lui.
 - Locomotion : déplacement au joystick (gauche) + rotation par crans (droit), téléportation en option. *(choix de Claude : standard VR, limite la nausée)*
-- Réglage main dominante (droitier/gaucher) et œil directeur. *(choix de Claude)*
+- Réglage de l'œil directeur. Pas de réglage droitier/gaucher : la main qui tient la poignée devient la main de tir, quelle qu'elle soit. *(choix de Claude)*
 
-### 6.3 Prise de l'arme
-- Main principale sur la poignée : l'arme suit la main.
-- Main secondaire sur le garde-main : l'arme s'oriente de la main principale vers la main secondaire (visée stabilisée).
+### 6.3 Prise de l'arme (gâchette latérale)
+- **Une main** : appuyer sur la gâchette latérale près de l'arme → l'arme est tenue **par la poignée** (elle se cale dans la main) ; cette main devient la **main de tir**.
+- **Deux mains** : l'autre main appuie sur sa gâchette latérale ; si elle est **assez proche du canon / garde-main** (seuil de distance), elle l'attrape et l'arme s'oriente de la poignée vers cette main (visée stabilisée). Trop loin : rien ne se passe.
+- **Changer de main** (geste réaliste, sans bouton) : la main du canon lâche → elle prend la poignée (passage de relais : la poignée change de main dès que la nouvelle main la saisit, l'ancienne se retrouve libre) → l'ancienne main de tir lâche → elle reprend le canon. La main de tir et la main du canon s'inversent automatiquement.
+- Lâcher la poignée sans autre main sur l'arme : l'arme retourne dans l'inventaire (pas de chute au sol dans le prototype). *(choix de Claude ; le sol et les étagères viendront après)*
 - À une main, une arme longue a plus de balancement et de recul qu'à deux mains ; le pistolet se tient bien à une main. *(choix de Claude, pour le réalisme)*
 - Recul appliqué visuellement à l'arme (remontée + retour), plus marqué à une main.
 
@@ -91,7 +97,12 @@ Modèles en formes simples (prototype). Munitions par chargeur ; rechargement pa
 - **Mires** : géométrie sur l'arme, rien de spécial.
 - **Point rouge / holographique** : réticule projeté « à l'infini » par shader, il reste sur la cible quand la tête bouge (parallaxe correcte), visible seulement à travers la vitre du viseur.
 - **Lunettes ×4 / ×8** : une caméra placée dans la lunette rend la vue zoomée sur une texture affichée dans la lentille. Le shader de la lentille calcule, **pour chaque œil**, la position de l'œil par rapport à l'axe de la lunette : l'image et le réticule se décalent, une ombre noire en anneau envahit la lentille si l'œil est trop loin ou décentré (comme une vraie lunette).
-- **Changement** : un bouton de la main qui tient le garde-main (ou de la main principale à une main) fait défiler les viseurs compatibles ; le viseur change physiquement sur le rail avec une petite animation.
+- **Changement sur rail, à la main** :
+  - La main libre (ou celle du canon) attrape le viseur monté et le tire hors du rail → il part automatiquement dans l'**inventaire de viseurs**.
+  - **Y** ouvre/ferme l'inventaire de viseurs : un panneau holographique près de la main, qui montre les viseurs disponibles (les incompatibles avec l'arme sont grisés).
+  - On attrape un viseur dans le panneau et on l'approche du rail : il s'aligne (aimantation + aperçu de la position), on le glisse le long du rail pour régler sa position avant/arrière, on lâche → il est fixé.
+  - Un viseur lâché ailleurs que sur le rail retourne dans l'inventaire.
+  - Sans viseur monté, on vise avec les mires (rabattables).
 - Performance : une seule caméra de lunette active (arme en main), à résolution réduite, coupée quand la lunette n'est pas proche de l'œil.
 
 ### 6.6 HUD dans le réticule
@@ -104,9 +115,14 @@ Modèles en formes simples (prototype). Munitions par chargeur ; rechargement pa
 - Contenu : arme et munitions, viseur actif, score / cibles touchées, petit indicateur réseau (hôte / joueurs).
 - Se fond quand le HUD du réticule est actif. Le centre de la vue reste toujours libre.
 
-### 6.8 Roue d'armes
-- Maintenir un bouton → une roue de 4 secteurs apparaît autour de la main ; on choisit en orientant le joystick (ou en pointant), on relâche pour équiper.
-- L'arme apparaît dans la main dominante ; l'arme équipée est synchronisée en réseau.
+### 6.8 Inventaire d'armes (X)
+- **X** ouvre l'inventaire d'armes : panneau holographique du même style que celui des viseurs, avec les 4 armes.
+- On attrape une arme dans le panneau (gâchette latérale) → elle arrive dans la main par la poignée, et l'arme qu'on tenait part dans l'inventaire (interversion). *(proposition de Claude)*
+- Chaque arme garde dans l'inventaire son viseur monté et ses munitions.
+- L'arme en main est synchronisée en réseau.
+
+### 6.8 bis Hologramme de munitions
+- La **gâchette principale de la main du canon** (celle qui ne tire pas) affiche, tant qu'on la presse, le nombre de balles restantes en hologramme au-dessus de l'arme (balles du chargeur + chargeurs de réserve).
 
 ### 6.9 Tirs et réseau
 - Le joueur appuie sur la gâchette → demande de tir envoyée à l'hôte (origine + direction du canon).
@@ -119,20 +135,22 @@ Modèles en formes simples (prototype). Munitions par chargeur ; rechargement pa
 - Couloirs avec cibles fixes à 10, 25, 50, 100 et 200 m, quelques cibles mobiles, un panneau de score.
 - Bouton pour réinitialiser les cibles.
 
-### 6.11 Commandes *(choix de Claude, ajustables)*
+### 6.11 Commandes *(décidées avec l'utilisateur)*
 | Action | Commande |
 |---|---|
-| Prendre / lâcher | Bouton de prise (grip) |
-| Tirer | Gâchette |
-| Recharger | A / X (main de l'arme) |
-| Changer de viseur | B / Y |
-| Roue d'armes | Clic du joystick de la main dominante (maintenu) |
+| Tenir par la poignée / attraper le canon | Gâchette latérale (grip) |
+| Tirer | Gâchette principale de la main sur la poignée |
+| Hologramme des balles restantes | Gâchette principale de la main sur le canon |
+| Inventaire de viseurs | Y |
+| Inventaire d'armes | X |
+| Recharger | B |
+| (libre) | A |
 | Se déplacer / tourner | Joystick gauche / droit |
 
-Quand la roue est ouverte, le joystick sert à choisir dans la roue et la rotation est suspendue (pas de conflit avec la rotation par crans).
+Objectif long terme : supprimer les boutons au profit des gestes (gâchettes principale et latérale seulement). Les boutons X, Y, B sont des raccourcis de prototype.
 
 ### 6.12 Tests
-- Tests automatiques sur la logique pure : sélection dans la roue, cycle des viseurs compatibles, munitions/cadence, calcul de la zone de visée de l'œil.
+- Tests automatiques sur la logique pure : interversion d'armes dans l'inventaire, compatibilité viseur/arme et position sur le rail, passage de relais entre les mains, munitions/cadence, calcul de la zone de visée de l'œil.
 - Test du multi : 2ᵉ joueur via Multiplayer Play Mode avec le simulateur de casque sur écran.
 - Test dans le casque à chaque étape visuelle (lunette, HUD, prise à deux mains).
 
