@@ -1,0 +1,112 @@
+using System.Collections;
+using NUnit.Framework;
+using Unity.Netcode;
+using Unity.Netcode.TestHelpers.Runtime;
+using UnityEngine;
+using UnityEngine.TestTools;
+using VRFPS.Net;
+using VRFPS.Range;
+
+namespace VRFPS.Tests
+{
+    public class RangeTests : NetcodeIntegrationTest
+    {
+        public RangeTests() : base(HostOrServer.Host) { }
+        protected override int NumberOfClients => 0;
+        protected override void OnCreatePlayerPrefab() => PlayerPrefabFactory.Populate(m_PlayerPrefab);
+
+        GameObject _targetPrefab, _boardPrefab, _buttonPrefab;
+
+        protected override void OnServerAndClientsCreated()
+        {
+            _targetPrefab = CreateNetworkObjectPrefab("Target");
+            _targetPrefab.AddComponent<Target>();
+            _boardPrefab = CreateNetworkObjectPrefab("Scoreboard");
+            _boardPrefab.AddComponent<Scoreboard>();
+            _buttonPrefab = CreateNetworkObjectPrefab("ResetButton");
+            _buttonPrefab.AddComponent<ResetButton>();
+            base.OnServerAndClientsCreated();
+        }
+
+        Scoreboard Board() => SpawnObject(_boardPrefab, m_ServerNetworkManager).GetComponent<Scoreboard>();
+
+        Target SpawnTarget(float distance)
+        {
+            var t = SpawnObject(_targetPrefab, m_ServerNetworkManager).GetComponent<Target>();
+            t.Distance = distance;
+            return t;
+        }
+
+        [UnityTest]
+        public IEnumerator Hit_AddsDistancePoints()
+        {
+            var board = Board();
+            var t = SpawnTarget(100f);
+            yield return null;
+            t.ApplyHit(30f, Vector3.zero, 0);
+            Assert.AreEqual(5, board.Score.Value);
+            Assert.AreEqual(1, board.Hits.Value);
+            Assert.IsTrue(t.Down.Value);
+        }
+
+        [UnityTest]
+        public IEnumerator DownTarget_IgnoresHits()
+        {
+            var board = Board();
+            var t = SpawnTarget(25f);
+            yield return null;
+            t.ApplyHit(30f, Vector3.zero, 0);
+            t.ApplyHit(30f, Vector3.zero, 0);
+            Assert.AreEqual(2, board.Score.Value);
+            Assert.AreEqual(1, board.Hits.Value);
+        }
+
+        [UnityTest]
+        public IEnumerator Target_RaisesAfter3s()
+        {
+            Board();
+            var t = SpawnTarget(10f);
+            yield return null;
+            t.ApplyHit(30f, Vector3.zero, 0);
+            yield return new WaitForSeconds(2.5f);
+            Assert.IsTrue(t.Down.Value);
+            yield return new WaitForSeconds(0.8f);
+            Assert.IsFalse(t.Down.Value);
+        }
+
+        [UnityTest]
+        public IEnumerator Reset_ByHandPush_ClearsScoreAndRaises()
+        {
+            var board = Board();
+            var t = SpawnTarget(50f);
+            var button = SpawnObject(_buttonPrefab, m_ServerNetworkManager).GetComponent<ResetButton>();
+            button.transform.position = new Vector3(5f, 1f, 5f);
+            yield return null;
+            t.ApplyHit(30f, Vector3.zero, 0);
+            Assert.AreEqual(3, board.Score.Value);
+
+            var avatar = m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<PlayerAvatar>();
+            avatar.RightHand.position = button.transform.position;
+            yield return null; yield return null;
+            Assert.AreEqual(0, board.Score.Value);
+            Assert.AreEqual(0, board.Hits.Value);
+            Assert.IsFalse(t.Down.Value);
+        }
+
+        [UnityTest]
+        public IEnumerator Reset_FiresOncePerPush()
+        {
+            var board = Board();
+            var button = SpawnObject(_buttonPrefab, m_ServerNetworkManager).GetComponent<ResetButton>();
+            button.transform.position = new Vector3(5f, 1f, 5f);
+            var avatar = m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<PlayerAvatar>();
+            avatar.RightHand.position = button.transform.position;
+            yield return null; yield return null;
+            var t = SpawnTarget(10f);
+            yield return null;
+            t.ApplyHit(30f, Vector3.zero, 0); // main toujours sur le bouton : pas de nouvelle remise à zéro
+            yield return null; yield return null;
+            Assert.AreEqual(1, board.Score.Value);
+        }
+    }
+}

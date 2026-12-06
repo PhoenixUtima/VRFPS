@@ -72,3 +72,32 @@ namespace VRFPS.Tests
         }
     }
 }
+
+namespace VRFPS.Tests
+{
+    using System.IO;
+    using System.Text.RegularExpressions;
+
+    public class RangeSceneTests
+    {
+        const string Path = "Assets/VRFPS/Scenes/Range.unity";
+
+        [Test]
+        public void Scene_InScenePlacedNetworkObjects_HaveHashOnDisk()
+        {
+            var text = File.ReadAllText(Path);
+            var hashes = Regex.Matches(text, @"\n  GlobalObjectIdHash: (\d+)");
+            Assert.GreaterOrEqual(hashes.Count, 9, "7 cibles + tableau + bouton");
+            foreach (Match m in hashes) Assert.AreNotEqual("0", m.Groups[1].Value);
+        }
+
+        [Test]
+        public void Scene_HasRangeContent()
+        {
+            var text = File.ReadAllText(Path);
+            Assert.AreEqual(7, Regex.Matches(text, @"m_Name: Target_").Count, "5 fixes + 2 mobiles");
+            StringAssert.Contains("m_Name: Scoreboard", text);
+            StringAssert.Contains("m_Name: ResetButton", text);
+        }
+    }
+}

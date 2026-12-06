@@ -13,7 +13,8 @@
         "Unity.InputSystem",
         "Unity.Netcode.Runtime",
         "Unity.XR.CoreUtils",
-        "Unity.Networking.Transport"
+        "Unity.Networking.Transport",
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [
         "Editor"

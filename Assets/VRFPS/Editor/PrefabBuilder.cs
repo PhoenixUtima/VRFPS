@@ -48,10 +48,16 @@ namespace VRFPS.EditorTools
         {
             var no = prefab.GetComponent<NetworkObject>();
             if (!no) return;
+            StampHash(no);
+            AssetDatabase.SaveAssetIfDirty(prefab);
+        }
+
+        /// <summary>Calcule l'identifiant réseau (prefab, ou objet d'une scène déjà enregistrée).</summary>
+        internal static void StampHash(NetworkObject no)
+        {
             typeof(NetworkObject).GetMethod("OnValidate", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(no, null);
             EditorUtility.SetDirty(no);
-            AssetDatabase.SaveAssetIfDirty(prefab);
         }
     }
 }

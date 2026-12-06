@@ -23,6 +23,7 @@ namespace VRFPS.EditorTools
     /// Mise en place reproductible du projet, lancée en batch :
     ///   passe 1 : -executeMethod VRFPS.EditorTools.ProjectSetup.AddPackages
     ///   passe 2 : -executeMethod VRFPS.EditorTools.ProjectSetup.Configure
+    ///   passe 3 : -importPackage "Library/PackageCache/com.unity.ugui@*/Package Resources/TMP Essential Resources.unitypackage"
     /// Run() enchaîne les deux quand les paquets sont déjà présents.
     /// </summary>
     public static class ProjectSetup
@@ -78,6 +79,7 @@ namespace VRFPS.EditorTools
             ConfigureUrp();
             ConfigureXr();
             ConfigureInput();
+            ImportTmpEssentials();
             AssetDatabase.SaveAssets();
             Debug.Log("[VRFPS] configuration OK");
 #else
@@ -155,6 +157,20 @@ namespace VRFPS.EditorTools
             EditorUtility.SetDirty(general);
         }
 #endif
+
+        /// <summary>Polices et shaders TextMeshPro (compatibles rendu stéréo instancié), importés une fois.</summary>
+        public static void ImportTmpEssentials()
+        {
+            if (AssetDatabase.FindAssets("t:TMP_Settings").Length > 0) return;
+            var ugui = UnityEditor.PackageManager.PackageInfo.FindForAssetPath("Packages/com.unity.ugui")
+                       ?? throw new Exception("Paquet com.unity.ugui introuvable");
+            var pkg = System.IO.Path.Combine(ugui.resolvedPath, "Package Resources", "TMP Essential Resources.unitypackage");
+            AssetDatabase.ImportPackage(pkg, false);
+            AssetDatabase.Refresh();
+            // En batch, l'import n'est pas terminé quand -quit ferme Unity : utiliser plutôt
+            //   Unity -batchmode -quit -projectPath . -importPackage "<ugui>/Package Resources/TMP Essential Resources.unitypackage"
+            Debug.LogWarning("[VRFPS] import TMP Essentials lancé ; en batch, passer par -importPackage");
+        }
 
         static void ConfigureInput()
         {
