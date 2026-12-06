@@ -195,8 +195,8 @@ namespace VRFPS.Tests
         public void Crosse_IndexFollowsTrigger()
         {
             var rest = Angles(); var pulled = Angles();
-            HandPoses.Crosse(0f, rest);
-            HandPoses.Crosse(1f, pulled);
+            HandPoses.Crosse(0f, 1f, rest);
+            HandPoses.Crosse(1f, 1f, pulled);
             Assert.Greater(pulled[HandJoint.Finger(0, 1)], rest[HandJoint.Finger(0, 1)] + 20f, "l'index presse la détente");
             Assert.Greater(pulled[HandJoint.Finger(0, 0)], rest[HandJoint.Finger(0, 0)]);
             // Les autres doigts restent enroulés quelle que soit la gâchette.
@@ -209,10 +209,61 @@ namespace VRFPS.Tests
         public void Crosse_IndexLessCurledThanWrappedFingers()
         {
             var a = Angles();
-            HandPoses.Crosse(0f, a);
+            HandPoses.Crosse(0f, 1f, a);
             Assert.Less(a[HandJoint.Finger(0, 1)], a[HandJoint.Finger(1, 1)], "l'index sur la queue de détente, pas enroulé");
             Assert.Greater(a[HandJoint.Finger(1, 0)], 50f, "majeur enroulé sur la poignée");
             Assert.Greater(a[HandJoint.Finger(1, 1)], 60f);
+        }
+
+        [Test]
+        public void Crosse_TriggerNotTouched_IndexStraightAlongTheGuard()
+        {
+            var safe = Angles(); var onTrigger = Angles();
+            HandPoses.Crosse(0f, 0f, safe);
+            HandPoses.Crosse(0f, 1f, onTrigger);
+            for (int j = 0; j < 3; j++) Assert.LessOrEqual(safe[HandJoint.Finger(0, j)], 15f, $"index tendu (jointure {j})");
+            Assert.Greater(onTrigger[HandJoint.Finger(0, 0)], safe[HandJoint.Finger(0, 0)] + 20f, "le doigt entre dans le pontet");
+            for (int finger = 1; finger < 4; finger++)
+                for (int j = 0; j < 3; j++)
+                    Assert.AreEqual(onTrigger[HandJoint.Finger(finger, j)], safe[HandJoint.Finger(finger, j)], 1e-4f);
+        }
+
+        [Test]
+        public void Crosse_SafeIndex_IsRaisedTowardTheThumb_OnlyWhenOffTrigger()
+        {
+            var safe = Angles(); var onTrigger = Angles(); var free = Angles();
+            HandPoses.Crosse(0f, 0f, safe);
+            HandPoses.Crosse(0f, 1f, onTrigger);
+            HandPoses.Free(HandFlex.Open, free);
+            Assert.Greater(safe[HandJoint.IndexSpread], 10f, "index relevé le long de la carcasse");
+            Assert.AreEqual(0f, onTrigger[HandJoint.IndexSpread], 1e-4f);
+            Assert.AreEqual(0f, free[HandJoint.IndexSpread], 1e-4f);
+        }
+
+        [Test]
+        public void Crosse_PressingCountsAsTouching()
+        {
+            var pressed = Angles(); var onTrigger = Angles();
+            HandPoses.Crosse(0.4f, 0f, pressed);
+            HandPoses.Crosse(0.4f, 1f, onTrigger);
+            CollectionAssert.AreEqual(onTrigger, pressed, "manette sans capteur de contact : appuyer = doigt sur la détente");
+        }
+
+        [Test]
+        public void FromController_TriggerTouch_SetsTouch()
+        {
+            Assert.AreEqual(1f, HandPoseInput.FromController(0f, 0f, false, true, triggerTouched: true).Touch);
+            Assert.AreEqual(0f, HandPoseInput.FromController(0f, 0f, false, true, triggerTouched: false).Touch);
+            Assert.AreEqual(1f, HandPoseInput.FromController(0f, 0.2f, false, true, triggerTouched: false).Touch, "appui sans contact détecté");
+        }
+
+        [Test]
+        public void FlexNet_CarriesTriggerTouch()
+        {
+            var net = VRFPS.Player.Hands.HandFlexNet.From(new HandFlex(0f, 0f, 0f, 1f), new HandFlex(0f, 0f, 0f, 0f));
+            Assert.AreEqual(1f, net.Get(HandSide.Left).Touch, 1e-3f);
+            Assert.AreEqual(0f, net.Get(HandSide.Right).Touch, 1e-3f);
+            Assert.IsTrue(VRFPS.Player.Hands.HandFlexNet.Significant(VRFPS.Player.Hands.HandFlexNet.From(HandFlex.Open, HandFlex.Open), net));
         }
 
         [Test]
@@ -228,9 +279,9 @@ namespace VRFPS.Tests
         public void Solve_DispatchesByMode()
         {
             var a = Angles(); var b = Angles();
-            var f = new HandFlex(0.2f, 0.7f, 0.1f);
+            var f = new HandFlex(0.2f, 0.7f, 0.1f, 1f);
             HandPoses.Solve(HandPoseMode.Crosse, f, a);
-            HandPoses.Crosse(0.7f, b);
+            HandPoses.Crosse(0.7f, 1f, b);
             CollectionAssert.AreEqual(b, a);
             HandPoses.Solve(HandPoseMode.Free, f, a);
             HandPoses.Free(f, b);
@@ -349,6 +400,44 @@ namespace VRFPS.Tests
             Assert.AreEqual(1f, HandPoseInput.Ease(1f), 1e-6f);
             Assert.AreEqual(0.5f, HandPoseInput.Ease(0.5f), 1e-6f);
             Assert.Less(HandPoseInput.Ease(0.1f), 0.1f);
+        }
+    }
+
+    public class HandSizeTests
+    {
+        static float FingerLength(int finger)
+        {
+            var b = VRFPS.Player.Hands.HandSkeleton.Get(HandSide.Right);
+            float sum = 0f;
+            for (int j = 0; j < 3; j++) sum += b[VRFPS.Player.Hands.HandSkeleton.FingerBone(finger, j)].Length;
+            return sum;
+        }
+
+        [Test]
+        public void Fingers_HaveAGlovedAdultLength()
+        {
+            float middle = FingerLength(1);
+            Assert.That(middle, Is.InRange(0.075f, 0.088f), "majeur, de l'articulation au bout");
+            Assert.Less(FingerLength(0), middle);
+            Assert.Less(FingerLength(3), FingerLength(2));
+            var b = VRFPS.Player.Hands.HandSkeleton.Get(HandSide.Right);
+            float thumb = 0f;
+            for (int j = 0; j < 3; j++) thumb += b[VRFPS.Player.Hands.HandSkeleton.ThumbCmc + j].Length;
+            Assert.LessOrEqual(thumb, 0.097f, "pouce");
+        }
+
+        [TestCase(HandSide.Right)]
+        [TestCase(HandSide.Left)]
+        public void IndexSpread_MovesTheIndexTowardTheThumb(HandSide side)
+        {
+            var b = VRFPS.Player.Hands.HandSkeleton.Get(side);
+            int mcp = VRFPS.Player.Hands.HandSkeleton.FingerBone(0, 0);
+            var a = new float[HandJoint.Count];
+            var straight = VRFPS.Player.Hands.HandSkeleton.LocalRotation(b, mcp, a, side) * Vector3.forward;
+            a[HandJoint.IndexSpread] = 20f;
+            var spread = VRFPS.Player.Hands.HandSkeleton.LocalRotation(b, mcp, a, side) * Vector3.forward;
+            Assert.AreEqual(20f, Vector3.Angle(straight, spread), 0.5f);
+            Assert.Greater(spread.y, straight.y + 0.2f, "vers le pouce (+Y de la paume)");
         }
     }
 }

@@ -8,34 +8,37 @@ namespace VRFPS.Player.Hands
     /// <summary>Flexion des deux mains quantifiée sur 6 octets (pouce, index, prise ; gauche puis droite).</summary>
     public struct HandFlexNet : INetworkSerializable, IEquatable<HandFlexNet>
     {
-        byte _lt, _li, _lg, _rt, _ri, _rg;
+        byte _lt, _li, _lg, _lc, _rt, _ri, _rg, _rc;
 
         public static HandFlexNet From(HandFlex left, HandFlex right) => new HandFlexNet
         {
             _lt = HandPoseInput.Quantize(left.Thumb), _li = HandPoseInput.Quantize(left.Index), _lg = HandPoseInput.Quantize(left.Grip),
             _rt = HandPoseInput.Quantize(right.Thumb), _ri = HandPoseInput.Quantize(right.Index), _rg = HandPoseInput.Quantize(right.Grip),
+            _lc = HandPoseInput.Quantize(left.Touch), _rc = HandPoseInput.Quantize(right.Touch),
         };
 
         public HandFlex Get(HandSide side) => side == HandSide.Left
-            ? new HandFlex(HandPoseInput.Dequantize(_lt), HandPoseInput.Dequantize(_li), HandPoseInput.Dequantize(_lg))
-            : new HandFlex(HandPoseInput.Dequantize(_rt), HandPoseInput.Dequantize(_ri), HandPoseInput.Dequantize(_rg));
+            ? new HandFlex(HandPoseInput.Dequantize(_lt), HandPoseInput.Dequantize(_li), HandPoseInput.Dequantize(_lg), HandPoseInput.Dequantize(_lc))
+            : new HandFlex(HandPoseInput.Dequantize(_rt), HandPoseInput.Dequantize(_ri), HandPoseInput.Dequantize(_rg), HandPoseInput.Dequantize(_rc));
 
         /// <summary>Vrai si l'une des valeurs a changé assez pour valoir un envoi.</summary>
         public static bool Significant(HandFlexNet last, HandFlexNet now) =>
             HandPoseInput.ShouldSend(last._lt, now._lt) || HandPoseInput.ShouldSend(last._li, now._li) ||
             HandPoseInput.ShouldSend(last._lg, now._lg) || HandPoseInput.ShouldSend(last._rt, now._rt) ||
-            HandPoseInput.ShouldSend(last._ri, now._ri) || HandPoseInput.ShouldSend(last._rg, now._rg);
+            HandPoseInput.ShouldSend(last._ri, now._ri) || HandPoseInput.ShouldSend(last._rg, now._rg) ||
+            last._lc != now._lc || last._rc != now._rc;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref _lt); serializer.SerializeValue(ref _li); serializer.SerializeValue(ref _lg);
             serializer.SerializeValue(ref _rt); serializer.SerializeValue(ref _ri); serializer.SerializeValue(ref _rg);
+            serializer.SerializeValue(ref _lc); serializer.SerializeValue(ref _rc);
         }
 
         public bool Equals(HandFlexNet o) =>
-            _lt == o._lt && _li == o._li && _lg == o._lg && _rt == o._rt && _ri == o._ri && _rg == o._rg;
+            _lt == o._lt && _li == o._li && _lg == o._lg && _lc == o._lc && _rt == o._rt && _ri == o._ri && _rg == o._rg && _rc == o._rc;
         public override bool Equals(object obj) => obj is HandFlexNet o && Equals(o);
-        public override int GetHashCode() => HashCode.Combine(_lt, _li, _lg, _rt, _ri, _rg);
+        public override int GetHashCode() => HashCode.Combine(_lt, _li, _lg, _lc, _rt, _ri, _rg, _rc);
     }
 
     /// <summary>
@@ -73,7 +76,7 @@ namespace VRFPS.Player.Hands
                 {
                     var h = (HandSide)i;
                     _local[i] = HandPoseInput.FromController(_inputs.GripValue(h), _inputs.TriggerValue(h),
-                        _inputs.ThumbTouched(h), _inputs.HasThumbTouch(h));
+                        _inputs.ThumbTouched(h), _inputs.HasThumbTouch(h), _inputs.TriggerTouched(h));
                 }
             }
             if (Time.unscaledTime < _nextSend) return;

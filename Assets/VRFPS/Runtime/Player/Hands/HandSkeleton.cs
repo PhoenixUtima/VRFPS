@@ -36,14 +36,15 @@ namespace VRFPS.Player.Hands
             new Vector3(-0.001f, -0.010f, 0.041f), new Vector3(-0.004f, -0.0275f, 0.033f),
         };
         static readonly float[] Splay = { 3.5f, 0f, -3.5f, -8f }; // écart des doigts (vers le pouce = positif)
-        static readonly float[,] Lengths = { { 0.045f, 0.026f, 0.022f }, { 0.049f, 0.030f, 0.023f }, { 0.046f, 0.028f, 0.022f }, { 0.036f, 0.021f, 0.019f } };
+        // Raccourcis (×0,82) après l'essai au casque : « doigts trop longs ».
+        static readonly float[,] Lengths = { { 0.037f, 0.0215f, 0.018f }, { 0.040f, 0.0245f, 0.019f }, { 0.0375f, 0.023f, 0.018f }, { 0.0295f, 0.0172f, 0.0156f } };
         static readonly float[,] Radii = { { 0.0103f, 0.0095f, 0.0087f }, { 0.0107f, 0.0099f, 0.0090f }, { 0.0101f, 0.0094f, 0.0086f }, { 0.0091f, 0.0084f, 0.0078f } };
 
         // Pouce : base près du poignet, côté paume ; direction de repos le long de l'index, ongle vers le haut-dehors.
         static readonly Vector3 ThumbBase = new Vector3(-0.004f, 0.022f, -0.034f);
         static readonly Vector3 ThumbDir = new Vector3(-0.30f, 0.30f, 0.90f);
         static readonly Vector3 ThumbDorsal = new Vector3(0.55f, 0.80f, 0.05f);
-        static readonly float[] ThumbLengths = { 0.046f, 0.033f, 0.028f };
+        static readonly float[] ThumbLengths = { 0.0405f, 0.029f, 0.0246f };
         static readonly float[] ThumbRadii = { 0.0128f, 0.0112f, 0.0103f };
 
         static Bone[] _right, _left;
@@ -137,6 +138,12 @@ namespace VRFPS.Player.Hands
                 float spreadSign = side == HandSide.Right ? -1f : 1f;
                 return q * Quaternion.Euler(0f, spreadSign * angles[HandJoint.ThumbSpread], 0f)
                          * Quaternion.Euler(angles[HandJoint.ThumbCmc], 0f, 0f);
+            }
+            if (bone == FingerBone(0, 0))
+            {
+                // Écart de l'index vers le pouce, puis flexion.
+                float spreadSign = side == HandSide.Right ? -1f : 1f;
+                return q * Quaternion.Euler(0f, spreadSign * angles[HandJoint.IndexSpread], 0f) * Quaternion.Euler(angles[bone], 0f, 0f);
             }
             return q * Quaternion.Euler(angles[bone], 0f, 0f); // os 2..15 ↔ angles 2..15
         }

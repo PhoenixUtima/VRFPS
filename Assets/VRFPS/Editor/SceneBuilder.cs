@@ -156,6 +156,7 @@ namespace VRFPS.EditorTools
 
             BuildScoreboard(root);
             BuildResetButton(root);
+            BuildAmmoCrates(root);
         }
 
         // ---------- Maillages du stand (partagés, enregistrés dans Meshes/Range) ----------
@@ -301,6 +302,43 @@ namespace VRFPS.EditorTools
             capGo.transform.localPosition = new Vector3(0f, 0.025f, 0f);
             button.Cap = capGo.transform;
             Sign(go.transform, "RESET", new Vector3(0f, 0.002f, -0.1f), 0.12f, true);
+        }
+
+        /// <summary>Bac à munitions sur la gauche de chaque établi (dessus à 0,9 m) : caisse vert olive ouverte, cartouches debout.</summary>
+        static void BuildAmmoCrates(Transform parent)
+        {
+            var mats = new[] { Materials.GunPolymerOd, Materials.Get("AmmoBrass", new Color(0.78f, 0.58f, 0.26f)), Materials.GunMetal };
+            const float w = 0.4f, h = 0.16f, d = 0.26f, t = 0.012f;
+            var k = new MeshKit();
+            k.Box(0, new Vector3(0f, t * 0.5f, 0f), new Vector3(w, t, d), 0.003f);
+            k.Box(0, new Vector3(0f, h * 0.5f, (d - t) * 0.5f), new Vector3(w, h, t), 0.003f);
+            k.Box(0, new Vector3(0f, h * 0.5f, -(d - t) * 0.5f), new Vector3(w, h, t), 0.003f);
+            k.Box(0, new Vector3((w - t) * 0.5f, h * 0.5f, 0f), new Vector3(t, h, d - 2f * t), 0.003f);
+            k.Box(0, new Vector3(-(w - t) * 0.5f, h * 0.5f, 0f), new Vector3(t, h, d - 2f * t), 0.003f);
+            for (int sx = -1; sx <= 1; sx += 2)
+                k.Box(2, new Vector3(sx * (w * 0.5f + 0.008f), h - 0.035f, 0f), new Vector3(0.016f, 0.02f, 0.09f), 0.003f);
+            var up = Quaternion.Euler(-90f, 0f, 0f);
+            for (int ix = 0; ix < 10; ix++)
+                for (int iz = 0; iz < 6; iz++)
+                {
+                    var p = new Vector3(-w * 0.5f + 0.035f + ix * 0.037f, t, -d * 0.5f + 0.035f + iz * 0.038f);
+                    k.Cylinder(1, p, up, 0.0065f, 0f, 0.07f, 0.001f, 10);
+                    k.Cylinder(1, p, up, 0.0042f, 0.07f, 0.088f, 0.0015f, 8);
+                }
+            for (int i = 0; i < RangeRules.Distances.Length; i++)
+            {
+                var go = new GameObject(i == 2 ? "AmmoCrate" : $"AmmoCrate {i + 1}");
+                go.transform.SetParent(parent, false);
+                go.transform.position = new Vector3((i - 2) * LaneWidth - 0.95f, RangeDecor.BenchSize.y, 0.32f);
+                go.AddComponent<NetworkObject>();
+                go.AddComponent<AmmoCrate>();
+                k.Build("Body", go.transform, $"{RangeDecor.MeshDir}/AmmoCrate.asset", mats);
+                var col = go.AddComponent<BoxCollider>();
+                col.center = new Vector3(0f, h * 0.5f, 0f);
+                col.size = new Vector3(w, h, d);
+                Sign(go.transform, "MUNITIONS", new Vector3(0f, h * 0.55f, -d * 0.5f - 0.002f), 0.07f, true);
+                go.transform.Find("Sign MUNITIONS").localRotation = Quaternion.identity; // sur la face avant, vers le tireur
+            }
         }
 
         static void Sign(Transform parent, string text, Vector3 pos, float size, bool local = false)

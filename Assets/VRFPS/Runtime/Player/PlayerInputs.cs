@@ -37,6 +37,7 @@ namespace VRFPS.Player
         readonly InputAction[] _gripAxis = new InputAction[2];
         readonly InputAction[] _triggerAxis = new InputAction[2];
         readonly InputAction[] _thumbTouch = new InputAction[2];
+        readonly InputAction[] _triggerTouch = new InputAction[2];
 
         /// <summary>Gâchette latérale analogique (0..1) ; sans axe sur la manette : 0 ou 1 selon le bouton.</summary>
         public float GripValue(HandSide h) => Analog(_gripAxis[(int)h], GripHeld(h));
@@ -46,6 +47,16 @@ namespace VRFPS.Player
         public bool ThumbTouched(HandSide h)
         {
             var a = _thumbTouch[(int)h];
+            if (a == null) return false;
+            var controls = a.controls;
+            for (int i = 0; i < controls.Count; i++)
+                if (controls[i] is UnityEngine.InputSystem.Controls.ButtonControl b && b.isPressed) return true;
+            return false;
+        }
+        /// <summary>Index posé sur la gâchette (capteur de contact OpenXR ; faux si la manette n'en a pas).</summary>
+        public bool TriggerTouched(HandSide h)
+        {
+            var a = _triggerTouch[(int)h];
             if (a == null) return false;
             var controls = a.controls;
             for (int i = 0; i < controls.Count; i++)
@@ -69,6 +80,10 @@ namespace VRFPS.Player
                 touch.AddBinding($"{Dev(h)}/{{PrimaryTouch}}");
                 touch.AddBinding($"{Dev(h)}/{{SecondaryTouch}}");
                 _thumbTouch[(int)h] = touch;
+                var trig = new InputAction($"TriggerTouch{h}", InputActionType.PassThrough);
+                trig.AddBinding($"{Dev(h)}/{{TriggerTouch}}");
+                trig.AddBinding($"{Dev(h)}/triggerTouched");
+                _triggerTouch[(int)h] = trig;
             }
         }
 
@@ -115,6 +130,7 @@ namespace VRFPS.Player
             foreach (var a in _gripAxis) if (a != null) f(a);
             foreach (var a in _triggerAxis) if (a != null) f(a);
             foreach (var a in _thumbTouch) if (a != null) f(a);
+            foreach (var a in _triggerTouch) if (a != null) f(a);
         }
     }
 }

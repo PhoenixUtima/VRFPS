@@ -6,21 +6,24 @@ namespace VRFPS.Core
     /// <summary>Flexion d'une main, de 0 (tendu) à 1 (fermé). Grip = majeur, annulaire et auriculaire.</summary>
     public struct HandFlex : IEquatable<HandFlex>
     {
-        public float Thumb, Index, Grip;
+        /// <summary>Touch : index posé sur la gâchette de la manette (0..1, capteur de contact ou appui).</summary>
+        public float Thumb, Index, Grip, Touch;
 
-        public HandFlex(float thumb, float index, float grip) { Thumb = thumb; Index = index; Grip = grip; }
+        public HandFlex(float thumb, float index, float grip) : this(thumb, index, grip, index > 0f ? 1f : 0f) { }
+        public HandFlex(float thumb, float index, float grip, float touch) { Thumb = thumb; Index = index; Grip = grip; Touch = touch; }
 
         public static HandFlex Open => new HandFlex(0f, 0f, 0f);
 
         public static HandFlex Smooth(HandFlex current, HandFlex target, float dt, float tau) => new HandFlex(
             HandPoseInput.Smooth(current.Thumb, target.Thumb, dt, tau),
             HandPoseInput.Smooth(current.Index, target.Index, dt, tau),
-            HandPoseInput.Smooth(current.Grip, target.Grip, dt, tau));
+            HandPoseInput.Smooth(current.Grip, target.Grip, dt, tau),
+            HandPoseInput.Smooth(current.Touch, target.Touch, dt, tau));
 
-        public bool Equals(HandFlex o) => Thumb.Equals(o.Thumb) && Index.Equals(o.Index) && Grip.Equals(o.Grip);
+        public bool Equals(HandFlex o) => Thumb.Equals(o.Thumb) && Index.Equals(o.Index) && Grip.Equals(o.Grip) && Touch.Equals(o.Touch);
         public override bool Equals(object obj) => obj is HandFlex o && Equals(o);
-        public override int GetHashCode() => HashCode.Combine(Thumb, Index, Grip);
-        public override string ToString() => $"(pouce {Thumb:0.00}, index {Index:0.00}, prise {Grip:0.00})";
+        public override int GetHashCode() => HashCode.Combine(Thumb, Index, Grip, Touch);
+        public override string ToString() => $"(pouce {Thumb:0.00}, index {Index:0.00}, prise {Grip:0.00}, contact {Touch:0.00})";
     }
 
     /// <summary>Libre = suit les gâchettes ; Crosse = enroulée sur la poignée ; Support = enroulée sur le garde-main.</summary>
@@ -34,7 +37,9 @@ namespace VRFPS.Core
     {
         public const int ThumbSpread = 0, ThumbCmc = 1, ThumbMcp = 2, ThumbIp = 3;
         public const int FingerCount = 4;
-        public const int Count = 4 + FingerCount * 3;
+        /// <summary>Écart de l'index vers le pouce (degrés) : index posé à plat le long de la carcasse.</summary>
+        public const int IndexSpread = 4 + FingerCount * 3;
+        public const int Count = IndexSpread + 1;
         public static int Finger(int finger, int joint) => 4 + finger * 3 + joint;
     }
 
@@ -52,12 +57,12 @@ namespace VRFPS.Core
         /// Gâchette latérale → majeur, annulaire, auriculaire ; gâchette → index.
         /// Pouce baissé s'il touche le joystick ou un bouton ; sans capteur de contact, il suit la gâchette latérale.
         /// </summary>
-        public static HandFlex FromController(float grip, float trigger, bool thumbTouched, bool hasThumbTouch)
+        public static HandFlex FromController(float grip, float trigger, bool thumbTouched, bool hasThumbTouch, bool triggerTouched = false)
         {
             grip = Mathf.Clamp01(grip);
             trigger = Mathf.Clamp01(trigger);
             float thumb = !hasThumbTouch ? grip : thumbTouched ? 1f : grip * ThumbLiftedFollow;
-            return new HandFlex(thumb, trigger, grip);
+            return new HandFlex(thumb, trigger, grip, triggerTouched || trigger > 0f ? 1f : 0f);
         }
 
         /// <summary>Lissage exponentiel, indépendant de la cadence d'images.</summary>

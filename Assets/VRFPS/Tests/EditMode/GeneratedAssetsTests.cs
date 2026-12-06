@@ -98,6 +98,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(7, Regex.Matches(text, @"m_Name: Target_").Count, "5 fixes + 2 mobiles");
             StringAssert.Contains("m_Name: Scoreboard", text);
             StringAssert.Contains("m_Name: ResetButton", text);
+            Assert.AreEqual(5, Regex.Matches(text, @"m_Name: AmmoCrate").Count, "un bac à munitions par établi");
         }
     }
 }

@@ -5,7 +5,9 @@ using Unity.Netcode.TestHelpers.Runtime;
 using UnityEngine;
 using UnityEngine.TestTools;
 using VRFPS.Net;
+using VRFPS.Core;
 using VRFPS.Range;
+using VRFPS.Weapons;
 
 namespace VRFPS.Tests
 {
@@ -15,7 +17,7 @@ namespace VRFPS.Tests
         protected override int NumberOfClients => 0;
         protected override void OnCreatePlayerPrefab() => PlayerPrefabFactory.Populate(m_PlayerPrefab);
 
-        GameObject _targetPrefab, _boardPrefab, _buttonPrefab;
+        GameObject _targetPrefab, _boardPrefab, _buttonPrefab, _cratePrefab;
 
         protected override void OnServerAndClientsCreated()
         {
@@ -25,6 +27,8 @@ namespace VRFPS.Tests
             _boardPrefab.AddComponent<Scoreboard>();
             _buttonPrefab = CreateNetworkObjectPrefab("ResetButton");
             _buttonPrefab.AddComponent<ResetButton>();
+            _cratePrefab = CreateNetworkObjectPrefab("AmmoCrate");
+            _cratePrefab.AddComponent<AmmoCrate>();
             base.OnServerAndClientsCreated();
         }
 
@@ -107,6 +111,28 @@ namespace VRFPS.Tests
             t.ApplyHit(30f, Vector3.zero, 0); // main toujours sur le bouton : pas de nouvelle remise à zéro
             yield return null; yield return null;
             Assert.AreEqual(1, board.Score.Value);
+        }
+
+        [UnityTest]
+        public IEnumerator AmmoCrate_HandInside_RefillsEveryWeapon()
+        {
+            var crate = SpawnObject(_cratePrefab, m_ServerNetworkManager).GetComponent<AmmoCrate>();
+            crate.transform.position = new Vector3(5f, 0.9f, 5f);
+            var player = m_ServerNetworkManager.LocalClient.PlayerObject;
+            var loadout = player.GetComponent<PlayerLoadout>();
+            var empty = AmmoNet.Default.With(WeaponId.Rifle, new AmmoState(0, 0)).With(WeaponId.Pistol, new AmmoState(2, 0));
+            loadout.Ammo.Value = empty;
+            yield return null; yield return null;
+            Assert.AreEqual(empty, loadout.Ammo.Value, "main loin du bac : rien");
+
+            var avatar = player.GetComponent<PlayerAvatar>();
+            avatar.LeftHand.position = crate.transform.position + new Vector3(0.1f, 0.05f, 0f);
+            yield return null; yield return null;
+            Assert.AreEqual(AmmoNet.Default, loadout.Ammo.Value);
+            Assert.AreEqual(1, crate.Refills);
+
+            yield return null; yield return null;
+            Assert.AreEqual(1, crate.Refills, "une fois par geste, pas à chaque image");
         }
     }
 }

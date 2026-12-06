@@ -23,8 +23,11 @@ namespace VRFPS.Core
         static readonly float[] ThumbUp = { 18f, 0f, 4f, 6f };
         static readonly float[] ThumbDown = { 12f, 28f, 26f, 22f };
 
-        // Crosse : majeur, annulaire, auriculaire enroulés ; index sur la queue de détente (libre → pressé).
+        // Crosse : majeur, annulaire, auriculaire enroulés ; index sur la queue de détente (libre → pressé),
+        // ou tendu le long du pontet, en sécurité, tant que la gâchette de la manette n'est pas touchée.
         static readonly float[] CrosseWrap = { 80f, 96f, 50f, 84f, 96f, 50f, 88f, 96f, 52f };
+        static readonly float[] CrosseIndexSafe = { 6f, 4f, 2f };
+        const float CrosseIndexSafeSpread = 20f;
         static readonly float[] CrosseIndexRest = { 40f, 45f, 22f };
         static readonly float[] CrosseIndexPulled = { 50f, 72f, 42f };
         static readonly float[] CrosseThumb = { 38f, 14f, -18f, 4f };
@@ -39,7 +42,7 @@ namespace VRFPS.Core
         {
             switch (mode)
             {
-                case HandPoseMode.Crosse: Crosse(flex.Index, angles); break;
+                case HandPoseMode.Crosse: Crosse(flex.Index, flex.Touch, angles); break;
                 case HandPoseMode.Support: Support(flex.Index, angles); break;
                 default: Free(flex, angles); break;
             }
@@ -61,14 +64,23 @@ namespace VRFPS.Core
                 }
             }
             for (int j = 0; j < 4; j++) angles[j] = Mathf.Lerp(ThumbUp[j], ThumbDown[j], th);
+            angles[HandJoint.IndexSpread] = 0f;
         }
 
-        /// <summary>Pose crosse : doigts enroulés sur la poignée, index sur la détente qui se plie avec la gâchette.</summary>
-        public static void Crosse(float trigger, float[] angles)
+        /// <summary>
+        /// Pose crosse : doigts enroulés sur la poignée. Index tendu le long du pontet (sécurité) tant que la gâchette
+        /// de la manette n'est pas touchée ; sinon sur la détente, qui se plie avec la gâchette. Appuyer vaut contact.
+        /// </summary>
+        public static void Crosse(float trigger, float touch, float[] angles)
         {
             trigger = Mathf.Clamp01(trigger);
+            float onTrigger = trigger > 0f ? 1f : Mathf.Clamp01(touch);
             for (int j = 0; j < 3; j++)
-                angles[HandJoint.Finger(0, j)] = Mathf.Lerp(CrosseIndexRest[j], CrosseIndexPulled[j], trigger);
+            {
+                float rest = Mathf.Lerp(CrosseIndexSafe[j], CrosseIndexRest[j], onTrigger);
+                angles[HandJoint.Finger(0, j)] = Mathf.Lerp(rest, CrosseIndexPulled[j], trigger);
+            }
+            angles[HandJoint.IndexSpread] = CrosseIndexSafeSpread * (1f - onTrigger);
             for (int finger = 1; finger < HandJoint.FingerCount; finger++)
                 for (int j = 0; j < 3; j++)
                     angles[HandJoint.Finger(finger, j)] = CrosseWrap[(finger - 1) * 3 + j];
@@ -85,6 +97,7 @@ namespace VRFPS.Core
                 for (int j = 0; j < 3; j++)
                     angles[HandJoint.Finger(finger, j)] = SupportWrap[(finger - 1) * 3 + j];
             for (int j = 0; j < 4; j++) angles[j] = SupportThumb[j];
+            angles[HandJoint.IndexSpread] = 0f;
         }
 
         public static void Blend(float[] from, float[] to, float t, float[] result)
