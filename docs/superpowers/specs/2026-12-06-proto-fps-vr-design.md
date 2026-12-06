@@ -1,6 +1,6 @@
 # Prototype FPS VR — document de conception
 
-Date : 2026-12-06 · Statut : à valider
+Date : 2026-12-06 · Statut : validé
 
 ## 1. Intention
 
@@ -56,7 +56,7 @@ Le prototype prend la forme d'un **stand de tir** : il sert à valider les sensa
 - HUD **dans le réticule** quand on voit assez dedans ; **sinon HUD façon Tony Stark**.
 - **Viseurs sur rail, à la main** : on retire le viseur du rail, il part dans un inventaire de viseurs (ouvert avec **Y**), on y attrape un autre viseur et on le glisse sur le rail.
 - **Armes** : **X** intervertit l'arme en main avec une arme de l'inventaire. Ramassage au sol / étagère **après le prototype**.
-- **Recharger : B.** A libre pour le moment.
+- **Recharger : B.** **A : mode de tir** (coup par coup / rafale / auto selon l'arme), affiché dans l'hologramme de munitions ; à terme remplacé par un sélecteur sur l'arme basculé au pouce.
 - **Gâchettes** : la gâchette de la manette qui tient la poignée tire ; la gâchette de l'autre manette (sur le canon) affiche les balles restantes en hologramme.
 - **Prise par la gâchette latérale (grip)** : une main = l'arme tenue par la poignée ; deuxième main = elle attrape le canon si elle est assez proche. Changer de main : lâcher la 2ᵉ main, lui faire prendre la poignée, lâcher la poignée avec la 1ʳᵉ, reprendre le canon avec la 1ʳᵉ.
 - **Long terme** : le moins de boutons possible, tout passe par les gâchettes principale et latérale ; les boutons du prototype sont provisoires.
@@ -144,7 +144,7 @@ Modèles en formes simples (prototype). Munitions par chargeur ; rechargement pa
 | Inventaire de viseurs | Y |
 | Inventaire d'armes | X |
 | Recharger | B |
-| (libre) | A |
+| Mode de tir (coup par coup / rafale / auto, selon l'arme) | A |
 | Se déplacer / tourner | Joystick gauche / droit |
 
 Objectif long terme : supprimer les boutons au profit des gestes (gâchettes principale et latérale seulement). Les boutons X, Y, B sont des raccourcis de prototype.
