@@ -128,8 +128,8 @@ Modèles en formes simples (prototype). Munitions par chargeur ; rechargement pa
 - Le joueur appuie sur la gâchette → demande de tir envoyée à l'hôte (origine + direction du canon).
 - L'hôte vérifie (munitions, cadence), fait le lancer de rayon, applique les touches aux cibles.
 - Effets (flash, impact, son) diffusés à tous les joueurs ; le tireur les voit immédiatement chez lui sans attendre l'hôte.
-- État partagé : arme équipée, viseur actif, munitions, cibles (touchées / score).
-- État strictement local : rendu des lunettes, HUD, roue.
+- État partagé : arme en main, viseur monté et sa position sur le rail, inventaire, munitions, quelle main tient quoi, cibles (touchées / score).
+- État strictement local : rendu des lunettes, HUD, panneaux d'inventaire, hologramme de munitions.
 
 ### 6.10 Stand de tir
 - Couloirs avec cibles fixes à 10, 25, 50, 100 et 200 m, quelques cibles mobiles, un panneau de score.
