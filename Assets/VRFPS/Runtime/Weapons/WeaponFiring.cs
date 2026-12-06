@@ -14,7 +14,10 @@ namespace VRFPS.Weapons
     /// </summary>
     public class WeaponFiring : NetworkBehaviour
     {
+        /// <summary>Cadence moyenne exigée sur deux intervalles (tolère la gigue réseau, plafonne la triche).</summary>
         public const float CadenceTolerance = 0.8f;
+        /// <summary>Écart minimal entre deux tirs reçus, en fraction de l'intervalle (deux tirs collés sont refusés).</summary>
+        public const float MinGapFraction = 0.5f;
         public const float MaxRange = 300f;
         public const float ImpactSeconds = 4f;
 
@@ -22,7 +25,7 @@ namespace VRFPS.Weapons
         WeaponRig _rig;
         PlayerInputs _inputs;
         readonly Dictionary<WeaponId, FireControl> _fire = new Dictionary<WeaponId, FireControl>();
-        readonly Dictionary<WeaponId, float> _serverLastShot = new Dictionary<WeaponId, float>();
+        readonly Dictionary<WeaponId, (float last, float prev)> _serverShots = new Dictionary<WeaponId, (float, float)>();
         readonly Dictionary<WeaponId, float> _serverReloadEnd = new Dictionary<WeaponId, float>();
         readonly List<WeaponId> _done = new List<WeaponId>();
         WeaponId? _ownerLastInHand;
@@ -142,17 +145,23 @@ namespace VRFPS.Weapons
             if (previous.InHandWeapon != now.InHandWeapon) _serverReloadEnd.Clear();
         }
 
+        /// <summary>Dernier tir à moins de MinGapFraction × intervalle, ou deux tirs en moins de 2 × CadenceTolerance × intervalle.</summary>
+        public static bool CadenceOk(float now, float interval, (float last, float prev)? history)
+        {
+            if (!history.HasValue) return true;
+            var (last, prev) = history.Value;
+            return now - last >= interval * MinGapFraction
+                   && (float.IsNegativeInfinity(prev) || now - prev >= 2f * interval * CadenceTolerance);
+        }
+
         void ServerShot(WeaponId id, Vector3 origin, Vector3 direction, uint seq)
         {
-            if (_loadout.InHand != id || _serverReloadEnd.ContainsKey(id)) return;
+            if (!ServerAccept(id))
+            {
+                ResyncAmmoRpc(); // la prédiction du tireur a décompté une balle que l'hôte n'a pas tirée
+                return;
+            }
             var spec = WeaponCatalog.Get(id);
-            float now = Time.time;
-            if (_serverLastShot.TryGetValue(id, out var last) && now - last < spec.ShotInterval * CadenceTolerance) return;
-            var ammo = _loadout.Ammo.Value.Get(id);
-            if (!ammo.TryConsume()) return;
-            _serverLastShot[id] = now;
-            _loadout.Ammo.Value = _loadout.Ammo.Value.With(id, ammo);
-
             var rng = new System.Random(unchecked((int)(seq * 2654435761u ^ (uint)OwnerClientId)));
             var impacts = new List<Vector3>(spec.Pellets);
             for (int p = 0; p < spec.Pellets; p++)
@@ -164,6 +173,22 @@ namespace VRFPS.Weapons
             }
             ShotFxRpc((byte)id, impacts.ToArray());
         }
+
+        bool ServerAccept(WeaponId id)
+        {
+            if (_loadout.InHand != id || _serverReloadEnd.ContainsKey(id)) return false;
+            float now = Time.time;
+            (float last, float prev)? history = _serverShots.TryGetValue(id, out var h) ? h : null;
+            if (!CadenceOk(now, WeaponCatalog.Get(id).ShotInterval, history)) return false;
+            var ammo = _loadout.Ammo.Value.Get(id);
+            if (!ammo.TryConsume()) return false;
+            _serverShots[id] = (now, history?.last ?? float.NegativeInfinity);
+            _loadout.Ammo.Value = _loadout.Ammo.Value.With(id, ammo);
+            return true;
+        }
+
+        [Rpc(SendTo.Owner)]
+        void ResyncAmmoRpc() => _loadout.AdoptServerAmmo();
 
         void ServerReload(WeaponId id)
         {

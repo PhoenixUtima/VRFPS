@@ -48,11 +48,17 @@ namespace VRFPS.Weapons
 
         void OnAmmoChanged(AmmoNet _, AmmoNet now)
         {
-            // Le propriétaire reprend la valeur de l'hôte (qui fait foi).
-            if (IsOwner)
-                foreach (var spec in WeaponCatalog.All)
-                    Inventory.Get(spec.Id).Ammo = now.Get(spec.Id);
+            AdoptServerAmmo();
             Changed?.Invoke();
+        }
+
+        /// <summary>Propriétaire : reprend les munitions de l'hôte (qui font foi) dans le modèle local.</summary>
+        public void AdoptServerAmmo()
+        {
+            if (!IsOwner) return;
+            var now = Ammo.Value;
+            foreach (var spec in WeaponCatalog.All)
+                Inventory.Get(spec.Id).Ammo = now.Get(spec.Id);
         }
 
         /// <summary>Propriétaire : sort une arme de l'inventaire dans cette main (par la poignée).</summary>

@@ -27,9 +27,19 @@ namespace VRFPS.Tests
         PlayerLoadout Loadout => m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<PlayerLoadout>();
         WeaponFiring Firing => m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<WeaponFiring>();
 
-        static FakeShootable Target(Vector3 size)
+        readonly System.Collections.Generic.List<GameObject> _spawned = new System.Collections.Generic.List<GameObject>();
+
+        protected override IEnumerator OnTearDown()
+        {
+            foreach (var go in _spawned) if (go) Object.Destroy(go);
+            _spawned.Clear();
+            yield return null;
+        }
+
+        FakeShootable Target(Vector3 size)
         {
             var go = new GameObject("FakeTarget");
+            _spawned.Add(go);
             go.transform.position = Origin + Vector3.forward * 10f;
             go.AddComponent<BoxCollider>().size = size;
             Physics.SyncTransforms();
@@ -52,7 +62,6 @@ namespace VRFPS.Tests
             Assert.AreEqual(1, t.Hits);
             Assert.AreEqual(30f, t.LastDamage);
             Assert.AreEqual(29, Loadout.Ammo.Value.Get(WeaponId.Rifle).Magazine);
-            Object.Destroy(t.gameObject);
         }
 
         [UnityTest]
@@ -64,7 +73,44 @@ namespace VRFPS.Tests
             Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
             yield return null; yield return null;
             Assert.AreEqual(1, t.Hits);
-            Object.Destroy(t.gameObject);
+        }
+
+        /// <summary>Gigue réseau : un tir légitime arrive à 0,6 × l'intervalle du précédent.</summary>
+        [UnityTest]
+        public IEnumerator Server_AcceptsJitteredShot()
+        {
+            var t = Target(new Vector3(1f, 1f, 0.2f));
+            yield return Equip(WeaponId.Sniper); // intervalle 1,5 s
+            Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
+            yield return new WaitForSeconds(0.9f);
+            Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
+            yield return null; yield return null;
+            Assert.AreEqual(2, t.Hits);
+        }
+
+        /// <summary>Tirer durablement trop vite reste plafonné (moyenne sur deux intervalles).</summary>
+        [UnityTest]
+        public IEnumerator Server_CapsSustainedOverRate()
+        {
+            var t = Target(new Vector3(1f, 1f, 0.2f));
+            yield return Equip(WeaponId.Sniper);
+            for (int i = 0; i < 3; i++)
+            {
+                Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
+                yield return new WaitForSeconds(0.9f);
+            }
+            Assert.AreEqual(2, t.Hits, "le 3e tir, 1,8 s après le 1er, dépasse la cadence moyenne");
+        }
+
+        /// <summary>Tir refusé par l'hôte : le compteur prédit du tireur se recale sur la valeur de l'hôte.</summary>
+        [UnityTest]
+        public IEnumerator RejectedShot_ResyncsOwnerAmmo()
+        {
+            yield return Equip(WeaponId.Pistol);
+            Loadout.Inventory.Get(WeaponId.Rifle).Ammo = new AmmoState(10, 90); // prédiction locale décalée
+            Firing.RequestFire(WeaponId.Rifle, Origin, Vector3.forward);     // refusé : pas en main
+            yield return null; yield return null;
+            Assert.AreEqual(30, Loadout.Inventory.Get(WeaponId.Rifle).Ammo.Magazine);
         }
 
         [UnityTest]
@@ -76,7 +122,6 @@ namespace VRFPS.Tests
             Firing.RequestFire(WeaponId.Rifle, Origin, Vector3.forward);
             yield return null; yield return null;
             Assert.AreEqual(0, t.Hits);
-            Object.Destroy(t.gameObject);
         }
 
         [UnityTest]
@@ -87,7 +132,6 @@ namespace VRFPS.Tests
             Firing.RequestFire(WeaponId.Rifle, Origin, Vector3.forward);
             yield return null; yield return null;
             Assert.AreEqual(0, t.Hits);
-            Object.Destroy(t.gameObject);
         }
 
         [UnityTest]
@@ -99,7 +143,6 @@ namespace VRFPS.Tests
             yield return null; yield return null;
             Assert.AreEqual(8, t.Hits);
             Assert.AreEqual(12f, t.LastDamage);
-            Object.Destroy(t.gameObject);
         }
 
         [UnityTest]
