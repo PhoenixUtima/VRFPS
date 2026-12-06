@@ -32,7 +32,7 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Voir les balles restantes (hologramme) | gâchette principale de la main sur le canon |
 | Recharger | **B** |
 | Changer le mode de tir (coup par coup / rafale / auto) | **A** |
-| Menu des armes (en rond) | **X**, pousser le joystick gauche vers l'arme puis le relâcher : elle remplace celle que vous teniez ; X à nouveau ferme sans rien changer |
+| Menu des armes (en rond) | **X** : il apparaît devant la main gauche et reste en place ; attraper une arme à la gâchette latérale (l'une ou l'autre main) : elle va dans cette main et remplace celle que vous teniez ; X à nouveau ferme ; on peut se déplacer pendant ce temps |
 | Menu des viseurs (en rond) | **Y**, même geste : le viseur est monté sur le rail (« Mire » = sans viseur) ; les viseurs grisés sont incompatibles ou déjà sur une autre arme |
 | Régler / retirer le viseur | gâchette latérale de la main libre sur le viseur monté : le faire glisser sur le rail, ou l'en éloigner pour le ranger |
 | Retirer un viseur | main libre sur le viseur, gâchette latérale, l'éloigner du rail |
@@ -99,7 +99,7 @@ Ces points ne peuvent pas être testés automatiquement :
   `PlayerAvatar.GripEuler` (90° par défaut).
 - **Lunette ×8** : grossissement seulement dans la lentille ; ombre qui apparaît quand on décale l'œil ; réticule qui se décale.
 - **Point rouge / holo** : le réticule reste sur la cible quand on bouge la tête.
-- **Menus en rond** : X puis Y, animation d'ouverture et de fermeture, choix au joystick gauche (le déplacement est coupé pendant ce temps) ;
+- **Menus en rond** : X (prendre l'arme à la main, la case survolée s'éclaire) puis Y (choix au joystick gauche, déplacement coupé pendant ce temps), animations d'ouverture et de fermeture ;
   monter la lunette ×4 sur le fusil, puis la faire glisser sur le rail ; X pour passer au fusil de précision et revenir
   (l'arme retrouve son viseur et ses munitions).
 - **HUD** : le HUD du viseur apparaît quand l'œil est bien placé et la visière s'efface ; la visière ne gêne jamais le centre ;

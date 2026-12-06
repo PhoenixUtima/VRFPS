@@ -9,9 +9,11 @@ namespace VRFPS.UI
     public enum RadialSound { Open, Close, Hover, Select, Denied }
 
     /// <summary>
-    /// Petit menu en rond holographique, au-dessus de la main gauche et tourné vers la tête.
-    /// S'ouvre et se ferme avec une animation (ressort, apparition des cases en cascade).
-    /// On choisit au joystick gauche : pousser vers une case, relâcher pour valider (voir <see cref="RadialSelection"/>).
+    /// Menu en rond holographique, ouvert et fermé avec une animation (ressort, cases en cascade). Deux usages :
+    /// - au joystick (<see cref="Open"/>) : petit, au-dessus de la main gauche, on pousse vers une case puis on relâche
+    ///   (voir <see cref="RadialSelection"/>) ;
+    /// - à la main (<see cref="OpenAt"/>) : fixe dans le monde, la case survolée par une main est indiquée par l'appelant
+    ///   (<see cref="SetHover"/>), qui gère aussi la prise.
     /// </summary>
     public class RadialMenu : MonoBehaviour
     {
@@ -38,9 +40,9 @@ namespace VRFPS.UI
             public bool Current;
         }
 
-        /// <summary>Un menu est ouvert (le joystick gauche ne sert plus au déplacement).</summary>
-        public static bool AnyOpen => s_OpenCount > 0;
-        static int s_OpenCount;
+        /// <summary>Un menu au joystick est ouvert (le joystick gauche ne sert plus au déplacement).</summary>
+        public static bool StickMenuOpen => s_StickOpen > 0;
+        static int s_StickOpen;
 
         /// <summary>Pour les sons de l'interface.</summary>
         public static event Action<RadialMenu, RadialSound> AnySound;
@@ -62,15 +64,16 @@ namespace VRFPS.UI
         TextMeshPro _center;
         RadialSelection _selection;
         float _anim, _target;
-        int _confirmed = -1;
-        bool _open;
+        int _confirmed = -1, _hover = -1;
+        bool _open, _stick, _fixed;
+        float _radius = Radius, _slotSize = SlotSize, _iconSize = IconSize;
 
         /// <summary>Accepte les entrées (faux dès que la fermeture commence).</summary>
         public bool IsOpen => _open;
         /// <summary>Visible (y compris pendant l'animation de fermeture).</summary>
         public bool IsVisible => gameObject.activeSelf;
         public int Count => _slots.Count;
-        public int Highlighted => _selection?.Highlighted ?? -1;
+        public int Highlighted => _stick ? _selection?.Highlighted ?? -1 : _hover;
         public float Openness => _anim;
 
         public static RadialMenu Create(string name, Material material)
@@ -95,20 +98,39 @@ namespace VRFPS.UI
             return new Vector2(Mathf.Sin(a), Mathf.Cos(a));
         }
 
+        /// <summary>Menu au joystick, petit, qui suit la main gauche.</summary>
         public void Open(Transform anchor, Transform head, IReadOnlyList<Item> items)
         {
-            Clear();
             _anchor = anchor;
+            _fixed = false;
+            Build(head, items, true, Radius, SlotSize, IconSize);
+        }
+
+        /// <summary>Menu à attraper à la main, fixe dans le monde à la pose donnée (avant = du joueur vers le menu).</summary>
+        public void OpenAt(Pose pose, Transform head, IReadOnlyList<Item> items, float radius, float slotSize, float iconSize)
+        {
+            _anchor = null;
+            _fixed = true;
+            transform.SetPositionAndRotation(pose.position, pose.rotation);
+            Build(head, items, false, radius, slotSize, iconSize);
+        }
+
+        void Build(Transform head, IReadOnlyList<Item> items, bool stick, float radius, float slotSize, float iconSize)
+        {
+            Clear();
             _head = head;
+            _radius = radius; _slotSize = slotSize; _iconSize = iconSize;
+            _hover = -1;
             _selection = new RadialSelection(items.Count);
             _content = new GameObject("Content").transform;
             _content.SetParent(transform, false);
 
-            _back = Disc("Back", _content, (Radius + SlotSize * 0.75f) * 2f, new Color(0.2f, 0.7f, 1f, 0.35f), 0.08f).transform;
+            _back = Disc("Back", _content, (_radius + _slotSize * 0.75f) * 2f, new Color(0.2f, 0.7f, 1f, 0.35f), 0.08f).transform;
             _back.localPosition = new Vector3(0f, 0f, 0.004f);
 
-            _center = Text("Center", _content, Vector3.zero, 0.14f, new Color(0.75f, 0.97f, 1f));
-            _center.rectTransform.sizeDelta = new Vector2(Radius * 1.3f, 0.05f);
+            float textScale = _slotSize / SlotSize;
+            _center = Text("Center", _content, Vector3.zero, 0.14f * textScale, new Color(0.75f, 0.97f, 1f));
+            _center.rectTransform.sizeDelta = new Vector2(_radius * 1.3f, 0.05f * textScale);
 
             for (int i = 0; i < items.Count; i++)
             {
@@ -117,9 +139,10 @@ namespace VRFPS.UI
                 var s = new SlotView { Item = it };
                 s.Root = new GameObject("Slot " + it.Label).transform;
                 s.Root.SetParent(_content, false);
-                s.Disc = Disc("Disc", s.Root, SlotSize, Cyan, 0.2f);
-                if (it.Icon) s.Icon = MakeIcon(it.Icon, s.Root);
-                s.Label = Text("Label", s.Root, new Vector3(0f, -SlotSize * 0.62f, -0.001f), 0.075f, Color.white);
+                s.Disc = Disc("Disc", s.Root, _slotSize, Cyan, 0.2f);
+                if (it.Icon) s.Icon = MakeIcon(it.Icon, s.Root, _iconSize);
+                s.Label = Text("Label", s.Root, new Vector3(0f, -_slotSize * 0.62f, -0.001f), 0.075f * textScale, Color.white);
+                s.Label.rectTransform.sizeDelta = new Vector2(_slotSize * 1.6f, 0.03f * textScale);
                 s.Label.text = it.Label;
                 _slots.Add(s);
             }
@@ -127,7 +150,9 @@ namespace VRFPS.UI
             _confirmed = -1;
             _anim = 0f;
             _target = 1f;
-            if (!_open) s_OpenCount++;
+            if (_open && _stick) s_StickOpen = Mathf.Max(0, s_StickOpen - 1);
+            _stick = stick;
+            if (_stick) s_StickOpen++;
             _open = true;
             gameObject.SetActive(true);
             Follow(true);
@@ -139,7 +164,7 @@ namespace VRFPS.UI
         {
             if (!_open) return;
             _open = false;
-            s_OpenCount = Mathf.Max(0, s_OpenCount - 1);
+            if (_stick) s_StickOpen = Mathf.Max(0, s_StickOpen - 1);
             _target = 0f;
             AnySound?.Invoke(this, RadialSound.Close);
         }
@@ -147,7 +172,7 @@ namespace VRFPS.UI
         /// <summary>Joystick gauche : surligne, valide ou refuse. Renvoie l'évènement (validation à traiter par l'appelant).</summary>
         public RadialEvent Step(Vector2 stick)
         {
-            if (!_open || _selection == null) return RadialEvent.None;
+            if (!_open || !_stick || _selection == null) return RadialEvent.None;
             var e = _selection.Step(stick);
             switch (e.Kind)
             {
@@ -156,6 +181,43 @@ namespace VRFPS.UI
                 case RadialEventKind.Denied: AnySound?.Invoke(this, RadialSound.Denied); break;
             }
             return e;
+        }
+
+        /// <summary>Menu à la main : case survolée (−1 : aucune).</summary>
+        public void SetHover(int index)
+        {
+            if (!_open || _stick || index == _hover) return;
+            _hover = index;
+            if (index >= 0) AnySound?.Invoke(this, RadialSound.Hover);
+        }
+
+        /// <summary>Menu à la main : la case a été prise (éclat), à fermer ensuite par l'appelant.</summary>
+        public void Flash(int index)
+        {
+            _confirmed = index;
+            AnySound?.Invoke(this, RadialSound.Select);
+        }
+
+        public void Deny() => AnySound?.Invoke(this, RadialSound.Denied);
+
+        /// <summary>Position monde de la case i, menu entièrement ouvert.</summary>
+        public Vector3 SlotPosition(int index)
+        {
+            var d = StickToward(index, _slots.Count);
+            return transform.TransformPoint(new Vector3(d.x, d.y, 0f) * _radius);
+        }
+
+        /// <summary>Case la plus proche du point, à portée (−1 sinon).</summary>
+        public int Nearest(Vector3 point, float reach)
+        {
+            int best = -1;
+            float bestD = reach;
+            for (int i = 0; i < _slots.Count; i++)
+            {
+                float d = Vector3.Distance(SlotPosition(i), point);
+                if (d <= bestD) { best = i; bestD = d; }
+            }
+            return best;
         }
 
         void Update()
@@ -173,7 +235,7 @@ namespace VRFPS.UI
 
         void Follow(bool snap)
         {
-            if (!_anchor || !_head) return;
+            if (_fixed || !_anchor || !_head) return;
             var goal = _anchor.position + Vector3.up * HeightAboveHand;
             transform.position = snap ? goal : Vector3.Lerp(transform.position, goal, 1f - Mathf.Exp(-Time.deltaTime / 0.06f));
             var face = transform.position - _head.position;
@@ -205,7 +267,7 @@ namespace VRFPS.UI
                 float t = Mathf.Clamp01(_anim * 1.35f - i * 0.07f);
                 float out_ = opening ? EaseOutBack(t) : t;
                 var dir = StickToward(i, _slots.Count);
-                s.Root.localPosition = new Vector3(dir.x, dir.y, 0f) * (Radius * out_);
+                s.Root.localPosition = new Vector3(dir.x, dir.y, 0f) * (_radius * out_);
 
                 bool lit = i == hi || i == _confirmed;
                 s.Highlight = Mathf.MoveTowards(s.Highlight, lit ? 1f : 0f, dt / 0.08f);
@@ -260,7 +322,7 @@ namespace VRFPS.UI
         }
 
         /// <summary>Icône : modèle réduit centré sur un pivot (le pivot tourne pour la case surlignée).</summary>
-        static Transform MakeIcon(GameObject prefab, Transform parent)
+        static Transform MakeIcon(GameObject prefab, Transform parent, float iconSize)
         {
             var pivot = new GameObject("Icon").transform;
             pivot.SetParent(parent, false);
@@ -281,7 +343,7 @@ namespace VRFPS.UI
                 float size = Mathf.Max(Mathf.Abs(local.x), Mathf.Abs(local.y), Mathf.Abs(local.z));
                 if (size > 1e-5f)
                 {
-                    float s = IconSize / size;
+                    float s = iconSize / size;
                     var center = pivot.InverseTransformPoint(b.center);
                     icon.transform.localScale = Vector3.one * s;
                     icon.transform.localPosition = -center * s;
@@ -301,7 +363,7 @@ namespace VRFPS.UI
 
         void OnDestroy()
         {
-            if (_open) s_OpenCount = Mathf.Max(0, s_OpenCount - 1);
+            if (_open && _stick) s_StickOpen = Mathf.Max(0, s_StickOpen - 1);
             _open = false;
         }
     }

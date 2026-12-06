@@ -25,8 +25,9 @@ Retours de l'utilisateur après le premier essai (2026-12-06) :
 
 ### Menus en rond
 - X ouvre le menu des armes, Y celui des viseurs. L'ouverture et la fermeture sont animées.
-- Le joystick gauche sélectionne une case ; on valide en relâchant le joystick (geste « pousser puis relâcher »). Ré-appuyer sur X ou Y ferme sans rien changer.
-- Le déplacement est suspendu pendant que le menu est ouvert.
+- Armes (précision de l'utilisateur après coup) : on prend l'arme **à la main**, comme l'ancien panneau. Le menu apparaît à 25 cm devant la main gauche, reste fixe, la case survolée par une main s'éclaire ; le déplacement reste possible et le menu se ferme si l'on s'éloigne de 1,5 m.
+- Viseurs : le joystick gauche sélectionne une case ; on valide en relâchant le joystick (geste « pousser puis relâcher »). Le déplacement est suspendu pendant ce menu.
+- Ré-appuyer sur X ou Y ferme sans rien changer.
 - Le menu des viseurs contient « Mire » (aucun viseur). Choisir un viseur le monte directement sur le rail, à sa position par défaut ; les viseurs incompatibles sont grisés.
 - On peut toujours faire glisser le viseur monté sur le rail, ou l'en retirer à la main.
 

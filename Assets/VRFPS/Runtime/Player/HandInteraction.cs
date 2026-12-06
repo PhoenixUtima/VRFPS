@@ -8,8 +8,9 @@ using VRFPS.Weapons;
 namespace VRFPS.Player
 {
     /// <summary>
-    /// Répartit les appuis du propriétaire. Gâchette latérale, par priorité : optique montée (main libre),
-    /// puis l'arme (poignée / canon au contact). X / Y ouvrent ou ferment les menus en rond (armes / viseurs).
+    /// Répartit les appuis du propriétaire. Gâchette latérale, par priorité : menu des armes (case à portée),
+    /// optique montée (main libre), puis l'arme (poignée / canon au contact).
+    /// X / Y ouvrent ou ferment les menus en rond (armes : à la main ; viseurs : au joystick gauche).
     /// Les tests appellent ces méthodes directement (entrées simulées).
     /// </summary>
     public class HandInteraction : NetworkBehaviour
@@ -54,6 +55,7 @@ namespace VRFPS.Player
         {
             if (!IsOwner) return;
             var palm = _avatar.Hand(hand).position;
+            if (_weaponWheel.TryGrab(hand, palm)) return;
             if (_rail.TryGrabMounted(hand, palm)) return;
             _rig.TryGrabWeapon(hand);
         }
