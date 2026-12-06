@@ -9,7 +9,7 @@ namespace VRFPS.Core
     public static class HandPoses
     {
         /// <summary>Inclinaison de la poignée de l'arme (haut vers l'avant), en degrés : la main « crosse » la suit.</summary>
-        public const float CrosseTiltDeg = 16f;
+        public const float CrosseTiltDeg = 18f;
         /// <summary>Rayon du trou du poing fermé (m) : sert à poser la main sur un garde-main plus épais.</summary>
         public const float FistRadius = 0.018f;
 

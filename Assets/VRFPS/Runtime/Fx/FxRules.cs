@@ -80,18 +80,18 @@ namespace VRFPS.Fx
         // ---------- Douilles ----------
 
         /// <summary>
-        /// Fenêtres d'éjection estimées d'après WeaponPrefabBuilder (carcasse à y ≈ 0,035 + hauteur / 2, au-dessus
-        /// de la poignée, un peu en avant). Pompe et précision éjectent au tir (simplification).
+        /// Fenêtres d'éjection calées sur les maillages de WeaponPrefabBuilder (flanc droit de la carcasse, juste à
+        /// l'extérieur). Pompe et précision éjectent au tir (simplification).
         /// </summary>
         public static EjectionSpec Ejection(WeaponId id) => id switch
         {
-            WeaponId.Pistol => new EjectionSpec(new Vector3(0.012f, 0.072f, 0.045f), new Vector3(1.8f, 1.6f, -0.3f),
+            WeaponId.Pistol => new EjectionSpec(new Vector3(0.015f, 0.061f, 0.032f), new Vector3(1.8f, 1.6f, -0.3f),
                 new Vector3(0.5f, 0.5f, 0.25f), 18f, CasingKind.Pistol),
-            WeaponId.Rifle => new EjectionSpec(new Vector3(0.026f, 0.078f, 0.05f), new Vector3(2.6f, 1.0f, -0.4f),
+            WeaponId.Rifle => new EjectionSpec(new Vector3(0.015f, 0.0765f, 0.03f), new Vector3(2.6f, 1.0f, -0.4f),
                 new Vector3(0.6f, 0.4f, 0.3f), 25f, CasingKind.Rifle),
-            WeaponId.Shotgun => new EjectionSpec(new Vector3(0.026f, 0.074f, 0.07f), new Vector3(1.6f, 0.9f, -0.2f),
+            WeaponId.Shotgun => new EjectionSpec(new Vector3(0.017f, 0.071f, 0.04f), new Vector3(1.6f, 0.9f, -0.2f),
                 new Vector3(0.4f, 0.3f, 0.2f), 12f, CasingKind.Shell),
-            _ => new EjectionSpec(new Vector3(0.026f, 0.085f, 0.04f), new Vector3(1.2f, 0.8f, -0.3f),
+            _ => new EjectionSpec(new Vector3(0.016f, 0.079f, 0.025f), new Vector3(1.2f, 0.8f, -0.3f),
                 new Vector3(0.3f, 0.3f, 0.15f), 10f, CasingKind.Sniper),
         };
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -36,17 +37,8 @@ namespace VRFPS.EditorTools
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            var light = new GameObject("Sun").AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.shadows = LightShadows.Soft;
-            light.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-
-            var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            ground.name = "Ground";
-            ground.transform.position = new Vector3(0f, -0.05f, 100f);
-            ground.transform.localScale = new Vector3(40f, 0.1f, 260f);
-            ground.isStatic = true;
-            ground.GetComponent<Renderer>().sharedMaterial = Materials.Get("Ground", new Color(0.32f, 0.33f, 0.3f), smoothness: 0.1f);
+            RangeLighting.Build(); // ciel, soleil, ambiance, brouillard, reflets, post-traitement
+            RangeDecor.Build();    // sol, merlons, pas de tir couvert, arbres, collines
 
             BuildLanes();
             FxBuilder.PlaceAmbientDust(); // poussière dans le soleil sous l'auvent
@@ -83,6 +75,7 @@ namespace VRFPS.EditorTools
             camGo.transform.SetParent(offset.transform, false);
             var cam = camGo.AddComponent<Camera>();
             cam.nearClipPlane = 0.01f;
+            RangeLighting.SetupCamera(cam);
             camGo.AddComponent<AudioListener>();
             Track(camGo, "<XRHMD>/centerEyePosition", "<XRHMD>/centerEyeRotation", "<XRHMD>/trackingState");
 
@@ -129,18 +122,25 @@ namespace VRFPS.EditorTools
 
         static void BuildLanes()
         {
-            var wood = Materials.Get("Bench", new Color(0.36f, 0.26f, 0.17f), smoothness: 0.25f);
-            var concrete = Materials.Get("Concrete", new Color(0.55f, 0.55f, 0.52f), smoothness: 0.1f);
-            var white = Materials.Get("LineWhite", new Color(0.9f, 0.9f, 0.88f), smoothness: 0.1f);
             var root = new GameObject("Range").transform;
 
-            // Établi (ligne de tir à z = 0), séparateurs de couloirs, ligne au sol.
-            Solid(root, "Bench", new Vector3(0f, 0.45f, 0.35f), new Vector3(2.6f, 0.9f, 0.6f), wood);
-            Visual(root, "FiringLine", new Vector3(0f, 0.002f, 0f), new Vector3(LaneWidth * 5f, 0.004f, 0.08f), white);
+            // Ligne de tir peinte sur la dalle (z = 0) ; établis, auvent et marquages : voir RangeDecor.
+            var line = MeshObject(root, "FiringLine", Box("FiringLine", new Vector3(LaneWidth * 5f, 0.003f, 0.08f), 0f),
+                Materials.PaintWhite, new Vector3(0f, RangeDecor.PadTop + 0.0015f, 0f));
+            line.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            RangeDecor.MarkStatic(line);
+
+            // Séparateurs de couloirs : voiles de béton préfabriqués coiffés d'un profilé (même encombrement qu'avant).
+            var divider = DividerMesh();
+            var dividerMats = new[] { Materials.Concrete, Materials.SteelGreen };
             for (int i = 0; i <= 5; i++)
             {
                 float x = (i - 2.5f) * LaneWidth;
-                Solid(root, "Divider", new Vector3(x, 0.8f, 3f), new Vector3(0.08f, 1.6f, 5f), concrete);
+                var go = RangeDecor.Place("Divider", root, divider, dividerMats, new Vector3(x, 0f, 3f), Quaternion.identity);
+                var box = go.AddComponent<BoxCollider>();
+                box.center = new Vector3(0f, 0.8f, 0f);
+                box.size = new Vector3(0.08f, 1.6f, 5f);
+                RangeDecor.MarkStatic(go);
             }
 
             // Cibles fixes : un couloir par distance, de gauche à droite.
@@ -149,7 +149,6 @@ namespace VRFPS.EditorTools
                 float d = RangeRules.Distances[i];
                 float x = (i - 2) * LaneWidth;
                 BuildTarget(root, $"Target_{d:0}m", new Vector3(x, 0f, d), d, false);
-                Sign(root, $"{d:0} m", new Vector3(x, 0.02f, Mathf.Min(d - 1.5f, 8f)), Mathf.Clamp(d / 25f, 0.6f, 2f));
             }
             // Cibles mobiles : juste derrière les distances 25 et 50 m, en travers du couloir central.
             BuildTarget(root, "Target_25m_moving", new Vector3(0f, 0f, 28f), 25f, true);
@@ -159,12 +158,61 @@ namespace VRFPS.EditorTools
             BuildResetButton(root);
         }
 
+        // ---------- Maillages du stand (partagés, enregistrés dans Meshes/Range) ----------
+
+        static Mesh Box(string name, Vector3 size, float c)
+        {
+            var k = new MeshKit();
+            k.Box(0, Vector3.zero, size, c);
+            return Save(k, name);
+        }
+
+        static Mesh Save(MeshKit k, string name) => MeshKit.Save(k.ToMesh(name), $"{RangeDecor.MeshDir}/{name}.asset");
+
+        static GameObject MeshObject(Transform parent, string name, Mesh mesh, Material mat, Vector3 localPos) =>
+            RangeDecor.Place(name, parent, mesh, new[] { mat }, localPos, Quaternion.identity);
+
+        /// <summary>Séparateur : voile 0,08 x 1,6 x 5 m (origine au pied, au centre), coiffe métallique.</summary>
+        static Mesh DividerMesh()
+        {
+            var k = new MeshKit();
+            k.Box(0, new Vector3(0f, 0.78f, 0f), new Vector3(0.08f, 1.56f, 5f), 0.008f);
+            k.Box(1, new Vector3(0f, 1.575f, 0f), new Vector3(0.1f, 0.05f, 5.02f), 0.004f);
+            k.Box(1, new Vector3(0f, 0.04f, 0f), new Vector3(0.14f, 0.08f, 5.02f), 0.006f);
+            return Save(k, "Divider");
+        }
+
+        /// <summary>Pied de cible : platine lestée, montant, axe de basculement à y = 1 m.</summary>
+        static Mesh TargetStandMesh()
+        {
+            var k = new MeshKit();
+            k.Box(0, new Vector3(0f, 0.03f, 0.05f), new Vector3(0.7f, 0.06f, 0.45f), 0.008f);
+            k.Box(0, new Vector3(0f, 0.5f, 0.05f), new Vector3(0.06f, 0.94f, 0.06f), 0.004f);
+            k.Box(0, new Vector3(0f, 0.2f, 0.16f), new Vector3(0.04f, 0.04f, 0.32f), 0.003f, Quaternion.Euler(-40f, 0f, 0f));
+            k.Box(0, new Vector3(0f, 0.97f, 0.03f), new Vector3(0.36f, 0.05f, 0.08f), 0.004f);
+            k.Cylinder(0, new Vector3(-0.2f, 1f, 0.03f), Quaternion.Euler(0f, 90f, 0f), 0.014f, 0f, 0.4f, 0.002f, 10);
+            return Save(k, "TargetStand");
+        }
+
+        /// <summary>Plaque d'acier 0,6 x 0,8 x 0,03 m (repère : bas de plaque, centre), pattes de charnière.</summary>
+        static Mesh TargetPlateMesh()
+        {
+            var k = new MeshKit();
+            k.Box(0, new Vector3(0f, 0.4f, 0f), new Vector3(0.6f, 0.8f, 0.03f), 0.006f);
+            foreach (float x in new[] { -0.12f, 0.12f })
+                k.Box(0, new Vector3(x, 0.02f, 0.03f), new Vector3(0.05f, 0.06f, 0.03f), 0.003f);
+            return Save(k, "TargetPlate");
+        }
+
+        static Mesh BullMesh()
+        {
+            var k = new MeshKit();
+            k.Cylinder(0, Vector3.zero, Quaternion.Euler(0f, 180f, 0f), 0.11f, -0.001f, 0.001f, 0f, 32);
+            return Save(k, "TargetBull");
+        }
+
         static void BuildTarget(Transform parent, string name, Vector3 pos, float distance, bool moving)
         {
-            var steel = Materials.Get("TargetSteel", new Color(0.92f, 0.92f, 0.9f), smoothness: 0.5f);
-            var red = Materials.Get("TargetRed", new Color(0.75f, 0.08f, 0.06f), smoothness: 0.4f);
-            var dark = Materials.Get("GunPolymer", new Color(0.09f, 0.09f, 0.08f), smoothness: 0.2f);
-
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
@@ -180,20 +228,17 @@ namespace VRFPS.EditorTools
                 go.AddComponent<MovingTarget>();
             }
 
-            Visual(go.transform, "Post", new Vector3(0f, 0.5f, 0.05f), new Vector3(0.06f, 1f, 0.06f), dark);
+            MeshObject(go.transform, "Post", TargetStandMesh(), Materials.SteelGreen, Vector3.zero);
             var pivot = new GameObject("Pivot").transform;
             pivot.SetParent(go.transform, false);
             pivot.localPosition = new Vector3(0f, 1f, 0f);
             target.Pivot = pivot;
-            Solid(pivot, "Plate", new Vector3(0f, 0.4f, 0f), new Vector3(0.6f, 0.8f, 0.03f), steel);
-            var bull = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            bull.name = "Bull";
-            Object.DestroyImmediate(bull.GetComponent<Collider>());
-            bull.transform.SetParent(pivot, false);
-            bull.transform.localPosition = new Vector3(0f, 0.45f, -0.017f);
-            bull.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            bull.transform.localScale = new Vector3(0.22f, 0.002f, 0.22f);
-            bull.GetComponent<Renderer>().sharedMaterial = red;
+            // Plaque acier peinte en blanc (collider : la plaque seule), mouche orange devant.
+            var plate = MeshObject(pivot, "Plate", TargetPlateMesh(), Materials.SteelWhite, Vector3.zero);
+            var box = plate.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, 0.4f, 0f);
+            box.size = new Vector3(0.6f, 0.8f, 0.03f);
+            MeshObject(pivot, "Bull", BullMesh(), Materials.SteelOrange, new Vector3(0f, 0.45f, -0.017f));
         }
 
         static void BuildScoreboard(Transform parent)
@@ -204,8 +249,20 @@ namespace VRFPS.EditorTools
             go.transform.rotation = Quaternion.Euler(0f, -15f, 0f);
             go.AddComponent<NetworkObject>();
             var board = go.AddComponent<Scoreboard>();
-            Visual(go.transform, "Panel", new Vector3(0f, 0f, 0.02f), new Vector3(0.7f, 0.35f, 0.02f),
-                Materials.Get("PanelDark", new Color(0.05f, 0.06f, 0.07f), smoothness: 0.6f));
+
+            // Panneau sombre dans un cadre métallique, sur un pied posé sur l'établi (plateau à y = 0,9).
+            var k = new MeshKit();
+            k.Box(0, new Vector3(0f, 0f, 0.022f), new Vector3(0.7f, 0.35f, 0.012f), 0.002f);
+            k.Box(1, new Vector3(0f, 0.19f, 0.024f), new Vector3(0.76f, 0.03f, 0.04f), 0.006f);
+            k.Box(1, new Vector3(0f, -0.19f, 0.024f), new Vector3(0.76f, 0.03f, 0.04f), 0.006f);
+            k.Box(1, new Vector3(-0.365f, 0f, 0.024f), new Vector3(0.03f, 0.35f, 0.04f), 0.006f);
+            k.Box(1, new Vector3(0.365f, 0f, 0.024f), new Vector3(0.03f, 0.35f, 0.04f), 0.006f);
+            k.Box(1, new Vector3(0f, 0f, 0.034f), new Vector3(0.7f, 0.35f, 0.008f), 0.002f);
+            k.Box(1, new Vector3(0f, -0.27f, 0.05f), new Vector3(0.04f, 0.18f, 0.03f), 0.004f);
+            k.Box(1, new Vector3(0f, -0.343f, 0.07f), new Vector3(0.22f, 0.014f, 0.16f), 0.003f);
+            k.Build("Panel", go.transform, $"{RangeDecor.MeshDir}/Scoreboard.asset",
+                new[] { Materials.Get("PanelDark", new Color(0.05f, 0.06f, 0.07f), smoothness: 0.6f), Materials.SteelGreen });
+
             var textGo = new GameObject("Label");
             textGo.transform.SetParent(go.transform, false);
             var tmp = textGo.AddComponent<TextMeshPro>();
@@ -224,21 +281,25 @@ namespace VRFPS.EditorTools
             go.transform.position = new Vector3(0.9f, 0.9f, 0.3f);
             go.AddComponent<NetworkObject>();
             var button = go.AddComponent<ResetButton>();
-            var baseGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            baseGo.name = "Base";
-            Object.DestroyImmediate(baseGo.GetComponent<Collider>());
-            baseGo.transform.SetParent(go.transform, false);
-            baseGo.transform.localPosition = new Vector3(0f, 0.01f, 0f);
-            baseGo.transform.localScale = new Vector3(0.12f, 0.01f, 0.12f);
-            baseGo.GetComponent<Renderer>().sharedMaterial = Materials.Get("GunPolymer", new Color(0.09f, 0.09f, 0.08f), smoothness: 0.2f);
-            var cap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            cap.name = "Cap";
-            Object.DestroyImmediate(cap.GetComponent<Collider>());
-            cap.transform.SetParent(go.transform, false);
-            cap.transform.localPosition = new Vector3(0f, 0.025f, 0f);
-            cap.transform.localScale = new Vector3(0.08f, 0.015f, 0.08f);
-            cap.GetComponent<Renderer>().sharedMaterial = Materials.Get("ButtonRed", new Color(0.85f, 0.1f, 0.08f), emissive: true);
-            button.Cap = cap.transform;
+
+            // Boîtier jaune vissé sur l'établi, collerette noire ; le champignon rouge s'enfonce dedans.
+            var k = new MeshKit();
+            k.Box(0, new Vector3(0f, 0.01f, 0f), new Vector3(0.15f, 0.02f, 0.15f), 0.004f);
+            k.Tube(1, new Vector3(0f, 0.02f, 0f), Quaternion.Euler(-90f, 0f, 0f), 0.052f, 0.044f, 0f, 0.012f, 0.002f, 24);
+            foreach (var p in new[] { new Vector3(-0.06f, 0f, -0.06f), new Vector3(0.06f, 0f, -0.06f), new Vector3(-0.06f, 0f, 0.06f), new Vector3(0.06f, 0f, 0.06f) })
+                k.Cylinder(1, p + new Vector3(0f, 0.02f, 0f), Quaternion.Euler(-90f, 0f, 0f), 0.006f, 0f, 0.002f, 0.001f, 8);
+            k.Build("Base", go.transform, $"{RangeDecor.MeshDir}/ResetBase.asset", new[] { Materials.PaintYellow, Materials.GunMetal });
+
+            var cap = new MeshKit();
+            cap.Lathe(0, Vector3.zero, Quaternion.Euler(-90f, 0f, 0f), new List<Vector2>
+            {
+                new Vector2(-0.012f, 0.028f), new Vector2(0.004f, 0.028f), new Vector2(0.006f, 0.038f), new Vector2(0.011f, 0.037f),
+                new Vector2(0.015f, 0.03f), new Vector2(0.017f, 0.015f), new Vector2(0.0175f, 0f),
+            }, 28, 35f);
+            var capGo = cap.Build("Cap", go.transform, $"{RangeDecor.MeshDir}/ResetCap.asset",
+                new[] { Materials.Get("ButtonRed", new Color(0.85f, 0.1f, 0.08f), emissive: true) });
+            capGo.transform.localPosition = new Vector3(0f, 0.025f, 0f);
+            button.Cap = capGo.transform;
             Sign(go.transform, "RESET", new Vector3(0f, 0.002f, -0.1f), 0.12f, true);
         }
 
@@ -254,22 +315,6 @@ namespace VRFPS.EditorTools
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = new Color(0.95f, 0.95f, 0.9f);
             tmp.text = text;
-        }
-
-        static void Solid(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.transform.localScale = size;
-            go.GetComponent<Renderer>().sharedMaterial = mat;
-        }
-
-        static void Visual(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat)
-        {
-            Solid(parent, name, localPos, size, mat);
-            Object.DestroyImmediate(parent.Find(name).GetComponent<Collider>());
         }
 
         static void BuildNetwork()
