@@ -5,6 +5,7 @@
         "VRFPS.Core",
         "VRFPS.Runtime",
         "Unity.Netcode.Runtime",
+        "Unity.Netcode.Runtime.Tests",
         "Unity.Networking.Transport",
         "Unity.XR.CoreUtils",
         "Unity.InputSystem",
@@ -15,9 +16,13 @@
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": true,
-    "precompiledReferences": ["nunit.framework.dll"],
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
     "autoReferenced": false,
-    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
     "versionDefines": [],
     "noEngineReferences": false
 }

@@ -4,7 +4,10 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/VRFPS/Scenes/Range.unity
+    guid: 010550d709546644faefe90989b49b58
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: dc58b6e538ebb5c4883ac14d2229fea5, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: af3bdd2aa620706499afad14d29a93b4, type: 2}

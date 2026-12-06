@@ -2,7 +2,7 @@
 # usage: run-tests.sh EditMode|PlayMode [filter]
 cd /c/Users/utilisateur/Documents/0VRFPS
 UNITY="/c/Program Files/Unity/Hub/Editor/6000.4.10f1/Editor/Unity.exe"
-P=$1; F=${2:+-testFilter $2}
+P=$1; F="-testFilter ${2:-VRFPS}"
 R="$(pwd)/.superpowers/logs/$P.xml"; L="$(pwd)/.superpowers/logs/$P.log"
 rm -f "$R"
 "$UNITY" -batchmode -projectPath . -runTests -testPlatform $P $F -testResults "$R" -logFile "$L"
