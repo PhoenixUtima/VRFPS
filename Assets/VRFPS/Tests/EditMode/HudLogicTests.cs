@@ -45,8 +45,9 @@ namespace VRFPS.Tests
                 float angle = Vector3.Angle(Vector3.forward, HelmetHud.Direction(az, el));
                 Assert.GreaterOrEqual(angle, 15f, $"élément à {az}°/{el}°");
             }
-            Assert.AreEqual(25f, HelmetHud.SideAzimuth);
-            Assert.AreEqual(-15f, HelmetHud.Elevation);
+            Assert.AreEqual(20f, HelmetHud.SideAzimuth);
+            Assert.AreEqual(0.7f, HelmetHud.Radius); // retour casque : HUD rapproché
+            Assert.AreEqual(-12f, HelmetHud.Elevation);
         }
 
         [Test]

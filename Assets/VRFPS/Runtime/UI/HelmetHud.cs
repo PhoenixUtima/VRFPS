@@ -16,11 +16,11 @@ namespace VRFPS.UI
     [DefaultExecutionOrder(310)]
     public class HelmetHud : NetworkBehaviour
     {
-        public const float Radius = 1.2f;
+        public const float Radius = 0.7f;
         public const float Smoothing = 0.08f;
-        public const float SideAzimuth = 25f;
-        public const float Elevation = -15f;
-        public const float LineHeight = 0.025f;
+        public const float SideAzimuth = 20f;
+        public const float Elevation = -12f;
+        public const float LineHeight = 0.02f;
 
         public static readonly IReadOnlyList<(float az, float el)> Layout = new[]
         {

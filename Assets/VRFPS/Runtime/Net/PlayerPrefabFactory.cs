@@ -27,8 +27,18 @@ namespace VRFPS.Net
                 new Vector3(0.18f, 0.22f, 0.22f), new Vector3(0f, 0f, -0.05f));
             avatar.LeftHand = Tracked(root.transform, "LeftHand");
             avatar.RightHand = Tracked(root.transform, "RightHand");
-            Visual(avatar.LeftHand, "LeftHandVisual", PrimitiveType.Cube, new Vector3(0.05f, 0.09f, 0.11f), Vector3.zero);
-            Visual(avatar.RightHand, "RightHandVisual", PrimitiveType.Cube, new Vector3(0.05f, 0.09f, 0.11f), Vector3.zero);
+            avatar.LeftGrip = GripFrame(avatar.LeftHand);
+            avatar.RightGrip = GripFrame(avatar.RightHand);
+            Visual(avatar.LeftGrip, "LeftHandVisual", PrimitiveType.Cube, new Vector3(0.05f, 0.11f, 0.09f), Vector3.zero);
+            Visual(avatar.RightGrip, "RightHandVisual", PrimitiveType.Cube, new Vector3(0.05f, 0.11f, 0.09f), Vector3.zero);
+        }
+
+        static Transform GripFrame(Transform hand)
+        {
+            var t = new GameObject("Grip").transform;
+            t.SetParent(hand, false);
+            t.localRotation = Quaternion.Euler(PlayerAvatar.GripEuler);
+            return t;
         }
 
         static Transform Tracked(Transform parent, string name)

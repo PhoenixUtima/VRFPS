@@ -202,7 +202,7 @@ namespace VRFPS.Tests
 
             var view = Rig.Current;
             var railDir = (view.RailEnd.position - view.RailStart.position).normalized;
-            Avatar.LeftHand.position = view.RailStart.position + railDir * 0.12f + Vector3.up * 0.02f;
+            Avatar.LeftHand.position = view.RailStart.position + railDir * 0.12f + view.transform.up * 0.02f;
             yield return null; yield return null;
             Assert.IsTrue(PlayerObj.GetComponent<RailMount>().GhostVisible(HandSide.Left));
             Hands.GripReleased(HandSide.Left);

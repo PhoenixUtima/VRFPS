@@ -30,7 +30,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 6880033269709407541}
+  - {fileID: 7803525435776661039}
   m_Father: {fileID: 8666815605477639978}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2761583623075551131
@@ -107,10 +107,10 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.05, y: 0.09, z: 0.11}
+  m_LocalScale: {x: 0.05, y: 0.11, z: 0.09}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 3101143520070491984}
+  m_Father: {fileID: 3223732104509285618}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &118632959813122887
 MeshFilter:
@@ -197,10 +197,10 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.05, y: 0.09, z: 0.11}
+  m_LocalScale: {x: 0.05, y: 0.11, z: 0.09}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 5720259147969085965}
+  m_Father: {fileID: 7803525435776661039}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &3407464218066413288
 MeshFilter:
@@ -259,6 +259,38 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &3562673822048896525
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3223732104509285618}
+  m_Layer: 0
+  m_Name: Grip
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3223732104509285618
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3562673822048896525}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 5374360366198044754}
+  m_Father: {fileID: 3101143520070491984}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4115511979306886923
 GameObject:
   m_ObjectHideFlags: 0
@@ -368,7 +400,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 5374360366198044754}
+  - {fileID: 3223732104509285618}
   m_Father: {fileID: 8666815605477639978}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4087310164867150031
@@ -507,6 +539,38 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &7283978617985045311
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7803525435776661039}
+  m_Layer: 0
+  m_Name: Grip
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7803525435776661039
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7283978617985045311}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 6880033269709407541}
+  m_Father: {fileID: 5720259147969085965}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &8226706315450110393
 GameObject:
   m_ObjectHideFlags: 0
@@ -598,6 +662,8 @@ MonoBehaviour:
   LeftHand: {fileID: 5720259147969085965}
   RightHand: {fileID: 3101143520070491984}
   HeadVisual: {fileID: 6918272550823356206}
+  LeftGrip: {fileID: 7803525435776661039}
+  RightGrip: {fileID: 3223732104509285618}
 --- !u!114 &1871292625538986094
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -629,7 +695,6 @@ MonoBehaviour:
   - {fileID: 7084866684099244514, guid: c28b44b67324d774d8e8c573a0efc408, type: 3}
   - {fileID: 7673032722841679947, guid: 0a3d323f2b630b74f9f77d26d79dd568, type: 3}
   - {fileID: 1784764574865691662, guid: b8957e3dd0e067b47aa2f3ff0f592a5a, type: 3}
-  HandToGripEuler: {x: 0, y: 0, z: 0}
 --- !u!114 &2167512740682259872
 MonoBehaviour:
   m_ObjectHideFlags: 0

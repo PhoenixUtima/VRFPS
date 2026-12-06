@@ -15,12 +15,22 @@ namespace VRFPS.Net
         public Transform LeftHand;
         public Transform RightHand;
         public GameObject HeadVisual;
+        /// <summary>Repère de prise de chaque main (enfant de la main) : avant = direction du tir, haut = dessus de l'arme.</summary>
+        public Transform LeftGrip;
+        public Transform RightGrip;
+
+        /// <summary>
+        /// Rotation de la pose « grip » OpenXR vers le repère de prise. La pose grip a son avant dans l'axe du poing
+        /// fermé (vertical quand on tient une crosse) : on la bascule de 90° pour que l'avant suive le canon.
+        /// </summary>
+        public static readonly Vector3 GripEuler = new Vector3(90f, 0f, 0f);
 
         public static PlayerAvatar Local { get; private set; }
 
         PlayerInputs _inputs;
 
         public Transform Hand(HandSide side) => side == HandSide.Left ? LeftHand : RightHand;
+        public Transform GripFrame(HandSide side) => (side == HandSide.Left ? LeftGrip : RightGrip) ?? Hand(side);
 
         public override void OnNetworkSpawn()
         {

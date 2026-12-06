@@ -95,7 +95,7 @@ Ces points ne peuvent pas être testés automatiquement :
 
 - **Prise** : une main sur la poignée ; la deuxième sur le canon seulement quand elle le touche ; changement de main complet par le geste ;
   recul plus fort quand on tient une arme longue à une main. L'orientation de l'arme dans la main se règle avec
-  `WeaponRig.HandToGripEuler` (prefab joueur).
+  `PlayerAvatar.GripEuler` (90° par défaut).
 - **Lunette ×8** : grossissement seulement dans la lentille ; ombre qui apparaît quand on décale l'œil ; réticule qui se décale.
 - **Point rouge / holo** : le réticule reste sur la cible quand on bouge la tête.
 - **Rail et panneaux** : retirer la lunette du fusil, ouvrir Y, prendre le point rouge, le glisser sur le rail, régler sa position ;

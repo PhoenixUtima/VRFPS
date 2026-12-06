@@ -15,8 +15,6 @@ namespace VRFPS.Weapons
     public class WeaponRig : NetworkBehaviour
     {
         public WeaponView[] Prefabs = new WeaponView[4];
-        /// <summary>Rotation de la pose « grip » de la manette vers la poignée de l'arme (à régler au casque).</summary>
-        public Vector3 HandToGripEuler = Vector3.zero;
         public const float FlashSeconds = 0.05f;
 
         PlayerAvatar _avatar;
@@ -129,8 +127,8 @@ namespace VRFPS.Weapons
 
             if (grip.GripHand.HasValue)
             {
-                var hand = _avatar.Hand(grip.GripHand.Value);
-                var handRot = hand.rotation * Quaternion.Euler(HandToGripEuler);
+                var hand = _avatar.GripFrame(grip.GripHand.Value);
+                var handRot = hand.rotation;
                 rot = handRot;
                 if (twoHanded)
                 {
@@ -146,8 +144,8 @@ namespace VRFPS.Weapons
             else
             {
                 // Tenue seulement par le canon : l'arme pend depuis cette main.
-                var hand = _avatar.Hand(grip.BarrelHand.Value);
-                rot = hand.rotation * Quaternion.Euler(HandToGripEuler);
+                var hand = _avatar.GripFrame(grip.BarrelHand.Value);
+                rot = hand.rotation;
                 pos = hand.position - rot * barrelLocal;
             }
 

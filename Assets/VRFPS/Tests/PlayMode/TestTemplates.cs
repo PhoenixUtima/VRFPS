@@ -1,0 +1,55 @@
+using UnityEngine;
+using VRFPS.Core;
+using VRFPS.Sights;
+using VRFPS.Weapons;
+
+namespace VRFPS.Tests
+{
+    /// <summary>Armes et viseurs minimaux (sans prefabs générés) branchés sur un prefab joueur de test.</summary>
+    public static class TestTemplates
+    {
+        static Transform Child(Transform parent, string name, Vector3 pos)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            t.localPosition = pos;
+            return t;
+        }
+
+        /// <summary>Crée les modèles (à détruire en fin de test) et les assigne au prefab joueur.</summary>
+        public static GameObject Create(GameObject playerPrefab)
+        {
+            var templates = new GameObject("Templates");
+            templates.transform.position = new Vector3(0f, -100f, 0f);
+            Object.DontDestroyOnLoad(templates);
+            var rig = playerPrefab.GetComponent<WeaponRig>();
+            for (int i = 0; i < 4; i++)
+            {
+                var go = new GameObject(((WeaponId)i).ToString());
+                go.transform.SetParent(templates.transform, false);
+                var v = go.AddComponent<WeaponView>();
+                v.Id = (WeaponId)i;
+                v.GripPoint = Child(go.transform, "Grip", Vector3.zero);
+                v.BarrelPoint = Child(go.transform, "Barrel", new Vector3(0f, 0.05f, 0.3f));
+                v.Muzzle = Child(go.transform, "Muzzle", new Vector3(0f, 0.06f, 0.8f));
+                v.RailStart = Child(go.transform, "RailStart", new Vector3(0f, 0.08f, -0.06f));
+                v.RailEnd = Child(go.transform, "RailEnd", new Vector3(0f, 0.08f, 0.14f));
+                v.IronSights = Child(go.transform, "Irons", Vector3.zero).gameObject;
+                rig.Prefabs[i] = v;
+            }
+            var mount = playerPrefab.GetComponent<OpticMount>();
+            mount.Prefabs = new OpticView[5];
+            foreach (Optic o in System.Enum.GetValues(typeof(Optic)))
+            {
+                if (o == Optic.None) continue;
+                var go = new GameObject(o.ToString());
+                go.transform.SetParent(templates.transform, false);
+                var ov = go.AddComponent<OpticView>();
+                ov.Type = o;
+                ov.LensCenter = Child(go.transform, "Lens", new Vector3(0f, 0.03f, 0f));
+                mount.Prefabs[(int)o] = ov;
+            }
+            return templates;
+        }
+    }
+}
