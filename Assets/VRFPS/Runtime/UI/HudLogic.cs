@@ -1,0 +1,49 @@
+using UnityEngine;
+using VRFPS.Core;
+
+namespace VRFPS.UI
+{
+    /// <summary>Fondu linéaire des HUD : 0 → 1 (ou 1 → 0) en 0,15 s.</summary>
+    public static class HudFade
+    {
+        public const float FadeSeconds = 0.15f;
+
+        public static float Step(float current, bool visible, float dt) =>
+            Mathf.Clamp01(current + (visible ? 1f : -1f) * dt / FadeSeconds);
+    }
+
+    public static class HudText
+    {
+        public static string Ammo(AmmoState a) => $"{a.Magazine} / {a.Reserve}";
+
+        public static string Mode(FireMode m) => m switch
+        {
+            FireMode.Burst => "RAFALE",
+            FireMode.Auto => "AUTO",
+            _ => "SEMI",
+        };
+
+        public static string Optic(Optic o) => o switch
+        {
+            Core.Optic.RedDot => "Point rouge ×1",
+            Core.Optic.Holo => "Holo ×1",
+            Core.Optic.Scope4x => "Lunette ×4",
+            Core.Optic.Scope8x => "Lunette ×8",
+            _ => "Mire",
+        };
+
+        public static string Distance(float? meters) => meters.HasValue ? $"{Mathf.RoundToInt(meters.Value)} m" : "— m";
+    }
+
+    /// <summary>Œil directeur (réglage PlayerPrefs « vrfps.dominantEye » = left/right, droit par défaut).</summary>
+    public static class HudEye
+    {
+        public const string PrefKey = "vrfps.dominantEye";
+        public const float HalfIpd = 0.032f;
+
+        public static bool LeftDominant => PlayerPrefs.GetString(PrefKey, "right") == "left";
+
+        public static Vector3 Position(Pose head) =>
+            head.position + head.rotation * Vector3.right * (LeftDominant ? -HalfIpd : HalfIpd);
+    }
+}

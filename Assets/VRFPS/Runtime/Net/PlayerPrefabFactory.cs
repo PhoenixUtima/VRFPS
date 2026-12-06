@@ -18,6 +18,9 @@ namespace VRFPS.Net
             root.AddComponent<VRFPS.UI.WeaponInventoryPanel>();
             root.AddComponent<VRFPS.UI.OpticInventoryPanel>();
             root.AddComponent<VRFPS.Player.HandInteraction>();
+            root.AddComponent<VRFPS.UI.ReticleHud>();
+            root.AddComponent<VRFPS.UI.HelmetHud>();
+            root.AddComponent<VRFPS.UI.AmmoHologram>();
 
             avatar.Head = Tracked(root.transform, "Head");
             avatar.HeadVisual = Visual(avatar.Head, "HeadVisual", PrimitiveType.Cube,
