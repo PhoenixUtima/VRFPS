@@ -28,6 +28,7 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Tourner | joystick droit, crans de 45° |
 | Tenir l'arme par la poignée | gâchette latérale, la main **au contact** de la poignée |
 | Tenir le canon (deux mains) | gâchette latérale de l'autre main, **au contact** du garde-main |
+| Tenir l'arme ailleurs (crosse, carcasse, bout du canon…) | gâchette latérale **au contact** de l'arme : elle reste tenue là où on l'a attrapée (sans tirer) ; avec l'autre main sur la poignée, cette main sert de soutien pour viser à deux mains |
 | Tirer | gâchette principale de la main sur la poignée |
 | Voir les balles restantes (hologramme) | gâchette principale de la main sur le canon |
 | Recharger | **B** |
@@ -35,7 +36,7 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Dégainer une arme longue | main par-dessus l'épaule (droite : fusil, gauche : précision au départ), gâchette latérale |
 | Dégainer le pistolet | main sur la cuisse droite, gâchette latérale |
 | Ranger l'arme | la lâcher par-dessus une épaule libre (arme longue) ou sur la cuisse (pistolet) |
-| Lâcher l'arme | la lâcher ailleurs : elle tombe au sol (avec l'élan de la main) ; la ramasser à la main, par la poignée ou par le canon |
+| Lâcher l'arme | la lâcher ailleurs : elle tombe au sol (avec l'élan de la main) ; la ramasser à la main, par la poignée, par le canon ou n'importe où (elle reste là où on l'attrape) |
 | Menu des armes (en rond) | **X** : il apparaît devant la main gauche et reste en place ; attraper une arme à la gâchette latérale (l'une ou l'autre main) : elle va dans cette main, celle que vous teniez prend sa place (dos, cuisse ou réserve) ; les armes au sol sont grisées ; X à nouveau ferme ; on peut se déplacer pendant ce temps |
 | Menu des viseurs (en rond) | **Y** : joystick gauche vers la case puis relâcher ; le viseur est monté sur le rail (« Mire » = sans viseur) ; tous les viseurs vont sur toutes les armes, ceux déjà montés sur une autre arme sont grisés |
 | Régler / retirer le viseur | gâchette latérale de la main libre sur le viseur monté : le faire glisser sur le rail, ou l'en éloigner pour le ranger |
@@ -46,6 +47,7 @@ Vibrations aussi pour : dégainer, ranger, ramasser, lâcher, survol et choix da
 
 Pour changer de main : lâcher le canon, prendre la poignée avec cette main, lâcher la poignée avec la
 première main, puis reprendre le canon avec elle. Presser la gâchette latérale dans le vide n'attrape rien.
+Lâcher la poignée pendant que l'autre main tient l'arme (canon ou ailleurs) : l'arme reste où elle est, dans cette main.
 
 Œil directeur (pour le HUD du viseur) : droit par défaut. Pour le passer à gauche, mettre
 `PlayerPrefs` `vrfps.dominantEye` à `left`.
@@ -99,7 +101,8 @@ l'éditeur sera écrasée à la prochaine génération : modifier plutôt les g�
 
 Ces points ne peuvent pas être testés automatiquement :
 
-- **Prise** : une main sur la poignée ; la deuxième sur le canon seulement quand elle le touche ; changement de main complet par le geste ;
+- **Prise** : une main sur la poignée ; la deuxième sur le canon seulement quand elle le touche ; ailleurs sur l'arme, prise libre
+  à l'endroit attrapé (sans saut, soutien de la visée si l'autre main tient la poignée) ; changement de main complet par le geste ;
   recul plus fort quand on tient une arme longue à une main. L'orientation de l'arme dans la main se règle avec
   `PlayerAvatar.GripEuler` (90° par défaut).
 - **Lunette ×8** : grossissement seulement dans la lentille ; ombre qui apparaît quand on décale l'œil ; réticule qui se décale.

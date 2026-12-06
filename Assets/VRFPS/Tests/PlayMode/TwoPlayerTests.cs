@@ -68,6 +68,33 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Client_SeesHostFreeHold_AtTheSamePose()
+        {
+            var host = HostPlayerOnHost;
+            var avatar = host.GetComponent<PlayerAvatar>();
+            avatar.LeftHand.SetPositionAndRotation(new Vector3(-0.2f, 1.25f, 0.5f), Quaternion.Euler(20f, -30f, 60f));
+            var loadout = host.GetComponent<PlayerLoadout>();
+            Assert.IsTrue(loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            var anchor = new Pose(new Vector3(0.03f, -0.08f, -0.55f), Quaternion.Euler(-15f, 25f, -70f));
+            loadout.GripModel.ForceFree(HandSide.Left, anchor);
+            loadout.Publish();
+            yield return null;
+            var hostView = host.GetComponent<WeaponRig>().Current;
+
+            var seen = HostPlayerOnClient;
+            yield return WaitForConditionOrTimeOut(() =>
+            {
+                var v = seen.GetComponent<WeaponRig>().Current;
+                return v && v.gameObject.activeSelf && seen.GetComponent<PlayerLoadout>().Grip.Value.FreeHand == HandSide.Left
+                       && Vector3.Distance(v.transform.position, hostView.transform.position) < 0.01f;
+            });
+            AssertOnTimeout("le client ne voit pas l'arme de l'hôte tenue en prise libre au même endroit");
+            var seenView = seen.GetComponent<WeaponRig>().Current;
+            Assert.Less(Quaternion.Angle(seenView.transform.rotation, hostView.transform.rotation), 1f);
+            Assert.IsTrue(seen.GetComponent<PlayerLoadout>().Grip.Value.Anchor.HasValue, "ancre reçue");
+        }
+
+        [UnityTest]
         public IEnumerator HostShot_TargetFallsForBoth_AndClientSeesImpact()
         {
             var target = SpawnObject(_targetPrefab, m_ServerNetworkManager).GetComponent<Target>();

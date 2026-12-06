@@ -115,7 +115,7 @@ namespace VRFPS.Weapons
                 _rig.OnShot();
                 AnyShot?.Invoke(this, id, muzzle.position, muzzle.forward);
                 Haptics.Pulse(hand!.Value, 0.7f, 0.06f);
-                var support = _loadout.GripModel.BarrelHand;
+                var support = _loadout.GripModel.SupportHand;
                 if (support.HasValue) Haptics.Pulse(support.Value, 0.35f, 0.05f);
             }
         }

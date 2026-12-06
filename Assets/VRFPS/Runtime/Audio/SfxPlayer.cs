@@ -406,7 +406,7 @@ namespace VRFPS.Audio
 
         // ---------- Joueur local : prise de l'arme, viseur ----------
 
-        static bool Holds(GripNet g, HandSide side) => g.GripHand == side || g.BarrelHand == side;
+        static bool Holds(GripNet g, HandSide side) => g.Holds(side);
 
         void WatchLocalLoadout()
         {

@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 using VRFPS.Core;
 
 namespace VRFPS.Tests
@@ -111,6 +112,188 @@ namespace VRFPS.Tests
             Assert.AreEqual(HandSide.Left, g.BarrelHand);
             Assert.IsNull(g.GripHand);
             Assert.AreEqual(ReleaseResult.ReturnedToInventory, g.Release(HandSide.Left));
+        }
+
+        // ---------- Prise libre (n'importe où sur l'arme) ----------
+
+        const float Far = 0.30f;
+        static readonly Pose SomeAnchor = new Pose(new Vector3(0.01f, -0.02f, -0.25f), Quaternion.Euler(5f, 10f, 0f));
+
+        static void AssertPose(Pose expected, Pose? actual, string msg = null)
+        {
+            Assert.IsTrue(actual.HasValue, msg ?? "ancre attendue");
+            Assert.Less(Vector3.Distance(expected.position, actual.Value.position), 1e-5f, msg);
+            Assert.Less(Quaternion.Angle(expected.rotation, actual.Value.rotation), 0.01f, msg);
+        }
+
+        [TestCase(0f)]
+        [TestCase(0.02f)]
+        public void SecondHand_ElsewhereOnBody_TakesFreeHold_WithAnchor(float bodyDist)
+        {
+            var g = HeldRight();
+            Assert.AreEqual(GrabResult.TookFree, g.TryGrab(HandSide.Left, Far, Far, bodyDist, SomeAnchor));
+            Assert.AreEqual(HandSide.Left, g.FreeHand);
+            Assert.AreEqual(HandSide.Left, g.SupportHand);
+            Assert.IsNull(g.BarrelHand);
+            Assert.AreEqual(GripPart.Free, g.PartOf(HandSide.Left));
+            Assert.AreEqual(HandSide.Right, g.FiringHand, "le tir reste à la poignée");
+            AssertPose(SomeAnchor, g.Anchor);
+        }
+
+        [Test]
+        public void SecondHand_NotTouchingBody_Nothing()
+        {
+            var g = HeldRight();
+            Assert.AreEqual(GrabResult.None, g.TryGrab(HandSide.Left, Far, Far, 0.05f, SomeAnchor));
+            Assert.IsNull(g.SupportHand);
+            Assert.IsNull(g.Anchor);
+        }
+
+        [Test]
+        public void GripAndBarrelZones_WinOverBody()
+        {
+            var g = new GripModel();
+            g.ForceFree(HandSide.Right, SomeAnchor);
+            Assert.AreEqual(GrabResult.TookGrip, g.TryGrab(HandSide.Left, 0.01f, Far, 0f, Pose.identity));
+            var h = HeldRight();
+            Assert.AreEqual(GrabResult.TookBarrel, h.TryGrab(HandSide.Left, Far, 0.01f, 0f, Pose.identity));
+            Assert.IsNull(h.Anchor, "le canon tenu avec la poignée n'a pas d'ancre");
+        }
+
+        [Test]
+        public void ForceFree_HeldOnlyThere_CannotFire()
+        {
+            var g = new GripModel();
+            g.ForceFree(HandSide.Left, SomeAnchor);
+            Assert.IsTrue(g.IsHeld);
+            Assert.IsNull(g.FiringHand);
+            Assert.IsNull(g.GripHand);
+            Assert.AreEqual(HandSide.Left, g.FreeHand);
+            AssertPose(SomeAnchor, g.Anchor);
+            Assert.AreEqual(ReleaseResult.ReturnedToInventory, g.Release(HandSide.Left));
+            Assert.IsFalse(g.IsHeld);
+            Assert.IsNull(g.Anchor);
+        }
+
+        [Test]
+        public void FreeHold_OtherHandTakesGrip_FreeHandBecomesSupport_KeepsAnchor()
+        {
+            var g = new GripModel();
+            g.ForceFree(HandSide.Left, SomeAnchor);
+            Assert.AreEqual(GrabResult.TookGrip, g.TryGrab(HandSide.Right, 0f, Far, 0f, Pose.identity));
+            Assert.AreEqual(HandSide.Right, g.GripHand);
+            Assert.AreEqual(HandSide.Left, g.FreeHand);
+            AssertPose(SomeAnchor, g.Anchor, "le point d'ancrage reste celui de la prise");
+        }
+
+        [Test]
+        public void FreeHold_OtherHandOnBarrelOrBody_Nothing()
+        {
+            var g = new GripModel();
+            g.ForceFree(HandSide.Left, SomeAnchor);
+            Assert.AreEqual(GrabResult.None, g.TryGrab(HandSide.Right, Far, 0f, 0f, Pose.identity));
+            Assert.AreEqual(GrabResult.None, g.TryGrab(HandSide.Right, Far, Far, 0f, Pose.identity));
+            Assert.AreEqual(HandSide.Left, g.FreeHand);
+            Assert.IsNull(g.BarrelHand);
+        }
+
+        [Test]
+        public void GripReleased_FreeHandKeepsWeapon_ThenTakesNewAnchor()
+        {
+            var g = HeldRight();
+            g.TryGrab(HandSide.Left, Far, Far, 0f, SomeAnchor);
+            Assert.AreEqual(ReleaseResult.ReleasedGrip, g.Release(HandSide.Right));
+            Assert.IsTrue(g.IsHeld);
+            Assert.AreEqual(HandSide.Left, g.FreeHand);
+            var now = new Pose(new Vector3(0.1f, 0.2f, 0.3f), Quaternion.Euler(0f, 45f, 0f));
+            g.SetAnchor(now);
+            AssertPose(now, g.Anchor);
+        }
+
+        [Test]
+        public void GripReleased_BarrelHandCarriesWithAnchor_UntilGripRetaken()
+        {
+            var g = HeldRight();
+            g.TryGrab(HandSide.Left, Far, 0f);
+            Assert.AreEqual(ReleaseResult.ReleasedGrip, g.Release(HandSide.Right));
+            g.SetAnchor(SomeAnchor);
+            Assert.AreEqual(HandSide.Left, g.BarrelHand);
+            AssertPose(SomeAnchor, g.Anchor);
+            Assert.AreEqual(GrabResult.TookGrip, g.TryGrab(HandSide.Right, 0f, Far));
+            Assert.IsNull(g.Anchor, "canon + poignée : l'arme suit les deux mains, plus d'ancre");
+        }
+
+        [Test]
+        public void SetAnchor_WithoutSupportHand_Ignored()
+        {
+            var g = HeldRight();
+            g.SetAnchor(SomeAnchor);
+            Assert.IsNull(g.Anchor);
+        }
+
+        [Test]
+        public void ReleaseFreeHand_WithGripHeld_KeepsWeapon_ClearsAnchor()
+        {
+            var g = HeldRight();
+            g.TryGrab(HandSide.Left, Far, Far, 0f, SomeAnchor);
+            Assert.AreEqual(ReleaseResult.ReleasedFree, g.Release(HandSide.Left));
+            Assert.IsNull(g.FreeHand);
+            Assert.IsNull(g.Anchor);
+            Assert.AreEqual(HandSide.Right, g.GripHand);
+            Assert.AreEqual(ReleaseResult.None, g.TrackingLost(HandSide.Left), "déjà lâchée");
+        }
+
+        [Test]
+        public void HandOnAPart_CannotGrabAgain()
+        {
+            var g = HeldRight();
+            g.TryGrab(HandSide.Left, Far, Far, 0f, SomeAnchor);
+            Assert.AreEqual(GrabResult.None, g.TryGrab(HandSide.Left, 0f, 0f, 0f, Pose.identity));
+            Assert.AreEqual(HandSide.Left, g.FreeHand);
+        }
+
+        [Test]
+        public void Set_FromNetwork_RestoresFreeHandAndAnchor()
+        {
+            var g = new GripModel();
+            g.Set(HandSide.Right, null, HandSide.Left, SomeAnchor);
+            Assert.AreEqual(HandSide.Right, g.GripHand);
+            Assert.AreEqual(HandSide.Left, g.FreeHand);
+            AssertPose(SomeAnchor, g.Anchor);
+            g.Set(HandSide.Right, HandSide.Left);
+            Assert.AreEqual(HandSide.Left, g.BarrelHand);
+            Assert.IsNull(g.FreeHand);
+            Assert.IsNull(g.Anchor);
+        }
+
+        // ---------- Ancre : pose de l'arme dans le repère de prise ----------
+
+        [Test]
+        public void Anchor_RoundTrip_WeaponDoesNotJump()
+        {
+            var frame = new Pose(new Vector3(0.3f, 1.2f, 0.4f), Quaternion.Euler(20f, -35f, 70f));
+            var weapon = new Pose(new Vector3(0.1f, 1.3f, 0.6f), Quaternion.Euler(-5f, 15f, 3f));
+            var anchor = GripModel.AnchorFrom(frame, weapon);
+            var back = GripModel.Carry(frame, anchor);
+            Assert.Less(Vector3.Distance(weapon.position, back.position), 1e-5f);
+            Assert.Less(Quaternion.Angle(weapon.rotation, back.rotation), 0.01f);
+
+            // La main bouge : l'arme suit rigidement.
+            var moved = new Pose(frame.position + new Vector3(0f, 0.1f, 0f), Quaternion.Euler(0f, 90f, 0f) * frame.rotation);
+            var carried = GripModel.Carry(moved, anchor);
+            var handInWeapon = Quaternion.Inverse(weapon.rotation) * (frame.position - weapon.position);
+            var handInCarried = Quaternion.Inverse(carried.rotation) * (moved.position - carried.position);
+            Assert.Less(Vector3.Distance(handInWeapon, handInCarried), 1e-5f);
+        }
+
+        [Test]
+        public void HandPointInWeapon_IsWhereTheHandGrabbed()
+        {
+            var frame = new Pose(new Vector3(0.3f, 1.2f, 0.4f), Quaternion.Euler(20f, -35f, 70f));
+            var weapon = new Pose(new Vector3(0.1f, 1.3f, 0.6f), Quaternion.Euler(-5f, 15f, 3f));
+            var p = GripModel.HandPointInWeapon(GripModel.AnchorFrom(frame, weapon));
+            var expected = Quaternion.Inverse(weapon.rotation) * (frame.position - weapon.position);
+            Assert.Less(Vector3.Distance(expected, p), 1e-5f);
         }
     }
 }

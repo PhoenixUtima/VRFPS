@@ -9,7 +9,8 @@ namespace VRFPS.Weapons
 {
     /// <summary>
     /// Affiche l'arme en main chez tous les clients et la pose d'après les mains synchronisées.
-    /// Chez le propriétaire : prise au contact réel (gâchette latérale), passage de relais, perte de suivi.
+    /// Chez le propriétaire : prise au contact réel (gâchette latérale) de la poignée, du canon ou de n'importe quel
+    /// endroit de l'arme (prise libre, à l'endroit attrapé), passage de relais, perte de suivi.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public class WeaponRig : NetworkBehaviour
@@ -31,7 +32,7 @@ namespace VRFPS.Weapons
         float _nextWallPulse;
         Vector3 _lastPos, _velocity, _angular;
         Quaternion _lastRot;
-        bool _hasLast;
+        bool _hasLast, _twoHanded;
         WeaponId? _viewId;
         readonly RecoilSway _recoil = new RecoilSway();
         readonly float[] _untrackedSince = { -1f, -1f };
@@ -79,18 +80,32 @@ namespace VRFPS.Weapons
 
         Vector3 Palm(HandSide hand) => _avatar.Hand(hand).position;
 
+        Pose FramePose(HandSide hand)
+        {
+            var f = _avatar.GripFrame(hand);
+            return new Pose(f.position, f.rotation);
+        }
+
+        Pose ViewPose => new Pose(_view.transform.position, _view.transform.rotation);
+
         /// <summary>Distance paume → surface de la zone du canon de l'arme en main (∞ sans arme).</summary>
         public float BarrelDistance(HandSide hand) =>
             _view ? WeaponView.SurfaceDistance(_view.BarrelZone, Palm(hand)) : float.PositiveInfinity;
 
-        /// <summary>Propriétaire : la main presse la gâchette latérale — prise au contact réel de la poignée ou du canon.</summary>
+        /// <summary>
+        /// Propriétaire : la main presse la gâchette latérale — prise au contact réel de la poignée, du canon, ou
+        /// n'importe où sur l'arme (boîte Body) : l'ancre mémorise alors la pose de l'arme dans le repère de prise.
+        /// </summary>
         public bool TryGrabWeapon(HandSide hand)
         {
-            if (!IsOwner || !_view) return false;
+            if (!IsOwner || !_view || !_view.gameObject.activeInHierarchy) return false;
+            Physics.SyncTransforms(); // l'arme a été posée en LateUpdate : les zones doivent être à jour
             var palm = Palm(hand);
             var r = _loadout.GripModel.TryGrab(hand,
                 WeaponView.SurfaceDistance(_view.GripZone, palm),
-                WeaponView.SurfaceDistance(_view.BarrelZone, palm));
+                WeaponView.SurfaceDistance(_view.BarrelZone, palm),
+                WeaponView.SurfaceDistance(_body, palm),
+                GripModel.AnchorFrom(FramePose(hand), ViewPose));
             if (r == GrabResult.None) return false;
             _loadout.Publish();
             Haptics.Pulse(hand, 0.2f, 0.03f);
@@ -104,6 +119,7 @@ namespace VRFPS.Weapons
             var r = _loadout.GripModel.Release(hand);
             if (r != ReleaseResult.ReturnedToInventory)
             {
+                if (r == ReleaseResult.ReleasedGrip) Reanchor();
                 if (r != ReleaseResult.None) _loadout.Publish();
                 return;
             }
@@ -119,8 +135,17 @@ namespace VRFPS.Weapons
         void Handle(ReleaseResult r)
         {
             // Perte de suivi : l'arme est rangée, jamais lâchée au sol.
-            if (r == ReleaseResult.ReturnedToInventory) _loadout.Stow();
-            else if (r != ReleaseResult.None) _loadout.Publish();
+            if (r == ReleaseResult.ReturnedToInventory) { _loadout.Stow(); return; }
+            if (r == ReleaseResult.ReleasedGrip) Reanchor();
+            if (r != ReleaseResult.None) _loadout.Publish();
+        }
+
+        /// <summary>La poignée vient d'être lâchée : la main de soutien garde l'arme là où elle est (aucun saut).</summary>
+        void Reanchor()
+        {
+            var g = _loadout.GripModel;
+            if (!_view || !g.SupportHand.HasValue) return;
+            g.SetAnchor(GripModel.AnchorFrom(FramePose(g.SupportHand.Value), ViewPose));
         }
 
         /// <summary>
@@ -163,7 +188,7 @@ namespace VRFPS.Weapons
                 float amp = !_inWall ? 0.45f : Mathf.Clamp(0.1f + WallPush * 6f, 0.1f, 0.6f);
                 var g = _loadout.GripModel;
                 if (g.GripHand.HasValue) Haptics.Pulse(g.GripHand.Value, amp, 0.03f);
-                if (g.BarrelHand.HasValue) Haptics.Pulse(g.BarrelHand.Value, amp * 0.8f, 0.03f);
+                if (g.SupportHand.HasValue) Haptics.Pulse(g.SupportHand.Value, amp * 0.8f, 0.03f);
                 _nextWallPulse = Time.time + 0.06f;
             }
             _inWall = contact;
@@ -195,40 +220,55 @@ namespace VRFPS.Weapons
         {
             if (!_view) return;
             var grip = _loadout.Grip.Value;
-            bool held = grip.GripHand.HasValue || grip.BarrelHand.HasValue;
+            bool held = grip.IsHeld;
             if (_view.gameObject.activeSelf != held) _view.gameObject.SetActive(held);
             if (!held) { WallPush = 0f; _hasLast = false; return; }
 
             var spec = WeaponCatalog.Get(_view.Id);
             var gripLocal = _view.GripPoint.localPosition;
             var barrelLocal = _view.BarrelPoint.localPosition;
-            bool twoHanded = grip.GripHand.HasValue && grip.BarrelHand.HasValue;
+            bool twoHanded = false;
             Vector3 pos;
             Quaternion rot;
 
             if (grip.GripHand.HasValue)
             {
                 var hand = _avatar.GripFrame(grip.GripHand.Value);
-                var handRot = hand.rotation;
-                rot = handRot;
-                if (twoHanded)
+                rot = hand.rotation;
+                // Main de soutien : sur le canon (point du garde-main), ou en prise libre (son point d'ancrage).
+                bool aim = false;
+                Vector3 supportWorld = default, supportLocal = default;
+                if (grip.BarrelHand.HasValue)
                 {
-                    var support = _avatar.Hand(grip.BarrelHand.Value).position;
-                    if ((support - hand.position).magnitude >= TwoHandAim.MinHandSpacing)
-                    {
-                        var aim = TwoHandAim.Compute(hand.position, handRot, support);
-                        rot = aim * Quaternion.Inverse(Quaternion.LookRotation(barrelLocal - gripLocal, Vector3.up));
-                    }
+                    supportWorld = _avatar.Hand(grip.BarrelHand.Value).position;
+                    supportLocal = barrelLocal;
+                    aim = twoHanded = true;
                 }
+                else if (grip.FreeHand.HasValue && grip.Anchor is Pose a)
+                {
+                    supportWorld = _avatar.GripFrame(grip.FreeHand.Value).position;
+                    supportLocal = GripModel.HandPointInWeapon(a);
+                    aim = twoHanded = TwoHandAim.CanAim(gripLocal, supportLocal);
+                }
+                if (aim && (supportWorld - hand.position).magnitude >= TwoHandAim.MinHandSpacing)
+                    rot = TwoHandAim.WeaponRotation(hand.position, rot, supportWorld, gripLocal, supportLocal);
                 pos = hand.position - rot * gripLocal;
+            }
+            else if (grip.SupportHand.HasValue && grip.Anchor is Pose anchor)
+            {
+                // Tenue seulement par la main de soutien, là où elle l'a attrapée.
+                var carried = GripModel.Carry(FramePose(grip.SupportHand.Value), anchor);
+                pos = carried.position;
+                rot = carried.rotation;
             }
             else
             {
-                // Tenue seulement par le canon : l'arme pend depuis cette main.
-                var hand = _avatar.GripFrame(grip.BarrelHand.Value);
+                // Tenue seulement par le canon (ramassée par là) : l'arme pend depuis cette main.
+                var hand = _avatar.GripFrame(grip.SupportHand.Value);
                 rot = hand.rotation;
                 pos = hand.position - rot * barrelLocal;
             }
+            _twoHanded = twoHanded;
 
             _recoil.Apply(ref pos, ref rot, pos + rot * gripLocal, spec, twoHanded, Time.time, Time.deltaTime);
             pos = ResolveWalls(pos, rot);
@@ -267,8 +307,7 @@ namespace VRFPS.Weapons
         public void OnShot()
         {
             if (!_view) return;
-            var grip = _loadout.Grip.Value;
-            _recoil.Kick(WeaponCatalog.Get(_view.Id), grip.GripHand.HasValue && grip.BarrelHand.HasValue);
+            _recoil.Kick(WeaponCatalog.Get(_view.Id), _twoHanded);
         }
     }
 }

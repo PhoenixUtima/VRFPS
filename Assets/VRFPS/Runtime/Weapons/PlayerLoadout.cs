@@ -121,12 +121,27 @@ namespace VRFPS.Weapons
             w.NetworkObject.Spawn(true);
         }
 
-        /// <summary>Propriétaire : ramasse une de ses armes au sol (par la poignée, ou par le canon).</summary>
-        public bool PickUp(DroppedWeapon weapon, HandSide hand, bool byBarrel)
+        /// <summary>
+        /// Propriétaire : ramasse une de ses armes au sol — par la poignée, par le canon (elle pend depuis la main),
+        /// ou n'importe où ailleurs (<see cref="GripPart.Free"/>) : tenue là où elle a été attrapée, sans bouger.
+        /// </summary>
+        public bool PickUp(DroppedWeapon weapon, HandSide hand, GripPart part)
         {
-            if (!IsOwner || !weapon || weapon.OwnerPlayer != OwnerClientId || !Inventory.TryPickUp(weapon.Id)) return false;
-            if (byBarrel) GripModel.ForceBarrel(hand);
-            else GripModel.ForceGrip(hand);
+            if (!IsOwner || !weapon || weapon.OwnerPlayer != OwnerClientId || part == GripPart.None) return false;
+            var avatar = GetComponent<PlayerAvatar>();
+            if (part == GripPart.Free && !avatar) part = GripPart.Grip;
+            if (!Inventory.TryPickUp(weapon.Id)) return false;
+            switch (part)
+            {
+                case GripPart.Barrel: GripModel.ForceBarrel(hand); break;
+                case GripPart.Free:
+                    var frame = avatar.GripFrame(hand);
+                    var shown = weapon.View ? weapon.View.transform : weapon.transform;
+                    GripModel.ForceFree(hand, GripModel.AnchorFrom(new Pose(frame.position, frame.rotation),
+                        new Pose(shown.position, shown.rotation)));
+                    break;
+                default: GripModel.ForceGrip(hand); break;
+            }
             Publish();
             weapon.Hide();
             DespawnDroppedRpc(weapon.NetworkObjectId);

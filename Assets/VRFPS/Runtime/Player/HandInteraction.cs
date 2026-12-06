@@ -10,7 +10,7 @@ namespace VRFPS.Player
 {
     /// <summary>
     /// Répartit les appuis du propriétaire. Gâchette latérale, par priorité : menu des armes (case à portée),
-    /// optique montée (main libre), puis l'arme (poignée / canon au contact).
+    /// optique montée (main libre), puis l'arme (poignée / canon / n'importe où au contact).
     /// X / Y ouvrent ou ferment les menus en rond (armes : à la main ; viseurs : au joystick gauche).
     /// Les tests appellent ces méthodes directement (entrées simulées).
     /// </summary>
@@ -76,21 +76,24 @@ namespace VRFPS.Player
             return true;
         }
 
-        /// <summary>Main au contact d'une de ses armes au sol : la ramasse (poignée, sinon canon, sinon n'importe où → poignée).</summary>
+        /// <summary>
+        /// Main au contact d'une de ses armes au sol : la ramasse par la poignée, sinon par le canon, sinon là où
+        /// elle la touche (prise libre).
+        /// </summary>
         bool TryPickUp(HandSide hand, Vector3 palm)
         {
             DroppedWeapon best = null;
-            bool byBarrel = false;
+            var part = GripPart.None;
             float bestD = GripModel.ContactTolerance;
             foreach (var w in DroppedWeapon.All)
             {
                 if (!w || w.OwnerPlayer != OwnerClientId) continue;
                 w.Distances(palm, out var g, out var b, out var body);
-                if (g <= bestD) { best = w; bestD = g; byBarrel = false; }
-                else if (b <= bestD && b < g) { best = w; bestD = b; byBarrel = true; }
-                else if (body <= bestD) { best = w; bestD = body; byBarrel = false; }
+                if (g <= bestD) { best = w; bestD = g; part = GripPart.Grip; }
+                else if (b <= bestD && b < g) { best = w; bestD = b; part = GripPart.Barrel; }
+                else if (body <= bestD) { best = w; bestD = body; part = GripPart.Free; }
             }
-            if (!best || !_loadout.PickUp(best, hand, byBarrel)) return false;
+            if (!best || !_loadout.PickUp(best, hand, part)) return false;
             Haptics.Pulse(hand, 0.3f, 0.03f);
             return true;
         }
