@@ -1,0 +1,30 @@
+namespace VRFPS.Audio
+{
+    /// <summary>
+    /// Identifiants des sons de la banque. Valeurs explicites : elles sont sérialisées dans SoundBank.asset,
+    /// ne pas les renuméroter (ajouter les nouveaux sons à la fin de leur groupe avec une valeur libre).
+    /// </summary>
+    public enum SoundId
+    {
+        // Tirs (proches, avec écho des buttes) et versions lointaines (pour les tireurs éloignés).
+        ShotPistol = 0, ShotRifle = 1, ShotShotgun = 2, ShotSniper = 3,
+        ShotPistolFar = 10, ShotRifleFar = 11, ShotShotgunFar = 12, ShotSniperFar = 13,
+
+        // Mécanique des armes.
+        MagOutPistol = 20, MagInPistol = 21, SlideRelease = 22,
+        MagOutRifle = 23, MagInRifle = 24, ChargingHandle = 25,
+        ShellInsert = 26, PumpRack = 27,
+        MagOutSniper = 28, MagInSniper = 29, BoltOpen = 30, BoltClose = 31,
+        DryFire = 32, FireSelector = 33, CasingBrass = 34, CasingShell = 35,
+
+        // Cibles et impacts.
+        SteelDing = 40, TargetFall = 41, TargetRaise = 42, ImpactDirt = 43,
+
+        // Interface (menus en rond, viseurs, prise de l'arme).
+        MenuOpen = 50, MenuClose = 51, MenuHover = 52, MenuSelect = 53, MenuDenied = 54,
+        OpticAttach = 55, OpticDetach = 56, WeaponGrab = 57, WeaponRelease = 58,
+
+        // Ambiance.
+        WindLoop = 60, BirdCall = 61, FootstepGravel = 62,
+    }
+}
