@@ -1,0 +1,218 @@
+using System;
+using System.Collections.Generic;
+using Unity.Netcode;
+using UnityEngine;
+using VRFPS.Core;
+using VRFPS.Player;
+
+namespace VRFPS.Weapons
+{
+    /// <summary>
+    /// Tir et rechargement. Le propriétaire décide quand tirer (gâchette de la main sur la poignée)
+    /// et envoie la demande ; l'hôte vérifie (arme en main, munitions, cadence), lance les rayons,
+    /// applique les touches et diffuse les effets.
+    /// </summary>
+    public class WeaponFiring : NetworkBehaviour
+    {
+        public const float CadenceTolerance = 0.8f;
+        public const float MaxRange = 300f;
+        public const float ImpactSeconds = 4f;
+
+        PlayerLoadout _loadout;
+        WeaponRig _rig;
+        PlayerInputs _inputs;
+        readonly Dictionary<WeaponId, FireControl> _fire = new Dictionary<WeaponId, FireControl>();
+        readonly Dictionary<WeaponId, float> _serverLastShot = new Dictionary<WeaponId, float>();
+        readonly Dictionary<WeaponId, float> _serverReloadEnd = new Dictionary<WeaponId, float>();
+        readonly List<WeaponId> _done = new List<WeaponId>();
+        WeaponId? _ownerLastInHand;
+        uint _seq;
+
+        /// <summary>Chez le propriétaire : un tir vient de partir.</summary>
+        public event Action<WeaponId> LocalShot;
+
+        public FireControl Control(WeaponId id) => _fire[id];
+
+        void Awake()
+        {
+            foreach (var spec in WeaponCatalog.All) _fire[spec.Id] = new FireControl(spec);
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            _loadout = GetComponent<PlayerLoadout>();
+            _rig = GetComponent<WeaponRig>();
+            if (IsServer) _loadout.Loadout.OnValueChanged += ServerOnLoadoutChanged;
+            if (!IsOwner) return;
+            _inputs = FindAnyObjectByType<PlayerInputs>();
+            if (_inputs)
+            {
+                _inputs.ReloadPressed += OnReloadPressed;
+                _inputs.FireModePressed += OnFireModePressed;
+            }
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (IsServer) _loadout.Loadout.OnValueChanged -= ServerOnLoadoutChanged;
+            if (_inputs)
+            {
+                _inputs.ReloadPressed -= OnReloadPressed;
+                _inputs.FireModePressed -= OnFireModePressed;
+            }
+        }
+
+        // ---------- Propriétaire ----------
+
+        void Update()
+        {
+            if (!IsSpawned) return;
+            if (IsServer) ServerTickReloads();
+            if (!IsOwner) return;
+
+            var inHand = _loadout.InHand;
+            if (inHand != _ownerLastInHand)
+            {
+                if (_ownerLastInHand.HasValue) _fire[_ownerLastInHand.Value].CancelReload();
+                if (inHand.HasValue) _fire[inHand.Value].SetMode(_loadout.Inventory.Get(inHand.Value).Mode);
+                _ownerLastInHand = inHand;
+            }
+            if (!inHand.HasValue) return;
+
+            var id = inHand.Value;
+            var state = _loadout.Inventory.Get(id);
+            var hand = _loadout.GripModel.FiringHand;
+            bool held = hand.HasValue && _inputs && _inputs.TriggerHeld(hand.Value);
+            var ammo = state.Ammo;
+            int shots = _fire[id].Tick(Time.time, held, ref ammo);
+            state.Ammo = ammo;
+
+            if (shots > 0 && _rig && _rig.Current)
+            {
+                var muzzle = _rig.Current.Muzzle;
+                RequestFire(id, muzzle.position, muzzle.forward);
+                _rig.OnShot();
+                Haptics.Pulse(hand!.Value, 0.7f, 0.06f);
+                var support = _loadout.GripModel.BarrelHand;
+                if (support.HasValue) Haptics.Pulse(support.Value, 0.35f, 0.05f);
+            }
+        }
+
+        public void RequestFire(WeaponId id, Vector3 origin, Vector3 direction)
+        {
+            if (!IsOwner) return;
+            FireRpc((byte)id, origin, direction, ++_seq);
+            LocalShot?.Invoke(id);
+        }
+
+        public void RequestReload(WeaponId id)
+        {
+            if (IsOwner) ReloadRpc((byte)id);
+        }
+
+        void OnReloadPressed()
+        {
+            var id = _loadout.InHand;
+            if (!id.HasValue) return;
+            var state = _loadout.Inventory.Get(id.Value);
+            var ammo = state.Ammo;
+            if (_fire[id.Value].BeginReload(Time.time, ref ammo)) RequestReload(id.Value);
+        }
+
+        void OnFireModePressed()
+        {
+            var id = _loadout.InHand;
+            if (!id.HasValue) return;
+            _loadout.Inventory.Get(id.Value).Mode = _fire[id.Value].CycleMode();
+            _loadout.Publish();
+        }
+
+        // ---------- Hôte ----------
+
+        [Rpc(SendTo.Server)]
+        void FireRpc(byte weapon, Vector3 origin, Vector3 direction, uint seq) =>
+            ServerShot((WeaponId)weapon, origin, direction, seq);
+
+        [Rpc(SendTo.Server)]
+        void ReloadRpc(byte weapon) => ServerReload((WeaponId)weapon);
+
+        void ServerOnLoadoutChanged(Net.LoadoutNet previous, Net.LoadoutNet now)
+        {
+            // Changer d'arme annule le rechargement en cours, sans perdre de balles.
+            if (previous.InHandWeapon != now.InHandWeapon) _serverReloadEnd.Clear();
+        }
+
+        void ServerShot(WeaponId id, Vector3 origin, Vector3 direction, uint seq)
+        {
+            if (_loadout.InHand != id || _serverReloadEnd.ContainsKey(id)) return;
+            var spec = WeaponCatalog.Get(id);
+            float now = Time.time;
+            if (_serverLastShot.TryGetValue(id, out var last) && now - last < spec.ShotInterval * CadenceTolerance) return;
+            var ammo = _loadout.Ammo.Value.Get(id);
+            if (!ammo.TryConsume()) return;
+            _serverLastShot[id] = now;
+            _loadout.Ammo.Value = _loadout.Ammo.Value.With(id, ammo);
+
+            var rng = new System.Random(unchecked((int)(seq * 2654435761u ^ (uint)OwnerClientId)));
+            var impacts = new List<Vector3>(spec.Pellets);
+            for (int p = 0; p < spec.Pellets; p++)
+            {
+                var dir = Spread(direction.normalized, spec.SpreadDeg, rng);
+                if (!Physics.Raycast(origin, dir, out var hit, MaxRange, ~0, QueryTriggerInteraction.Ignore)) continue;
+                impacts.Add(hit.point);
+                hit.collider.GetComponentInParent<IShootable>()?.ApplyHit(spec.DamagePerPellet, hit.point, OwnerClientId);
+            }
+            ShotFxRpc((byte)id, impacts.ToArray());
+        }
+
+        void ServerReload(WeaponId id)
+        {
+            if (_loadout.InHand != id || _serverReloadEnd.ContainsKey(id)) return;
+            var spec = WeaponCatalog.Get(id);
+            if (!_loadout.Ammo.Value.Get(id).CanReload(spec.MagazineSize)) return;
+            _serverReloadEnd[id] = Time.time + spec.ReloadSeconds;
+        }
+
+        void ServerTickReloads()
+        {
+            if (_serverReloadEnd.Count == 0) return;
+            _done.Clear();
+            foreach (var kv in _serverReloadEnd) if (Time.time >= kv.Value) _done.Add(kv.Key);
+            foreach (var id in _done)
+            {
+                _serverReloadEnd.Remove(id);
+                var ammo = _loadout.Ammo.Value.Get(id);
+                ammo.Reload(WeaponCatalog.Get(id).MagazineSize);
+                _loadout.Ammo.Value = _loadout.Ammo.Value.With(id, ammo);
+            }
+        }
+
+        static Vector3 Spread(Vector3 dir, float spreadDeg, System.Random rng)
+        {
+            if (spreadDeg <= 0f) return dir;
+            float angle = spreadDeg * Mathf.Sqrt((float)rng.NextDouble());
+            float azimuth = (float)rng.NextDouble() * 360f;
+            var perp = Vector3.Cross(dir, Mathf.Abs(dir.y) < 0.99f ? Vector3.up : Vector3.right).normalized;
+            return Quaternion.AngleAxis(azimuth, dir) * Quaternion.AngleAxis(angle, perp) * dir;
+        }
+
+        // ---------- Tous ----------
+
+        [Rpc(SendTo.ClientsAndHost)]
+        void ShotFxRpc(byte weapon, Vector3[] impacts)
+        {
+            if (!IsOwner && _rig) _rig.OnShot();
+            foreach (var p in impacts) SpawnImpact(p);
+        }
+
+        static void SpawnImpact(Vector3 point)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "Impact";
+            Destroy(go.GetComponent<Collider>());
+            go.transform.position = point;
+            go.transform.localScale = Vector3.one * 0.025f;
+            Destroy(go, ImpactSeconds);
+        }
+    }
+}

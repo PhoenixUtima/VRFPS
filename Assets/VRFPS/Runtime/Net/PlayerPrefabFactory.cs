@@ -11,6 +11,8 @@ namespace VRFPS.Net
         {
             var avatar = root.AddComponent<PlayerAvatar>();
             root.AddComponent<PlayerLoadout>();
+            root.AddComponent<WeaponRig>();
+            root.AddComponent<WeaponFiring>();
 
             avatar.Head = Tracked(root.transform, "Head");
             avatar.HeadVisual = Visual(avatar.Head, "HeadVisual", PrimitiveType.Cube,

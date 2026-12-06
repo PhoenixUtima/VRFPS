@@ -519,6 +519,8 @@ GameObject:
   - component: {fileID: 8196807491060608868}
   - component: {fileID: 4742308448346679471}
   - component: {fileID: 1871292625538986094}
+  - component: {fileID: 2085287357763639404}
+  - component: {fileID: 2167512740682259872}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -600,4 +602,36 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 52b1c93eb36586447bd33b069e9f0d7b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.PlayerLoadout
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &2085287357763639404
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88159f2b42540fe4faa81d7c164b3384, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.WeaponRig
+  ShowTopMostFoldoutHeaderGroup: 1
+  Prefabs:
+  - {fileID: 3167180427104781908, guid: f9afeb153fd52984085d044395746e0b, type: 3}
+  - {fileID: 7084866684099244514, guid: c28b44b67324d774d8e8c573a0efc408, type: 3}
+  - {fileID: 7673032722841679947, guid: 0a3d323f2b630b74f9f77d26d79dd568, type: 3}
+  - {fileID: 1784764574865691662, guid: b8957e3dd0e067b47aa2f3ff0f592a5a, type: 3}
+  HandToGripEuler: {x: 0, y: 0, z: 0}
+--- !u!114 &2167512740682259872
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f49962b2b74348f42939816d0e1c2de5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.WeaponFiring
   ShowTopMostFoldoutHeaderGroup: 1

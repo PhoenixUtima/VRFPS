@@ -18,3 +18,57 @@ namespace VRFPS.Tests
         }
     }
 }
+
+namespace VRFPS.Tests
+{
+    using System.Linq;
+    using UnityEditor;
+    using UnityEngine;
+    using VRFPS.Core;
+    using VRFPS.Weapons;
+
+    public class WeaponPrefabTests
+    {
+        static WeaponRig Rig() =>
+            AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab").GetComponent<WeaponRig>();
+
+        [Test]
+        public void PlayerRig_HasOnePrefabPerWeapon_InIdOrder()
+        {
+            var rig = Rig();
+            Assert.IsNotNull(rig);
+            Assert.AreEqual(4, rig.Prefabs.Length);
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.IsNotNull(rig.Prefabs[i], $"arme {(WeaponId)i} manquante");
+                Assert.AreEqual((WeaponId)i, rig.Prefabs[i].Id);
+            }
+        }
+
+        [Test]
+        public void WeaponPrefabs_HaveAnchorsAndTriggerZones()
+        {
+            foreach (var v in Rig().Prefabs)
+            {
+                Assert.IsNotNull(v.GripPoint, v.name);
+                Assert.IsNotNull(v.BarrelPoint, v.name);
+                Assert.IsNotNull(v.Muzzle, v.name);
+                Assert.IsNotNull(v.RailStart, v.name);
+                Assert.IsNotNull(v.RailEnd, v.name);
+                Assert.IsNotNull(v.MuzzleFlash, v.name);
+                Assert.IsTrue(v.GripZone && v.GripZone.isTrigger, v.name);
+                Assert.IsTrue(v.BarrelZone && v.BarrelZone.isTrigger, v.name);
+                // Le canon pointe vers l'avant (+Z local) depuis la poignée.
+                Assert.Greater(v.BarrelPoint.localPosition.z, v.GripPoint.localPosition.z, v.name);
+                Assert.Greater(v.Muzzle.localPosition.z, v.BarrelPoint.localPosition.z, v.name);
+            }
+        }
+
+        [Test]
+        public void WeaponPrefabs_HaveNoSolidCollider_SoTheyNeverBlockTheirOwnShots()
+        {
+            foreach (var v in Rig().Prefabs)
+                Assert.IsFalse(v.GetComponentsInChildren<Collider>(true).Any(c => !c.isTrigger), v.name);
+        }
+    }
+}

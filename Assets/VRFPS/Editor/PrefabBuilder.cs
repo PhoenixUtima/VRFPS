@@ -4,6 +4,7 @@ using Unity.Netcode;
 using UnityEditor;
 using UnityEngine;
 using VRFPS.Net;
+using VRFPS.Weapons;
 
 namespace VRFPS.EditorTools
 {
@@ -15,16 +16,18 @@ namespace VRFPS.EditorTools
 
         public static void BuildAll()
         {
-            BuildPlayer();
+            var weapons = WeaponPrefabBuilder.BuildAll();
+            BuildPlayer(weapons);
             AssetDatabase.SaveAssets();
             Debug.Log("[VRFPS] prefabs OK");
         }
 
-        public static GameObject BuildPlayer()
+        public static GameObject BuildPlayer(WeaponView[] weapons)
         {
             var root = new GameObject("Player");
             root.AddComponent<NetworkObject>();
             PlayerPrefabFactory.Populate(root);
+            root.GetComponent<WeaponRig>().Prefabs = weapons;
             return Save(root, PlayerPath);
         }
 
