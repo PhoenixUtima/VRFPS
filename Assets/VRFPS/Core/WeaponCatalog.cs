@@ -1,0 +1,34 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace VRFPS.Core
+{
+    public static class WeaponCatalog
+    {
+        static readonly WeaponSpec[] Specs =
+        {
+            new WeaponSpec(WeaponId.Pistol, "Pistolet", false, 15, 45, 400f, 1.6f,
+                new[] { FireMode.Semi }, 1, 25f, 0f,
+                new[] { Optic.RedDot }, 0f, 0.02f, 0.01f),
+            new WeaponSpec(WeaponId.Rifle, "Fusil d'assaut", true, 30, 90, 700f, 2.2f,
+                new[] { FireMode.Semi, FireMode.Burst, FireMode.Auto }, 1, 30f, 0f,
+                new[] { Optic.RedDot, Optic.Holo, Optic.Scope4x }, 0f, 0.18f, 0.08f),
+            new WeaponSpec(WeaponId.Shotgun, "Fusil à pompe", true, 8, 24, 70f, 2.8f,
+                new[] { FireMode.Semi }, 8, 12f, 4f,
+                new[] { Optic.RedDot, Optic.Holo }, 0f, 0.12f, 0.05f),
+            new WeaponSpec(WeaponId.Sniper, "Fusil de précision", true, 5, 20, 40f, 2.5f,
+                new[] { FireMode.Semi }, 1, 100f, 0f,
+                new[] { Optic.Scope4x, Optic.Scope8x }, 0f, 0.20f, 0.06f),
+        };
+
+        public static IReadOnlyList<WeaponSpec> All => Specs;
+
+        public static WeaponSpec Get(WeaponId id) =>
+            Specs.FirstOrDefault(s => s.Id == id) ?? throw new ArgumentOutOfRangeException(nameof(id));
+
+        /// <summary>Les mires (Optic.None) sont toujours compatibles.</summary>
+        public static bool IsCompatible(WeaponId id, Optic optic) =>
+            optic == Optic.None || Get(id).CompatibleOptics.Contains(optic);
+    }
+}
