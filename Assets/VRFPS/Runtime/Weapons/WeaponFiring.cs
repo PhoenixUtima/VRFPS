@@ -190,7 +190,7 @@ namespace VRFPS.Weapons
             for (int p = 0; p < spec.Pellets; p++)
             {
                 var dir = Spread(direction.normalized, spec.SpreadDeg, rng);
-                if (!Physics.Raycast(origin, dir, out var hit, MaxRange, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (!Physics.Raycast(origin, dir, out var hit, MaxRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
                 var target = hit.collider.GetComponentInParent<IShootable>();
                 points.Add(hit.point);
                 normals.Add(hit.normal);

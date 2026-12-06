@@ -24,7 +24,6 @@ namespace VRFPS.Weapons
         WeaponId? _viewId;
         readonly RecoilSway _recoil = new RecoilSway();
         readonly float[] _untrackedSince = { -1f, -1f };
-        float _flashUntil;
 
         public WeaponView Current => _view;
         public event Action<WeaponView> ViewChanged;
@@ -152,8 +151,8 @@ namespace VRFPS.Weapons
             _recoil.Apply(ref pos, ref rot, pos + rot * gripLocal, spec, twoHanded, Time.time, Time.deltaTime);
             _view.transform.SetPositionAndRotation(pos, rot);
 
-            if (_view.MuzzleFlash && _view.MuzzleFlash.activeSelf != (Time.time < _flashUntil))
-                _view.MuzzleFlash.SetActive(Time.time < _flashUntil);
+            // L'ancienne sphère de flash reste cachée : l'éclair est fait par les particules (VRFPS.Fx).
+            if (_view.MuzzleFlash && _view.MuzzleFlash.activeSelf) _view.MuzzleFlash.SetActive(false);
         }
 
         /// <summary>Tir effectué : recul et flash (chez le tireur, immédiatement ; chez les autres, à réception).</summary>
@@ -162,7 +161,6 @@ namespace VRFPS.Weapons
             if (!_view) return;
             var grip = _loadout.Grip.Value;
             _recoil.Kick(WeaponCatalog.Get(_view.Id), grip.GripHand.HasValue && grip.BarrelHand.HasValue);
-            _flashUntil = Time.time + FlashSeconds;
         }
     }
 }

@@ -62,7 +62,7 @@ namespace VRFPS.UI
             var id = view.Id;
             var state = _loadout.Inventory.Get(id);
             float? dist = null;
-            if (view.Muzzle && Physics.Raycast(view.Muzzle.position, view.Muzzle.forward, out var hit, MaxAimRange, ~0, QueryTriggerInteraction.Ignore))
+            if (view.Muzzle && Physics.Raycast(view.Muzzle.position, view.Muzzle.forward, out var hit, MaxAimRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 dist = hit.distance;
             Set(_ammo, $"<size=70%>{WeaponCatalog.Get(id).DisplayName}</size>\n{HudText.Ammo(state.Ammo)}");
             Set(_mode, HudText.Mode(state.Mode));
