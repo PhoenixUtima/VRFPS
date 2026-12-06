@@ -22,6 +22,9 @@ namespace VRFPS.Tests
         {
             PlayerPrefabFactory.Populate(m_PlayerPrefab);
             _templates = TestTemplates.Create(m_PlayerPrefab);
+            var holster = new GameObject("TestHolster");
+            holster.transform.SetParent(_templates.transform, false);
+            m_PlayerPrefab.GetComponent<HolsterRig>().ThighHolster = holster;
         }
 
         protected override void OnServerAndClientsCreated()
@@ -81,6 +84,34 @@ namespace VRFPS.Tests
             var gp = Holsters.GrabPoint(WeaponLocation.BackRight);
             var rifle = Holsters.ViewFor(WeaponId.Rifle);
             Assert.Less(Vector3.Distance(rifle.GripPoint.position, gp), 0.01f);
+        }
+
+        [UnityTest]
+        public IEnumerator ThighHolster_IsWorn_AndHoldsThePistol()
+        {
+            yield return Stand();
+            var holster = Holsters.ThighHolsterView;
+            Assert.IsNotNull(holster, "étui porté");
+            var pistol = Holsters.ViewFor(WeaponId.Pistol);
+            Assert.Less(Vector3.Distance(holster.position, pistol.transform.position), 0.001f, "le pistolet est dans l'étui");
+            Assert.Less(Quaternion.Angle(holster.rotation, pistol.transform.rotation), 0.5f);
+            Assert.Less(Vector3.Distance(pistol.GripPoint.position, Holsters.GrabPoint(WeaponLocation.Thigh)), 0.01f);
+        }
+
+        [UnityTest]
+        public IEnumerator ThighHolster_StaysOnTheLeg_WhenPistolIsDrawn()
+        {
+            yield return Stand();
+            var before = Holsters.ThighHolsterView.position;
+            Avatar.RightHand.position = Holsters.GrabPoint(WeaponLocation.Thigh);
+            Hands.GripPressed(HandSide.Right);
+            Avatar.RightHand.position = new Vector3(0.2f, 1.3f, 0.4f);
+            yield return null; yield return null;
+            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHand);
+            var holster = Holsters.ThighHolsterView;
+            Assert.IsNotNull(holster);
+            Assert.IsTrue(holster.gameObject.activeInHierarchy, "l'étui vide reste visible");
+            Assert.Less(Vector3.Distance(holster.position, before), 0.001f, "il ne suit pas la main");
         }
 
         [UnityTest]

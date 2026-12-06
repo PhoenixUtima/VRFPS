@@ -53,6 +53,27 @@ namespace VRFPS.EditorTools
                 Shoot(cam, b.center + new Vector3(-0.55f, 0.35f, -0.6f).normalized * dist * 0.6f, b.center + new Vector3(0f, 0f, b.extents.z * 0.3f), $"weapon_{name}_3q", 30f);
                 Object.DestroyImmediate(go);
             }
+            // Étui de cuisse, vide puis avec le pistolet (même repère).
+            var holsterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/ThighHolster.prefab");
+            var pistolPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/Pistol.prefab");
+            if (holsterPrefab)
+            {
+                var h = (GameObject)PrefabUtility.InstantiatePrefab(holsterPrefab);
+                var b = Bounds(h);
+                float dist = b.extents.magnitude / Mathf.Tan(15f * Mathf.Deg2Rad) * 0.9f;
+                Shoot(cam, b.center + new Vector3(0.6f, 0.35f, -0.5f).normalized * dist, b.center, "holster_empty_3q", 30f);
+                if (pistolPrefab)
+                {
+                    var p = (GameObject)PrefabUtility.InstantiatePrefab(pistolPrefab);
+                    var both = Bounds(h); both.Encapsulate(Bounds(p));
+                    dist = both.extents.magnitude / Mathf.Tan(15f * Mathf.Deg2Rad) * 0.9f;
+                    Shoot(cam, both.center + new Vector3(dist, 0f, 0f), both.center, "holster_pistol_side", 30f);
+                    Shoot(cam, both.center + new Vector3(0.6f, 0.35f, -0.5f).normalized * dist, both.center, "holster_pistol_3q", 30f);
+                    Shoot(cam, both.center + new Vector3(-0.7f, 0.3f, 0.3f).normalized * dist, both.center, "holster_pistol_leg_side", 30f);
+                    Object.DestroyImmediate(p);
+                }
+                Object.DestroyImmediate(h);
+            }
             foreach (var name in new[] { "RedDot", "Holo", "Scope4x", "Scope8x" })
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{name}.prefab");

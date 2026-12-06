@@ -35,6 +35,16 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Player_WearsAThighHolster_WithAModel()
+        {
+            var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
+            var h = player.GetComponent<VRFPS.Weapons.HolsterRig>();
+            Assert.IsTrue(h && h.ThighHolster, "étui de cuisse assigné");
+            Assert.IsNotEmpty(h.ThighHolster.GetComponentsInChildren<MeshRenderer>(), "avec un modèle visible");
+            Assert.IsEmpty(h.ThighHolster.GetComponentsInChildren<Collider>(), "sans collider (ne gêne ni la main ni les tirs)");
+        }
+
+        [Test]
         public void ScopeTextureSize_PerMagnification()
         {
             Assert.AreEqual(1024, ScopeCamera.TextureSize(Optic.Scope8x));

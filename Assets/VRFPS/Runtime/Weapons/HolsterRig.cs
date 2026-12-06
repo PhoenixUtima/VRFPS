@@ -14,6 +14,13 @@ namespace VRFPS.Weapons
     [DefaultExecutionOrder(110)]
     public class HolsterRig : NetworkBehaviour
     {
+        /// <summary>Modèle de l'étui de cuisse, construit dans le repère du pistolet (le pistolet rangé s'y emboîte).</summary>
+        public GameObject ThighHolster;
+
+        Transform _thighHolster;
+        /// <summary>Étui porté (null tant que le joueur n'est pas apparu ou sans modèle).</summary>
+        public Transform ThighHolsterView => _thighHolster;
+
         PlayerAvatar _avatar;
         PlayerLoadout _loadout;
         WeaponRig _rig;
@@ -62,6 +69,7 @@ namespace VRFPS.Weapons
         {
             if (!IsSpawned || !_avatar.Head) return;
             UpdateYaw();
+            PoseThighHolster();
             var net = _loadout.Loadout.Value;
             foreach (var spec in WeaponCatalog.All)
             {
@@ -91,8 +99,26 @@ namespace VRFPS.Weapons
             }
         }
 
+        /// <summary>L'étui reste sur la cuisse, pistolet rangé ou non.</summary>
+        void PoseThighHolster()
+        {
+            if (!ThighHolster) return;
+            if (!_thighHolster)
+            {
+                _thighHolster = Instantiate(ThighHolster, transform).transform;
+                _thighHolster.name = "ThighHolster";
+                foreach (var c in _thighHolster.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            }
+            var pistol = (int)WeaponId.Pistol < _rig.Prefabs.Length ? _rig.Prefabs[(int)WeaponId.Pistol] : null;
+            var grip = pistol && pistol.GripPoint ? pistol.GripPoint.localPosition : Vector3.zero;
+            var pose = HolsterLayout.WeaponPose(WeaponLocation.Thigh, grip, _avatar.Head.position, BodyYaw, FloorY);
+            _thighHolster.SetPositionAndRotation(pose.position, pose.rotation);
+        }
+
         public override void OnNetworkDespawn()
         {
+            if (_thighHolster) Destroy(_thighHolster.gameObject);
+            _thighHolster = null;
             foreach (var s in _shown.Values) if (s.View) Destroy(s.View.gameObject);
             _shown.Clear();
         }

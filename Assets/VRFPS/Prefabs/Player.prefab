@@ -1778,6 +1778,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.HolsterRig
   ShowTopMostFoldoutHeaderGroup: 1
+  ThighHolster: {fileID: 8232566372447896096, guid: eff9826705ad3bf479393801194021f5, type: 3}
 --- !u!114 &2167512740682259872
 MonoBehaviour:
   m_ObjectHideFlags: 0

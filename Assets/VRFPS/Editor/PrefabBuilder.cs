@@ -37,6 +37,7 @@ namespace VRFPS.EditorTools
             root.GetComponent<VRFPS.UI.WeaponWheel>().DiscMaterial = disc;
             root.GetComponent<VRFPS.UI.OpticWheel>().DiscMaterial = disc;
             root.GetComponent<VRFPS.Sights.RailMount>().GhostMaterial = holo;
+            root.GetComponent<HolsterRig>().ThighHolster = WeaponPrefabBuilder.BuildThighHolster();
             root.GetComponent<PlayerLoadout>().DroppedPrefab = BuildDropped();
             VRFPS.Player.Hands.GloveAssets.SaveAndAssign(root); // matériau, texture et maillages des gants
             return Save(root, PlayerPath);

@@ -114,6 +114,43 @@ namespace VRFPS.EditorTools
 
         static Vector3 P(float z, float y, float r = 0f) => new Vector3(z, y, r);
 
+        // ---------- Étui de cuisse ----------
+
+        /// <summary>
+        /// Étui rigide (kydex) du pistolet, dans le repère du pistolet : il enveloppe la glissière et le pontet, laisse
+        /// la poignée et l'arrière de la glissière dégagés. Plaque de cuisse côté jambe (−X), sangles, attache vers la
+        /// ceinture. Aucun collider.
+        /// </summary>
+        public static GameObject BuildThighHolster()
+        {
+            var k = new MeshKit();
+            const float t = 0.0035f, xi = 0.0145f, xs = xi + t / 2f, zEnd = 0.178f;
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                // Flancs : haut (glissière + carcasse), bas (pontet).
+                k.Box(Poly, new Vector3(sx * xs, 0.0525f, (zEnd - 0.004f) / 2f), new Vector3(t, 0.051f, zEnd + 0.004f), 0.0012f);
+                k.Box(Poly, new Vector3(sx * xs, 0.015f, 0.0485f), new Vector3(t, 0.024f, 0.053f), 0.0012f);
+            }
+            k.Box(Poly, new Vector3(0f, 0.0798f, (zEnd - 0.004f) / 2f), new Vector3(2f * xi + 2f * t, t, zEnd + 0.004f), 0.0015f); // dessus
+            k.Box(Poly, new Vector3(0f, 0.0018f, 0.0485f), new Vector3(2f * xi + 2f * t, t, 0.053f), 0.0012f);                     // sous le pontet
+            k.Box(Poly, new Vector3(0f, 0.0237f, 0.1265f), new Vector3(2f * xi + 2f * t, t, 0.103f), 0.0012f);                      // sous le canon
+            k.Box(Poly, new Vector3(0f, 0.051f, zEnd + t / 2f), new Vector3(2f * xi + 2f * t, 0.0575f, t), 0.0015f);               // bout fermé
+            // Bourrelet de rétention au-dessus du pontet, rivets.
+            k.Box(Poly, new Vector3(xs + 0.001f, 0.030f, 0.045f), new Vector3(0.002f, 0.004f, 0.030f), 0.0008f);
+            foreach (var z in new[] { 0.01f, 0.09f, 0.165f })
+                k.Cylinder(Steel, new Vector3(xs + t / 2f, 0.071f, z), Quaternion.Euler(0f, 90f, 0f), 0.0028f, 0f, 0.0015f, 0.0004f, 12);
+            // Plaque de cuisse, attache vers la ceinture, sangles autour de la jambe.
+            k.Box(Rub, new Vector3(-0.0215f, 0.045f, 0.065f), new Vector3(0.004f, 0.075f, 0.23f), 0.002f);
+            k.Box(Rub, new Vector3(-0.0225f, 0.045f, -0.13f), new Vector3(0.003f, 0.038f, 0.17f), 0.001f);
+            k.Box(Steel, new Vector3(-0.0225f, 0.045f, -0.052f), new Vector3(0.006f, 0.044f, 0.010f), 0.0015f);
+            foreach (var z in new[] { 0.015f, 0.135f })
+                k.Box(Rub, new Vector3(-0.034f, 0.045f, z), new Vector3(0.022f, 0.092f, 0.024f), 0.002f);
+
+            var root = new GameObject("ThighHolster");
+            k.Build("Model", root.transform, $"{MeshDir}/ThighHolster.asset", Palette(WeaponId.Pistol));
+            return PrefabBuilder.Save(root, $"{PrefabBuilder.PrefabDir}/ThighHolster.prefab");
+        }
+
         // ---------- Pistolet ----------
 
         static void Pistol(MeshKit k, MeshKit ir, Dims d)
