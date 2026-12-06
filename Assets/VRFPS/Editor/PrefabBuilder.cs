@@ -34,6 +34,7 @@ namespace VRFPS.EditorTools
             root.GetComponent<VRFPS.UI.WeaponInventoryPanel>().HoloMaterial = holo;
             root.GetComponent<VRFPS.UI.OpticInventoryPanel>().HoloMaterial = holo;
             root.GetComponent<VRFPS.Sights.RailMount>().GhostMaterial = holo;
+            VRFPS.Player.Hands.GloveAssets.SaveAndAssign(root); // matériau, texture et maillages des gants
             return Save(root, PlayerPath);
         }
 

@@ -29,8 +29,10 @@ namespace VRFPS.Net
             avatar.RightHand = Tracked(root.transform, "RightHand");
             avatar.LeftGrip = GripFrame(avatar.LeftHand);
             avatar.RightGrip = GripFrame(avatar.RightHand);
-            Visual(avatar.LeftGrip, "LeftHandVisual", PrimitiveType.Cube, new Vector3(0.05f, 0.11f, 0.09f), Vector3.zero);
-            Visual(avatar.RightGrip, "RightHandVisual", PrimitiveType.Cube, new Vector3(0.05f, 0.11f, 0.09f), Vector3.zero);
+            // Mains gantées articulées, placées dans le repère de prise ; flexion des doigts synchronisée.
+            root.AddComponent<VRFPS.Player.Hands.HandPoseSync>();
+            VRFPS.Player.Hands.HandVisual.Create(avatar.LeftGrip, VRFPS.Core.HandSide.Left);
+            VRFPS.Player.Hands.HandVisual.Create(avatar.RightGrip, VRFPS.Core.HandSide.Right);
         }
 
         static Transform GripFrame(Transform hand)

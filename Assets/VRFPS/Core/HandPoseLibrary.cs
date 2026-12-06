@@ -20,20 +20,20 @@ namespace VRFPS.Core
         static readonly float[] FingerFist = { 62f, 88f, 52f, 74f, 94f, 55f, 78f, 95f, 55f, 82f, 95f, 55f };
 
         // Pouce libre : levé (0) → baissé sur le joystick/les boutons (1). Écartement, CMC, MCP, IP.
-        static readonly float[] ThumbUp = { 30f, 0f, 4f, 6f };
+        static readonly float[] ThumbUp = { 18f, 0f, 4f, 6f };
         static readonly float[] ThumbDown = { 12f, 28f, 26f, 22f };
 
         // Crosse : majeur, annulaire, auriculaire enroulés ; index sur la queue de détente (libre → pressé).
         static readonly float[] CrosseWrap = { 80f, 96f, 50f, 84f, 96f, 50f, 88f, 96f, 52f };
-        static readonly float[] CrosseIndexRest = { 26f, 32f, 14f };
-        static readonly float[] CrosseIndexPulled = { 42f, 70f, 38f };
-        static readonly float[] CrosseThumb = { 6f, 40f, 12f, 10f };
+        static readonly float[] CrosseIndexRest = { 40f, 45f, 22f };
+        static readonly float[] CrosseIndexPulled = { 50f, 72f, 42f };
+        static readonly float[] CrosseThumb = { 38f, 14f, -18f, 4f };
 
         // Support : enroulée sur le garde-main (plus épais que la poignée), pouce allongé le long du canon.
         static readonly float[] SupportWrap = { 58f, 72f, 40f, 62f, 74f, 40f, 66f, 76f, 42f };
         static readonly float[] SupportIndexRest = { 50f, 62f, 36f };
         static readonly float[] SupportIndexPulled = { 58f, 76f, 46f };
-        static readonly float[] SupportThumb = { 32f, 8f, 4f, 4f };
+        static readonly float[] SupportThumb = { 35f, -25f, 0f, 2f };
 
         public static void Solve(HandPoseMode mode, HandFlex flex, float[] angles)
         {

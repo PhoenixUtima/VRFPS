@@ -71,6 +71,13 @@ namespace VRFPS.Core
         public static byte Quantize(float v) => (byte)Mathf.RoundToInt(Mathf.Clamp01(v) * 255f);
         public static float Dequantize(byte b) => b / 255f;
 
+        /// <summary>
+        /// Envoi réseau utile : écart d'au moins 2 crans (ignore le bruit des gâchettes), ou arrivée exacte
+        /// à une butée (main ouverte ou fermée) pour que la valeur finale soit toujours transmise.
+        /// </summary>
+        public static bool ShouldSend(byte last, byte now) =>
+            last != now && (Mathf.Abs(last - now) >= 2 || now == 0 || now == 255);
+
         /// <summary>Avance le poids de la main collée (0 = libre, 1 = collée) vers sa cible, en AttachSeconds.</summary>
         public static float StepAttach(float weight, bool attached, float dt) =>
             Mathf.MoveTowards(weight, attached ? 1f : 0f, dt / AttachSeconds);

@@ -179,6 +179,16 @@ namespace VRFPS.Tests
             Assert.AreEqual(1f, HandPoseInput.Dequantize(255), 1e-6f);
         }
 
+        [Test]
+        public void ShouldSend_IgnoresOneStepNoise_ButSendsEndStops()
+        {
+            Assert.IsFalse(HandPoseInput.ShouldSend(100, 100));
+            Assert.IsFalse(HandPoseInput.ShouldSend(100, 101), "bruit d'un cran");
+            Assert.IsTrue(HandPoseInput.ShouldSend(100, 102));
+            Assert.IsTrue(HandPoseInput.ShouldSend(1, 0), "retour exact à la main ouverte");
+            Assert.IsTrue(HandPoseInput.ShouldSend(254, 255), "main fermée");
+        }
+
         // ---------- Pose « crosse » ----------
 
         [Test]
