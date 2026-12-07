@@ -103,5 +103,46 @@ namespace VRFPS.Core
             foreach (var m in _mags) if (m.Where == MagLocation.Chest && m.Type == type) n += m.Rounds;
             return n;
         }
+
+        bool IsTube(ChamberState c) => WeaponCatalog.Get(c.Model).Feed == FeedKind.TubeShells;
+
+        /// <summary>Reprend une balle du chargeur inséré ou du tube dans la chambre vide ; sinon la culasse se bloque.</summary>
+        void Feed(ChamberState c)
+        {
+            if (IsTube(c))
+            {
+                if (c.TubeRounds > 0) { c.TubeRounds--; c.Chambered = true; }
+            }
+            else
+            {
+                var m = Mag(c.Inserted);
+                if (m != null && m.Rounds > 0) { m.Rounds--; c.Chambered = true; }
+            }
+            c.BoltLocked = !c.Chambered;
+        }
+
+        /// <summary>
+        /// Un tir : refusé si l'arme est inconnue ou sa chambre vide. Sinon la chambre se vide, puis une balle est
+        /// reprise du chargeur ou du tube ; à vide, la culasse reste bloquée.
+        /// </summary>
+        public bool ConsumeShot(ItemId weapon)
+        {
+            var c = Chamber(weapon);
+            if (c == null || !c.Chambered) return false;
+            c.Chambered = false;
+            Feed(c);
+            return true;
+        }
+
+        /// <summary>Tests et diagnostic : fixe les balles du chargeur inséré (ou du tube) et la chambre.</summary>
+        public void ForceState(ItemId weapon, int loadedRounds, bool chambered)
+        {
+            var c = Chamber(weapon);
+            if (c == null) return;
+            if (IsTube(c)) c.TubeRounds = loadedRounds;
+            else if (Mag(c.Inserted) is MagazineState m) m.Rounds = loadedRounds;
+            c.Chambered = chambered;
+            c.BoltLocked = !chambered && loadedRounds == 0;
+        }
     }
 }

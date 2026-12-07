@@ -80,5 +80,48 @@ namespace VRFPS.Tests
             Assert.AreEqual(3 + 8, l.Magazines.Count);
             Assert.IsTrue(l.Magazines.Any(m => m.Id == inserted && m.Where == MagLocation.InWeapon));
         }
+
+        // --- Tir : chambre, puis chargeur ou tube ; culasse bloquée à vide ---
+
+        [Test]
+        public void Shot_ConsumesChamber_ThenFeedsFromMag()
+        {
+            var l = New(); var r = W(WeaponId.Rifle);
+            Assert.IsTrue(l.ConsumeShot(r));
+            Assert.AreEqual(28, l.LoadedRounds(r));
+            Assert.IsTrue(l.Chamber(r).Chambered);
+        }
+
+        [Test]
+        public void LastRound_LocksBolt_ThenRefuses()
+        {
+            var l = New(); var p = W(WeaponId.Pistol); l.ForceState(p, 0, true);
+            Assert.IsTrue(l.ConsumeShot(p));
+            Assert.IsFalse(l.Chamber(p).Chambered);
+            Assert.IsTrue(l.Chamber(p).BoltLocked);
+            Assert.IsFalse(l.ConsumeShot(p));
+        }
+
+        [Test]
+        public void FullMagazine_GivesCapacityShots()
+        {
+            var l = New(); var p = W(WeaponId.Pistol); int n = 0;
+            while (l.ConsumeShot(p)) n++;
+            Assert.AreEqual(15, n);
+        }
+
+        [Test]
+        public void Shotgun_FeedsFromTube()
+        {
+            var l = New(); var s = W(WeaponId.Shotgun);
+            Assert.IsTrue(l.ConsumeShot(s));
+            Assert.AreEqual(6, l.Chamber(s).TubeRounds);
+        }
+
+        [Test]
+        public void UnknownWeapon_Refused()
+        {
+            Assert.IsFalse(New().ConsumeShot(ItemId.Make(1, ItemCreator.Owner, 99)));
+        }
     }
 }
