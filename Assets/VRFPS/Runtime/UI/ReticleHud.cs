@@ -59,8 +59,9 @@ namespace VRFPS.UI
             if (Opacity <= 0f) return;
 
             var view = _rig.Current;
-            var id = view.Id;
-            var state = _loadout.Inventory.Get(id);
+            if (!_loadout.Inventory.Contains(view.Item)) return;
+            var state = _loadout.Inventory.Get(view.Item);
+            var id = state.Model;
             float? dist = null;
             if (view.Muzzle && Physics.Raycast(view.Muzzle.position, view.Muzzle.forward, out var hit, MaxAimRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 dist = hit.distance;

@@ -3,8 +3,9 @@ using System;
 namespace VRFPS.Core
 {
     /// <summary>
-    /// Numéro unique d'un objet (arme, et plus tard viseur, chargeur) sur 32 bits : bits 31-20 = joueur propriétaire
-    /// (clientId modulo 4096), bit 19 = créateur (1 = hôte), bits 18-0 = numéro (1 à 524 287). 0 = aucun objet.
+    /// Numéro unique d'un objet (arme, et plus tard viseur, chargeur) sur 32 bits : bits 31-20 = joueur pour qui le
+    /// numéro a été créé (clientId modulo 4096 ; il ne change jamais, même quand l'objet change de main : le porteur
+    /// actuel est tenu à part, inventaire et arme au sol), bit 19 = créateur (1 = hôte), bits 18-0 = numéro (1 à 524 287). 0 = aucun objet.
     /// Le propriétaire et l'hôte numérotent chacun de leur côté, sans aller-retour réseau et sans doublon possible.
     /// </summary>
     public readonly struct ItemId : IEquatable<ItemId>, IComparable<ItemId>
@@ -28,7 +29,8 @@ namespace VRFPS.Core
         public ItemCreator Creator => (ItemCreator)((Value >> CreatorShift) & 1);
         public uint Serial => Value & MaxSerial;
         public bool IsNone => Value == 0;
-        public bool OwnedBy(ulong clientId) => !IsNone && Owner == (clientId & 0xFFF);
+        /// <summary>Numéro créé pour ce joueur (ne prouve pas qu'il le porte encore).</summary>
+        public bool CreatedFor(ulong clientId) => !IsNone && Owner == (clientId & 0xFFF);
 
         public bool Equals(ItemId other) => Value == other.Value;
         public override bool Equals(object obj) => obj is ItemId o && Equals(o);

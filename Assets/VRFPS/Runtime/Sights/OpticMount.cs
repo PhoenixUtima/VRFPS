@@ -12,7 +12,7 @@ namespace VRFPS.Sights
     [DefaultExecutionOrder(150)]
     public class OpticMount : NetworkBehaviour
     {
-        public OpticView[] Prefabs = new OpticView[5];
+        public OpticView[] Prefabs = new OpticView[System.Enum.GetValues(typeof(Optic)).Length];
 
         WeaponRig _rig;
         PlayerLoadout _loadout;
@@ -39,14 +39,14 @@ namespace VRFPS.Sights
         {
             if (!IsSpawned) return;
             var view = _rig.Current;
-            var slot = view ? _loadout.Loadout.Value.Get(view.Id) : default;
+            var slot = view ? _loadout.Loadout.Value.Get(view.Item) : default;
             var optic = view ? slot.Optic : Optic.None;
 
             if (view != _view || optic != _optic)
             {
                 if (_current) Destroy(_current.gameObject);
                 _current = null;
-                var prefab = optic != Optic.None ? Prefabs[(int)optic] : null;
+                var prefab = optic != Optic.None && (int)optic < Prefabs.Length ? Prefabs[(int)optic] : null;
                 if (view && prefab)
                 {
                     _current = Instantiate(prefab, view.transform);

@@ -9,6 +9,12 @@ namespace VRFPS.Core
 
     public enum ReticleColor : byte { Red, Green }
 
+    /// <summary>
+    /// Palette d'une lunette numérique : vision nocturne Normal = phosphore vert, Alternate = blanc ;
+    /// thermique Normal = blanc-chaud, Alternate = noir-chaud.
+    /// </summary>
+    public enum LensPalette : byte { Normal, Alternate }
+
     /// <summary>Réglages d'un viseur point rouge / holo.</summary>
     public readonly struct SightSettings : IEquatable<SightSettings>
     {
@@ -37,6 +43,12 @@ namespace VRFPS.Core
             optic == Optic.RedDot ? RedDot : optic == Optic.Holo ? Holo : None;
 
         public static bool IsAdjustable(Optic optic) => For(optic).Count > 0;
+
+        /// <summary>Lunettes numériques : le bouton change la palette.</summary>
+        public static bool HasPalette(Optic optic) => optic == Optic.NightVision || optic == Optic.Thermal;
+
+        /// <summary>Viseur qui a un bouton de réglage (réticule et couleur, ou palette).</summary>
+        public static bool IsTunable(Optic optic) => IsAdjustable(optic) || HasPalette(optic);
 
         /// <summary>Réticule de départ : le look d'avant les réglages (point ; cercle + point pour le holo), en rouge.</summary>
         public static SightSettings Default(Optic optic)
@@ -83,6 +95,16 @@ namespace VRFPS.Core
     public sealed class SightSettingsBook
     {
         readonly Dictionary<Optic, SightSettings> _settings = new Dictionary<Optic, SightSettings>();
+        readonly Dictionary<Optic, LensPalette> _palettes = new Dictionary<Optic, LensPalette>();
+
+        public LensPalette GetPalette(Optic optic) => _palettes.TryGetValue(optic, out var p) ? p : LensPalette.Normal;
+
+        public bool NextPalette(Optic optic)
+        {
+            if (!SightReticles.HasPalette(optic)) return false;
+            _palettes[optic] = GetPalette(optic) == LensPalette.Normal ? LensPalette.Alternate : LensPalette.Normal;
+            return true;
+        }
 
         public SightSettings Get(Optic optic) => _settings.TryGetValue(optic, out var s) ? s : SightReticles.Default(optic);
 

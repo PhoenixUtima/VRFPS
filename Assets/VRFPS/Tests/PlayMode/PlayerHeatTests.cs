@@ -1,0 +1,87 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using Unity.Netcode.TestHelpers.Runtime;
+using UnityEngine;
+using UnityEngine.TestTools;
+using VRFPS.Core;
+using VRFPS.Net;
+using VRFPS.Sights;
+using VRFPS.Weapons;
+
+namespace VRFPS.Tests
+{
+    /// <summary>Chaleur du joueur (corps, mains) et du canon de l'arme en main, vue par la lunette thermique.</summary>
+    public class PlayerHeatTests : NetcodeIntegrationTest
+    {
+        public PlayerHeatTests() : base(HostOrServer.Host) { }
+        protected override int NumberOfClients => 0;
+        GameObject _templates;
+
+        protected override void OnServerAndClientsCreated() => TestNetwork.UseFreePort(m_NetworkManagers);
+        protected override void OnCreatePlayerPrefab()
+        {
+            PlayerPrefabFactory.Populate(m_PlayerPrefab);
+            _templates = TestTemplates.Create(m_PlayerPrefab);
+        }
+
+        protected override IEnumerator OnTearDown()
+        {
+            Object.Destroy(_templates);
+            yield return null;
+        }
+
+        GameObject PlayerObj => m_ServerNetworkManager.LocalClient.PlayerObject.gameObject;
+        PlayerLoadout Loadout => PlayerObj.GetComponent<PlayerLoadout>();
+        WeaponRig Rig => PlayerObj.GetComponent<WeaponRig>();
+        PlayerHeat Heat => PlayerObj.GetComponent<PlayerHeat>();
+
+        static readonly MaterialPropertyBlock Block = new MaterialPropertyBlock();
+        static float HeatOf(Renderer r)
+        {
+            r.GetPropertyBlock(Block);
+            return Block.GetFloat("_Heat");
+        }
+
+        IEnumerator HoldRifle()
+        {
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return null; yield return null;
+            Assert.IsNotNull(Rig.Current);
+            // Les armes de test n'ont pas de maillage : un bloc pour le canon.
+            var barrel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.Destroy(barrel.GetComponent<Collider>());
+            barrel.transform.SetParent(Rig.Current.transform, false);
+            barrel.transform.localScale = Vector3.one * 0.02f;
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Body_IsHot_WeaponStartsCold()
+        {
+            yield return HoldRifle();
+            var body = PlayerObj.GetComponentsInChildren<Renderer>()
+                .Where(r => !r.GetComponentInParent<WeaponView>() && !r.GetComponentInParent<OpticView>()).ToArray();
+            Assert.IsNotEmpty(body);
+            foreach (var r in body) Assert.AreEqual(HeatModel.Player, HeatOf(r), 1e-4f, r.name);
+            var weapon = Rig.Current.GetComponentsInChildren<Renderer>();
+            Assert.IsNotEmpty(weapon);
+            foreach (var r in weapon) Assert.AreEqual(0f, HeatOf(r), 1e-4f, r.name);
+        }
+
+        [UnityTest]
+        public IEnumerator Shot_WarmsTheWeaponInHand_Only()
+        {
+            yield return HoldRifle();
+            Heat.Shot(WeaponId.Sniper);
+            yield return null;
+            var r = Rig.Current.GetComponentInChildren<Renderer>();
+            Assert.AreEqual(0f, HeatOf(r), 1e-4f, "une autre arme a tiré");
+            Heat.Shot(WeaponId.Rifle);
+            Heat.Shot(WeaponId.Rifle);
+            yield return null;
+            Assert.AreEqual(2f * HeatModel.PerShot, HeatOf(r), 0.01f);
+            Assert.Greater(Heat.HeatOf(WeaponId.Rifle), 0f);
+        }
+    }
+}

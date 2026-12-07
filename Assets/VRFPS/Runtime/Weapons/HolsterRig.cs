@@ -43,7 +43,8 @@ namespace VRFPS.Weapons
         public float StandRatio => _eyeHeight.Value / HolsterLayout.StandingEyeHeight;
 
         struct Shown { public WeaponView View; public WeaponSlotNet Slot; }
-        readonly Dictionary<WeaponId, Shown> _shown = new Dictionary<WeaponId, Shown>();
+        readonly Dictionary<ItemId, Shown> _shown = new Dictionary<ItemId, Shown>();
+        readonly List<ItemId> _gone = new List<ItemId>();
 
         public Quaternion BodyYaw => Quaternion.Euler(0f, _bodyYaw, 0f);
 
@@ -68,8 +69,10 @@ namespace VRFPS.Weapons
             return HolsterLayout.GrabPoint(holster, _avatar.Head.position, BodyYaw, EyeHeight);
         }
 
-        /// <summary>Copie affichée de l'arme si elle est dans un étui.</summary>
-        public WeaponView ViewFor(WeaponId id) => _shown.TryGetValue(id, out var s) ? s.View : null;
+        /// <summary>Copie affichée de cet exemplaire s'il est dans un étui.</summary>
+        public WeaponView ViewFor(ItemId item) => _shown.TryGetValue(item, out var s) ? s.View : null;
+        /// <summary>Nombre d'armes affichées dans les étuis.</summary>
+        public int ShownCount => _shown.Count;
 
         void UpdateYaw()
         {
@@ -85,19 +88,23 @@ namespace VRFPS.Weapons
             MeasureEyeHeight();
             PoseThighHolster();
             var net = _loadout.Loadout.Value;
-            foreach (var spec in WeaponCatalog.All)
+            // Copies d'exemplaires qui ne sont plus dans un étui (ou plus du tout dans l'état partagé).
+            _gone.Clear();
+            foreach (var kv in _shown)
+                if (!net.TryFind(kv.Key, out var e) || !WeaponInventory.IsHolster(e.Location)) _gone.Add(kv.Key);
+            foreach (var item in _gone)
             {
-                var id = spec.Id;
-                var loc = net.Location(id);
-                var slot = net.Get(id);
-                bool holstered = WeaponInventory.IsHolster(loc);
-                _shown.TryGetValue(id, out var s);
-                if (!holstered)
-                {
-                    if (s.View) Destroy(s.View.gameObject);
-                    _shown.Remove(id);
-                    continue;
-                }
+                if (_shown[item].View) Destroy(_shown[item].View.gameObject);
+                _shown.Remove(item);
+            }
+            for (int i = 0; i < net.Count; i++)
+            {
+                var entry = net.Entry(i);
+                var loc = entry.Location;
+                if (!WeaponInventory.IsHolster(loc)) continue;
+                var id = entry.Model;
+                var slot = entry.Slot;
+                _shown.TryGetValue(entry.Item, out var s);
                 var prefab = (int)id < _rig.Prefabs.Length ? _rig.Prefabs[(int)id] : null;
                 if (!prefab) continue;
                 if (!s.View || !s.Slot.Equals(slot))
@@ -105,7 +112,8 @@ namespace VRFPS.Weapons
                     if (s.View) Destroy(s.View.gameObject);
                     s = new Shown { View = WeaponDisplay.BuildCopy(prefab, _mount ? _mount.Prefabs : null, slot, transform, false), Slot = slot };
                     s.View.name = "Holstered " + prefab.name;
-                    _shown[id] = s;
+                    s.View.Item = entry.Item;
+                    _shown[entry.Item] = s;
                 }
                 var pose = HolsterLayout.WeaponPose(loc, prefab.GripPoint ? prefab.GripPoint.localPosition : Vector3.zero,
                     _avatar.Head.position, BodyYaw, EyeHeight);

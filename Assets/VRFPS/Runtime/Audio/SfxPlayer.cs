@@ -441,8 +441,8 @@ namespace VRFPS.Audio
             var loadout = _obsLoadout.Loadout.Value;
             if (!loadout.Equals(_lastLoadout))
             {
-                var inHand = loadout.InHandWeapon;
-                if (inHand.HasValue && inHand == _lastLoadout.InHandWeapon)
+                var inHand = loadout.InHandItem;
+                if (inHand.HasValue && inHand == _lastLoadout.InHandItem)
                 {
                     var before = _lastLoadout.Get(inHand.Value).Optic;
                     var after = loadout.Get(inHand.Value).Optic;

@@ -75,9 +75,9 @@ namespace VRFPS.Tests
         {
             var mount = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab").GetComponent<OpticMount>();
             Assert.IsNotNull(mount);
-            Assert.AreEqual(5, mount.Prefabs.Length);
+            Assert.AreEqual(System.Enum.GetValues(typeof(Optic)).Length, mount.Prefabs.Length);
             Assert.IsNull(mount.Prefabs[(int)Optic.None]);
-            foreach (Optic o in new[] { Optic.RedDot, Optic.Holo, Optic.Scope4x, Optic.Scope8x })
+            foreach (Optic o in new[] { Optic.RedDot, Optic.Holo, Optic.Scope4x, Optic.Scope8x, Optic.NightVision, Optic.Thermal })
             {
                 var v = mount.Prefabs[(int)o];
                 Assert.IsNotNull(v, o.ToString());
@@ -85,12 +85,35 @@ namespace VRFPS.Tests
                 Assert.IsNotNull(v.LensCenter, o.ToString());
                 Assert.Greater(v.LensRadius, 0f, o.ToString());
                 Assert.IsNotNull(v.Lens, o.ToString());
-                var expected = o == Optic.Scope4x || o == Optic.Scope8x ? "VRFPS/ScopeLens" : "VRFPS/ReflexSight";
+                var expected = ScopeOptics.IsScope(o) ? "VRFPS/ScopeLens" : "VRFPS/ReflexSight";
                 Assert.AreEqual(expected, v.Lens.sharedMaterial.shader.name, o.ToString());
                 Assert.IsFalse(v.GetComponentsInChildren<Collider>(true).Any(c => !c.isTrigger), o.ToString());
             }
         }
             [Test]
+        public void ScopeLensShader_HasNightVisionAndThermalModes()
+        {
+            var s = Shader.Find("VRFPS/ScopeLens");
+            foreach (var prop in new[] { "_Mode", "_Palette", "_GainMax", "_GrainAmount" })
+                Assert.GreaterOrEqual(s.FindPropertyIndex(prop), 0, prop);
+        }
+
+        [TestCase(Optic.NightVision)]
+        [TestCase(Optic.Thermal)]
+        public void DigitalScopes_HaveTheirLensMode_AndAButton(Optic o)
+        {
+            var v = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{o}.prefab").GetComponent<OpticView>();
+            Assert.AreEqual(o, v.Type);
+            Assert.IsTrue(v.IsScope);
+            Assert.AreEqual(ScopeOptics.LensMode(o), Mathf.RoundToInt(v.Lens.sharedMaterial.GetFloat("_Mode")));
+            Assert.Greater(v.TubeLength, 0.05f, "la caméra ne doit pas filmer l'intérieur du boîtier");
+            Assert.IsNotNull(v.Button, "bouton palette / phosphore");
+            Assert.Less(v.Button.localPosition.magnitude, 0.25f);
+            Assert.AreNotSame(v.Lens.sharedMaterial,
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Optics/Scope4x.prefab").GetComponent<OpticView>().Lens.sharedMaterial);
+        }
+
+        [Test]
         public void ReflexShader_HasReticleSettings()
         {
             var s = Shader.Find("VRFPS/ReflexSight");

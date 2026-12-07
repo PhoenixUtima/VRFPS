@@ -21,7 +21,7 @@ namespace VRFPS.Core
         public static EyeBoxParams Reflex => new EyeBoxParams(0.30f, 0.30f, 0.03f, 15f);
 
         public static EyeBoxParams For(Optic optic) =>
-            optic == Optic.Scope4x || optic == Optic.Scope8x ? Scope : Reflex;
+            ScopeOptics.IsScope(optic) ? Scope : Reflex;
     }
 
     public static class EyeBox

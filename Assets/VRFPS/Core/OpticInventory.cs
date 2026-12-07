@@ -8,8 +8,8 @@ namespace VRFPS.Core
     {
         readonly List<Optic> _stored;
 
-        /// <summary>Départ : la lunette ×4 (les autres viseurs sont montés sur les armes par défaut).</summary>
-        public OpticInventory() : this(new[] { Optic.Scope4x }) { }
+        /// <summary>Départ : lunette ×4, vision nocturne, thermique (les autres viseurs sont montés sur les armes par défaut).</summary>
+        public OpticInventory() : this(new[] { Optic.Scope4x, Optic.NightVision, Optic.Thermal }) { }
         public OpticInventory(IEnumerable<Optic> stored) { _stored = new List<Optic>(stored); }
 
         public IReadOnlyList<Optic> Stored => _stored;

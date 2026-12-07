@@ -156,19 +156,6 @@ namespace VRFPS.Core
             return true;
         }
 
-        // Ponts temporaires par modèle (étape 1, retirés à la fin de l'étape).
-        [Obsolete("Étape 1 : passer par ItemId")] public WeaponState Get(WeaponId model) => _states[FindModel(model).Value];
-        [Obsolete("Étape 1 : passer par ItemId")] public WeaponLocation Location(WeaponId model) => _loc[FindModel(model).Value];
-        [Obsolete("Étape 1 : passer par ItemId")]
-        public bool TryTake(WeaponId model, out WeaponId? previous)
-        {
-            bool ok = TryTake(FindModel(model).Value, out ItemId? prev);
-            previous = prev.HasValue ? _states[prev.Value].Model : (WeaponId?)null;
-            return ok;
-        }
-        [Obsolete("Étape 1 : passer par ItemId")] public bool TryPickUp(WeaponId model) => TryPickUp(FindModel(model).Value);
-        [Obsolete("Étape 1 : passer par ItemId")] public bool Recover(WeaponId model) => Recover(FindModel(model).Value);
-
         void PutAway(ItemId item, WeaponLocation? vacated)
         {
             var model = _states[item].Model;

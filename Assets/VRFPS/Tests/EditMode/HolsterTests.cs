@@ -139,10 +139,10 @@ namespace VRFPS.Tests
             inv.TryDraw(TH, out _);
             var net = LoadoutNet.FromInventory(inv);
             Assert.AreEqual(WeaponId.Pistol, net.InHandWeapon);
-            Assert.AreEqual(WeaponLocation.Dropped, net.Location(WeaponId.Rifle));
-            Assert.AreEqual(BL, net.Location(WeaponId.Sniper));
-            Assert.AreEqual(WeaponLocation.Hand, net.Location(WeaponId.Pistol));
-            Assert.AreEqual(WeaponLocation.Reserve, LoadoutNet.Default.Location(WeaponId.Shotgun));
+            Assert.AreEqual(WeaponLocation.Dropped, net.Location(It(WeaponId.Rifle)));
+            Assert.AreEqual(BL, net.Location(It(WeaponId.Sniper)));
+            Assert.AreEqual(WeaponLocation.Hand, net.Location(It(WeaponId.Pistol)));
+            Assert.AreEqual(WeaponLocation.Reserve, LoadoutNet.Default.Location(It(WeaponId.Shotgun)));
         }
 
         // --- Disposition des étuis autour du corps ---
