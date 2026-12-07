@@ -33,8 +33,8 @@ namespace VRFPS.Range
                 var player = client.PlayerObject;
                 if (!player) continue;
                 var avatar = player.GetComponent<PlayerAvatar>();
-                var loadout = player.GetComponent<PlayerLoadout>();
-                if (!avatar || !loadout) continue;
+                var mags = player.GetComponent<PlayerMagazines>();
+                if (!avatar || !mags) continue;
                 bool inReach = false, nearby = false;
                 foreach (HandSide side in Sides)
                 {
@@ -45,7 +45,7 @@ namespace VRFPS.Range
                 }
                 if (inReach && _inside.Add(client.ClientId))
                 {
-                    loadout.Ammo.Value = AmmoNet.Default;
+                    mags.ServerRefillAll();
                     Refills++;
                     RefilledRpc(RpcTarget.Single(client.ClientId, RpcTargetUse.Temp));
                 }

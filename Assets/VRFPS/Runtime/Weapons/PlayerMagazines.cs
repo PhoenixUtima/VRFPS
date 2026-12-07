@@ -91,8 +91,17 @@ namespace VRFPS.Weapons
             if (Server != null && !ReferenceEquals(Mirror.Settings, Server.Settings))
                 Mirror = new MagazineLedger(Server.Settings, null);
             Mirror.Restore(mags, chambers, ChestShells.Value);
+            if (IsOwner && _loadout)
+            {
+                foreach (var item in _loadout.Inventory.All)
+                    if (Mirror.Chamber(item) != null) _loadout.Inventory.Get(item).Ammo = Mirror.View(item);
+                _loadout.RaiseChanged();
+            }
             Changed?.Invoke();
         }
+
+        /// <summary>Vue d'affichage d'une arme d'après le miroir.</summary>
+        public AmmoState View(ItemId weapon) => Mirror.View(weapon);
 
         /// <summary>Hôte : charge les armes du LoadoutNet que le ledger ne connaît pas encore.</summary>
         void EnsureWeapons()
@@ -151,6 +160,11 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>Propriétaire : prédit un tir dans le miroir (l'hôte le confirme ou le corrige).</summary>
-        public bool PredictShot(ItemId weapon) => Mirror.ConsumeShot(weapon);
+        public bool PredictShot(ItemId weapon)
+        {
+            if (!Mirror.ConsumeShot(weapon)) return false;
+            if (_loadout && _loadout.Inventory.Contains(weapon)) _loadout.Inventory.Get(weapon).Ammo = Mirror.View(weapon);
+            return true;
+        }
     }
 }

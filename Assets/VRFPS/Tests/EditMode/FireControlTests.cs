@@ -3,56 +3,63 @@ using VRFPS.Core;
 
 namespace VRFPS.Tests
 {
+    /// <summary>
+    /// Modes de tir, cadence et minutage du rechargement. FireControl ne touche plus aux munitions : l'appelant dit
+    /// si une cartouche est chambrée et consomme lui-même (MagazineLedger).
+    /// </summary>
     public class FireControlTests
     {
-        static (FireControl fc, AmmoState ammo) Make(WeaponId id)
-        {
-            var spec = WeaponCatalog.Get(id);
-            return (new FireControl(spec), AmmoState.Full(spec));
-        }
-
-        [Test]
-        public void Full_UsesSpec()
-        {
-            var a = AmmoState.Full(WeaponCatalog.Get(WeaponId.Rifle));
-            Assert.AreEqual(30, a.Magazine);
-            Assert.AreEqual(90, a.Reserve);
-        }
+        static FireControl Make(WeaponId id) => new FireControl(WeaponCatalog.Get(id));
 
         [Test]
         public void Semi_RequiresTriggerRelease()
         {
-            var (fc, ammo) = Make(WeaponId.Pistol);
-            Assert.AreEqual(1, fc.Tick(0f, true, ref ammo));
-            Assert.AreEqual(0, fc.Tick(1f, true, ref ammo));
-            Assert.AreEqual(0, fc.Tick(1.1f, false, ref ammo));
-            Assert.AreEqual(1, fc.Tick(1.2f, true, ref ammo));
-            Assert.AreEqual(13, ammo.Magazine);
+            var fc = Make(WeaponId.Pistol);
+            Assert.AreEqual(1, fc.Tick(0f, true, true));
+            Assert.AreEqual(0, fc.Tick(1f, true, true));
+            Assert.AreEqual(0, fc.Tick(1.1f, false, true));
+            Assert.AreEqual(1, fc.Tick(1.2f, true, true));
+        }
+
+        [Test]
+        public void NotChambered_NoShot()
+        {
+            Assert.AreEqual(0, Make(WeaponId.Pistol).Tick(0f, true, false));
         }
 
         [Test]
         public void Auto_RespectsCadence()
         {
-            var (fc, ammo) = Make(WeaponId.Rifle);
+            var fc = Make(WeaponId.Rifle);
             fc.CycleMode(); fc.CycleMode();
             Assert.AreEqual(FireMode.Auto, fc.Mode);
             int shots = 0;
-            for (int i = 0; i <= 200; i++) shots += fc.Tick(i * 0.005f, true, ref ammo);
+            for (int i = 0; i <= 200; i++) shots += fc.Tick(i * 0.005f, true, true);
             Assert.That(shots, Is.InRange(11, 12));
         }
 
         [Test]
         public void Burst_FiresThreeThenStops()
         {
-            var (fc, ammo) = Make(WeaponId.Rifle);
+            var fc = Make(WeaponId.Rifle);
             fc.CycleMode();
             Assert.AreEqual(FireMode.Burst, fc.Mode);
             int shots = 0;
-            for (int i = 0; i <= 400; i++) shots += fc.Tick(i * 0.005f, true, ref ammo);
+            for (int i = 0; i <= 400; i++) shots += fc.Tick(i * 0.005f, true, true);
             Assert.AreEqual(3, shots);
-            shots += fc.Tick(2.1f, false, ref ammo);
-            for (int i = 0; i <= 400; i++) shots += fc.Tick(2.2f + i * 0.005f, true, ref ammo);
+            shots += fc.Tick(2.1f, false, true);
+            for (int i = 0; i <= 400; i++) shots += fc.Tick(2.2f + i * 0.005f, true, true);
             Assert.AreEqual(6, shots);
+        }
+
+        [Test]
+        public void Burst_StopsWhenChamberEmpties()
+        {
+            var fc = Make(WeaponId.Rifle);
+            fc.CycleMode();
+            Assert.AreEqual(1, fc.Tick(0f, true, true));
+            Assert.AreEqual(0, fc.Tick(0.2f, true, false));
+            Assert.AreEqual(0, fc.Tick(0.4f, true, true), "rafale annulée, il faut relâcher");
         }
 
         [Test]
@@ -66,7 +73,7 @@ namespace VRFPS.Tests
         [Test]
         public void CycleMode_Rifle()
         {
-            var (fc, _) = Make(WeaponId.Rifle);
+            var fc = Make(WeaponId.Rifle);
             Assert.AreEqual(FireMode.Semi, fc.Mode);
             Assert.AreEqual(FireMode.Burst, fc.CycleMode());
             Assert.AreEqual(FireMode.Auto, fc.CycleMode());
@@ -77,7 +84,7 @@ namespace VRFPS.Tests
         [Test]
         public void CycleMode_Pistol()
         {
-            var (fc, _) = Make(WeaponId.Pistol);
+            var fc = Make(WeaponId.Pistol);
             Assert.AreEqual(FireMode.Safe, fc.CycleMode());
             Assert.AreEqual(FireMode.Semi, fc.CycleMode());
         }
@@ -85,86 +92,62 @@ namespace VRFPS.Tests
         [Test]
         public void Safe_NeverFires()
         {
-            var (fc, ammo) = Make(WeaponId.Rifle);
+            var fc = Make(WeaponId.Rifle);
             fc.SetMode(FireMode.Safe);
             Assert.AreEqual(FireMode.Safe, fc.Mode);
-            for (int i = 0; i < 50; i++) Assert.AreEqual(0, fc.Tick(i * 0.1f, i % 2 == 0, ref ammo));
-            Assert.AreEqual(30, ammo.Magazine);
+            for (int i = 0; i < 50; i++) Assert.AreEqual(0, fc.Tick(i * 0.1f, i % 2 == 0, true));
         }
 
         /// <summary>Sortie de SÉCU gâchette déjà serrée : pas de tir tant qu'on n'a pas relâché (coup par coup).</summary>
         [Test]
         public void LeavingSafe_TriggerHeld_WaitsForRelease()
         {
-            var (fc, ammo) = Make(WeaponId.Pistol);
+            var fc = Make(WeaponId.Pistol);
             fc.SetMode(FireMode.Safe);
-            Assert.AreEqual(0, fc.Tick(0f, true, ref ammo));
+            Assert.AreEqual(0, fc.Tick(0f, true, true));
             fc.SetMode(FireMode.Semi);
-            Assert.AreEqual(0, fc.Tick(0.1f, true, ref ammo));
-            Assert.AreEqual(0, fc.Tick(0.2f, false, ref ammo));
-            Assert.AreEqual(1, fc.Tick(0.3f, true, ref ammo));
+            Assert.AreEqual(0, fc.Tick(0.1f, true, true));
+            Assert.AreEqual(0, fc.Tick(0.2f, false, true));
+            Assert.AreEqual(1, fc.Tick(0.3f, true, true));
         }
 
         [Test]
-        public void NoAmmo_NoShot()
+        public void Reload_Refused_WhenCannotSwap()
         {
-            var (fc, ammo) = Make(WeaponId.Pistol);
-            ammo.Magazine = 0;
-            Assert.AreEqual(0, fc.Tick(0f, true, ref ammo));
-        }
-
-        [Test]
-        public void Reload_FullMagazine_Refused()
-        {
-            var (fc, ammo) = Make(WeaponId.Rifle);
-            Assert.IsFalse(fc.BeginReload(0f, ref ammo));
+            var fc = Make(WeaponId.Rifle);
+            Assert.IsFalse(fc.BeginReload(0f, false));
             Assert.IsFalse(fc.IsReloading);
         }
 
         [Test]
-        public void Reload_NoReserve_Refused()
+        public void Reload_EndsAfterReloadSeconds_NoFireMeanwhile()
         {
-            var (fc, ammo) = Make(WeaponId.Rifle);
-            ammo.Magazine = 3; ammo.Reserve = 0;
-            Assert.IsFalse(fc.BeginReload(0f, ref ammo));
-        }
-
-        [Test]
-        public void Reload_TransfersMin()
-        {
-            var (fc, ammo) = Make(WeaponId.Rifle);
-            ammo.Magazine = 10; ammo.Reserve = 5;
-            Assert.IsTrue(fc.BeginReload(0f, ref ammo));
-            fc.Tick(2.0f, false, ref ammo);
+            var fc = Make(WeaponId.Rifle);
+            Assert.IsTrue(fc.BeginReload(0f, true));
+            Assert.AreEqual(0, fc.Tick(0.5f, true, true));
             Assert.IsTrue(fc.IsReloading);
-            Assert.AreEqual(10, ammo.Magazine);
-            fc.Tick(2.3f, false, ref ammo);
+            fc.Tick(2.0f, false, true);
+            Assert.IsTrue(fc.IsReloading);
+            fc.Tick(2.3f, false, true);
             Assert.IsFalse(fc.IsReloading);
-            Assert.AreEqual(15, ammo.Magazine);
-            Assert.AreEqual(0, ammo.Reserve);
         }
 
         [Test]
-        public void NoFire_WhileReloading()
+        public void Reload_Twice_Refused()
         {
-            var (fc, ammo) = Make(WeaponId.Rifle);
-            ammo.Magazine = 10;
-            fc.BeginReload(0f, ref ammo);
-            Assert.AreEqual(0, fc.Tick(0.5f, true, ref ammo));
-            Assert.AreEqual(10, ammo.Magazine);
+            var fc = Make(WeaponId.Rifle);
+            Assert.IsTrue(fc.BeginReload(0f, true));
+            Assert.IsFalse(fc.BeginReload(0.1f, true));
         }
 
         [Test]
-        public void CancelReload_KeepsAmmo()
+        public void CancelReload_StopsTimer()
         {
-            var (fc, ammo) = Make(WeaponId.Rifle);
-            ammo.Magazine = 10; ammo.Reserve = 40;
-            fc.BeginReload(0f, ref ammo);
+            var fc = Make(WeaponId.Rifle);
+            fc.BeginReload(0f, true);
             fc.CancelReload();
-            fc.Tick(3f, false, ref ammo);
             Assert.IsFalse(fc.IsReloading);
-            Assert.AreEqual(10, ammo.Magazine);
-            Assert.AreEqual(40, ammo.Reserve);
+            Assert.AreEqual(1, fc.Tick(0.5f, true, true), "tir possible tout de suite");
         }
     }
 }

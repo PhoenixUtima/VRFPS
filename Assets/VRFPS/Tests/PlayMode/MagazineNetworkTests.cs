@@ -60,6 +60,21 @@ namespace VRFPS.Tests
             HostMags.ServerConsumeShot(Item(WeaponId.Rifle));
             yield return WaitForConditionOrTimeOut(() => ClientViewOfHostMags.Mirror.LoadedRounds(Item(WeaponId.Rifle)) == 28);
             AssertOnTimeout("munitions de l'hôte non vues par le client");
+            Assert.AreEqual(new AmmoState(28, true, 90), ClientViewOfHostMags.View(Item(WeaponId.Rifle)));
+        }
+
+        /// <summary>Chez le propriétaire (le client), l'inventaire affiché suit le miroir de ce que l'hôte décide.</summary>
+        [UnityTest]
+        public IEnumerator Owner_InventoryView_FollowsServer()
+        {
+            var clientRifle = WeaponInventory.StarterItem(ClientId, WeaponId.Rifle);
+            yield return WaitForConditionOrTimeOut(() => ServerViewOfClientMags.Server?.Chamber(clientRifle) != null);
+            AssertOnTimeout("armes du client jamais chargées chez l'hôte");
+            ServerViewOfClientMags.ServerForceState(clientRifle, 7, false);
+            var ownerLoadout = m_PlayerNetworkObjects[ClientId][ClientId].GetComponent<PlayerLoadout>();
+            yield return WaitForConditionOrTimeOut(() => ownerLoadout.Inventory.Get(clientRifle).Ammo.Magazine == 7);
+            AssertOnTimeout("inventaire du propriétaire non recopié du miroir");
+            Assert.AreEqual(new AmmoState(7, false, 90), ownerLoadout.Inventory.Get(clientRifle).Ammo);
         }
 
         /// <summary>Le LoadoutNet du client arrive après son spawn chez l'hôte : ses armes sont chargées à l'arrivée.</summary>

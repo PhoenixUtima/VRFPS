@@ -1,6 +1,9 @@
 namespace VRFPS.Core
 {
-    /// <summary>Modes de tir, cadence et rechargement d'une arme. Temps en secondes.</summary>
+    /// <summary>
+    /// Modes de tir, cadence et minutage du rechargement d'une arme. Temps en secondes. Ne touche pas aux munitions :
+    /// l'appelant dit si une cartouche est chambrée et consomme lui-même.
+    /// </summary>
     public sealed class FireControl
     {
         public const int BurstCount = 3;
@@ -35,9 +38,10 @@ namespace VRFPS.Core
                 if (_spec.FireModes[i] == mode) { _modeIndex = i; _burstRemaining = 0; return; }
         }
 
-        public bool BeginReload(float now, ref AmmoState ammo)
+        /// <summary>Lance le minuteur de rechargement si l'échange est possible (<paramref name="canSwap"/>).</summary>
+        public bool BeginReload(float now, bool canSwap)
         {
-            if (IsReloading || !ammo.CanReload(_spec.MagazineSize)) return false;
+            if (IsReloading || !canSwap) return false;
             IsReloading = true;
             _reloadEnd = now + _spec.ReloadSeconds;
             _burstRemaining = 0;
@@ -47,7 +51,7 @@ namespace VRFPS.Core
         public void CancelReload() => IsReloading = false;
 
         /// <summary>À appeler chaque frame. Renvoie le nombre de tirs (0 ou 1) à effectuer.</summary>
-        public int Tick(float now, bool triggerHeld, ref AmmoState ammo)
+        public int Tick(float now, bool triggerHeld, bool chambered)
         {
             bool pressed = triggerHeld && !_wasHeld;
             _wasHeld = triggerHeld;
@@ -56,7 +60,6 @@ namespace VRFPS.Core
             if (IsReloading)
             {
                 if (now < _reloadEnd) return 0;
-                ammo.Reload(_spec.MagazineSize);
                 IsReloading = false;
             }
 
@@ -76,7 +79,7 @@ namespace VRFPS.Core
             }
 
             if (!wantShot || now < _nextShotTime) return 0;
-            if (!ammo.TryConsume()) { _burstRemaining = 0; return 0; }
+            if (!chambered) { _burstRemaining = 0; return 0; }
 
             _nextShotTime = now + _spec.ShotInterval;
             if (_burstRemaining > 0) _burstRemaining--;

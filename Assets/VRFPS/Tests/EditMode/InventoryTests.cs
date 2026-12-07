@@ -138,7 +138,7 @@ namespace VRFPS.Tests
             var inv = new WeaponInventory();
             inv.TryTake(It(WeaponId.Rifle), out _);
             var s = inv.Get(It(WeaponId.Rifle));
-            s.Ammo = new AmmoState(12, 50);
+            s.Ammo = new AmmoState(12, true, 50);
             s.Mode = FireMode.Auto;
             inv.TryTake(It(WeaponId.Pistol), out _);
             inv.TryTake(It(WeaponId.Rifle), out _);

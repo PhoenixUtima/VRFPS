@@ -14,7 +14,10 @@ namespace VRFPS.UI
 
     public static class HudText
     {
-        public static string Ammo(AmmoState a) => $"{a.Magazine} / {a.Reserve}";
+        /// <summary>Balles dans l'arme : « 29+1 » (chargeur + chambre), ou « 12 » sans cartouche chambrée.</summary>
+        public static string Loaded(AmmoState a) => a.Chambered ? $"{a.Magazine}+1" : a.Magazine.ToString();
+
+        public static string Ammo(AmmoState a) => $"{Loaded(a)} / {a.Reserve}";
 
         public static string Mode(FireMode m) => m switch
         {

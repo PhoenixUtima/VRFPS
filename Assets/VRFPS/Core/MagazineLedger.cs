@@ -252,5 +252,13 @@ namespace VRFPS.Core
             _chambers.AddRange(chambers);
             ChestShells = chestShells;
         }
+
+        /// <summary>Vue d'affichage d'une arme : balles chargées, chambre, balles en poche du même type.</summary>
+        public AmmoState View(ItemId weapon)
+        {
+            var c = Chamber(weapon);
+            if (c == null) return default;
+            return new AmmoState(LoadedRounds(weapon), c.Chambered, ChestRounds(WeaponCatalog.Get(c.Model).Ammo));
+        }
     }
 }

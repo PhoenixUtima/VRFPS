@@ -20,9 +20,6 @@ namespace VRFPS.Weapons
         public readonly NetworkVariable<GripNet> Grip = new NetworkVariable<GripNet>(
             GripNet.None, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
-        public readonly NetworkVariable<AmmoNet> Ammo = new NetworkVariable<AmmoNet>(
-            AmmoNet.Default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-
         /// <summary>Prefab réseau de l'arme lâchée au sol (sans lui, une arme lâchée est rangée).</summary>
         public DroppedWeapon DroppedPrefab;
 
@@ -44,11 +41,9 @@ namespace VRFPS.Weapons
         {
             Loadout.OnValueChanged += OnAnyChanged;
             Grip.OnValueChanged += OnAnyChanged;
-            Ammo.OnValueChanged += OnAmmoChanged;
             if (IsOwner && Inventory.Owner != OwnerClientId)
             {
                 Inventory = new WeaponInventory(OwnerClientId);
-                AdoptServerAmmo();
                 Publish();
             }
         }
@@ -57,7 +52,6 @@ namespace VRFPS.Weapons
         {
             Loadout.OnValueChanged -= OnAnyChanged;
             Grip.OnValueChanged -= OnAnyChanged;
-            Ammo.OnValueChanged -= OnAmmoChanged;
             if (!IsServer) return;
             foreach (var w in DroppedWeapon.On(NetworkManager).ToArray())
                 if (w.OwnerPlayer == OwnerClientId) w.NetworkObject.Despawn(true);
@@ -65,23 +59,8 @@ namespace VRFPS.Weapons
 
         void OnAnyChanged<T>(T _, T __) => Changed?.Invoke();
 
-        void OnAmmoChanged(AmmoNet _, AmmoNet now)
-        {
-            AdoptServerAmmo();
-            Changed?.Invoke();
-        }
-
-        /// <summary>Propriétaire : reprend les munitions de l'hôte (qui font foi) dans le modèle local.</summary>
-        public void AdoptServerAmmo()
-        {
-            if (!IsOwner) return;
-            var now = Ammo.Value;
-            foreach (var item in Inventory.All)
-            {
-                var state = Inventory.Get(item);
-                state.Ammo = now.Get(state.Model);
-            }
-        }
+        /// <summary>Lève <see cref="Changed"/> (munitions du miroir reprises dans l'inventaire, par PlayerMagazines).</summary>
+        public void RaiseChanged() => Changed?.Invoke();
 
         /// <summary>Propriétaire : sort une arme de l'inventaire dans cette main (par la poignée).</summary>
         public bool Equip(ItemId item, HandSide hand)

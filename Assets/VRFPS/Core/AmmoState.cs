@@ -2,32 +2,27 @@ using System;
 
 namespace VRFPS.Core
 {
-    /// <summary>Balles dans le chargeur + réserve.</summary>
+    /// <summary>
+    /// Vue en lecture seule des munitions d'une arme, pour l'affichage : balles dans le chargeur inséré (ou le tube),
+    /// cartouche chambrée, balles en poche du même type. Les règles sont dans <see cref="MagazineLedger"/>.
+    /// </summary>
     [Serializable]
-    public struct AmmoState
+    public readonly struct AmmoState : IEquatable<AmmoState>
     {
-        public int Magazine;
-        public int Reserve;
+        public readonly int Magazine;
+        public readonly bool Chambered;
+        public readonly int Reserve;
 
-        public AmmoState(int magazine, int reserve) { Magazine = magazine; Reserve = reserve; }
-
-        public static AmmoState Full(WeaponSpec spec) => new AmmoState(spec.MagazineSize, spec.ReserveAmmo);
-
-        public bool TryConsume()
+        public AmmoState(int magazine, bool chambered, int reserve)
         {
-            if (Magazine <= 0) return false;
-            Magazine--;
-            return true;
+            Magazine = magazine;
+            Chambered = chambered;
+            Reserve = reserve;
         }
 
-        public bool CanReload(int magazineSize) => Magazine < magazineSize && Reserve > 0;
-
-        public void Reload(int magazineSize)
-        {
-            int moved = Math.Min(magazineSize - Magazine, Reserve);
-            if (moved <= 0) return;
-            Magazine += moved;
-            Reserve -= moved;
-        }
+        public bool Equals(AmmoState o) => Magazine == o.Magazine && Chambered == o.Chambered && Reserve == o.Reserve;
+        public override bool Equals(object obj) => obj is AmmoState o && Equals(o);
+        public override int GetHashCode() => HashCode.Combine(Magazine, Chambered, Reserve);
+        public override string ToString() => $"{Magazine}{(Chambered ? "+1" : "")} / {Reserve}";
     }
 }

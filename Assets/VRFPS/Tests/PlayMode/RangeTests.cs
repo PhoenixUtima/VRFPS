@@ -120,24 +120,28 @@ namespace VRFPS.Tests
             var crate = SpawnObject(_cratePrefab, m_ServerNetworkManager).GetComponent<AmmoCrate>();
             crate.transform.position = new Vector3(5f, 0.9f, 5f);
             var player = m_ServerNetworkManager.LocalClient.PlayerObject;
-            var loadout = player.GetComponent<PlayerLoadout>();
-            var empty = AmmoNet.Default.With(WeaponId.Rifle, new AmmoState(0, 0)).With(WeaponId.Pistol, new AmmoState(2, 0));
-            loadout.Ammo.Value = empty;
+            var mags = player.GetComponent<PlayerMagazines>();
+            var rifle = WeaponInventory.StarterItem(player.OwnerClientId, WeaponId.Rifle);
+            var pistol = WeaponInventory.StarterItem(player.OwnerClientId, WeaponId.Pistol);
+            mags.ServerForceState(rifle, 0, false);
+            mags.ServerForceState(pistol, 2, true);
+            var emptyRifle = new AmmoState(0, false, 90); // le miroir se reconstruit à l'image suivante
             yield return null; yield return null;
-            Assert.AreEqual(empty, loadout.Ammo.Value, "main loin du bac : rien");
+            Assert.AreEqual(emptyRifle, mags.View(rifle), "main loin du bac : rien");
 
             var avatarFar = player.GetComponent<PlayerAvatar>();
             avatarFar.LeftHand.position = crate.transform.position + new Vector3(0.3f, 0.05f, 0f);
             yield return null; yield return null;
-            Assert.AreEqual(empty, loadout.Ammo.Value, "main sur l'établi à côté du bac : rien");
+            Assert.AreEqual(emptyRifle, mags.View(rifle), "main sur l'établi à côté du bac : rien");
             avatarFar.LeftHand.position = crate.transform.position + new Vector3(0f, -0.05f, 0f);
             yield return null; yield return null;
-            Assert.AreEqual(empty, loadout.Ammo.Value, "main sous l'établi : rien");
+            Assert.AreEqual(emptyRifle, mags.View(rifle), "main sous l'établi : rien");
 
             var avatar = player.GetComponent<PlayerAvatar>();
             avatar.LeftHand.position = crate.transform.position + new Vector3(0.1f, 0.05f, 0f);
             yield return null; yield return null;
-            Assert.AreEqual(AmmoNet.Default, loadout.Ammo.Value);
+            Assert.AreEqual(new AmmoState(29, true, 90), mags.View(rifle));
+            Assert.AreEqual(new AmmoState(14, true, 30), mags.View(pistol));
             Assert.AreEqual(1, crate.Refills);
 
             yield return null; yield return null;

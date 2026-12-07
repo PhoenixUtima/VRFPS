@@ -22,6 +22,7 @@ namespace VRFPS.Weapons
         public const float ImpactSeconds = 4f;
 
         PlayerLoadout _loadout;
+        PlayerMagazines _mags;
         WeaponRig _rig;
         PlayerInputs _inputs;
         readonly Dictionary<ItemId, FireControl> _fire = new Dictionary<ItemId, FireControl>();
@@ -70,6 +71,7 @@ namespace VRFPS.Weapons
         public override void OnNetworkSpawn()
         {
             _loadout = GetComponent<PlayerLoadout>();
+            _mags = GetComponent<PlayerMagazines>();
             _rig = GetComponent<WeaponRig>();
             if (IsServer) _loadout.Loadout.OnValueChanged += ServerOnLoadoutChanged;
             if (!IsOwner) return;
@@ -115,15 +117,15 @@ namespace VRFPS.Weapons
             var fire = Control(item);
             var hand = _loadout.GripModel.FiringHand;
             bool held = hand.HasValue && _inputs && _inputs.TriggerHeld(hand.Value);
-            var ammo = state.Ammo;
-            if (held && !_triggerWasHeld && ammo.Magazine == 0 && !fire.IsReloading && fire.Mode != FireMode.Safe)
+            bool chambered = _mags.View(item).Chambered;
+            if (held && !_triggerWasHeld && !chambered && !fire.IsReloading && fire.Mode != FireMode.Safe)
                 AnyDryFire?.Invoke(this, id);
             _triggerWasHeld = held;
-            int shots = fire.Tick(Time.time, held, ref ammo);
-            state.Ammo = ammo;
+            int shots = fire.Tick(Time.time, held, chambered);
 
             if (shots > 0 && _rig && _rig.Current)
             {
+                _mags.PredictShot(item);
                 var muzzle = _rig.Current.Muzzle;
                 RequestFire(item, muzzle.position, muzzle.forward);
                 _rig.OnShot();
@@ -154,9 +156,7 @@ namespace VRFPS.Weapons
         void OnReloadPressed()
         {
             if (!(OwnerInHand is ItemId item)) return;
-            var state = _loadout.Inventory.Get(item);
-            var ammo = state.Ammo;
-            if (Control(item).BeginReload(Time.time, ref ammo)) RequestReload(item);
+            if (Control(item).BeginReload(Time.time, _mags.Mirror.CanQuickSwap(item))) RequestReload(item);
         }
 
         void OnFireModePressed()
@@ -237,15 +237,13 @@ namespace VRFPS.Weapons
             float now = Time.time;
             (float last, float prev)? history = _serverShots.TryGetValue(item, out var h) ? h : null;
             if (!CadenceOk(now, WeaponCatalog.Get(id).ShotInterval, history)) return false;
-            var ammo = _loadout.Ammo.Value.Get(id);
-            if (!ammo.TryConsume()) return false;
+            if (!_mags.ServerConsumeShot(item)) return false;
             _serverShots[item] = (now, history?.last ?? float.NegativeInfinity);
-            _loadout.Ammo.Value = _loadout.Ammo.Value.With(id, ammo);
             return true;
         }
 
         [Rpc(SendTo.Owner)]
-        void ResyncAmmoRpc() => _loadout.AdoptServerAmmo();
+        void ResyncAmmoRpc() => _mags.AdoptServer();
 
         void ServerReload(ItemId item)
         {
@@ -253,7 +251,7 @@ namespace VRFPS.Weapons
             if (item.IsNone || net.InHandItem != item || !net.TryFind(item, out var entry) || _serverReloadEnd.ContainsKey(item)) return;
             var id = entry.Model;
             var spec = WeaponCatalog.Get(id);
-            if (!_loadout.Ammo.Value.Get(id).CanReload(spec.MagazineSize)) return;
+            if (!_mags.ServerCanQuickSwap(item)) return;
             _serverReloadEnd[item] = (Time.time + spec.ReloadSeconds, id);
             ReloadFxRpc((byte)id);
         }
@@ -268,11 +266,8 @@ namespace VRFPS.Weapons
             foreach (var kv in _serverReloadEnd) if (Time.time >= kv.Value.end) _done.Add(kv.Key);
             foreach (var item in _done)
             {
-                var id = _serverReloadEnd[item].model;
                 _serverReloadEnd.Remove(item);
-                var ammo = _loadout.Ammo.Value.Get(id);
-                ammo.Reload(WeaponCatalog.Get(id).MagazineSize);
-                _loadout.Ammo.Value = _loadout.Ammo.Value.With(id, ammo);
+                _mags.ServerQuickSwap(item);
             }
         }
 

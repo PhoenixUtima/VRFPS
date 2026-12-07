@@ -103,7 +103,7 @@ namespace VRFPS.Tests
             var firing = hostOnClient.GetComponent<WeaponFiring>();
             InvokeRpc(firing, "FireRpc", item.Value, new Vector3(0f, 1.4f, 0f), Vector3.forward, 1u);
             for (int i = 0; i < 6; i++) yield return null;
-            Assert.AreEqual(30, hostLoadout.Ammo.Value.Get(WeaponId.Rifle).Magazine, "tir refusé : seul le propriétaire tire");
+            Assert.AreEqual(29, HostPlayerOnHost.GetComponent<PlayerMagazines>().View(item).Magazine, "tir refusé : seul le propriétaire tire");
         }
 
         PlayerLoadout ClientLoadoutOnClient
@@ -264,8 +264,10 @@ namespace VRFPS.Tests
             yield return WaitForConditionOrTimeOut(() =>
                 GameObject.FindObjectsByType<GameObject>(FindObjectsSortMode.None).Count(g => g.name == "Impact") >= impactsBefore + 2);
             AssertOnTimeout("impact non affiché chez l'hôte et le client");
-            Assert.AreEqual(29, m_ClientNetworkManagers[0].SpawnManager.SpawnedObjects[host.GetComponent<NetworkObject>().NetworkObjectId]
-                .GetComponent<PlayerLoadout>().Ammo.Value.Get(WeaponId.Rifle).Magazine, "munitions de l'hôte vues par le client");
+            var hostRifle = host.GetComponent<PlayerLoadout>().InHandItem.Value;
+            yield return WaitForConditionOrTimeOut(() => m_ClientNetworkManagers[0].SpawnManager.SpawnedObjects[host.GetComponent<NetworkObject>().NetworkObjectId]
+                .GetComponent<PlayerMagazines>().View(hostRifle).Magazine == 28);
+            AssertOnTimeout("munitions de l'hôte vues par le client");
         }
     }
 }
