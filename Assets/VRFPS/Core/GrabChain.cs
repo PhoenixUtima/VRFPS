@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace VRFPS.Core
+{
+    /// <summary>Une prise de la gâchette latérale (menu, levier, viseur, chargeur, arme, douille…).</summary>
+    public interface IHandGrab
+    {
+        /// <summary>La main presse la gâchette latérale, paume en <paramref name="palm"/> : vrai si cette prise la prend.</summary>
+        bool TryGrab(HandSide hand, Vector3 palm);
+
+        /// <summary>La main relâche : vrai seulement si cette prise tenait quelque chose dans cette main.</summary>
+        bool Release(HandSide hand, Vector3 velocity);
+    }
+
+    /// <summary>
+    /// Priorités des prises, en un seul endroit (accord utilisateur-a5, utilisateur-65, « VRFPS prise partout », 2026-12-07).
+    /// Petit nombre = essayé en premier. Ajouter sa prise ici, sans réordonner celles des autres.
+    /// </summary>
+    public static class GrabOrder
+    {
+        public const int Wheel = 0;            // menu des armes (case à portée)
+        public const int Action = 100;         // levier, culasse, verrou de l'arme de l'autre main (E5, E9)
+        public const int MountedOptic = 200;   // viseur monté sur l'arme en main
+        public const int MagWell = 300;        // chargeur engagé dans l'arme de l'autre main (E4)
+        public const int Chest = 400;          // poche du plastron (E3)
+        public const int Shells = 450;         // cartouches de la cartouchière (E8)
+        public const int WeaponGrip = 500;     // l'arme en main (poignée, canon, n'importe où)
+        public const int Holster = 600;        // dégainer d'un étui
+        public const int DroppedOptic = 700;   // viseur au sol (étape 11)
+        public const int DroppedMag = 750;     // chargeur au sol à soi (E3)
+        public const int DroppedWeapon = 800;  // arme au sol
+        public const int Casing = 900;         // douille (en dernier)
+    }
+
+    /// <summary>Prise faite de délégués (lâcher absent : ne tient jamais rien).</summary>
+    public sealed class HandGrab : IHandGrab
+    {
+        readonly Func<HandSide, Vector3, bool> _grab;
+        readonly Func<HandSide, Vector3, bool> _release;
+
+        HandGrab(Func<HandSide, Vector3, bool> grab, Func<HandSide, Vector3, bool> release)
+        {
+            _grab = grab;
+            _release = release;
+        }
+
+        public static HandGrab Of(Func<HandSide, Vector3, bool> grab, Func<HandSide, Vector3, bool> release = null) =>
+            new HandGrab(grab, release);
+
+        public bool TryGrab(HandSide hand, Vector3 palm) => _grab != null && _grab(hand, palm);
+        public bool Release(HandSide hand, Vector3 velocity) => _release != null && _release(hand, velocity);
+    }
+
+    /// <summary>
+    /// Liste ordonnée des prises : presser essaie par priorité croissante jusqu'à la première qui prend ; relâcher
+    /// interroge dans le même ordre jusqu'à la première qui tenait quelque chose. À priorité égale, ordre d'inscription.
+    /// </summary>
+    public sealed class GrabChain
+    {
+        readonly List<(int order, int index, IHandGrab grab)> _grabs = new List<(int, int, IHandGrab)>();
+        int _registered;
+
+        public int Count => _grabs.Count;
+
+        public void Register(int order, IHandGrab grab)
+        {
+            if (grab == null) return;
+            _grabs.Add((order, _registered++, grab));
+            _grabs.Sort((a, b) => a.order != b.order ? a.order.CompareTo(b.order) : a.index.CompareTo(b.index));
+        }
+
+        public bool TryGrab(HandSide hand, Vector3 palm)
+        {
+            foreach (var g in _grabs) if (g.grab.TryGrab(hand, palm)) return true;
+            return false;
+        }
+
+        public bool Release(HandSide hand, Vector3 velocity)
+        {
+            foreach (var g in _grabs) if (g.grab.Release(hand, velocity)) return true;
+            return false;
+        }
+    }
+}

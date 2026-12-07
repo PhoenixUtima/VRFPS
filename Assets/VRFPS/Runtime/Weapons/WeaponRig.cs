@@ -115,16 +115,16 @@ namespace VRFPS.Weapons
             return true;
         }
 
-        /// <summary>Propriétaire : la main relâche la gâchette latérale.</summary>
-        public void ReleaseWeapon(HandSide hand)
+        /// <summary>Propriétaire : la main relâche la gâchette latérale. Vrai si cette main tenait l'arme.</summary>
+        public bool ReleaseWeapon(HandSide hand)
         {
-            if (!IsOwner) return;
+            if (!IsOwner) return false;
             var r = _loadout.GripModel.Release(hand);
             if (r != ReleaseResult.ReturnedToInventory)
             {
                 if (r == ReleaseResult.ReleasedGrip) Reanchor();
                 if (r != ReleaseResult.None) _loadout.Publish();
-                return;
+                return r != ReleaseResult.None;
             }
             // Dernière main : dans un étui → rangée, ailleurs → au sol (lancée avec la vitesse de l'arme).
             var palm = Palm(hand);
@@ -133,6 +133,7 @@ namespace VRFPS.Weapons
             var outcome = _loadout.ReleaseHeld(holster, pose, _velocity, _angular);
             Haptics.Pulse(hand, outcome == PlayerLoadout.ReleaseOutcome.Holstered ? 0.5f : 0.2f,
                 outcome == PlayerLoadout.ReleaseOutcome.Holstered ? 0.05f : 0.03f);
+            return true;
         }
 
         void Handle(ReleaseResult r)

@@ -9,8 +9,9 @@ using VRFPS.Weapons;
 namespace VRFPS.Player
 {
     /// <summary>
-    /// Répartit les appuis du propriétaire. Gâchette latérale, par priorité : menu des armes (case à portée),
-    /// optique montée (main libre), puis l'arme (poignée / canon / n'importe où au contact).
+    /// Répartit les appuis du propriétaire. Gâchette latérale : liste ordonnée des prises (<see cref="GrabChain"/>,
+    /// priorités dans <see cref="GrabOrder"/>) ; chaque fonctionnalité y inscrit la sienne avec <see cref="Register"/>.
+    /// Ici : menu des armes, viseur monté, l'arme (poignée / canon / n'importe où), étuis, arme au sol, douilles.
     /// X / Y ouvrent ou ferment les menus en rond (armes : à la main ; viseurs : au joystick gauche).
     /// Les tests appellent ces méthodes directement (entrées simulées).
     /// </summary>
@@ -25,6 +26,16 @@ namespace VRFPS.Player
         WeaponWheel _weaponWheel;
         OpticWheel _opticWheel;
         CasingHands _casings;
+        readonly GrabChain _grabs = new GrabChain();
+        readonly Vector3[] _lastPalm = new Vector3[2];
+        readonly Vector3[] _palmVelocity = new Vector3[2];
+        readonly bool[] _tracked = new bool[2];
+
+        /// <summary>Inscrit une prise de la gâchette latérale à sa priorité (<see cref="GrabOrder"/>).</summary>
+        public void Register(int order, IHandGrab grab) => _grabs.Register(order, grab);
+
+        /// <summary>Vitesse de la paume (m/s), lissée, chez le propriétaire.</summary>
+        public Vector3 PalmVelocity(HandSide hand) => _palmVelocity[(int)hand];
 
         void Awake()
         {
@@ -36,6 +47,28 @@ namespace VRFPS.Player
             _rail = GetComponent<RailMount>();
             _weaponWheel = GetComponent<WeaponWheel>();
             _opticWheel = GetComponent<OpticWheel>();
+            if (_weaponWheel) Register(GrabOrder.Wheel, HandGrab.Of(_weaponWheel.TryGrab));
+            if (_rail) Register(GrabOrder.MountedOptic, HandGrab.Of(_rail.TryGrabMounted, (h, v) => _rail.Release(h)));
+            if (_rig) Register(GrabOrder.WeaponGrip, HandGrab.Of((h, p) => _rig.TryGrabWeapon(h), (h, v) => _rig.ReleaseWeapon(h)));
+            Register(GrabOrder.Holster, HandGrab.Of(TryDraw));
+            Register(GrabOrder.DroppedWeapon, HandGrab.Of(TryPickUp));
+            if (_casings) Register(GrabOrder.Casing, HandGrab.Of(_casings.TryGrab, (h, v) => _casings.Release(h)));
+        }
+
+        void LateUpdate()
+        {
+            if (!IsSpawned || !IsOwner || !_avatar) return;
+            float dt = Time.deltaTime;
+            for (int i = 0; i < 2; i++)
+            {
+                var hand = _avatar.Hand((HandSide)i);
+                if (!hand) continue;
+                var p = hand.position;
+                if (_tracked[i] && dt > 1e-5f)
+                    _palmVelocity[i] = Vector3.Lerp(_palmVelocity[i], (p - _lastPalm[i]) / dt, 0.5f);
+                _lastPalm[i] = p;
+                _tracked[i] = true;
+            }
         }
 
         public override void OnNetworkSpawn()
@@ -61,13 +94,7 @@ namespace VRFPS.Player
         public void GripPressed(HandSide hand)
         {
             if (!IsOwner) return;
-            var palm = _avatar.Hand(hand).position;
-            if (_weaponWheel.TryGrab(hand, palm)) return;
-            if (_rail.TryGrabMounted(hand, palm)) return;
-            if (_rig.TryGrabWeapon(hand)) return;
-            if (TryDraw(hand, palm)) return;
-            if (TryPickUp(hand, palm)) return;
-            if (_casings) _casings.TryGrab(hand, palm); // douille : en dernier
+            _grabs.TryGrab(hand, _avatar.Hand(hand).position);
         }
 
         /// <summary>Main par-dessus l'épaule ou à la cuisse : dégaine l'arme rangée là.</summary>
@@ -104,9 +131,7 @@ namespace VRFPS.Player
         public void GripReleased(HandSide hand)
         {
             if (!IsOwner) return;
-            if (_casings && _casings.Release(hand)) return;
-            if (_rail.Release(hand)) return;
-            _rig.ReleaseWeapon(hand);
+            _grabs.Release(hand, PalmVelocity(hand));
         }
 
         public void ToggleWeaponWheel()
