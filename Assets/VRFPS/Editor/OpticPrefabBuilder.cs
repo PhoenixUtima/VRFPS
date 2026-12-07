@@ -159,9 +159,6 @@ namespace VRFPS.EditorTools
             v.Lens = Quad(v.LensCenter, "Lens", new Vector3(2f * lensR, 2f * lensR, 1f), mat);
             v.TubeLength = tube + 0.13f;
             // Lentille d'objectif, en retrait dans la cloche, tournée vers l'avant (vue d'une arme tenue à l'envers).
-            v.FrontLensCenter = Point(root, "FrontLensCenter", new Vector3(0f, axisY, front - 0.005f)); // devant le verre (front − 0,0055) et le fond du creux
-            v.FrontLensCenter.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            v.FrontLens = Quad(v.FrontLensCenter, "FrontLens", new Vector3(2f * (objR - 0.003f), 2f * (objR - 0.003f), 1f), mat);
             return Save(root, type);
         }
 

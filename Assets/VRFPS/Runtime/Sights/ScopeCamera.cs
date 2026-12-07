@@ -22,7 +22,6 @@ namespace VRFPS.Sights
         public const float MaxLateral = 0.06f;
         static readonly int ScopeTexId = Shader.PropertyToID("_ScopeTex");
         static readonly int ActiveId = Shader.PropertyToID("_Active");
-        static readonly int ReticleId = Shader.PropertyToID("_ShowReticle");
 
         static ScopeCamera s_local;
         public static bool HasLocal => s_local;
@@ -39,8 +38,6 @@ namespace VRFPS.Sights
 
         public Camera Camera { get; private set; }
         public OpticView Bound { get; private set; }
-        /// <summary>Vrai quand on regarde la lunette par l'objectif (image dézoomée).</summary>
-        public bool Reversed { get; private set; }
 
         MaterialPropertyBlock _block;
         RenderTexture _rt;
@@ -75,7 +72,7 @@ namespace VRFPS.Sights
 
         public void Unbind()
         {
-            SetLens(false, false);
+            SetLens(false);
             Bound = null;
             Camera.enabled = false;
         }
@@ -84,13 +81,13 @@ namespace VRFPS.Sights
         {
             if (!Bound || !Bound.isActiveAndEnabled)
             {
-                if (Camera.enabled) { Camera.enabled = false; SetLens(false, false); }
+                if (Camera.enabled) { Camera.enabled = false; SetLens(false); }
                 return;
             }
             var eye = UnityEngine.Camera.main;
             var lens = Bound.LensCenter;
             float mag = ScopeOptics.Magnification(Bound.Type);
-            bool rear = false, front = false;
+            bool rear = false;
             if (eye)
             {
                 var e = eye.transform.position;
@@ -98,9 +95,6 @@ namespace VRFPS.Sights
                 // Œil proche ET dans un cône autour de l'axe (arme portée près du visage, œil sur le côté : rien).
                 rear = d.magnitude <= MaxEyeDistance && Vector3.Dot(d.normalized, -lens.forward) > MinAxisCos
                     && Vector3.ProjectOnPlane(d, lens.forward).magnitude <= MaxLateral;
-                var f = Bound.FrontLensCenter;
-                var df = f ? e - f.position : Vector3.zero;
-                front = !rear && f && Bound.FrontLens && df.magnitude <= MaxEyeDistance && Vector3.Dot(df.normalized, lens.forward) > MinAxisCos;
             }
             if (rear)
             {
@@ -109,32 +103,18 @@ namespace VRFPS.Sights
                 Camera.nearClipPlane = Mathf.Max(0.05f, Bound.TubeLength + 0.02f);
                 Camera.fieldOfView = ScopeOptics.FixedFovDeg(Bound.LensRadius, mag);
             }
-            else if (front)
-            {
-                // Par l'objectif : on voit ce qu'il y a derrière la lunette, rapetissé.
-                transform.SetPositionAndRotation(lens.position, Quaternion.LookRotation(-lens.forward, lens.up));
-                Camera.nearClipPlane = 0.05f;
-                Camera.fieldOfView = ScopeOptics.ReversedFovDeg(Bound.LensRadius, mag);
-            }
-            Reversed = front;
-            Camera.enabled = rear || front;
-            SetLens(rear, front);
+            Camera.enabled = rear;
+            SetLens(rear);
         }
 
-        void SetLens(bool rear, bool front)
+        void SetLens(bool active)
         {
             if (!Bound) return;
-            Apply(Bound.Lens, rear, 1f);
-            Apply(Bound.FrontLens, front, 0f);
-        }
-
-        void Apply(Renderer r, bool active, float reticle)
-        {
+            var r = Bound.Lens;
             if (!r) return;
             r.GetPropertyBlock(_block);
             if (_rt) _block.SetTexture(ScopeTexId, _rt);
             _block.SetFloat(ActiveId, active ? 1f : 0f);
-            _block.SetFloat(ReticleId, reticle);
             r.SetPropertyBlock(_block);
         }
 

@@ -1,17 +1,16 @@
-// Lentille de lunette (oculaire, ou objectif quand on regarde à l'envers). Affiche l'image de la caméra
+// Lentille de lunette (oculaire). Affiche l'image de la caméra
 // de lunette (_ScopeTex) en image fixe dans le disque de la lentille : pas d'ombre ni de décalage selon
 // la position de l'œil (choix de l'utilisateur : visée plus simple). Léger assombrissement du bord.
 // Masque par œil (sans décalage d'image) : l'œil qui n'est pas dans l'axe (à plus de _EyeMaskRadius sur le côté,
 // l'autre œil en VR) voit la lentille noire, sinon les deux yeux fixent une image collée à 8 cm (diplopie).
-// Seulement sur l'oculaire : seule la lunette grossit, quand on vise dans l'axe (choix de l'utilisateur).
-// _ShowReticle : réticule « duplex » (oculaire) ou non (objectif).
+// Seule la lunette grossit, quand on vise dans l'axe (choix de l'utilisateur).
+// Réticule « duplex ».
 Shader "VRFPS/ScopeLens"
 {
     Properties
     {
         [NoScaleOffset] _ScopeTex ("Scope Image", 2D) = "black" {}
         _Active ("Active", Float) = 0
-        _ShowReticle ("Show Reticle", Float) = 1
         _EyeRelief ("Eye Relief (m)", Float) = 0.08
         _ReliefTol ("Eye Relief Tolerance (m)", Float) = 0.04
         _EyeRadius ("Eye Box Radius (m)", Float) = 0.015
@@ -42,7 +41,6 @@ Shader "VRFPS/ScopeLens"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Active;
-                float _ShowReticle;
                 float _EyeRelief;
                 float _ReliefTol;
                 float _EyeRadius;
@@ -98,8 +96,7 @@ Shader "VRFPS/ScopeLens"
                 float3 right = normalize(TransformObjectToWorldDir(float3(1, 0, 0)));
                 float3 up = normalize(TransformObjectToWorldDir(float3(0, 1, 0)));
                 float lat = length(float2(dot(d, right), dot(d, up)));
-                // Oculaire seulement (_ShowReticle = 1) : l'objectif (dézoom) se regarde de loin, avec les deux yeux.
-                vis *= 1 - step(0.5, _ShowReticle) * smoothstep(_EyeMaskRadius * 0.75, _EyeMaskRadius, lat);
+                vis *= 1 - smoothstep(_EyeMaskRadius * 0.75, _EyeMaskRadius, lat);
                 float2 q = p;
                 half3 img = _Active > 0.5
                     ? SAMPLE_TEXTURE2D(_ScopeTex, sampler_ScopeTex, q * 0.5 + 0.5).rgb
@@ -110,7 +107,7 @@ Shader "VRFPS/ScopeLens"
                 float reticle = max(Band(q.y, _LineWidth), Band(q.x, _LineWidth));
                 reticle = max(reticle, Band(q.y, thick) * step(0.45, abs(q.x)));
                 reticle = max(reticle, Band(q.x, thick) * step(0.45, abs(q.y)));
-                half3 col = lerp(img, _ReticleColor.rgb, reticle * _ReticleColor.a * step(0.5, _ShowReticle) * step(0.5, _Active));
+                half3 col = lerp(img, _ReticleColor.rgb, reticle * _ReticleColor.a * step(0.5, _Active));
                 return half4(col * vis, 1);
             }
             ENDHLSL

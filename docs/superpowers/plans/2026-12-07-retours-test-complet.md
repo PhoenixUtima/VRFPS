@@ -10,7 +10,7 @@ proposition) et **ajouts** (avec mes propositions, à valider).
 | A1 | L'étui de cuisse reste à hauteur du sol, même en haut des collines | Étuis placés par rapport au casque seulement (plus par rapport à l'origine du joueur) | fait (db5df58) ; accroupi corrigé (0b4ff23) |
 | A2 | Armes du dos trop dures à prendre et à ranger | Zone du dos agrandie : main derrière la tête, au-dessus des épaules, côté gauche ou droit selon la main | fait (db5df58) ; poitrine exclue (0b4ff23) |
 | A3 | Main sur le canon : un poignet tourné de 180° (paume vers le bas) n'en fait que 90° à l'écran | La main du canon suit la vraie rotation du poignet autour du canon | fait (db5df58) ; plus de bascule (0b4ff23) |
-| A4 | Lunettes ×4 / ×8 : trop dures à utiliser (boîte à œil réaliste) | Image fixe, comme un écran filmé par une caméra au bout du viseur ; tenue à l'envers → dézoom | fait (db5df58) ; objectif visible, masque par œil (0b4ff23) |
+| A4 | Lunettes ×4 / ×8 : trop dures à utiliser (boîte à œil réaliste) | Image fixe, comme un écran filmé par une caméra au bout du viseur, visible seulement en visant dans l'axe (dézoom à l'envers retiré à la demande de l'utilisateur) | fait (db5df58) ; objectif visible, masque par œil (0b4ff23) |
 | A5 | Prise de l'arme : la main traverse l'arme ; doit pouvoir se prendre de partout | Prise n'importe où (là où on attrape) ; près de la poignée → la main se cale sur la poignée ; index le long du pontet, sur la détente seulement quand on touche la gâchette de la manette | index sécurité/détente fait (733ba2a) ; main sur la poignée et prise n'importe où : en cours |
 | A6 | Doigts trop longs | Phalanges raccourcies | fait (733ba2a) |
 | A7 | Les douilles traversent le sol et disparaissent | Collision corrigée ; elles restent au sol un moment (réglage prévu dans le menu) | fait (db5df58) |
@@ -39,7 +39,7 @@ proposition) et **ajouts** (avec mes propositions, à valider).
 - **P4 — Tablette** : pointeur laser depuis le canon quand on vise la tablette (on voit où on va cliquer) ; le tir sur la tablette ne fait aucun son de balle.
 - **P5 — Avatar** : corps simple (torse, bras en cinématique inverse depuis les mains, jambes qui suivent le déplacement), couleur de tenue choisie dans le menu, avant la ressemblance par caméra (la caméra du Quest n'est pas accessible facilement depuis un jeu PC Link).
 - **P6 — Rangement de chargeurs sur le plastron** : 3 emplacements par type d'arme portée ; la main près du plastron attrape le chargeur de l'arme tenue.
-- **P7 — Arme à l'envers = dézoom** étendu aux points rouges et holos (le réticule apparaît minuscule), par cohérence.
+- ~~P7 — Arme à l'envers = dézoom~~ : abandonné (l'utilisateur a fait retirer le dézoom des lunettes).
 
 ## Journal
 
@@ -47,4 +47,5 @@ proposition) et **ajouts** (avec mes propositions, à valider).
 - **733ba2a** : bac à munitions sur chaque établi (bouche-trou), doigts raccourcis, index le long du pontet tant que la gâchette n'est pas touchée (contact de gâchette OpenXR, synchronisé), outils de mesure des prises, 3 dossiers de conception des ajouts.
 - **0b4ff23** : corrections de la relecture (session parallèle) : lentille avant visible, masque par œil, cône de la caméra de lunette, hystérésis de la main du canon, étui de cuisse accroupi, poitrine exclue de la zone du dos, fuite de RenderTexture.
 - En cours dans des sessions parallèles : prise n'importe où sur l'arme (branche feat/prise-partout), main calée sur la poignée sans la traverser (branche feat/prise-poignee).
+- **Dézoom retiré** : à la demande de l'utilisateur, la lunette regardée par l'objectif ne montre plus d'image.
 - Reste connu (mineur) : l'étui de cuisse descend de quelques cm quand on baisse la tête pour le regarder.

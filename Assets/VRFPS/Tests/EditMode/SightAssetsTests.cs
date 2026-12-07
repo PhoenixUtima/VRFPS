@@ -36,32 +36,11 @@ namespace VRFPS.Tests
 
         [TestCase("Scope4x")]
         [TestCase("Scope8x")]
-        public void Scopes_HaveAFrontLens_FacingForward(string name)
-        {
-            var v = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{name}.prefab").GetComponent<OpticView>();
-            Assert.IsTrue(v.FrontLens && v.FrontLensCenter, "lentille d'objectif");
-            Assert.Greater(v.FrontLensCenter.position.z, v.LensCenter.position.z + 0.15f, "à l'avant du tube");
-            Assert.Less(Vector3.Dot(v.FrontLens.transform.forward, Vector3.forward), -0.99f, "quad visible depuis l'avant");
-        }
-
-        [TestCase("Scope4x")]
-        [TestCase("Scope8x")]
-        public void Scopes_FrontLens_IsNotHiddenByTheBody(string name)
+        public void Scopes_HaveNoImageOnTheObjective(string name)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{name}.prefab");
-            var go = (GameObject)Object.Instantiate(prefab, new Vector3(0f, 50f, 0f), Quaternion.identity);
-            try
-            {
-                foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
-                    if (mf.name != "FrontLens" && mf.name != "Lens") mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
-                Physics.SyncTransforms();
-                var v = go.GetComponent<OpticView>();
-                var target = v.FrontLensCenter.position;
-                var from = target + Vector3.forward * 0.3f;
-                bool blocked = Physics.Raycast(from, Vector3.back, out var hit, 0.3f - 0.0005f);
-                Assert.IsFalse(blocked, blocked ? $"masquée par {hit.collider.name} à {hit.distance:0.0000} m" : "");
-            }
-            finally { Object.DestroyImmediate(go); }
+            foreach (var t in prefab.GetComponentsInChildren<Transform>(true))
+                Assert.IsFalse(t.name.StartsWith("FrontLens"), "dézoom par l'objectif retiré (choix de l'utilisateur)");
         }
 
         [TestCase("Scope4x")]

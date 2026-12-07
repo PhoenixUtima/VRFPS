@@ -173,8 +173,6 @@ MonoBehaviour:
   LensRadius: 0.012
   Lens: {fileID: 88027457165700773}
   TubeLength: 0
-  FrontLensCenter: {fileID: 0}
-  FrontLens: {fileID: 0}
 --- !u!1 &2505787936234245851
 GameObject:
   m_ObjectHideFlags: 0

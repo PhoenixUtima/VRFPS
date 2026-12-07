@@ -68,11 +68,6 @@ namespace VRFPS.Tests
             o.Type = type;
             o.LensCenter = Child(go.transform, "Lens", new Vector3(0f, 0.04f, -0.1f));
             o.LensRadius = 0.018f;
-            if (o.IsScope)
-            {
-                o.FrontLensCenter = Child(go.transform, "FrontLens", new Vector3(0f, 0.04f, 0.25f));
-                o.FrontLens = o.FrontLensCenter.gameObject.AddComponent<MeshRenderer>();
-            }
             return o;
         }
 
@@ -138,7 +133,6 @@ namespace VRFPS.Tests
             Assert.IsTrue(sc.Camera.enabled);
             Assert.AreEqual(1024, sc.Camera.targetTexture.width);
             Assert.AreEqual(ScopeOptics.FixedFovDeg(0.018f, 8f), sc.Camera.fieldOfView, 0.05f);
-            Assert.IsFalse(sc.Reversed);
 
             // Image fixe : même champ quand l'œil s'éloigne ou se décale.
             _eye.transform.position = lens.position - lens.forward * 0.18f + lens.right * 0.02f;
@@ -161,9 +155,6 @@ namespace VRFPS.Tests
             _eye.transform.position = lens.position - lens.forward * 0.02f + lens.right * 0.15f;
             yield return null; yield return null;
             Assert.IsFalse(ScopeCamera.Local.Camera.enabled, "côté oculaire");
-            _eye.transform.position = scope.FrontLensCenter.position + lens.forward * 0.02f + lens.right * 0.15f;
-            yield return null; yield return null;
-            Assert.IsFalse(ScopeCamera.Local.Camera.enabled, "côté objectif");
             // Épaulé mais tête décalée : dans le cône, mais aucun œil ne voit l'image (masque) → pas de rendu.
             _eye.transform.position = lens.position - lens.forward * 0.15f + lens.right * 0.08f;
             yield return null; yield return null;
@@ -171,21 +162,14 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator ScopeCamera_LookingIntoTheObjective_Dezooms()
+        public IEnumerator ScopeCamera_LookingIntoTheObjective_RendersNothing()
         {
             yield return Equip(WeaponId.Sniper);
-            var scope = Rig.Current.GetComponentInChildren<OpticView>();
-            Assert.IsNotNull(scope.FrontLens, "lentille d'objectif");
-            var front = scope.FrontLensCenter;
-            _eye.transform.SetPositionAndRotation(front.position + scope.LensCenter.forward * 0.1f,
-                Quaternion.LookRotation(-scope.LensCenter.forward, Vector3.up));
+            var lens = Rig.Current.GetComponentInChildren<OpticView>().LensCenter;
+            // Arme tenue à l'envers, œil devant l'objectif : plus de dézoom (choix de l'utilisateur).
+            _eye.transform.SetPositionAndRotation(lens.position + lens.forward * 0.4f, Quaternion.LookRotation(-lens.forward, Vector3.up));
             yield return null; yield return null;
-
-            var sc = ScopeCamera.Local;
-            Assert.IsTrue(sc.Camera.enabled);
-            Assert.IsTrue(sc.Reversed);
-            Assert.AreEqual(ScopeOptics.ReversedFovDeg(0.018f, 8f), sc.Camera.fieldOfView, 0.05f);
-            Assert.Greater(Vector3.Dot(sc.transform.forward, -scope.LensCenter.forward), 0.99f, "filme vers l'arrière de la lunette");
+            Assert.IsFalse(ScopeCamera.Local.Camera.enabled);
         }
 
         [UnityTest]

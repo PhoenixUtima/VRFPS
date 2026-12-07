@@ -20,14 +20,9 @@ namespace VRFPS.Core
 
         /// <summary>Dégagement oculaire de référence (m) : l'image de la lunette est calculée pour lui, quelle que soit la position réelle de l'œil.</summary>
         public const float NominalEyeRelief = 0.08f;
-        public const float MaxReversedFov = 150f;
 
         /// <summary>Champ fixe de la lunette (image stable, comme un écran filmé au bout du viseur).</summary>
         public static float FixedFovDeg(float lensRadius, float magnification) =>
             CameraFovDeg(lensRadius, NominalEyeRelief, magnification);
-
-        /// <summary>Lunette regardée par l'objectif (arme à l'envers) : grossissement inversé, dézoom.</summary>
-        public static float ReversedFovDeg(float lensRadius, float magnification) =>
-            Mathf.Min(MaxReversedFov, CameraFovDeg(lensRadius, NominalEyeRelief, 1f / Mathf.Max(magnification, 1f)));
     }
 }
