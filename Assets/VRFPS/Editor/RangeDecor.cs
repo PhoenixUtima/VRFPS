@@ -204,7 +204,8 @@ namespace VRFPS.EditorTools
 
         // ---------- Pas de tir couvert ----------
 
-        static float RoofY(float z) => Mathf.Lerp(RoofBackY, RoofFrontY, (z - RoofBack) / (RoofFront - RoofBack));
+        /// <summary>Hauteur du dessous de la tôle de l'auvent à la profondeur z.</summary>
+        public static float RoofY(float z) => Mathf.Lerp(RoofBackY, RoofFrontY, (z - RoofBack) / (RoofFront - RoofBack));
 
         static void BuildFiringPoint(Transform root)
         {
