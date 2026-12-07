@@ -15,7 +15,7 @@ namespace VRFPS.Tests
         {
             var inv = new WeaponInventory(7);
             CollectionAssert.AreEqual(new uint[] { 1, 2, 3, 4 }, inv.All.Select(i => i.Serial).ToArray());
-            Assert.IsTrue(inv.All.All(i => i.OwnedBy(7) && i.Creator == ItemCreator.Owner));
+            Assert.IsTrue(inv.All.All(i => i.CreatedFor(7) && i.Creator == ItemCreator.Owner));
             Assert.AreEqual(WeaponId.Sniper, inv.Get(WeaponInventory.StarterItem(7, WeaponId.Sniper)).Model);
             Assert.AreEqual(WeaponLocation.Thigh, inv.Location(inv.FindModel(WeaponId.Pistol).Value));
         }
@@ -117,7 +117,7 @@ namespace VRFPS.Tests
         public void NewWeapons_StartInSemi()
         {
             var inv = new WeaponInventory();
-            foreach (var spec in WeaponCatalog.All) Assert.AreEqual(FireMode.Semi, inv.Get(spec.Id).Mode, spec.Id.ToString());
+            foreach (var spec in WeaponCatalog.All) Assert.AreEqual(FireMode.Semi, inv.Get(It(spec.Id)).Mode, spec.Id.ToString());
         }
 
         /// <summary>Une arme rangée en SÉCU ressort en SÉCU.</summary>
@@ -125,11 +125,11 @@ namespace VRFPS.Tests
         public void SafeMode_KeptWhenStored()
         {
             var inv = new WeaponInventory();
-            inv.TryTake(WeaponId.Rifle, out _);
-            inv.Get(WeaponId.Rifle).Mode = FireMode.Safe;
-            inv.TryTake(WeaponId.Pistol, out _);
-            inv.TryTake(WeaponId.Rifle, out _);
-            Assert.AreEqual(FireMode.Safe, inv.Get(WeaponId.Rifle).Mode);
+            inv.TryTake(It(WeaponId.Rifle), out _);
+            inv.Get(It(WeaponId.Rifle)).Mode = FireMode.Safe;
+            inv.TryTake(It(WeaponId.Pistol), out _);
+            inv.TryTake(It(WeaponId.Rifle), out _);
+            Assert.AreEqual(FireMode.Safe, inv.Get(It(WeaponId.Rifle)).Mode);
         }
 
         [Test]
@@ -204,13 +204,13 @@ namespace VRFPS.Tests
             var all = new[] { Optic.RedDot, Optic.Holo, Optic.Scope4x, Optic.Scope8x };
             for (int i = 0; i < 500; i++)
             {
-                var w = inv.Get(ids[rng.Next(ids.Length)]);
+                var w = inv.Get(It(ids[rng.Next(ids.Length)]));
                 if (rng.Next(2) == 0) optics.Detach(w);
                 else optics.TryAttach(w, all[rng.Next(all.Length)], (float)rng.NextDouble() * 0.3f);
 
                 foreach (var o in all)
                 {
-                    int mounted = ids.Count(id => inv.Get(id).Optic == o);
+                    int mounted = ids.Count(id => inv.Get(It(id)).Optic == o);
                     int stored = optics.Stored.Count(s => s == o);
                     Assert.AreEqual(1, mounted + stored, $"op {i}, {o}");
                 }

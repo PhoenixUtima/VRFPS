@@ -130,7 +130,7 @@ namespace VRFPS.Weapons
         /// (numéro étranger, périmé ou double lâcher en réseau → refusé sans effet).
         /// </summary>
         public static bool AcceptDropRequest(ItemId item, ulong sender, IEnumerable<ItemId> alreadyOnGround) =>
-            !item.IsNone && item.OwnedBy(sender) && !alreadyOnGround.Contains(item);
+            !item.IsNone && item.CreatedFor(sender) && !alreadyOnGround.Contains(item);
 
         [Rpc(SendTo.Server)]
         void SpawnDroppedRpc(uint item, byte model, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 angular,

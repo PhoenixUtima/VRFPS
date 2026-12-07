@@ -124,6 +124,16 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Wheel_SlotsFollowInventoryOrder()
+        {
+            yield return Setup(WeaponId.Rifle);
+            WWheel.Toggle();
+            Assert.AreEqual(Loadout.Inventory.All.Count, WWheel.Count);
+            for (int i = 0; i < WWheel.Count; i++) Assert.AreEqual(i, WWheel.IndexOf(Loadout.Inventory.All[i]));
+            Assert.AreEqual(0, WWheel.IndexOf(WeaponId.Pistol), "le pistolet reste en première case");
+        }
+
+        [UnityTest]
         public IEnumerator X_GrabSlot_FlashesTheSlot_WithoutDenial()
         {
             yield return Setup(WeaponId.Rifle);

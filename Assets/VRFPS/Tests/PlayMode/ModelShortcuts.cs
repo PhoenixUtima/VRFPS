@@ -36,6 +36,16 @@ namespace VRFPS.Tests
 
         public static void RequestReload(this WeaponFiring f, WeaponId model) => f.RequestReload(ItemOf(f, model));
 
+        public static WeaponState Get(this WeaponInventory inv, WeaponId model) =>
+            inv.Get(inv.FindModel(model) ?? throw new AssertionException($"aucun {model} dans l'inventaire"));
+        public static WeaponLocation Location(this WeaponInventory inv, WeaponId model) =>
+            inv.Location(inv.FindModel(model) ?? throw new AssertionException($"aucun {model} dans l'inventaire"));
+
+        static ItemId ItemOf(VRFPS.UI.WeaponWheel w, WeaponId model) =>
+            w.GetComponent<PlayerLoadout>().Item(model);
+        public static int IndexOf(this VRFPS.UI.WeaponWheel w, WeaponId model) => w.IndexOf(ItemOf(w, model));
+        public static Vector3 SlotPosition(this VRFPS.UI.WeaponWheel w, WeaponId model) => w.SlotPosition(ItemOf(w, model));
+
         /// <summary>Copie rangée du premier exemplaire de ce modèle (d'après l'état partagé du joueur).</summary>
         public static WeaponView ViewFor(this HolsterRig h, WeaponId model) =>
             h.ViewFor(h.GetComponent<PlayerLoadout>().Loadout.Value.Item(model));

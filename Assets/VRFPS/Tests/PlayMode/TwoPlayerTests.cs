@@ -56,10 +56,10 @@ namespace VRFPS.Tests
             var client = m_ClientNetworkManagers[0];
             ulong clientId = client.LocalClientId;
             var inv = m_PlayerNetworkObjects[clientId][clientId].GetComponent<PlayerLoadout>().Inventory;
-            Assert.IsTrue(inv.All.All(i => i.OwnedBy(clientId) && i.Creator == ItemCreator.Owner), "numéros du client");
+            Assert.IsTrue(inv.All.All(i => i.CreatedFor(clientId) && i.Creator == ItemCreator.Owner), "numéros du client");
             CollectionAssert.AreEqual(new uint[] { 1, 2, 3, 4 }, inv.All.Select(i => i.Serial).ToArray());
             var hostInv = HostPlayerOnHost.GetComponent<PlayerLoadout>().Inventory;
-            Assert.IsTrue(hostInv.All.All(i => i.OwnedBy(HostId)), "numéros de l'hôte");
+            Assert.IsTrue(hostInv.All.All(i => i.CreatedFor(HostId)), "numéros de l'hôte");
             yield return null;
         }
 

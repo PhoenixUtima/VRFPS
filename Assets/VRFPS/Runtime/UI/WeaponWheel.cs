@@ -30,13 +30,14 @@ namespace VRFPS.UI
         WeaponRig _rig;
         RadialMenu _menu;
         Vector3 _openHead;
-        readonly List<WeaponId> _ids = new List<WeaponId>();
+        readonly List<ItemId> _ids = new List<ItemId>();
 
         public bool IsOpen => _menu && _menu.IsOpen;
         public RadialMenu Menu => _menu;
-        public int Count => WeaponCatalog.All.Count;
-        public int IndexOf(WeaponId id) { Fill(); return _ids.IndexOf(id); }
-        public Vector3 SlotPosition(WeaponId id) => _menu.SlotPosition(IndexOf(id));
+        /// <summary>Une case par arme de l'inventaire, dans son ordre (celui du catalogue : mêmes places).</summary>
+        public int Count => _loadout.Inventory.All.Count;
+        public int IndexOf(ItemId item) { Fill(); return _ids.IndexOf(item); }
+        public Vector3 SlotPosition(ItemId item) => _menu.SlotPosition(IndexOf(item));
 
         void Awake()
         {
@@ -48,7 +49,7 @@ namespace VRFPS.UI
         void Fill()
         {
             _ids.Clear();
-            foreach (var spec in WeaponCatalog.All) _ids.Add(spec.Id);
+            _ids.AddRange(_loadout.Inventory.All);
         }
 
         public void Toggle()
@@ -67,11 +68,13 @@ namespace VRFPS.UI
             if (!_menu) _menu = RadialMenu.Create("WeaponWheel", DiscMaterial);
             Fill();
             var items = new List<RadialMenu.Item>();
-            foreach (var id in _ids)
+            foreach (var item in _ids)
             {
+                var state = _loadout.Inventory.Get(item);
+                var id = state.Model;
                 var spec = WeaponCatalog.Get(id);
-                var ammo = _loadout.Inventory.Get(id).Ammo;
-                var loc = _loadout.Inventory.Location(id);
+                var ammo = state.Ammo;
+                var loc = _loadout.Inventory.Location(item);
                 bool inHand = loc == WeaponLocation.Hand;
                 bool dropped = loc == WeaponLocation.Dropped;
                 var prefab = _rig && (int)id < _rig.Prefabs.Length ? _rig.Prefabs[(int)id] : null;
@@ -111,10 +114,10 @@ namespace VRFPS.UI
             if (!IsOpen) return false;
             int i = _menu.Nearest(palm, SlotReach);
             if (i < 0) return false;
-            var id = _ids[i];
-            var loc = _loadout.Inventory.Location(id);
+            var item = _ids[i];
+            var loc = _loadout.Inventory.Location(item);
             if (loc == WeaponLocation.Hand || loc == WeaponLocation.Dropped) { _menu.Deny(); Haptics.Pulse(hand, 0.15f, 0.04f); return true; }
-            if (!_loadout.Equip(_loadout.Inventory.FindModel(id).Value, hand)) { _menu.Deny(); return true; } // FindModel provisoire : tâche 6
+            if (!_loadout.Equip(item, hand)) { _menu.Deny(); return true; }
             _menu.Flash(i);
             Haptics.Pulse(hand, 0.35f, 0.04f);
             Close();
