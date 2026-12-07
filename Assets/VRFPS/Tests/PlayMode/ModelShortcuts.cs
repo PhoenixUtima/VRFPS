@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 using VRFPS.Core;
 using VRFPS.Net;
 using VRFPS.Weapons;
@@ -26,6 +27,14 @@ namespace VRFPS.Tests
         public static LoadoutNet With(this LoadoutNet n, WeaponId model, WeaponSlotNet slot) => n.WithSlot(n.Item(model), slot);
         public static WeaponSlotNet Get(this LoadoutNet n, WeaponId model) => n.Get(n.Item(model));
         public static WeaponLocation Location(this LoadoutNet n, WeaponId model) => n.Location(n.Item(model));
+
+        static ItemId ItemOf(WeaponFiring f, WeaponId model) =>
+            f.GetComponent<PlayerLoadout>().Loadout.Value.Item(model);
+
+        public static void RequestFire(this WeaponFiring f, WeaponId model, Vector3 origin, Vector3 direction) =>
+            f.RequestFire(ItemOf(f, model), origin, direction);
+
+        public static void RequestReload(this WeaponFiring f, WeaponId model) => f.RequestReload(ItemOf(f, model));
 
         /// <summary>Copie rangée du premier exemplaire de ce modèle (d'après l'état partagé du joueur).</summary>
         public static WeaponView ViewFor(this HolsterRig h, WeaponId model) =>

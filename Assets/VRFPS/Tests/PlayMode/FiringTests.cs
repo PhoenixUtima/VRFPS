@@ -172,6 +172,34 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Fire_UnknownItem_Refused()
+        {
+            yield return Equip(WeaponId.Rifle);
+            Firing.RequestFire(ItemId.Make(0, ItemCreator.Owner, 99), Origin, Vector3.forward);
+            for (int i = 0; i < 4; i++) yield return null;
+            Assert.AreEqual(30, Loadout.Ammo.Value.Get(WeaponId.Rifle).Magazine);
+        }
+
+        [UnityTest]
+        public IEnumerator Fire_ByItem_ConsumesModelAmmo()
+        {
+            yield return Equip(WeaponId.Rifle);
+            Firing.RequestFire(Loadout.Loadout.Value.InHandItem.Value, Origin, Vector3.forward);
+            for (int i = 0; i < 4; i++) yield return null;
+            Assert.AreEqual(29, Loadout.Ammo.Value.Get(WeaponId.Rifle).Magazine);
+        }
+
+        [UnityTest]
+        public IEnumerator Control_IsPerItem()
+        {
+            yield return Equip(WeaponId.Rifle);
+            var r = Loadout.Item(WeaponId.Rifle);
+            var p = Loadout.Item(WeaponId.Pistol);
+            Assert.AreSame(Firing.Control(r), Firing.Control(r));
+            Assert.AreNotSame(Firing.Control(r), Firing.Control(p));
+        }
+
+        [UnityTest]
         public IEnumerator Shotgun_Fires8Pellets()
         {
             var t = Target(new Vector3(4f, 4f, 0.2f));
