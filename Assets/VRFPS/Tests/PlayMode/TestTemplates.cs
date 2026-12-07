@@ -48,7 +48,7 @@ namespace VRFPS.Tests
                 rig.Prefabs[i] = v;
             }
             var mount = playerPrefab.GetComponent<OpticMount>();
-            mount.Prefabs = new OpticView[5];
+            mount.Prefabs = new OpticView[System.Enum.GetValues(typeof(Optic)).Length];
             foreach (Optic o in System.Enum.GetValues(typeof(Optic)))
             {
                 if (o == Optic.None) continue;

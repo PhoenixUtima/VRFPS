@@ -34,7 +34,7 @@ namespace VRFPS.Sights
             }
         }
 
-        public static int TextureSize(Optic optic) => optic == Optic.Scope8x ? 1024 : 768;
+        public static int TextureSize(Optic optic) => ScopeOptics.Magnification(optic) >= 8f ? 1024 : 768;
 
         public Camera Camera { get; private set; }
         public OpticView Bound { get; private set; }

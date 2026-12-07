@@ -72,7 +72,7 @@ namespace VRFPS.Tests
                 v.GripZone = gz; v.BarrelZone = bz;
                 Rig.Prefabs[i] = v;
             }
-            Mount.Prefabs = new OpticView[5];
+            Mount.Prefabs = new OpticView[System.Enum.GetValues(typeof(Optic)).Length];
             foreach (Optic o in System.Enum.GetValues(typeof(Optic)))
             {
                 if (o == Optic.None) continue;

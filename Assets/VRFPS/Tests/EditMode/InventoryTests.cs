@@ -69,7 +69,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(Optic.Holo, inv.Get(It(WeaponId.Shotgun)).Optic);
             Assert.AreEqual(Optic.Scope8x, inv.Get(It(WeaponId.Sniper)).Optic);
             Assert.AreEqual(0.08f, inv.Get(It(WeaponId.Rifle)).RailPos);
-            CollectionAssert.AreEqual(new[] { Optic.Scope4x }, new OpticInventory().Stored);
+            CollectionAssert.AreEqual(new[] { Optic.Scope4x, Optic.NightVision, Optic.Thermal }, new OpticInventory().Stored);
         }
 
         [Test]

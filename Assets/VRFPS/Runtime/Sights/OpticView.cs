@@ -17,6 +17,6 @@ namespace VRFPS.Sights
         /// <summary>Bouton de réglage (point rouge / holo) : appui court = réticule, appui long = couleur.</summary>
         public Transform Button;
 
-        public bool IsScope => Type == Optic.Scope4x || Type == Optic.Scope8x;
+        public bool IsScope => ScopeOptics.IsScope(Type);
     }
 }

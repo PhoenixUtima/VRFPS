@@ -22,7 +22,7 @@ namespace VRFPS.EditorTools
 
         public static OpticView[] BuildAll()
         {
-            var views = new OpticView[5];
+            var views = new OpticView[System.Enum.GetValues(typeof(Optic)).Length];
             views[(int)Optic.RedDot] = BuildReflex(Optic.RedDot);
             views[(int)Optic.Holo] = BuildReflex(Optic.Holo);
             views[(int)Optic.Scope4x] = BuildScope(Optic.Scope4x);
