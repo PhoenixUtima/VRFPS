@@ -115,6 +115,11 @@ des corps et non plus un cube et deux mains.
   - **jambes** : pieds plantés, pas procédural quand le bassin s'éloigne, genoux pliés (IK 2 os jusqu'au sol)
     quand on s'accroupit ;
   - **taille calibrée** au démarrage (hauteur du casque debout), bouton « recalibrer » au menu.
+  - **Accroupissement : un seul signal pour l'avatar et l'étui de cuisse.** Le signal existe déjà depuis b8e79df :
+    `HolsterRig.EyeHeight` (NetworkVariable écrite par le propriétaire depuis le rig XR, hauteur debout calibrée)
+    et `HolsterRig.StandRatio`. L'avatar lit **ce même signal** (pas de deuxième mesure), pour que bassin, genoux
+    et étui descendent ensemble. À l'étape A2, le déplacer dans un composant commun (par ex. `BodyHeight` sur le
+    joueur) lu par `HolsterRig` et par le solveur du corps.
 - **Réseau : rien à ajouter.** Chaque client résout le corps à partir de la tête et des mains déjà synchronisées.
 - Chez soi : tête et cou cachés, torse légèrement reculé pour ne pas voir l'intérieur.
 
@@ -176,7 +181,7 @@ modèle à la main + cotes + fiche `WeaponCatalog` + son (`GunSynth`/`SoundCatal
 | V2 | Viseurs physiques, présentoir, limite 4 | P2 | EditMode : limite et ordre de disparition ; PlayMode : un viseur lâché tombe et reste au sol, le 5ᵉ efface le plus ancien |
 | V3 | Lunette vision nocturne | H1 | PlayMode : texture HDR, gain ; casque : lisible de nuit, saturée de jour |
 | V4 | Lunette thermique + sources de chaleur | H1, V2 | PlayMode : canon plus chaud après tir ; casque : silhouette blanche sur fond froid |
-| A2 | Jambes, accroupi, calibrage de taille | A1 | EditMode : pied planté tant que le bassin bouge peu |
+| A2 | Jambes, accroupi (signal `EyeHeight`/`StandRatio` partagé avec l'étui, déplacé dans un composant commun) | A1 | EditMode : pied planté tant que le bassin bouge peu ; bassin et étui descendent du même rapport |
 | A3 | Personnalisation (peau, tenue, casque) | tablette B6 | PlayMode : couleurs vues par l'autre client |
 | W0 | N armes + générateur par pièces | P2 | tests existants passés à N armes |
 | W1–W2 | Pistolet-mitrailleur, puis DMR | W0 | fiches, recul, son, prise en main |

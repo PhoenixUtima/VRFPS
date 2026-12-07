@@ -2,9 +2,9 @@
 
 Date : 2026-12-07 · Résume trois dossiers : **munitions et rechargement**, **tablette, râteliers et rappel**, **viseurs, heure,
 avatar et armes** (même dossier `specs/`). Il suffit de répondre aux questions du §3 ; le détail reste dans les dossiers.
-**Mise à jour (2026-12-07)** : ajout de tes premières réponses (sécurité au lieu d'un bouton d'éjection, rechargement
-obligatoire, mode réel par défaut, pas de nouvelle arme pour le moment, accroupi automatique). Elles sont marquées
-**validé** au §3.
+**Mise à jour (2026-12-07)** : ajout de tes premières réponses (sécurité au lieu d'un bouton d'éjection, sécurité
+comme cran du sélecteur A, rechargement obligatoire, mode réel par défaut, pas de nouvelle arme pour le moment, accroupi
+automatique). Elles sont marquées **validé** au §3.
 
 ## 1. Ordre de réalisation proposé
 
@@ -13,7 +13,7 @@ Chaque étape se teste dans le casque, et le jeu reste jouable entre deux étape
 | # | Étape | Ce que tu verras |
 |---|---|---|
 | 1 | **Numéro unique pour chaque objet** (armes d'abord) | Rien : tout doit marcher comme avant. C'est la fondation des chargeurs, des râteliers et des viseurs. |
-| 2 | Munitions : chargeurs qui gardent leurs balles, avec le même système de numéros | Affichage `29+1` ; B change encore le chargeur d'un coup |
+| 2 | Munitions : chargeurs qui gardent leurs balles, avec le même système de numéros | Affichage `29+1` ; B change encore le chargeur d'un coup (provisoire, jusqu'à l'étape 4) |
 | 3 | **Plaque porte-chargeurs** visible sur la poitrine, prise et rangement à la main | Chargeurs sur le plastron, chez toi et chez les autres |
 | 4 | Mettre la **sécurité**, retirer le chargeur à la main, en insérer un, armer la culasse (balle visible dans la chambre) | Le vrai geste de rechargement, sans bouton d'éjection |
 | 5 | Modes réel (par défaut) et créatif, bacs à munitions | Bac par type ; le bac provisoire actuel disparaît |
@@ -47,7 +47,7 @@ gros chantiers.
 | Limite de 4 viseurs | Pas claire : 4 détachés, ou 4 au sol ? | **4 au sol, par joueur** ; au 5ᵉ, le plus ancien disparaît. |
 | Chargeurs au sol | Plafond de 12 dans un dossier, de 20 dans l'autre ; durées différentes | **12 par joueur** (réglable). Chargeur lâché : **il reste en réel, il disparaît après 10 s en créatif.** |
 | Heure | 4 heures prévues d'un côté, 6 de l'autre ; nuit grisée ou non | **6 heures au choix** (aube, midi, 17 h actuel, crépuscule, nuit de pleine lune, nuit noire), nuit utilisable dès l'étape 12 grâce aux projecteurs. |
-| Boutons de la manette | Éjection, roue des viseurs et menu se marchaient dessus | Plus de bouton d'éjection (**validé**) : **X** armes · **Y** viseurs (appui simple, roue en créatif) · **A** mode de tir (coup par coup / rafale / auto) · **B** sécurité oui / non · **≡** menu. B ne recharge plus. |
+| Boutons de la manette | Éjection, roue des viseurs et menu se marchaient dessus | Plus de bouton d'éjection (**validé**) : **X** armes · **Y** viseurs (appui simple, roue en créatif) · **A** sélecteur de tir, avec la **sécurité comme cran** (sécurité → coup par coup → rafale → auto, selon l'arme) · **≡** menu. **B ne sert plus à rien** pour l'instant (libre pour plus tard). |
 | Fusil à pompe et fusil de précision | Un dossier les transformait, l'autre voulait de nouvelles armes | Le fusil à pompe **actuel** devient manuel (étape 15). Le fusil de précision reste semi-automatique. Pas de fusil à verrou pour le moment. |
 | Plus d'armes | Le passage à plus de 4 armes était prévu deux fois | **Pas de nouvelle arme pour le moment** (**validé**). L'étape 1 suffit à les rendre possibles plus tard ; l'outil d'armes par pièces est reporté avec elles. |
 
@@ -63,20 +63,27 @@ sont déjà réglées.
    seulement si l'arme est vide) ; la balle visible dans la chambre est un plus (étape 4).
 5. **Validé** : pas de bouton d'éjection. On met la **sécurité**, puis la main libre attrape le chargeur et le retire ;
    sans sécurité, le chargeur ne sort pas.
-5 bis. **Bouton de sécurité** : B (un appui = sécurité mise, un autre = enlevée), A restant le sélecteur de tir ?
-   → *Oui, B.*
-5 ter. **Arme sortie de l'étui** : prête à tirer (pas en sécurité) ? → *Oui, prête à tirer ; la sécurité ne sert
-   qu'au rechargement.*
-5 quater. **Chargeur vide** (culasse ouverte) : on peut le retirer sans mettre la sécurité ? → *Oui, pour que le
-   rechargement d'urgence reste rapide ; la sécurité est exigée seulement s'il reste une balle.*
+5 bis. **Validé** : la sécurité est un **cran du sélecteur de tir (A)**, sur chaque arme. B ne sert plus à rien.
+5 ter. **Validé** : une arme sortie de l'étui garde le mode qu'elle avait quand on l'a rangée, sécurité comprise ;
+   au départ, toutes les armes sont en coup par coup.
+5 quater. **Validé** : la sécurité n'est exigée pour retirer le chargeur que s'il reste des balles ; un chargeur vide
+   (culasse ouverte) se retire directement.
 6. **En multijoueur, qui change les réglages ?** → *L'hôte seul ; les autres voient le menu sans pouvoir le changer.*
 7. **Coin équipement** : derrière la ligne de tir, contre le mur de séparation à droite, hors des balles ? → *Oui.*
 8. **Exemplaires d'une même arme** : par joueur, de 1 à 5, 2 par défaut ? → *Oui.*
 9. **Chacun ne ramasse et ne rappelle que ses propres objets** (armes, chargeurs, viseurs) ? → *Oui.*
 10. **Viseurs** : vrais objets pris au présentoir ; la roue des viseurs (Y) n'existe plus qu'en créatif ? → *Oui.*
-11. **Mode réel, au départ** : 3 chargeurs par arme longue, 2 pour le pistolet, 8 cartouches de fusil à pompe ; poches du
-    plastron selon les armes portées sur le dos et la cuisse ? → *Oui.*
+11. **Mode réel, au départ** : 3 chargeurs pleins par arme longue, 2 pour le pistolet, 8 cartouches de fusil à pompe ?
+    → *Oui.*
+11 bis. **Poches du plastron** : selon les armes portées sur le dos et la cuisse (pas celles en réserve), plutôt que
+    des poches fixes ? → *Oui, selon les armes portées.*
 12. **Bacs** : infinis (un chargeur plein à chaque prise), et un chargeur relâché au-dessus disparaît ? → *Oui.*
+12 bis. **Chargeur lâché** : il tombe et reste au sol en réel (au plus 12 par joueur, le plus ancien disparaît) ; il
+    disparaît après 10 s en créatif ? → *Oui.*
+12 ter. **Fusil à pompe** : cartouches glissées une par une dans le tube (prises sur une cartouchière du plastron),
+    puis on pompe ? → *Oui, en fin de chantier (étape 15) ; d'ici là, chargement simplifié.*
+12 quater. **Fusil de précision** : verrou à manœuvrer à la main après chaque tir ? → *Pas maintenant : il reste
+    semi-automatique ; le verrou viendra plus tard, avec les nouvelles armes.*
 13. **Avatar** : soldat simple, corps entier sans la tête, option « mains seules » ; on abandonne la ressemblance par la
     caméra du Quest (impossible avec Link) pour des couleurs choisies au menu ? → *Oui.*
 13 bis. **Validé** : l'avatar s'accroupit tout seul quand tu te baisses, et l'étui de cuisse suit.
