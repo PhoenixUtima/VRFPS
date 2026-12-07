@@ -82,6 +82,15 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void InHand_IsTheEntryLocatedInHand()
+        {
+            var n = LoadoutNet.Default;
+            var r = n.FindModel(WeaponId.Rifle).Value;
+            Assert.AreEqual(r, n.WithLocation(r, WeaponLocation.Hand).InHandItem, "pas de champ séparé : l'emplacement fait foi");
+            Assert.IsNull(n.WithInHandItem(r).WithLocation(r, WeaponLocation.BackRight).InHandItem);
+        }
+
+        [Test]
         public void UnknownItem_IsSafe()
         {
             var n = LoadoutNet.Default;

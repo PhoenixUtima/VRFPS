@@ -75,12 +75,13 @@ namespace VRFPS.Net
     /// <summary>
     /// Arme en main et état visible des armes du joueur (au plus <see cref="Capacity"/>), chacune désignée par son
     /// numéro. Écrit par le propriétaire. Seuls les <see cref="Count"/> premiers emplacements sont envoyés.
+    /// L'arme en main est l'entrée dont l'emplacement est Hand (pas de champ séparé : deux mains plus tard
+    /// = deux valeurs d'emplacement, sans changer la forme).
     /// </summary>
     public struct LoadoutNet : INetworkSerializable, IEquatable<LoadoutNet>
     {
         public const int Capacity = 8;
 
-        ItemId _inHand;
         byte _count;
         WeaponEntryNet _e0, _e1, _e2, _e3, _e4, _e5, _e6, _e7;
 
@@ -89,7 +90,7 @@ namespace VRFPS.Net
         public static LoadoutNet FromInventory(WeaponInventory inv)
         {
             if (inv.All.Count > Capacity) throw new InvalidOperationException($"plus de {Capacity} armes à publier");
-            var l = new LoadoutNet { _inHand = inv.InHand ?? ItemId.None, _count = (byte)inv.All.Count };
+            var l = new LoadoutNet { _count = (byte)inv.All.Count };
             for (int i = 0; i < inv.All.Count; i++)
             {
                 var item = inv.All[i];
@@ -107,7 +108,14 @@ namespace VRFPS.Net
             return Raw(index);
         }
 
-        public ItemId? InHandItem => _inHand.IsNone ? (ItemId?)null : _inHand;
+        public ItemId? InHandItem
+        {
+            get
+            {
+                for (int i = 0; i < _count; i++) if (Raw(i).Location == WeaponLocation.Hand) return Raw(i).Item;
+                return null;
+            }
+        }
         /// <summary>Modèle de l'arme en main.</summary>
         public WeaponId? InHandWeapon => InHandItem is ItemId i && TryFind(i, out var e) ? e.Model : (WeaponId?)null;
 
@@ -138,8 +146,8 @@ namespace VRFPS.Net
         {
             if (item.HasValue && IndexOf(item.Value) < 0) return this;
             var l = this;
-            if (l.InHandItem is ItemId prev) l = l.WithLocation(prev, WeaponLocation.Reserve);
-            l._inHand = item ?? ItemId.None;
+            for (int i = 0; i < l._count; i++)
+                if (l.Raw(i).Location == WeaponLocation.Hand) l.SetRaw(i, l.Raw(i).WithLocation(WeaponLocation.Reserve));
             if (item.HasValue) l = l.WithLocation(item.Value, WeaponLocation.Hand);
             return l;
         }
@@ -185,7 +193,6 @@ namespace VRFPS.Net
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
-            NetIds.Serialize(serializer, ref _inHand);
             serializer.SerializeValue(ref _count);
             if (serializer.IsReader && _count > Capacity) _count = Capacity;
             for (int i = 0; i < Capacity; i++)
@@ -198,7 +205,7 @@ namespace VRFPS.Net
 
         public bool Equals(LoadoutNet o)
         {
-            if (_inHand != o._inHand || _count != o._count) return false;
+            if (_count != o._count) return false;
             for (int i = 0; i < _count; i++) if (!Raw(i).Equals(o.Raw(i))) return false;
             return true;
         }
@@ -207,7 +214,7 @@ namespace VRFPS.Net
 
         public override int GetHashCode()
         {
-            var h = HashCode.Combine(_inHand, _count);
+            var h = _count.GetHashCode();
             for (int i = 0; i < _count; i++) h = HashCode.Combine(h, Raw(i));
             return h;
         }
