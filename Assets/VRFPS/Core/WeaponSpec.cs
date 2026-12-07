@@ -9,6 +9,8 @@ namespace VRFPS.Core
         public string DisplayName { get; }
         public bool LongGun { get; }
         public int MagazineSize { get; }
+        public AmmoType Ammo { get; }
+        public FeedKind Feed { get; }
         public int ReserveAmmo { get; }
         public float RoundsPerMinute { get; }
         public float ReloadSeconds { get; }
@@ -23,11 +25,12 @@ namespace VRFPS.Core
 
         public float ShotInterval => 60f / RoundsPerMinute;
 
-        public WeaponSpec(WeaponId id, string displayName, bool longGun, int magazineSize, int reserveAmmo,
+        public WeaponSpec(WeaponId id, string displayName, bool longGun, int magazineSize, AmmoType ammo, FeedKind feed, int reserveAmmo,
             float roundsPerMinute, float reloadSeconds, FireMode[] fireModes, int pellets, float damagePerPellet,
             float spreadDeg, Optic[] compatibleOptics, float railMin, float railMax, float railDefault)
         {
             Id = id; DisplayName = displayName; LongGun = longGun; MagazineSize = magazineSize;
+            Ammo = ammo; Feed = feed;
             ReserveAmmo = reserveAmmo; RoundsPerMinute = roundsPerMinute; ReloadSeconds = reloadSeconds;
             FireModes = fireModes; Pellets = pellets; DamagePerPellet = damagePerPellet; SpreadDeg = spreadDeg;
             CompatibleOptics = compatibleOptics; RailMin = railMin; RailMax = railMax; RailDefault = railDefault;

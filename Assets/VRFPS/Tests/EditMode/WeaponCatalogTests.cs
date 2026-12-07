@@ -27,6 +27,28 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void AmmoTypes_AndFeed()
+        {
+            Assert.AreEqual(AmmoType.Pistol9, WeaponCatalog.Get(WeaponId.Pistol).Ammo);
+            Assert.AreEqual(AmmoType.Rifle556, WeaponCatalog.Get(WeaponId.Rifle).Ammo);
+            Assert.AreEqual(AmmoType.Shell12, WeaponCatalog.Get(WeaponId.Shotgun).Ammo);
+            Assert.AreEqual(AmmoType.Sniper308, WeaponCatalog.Get(WeaponId.Sniper).Ammo);
+            Assert.AreEqual(FeedKind.TubeShells, WeaponCatalog.Get(WeaponId.Shotgun).Feed);
+            Assert.AreEqual(FeedKind.DetachableMag, WeaponCatalog.Get(WeaponId.Pistol).Feed);
+            Assert.AreEqual(FeedKind.DetachableMag, WeaponCatalog.Get(WeaponId.Rifle).Feed);
+            Assert.AreEqual(FeedKind.DetachableMag, WeaponCatalog.Get(WeaponId.Sniper).Feed);
+        }
+
+        [Test]
+        public void MagazineCapacity_ByAmmoType()
+        {
+            Assert.AreEqual(15, WeaponCatalog.MagazineCapacity(AmmoType.Pistol9));
+            Assert.AreEqual(30, WeaponCatalog.MagazineCapacity(AmmoType.Rifle556));
+            Assert.AreEqual(8, WeaponCatalog.MagazineCapacity(AmmoType.Shell12));
+            Assert.AreEqual(5, WeaponCatalog.MagazineCapacity(AmmoType.Sniper308));
+        }
+
+        [Test]
         public void Rifle_Values()
         {
             var r = WeaponCatalog.Get(WeaponId.Rifle);

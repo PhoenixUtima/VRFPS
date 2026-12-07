@@ -14,16 +14,16 @@ namespace VRFPS.Core
 
         static readonly WeaponSpec[] Specs =
         {
-            new WeaponSpec(WeaponId.Pistol, "Pistolet", false, 15, 45, 400f, 1.6f,
+            new WeaponSpec(WeaponId.Pistol, "Pistolet", false, 15, AmmoType.Pistol9, FeedKind.DetachableMag, 45, 400f, 1.6f,
                 SafeSemi, 1, 25f, 0f,
                 AllOptics, 0f, 0.02f, 0.01f),
-            new WeaponSpec(WeaponId.Rifle, "Fusil d'assaut", true, 30, 90, 700f, 2.2f,
+            new WeaponSpec(WeaponId.Rifle, "Fusil d'assaut", true, 30, AmmoType.Rifle556, FeedKind.DetachableMag, 90, 700f, 2.2f,
                 new[] { FireMode.Safe, FireMode.Semi, FireMode.Burst, FireMode.Auto }, 1, 30f, 0f,
                 AllOptics, 0f, 0.18f, 0.08f),
-            new WeaponSpec(WeaponId.Shotgun, "Fusil à pompe", true, 8, 24, 70f, 2.8f,
+            new WeaponSpec(WeaponId.Shotgun, "Fusil à pompe", true, 8, AmmoType.Shell12, FeedKind.TubeShells, 24, 70f, 2.8f,
                 SafeSemi, 8, 12f, 4f,
                 AllOptics, 0f, 0.12f, 0.05f),
-            new WeaponSpec(WeaponId.Sniper, "Fusil de précision", true, 5, 20, 40f, 2.5f,
+            new WeaponSpec(WeaponId.Sniper, "Fusil de précision", true, 5, AmmoType.Sniper308, FeedKind.DetachableMag, 20, 40f, 2.5f,
                 SafeSemi, 1, 100f, 0f,
                 AllOptics, 0f, 0.20f, 0.06f),
         };
@@ -32,6 +32,10 @@ namespace VRFPS.Core
 
         public static WeaponSpec Get(WeaponId id) =>
             Specs.FirstOrDefault(s => s.Id == id) ?? throw new ArgumentOutOfRangeException(nameof(id));
+
+        /// <summary>Balles d'un chargeur plein (ou d'un tube) de ce type : celui de la première arme qui l'utilise.</summary>
+        public static int MagazineCapacity(AmmoType type) =>
+            (Specs.FirstOrDefault(s => s.Ammo == type) ?? throw new ArgumentOutOfRangeException(nameof(type))).MagazineSize;
 
         /// <summary>Les mires (Optic.None) sont toujours compatibles.</summary>
         public static bool IsCompatible(WeaponId id, Optic optic) =>
