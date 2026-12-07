@@ -153,10 +153,28 @@ namespace VRFPS.EditorTools
             // Cibles mobiles : juste derrière les distances 25 et 50 m, en travers du couloir central.
             BuildTarget(root, "Target_25m_moving", new Vector3(0f, 0f, 28f), 25f, true);
             BuildTarget(root, "Target_50m_moving", new Vector3(0f, 0f, 53f), 50f, true);
+            BuildNightLights(root);
 
             BuildScoreboard(root);
             BuildResetButton(root);
             BuildAmmoCrates(root);
+        }
+
+        /// <summary>
+        /// Projecteurs de nuit (RangeLighting) : un plafonnier sous l'auvent au-dessus de chaque établi (décalé des
+        /// chevrons), une lampe devant chaque cible. Allumés par TimeOfDay le soir et la nuit.
+        /// </summary>
+        static void BuildNightLights(Transform root)
+        {
+            const float z = 0.2f;
+            var benches = new Vector3[RangeRules.Distances.Length];
+            for (int i = 0; i < benches.Length; i++)
+                benches[i] = new Vector3((i - 2) * LaneWidth + 0.6f, RangeDecor.RoofY(z) - 0.13f, z);
+            var targets = new List<(string, Vector3, bool)>();
+            foreach (var t in root.GetComponentsInChildren<Target>())
+                targets.Add((t.name, t.transform.position, (bool)t.GetComponent<MovingTarget>()));
+            RangeLighting.BuildFloodlights(root, benches, targets.ToArray());
+            RangeDecor.MarkStatic(root.Find("LampHousings").gameObject);
         }
 
         // ---------- Maillages du stand (partagés, enregistrés dans Meshes/Range) ----------

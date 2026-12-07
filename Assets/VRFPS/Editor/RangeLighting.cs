@@ -2,6 +2,9 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using Unity.Netcode;
+using VRFPS.Core;
+using VRFPS.Range;
 
 namespace VRFPS.EditorTools
 {
@@ -11,6 +14,7 @@ namespace VRFPS.EditorTools
     /// du ciel, sonde de reflets, brouillard linéaire léger, volume global (ACES, bloom discret, étalonnage léger).
     /// Règle aussi l'asset URP (HDR, MSAA 4x, ombres douces, échelle 1) et active le post-traitement du renderer.
     /// Rien n'est précalculé : pas de lightmap, tout est prêt dès la génération en batch (-nographics).
+    /// Les valeurs viennent de <see cref="SunMath"/> (17 h) ; <see cref="TimeOfDay"/> change l'heure en jeu.
     /// </summary>
     public static class RangeLighting
     {
@@ -20,14 +24,15 @@ namespace VRFPS.EditorTools
         const string PostDataPath = "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset";
 
         /// <summary>Soleil : bas (17°), venant de l'arrière gauche du tireur ; les plaques sont éclairées de face.</summary>
-        public static readonly Quaternion SunRotation = Quaternion.Euler(17f, 55f, 0f);
-        public static readonly Color SunColor = new Color(1f, 0.84f, 0.66f);
-        public static readonly Color FogColor = new Color(0.71f, 0.72f, 0.72f);
+        public static Quaternion SunRotation => SunMath.Get(SunMath.Default).LightRotation;
+        public static Color SunColor => SunMath.Get(SunMath.Default).LightColor;
+        public static Color FogColor => SunMath.Get(SunMath.Default).FogColor;
 
         /// <summary>Construit l'éclairage dans la scène ouverte et renvoie le soleil.</summary>
         public static Light Build()
         {
             ConfigurePipeline();
+            var day = SunMath.Get(SunMath.Default);
 
             var sky = Materials.WithShader("Sky", "Skybox/Procedural");
             sky.SetFloat("_SunDisk", 2f);
@@ -36,7 +41,7 @@ namespace VRFPS.EditorTools
             sky.SetFloat("_AtmosphereThickness", 0.95f);
             sky.SetColor("_SkyTint", new Color(0.5f, 0.53f, 0.58f));
             sky.SetColor("_GroundColor", new Color(0.42f, 0.4f, 0.37f));
-            sky.SetFloat("_Exposure", 1.2f);
+            sky.SetFloat("_Exposure", day.SkyExposure);
             EditorUtility.SetDirty(sky);
             RenderSettings.skybox = sky;
 
@@ -44,9 +49,9 @@ namespace VRFPS.EditorTools
             sun.type = LightType.Directional;
             sun.transform.rotation = SunRotation;
             sun.color = SunColor;
-            sun.intensity = 2.1f;
+            sun.intensity = day.LightIntensity;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.85f;
+            sun.shadowStrength = day.ShadowStrength;
             sun.lightmapBakeType = LightmapBakeType.Realtime;
             sun.gameObject.AddComponent<UniversalAdditionalLightData>();
             RenderSettings.sun = sun;
@@ -54,9 +59,9 @@ namespace VRFPS.EditorTools
             // Ambiance tirée des couleurs du ciel procédural (zénith bleu, horizon voilé chaud, sol brun) :
             // trois couleurs enregistrées dans la scène, sans calcul de sonde d'ambiance ni lightmap.
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.46f, 0.55f, 0.70f);
-            RenderSettings.ambientEquatorColor = new Color(0.60f, 0.56f, 0.50f);
-            RenderSettings.ambientGroundColor = new Color(0.27f, 0.24f, 0.20f);
+            RenderSettings.ambientSkyColor = day.AmbientSky;
+            RenderSettings.ambientEquatorColor = day.AmbientEquator;
+            RenderSettings.ambientGroundColor = day.AmbientGround;
             RenderSettings.ambientIntensity = 1f;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
             RenderSettings.reflectionIntensity = 1f;
@@ -67,12 +72,13 @@ namespace VRFPS.EditorTools
             RenderSettings.fogStartDistance = 40f;
             RenderSettings.fogEndDistance = 1100f;
 
-            // Sonde de reflets temps réel, rendue une fois au chargement, couvrant tout le stand.
+            // Sonde de reflets temps réel couvrant tout le stand, rendue par TimeOfDay au chargement puis à chaque
+            // changement d'heure, une face par image (pas d'à-coup en VR).
             var probe = new GameObject("ReflectionProbe").AddComponent<ReflectionProbe>();
             probe.transform.position = new Vector3(0f, 2f, 20f);
             probe.mode = ReflectionProbeMode.Realtime;
-            probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
-            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
             probe.resolution = 128;
             probe.hdr = true;
             probe.size = new Vector3(600f, 200f, 800f);
@@ -85,7 +91,102 @@ namespace VRFPS.EditorTools
             volume.isGlobal = true;
             volume.priority = 0f;
             volume.sharedProfile = BuildProfile();
+
+            // Heure de la journée : objet réseau de la scène (l'hôte publie l'heure), 17 h par défaut.
+            var time = new GameObject("TimeOfDay");
+            time.AddComponent<NetworkObject>();
+            var tod = time.AddComponent<TimeOfDay>();
+            tod.Preset = SunMath.Default;
+            tod.Sun = sun;
+            tod.Probe = probe;
+            tod.Volume = volume;
             return sun;
+        }
+
+        // ---------- Projecteurs de nuit (sans ombre, éteints de jour) ----------
+
+        public static readonly Color LampColor = new Color(1f, 0.9f, 0.76f);
+
+        /// <summary>
+        /// Groupe des projecteurs, relié au TimeOfDay de la scène : un plafonnier sous l'auvent au-dessus de chaque
+        /// établi, une lampe au sol devant chaque cible (décalée pour les cibles mobiles), visée sur la plaque.
+        /// Spots sans ombre à portée courte : chaque objet n'en reçoit que quelques-uns (limite par objet du Forward).
+        /// </summary>
+        public static GameObject BuildFloodlights(Transform parent, Vector3[] benchLamps, (string name, Vector3 pos, bool moving)[] targets)
+        {
+            var root = new GameObject("Floodlights");
+            root.transform.SetParent(parent, false);
+            // Boîtiers toujours visibles (verre éteint) ; verre allumé, enfant de la lumière, visible seulement la nuit.
+            var housings = new GameObject("LampHousings").transform;
+            housings.SetParent(parent, false);
+            var body = LampMesh(false);
+            var glow = LampMesh(true);
+            var bodyMats = new[] { Materials.SteelGreen, Materials.Get("LampLensOff", new Color(0.55f, 0.55f, 0.52f), smoothness: 0.9f) };
+            var glowMats = new[] { Materials.Get("LampLensOn", new Color(1f, 0.93f, 0.8f), emissive: true) };
+
+            void Lamp(string name, Vector3 pos, Quaternion rot, float angle, float intensity)
+            {
+                var l = Spot(root.transform, name, pos, rot, angle, 6f, intensity);
+                Housing(housings, name, pos, rot, body, bodyMats);
+                Housing(l.transform, "Glow", Vector3.zero, Quaternion.identity, glow, glowMats, local: true);
+            }
+
+            foreach (var p in benchLamps) Lamp("CanopyLamp", p, Quaternion.Euler(90f, 0f, 0f), 110f, 5f);
+            foreach (var t in targets)
+            {
+                var plate = t.pos + Vector3.up * 1.4f; // centre de la plaque (axe à 1 m, plaque de 0,8 m)
+                var at = new Vector3(t.pos.x + (t.moving ? 1f : 0f), 0.25f, t.pos.z - 2.5f);
+                Lamp("TargetLamp " + t.name, at, Quaternion.LookRotation(plate - at), 55f, 11f);
+            }
+            root.SetActive(false); // 17 h : éteints (TimeOfDay les allume le soir et la nuit)
+            var tod = Object.FindAnyObjectByType<TimeOfDay>();
+            if (tod) tod.Floodlights = root;
+            else Debug.LogWarning("[VRFPS] TimeOfDay introuvable : projecteurs non reliés");
+            return root;
+        }
+
+        static Light Spot(Transform parent, string name, Vector3 pos, Quaternion rot, float angle, float range, float intensity)
+        {
+            var l = new GameObject(name).AddComponent<Light>();
+            l.transform.SetParent(parent, false);
+            l.transform.SetPositionAndRotation(pos, rot);
+            l.type = LightType.Spot;
+            l.spotAngle = angle;
+            l.innerSpotAngle = angle * 0.6f;
+            l.range = range;
+            l.intensity = intensity;
+            l.color = LampColor;
+            l.shadows = LightShadows.None;
+            l.lightmapBakeType = LightmapBakeType.Realtime;
+            l.gameObject.AddComponent<UniversalAdditionalLightData>();
+            return l;
+        }
+
+        /// <summary>Boîtier ou verre allumé (repère : verre en +Z), sans collider ni ombre.</summary>
+        static void Housing(Transform parent, string name, Vector3 pos, Quaternion rot, Mesh mesh, Material[] mats, bool local = false)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            if (local) go.transform.SetLocalPositionAndRotation(pos, rot);
+            else go.transform.SetPositionAndRotation(pos, rot);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = mats;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        /// <summary>Boîtier (corps + verre éteint), ou seulement le verre allumé, un peu devant.</summary>
+        static Mesh LampMesh(bool glow)
+        {
+            var k = new MeshKit();
+            if (glow) k.Box(0, new Vector3(0f, 0f, 0.0065f), new Vector3(0.176f, 0.116f, 0.002f), 0f);
+            else
+            {
+                k.Box(0, new Vector3(0f, 0f, -0.05f), new Vector3(0.22f, 0.16f, 0.1f), 0.01f);
+                k.Box(1, new Vector3(0f, 0f, 0.002f), new Vector3(0.18f, 0.12f, 0.006f), 0.002f);
+            }
+            string name = glow ? "LampGlow" : "Lamp";
+            return MeshKit.Save(k.ToMesh(name), $"{RangeDecor.MeshDir}/{name}.asset");
         }
 
         /// <summary>Profil du volume global, enregistré dans Settings (recréé à chaque génération).</summary>

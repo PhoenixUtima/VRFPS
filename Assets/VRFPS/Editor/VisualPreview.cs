@@ -390,7 +390,7 @@ namespace VRFPS.EditorTools
             }
         }
 
-        static Camera MakeCamera(Color bg)
+        internal static Camera MakeCamera(Color bg)
         {
             var cam = new GameObject("PreviewCam").AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
@@ -411,7 +411,7 @@ namespace VRFPS.EditorTools
             return b;
         }
 
-        static void Shoot(Camera cam, Vector3 from, Vector3 at, string file, float fov, int w = 1400, int h = 900)
+        internal static void Shoot(Camera cam, Vector3 from, Vector3 at, string file, float fov, int w = 1400, int h = 900)
         {
             cam.transform.position = from;
             cam.transform.LookAt(at);
