@@ -14,13 +14,25 @@ namespace VRFPS.Tests
             Assert.AreEqual(4, WeaponCatalog.All.Select(w => w.Id).Distinct().Count());
         }
 
+        /// <summary>Chaque arme a la SÉCU en premier cran et le coup par coup.</summary>
+        [Test]
+        public void EveryWeapon_HasSafeFirst_AndSemi()
+        {
+            foreach (var spec in WeaponCatalog.All)
+            {
+                Assert.AreEqual(FireMode.Safe, spec.FireModes[0], spec.Id.ToString());
+                CollectionAssert.Contains(spec.FireModes, FireMode.Semi, spec.Id.ToString());
+            }
+            CollectionAssert.AreEqual(new[] { FireMode.Safe, FireMode.Semi }, WeaponCatalog.Get(WeaponId.Pistol).FireModes);
+        }
+
         [Test]
         public void Rifle_Values()
         {
             var r = WeaponCatalog.Get(WeaponId.Rifle);
             Assert.AreEqual(30, r.MagazineSize);
             Assert.AreEqual(700f, r.RoundsPerMinute);
-            CollectionAssert.AreEqual(new[] { FireMode.Semi, FireMode.Burst, FireMode.Auto }, r.FireModes);
+            CollectionAssert.AreEqual(new[] { FireMode.Safe, FireMode.Semi, FireMode.Burst, FireMode.Auto }, r.FireModes);
             Assert.IsTrue(r.LongGun);
         }
 

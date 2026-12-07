@@ -56,12 +56,21 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void StartsInSemi()
+        {
+            foreach (var spec in WeaponCatalog.All)
+                Assert.AreEqual(FireMode.Semi, new FireControl(spec).Mode, spec.Id.ToString());
+        }
+
+        /// <summary>Sélecteur A : la SÉCU est un cran du cycle (sécurité → coup par coup → rafale → auto).</summary>
+        [Test]
         public void CycleMode_Rifle()
         {
             var (fc, _) = Make(WeaponId.Rifle);
             Assert.AreEqual(FireMode.Semi, fc.Mode);
             Assert.AreEqual(FireMode.Burst, fc.CycleMode());
             Assert.AreEqual(FireMode.Auto, fc.CycleMode());
+            Assert.AreEqual(FireMode.Safe, fc.CycleMode());
             Assert.AreEqual(FireMode.Semi, fc.CycleMode());
         }
 
@@ -69,7 +78,31 @@ namespace VRFPS.Tests
         public void CycleMode_Pistol()
         {
             var (fc, _) = Make(WeaponId.Pistol);
+            Assert.AreEqual(FireMode.Safe, fc.CycleMode());
             Assert.AreEqual(FireMode.Semi, fc.CycleMode());
+        }
+
+        [Test]
+        public void Safe_NeverFires()
+        {
+            var (fc, ammo) = Make(WeaponId.Rifle);
+            fc.SetMode(FireMode.Safe);
+            Assert.AreEqual(FireMode.Safe, fc.Mode);
+            for (int i = 0; i < 50; i++) Assert.AreEqual(0, fc.Tick(i * 0.1f, i % 2 == 0, ref ammo));
+            Assert.AreEqual(30, ammo.Magazine);
+        }
+
+        /// <summary>Sortie de SÉCU gâchette déjà serrée : pas de tir tant qu'on n'a pas relâché (coup par coup).</summary>
+        [Test]
+        public void LeavingSafe_TriggerHeld_WaitsForRelease()
+        {
+            var (fc, ammo) = Make(WeaponId.Pistol);
+            fc.SetMode(FireMode.Safe);
+            Assert.AreEqual(0, fc.Tick(0f, true, ref ammo));
+            fc.SetMode(FireMode.Semi);
+            Assert.AreEqual(0, fc.Tick(0.1f, true, ref ammo));
+            Assert.AreEqual(0, fc.Tick(0.2f, false, ref ammo));
+            Assert.AreEqual(1, fc.Tick(0.3f, true, ref ammo));
         }
 
         [Test]

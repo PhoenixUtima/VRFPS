@@ -63,6 +63,25 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void NewWeapons_StartInSemi()
+        {
+            var inv = new WeaponInventory();
+            foreach (var spec in WeaponCatalog.All) Assert.AreEqual(FireMode.Semi, inv.Get(spec.Id).Mode, spec.Id.ToString());
+        }
+
+        /// <summary>Une arme rangée en SÉCU ressort en SÉCU.</summary>
+        [Test]
+        public void SafeMode_KeptWhenStored()
+        {
+            var inv = new WeaponInventory();
+            inv.TryTake(WeaponId.Rifle, out _);
+            inv.Get(WeaponId.Rifle).Mode = FireMode.Safe;
+            inv.TryTake(WeaponId.Pistol, out _);
+            inv.TryTake(WeaponId.Rifle, out _);
+            Assert.AreEqual(FireMode.Safe, inv.Get(WeaponId.Rifle).Mode);
+        }
+
+        [Test]
         public void WeaponKeepsStateWhenStored()
         {
             var inv = new WeaponInventory();

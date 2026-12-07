@@ -9,19 +9,22 @@ namespace VRFPS.Core
         /// <summary>Tous les viseurs se montent sur toutes les armes (choix de l'utilisateur).</summary>
         static readonly Optic[] AllOptics = { Optic.RedDot, Optic.Holo, Optic.Scope4x, Optic.Scope8x };
 
+        /// <summary>SÉCU en premier cran du sélecteur A ; une arme démarre en coup par coup (WeaponState, FireControl).</summary>
+        static readonly FireMode[] SafeSemi = { FireMode.Safe, FireMode.Semi };
+
         static readonly WeaponSpec[] Specs =
         {
             new WeaponSpec(WeaponId.Pistol, "Pistolet", false, 15, 45, 400f, 1.6f,
-                new[] { FireMode.Semi }, 1, 25f, 0f,
+                SafeSemi, 1, 25f, 0f,
                 AllOptics, 0f, 0.02f, 0.01f),
             new WeaponSpec(WeaponId.Rifle, "Fusil d'assaut", true, 30, 90, 700f, 2.2f,
-                new[] { FireMode.Semi, FireMode.Burst, FireMode.Auto }, 1, 30f, 0f,
+                new[] { FireMode.Safe, FireMode.Semi, FireMode.Burst, FireMode.Auto }, 1, 30f, 0f,
                 AllOptics, 0f, 0.18f, 0.08f),
             new WeaponSpec(WeaponId.Shotgun, "Fusil à pompe", true, 8, 24, 70f, 2.8f,
-                new[] { FireMode.Semi }, 8, 12f, 4f,
+                SafeSemi, 8, 12f, 4f,
                 AllOptics, 0f, 0.12f, 0.05f),
             new WeaponSpec(WeaponId.Sniper, "Fusil de précision", true, 5, 20, 40f, 2.5f,
-                new[] { FireMode.Semi }, 1, 100f, 0f,
+                SafeSemi, 1, 100f, 0f,
                 AllOptics, 0f, 0.20f, 0.06f),
         };
 
