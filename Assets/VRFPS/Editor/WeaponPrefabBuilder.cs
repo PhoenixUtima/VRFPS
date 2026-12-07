@@ -89,6 +89,7 @@ namespace VRFPS.EditorTools
             v.Muzzle = Point(root, "Muzzle", new Vector3(0f, boreY, s.MuzzleZ));
             v.RailStart = Point(root, "RailStart", new Vector3(0f, railY, d.RailZ0));
             v.RailEnd = Point(root, "RailEnd", new Vector3(0f, railY, d.RailZ1));
+            v.TriggerPoint = Point(root, "TriggerPoint", TriggerFace(spec.Id));
 
             // Zones de prise : déclencheurs épousant la poignée (inclinée comme elle) et le garde-main.
             v.GripZone = Zone(root, "GripZone", new Vector3(0f, -0.015f, -0.008f), 0.03f, 0.13f, 1);
@@ -108,6 +109,12 @@ namespace VRFPS.EditorTools
             flash.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             flash.SetActive(false);
             v.MuzzleFlash = flash;
+
+            // Pose crosse calée sur cette poignée : paume contre le flanc, doigts fermés jusqu'au contact, index sur la détente.
+            GripFit.SnapTriggerPoint(v);
+            v.HandFit = GripFit.Solve(v, out var fitLog);
+            if (v.HandFit == null) Debug.LogWarning(fitLog + " | aucun calage trouvé : pose crosse par défaut");
+            else Debug.Log(fitLog);
 
             return PrefabBuilder.Save(root, $"{PrefabBuilder.PrefabDir}/Weapons/{spec.Id}.prefab").GetComponent<WeaponView>();
         }
@@ -129,10 +136,10 @@ namespace VRFPS.EditorTools
             {
                 // Flancs : haut (glissière + carcasse), bas (pontet).
                 k.Box(Poly, new Vector3(sx * xs, 0.0525f, (zEnd - 0.004f) / 2f), new Vector3(t, 0.051f, zEnd + 0.004f), 0.0012f);
-                k.Box(Poly, new Vector3(sx * xs, 0.015f, 0.0485f), new Vector3(t, 0.024f, 0.053f), 0.0012f);
+                k.Box(Poly, new Vector3(sx * xs, 0.011f, 0.0505f), new Vector3(t, 0.032f, 0.057f), 0.0012f);
             }
             k.Box(Poly, new Vector3(0f, 0.0798f, (zEnd - 0.004f) / 2f), new Vector3(2f * xi + 2f * t, t, zEnd + 0.004f), 0.0015f); // dessus
-            k.Box(Poly, new Vector3(0f, 0.0018f, 0.0485f), new Vector3(2f * xi + 2f * t, t, 0.053f), 0.0012f);                     // sous le pontet
+            k.Box(Poly, new Vector3(0f, -0.0022f, 0.0505f), new Vector3(2f * xi + 2f * t, t, 0.057f), 0.0012f);                     // sous le pontet
             k.Box(Poly, new Vector3(0f, 0.0237f, 0.1265f), new Vector3(2f * xi + 2f * t, t, 0.103f), 0.0012f);                      // sous le canon
             k.Box(Poly, new Vector3(0f, 0.051f, zEnd + t / 2f), new Vector3(2f * xi + 2f * t, 0.0575f, t), 0.0015f);               // bout fermé
             // Bourrelet de rétention au-dessus du pontet, rivets.
@@ -193,7 +200,7 @@ namespace VRFPS.EditorTools
             k.Box(Poly, new Vector3(0f, -0.0735f, -0.030f), new Vector3(0.031f, 0.007f, 0.052f), 0.002f);
 
             // Pontet, queue de détente, arrêtoir de culasse, leviers de démontage.
-            k.Extrude(Poly, Band(new[] { V(0.022f, 0.012f), V(0.030f, 0.006f), V(0.052f, 0.006f), V(0.061f, 0.011f), V(0.064f, 0.022f), V(0.063f, 0.032f) }, 0.0045f),
+            k.Extrude(Poly, Band(new[] { V(0.021f, 0.010f), V(0.029f, 0.002f), V(0.054f, 0.002f), V(0.064f, 0.008f), V(0.067f, 0.020f), V(0.066f, 0.032f) }, 0.0045f),
                 -0.0055f, 0.0055f, 0.0015f);
             k.Extrude(Steel, Band(new[] { V(0.036f, 0.030f), V(0.037f, 0.022f), V(0.035f, 0.015f), V(0.031f, 0.010f) }, 0.004f), -0.003f, 0.003f, 0.001f);
             k.Box(Met, new Vector3(-0.0125f, 0.0425f, 0.025f), new Vector3(0.002f, 0.004f, 0.022f), 0.0007f, default, Worn);
@@ -234,9 +241,9 @@ namespace VRFPS.EditorTools
             k.Cylinder(Steel, new Vector3(0.0108f, 0.042f, 0.045f), AlongX, 0.0035f, 0f, 0.0028f, 0.0005f, 14);
 
             Grip(k, 0.0145f);
-            k.Extrude(Met, Band(new[] { V(0.018f, 0.026f), V(0.024f, 0.017f), V(0.044f, 0.016f), V(0.050f, 0.020f), V(0.051f, 0.034f) }, 0.004f),
+            k.Extrude(Met, Band(new[] { V(0.018f, 0.024f), V(0.021f, 0.010f), V(0.046f, 0.008f), V(0.051f, 0.013f), V(0.052f, 0.034f) }, 0.004f),
                 -0.0055f, 0.0055f, 0.0012f, Worn);
-            Trigger(k, 0.034f);
+            Trigger(k, RifleTrigger);
 
             // Chargeur courbe et son talon.
             k.Extrude(Poly, Fillet(3, P(0.058f, 0.030f), P(0.059f, 0.000f), P(0.062f, -0.030f), P(0.068f, -0.060f), P(0.077f, -0.090f),
@@ -290,9 +297,9 @@ namespace VRFPS.EditorTools
             k.Extrude(Poly, Fillet(3, P(-0.050f, 0.036f, 0.002f), P(0.062f, 0.032f, 0.002f), P(0.062f, 0.022f, 0.004f), P(-0.040f, 0.026f, 0.004f)),
                 -0.012f, 0.012f, 0.0015f);
             Grip(k, 0.015f);
-            k.Extrude(Poly, Band(new[] { V(0.019f, 0.026f), V(0.025f, 0.014f), V(0.050f, 0.013f), V(0.058f, 0.018f), V(0.060f, 0.028f) }, 0.0055f),
+            k.Extrude(Poly, Band(new[] { V(0.019f, 0.022f), V(0.023f, 0.003f), V(0.052f, 0.001f), V(0.060f, 0.008f), V(0.062f, 0.026f) }, 0.0055f),
                 -0.006f, 0.006f, 0.0015f);
-            Trigger(k, 0.034f);
+            Trigger(k, ShotgunTrigger);
 
             // Canon (bande ventilée), tube magasin, bouchon moleté, collier, pompe rainurée, barres d'action.
             k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(0.140f, 0f), V(0.140f, 0.0125f), V(0.170f, 0.0125f), V(0.180f, 0.0115f),
@@ -352,9 +359,12 @@ namespace VRFPS.EditorTools
                 k.Box(Met, new Vector3(0f, by + sy * 0.009f, 0.823f), new Vector3(0.016f, 0.004f, 0.054f), 0.0012f, default, Worn);
             k.Cylinder(Rub, new Vector3(0f, by, 0f), default, 0.0045f, 0.8455f, 0.8505f, 0f, 16);
 
-            // Crosse monobloc (garde-main, poignée inclinée, crosse), busc en caoutchouc, plaque de couche.
+            // Crosse monobloc (garde-main, crosse), poignée inclinée affinée (une main en fait le tour) au dos creusé
+            // sous la crosse pour la base du pouce, busc en caoutchouc, plaque de couche.
+            k.Extrude(Poly, Fillet(5, P(0.026f, 0.036f), P(0.022f, 0.026f, 0.004f), P(0.012f, -0.010f, 0.015f), P(-0.006f, -0.072f, 0.006f),
+                P(-0.048f, -0.072f, 0.008f), P(-0.033f, -0.004f, 0.03f), P(-0.030f, 0.016f, 0.006f), P(-0.036f, 0.034f)),
+                -0.0155f, 0.0155f, 0.005f, -1, 50f);
             k.Extrude(Poly, Fillet(5, P(0.480f, 0.059f, 0.006f), P(0.480f, 0.030f, 0.010f), P(0.060f, 0.026f, 0.008f), P(0.022f, 0.026f, 0.004f),
-                P(0.012f, -0.010f, 0.015f), P(-0.006f, -0.072f, 0.006f), P(-0.048f, -0.072f, 0.008f), P(-0.034f, -0.010f, 0.02f),
                 P(-0.050f, 0.020f, 0.02f), P(-0.330f, -0.020f, 0.01f), P(-0.342f, -0.022f, 0.006f), P(-0.345f, 0.088f, 0.008f),
                 P(-0.200f, 0.086f, 0.02f), P(-0.130f, 0.064f, 0.01f), P(-0.120f, 0.059f), P(0.130f, 0.058f)), -0.019f, 0.019f, 0.006f, -1, 50f);
             k.Extrude(Rub, Fillet(3, P(-0.300f, 0.084f), P(-0.175f, 0.084f), P(-0.180f, 0.100f, 0.006f), P(-0.295f, 0.103f, 0.006f)), -0.015f, 0.015f, 0.003f);
@@ -364,9 +374,9 @@ namespace VRFPS.EditorTools
                 -0.0195f, 0.0195f, 0.003f);
 
             // Pontet, détente, chargeur amovible, vis d'action, grenadières.
-            k.Extrude(Met, Band(new[] { V(0.018f, 0.024f), V(0.024f, 0.010f), V(0.058f, 0.010f), V(0.066f, 0.016f), V(0.068f, 0.028f) }, 0.0045f),
+            k.Extrude(Met, Band(new[] { V(0.018f, 0.022f), V(0.022f, 0.004f), V(0.060f, 0.003f), V(0.068f, 0.010f), V(0.070f, 0.026f) }, 0.0045f),
                 -0.0055f, 0.0055f, 0.0012f, Worn);
-            Trigger(k, 0.032f);
+            Trigger(k, SniperTrigger);
             k.Box(Met, new Vector3(0f, 0.016f, 0.104f), new Vector3(0.020f, 0.030f, 0.060f), 0.002f, default, Worn);
             k.Box(Met, new Vector3(0f, 0.022f, 0.138f), new Vector3(0.008f, 0.006f, 0.006f), 0.001f, default, Worn);
             foreach (float z in new[] { 0.150f, -0.090f })
@@ -397,9 +407,23 @@ namespace VRFPS.EditorTools
             k.Extrude(Rub, panel, -halfWidth - 0.0006f, -halfWidth + 0.0002f, 0.0003f);
         }
 
-        static void Trigger(MeshKit k, float z) =>
-            k.Extrude(Steel, Band(new[] { V(z, 0.034f), V(z + 0.001f, 0.027f), V(z - 0.001f, 0.021f), V(z - 0.004f, 0.017f) }, 0.0035f),
+        // Queues de détente : position (z) et longueur sous la carcasse ; pontets assez grands pour un index ganté.
+        static readonly (float Z, float Drop) RifleTrigger = (0.028f, 0.004f), ShotgunTrigger = (0.034f, 0.008f), SniperTrigger = (0.032f, 0.007f);
+
+        /// <summary>Face avant de la queue de détente, au creux de sa courbe (là où se pose la pulpe de l'index).</summary>
+        static Vector3 TriggerFace(WeaponId id)
+        {
+            if (id == WeaponId.Pistol) return new Vector3(0f, 0.019f, 0.038f);
+            var (z, drop) = id == WeaponId.Sniper ? SniperTrigger : id == WeaponId.Shotgun ? ShotgunTrigger : RifleTrigger;
+            return new Vector3(0f, 0.024f - drop * 0.6f, z + 0.00175f);
+        }
+
+        static void Trigger(MeshKit k, (float Z, float Drop) t)
+        {
+            float z = t.Z, d = t.Drop;
+            k.Extrude(Steel, Band(new[] { V(z, 0.036f), V(z + 0.001f, 0.027f - d * 0.4f), V(z - 0.001f, 0.021f - d * 0.8f), V(z - 0.004f, 0.017f - d) }, 0.0035f),
                 -0.0028f, 0.0028f, 0.0008f);
+        }
 
         /// <summary>
         /// Rail crénelé (pas de 10 mm, dents de 5 mm) : dessus des dents à yTop, de z0 à z1,
