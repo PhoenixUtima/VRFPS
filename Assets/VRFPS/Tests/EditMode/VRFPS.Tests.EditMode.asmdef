@@ -4,6 +4,7 @@
     "references": [
         "VRFPS.Core",
         "VRFPS.Runtime",
+        "VRFPS.Editor",
         "Unity.Netcode.Runtime",
         "Unity.Collections",
         "Unity.Networking.Transport",

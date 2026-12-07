@@ -1,5 +1,7 @@
 using UnityEngine;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Unity.Netcode;
 using VRFPS.Core;
 using VRFPS.Net;
@@ -26,8 +28,8 @@ namespace VRFPS.Weapons
 
         public enum ReleaseOutcome { Holstered, Dropped, Stowed }
 
-        /// <summary>Modèle local du propriétaire.</summary>
-        public WeaponInventory Inventory { get; } = new WeaponInventory();
+        /// <summary>Modèle local du propriétaire (recréé au spawn avec les numéros de ce joueur).</summary>
+        public WeaponInventory Inventory { get; private set; } = new WeaponInventory();
         public OpticInventory Optics { get; } = new OpticInventory();
         public GripModel GripModel { get; } = new GripModel();
 
@@ -41,6 +43,12 @@ namespace VRFPS.Weapons
             Loadout.OnValueChanged += OnAnyChanged;
             Grip.OnValueChanged += OnAnyChanged;
             Ammo.OnValueChanged += OnAmmoChanged;
+            if (IsOwner && Inventory.Owner != OwnerClientId)
+            {
+                Inventory = new WeaponInventory(OwnerClientId);
+                AdoptServerAmmo();
+                Publish();
+            }
         }
 
         public override void OnNetworkDespawn()
@@ -74,10 +82,9 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>Propriétaire : sort une arme de l'inventaire dans cette main (par la poignée).</summary>
-        public bool Equip(WeaponId id, HandSide hand)
+        public bool Equip(ItemId item, HandSide hand)
         {
-            var item = Inventory.FindModel(id); // provisoire (étape 1, tâche 3 : Equip par numéro)
-            if (!IsOwner || !item.HasValue || !Inventory.TryTake(item.Value, out _)) return false;
+            if (!IsOwner || !Inventory.TryTake(item, out _)) return false;
             GripModel.ForceGrip(hand);
             Publish();
             return true;
@@ -112,16 +119,24 @@ namespace VRFPS.Weapons
             var item = Inventory.Drop();
             GripModel.Clear();
             Publish();
-            if (item.HasValue) SpawnDroppedRpc((byte)Inventory.Get(item.Value).Model, weaponPose.position, weaponPose.rotation, velocity, angularVelocity);
+            if (item.HasValue) SpawnDroppedRpc(item.Value.Value, (byte)Inventory.Get(item.Value).Model, weaponPose.position, weaponPose.rotation, velocity, angularVelocity);
             return ReleaseOutcome.Dropped;
         }
 
+        /// <summary>
+        /// Hôte : accepte une arme au sol seulement pour un numéro de l'expéditeur, qui n'est pas déjà au sol
+        /// (numéro étranger, périmé ou double lâcher en réseau → refusé sans effet).
+        /// </summary>
+        public static bool AcceptDropRequest(ItemId item, ulong sender, IEnumerable<ItemId> alreadyOnGround) =>
+            !item.IsNone && item.OwnedBy(sender) && !alreadyOnGround.Contains(item);
+
         [Rpc(SendTo.Server)]
-        void SpawnDroppedRpc(byte weapon, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 angular)
+        void SpawnDroppedRpc(uint item, byte model, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 angular)
         {
-            if (!DroppedPrefab) return;
+            var id = new ItemId(item);
+            if (!DroppedPrefab || !AcceptDropRequest(id, OwnerClientId, DroppedWeapon.All.Select(w => w.Item))) return;
             var w = Instantiate(DroppedPrefab, position, rotation);
-            w.Init((WeaponId)weapon, OwnerClientId, velocity, angular);
+            w.Init(id, (WeaponId)model, OwnerClientId, velocity, angular);
             w.NetworkObject.Spawn(true);
         }
 
@@ -134,7 +149,7 @@ namespace VRFPS.Weapons
             if (!IsOwner || !weapon || weapon.OwnerPlayer != OwnerClientId || part == GripPart.None) return false;
             var avatar = GetComponent<PlayerAvatar>();
             if (part == GripPart.Free && !avatar) part = GripPart.Grip;
-            if (!Inventory.TryPickUp(weapon.Id)) return false;
+            if (!Inventory.TryPickUp(weapon.Item)) return false;
             switch (part)
             {
                 case GripPart.Barrel: GripModel.ForceBarrel(hand); break;
@@ -155,7 +170,7 @@ namespace VRFPS.Weapons
         /// <summary>Propriétaire : arme tombée hors du monde, remise dans un étui libre (sinon en réserve).</summary>
         public void RecoverDropped(DroppedWeapon weapon)
         {
-            if (!IsOwner || !Inventory.Recover(weapon.Id)) return;
+            if (!IsOwner || !Inventory.Recover(weapon.Item)) return;
             Publish();
             DespawnDroppedRpc(weapon.NetworkObjectId);
         }
