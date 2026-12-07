@@ -252,5 +252,93 @@ namespace VRFPS.Tests
             Assert.AreEqual(90, l.ChestRounds(AmmoType.Rifle556));
             Assert.AreEqual(3 + 8, l.Magazines.Count, "aucun chargeur en trop");
         }
+
+        // --- E3 : prendre, ranger, lâcher, ramasser ---
+
+        [Test]
+        public void Take_FullestMag_ToHand_RanksCompacted()
+        {
+            var l = New(); var p = l.PouchMags(AmmoType.Rifle556); p[0].Rounds = 10; p[2].Rounds = 20; var fullest = p[1];
+            Assert.IsTrue(l.TakeFromChest(AmmoType.Rifle556, HandSide.Left));
+            Assert.AreSame(fullest, l.InHand(HandSide.Left));
+            Assert.AreEqual(MagLocation.Hand, fullest.Where);
+            CollectionAssert.AreEqual(new[] { 0, 1 }, l.PouchMags(AmmoType.Rifle556).Select(m => m.Slot));
+        }
+
+        [Test]
+        public void Take_Refused_WhenHandFull_OrPouchEmpty()
+        {
+            var l = New(); l.TakeFromChest(AmmoType.Pistol9, HandSide.Left);
+            Assert.IsFalse(l.TakeFromChest(AmmoType.Pistol9, HandSide.Left), "main déjà chargée");
+            l.TakeFromChest(AmmoType.Pistol9, HandSide.Right);
+            l.Drop(HandSide.Left);
+            Assert.IsFalse(l.TakeFromChest(AmmoType.Pistol9, HandSide.Left), "poche vide");
+        }
+
+        [Test]
+        public void Store_KeepsRounds_AtEndOfPouch()
+        {
+            var l = New(); l.TakeFromChest(AmmoType.Rifle556, HandSide.Left); var m = l.InHand(HandSide.Left); m.Rounds = 12;
+            Assert.IsTrue(l.StoreInChest(HandSide.Left));
+            Assert.AreEqual(MagLocation.Chest, m.Where);
+            Assert.AreEqual(2, m.Slot);
+            Assert.AreEqual(12, m.Rounds);
+            Assert.IsNull(l.InHand(HandSide.Left));
+        }
+
+        [Test]
+        public void Store_Refused_WhenPouchFull()
+        {
+            var l = New(new AmmoSettings { RifleMags = 5 });
+            var sixth = l.Magazines.First(m => m.Where == MagLocation.InWeapon && m.Type == AmmoType.Rifle556);
+            sixth.Where = MagLocation.Hand; sixth.Slot = (int)HandSide.Left; // le chargeur inséré, mis en main
+            Assert.IsFalse(l.StoreInChest(HandSide.Left));
+            Assert.AreSame(sixth, l.InHand(HandSide.Left));
+        }
+
+        [Test]
+        public void Drop_ThenPickUp_KeepsRounds()
+        {
+            var l = New(); l.TakeFromChest(AmmoType.Sniper308, HandSide.Right); var m = l.InHand(HandSide.Right); m.Rounds = 3;
+            Assert.AreSame(m, l.Drop(HandSide.Right));
+            Assert.AreEqual(MagLocation.Dropped, m.Where);
+            Assert.IsNull(l.InHand(HandSide.Right));
+            Assert.IsTrue(l.PickUp(m.Id, HandSide.Left));
+            Assert.AreSame(m, l.InHand(HandSide.Left));
+            Assert.AreEqual(3, m.Rounds);
+            Assert.IsFalse(l.PickUp(m.Id, HandSide.Right), "n'est plus au sol");
+        }
+
+        [Test]
+        public void DroppedOldestFirst_FollowsDropOrder_RemoveForgets()
+        {
+            var l = New(); l.TakeFromChest(AmmoType.Rifle556, HandSide.Left); var a = l.Drop(HandSide.Left);
+            l.TakeFromChest(AmmoType.Pistol9, HandSide.Left); var b = l.Drop(HandSide.Left);
+            CollectionAssert.AreEqual(new[] { a, b }, l.DroppedOldestFirst());
+            Assert.IsTrue(l.Remove(a.Id));
+            CollectionAssert.AreEqual(new[] { b }, l.DroppedOldestFirst());
+            Assert.IsFalse(l.Magazines.Contains(a), "le chargeur disparu emporte ses balles");
+        }
+
+        [Test]
+        public void Creative_TakeNeverEmptiesPouch_StoreRemovesMag()
+        {
+            var l = New(GameMode.Creative); int n = l.Magazines.Count; var pouch = l.PouchMags(AmmoType.Rifle556)[0];
+            Assert.IsTrue(l.TakeFromChest(AmmoType.Rifle556, HandSide.Left));
+            Assert.AreNotSame(pouch, l.InHand(HandSide.Left));
+            Assert.AreEqual(30, l.InHand(HandSide.Left).Rounds);
+            Assert.AreEqual(1, l.PouchMags(AmmoType.Rifle556).Count);
+            Assert.AreEqual(n + 1, l.Magazines.Count);
+            Assert.IsTrue(l.StoreInChest(HandSide.Left));
+            Assert.AreEqual(n, l.Magazines.Count, "aucune accumulation");
+        }
+
+        [Test]
+        public void Mirror_CannotCreateCreativeMag()
+        {
+            var src = New(GameMode.Creative); var mirror = new MagazineLedger(src.Settings, null);
+            mirror.Restore(src.Magazines, src.Chambers, src.ChestShells);
+            Assert.IsFalse(mirror.TakeFromChest(AmmoType.Rifle556, HandSide.Left));
+        }
     }
 }

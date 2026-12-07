@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace VRFPS.Core
 {
@@ -13,6 +14,9 @@ namespace VRFPS.Core
         readonly ItemIdAllocator _ids;
         readonly List<MagazineState> _mags = new List<MagazineState>();
         readonly List<ChamberState> _chambers = new List<ChamberState>();
+        /// <summary>Ordre des lâchers (hôte seulement, non publié) : le plus ancien disparaît le premier.</summary>
+        readonly Dictionary<ItemId, long> _droppedAt = new Dictionary<ItemId, long>();
+        long _dropCount;
 
         public AmmoSettings Settings { get; }
         public IReadOnlyList<MagazineState> Magazines => _mags;
@@ -264,5 +268,107 @@ namespace VRFPS.Core
             if (c == null) return default;
             return new AmmoState(LoadedRounds(weapon), c.Chambered, ChestRounds(WeaponCatalog.Get(c.Model).Ammo));
         }
+
+        // ---------- E3 : plastron, main, sol ----------
+
+        /// <summary>Chargeur tenu par cette main, ou null.</summary>
+        public MagazineState InHand(HandSide hand)
+        {
+            foreach (var m in _mags) if (m.Where == MagLocation.Hand && m.Slot == (int)hand) return m;
+            return null;
+        }
+
+        /// <summary>Chargeurs de la poche de ce type, par rang.</summary>
+        public IReadOnlyList<MagazineState> PouchMags(AmmoType type) =>
+            _mags.Where(m => m.Where == MagLocation.Chest && m.Type == type).OrderBy(m => m.Slot).ToList();
+
+        void CompactPouch(AmmoType type)
+        {
+            var pouch = PouchMags(type);
+            for (int i = 0; i < pouch.Count; i++) pouch[i].Slot = i;
+        }
+
+        static void PutInHand(MagazineState m, HandSide hand)
+        {
+            m.Where = MagLocation.Hand;
+            m.Weapon = ItemId.None;
+            m.Slot = (int)hand;
+        }
+
+        /// <summary>
+        /// La main prend un chargeur dans la poche de ce type. Réel : le plus plein (à égalité le plus petit rang),
+        /// rangs restants renumérotés. Créatif : un chargeur plein neuf, la poche ne bouge pas (refusé au miroir).
+        /// Refusé si la main tient déjà un chargeur ou si la poche est vide.
+        /// </summary>
+        public bool TakeFromChest(AmmoType type, HandSide hand)
+        {
+            if (InHand(hand) != null) return false;
+            var pouch = PouchMags(type);
+            if (pouch.Count == 0) return false;
+            if (Settings.Mode == GameMode.Creative)
+            {
+                if (_ids == null) return false;
+                PutInHand(NewMag(type, WeaponCatalog.MagazineCapacity(type)), hand);
+                return true;
+            }
+            var best = pouch[0];
+            foreach (var m in pouch) if (m.Rounds > best.Rounds) best = m;
+            PutInHand(best, hand);
+            CompactPouch(type);
+            return true;
+        }
+
+        /// <summary>
+        /// Range le chargeur de cette main dans la poche de son type, au dernier rang, avec ses balles. Refusé sans
+        /// chargeur ou poche pleine (<see cref="ChestLayout.PouchCapacity"/>). Créatif : le chargeur disparaît.
+        /// </summary>
+        public bool StoreInChest(HandSide hand)
+        {
+            var m = InHand(hand);
+            if (m == null) return false;
+            if (Settings.Mode == GameMode.Creative) { _mags.Remove(m); return true; }
+            int n = PouchMags(m.Type).Count;
+            if (n >= ChestLayout.PouchCapacity) return false;
+            m.Where = MagLocation.Chest;
+            m.Slot = n;
+            return true;
+        }
+
+        /// <summary>Le chargeur de cette main tombe au sol (renvoyé), ou null sans chargeur.</summary>
+        public MagazineState Drop(HandSide hand)
+        {
+            var m = InHand(hand);
+            if (m == null) return null;
+            m.Where = MagLocation.Dropped;
+            m.Slot = 0;
+            _droppedAt[m.Id] = ++_dropCount;
+            return m;
+        }
+
+        /// <summary>La main ramasse ce chargeur au sol. Refusé si elle en tient déjà un ou s'il n'est pas au sol.</summary>
+        public bool PickUp(ItemId mag, HandSide hand)
+        {
+            var m = Mag(mag);
+            if (m == null || m.Where != MagLocation.Dropped || InHand(hand) != null) return false;
+            _droppedAt.Remove(m.Id);
+            PutInHand(m, hand);
+            return true;
+        }
+
+        /// <summary>Retire un chargeur (disparition au sol), avec ses balles.</summary>
+        public bool Remove(ItemId mag)
+        {
+            var m = Mag(mag);
+            if (m == null) return false;
+            if (m.Where == MagLocation.InWeapon)
+                foreach (var c in _chambers) if (c.Inserted == m.Id) c.Inserted = ItemId.None;
+            _droppedAt.Remove(m.Id);
+            return _mags.Remove(m);
+        }
+
+        /// <summary>Chargeurs au sol, du plus anciennement lâché au plus récent.</summary>
+        public IReadOnlyList<MagazineState> DroppedOldestFirst() =>
+            _mags.Where(m => m.Where == MagLocation.Dropped)
+                .OrderBy(m => _droppedAt.TryGetValue(m.Id, out var t) ? t : 0L).ToList();
     }
 }
