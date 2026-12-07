@@ -38,6 +38,7 @@ Les raccourcis par modèle (`RequestFire/RequestReload(WeaponId)`, `Equip(Weapon
   - Affichage `29+1`.
   - Un chargeur à moitié vide garde ses balles.
 - Arme neuve : chargeur de `MagazineSize` balles inséré puis **armé**, soit `MagazineSize − 1` dans le chargeur plus 1 dans la chambre (14+1, 29+1, 4+1 ; le fusil à pompe a un tube de 7+1). Le total ne change pas par rapport à aujourd'hui.
+- **Deux armes en main** (utilisateur, 2026-12-07 ; étape à part) et **arme au dernier qui l'a tenue** : ne jamais supposer une seule arme en main par joueur, ni indexer un état par (joueur, modèle). L'état des munitions et du rechargement est rattaché à l'arme (`ItemId`) ; un geste en cours, à la main (`HandSide`). Le chargeur engagé et la cartouche chambrée suivent l'arme quand elle change de porteur (transfert à l'étape 9).
 - Poches du plastron en E1-E2 : fixes, une par chargeur de la dotation (3 / 3 / 2). Les poches selon les armes portées arriveront à l'étape 3.
 - Hors périmètre : pas de visuel de chargeur, pas de geste, pas de bac par type (étapes 3 à 5). `WeaponSpec.ReserveAmmo` et `ReloadSeconds` restent (l'audio et le minutage provisoire de B s'en servent) ; ils seront retirés à l'étape 4.
 - Tests : `tools/run-tests.sh EditMode|PlayMode [filtre]` (le filtre est un nom de test complet ou partiel, par ex. `VRFPS.Tests.MagazineLedgerTests`). Unity doit être fermé sur le projet.
