@@ -1,0 +1,42 @@
+namespace VRFPS.Core
+{
+    /// <summary>Un chargeur numéroté : il garde ses balles où qu'il soit (arme, plastron, main, sol).</summary>
+    public sealed class MagazineState
+    {
+        public ItemId Id { get; }
+        public AmmoType Type { get; }
+        /// <summary>Balles d'un chargeur plein de ce type (catalogue).</summary>
+        public int Capacity { get; }
+        public int Rounds;
+        public MagLocation Where;
+        /// <summary>Arme qui le contient (si <see cref="Where"/> = InWeapon).</summary>
+        public ItemId Weapon;
+        /// <summary>Rang dans la poche (Chest) ou main (Hand, valeur de HandSide).</summary>
+        public int Slot;
+
+        public MagazineState(ItemId id, AmmoType type, int rounds)
+        {
+            Id = id;
+            Type = type;
+            Capacity = WeaponCatalog.MagazineCapacity(type);
+            Rounds = rounds;
+        }
+    }
+
+    /// <summary>État d'une arme : chargeur inséré (ou tube du fusil à pompe), cartouche chambrée, culasse bloquée.</summary>
+    public sealed class ChamberState
+    {
+        public ItemId Weapon { get; }
+        public WeaponId Model { get; }
+        public ItemId Inserted;
+        public int TubeRounds;
+        public bool Chambered;
+        public bool BoltLocked;
+
+        public ChamberState(ItemId weapon, WeaponId model)
+        {
+            Weapon = weapon;
+            Model = model;
+        }
+    }
+}
