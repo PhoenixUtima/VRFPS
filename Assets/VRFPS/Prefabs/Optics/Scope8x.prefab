@@ -51,6 +51,7 @@ MonoBehaviour:
   LensRadius: 0.018
   Lens: {fileID: 3626849009580565514}
   TubeLength: 0.43
+  Button: {fileID: 0}
 --- !u!1 &2028931208807995822
 GameObject:
   m_ObjectHideFlags: 0

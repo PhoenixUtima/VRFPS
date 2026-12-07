@@ -63,7 +63,7 @@ namespace VRFPS.Net
 
         public static LoadoutNet FromInventory(WeaponInventory inv)
         {
-            var l = new LoadoutNet { _inHand = inv.InHand.HasValue ? (byte)inv.InHand.Value : NoWeapon };
+            var l = new LoadoutNet { _inHand = inv.InHandModel.HasValue ? (byte)inv.InHandModel.Value : NoWeapon };
             foreach (WeaponId id in Enum.GetValues(typeof(WeaponId)))
                 l = l.With(id, WeaponSlotNet.From(inv.Get(id))).WithLocation(id, inv.Location(id));
             return l;

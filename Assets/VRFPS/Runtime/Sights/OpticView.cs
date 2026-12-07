@@ -14,6 +14,8 @@ namespace VRFPS.Sights
         public Renderer Lens;
         /// <summary>Longueur du tube devant la lentille : la caméra de lunette ne doit pas filmer l'intérieur.</summary>
         public float TubeLength;
+        /// <summary>Bouton de réglage (point rouge / holo) : appui court = réticule, appui long = couleur.</summary>
+        public Transform Button;
 
         public bool IsScope => Type == Optic.Scope4x || Type == Optic.Scope8x;
     }

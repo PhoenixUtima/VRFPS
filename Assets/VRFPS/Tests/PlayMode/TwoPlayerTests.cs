@@ -25,12 +25,14 @@ namespace VRFPS.Tests
         {
             PlayerPrefabFactory.Populate(m_PlayerPrefab);
             _templates = TestTemplates.Create(m_PlayerPrefab);
+            TestTemplates.AddReflexGlass(m_PlayerPrefab);
         }
 
         protected override void OnServerAndClientsCreated()
         {
             _targetPrefab = CreateNetworkObjectPrefab("Target");
             _targetPrefab.AddComponent<Target>();
+            TestNetwork.UseFreePort(m_NetworkManagers);
             base.OnServerAndClientsCreated();
         }
 
@@ -92,6 +94,37 @@ namespace VRFPS.Tests
             var seenView = seen.GetComponent<WeaponRig>().Current;
             Assert.Less(Quaternion.Angle(seenView.transform.rotation, hostView.transform.rotation), 1f);
             Assert.IsTrue(seen.GetComponent<PlayerLoadout>().Grip.Value.Anchor.HasValue, "ancre reçue");
+        }
+
+        [UnityTest]
+        public IEnumerator Client_SeesHostSightSettings()
+        {
+            var host = HostPlayerOnHost;
+            var avatar = host.GetComponent<PlayerAvatar>();
+            avatar.RightHand.SetPositionAndRotation(new Vector3(0.3f, 1.3f, 0.4f), Quaternion.LookRotation(Vector3.up, Vector3.back));
+            Assert.IsTrue(host.GetComponent<PlayerLoadout>().Equip(WeaponId.Rifle, HandSide.Right));
+            yield return null; yield return null;
+            var mount = host.GetComponent<OpticMount>();
+            avatar.LeftHand.position = mount.Current.Button.position;
+            yield return null;
+            var tuning = host.GetComponent<SightTuning>();
+            Assert.IsTrue(tuning.TriggerPressed(HandSide.Left));
+            tuning.TriggerReleased(HandSide.Left);              // court : point + cercle
+            Assert.IsTrue(tuning.TriggerPressed(HandSide.Left));
+            yield return new WaitForSeconds(PressTimer.LongSeconds + 0.15f); // long : vert
+            tuning.TriggerReleased(HandSide.Left);
+
+            var seen = HostPlayerOnClient;
+            var block = new MaterialPropertyBlock();
+            yield return WaitForConditionOrTimeOut(() =>
+            {
+                var v = seen.GetComponent<OpticMount>().Current;
+                if (!v || !v.Lens) return false;
+                v.Lens.GetPropertyBlock(block);
+                return Mathf.Approximately(block.GetFloat("_ReticleType"), (int)Reticle.DotCircle)
+                       && Mathf.Abs(block.GetColor("_ReticleColor").g - SightReticles.Green.g) < 1e-3f;
+            });
+            AssertOnTimeout("le client ne voit pas le réticule réglé par l'hôte");
         }
 
         [UnityTest]

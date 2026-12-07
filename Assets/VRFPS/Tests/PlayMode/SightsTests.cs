@@ -14,6 +14,7 @@ namespace VRFPS.Tests
     {
         public SightsTests() : base(HostOrServer.Host) { }
         protected override int NumberOfClients => 0;
+        protected override void OnServerAndClientsCreated() => TestNetwork.UseFreePort(m_NetworkManagers);
         protected override void OnCreatePlayerPrefab() => PlayerPrefabFactory.Populate(m_PlayerPrefab);
 
         GameObject _templates;

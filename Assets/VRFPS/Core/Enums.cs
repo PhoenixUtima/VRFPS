@@ -17,4 +17,6 @@ namespace VRFPS.Core
     public enum GameMode : byte { Real, Creative }
     /// <summary>Où se trouve une arme : en main, dans un étui (dos gauche / droit, cuisse), en réserve (menu X) ou au sol.</summary>
     public enum WeaponLocation : byte { Hand, BackLeft, BackRight, Thigh, Reserve, Dropped }
+    /// <summary>Qui a créé un objet (et choisi son numéro) : son propriétaire, ou l'hôte.</summary>
+    public enum ItemCreator : byte { Owner, Host }
 }

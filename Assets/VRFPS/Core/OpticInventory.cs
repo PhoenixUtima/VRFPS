@@ -25,12 +25,12 @@ namespace VRFPS.Core
 
         public bool TryAttach(WeaponState weapon, Optic optic, float railPos)
         {
-            if (optic == Optic.None || !Contains(optic) || !WeaponCatalog.IsCompatible(weapon.Id, optic))
+            if (optic == Optic.None || !Contains(optic) || !WeaponCatalog.IsCompatible(weapon.Model, optic))
                 return false;
             Detach(weapon);
             _stored.Remove(optic);
             weapon.Optic = optic;
-            var spec = WeaponCatalog.Get(weapon.Id);
+            var spec = WeaponCatalog.Get(weapon.Model);
             weapon.RailPos = Mathf.Clamp(railPos, spec.RailMin, spec.RailMax);
             return true;
         }

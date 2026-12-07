@@ -8,6 +8,11 @@ namespace VRFPS.Tests
     /// <summary>Armes et viseurs minimaux (sans prefabs générés) branchés sur un prefab joueur de test.</summary>
     public static class TestTemplates
     {
+        static Material _reflex;
+        /// <summary>Matériau partagé des vitres de test (point rouge / holo).</summary>
+        public static Material ReflexMaterial =>
+            _reflex ? _reflex : (_reflex = new Material(Shader.Find("VRFPS/ReflexSight")) { name = "TestReflex" });
+
         static Transform Child(Transform parent, string name, Vector3 pos)
         {
             var t = new GameObject(name).transform;
@@ -55,6 +60,27 @@ namespace VRFPS.Tests
                 mount.Prefabs[(int)o] = ov;
             }
             return templates;
+        }
+
+        /// <summary>
+        /// Ajoute aux viseurs point rouge / holo une vitre au shader du viseur et un bouton de réglage. À part : la vitre est
+        /// un maillage, elle changerait la boîte Body des armes de test (calculée sur les maillages) au sol.
+        /// </summary>
+        public static void AddReflexGlass(GameObject playerPrefab)
+        {
+            foreach (var ov in playerPrefab.GetComponent<OpticMount>().Prefabs)
+            {
+                if (!ov || !SightReticles.IsAdjustable(ov.Type)) continue;
+                var glass = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Object.DestroyImmediate(glass.GetComponent<Collider>());
+                glass.name = "Glass";
+                glass.transform.SetParent(ov.LensCenter, false);
+                glass.transform.localScale = new Vector3(0.03f, 0.03f, 1f);
+                var r = glass.GetComponent<Renderer>();
+                r.sharedMaterial = ReflexMaterial;
+                ov.Lens = r;
+                ov.Button = Child(ov.transform, "Button", new Vector3(0f, 0.02f, -0.04f));
+            }
         }
     }
 }

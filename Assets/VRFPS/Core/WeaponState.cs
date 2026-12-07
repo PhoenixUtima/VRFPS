@@ -1,17 +1,20 @@
 namespace VRFPS.Core
 {
-    /// <summary>État d'une arme du joueur, conservé quand elle est rangée.</summary>
+    /// <summary>État d'une arme du joueur (un exemplaire, désigné par son numéro), conservé quand elle est rangée.</summary>
     public sealed class WeaponState
     {
-        public WeaponId Id { get; }
+        /// <summary>Numéro unique de cet exemplaire.</summary>
+        public ItemId Item { get; }
+        /// <summary>Modèle (catalogue, prefab, sons).</summary>
+        public WeaponId Model { get; }
         public AmmoState Ammo;
         public FireMode Mode;
         public Optic Optic;
         public float RailPos;
 
-        public WeaponState(WeaponId id) { Id = id; }
+        public WeaponState(ItemId item, WeaponId model) { Item = item; Model = model; }
 
-        public static WeaponState CreateDefault(WeaponSpec spec) => new WeaponState(spec.Id)
+        public static WeaponState CreateDefault(ItemId item, WeaponSpec spec) => new WeaponState(item, spec.Id)
         {
             Ammo = AmmoState.Full(spec),
             Mode = FireMode.Semi,

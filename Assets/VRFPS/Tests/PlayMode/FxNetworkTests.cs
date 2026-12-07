@@ -29,6 +29,7 @@ namespace VRFPS.Tests
         {
             _targetPrefab = CreateNetworkObjectPrefab("FxTarget");
             _targetPrefab.AddComponent<Target>();
+            TestNetwork.UseFreePort(m_NetworkManagers);
             base.OnServerAndClientsCreated();
         }
 

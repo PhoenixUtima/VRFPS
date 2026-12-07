@@ -1,10 +1,12 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace VRFPS.Core
 {
     /// <summary>
-    /// Où est chaque arme (main, étuis du dos et de la cuisse, réserve, sol) et son état.
+    /// Où est chaque arme du joueur (main, étuis du dos et de la cuisse, réserve, sol) et son état. Chaque arme est un
+    /// exemplaire désigné par son numéro (<see cref="ItemId"/>) ; son modèle (<see cref="WeaponId"/>) dit ce que c'est.
     /// Dos : armes longues, une par épaule. Cuisse : le pistolet. Réserve : l'arme en trop, accessible par le menu X.
     /// Une arme au sol ne revient qu'en la ramassant à la main.
     /// </summary>
@@ -13,98 +15,128 @@ namespace VRFPS.Core
         /// <summary>Ordre de recherche d'un étui libre.</summary>
         static readonly WeaponLocation[] Holsters = { WeaponLocation.BackRight, WeaponLocation.BackLeft, WeaponLocation.Thigh };
 
-        readonly Dictionary<WeaponId, WeaponState> _states;
-        readonly Dictionary<WeaponId, WeaponLocation> _loc;
+        readonly List<ItemId> _all = new List<ItemId>();
+        readonly Dictionary<ItemId, WeaponState> _states = new Dictionary<ItemId, WeaponState>();
+        readonly Dictionary<ItemId, WeaponLocation> _loc = new Dictionary<ItemId, WeaponLocation>();
 
-        public WeaponInventory()
+        /// <summary>Numéro de l'arme de départ de ce modèle (Pistol 1, Rifle 2, Shotgun 3, Sniper 4).</summary>
+        public static ItemId StarterItem(ulong owner, WeaponId model) => ItemId.Make(owner, ItemCreator.Owner, (uint)model + 1);
+
+        public WeaponInventory() : this(0) { }
+
+        /// <summary>Les 4 armes de départ du joueur <paramref name="owner"/>, à leurs emplacements de départ.</summary>
+        public WeaponInventory(ulong owner)
         {
-            _states = WeaponCatalog.All.ToDictionary(s => s.Id, WeaponState.CreateDefault);
-            _loc = new Dictionary<WeaponId, WeaponLocation>
+            Owner = owner;
+            foreach (var spec in WeaponCatalog.All)
             {
-                [WeaponId.Pistol] = WeaponLocation.Thigh,
-                [WeaponId.Rifle] = WeaponLocation.BackRight,
-                [WeaponId.Sniper] = WeaponLocation.BackLeft,
-                [WeaponId.Shotgun] = WeaponLocation.Reserve,
-            };
+                var item = StarterItem(owner, spec.Id);
+                _all.Add(item);
+                _states[item] = WeaponState.CreateDefault(item, spec);
+                _loc[item] = StartLocation(spec.Id);
+            }
         }
 
-        public WeaponState Get(WeaponId id) => _states[id];
-        public WeaponLocation Location(WeaponId id) => _loc[id];
+        static WeaponLocation StartLocation(WeaponId model) => model switch
+        {
+            WeaponId.Pistol => WeaponLocation.Thigh,
+            WeaponId.Rifle => WeaponLocation.BackRight,
+            WeaponId.Sniper => WeaponLocation.BackLeft,
+            _ => WeaponLocation.Reserve,
+        };
 
-        public WeaponId? InHand
+        public ulong Owner { get; }
+        /// <summary>Toutes les armes, dans l'ordre du catalogue.</summary>
+        public IReadOnlyList<ItemId> All => _all;
+        public bool Contains(ItemId item) => _states.ContainsKey(item);
+        public WeaponState Get(ItemId item) => _states[item];
+        public WeaponLocation Location(ItemId item) => _loc[item];
+
+        public ItemId? InHand
         {
             get
             {
-                foreach (var kv in _loc) if (kv.Value == WeaponLocation.Hand) return kv.Key;
+                foreach (var item in _all) if (_loc[item] == WeaponLocation.Hand) return item;
                 return null;
             }
         }
 
-        /// <summary>Armes rangées sur soi (étuis et réserve), triées.</summary>
-        public IReadOnlyList<WeaponId> Stored =>
-            _loc.Where(kv => IsHolster(kv.Value) || kv.Value == WeaponLocation.Reserve).Select(kv => kv.Key).OrderBy(id => id).ToList();
+        public WeaponId? InHandModel => InHand is ItemId i ? _states[i].Model : (WeaponId?)null;
+
+        /// <summary>Armes rangées sur soi (étuis et réserve), triées par modèle puis numéro.</summary>
+        public IReadOnlyList<ItemId> Stored =>
+            _all.Where(i => IsHolster(_loc[i]) || _loc[i] == WeaponLocation.Reserve)
+                .OrderBy(i => _states[i].Model).ThenBy(i => i).ToList();
 
         /// <summary>Arme dans cet étui, ou null.</summary>
-        public WeaponId? At(WeaponLocation holster)
+        public ItemId? At(WeaponLocation holster)
         {
-            foreach (var kv in _loc) if (kv.Value == holster) return kv.Key;
+            foreach (var item in _all) if (_loc[item] == holster) return item;
+            return null;
+        }
+
+        /// <summary>Premier exemplaire de ce modèle (tests et ponts par modèle seulement).</summary>
+        public ItemId? FindModel(WeaponId model)
+        {
+            foreach (var item in _all) if (_states[item].Model == model) return item;
             return null;
         }
 
         public static bool IsHolster(WeaponLocation l) =>
             l == WeaponLocation.BackLeft || l == WeaponLocation.BackRight || l == WeaponLocation.Thigh;
 
-        public static bool Accepts(WeaponLocation holster, WeaponId id)
+        public static bool Accepts(WeaponLocation holster, WeaponId model)
         {
-            bool longGun = WeaponCatalog.Get(id).LongGun;
+            bool longGun = WeaponCatalog.Get(model).LongGun;
             return holster == WeaponLocation.Thigh ? !longGun
                  : IsHolster(holster) && longGun;
         }
 
         /// <summary>Menu X : prend une arme rangée (étui ou réserve). L'arme tenue va dans un étui libre, sinon en réserve.</summary>
-        public bool TryTake(WeaponId id, out WeaponId? previous)
+        public bool TryTake(ItemId item, out ItemId? previous)
         {
             previous = InHand;
-            var from = _loc[id];
+            if (!Contains(item)) return false;
+            var from = _loc[item];
             if (from == WeaponLocation.Hand || from == WeaponLocation.Dropped) return false;
-            _loc[id] = WeaponLocation.Hand;
+            _loc[item] = WeaponLocation.Hand;
             if (previous.HasValue) PutAway(previous.Value, from);
             return true;
         }
 
         /// <summary>Main dans un étui : dégaine l'arme qui s'y trouve.</summary>
-        public bool TryDraw(WeaponLocation holster, out WeaponId id)
+        public bool TryDraw(WeaponLocation holster, out ItemId item)
         {
-            id = default;
+            item = default;
             var at = At(holster);
             if (!IsHolster(holster) || !at.HasValue) return false;
-            id = at.Value;
-            return TryTake(id, out _);
+            item = at.Value;
+            return TryTake(item, out _);
         }
 
         /// <summary>Lâchée dans un étui libre qui l'accepte : l'arme tenue y est rangée.</summary>
         public bool TryHolster(WeaponLocation holster)
         {
-            var id = InHand;
-            if (!id.HasValue || !IsHolster(holster) || !Accepts(holster, id.Value) || At(holster).HasValue) return false;
-            _loc[id.Value] = holster;
+            var item = InHand;
+            if (!item.HasValue || !IsHolster(holster) || !Accepts(holster, _states[item.Value].Model) || At(holster).HasValue) return false;
+            _loc[item.Value] = holster;
             return true;
         }
 
         /// <summary>Lâchée ailleurs : l'arme tenue tombe au sol. Renvoie l'arme lâchée.</summary>
-        public WeaponId? Drop()
+        public ItemId? Drop()
         {
-            var id = InHand;
-            if (id.HasValue) _loc[id.Value] = WeaponLocation.Dropped;
-            return id;
+            var item = InHand;
+            if (item.HasValue) _loc[item.Value] = WeaponLocation.Dropped;
+            return item;
         }
 
         /// <summary>Ramasse une arme au sol ; l'arme tenue va dans un étui libre, sinon en réserve.</summary>
-        public bool TryPickUp(WeaponId id)
+        public bool TryPickUp(ItemId item)
         {
-            if (_loc[id] != WeaponLocation.Dropped) return false;
+            if (!Contains(item) || _loc[item] != WeaponLocation.Dropped) return false;
             var previous = InHand;
-            _loc[id] = WeaponLocation.Hand;
+            _loc[item] = WeaponLocation.Hand;
             if (previous.HasValue) PutAway(previous.Value, null);
             return true;
         }
@@ -112,30 +144,44 @@ namespace VRFPS.Core
         /// <summary>Range l'arme tenue sans la lâcher au sol (perte de suivi de la manette).</summary>
         public void Stow()
         {
-            var id = InHand;
-            if (id.HasValue) PutAway(id.Value, null);
+            var item = InHand;
+            if (item.HasValue) PutAway(item.Value, null);
         }
 
         /// <summary>Arme au sol perdue (tombée hors du monde) : revient dans un étui libre, sinon en réserve.</summary>
-        public bool Recover(WeaponId id)
+        public bool Recover(ItemId item)
         {
-            if (_loc[id] != WeaponLocation.Dropped) return false;
-            PutAway(id, null);
+            if (!Contains(item) || _loc[item] != WeaponLocation.Dropped) return false;
+            PutAway(item, null);
             return true;
         }
 
-        void PutAway(WeaponId id, WeaponLocation? vacated)
+        // Ponts temporaires par modèle (étape 1, retirés à la fin de l'étape).
+        [Obsolete("Étape 1 : passer par ItemId")] public WeaponState Get(WeaponId model) => _states[FindModel(model).Value];
+        [Obsolete("Étape 1 : passer par ItemId")] public WeaponLocation Location(WeaponId model) => _loc[FindModel(model).Value];
+        [Obsolete("Étape 1 : passer par ItemId")]
+        public bool TryTake(WeaponId model, out WeaponId? previous)
         {
-            if (vacated.HasValue && IsHolster(vacated.Value) && Accepts(vacated.Value, id) && !At(vacated.Value).HasValue)
+            bool ok = TryTake(FindModel(model).Value, out ItemId? prev);
+            previous = prev.HasValue ? _states[prev.Value].Model : (WeaponId?)null;
+            return ok;
+        }
+        [Obsolete("Étape 1 : passer par ItemId")] public bool TryPickUp(WeaponId model) => TryPickUp(FindModel(model).Value);
+        [Obsolete("Étape 1 : passer par ItemId")] public bool Recover(WeaponId model) => Recover(FindModel(model).Value);
+
+        void PutAway(ItemId item, WeaponLocation? vacated)
+        {
+            var model = _states[item].Model;
+            if (vacated.HasValue && IsHolster(vacated.Value) && Accepts(vacated.Value, model) && !At(vacated.Value).HasValue)
             {
-                _loc[id] = vacated.Value;
+                _loc[item] = vacated.Value;
                 return;
             }
             foreach (var h in Holsters)
             {
-                if (Accepts(h, id) && !At(h).HasValue) { _loc[id] = h; return; }
+                if (Accepts(h, model) && !At(h).HasValue) { _loc[item] = h; return; }
             }
-            _loc[id] = WeaponLocation.Reserve;
+            _loc[item] = WeaponLocation.Reserve;
         }
     }
 }

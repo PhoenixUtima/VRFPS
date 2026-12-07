@@ -17,6 +17,12 @@ namespace VRFPS.Tests
 
         protected override int NumberOfClients => 0;
 
+        protected override void OnServerAndClientsCreated() => TestNetwork.UseFreePort(m_NetworkManagers);
+        protected override void OnNewClientCreated(NetworkManager networkManager)
+        {
+            TestNetwork.Follow(m_ServerNetworkManager, networkManager);
+            base.OnNewClientCreated(networkManager);
+        }
         protected override void OnCreatePlayerPrefab() => PlayerPrefabFactory.Populate(m_PlayerPrefab);
 
         [UnityTest]
