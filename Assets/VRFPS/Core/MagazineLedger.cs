@@ -62,7 +62,7 @@ namespace VRFPS.Core
         {
             var spec = WeaponCatalog.Get(c.Model);
             if (spec.Feed == FeedKind.TubeShells)
-                c.TubeRounds = spec.MagazineSize - 1;
+                c.TubeRounds = TubeCapacity(c.Model);
             else if (_ids != null)
             {
                 var m = NewMag(spec.Ammo, spec.MagazineSize - 1);
@@ -165,9 +165,12 @@ namespace VRFPS.Core
             return best != null && best.Rounds > current ? best : null;
         }
 
+        /// <summary>Cartouches que contient le tube plein : MagazineSize − 1 (la dernière est chambrée), soit 7 + 1.</summary>
+        public static int TubeCapacity(WeaponId model) => WeaponCatalog.Get(model).MagazineSize - 1;
+
         int ShellsToLoad(ChamberState c)
         {
-            int room = WeaponCatalog.Get(c.Model).MagazineSize - c.TubeRounds;
+            int room = TubeCapacity(c.Model) - c.TubeRounds;
             return System.Math.Max(0, Settings.Mode == GameMode.Creative ? room : System.Math.Min(room, ChestShells));
         }
 
@@ -178,7 +181,7 @@ namespace VRFPS.Core
             if (c == null) return false;
             if (IsTube(c)) return ShellsToLoad(c) > 0;
             var inserted = Mag(c.Inserted);
-            if (Settings.Mode == GameMode.Creative) return _ids != null && (inserted == null || inserted.Rounds < inserted.Capacity);
+            if (Settings.Mode == GameMode.Creative) return inserted == null || inserted.Rounds < inserted.Capacity;
             return SwapCandidate(c, inserted) != null;
         }
 
@@ -192,6 +195,7 @@ namespace VRFPS.Core
         {
             if (!CanQuickSwap(weapon)) return false;
             var c = Chamber(weapon);
+            if (Settings.Mode == GameMode.Creative && !IsTube(c) && _ids == null) return false; // miroir : seul l'hôte crée des chargeurs
             if (IsTube(c))
             {
                 int n = ShellsToLoad(c);

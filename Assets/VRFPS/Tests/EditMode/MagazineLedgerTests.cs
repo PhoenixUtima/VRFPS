@@ -1,6 +1,7 @@
 using System.Linq;
 using NUnit.Framework;
 using VRFPS.Core;
+using VRFPS.Net;
 
 namespace VRFPS.Tests
 {
@@ -197,6 +198,20 @@ namespace VRFPS.Tests
             Assert.AreEqual(30, l.ChestRounds(AmmoType.Rifle556));
         }
 
+        /// <summary>Le miroir (sans allocateur) répond comme l'hôte en créatif ; seul l'hôte crée le chargeur neuf.</summary>
+        [Test]
+        public void Mirror_Creative_CanQuickSwap()
+        {
+            var settings = new AmmoSettings { Mode = GameMode.Creative };
+            var host = New(settings); var r = W(WeaponId.Rifle); host.ForceState(r, 10, true);
+            var mirror = new MagazineLedger(settings, null);
+            mirror.Restore(host.Magazines.Select(m => MagazineNet.From(m).ToState()),
+                host.Chambers.Select(c => ChamberNet.From(c).ToState()), host.ChestShells);
+            Assert.IsTrue(host.CanQuickSwap(r));
+            Assert.IsTrue(mirror.CanQuickSwap(r), "B accepté chez le propriétaire");
+            Assert.IsFalse(mirror.QuickSwap(r), "le miroir ne fabrique pas de chargeur");
+        }
+
         [Test]
         public void QuickSwap_Creative_Refused_WhenInsertedFull()
         {
@@ -209,14 +224,21 @@ namespace VRFPS.Tests
         {
             var l = New(); var s = W(WeaponId.Shotgun); l.ForceState(s, 2, true);
             Assert.IsTrue(l.QuickSwap(s));
-            Assert.AreEqual(8, l.Chamber(s).TubeRounds);
-            Assert.AreEqual(2, l.ChestShells);
+            Assert.AreEqual(7, l.Chamber(s).TubeRounds, "tube de 7 (+ 1 chambrée)");
+            Assert.AreEqual(3, l.ChestShells);
+        }
+
+        /// <summary>Pompe neuve : 7 + 1, tube déjà plein (décision de utilisateur-52, relecture point 3).</summary>
+        [Test]
+        public void QuickSwap_NewShotgun_Refused()
+        {
+            Assert.IsFalse(New().CanQuickSwap(W(WeaponId.Shotgun)));
         }
 
         [Test]
         public void QuickSwap_Shotgun_Refused_WhenTubeFullOrNoShells()
         {
-            var l = New(); var s = W(WeaponId.Shotgun); l.ForceState(s, 8, true);
+            var l = New(); var s = W(WeaponId.Shotgun); l.ForceState(s, 7, true);
             Assert.IsFalse(l.QuickSwap(s), "tube plein");
             var empty = New(new AmmoSettings { StartShells = 0 }); empty.ForceState(s, 2, true);
             Assert.IsFalse(empty.QuickSwap(s), "plus de cartouches");
