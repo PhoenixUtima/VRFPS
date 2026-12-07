@@ -78,6 +78,7 @@ namespace VRFPS.Tests
             Assert.AreEqual("SEMI", HudText.Mode(FireMode.Semi));
             Assert.AreEqual("RAFALE", HudText.Mode(FireMode.Burst));
             Assert.AreEqual("AUTO", HudText.Mode(FireMode.Auto));
+            Assert.AreEqual("SÛR", HudText.Mode(FireMode.Safe));
             Assert.AreEqual("Lunette ×8", HudText.Optic(Optic.Scope8x));
             Assert.AreEqual("Point rouge ×1", HudText.Optic(Optic.RedDot));
             Assert.AreEqual("Mire", HudText.Optic(Optic.None));

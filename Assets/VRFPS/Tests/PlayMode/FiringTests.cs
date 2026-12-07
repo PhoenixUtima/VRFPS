@@ -146,6 +146,21 @@ namespace VRFPS.Tests
             Assert.AreEqual(0, t.Hits);
         }
 
+        /// <summary>Arme en SÉCU (mode publié par le propriétaire) : l'hôte refuse le tir, sans décompter de balle.</summary>
+        [UnityTest]
+        public IEnumerator Server_RejectsFireInSafe()
+        {
+            var t = Target(new Vector3(1f, 1f, 0.2f));
+            var l = LoadoutNet.Default.WithInHand(WeaponId.Rifle);
+            var slot = l.Get(WeaponId.Rifle);
+            Loadout.Loadout.Value = l.With(WeaponId.Rifle, new WeaponSlotNet(slot.Optic, slot.RailPos, FireMode.Safe));
+            yield return null;
+            Firing.RequestFire(WeaponId.Rifle, Origin, Vector3.forward);
+            yield return null; yield return null;
+            Assert.AreEqual(0, t.Hits);
+            Assert.AreEqual(30, Loadout.Ammo.Value.Get(WeaponId.Rifle).Magazine);
+        }
+
         [UnityTest]
         public IEnumerator Server_RejectsWeaponNotInHand()
         {

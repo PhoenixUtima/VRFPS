@@ -116,7 +116,7 @@ namespace VRFPS.Tests
             var view = Player.GetComponent<WeaponRig>().Current;
             var h = HandTestWeapons.Hand(Player, HandSide.Right);
             Assert.AreEqual(HandPoseMode.Crosse, h.Mode);
-            Assert.Less(Vector3.Distance(h.transform.position, view.GripPoint.position), 0.01f, "main collée au point de prise");
+            Assert.Less(Vector3.Distance(h.transform.position, HandVisual.CrossePose(view, HandSide.Right).position), 0.01f, "main collée au point de prise (calage de l'arme)");
             // Main inclinée comme la poignée, dans le plan de l'arme.
             Assert.Less(Vector3.Angle(h.transform.up, view.GripPoint.rotation * Quaternion.Euler(HandPoses.CrosseTiltDeg, 0f, 0f) * Vector3.up), 1f);
         }

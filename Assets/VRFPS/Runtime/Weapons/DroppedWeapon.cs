@@ -19,9 +19,13 @@ namespace VRFPS.Weapons
 
         public static readonly List<DroppedWeapon> All = new List<DroppedWeapon>();
 
+        readonly NetworkVariable<uint> _item = new NetworkVariable<uint>();
         readonly NetworkVariable<byte> _weapon = new NetworkVariable<byte>();
         readonly NetworkVariable<ulong> _owner = new NetworkVariable<ulong>();
 
+        /// <summary>Numéro de cet exemplaire.</summary>
+        public ItemId Item => new ItemId(_item.Value);
+        /// <summary>Modèle.</summary>
         public WeaponId Id => (WeaponId)_weapon.Value;
         public ulong OwnerPlayer => _owner.Value;
         public WeaponView View { get; private set; }
@@ -49,12 +53,20 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>Hôte, avant Spawn.</summary>
-        public void Init(WeaponId id, ulong owner, Vector3 velocity, Vector3 angular)
+        public void Init(ItemId item, WeaponId model, ulong owner, Vector3 velocity, Vector3 angular)
         {
-            _weapon.Value = (byte)id;
+            _item.Value = item.Value;
+            _weapon.Value = (byte)model;
             _owner.Value = owner;
             _launchVelocity = velocity;
             _launchAngular = angular;
+        }
+
+        /// <summary>L'arme au sol de ce numéro, ou null.</summary>
+        public static DroppedWeapon Find(ItemId item)
+        {
+            foreach (var w in All) if (w && w.Item == item) return w;
+            return null;
         }
 
         public override void OnNetworkSpawn()

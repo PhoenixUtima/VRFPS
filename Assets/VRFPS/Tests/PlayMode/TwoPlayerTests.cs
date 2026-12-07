@@ -49,6 +49,19 @@ namespace VRFPS.Tests
         GameObject HostPlayerOnClient => m_PlayerNetworkObjects[m_ClientNetworkManagers[0].LocalClientId][HostId].gameObject;
 
         [UnityTest]
+        public IEnumerator EachPlayer_HasOwnItemIds()
+        {
+            var client = m_ClientNetworkManagers[0];
+            ulong clientId = client.LocalClientId;
+            var inv = m_PlayerNetworkObjects[clientId][clientId].GetComponent<PlayerLoadout>().Inventory;
+            Assert.IsTrue(inv.All.All(i => i.OwnedBy(clientId) && i.Creator == ItemCreator.Owner), "numéros du client");
+            CollectionAssert.AreEqual(new uint[] { 1, 2, 3, 4 }, inv.All.Select(i => i.Serial).ToArray());
+            var hostInv = HostPlayerOnHost.GetComponent<PlayerLoadout>().Inventory;
+            Assert.IsTrue(hostInv.All.All(i => i.OwnedBy(HostId)), "numéros de l'hôte");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator Client_SeesHostWeaponOpticAndHands()
         {
             var host = HostPlayerOnHost;

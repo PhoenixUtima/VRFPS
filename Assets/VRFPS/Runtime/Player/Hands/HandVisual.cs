@@ -107,7 +107,7 @@ namespace VRFPS.Player.Hands
             var frame = transform.parent;
             if (mode != HandPoseMode.Free && frame)
             {
-                var world = mode == HandPoseMode.Crosse ? CrossePose(view) : SupportPose((CapsuleCollider)view.BarrelZone, frame);
+                var world = mode == HandPoseMode.Crosse ? CrossePose(view, Side) : SupportPose((CapsuleCollider)view.BarrelZone, frame);
                 _attachedPos = frame.InverseTransformPoint(world.position);
                 _attachedRot = Quaternion.Inverse(frame.rotation) * world.rotation;
             }
@@ -127,7 +127,7 @@ namespace VRFPS.Player.Hands
             Vector3 pos; Quaternion rot;
             if (mode == HandPoseMode.Free) { pos = FreeOffset; rot = Quaternion.Euler(FreeEuler); }
             else { pos = _attachedPos; rot = _attachedRot; }
-            HandPoses.Solve(mode, _flex, _target);
+            HandPoses.Solve(mode, _flex, _target, mode == HandPoseMode.Crosse ? view.HandFit : null);
 
             if (w >= 1f)
             {
@@ -144,9 +144,15 @@ namespace VRFPS.Player.Hands
             ApplyAngles(_shown);
         }
 
-        /// <summary>Pose crosse : centre du poing au point de prise, main inclinée comme la poignée.</summary>
-        public static Pose CrossePose(WeaponView view) =>
-            new Pose(view.GripPoint.position, view.GripPoint.rotation * Quaternion.Euler(HandPoses.CrosseTiltDeg, 0f, 0f));
+        /// <summary>
+        /// Pose crosse : main inclinée comme la poignée, centre du poing au point de prise décalé du calage de l'arme
+        /// (<see cref="WeaponView.HandFit"/>, en miroir pour la main gauche) : la paume contre le flanc de la poignée.
+        /// </summary>
+        public static Pose CrossePose(WeaponView view, HandSide side)
+        {
+            var rot = view.GripPoint.rotation * Quaternion.Euler(HandPoses.CrosseTiltDeg, 0f, 0f);
+            return new Pose(view.GripPoint.position + rot * CrosseFit.OffsetFor(view.HandFit, side), rot);
+        }
 
         bool _barrelReversed, _barrelSideKnown;
 

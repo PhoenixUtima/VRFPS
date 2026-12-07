@@ -183,6 +183,24 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator ReleaseInAir_DroppedWeaponCarriesItem()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return null; yield return null;
+            Hands.GripReleased(HandSide.Right);
+            yield return new WaitForSeconds(1.5f);
+            var dropped = FindDropped(WeaponId.Rifle);
+            Assert.AreEqual(Loadout.Item(WeaponId.Rifle), dropped.Item);
+            Assert.AreSame(dropped, DroppedWeapon.Find(Loadout.Item(WeaponId.Rifle)));
+
+            Avatar.RightHand.position = dropped.View.GripPoint.position;
+            Hands.GripPressed(HandSide.Right);
+            yield return null; yield return null;
+            Assert.AreEqual(Loadout.Item(WeaponId.Rifle), Loadout.Inventory.InHand);
+        }
+
+        [UnityTest]
         public IEnumerator PickUpByBarrel_HangsFromHand()
         {
             yield return Stand();
