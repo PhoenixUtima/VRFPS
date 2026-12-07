@@ -53,18 +53,25 @@ namespace VRFPS.Core
             if (c != null) return c;
             c = new ChamberState(weapon, model);
             _chambers.Add(c);
-            var spec = WeaponCatalog.Get(model);
+            LoadNew(c);
+            return c;
+        }
+
+        /// <summary>Arme comme neuve : chargeur plein (ou tube plein) inséré, puis armé.</summary>
+        void LoadNew(ChamberState c)
+        {
+            var spec = WeaponCatalog.Get(c.Model);
             if (spec.Feed == FeedKind.TubeShells)
                 c.TubeRounds = spec.MagazineSize - 1;
             else if (_ids != null)
             {
                 var m = NewMag(spec.Ammo, spec.MagazineSize - 1);
                 m.Where = MagLocation.InWeapon;
-                m.Weapon = weapon;
+                m.Weapon = c.Weapon;
                 c.Inserted = m.Id;
             }
             c.Chambered = true;
-            return c;
+            c.BoltLocked = false;
         }
 
         /// <summary>Vide les poches et la cartouchière, puis applique la dotation de départ (rangs 0..n-1 par type).</summary>
@@ -143,6 +150,97 @@ namespace VRFPS.Core
             else if (Mag(c.Inserted) is MagazineState m) m.Rounds = loadedRounds;
             c.Chambered = chambered;
             c.BoltLocked = !chambered && loadedRounds == 0;
+        }
+
+        /// <summary>Chargeur du plastron que B insérerait (réel) : le plus plein du type, s'il l'est plus que l'inséré.</summary>
+        MagazineState SwapCandidate(ChamberState c, MagazineState inserted)
+        {
+            var type = WeaponCatalog.Get(c.Model).Ammo;
+            MagazineState best = null;
+            foreach (var m in _mags)
+                if (m.Where == MagLocation.Chest && m.Type == type
+                    && (best == null || m.Rounds > best.Rounds || (m.Rounds == best.Rounds && m.Slot < best.Slot)))
+                    best = m;
+            int current = inserted?.Rounds ?? 0;
+            return best != null && best.Rounds > current ? best : null;
+        }
+
+        int ShellsToLoad(ChamberState c)
+        {
+            int room = WeaponCatalog.Get(c.Model).MagazineSize - c.TubeRounds;
+            return System.Math.Max(0, Settings.Mode == GameMode.Creative ? room : System.Math.Min(room, ChestShells));
+        }
+
+        /// <summary>B possible : voir <see cref="QuickSwap"/>.</summary>
+        public bool CanQuickSwap(ItemId weapon)
+        {
+            var c = Chamber(weapon);
+            if (c == null) return false;
+            if (IsTube(c)) return ShellsToLoad(c) > 0;
+            var inserted = Mag(c.Inserted);
+            if (Settings.Mode == GameMode.Creative) return _ids != null && (inserted == null || inserted.Rounds < inserted.Capacity);
+            return SwapCandidate(c, inserted) != null;
+        }
+
+        /// <summary>
+        /// Échange provisoire (B), jusqu'à l'étape 4, qui garde exactement le compte des balles. Réel : le chargeur le
+        /// plus plein du plastron (plus plein que l'inséré) est inséré, l'inséré prend la poche libérée avec ses
+        /// balles. Créatif : un chargeur plein neuf remplace l'inséré, qui disparaît. Tube : cartouches de la
+        /// cartouchière. Puis armement automatique si la chambre est vide.
+        /// </summary>
+        public bool QuickSwap(ItemId weapon)
+        {
+            if (!CanQuickSwap(weapon)) return false;
+            var c = Chamber(weapon);
+            if (IsTube(c))
+            {
+                int n = ShellsToLoad(c);
+                c.TubeRounds += n;
+                if (Settings.Mode != GameMode.Creative) ChestShells -= n;
+            }
+            else
+            {
+                var inserted = Mag(c.Inserted);
+                if (Settings.Mode == GameMode.Creative)
+                {
+                    if (inserted != null) _mags.Remove(inserted);
+                    var spec = WeaponCatalog.Get(c.Model);
+                    var fresh = NewMag(spec.Ammo, spec.MagazineSize);
+                    fresh.Where = MagLocation.InWeapon;
+                    fresh.Weapon = weapon;
+                    c.Inserted = fresh.Id;
+                }
+                else
+                {
+                    var taken = SwapCandidate(c, inserted);
+                    int pouch = taken.Slot;
+                    taken.Where = MagLocation.InWeapon;
+                    taken.Weapon = weapon;
+                    taken.Slot = 0;
+                    c.Inserted = taken.Id;
+                    if (inserted != null)
+                    {
+                        inserted.Where = MagLocation.Chest;
+                        inserted.Weapon = ItemId.None;
+                        inserted.Slot = pouch;
+                    }
+                }
+            }
+            if (!c.Chambered) Feed(c);
+            return true;
+        }
+
+        /// <summary>Bac bouche-trou : chaque arme redevient neuve (chargeur plein armé), puis dotation de départ.</summary>
+        public void RefillAll()
+        {
+            foreach (var c in _chambers)
+            {
+                var inserted = Mag(c.Inserted);
+                if (inserted != null) _mags.Remove(inserted);
+                c.Inserted = ItemId.None;
+                LoadNew(c);
+            }
+            FillChest();
         }
     }
 }
