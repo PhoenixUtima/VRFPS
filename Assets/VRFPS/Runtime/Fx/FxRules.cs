@@ -65,6 +65,13 @@ namespace VRFPS.Fx
         public const int MaxCasings = 120;
         /// <summary>Durée au sol avant disparition (s) ; réglable plus tard dans le menu (rester / disparaître / durée).</summary>
         public const float CasingLife = 45f;
+        /// <summary>Portée paume → douille pour l'attraper avec la gâchette latérale (m).</summary>
+        public const float CasingGrabReach = 0.07f;
+        /// <summary>
+        /// Douille tenue, dans le repère de prise de la main (centre du poing, +Y côté pouce, +Z vers l'avant) : elle
+        /// dépasse du poing côté pouce, debout (son axe Z suit le +Y de la main). À régler au casque.
+        /// </summary>
+        public static readonly Pose HeldCasingPose = new Pose(new Vector3(0f, 0.03f, 0.006f), Quaternion.Euler(-90f, 0f, 0f));
         public const int MaxMarks = 48;
         public const int FlashesPerWeapon = 4;
         /// <summary>Tintements signalés par douille (les rebonds suivants sont silencieux).</summary>

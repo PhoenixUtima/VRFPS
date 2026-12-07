@@ -24,9 +24,11 @@ namespace VRFPS.Player
         HolsterRig _holsters;
         WeaponWheel _weaponWheel;
         OpticWheel _opticWheel;
+        CasingHands _casings;
 
         void Awake()
         {
+            _casings = GetComponent<CasingHands>();
             _avatar = GetComponent<PlayerAvatar>();
             _loadout = GetComponent<PlayerLoadout>();
             _holsters = GetComponent<HolsterRig>();
@@ -64,7 +66,8 @@ namespace VRFPS.Player
             if (_rail.TryGrabMounted(hand, palm)) return;
             if (_rig.TryGrabWeapon(hand)) return;
             if (TryDraw(hand, palm)) return;
-            TryPickUp(hand, palm);
+            if (TryPickUp(hand, palm)) return;
+            if (_casings) _casings.TryGrab(hand, palm); // douille : en dernier
         }
 
         /// <summary>Main par-dessus l'épaule ou à la cuisse : dégaine l'arme rangée là.</summary>
@@ -101,6 +104,7 @@ namespace VRFPS.Player
         public void GripReleased(HandSide hand)
         {
             if (!IsOwner) return;
+            if (_casings && _casings.Release(hand)) return;
             if (_rail.Release(hand)) return;
             _rig.ReleaseWeapon(hand);
         }
