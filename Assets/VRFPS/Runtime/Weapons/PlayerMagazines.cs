@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+using Unity.Netcode;
+using VRFPS.Core;
+using VRFPS.Net;
+
+namespace VRFPS.Weapons
+{
+    /// <summary>
+    /// Munitions d'un joueur par chargeurs numérotés. L'hôte tient le ledger qui fait foi et le publie dans des
+    /// listes lues par tous ; chaque machine en reconstruit un miroir (le propriétaire y prédit ses tirs).
+    /// </summary>
+    public class PlayerMagazines : NetworkBehaviour
+    {
+        /// <summary>Réglages des munitions utilisés par l'hôte (en attendant le menu de l'étape 6).</summary>
+        public static AmmoSettings DefaultSettings = new AmmoSettings();
+
+        public readonly NetworkList<MagazineNet> Magazines = new NetworkList<MagazineNet>(
+            null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        public readonly NetworkList<ChamberNet> Chambers = new NetworkList<ChamberNet>(
+            null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        public readonly NetworkVariable<byte> ChestShells = new NetworkVariable<byte>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        /// <summary>Miroir de l'état publié, sur chaque machine.</summary>
+        public MagazineLedger Mirror { get; private set; } = new MagazineLedger(new AmmoSettings(), null);
+
+        /// <summary>Ledger qui fait foi (hôte seulement ; null ailleurs).</summary>
+        public MagazineLedger Server { get; private set; }
+
+        /// <summary>Levé après chaque reconstruction du miroir.</summary>
+        public event Action Changed;
+
+        PlayerLoadout _loadout;
+        bool _dirty;
+
+        public override void OnNetworkSpawn()
+        {
+            _loadout = GetComponent<PlayerLoadout>();
+            Magazines.OnListChanged += OnMagazinesChanged;
+            Chambers.OnListChanged += OnChambersChanged;
+            ChestShells.OnValueChanged += OnShellsChanged;
+            if (IsServer)
+            {
+                Server = new MagazineLedger(DefaultSettings, new ItemIdAllocator(OwnerClientId, ItemCreator.Host));
+                if (_loadout) _loadout.Loadout.OnValueChanged += OnLoadoutChanged;
+                EnsureWeapons();
+                Server.FillChest();
+                ServerPublish();
+            }
+            AdoptServer();
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            Magazines.OnListChanged -= OnMagazinesChanged;
+            Chambers.OnListChanged -= OnChambersChanged;
+            ChestShells.OnValueChanged -= OnShellsChanged;
+            if (_loadout) _loadout.Loadout.OnValueChanged -= OnLoadoutChanged;
+        }
+
+        void OnMagazinesChanged(NetworkListEvent<MagazineNet> _) => _dirty = true;
+        void OnChambersChanged(NetworkListEvent<ChamberNet> _) => _dirty = true;
+        void OnShellsChanged(byte _, byte __) => _dirty = true;
+
+        void OnLoadoutChanged(LoadoutNet _, LoadoutNet __)
+        {
+            if (Server == null) return;
+            int before = Server.Chambers.Count;
+            EnsureWeapons();
+            if (Server.Chambers.Count != before) ServerPublish();
+        }
+
+        void Update()
+        {
+            if (!_dirty) return;
+            AdoptServer();
+        }
+
+        /// <summary>Reconstruit le miroir depuis les listes publiées.</summary>
+        public void AdoptServer()
+        {
+            _dirty = false;
+            if (!IsSpawned) return;
+            var mags = new List<MagazineState>(Magazines.Count);
+            foreach (var m in Magazines) mags.Add(m.ToState());
+            var chambers = new List<ChamberState>(Chambers.Count);
+            foreach (var c in Chambers) chambers.Add(c.ToState());
+            if (Server != null && !ReferenceEquals(Mirror.Settings, Server.Settings))
+                Mirror = new MagazineLedger(Server.Settings, null);
+            Mirror.Restore(mags, chambers, ChestShells.Value);
+            Changed?.Invoke();
+        }
+
+        /// <summary>Hôte : charge les armes du LoadoutNet que le ledger ne connaît pas encore.</summary>
+        void EnsureWeapons()
+        {
+            if (Server == null || !_loadout) return;
+            var loadout = _loadout.Loadout.Value;
+            for (int i = 0; i < loadout.Count; i++)
+            {
+                var e = loadout.Entry(i);
+                if (!e.Item.IsNone) Server.EnsureWeapon(e.Item, e.Model);
+            }
+        }
+
+        bool ServerApply(Func<MagazineLedger, bool> rule)
+        {
+            if (Server == null) return false;
+            EnsureWeapons();
+            bool ok = rule(Server);
+            ServerPublish();
+            return ok;
+        }
+
+        public bool ServerConsumeShot(ItemId weapon) => ServerApply(l => l.ConsumeShot(weapon));
+        public bool ServerCanQuickSwap(ItemId weapon)
+        {
+            if (Server == null) return false;
+            EnsureWeapons();
+            return Server.CanQuickSwap(weapon);
+        }
+
+        public bool ServerQuickSwap(ItemId weapon) => ServerApply(l => l.QuickSwap(weapon));
+        public void ServerRefillAll() => ServerApply(l => { l.RefillAll(); return true; });
+        public void ServerForceState(ItemId weapon, int loadedRounds, bool chambered) =>
+            ServerApply(l => { l.ForceState(weapon, loadedRounds, chambered); return true; });
+
+        /// <summary>Hôte : aligne les listes sur le ledger (remplace ce qui diffère, ajoute ou retire en fin).</summary>
+        public void ServerPublish()
+        {
+            if (Server == null || !IsSpawned) return;
+            Sync(Magazines, Server.Magazines, MagazineNet.From);
+            Sync(Chambers, Server.Chambers, ChamberNet.From);
+            byte shells = (byte)Math.Clamp(Server.ChestShells, 0, 255);
+            if (ChestShells.Value != shells) ChestShells.Value = shells;
+        }
+
+        static void Sync<TNet, TState>(NetworkList<TNet> list, IReadOnlyList<TState> states, Func<TState, TNet> convert)
+            where TNet : unmanaged, IEquatable<TNet>
+        {
+            for (int i = 0; i < states.Count; i++)
+            {
+                var v = convert(states[i]);
+                if (i < list.Count) { if (!list[i].Equals(v)) list[i] = v; }
+                else list.Add(v);
+            }
+            while (list.Count > states.Count) list.RemoveAt(list.Count - 1);
+        }
+
+        /// <summary>Propriétaire : prédit un tir dans le miroir (l'hôte le confirme ou le corrige).</summary>
+        public bool PredictShot(ItemId weapon) => Mirror.ConsumeShot(weapon);
+    }
+}
