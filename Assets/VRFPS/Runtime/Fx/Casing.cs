@@ -24,6 +24,16 @@ namespace VRFPS.Fx
         [NonSerialized] public WeaponId Weapon;
         [NonSerialized] public float Born;
         public int Bounces { get; private set; }
+        /// <summary>Tenue en main : cinématique, sans collision, n'expire pas et n'est pas recyclée.</summary>
+        public bool Held { get; private set; }
+
+        /// <summary>Prise en main : la douille suit la main (l'appelant la place), sans physique.</summary>
+        public void Hold()
+        {
+            Held = true;
+            Body.isKinematic = true;
+            if (Collider) Collider.enabled = false;
+        }
 
         /// <summary>Remet la douille en jeu à cette pose, avec cette vitesse et cette rotation.</summary>
         public void Launch(WeaponId weapon, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 angularVelocity, float now)
@@ -31,6 +41,8 @@ namespace VRFPS.Fx
             Weapon = weapon;
             Born = now;
             Bounces = 0;
+            Held = false;
+            if (Collider) Collider.enabled = true;
             transform.SetPositionAndRotation(position, rotation);
             transform.localScale = Vector3.one;
             Body.position = position;

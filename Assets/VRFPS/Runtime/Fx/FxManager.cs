@@ -93,7 +93,7 @@ namespace VRFPS.Fx
                 int weapon = w;
                 _flashes[w] = new FxPool<MuzzleFlashFx>(FxRules.FlashesPerWeapon, () => CreateFlash(weapon), f => f != null);
             }
-            _casings = new FxPool<Casing>(FxRules.MaxCasings, CreateCasing, c => c != null);
+            _casings = new FxPool<Casing>(FxRules.MaxCasings, CreateCasing, c => c != null, c => c.Held);
             _marks = new FxPool<ImpactMark>(FxRules.MaxMarks, CreateMark, m => m != null);
 
             if (_lib)
@@ -291,6 +291,63 @@ namespace VRFPS.Fx
             IgnoreShooter(c.Collider, shooterRoot, now);
             c.Launch(id, pos, rot, vel, axis * e.Spin, now);
             LastCasing = c;
+        }
+
+        // ---------- Douilles attrapées ----------
+
+        /// <summary>Attrape la douille active, non tenue, la plus proche de la paume dans la portée ; sinon null.</summary>
+        public Casing GrabCasing(Vector3 palm, float reach)
+        {
+            if (_casings == null) return null;
+            Casing best = null;
+            float bestD = reach;
+            for (int i = 0; i < _casings.Count; i++)
+            {
+                if (!_casings.IsActive(i)) continue;
+                var c = _casings.ItemAt(i);
+                if (!c || c.Held || !c.gameObject.activeSelf) continue;
+                float d = Vector3.Distance(c.transform.position, palm);
+                if (d <= bestD) { best = c; bestD = d; }
+            }
+            if (best) best.Hold();
+            return best;
+        }
+
+        /// <summary>Douille tenue par un autre joueur (affichage dans sa main) ; null si le pool est tout occupé.</summary>
+        public Casing ShowHeldCasing(WeaponId weapon)
+        {
+            var c = _casings?.Get();
+            if (!c) return null;
+            ConfigureCasing(c, FxRules.Ejection(weapon).Kind);
+            c.Weapon = weapon;
+            c.Born = Time.time;
+            c.gameObject.SetActive(true);
+            c.Hold();
+            return c;
+        }
+
+        /// <summary>Lâcher : la douille repart de cette pose avec cette vitesse, puis vit 45 s comme les autres.</summary>
+        public void ThrowCasing(Casing c, Pose pose, Vector3 velocity, Vector3 angular, Transform throwerRoot)
+        {
+            if (!c) return;
+            float now = Time.time;
+            if (throwerRoot) IgnoreShooter(c.Collider, throwerRoot, now);
+            c.Launch(c.Weapon, pose.position, pose.rotation, velocity, angular, now);
+        }
+
+        /// <summary>Rend une douille d'affichage au pool sans la lâcher (joueur parti en la tenant).</summary>
+        public void ReturnCasing(Casing c)
+        {
+            if (!c || _casings == null) return;
+            c.gameObject.SetActive(false);
+            _casings.Release(c);
+        }
+
+        /// <summary>Lâcher sans élan, là où elle est.</summary>
+        public void DropCasing(Casing c)
+        {
+            if (!c) return;
+            ThrowCasing(c, new Pose(c.transform.position, c.transform.rotation), Vector3.zero, Vector3.zero, null);
         }
 
         void ConfigureCasing(Casing c, CasingKind kind)
@@ -567,7 +624,7 @@ namespace VRFPS.Fx
             {
                 if (!_casings.IsActive(i)) continue;
                 var c = _casings.ItemAt(i);
-                if (!c || now - c.Born < FxRules.CasingLife) continue;
+                if (!c || c.Held || now - c.Born < FxRules.CasingLife) continue;
                 c.gameObject.SetActive(false);
                 _casings.Release(c);
             }
