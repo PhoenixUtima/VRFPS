@@ -26,6 +26,7 @@
 
   Si un nom diffère dans le code livré, c'est ce code qui fait foi.
 - **Prise des douilles** (utilisateur-24, `feat/douilles`) : elle s'ajoute **en dernier** dans `HandInteraction.GripPressed`. Si elle est fusionnée avant, rebaser la Tâche 5 en gardant les douilles en dernier.
+- **Deux armes en main, réserve supprimée** (utilisateur, 2026-12-07 ; étape à part, placée par utilisateur-52) : une arme par main, chacune tire ; on porte au plus 2 armes en main, 2 dans le dos et 1 pistolet à la cuisse. Ce plan ne suppose jamais « une seule arme en main » : tout est rattaché à la main (`InHand(hand)`, `Grip.Value.Holds(hand)`). Si cette étape est faite avant E3, les tests qui envoient une arme « en réserve » (`HostEquip(WeaponId.Shotgun)`) la lâchent au sol à la place, et le point 7 du casque devient « lâcher le fusil d'assaut au sol ».
 
 ## Contraintes globales
 
@@ -52,7 +53,7 @@
   - une poche contient au plus **5** chargeurs (`ChestLayout.PouchCapacity`), et la dotation est bornée à 5 par type ;
   - la main prend dans une poche **le chargeur le plus plein** ;
   - en créatif, ranger un chargeur le fait disparaître (la poche reste pleine).
-- Règle de propriété (utilisateur, 2026-12-07) : une **arme** appartient au dernier joueur qui l'a tenue, mais les **chargeurs restent personnels**. Un `DroppedMagazine` n'est donc ramassé que par `OwnerPlayer`. Le porteur d'une arme se lit dans l'inventaire ou dans `DroppedWeapon.OwnerPlayer`, jamais dans `ItemId.Owner` (qui veut dire « créé pour »). L'état d'une arme est déjà indexé par son `ItemId` (E1-E2) ; son transfert quand elle change de joueur appartient à l'étape 9.
+- Règle de propriété (utilisateur, 2026-12-07) : une **arme** appartient au dernier joueur qui l'a tenue, mais les **chargeurs restent personnels**. Un `DroppedMagazine` n'est donc ramassé que par `OwnerPlayer`. Le porteur d'une arme se lit dans l'inventaire ou dans `DroppedWeapon.OwnerPlayer`, jamais dans `ItemId.Owner` (qui veut dire « créé pour »). On ne prend l'arme d'un autre que si elle est au sol. Elle arrive avec ses balles : son **chargeur engagé et sa cartouche chambrée partent avec elle**, et le chargeur engagé devient celui du nouveau porteur ; seuls les chargeurs isolés au sol restent à leur propriétaire. L'état d'une arme est déjà indexé par son `ItemId` (E1-E2) ; son transfert d'un ledger à l'autre appartient à l'étape 9.
 - Hors périmètre : insérer ou retirer un chargeur de l'arme (E4), bacs par type (E7), avatar (étape 8, qui s'accrochera à cette plaque), menu des réglages (étape 6 ; d'ici là, réglage dans l'inspecteur via `PlayerMagazines.DefaultSettings`).
 - Tests : `tools/run-tests.sh EditMode|PlayMode [filtre]`, lancé depuis la racine du dossier de travail ; une seule instance Unity par dossier. Toute nouvelle classe `NetcodeIntegrationTest` appelle `TestNetwork.UseFreePort(m_NetworkManagers)` dans `OnServerAndClientsCreated`.
 - Prefabs régénérés par : `"/c/Program Files/Unity/Hub/Editor/6000.4.10f1/Editor/Unity.exe" -batchmode -projectPath . -executeMethod VRFPS.EditorTools.SceneBuilder.BuildAll -quit -logFile .superpowers/logs/build.log`.
@@ -475,11 +476,11 @@ Aides à écrire dans les classes de test :
 **Fichiers :** modifier `Runtime/Weapons/ChestRig.cs` et `Runtime/Player/HandInteraction.cs` ; tester `Tests/PlayMode/ChestRigTests.cs` (+ prefab `DroppedMagazine`, comme en Tâche 4).
 
 **Interfaces :**
-- Consomme : T1 à T4 ; `PlayerLoadout.Grip`, `PlayerLoadout.Inventory.InHandModel` ; `Haptics.Pulse` ; `Sfx.Play` ; la vitesse de la main, mesurée comme pour le lâcher d'une arme (celle que `ReleaseHeld` reçoit).
+- Consomme : T1 à T4 ; `PlayerLoadout.Grip`, l'arme tenue par l'autre main (d'après `Grip` et `Loadout`) ; `Haptics.Pulse` ; `Sfx.Play` ; la vitesse de la main, mesurée comme pour le lâcher d'une arme (celle que `ReleaseHeld` reçoit).
 - Produit, dans `ChestRig` (propriétaire seulement ; ailleurs, renvoie faux ou null) :
   - `bool TryTake(HandSide hand, Vector3 palm)` :
     - refusé si la main tient l'arme (`Grip.Value.Holds(hand)`) ou porte déjà un chargeur, confirmé ou en attente ;
-    - la poche est `ChestLayout.TakeTarget`, avec `hasMag` lu dans `Mirror` et `preferred` = le type de l'arme en main si elle a un chargeur amovible ;
+    - la poche est `ChestLayout.TakeTarget`, avec `hasMag` lu dans `Mirror` et `preferred` = le type de l'arme tenue par **l'autre main** si elle a un chargeur amovible (les deux mains prises : aucune prise possible, il faut d'abord ranger ou lâcher une arme) ;
     - si une poche est trouvée : une **prise en attente** est affichée tout de suite (la vue de `PouchMagView` passe dans la main ; en créatif, une copie neuve), puis `RequestTake`, `Haptics.Pulse(hand, 0.3f, 0.03f)` et `Sfx.Play(SoundId.WeaponGrab, palm, 0.5f)` ;
   - `bool TryPickUp(HandSide hand, Vector3 palm)` : refusé si la main tient l'arme ou un chargeur. Sinon, le `DroppedMagazine` du propriétaire le plus proche à moins de `GripModel.ContactTolerance` est ramassé (`RequestPickUp`), avec la même prise en attente et le même retour (vibration, son) ;
   - `bool Release(HandSide hand, Vector3 palm)` : faux si la main ne porte rien. Sinon :

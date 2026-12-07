@@ -130,3 +130,5 @@ Exemple avec le fusil d'assaut tenu dans la main droite, sur la poignée.
 | Q16 | Cartouchière | **Pas avant** le chargement cartouche par cartouche (E8) |
 | Q17 | Sons | Sons provisoires pour l'instant ; **de vrais sons de qualité plus tard** |
 | Q18 | Propriété | Une **arme** appartient au dernier qui l'a tenue ; **chargeurs et viseurs restent personnels** (jusqu'à nouvel ordre) |
+| Q18 bis | Arme d'un autre | Prise **seulement au sol** ; elle arrive avec ses balles : chargeur engagé et cartouche chambrée partent avec elle (le chargeur engagé devient celui du nouveau porteur) |
+| Q19 | Deux armes | **Une arme par main**, chacune tire ; réserve supprimée (2 en main, 2 dans le dos, 1 pistolet à la cuisse). Étape à part |
