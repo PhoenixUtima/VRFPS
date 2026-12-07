@@ -5,6 +5,10 @@
 // l'autre œil en VR) voit la lentille noire, sinon les deux yeux fixent une image collée à 8 cm (diplopie).
 // Seule la lunette grossit, quand on vise dans l'axe (choix de l'utilisateur).
 // Réticule « duplex ».
+// _Mode 1 = vision nocturne : luminance × gain automatique (luminance moyenne lue dans le dernier mipmap), halo des
+// lumières (mipmap flou), grain animé, phosphore vert ou blanc (_Palette). _Mode 2 = thermique : l'image filmée par le
+// renderer de chaleur porte la chaleur dans le rouge ; léger flou (mipmap 1), bruit, blanc-chaud ou noir-chaud (_Palette).
+// _ScopeMips (bloc de propriétés, ScopeCamera) = nombre de mipmaps - 1.
 Shader "VRFPS/ScopeLens"
 {
     Properties
@@ -20,6 +24,14 @@ Shader "VRFPS/ScopeLens"
         _ReticleColor ("Reticle Color", Color) = (0, 0, 0, 1)
         _LineWidth ("Reticle Line Half Width (lens units)", Float) = 0.004
         _IdleColor ("Inactive Glass Color", Color) = (0.02, 0.03, 0.05, 1)
+        _Mode ("Mode (0 scope, 1 night vision, 2 thermal)", Float) = 0
+        _Palette ("Palette (NV: 0 green, 1 white; thermal: 0 white-hot, 1 black-hot)", Float) = 0
+        _NvTarget ("NV Target Luminance", Float) = 0.35
+        _GainMin ("NV Min Gain", Float) = 1.5
+        _GainMax ("NV Max Gain", Float) = 30
+        _HaloStrength ("NV Halo Strength", Float) = 0.6
+        _GrainAmount ("Grain Amount", Float) = 0.12
+        _ScopeMips ("Scope Texture Mip Count - 1", Float) = 0
     }
     SubShader
     {
@@ -50,7 +62,27 @@ Shader "VRFPS/ScopeLens"
                 half4 _ReticleColor;
                 float _LineWidth;
                 half4 _IdleColor;
+                float _Mode;
+                float _Palette;
+                float _NvTarget;
+                float _GainMin;
+                float _GainMax;
+                float _HaloStrength;
+                float _GrainAmount;
+                float _ScopeMips;
             CBUFFER_END
+
+            static const half3 LumW = half3(0.2126, 0.7152, 0.0722);
+
+            float Hash(float2 p)
+            {
+                p = frac(p * float2(123.34, 456.21));
+                p += dot(p, p + 45.32);
+                return frac(p.x * p.y);
+            }
+
+            half3 SampleLod(float2 uv, float lod) { return SAMPLE_TEXTURE2D_LOD(_ScopeTex, sampler_ScopeTex, uv, lod).rgb; }
+
 
             struct Attributes
             {
@@ -98,9 +130,33 @@ Shader "VRFPS/ScopeLens"
                 float lat = length(float2(dot(d, right), dot(d, up)));
                 vis *= 1 - smoothstep(_EyeMaskRadius * 0.75, _EyeMaskRadius, lat);
                 float2 q = p;
+                float2 uv = q * 0.5 + 0.5;
                 half3 img = _Active > 0.5
-                    ? SAMPLE_TEXTURE2D(_ScopeTex, sampler_ScopeTex, q * 0.5 + 0.5).rgb
+                    ? SAMPLE_TEXTURE2D(_ScopeTex, sampler_ScopeTex, uv).rgb
                     : _IdleColor.rgb;
+                if (_Active > 0.5 && _Mode > 0.5)
+                {
+                    float noise = Hash(floor(uv * 256) + floor(_Time.y * 30) * float2(17.0, 31.0)) - 0.5;
+                    if (_Mode < 1.5)
+                    {
+                        // Vision nocturne.
+                        float avg = max(dot(SampleLod(float2(0.5, 0.5), _ScopeMips), LumW), 1e-4);
+                        float gain = clamp(_NvTarget / avg, _GainMin, _GainMax);
+                        float l = dot(img, LumW) * gain;
+                        l += max(0, dot(SampleLod(uv, min(4, _ScopeMips)), LumW) * gain - 1) * _HaloStrength;
+                        l = saturate(l + noise * _GrainAmount);
+                        half3 phosphor = _Palette > 0.5 ? half3(0.85, 0.93, 1.0) : half3(0.3, 1.0, 0.4);
+                        img = l * phosphor;
+                    }
+                    else
+                    {
+                        // Thermique.
+                        float t = lerp(img.r, SampleLod(uv, min(1, _ScopeMips)).r, 0.5);
+                        t = saturate(t + noise * _GrainAmount * 0.5);
+                        if (_Palette > 0.5) t = 1 - t;
+                        img = t * half3(1.0, 0.98, 0.94);
+                    }
+                }
 
                 // Réticule « duplex » : croix fine au centre, épaississements vers le bord.
                 float thick = _LineWidth * 3.5;

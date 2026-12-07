@@ -148,6 +148,24 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator NightVisionButton_ShortPress_TogglesPhosphor()
+        {
+            Loadout.Loadout.Value = Loadout.Loadout.Value.With(WeaponId.Rifle, new WeaponSlotNet(Optic.NightVision, 0.1f, FireMode.Semi));
+            yield return HoldInRight(WeaponId.Rifle);
+            var v = Mount.Current;
+            Assert.AreEqual(Optic.NightVision, v.Type);
+            yield return LeftOnButton();
+            yield return ShortPress(HandSide.Left);
+            v.Lens.GetPropertyBlock(Block);
+            Assert.AreEqual(1f, Block.GetFloat("_Palette"), "phosphore blanc");
+            Assert.AreEqual(LensPalette.Alternate, Tuning.Settings.Value.Palette(Optic.NightVision));
+            Assert.AreEqual(LensPalette.Normal, Tuning.Settings.Value.Palette(Optic.Thermal));
+            yield return ShortPress(HandSide.Left);
+            v.Lens.GetPropertyBlock(Block);
+            Assert.AreEqual(0f, Block.GetFloat("_Palette"), "retour au vert");
+        }
+
+        [UnityTest]
         public IEnumerator EachOptic_KeepsItsOwnSettings()
         {
             yield return HoldInRight(WeaponId.Rifle);

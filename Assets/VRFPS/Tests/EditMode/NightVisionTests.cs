@@ -96,6 +96,46 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Palette_OnlyForNightVisionAndThermal()
+        {
+            Assert.IsTrue(SightReticles.HasPalette(Optic.NightVision));
+            Assert.IsTrue(SightReticles.HasPalette(Optic.Thermal));
+            Assert.IsFalse(SightReticles.HasPalette(Optic.RedDot));
+            Assert.IsFalse(SightReticles.HasPalette(Optic.Scope4x));
+            Assert.IsTrue(SightReticles.IsTunable(Optic.Thermal));
+            Assert.IsTrue(SightReticles.IsTunable(Optic.Holo));
+            Assert.IsFalse(SightReticles.IsTunable(Optic.Scope8x));
+        }
+
+        [Test]
+        public void Book_PaletteCycles_PerOptic()
+        {
+            var book = new SightSettingsBook();
+            Assert.AreEqual(LensPalette.Normal, book.GetPalette(Optic.Thermal));
+            Assert.IsTrue(book.NextPalette(Optic.Thermal));
+            Assert.AreEqual(LensPalette.Alternate, book.GetPalette(Optic.Thermal));
+            Assert.AreEqual(LensPalette.Normal, book.GetPalette(Optic.NightVision), "propre à chaque lunette");
+            Assert.IsTrue(book.NextPalette(Optic.Thermal));
+            Assert.AreEqual(LensPalette.Normal, book.GetPalette(Optic.Thermal));
+            Assert.IsFalse(book.NextPalette(Optic.RedDot));
+            Assert.IsFalse(book.NextPalette(Optic.Scope4x));
+        }
+
+        [Test]
+        public void Net_CarriesPalettes()
+        {
+            var book = new SightSettingsBook();
+            book.NextPalette(Optic.NightVision);
+            book.NextReticle(Optic.RedDot);
+            var net = SightSettingsNet.From(book);
+            Assert.AreEqual(LensPalette.Alternate, net.Palette(Optic.NightVision));
+            Assert.AreEqual(LensPalette.Normal, net.Palette(Optic.Thermal));
+            Assert.AreEqual(Reticle.DotCircle, net.Get(Optic.RedDot).Reticle);
+            Assert.AreEqual(LensPalette.Normal, net.Palette(Optic.Holo));
+            Assert.AreNotEqual(SightSettingsNet.Default, net);
+        }
+
+        [Test]
         public void Heat_Constants()
         {
             Assert.AreEqual(1f, HeatModel.Player);

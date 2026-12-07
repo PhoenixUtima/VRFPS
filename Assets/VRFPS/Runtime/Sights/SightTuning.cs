@@ -8,10 +8,11 @@ using VRFPS.Weapons;
 namespace VRFPS.Sights
 {
     /// <summary>
-    /// Réglage des viseurs point rouge / holo par leur bouton. Chez le propriétaire : une main qui ne tient ni la poignée
-    /// (elle tire) ni le canon (sa gâchette montre les munitions) presse la gâchette principale au contact du bouton du
-    /// viseur monté : appui court = réticule suivant, appui long = couleur suivante. Chez tous les clients : les réglages
-    /// reçus sont appliqués à la vitre de l'optique montée (bloc de propriétés : propre à cet exemplaire).
+    /// Réglage des viseurs par leur bouton. Chez le propriétaire : une main qui ne tient ni la poignée (elle tire) ni le
+    /// canon (sa gâchette montre les munitions) presse la gâchette principale au contact du bouton du viseur monté.
+    /// Point rouge / holo : appui court = réticule suivant, appui long = couleur suivante. Vision nocturne / thermique :
+    /// appui court = palette (phosphore vert / blanc ; blanc-chaud / noir-chaud). Chez tous les clients : les réglages
+    /// reçus sont appliqués à la vitre ou la lentille de l'optique montée (bloc de propriétés : propre à cet exemplaire).
     /// </summary>
     [DefaultExecutionOrder(160)] // après OpticMount (150) : l'optique de cette image est montée
     public class SightTuning : NetworkBehaviour
@@ -33,6 +34,7 @@ namespace VRFPS.Sights
         PlayerInputs _inputs;
         OpticView _shown;
         SightSettings _shownSettings;
+        LensPalette _shownPalette;
 
         void Awake()
         {
@@ -67,7 +69,7 @@ namespace VRFPS.Sights
             var part = _loadout.GripModel.PartOf(hand);
             if (part == GripPart.Grip || part == GripPart.Barrel) return false;
             var optic = _mount.Current;
-            if (!optic || !optic.Button || !SightReticles.IsAdjustable(optic.Type)) return false;
+            if (!optic || !optic.Button || !SightReticles.IsTunable(optic.Type)) return false;
             if (Vector3.Distance(_avatar.Hand(hand).position, optic.Button.position) > ButtonReach) return false;
             _press[(int)hand].Down(Time.time);
             _pressed[(int)hand] = optic;
@@ -89,7 +91,9 @@ namespace VRFPS.Sights
 
         void Change(HandSide hand, Optic optic, bool color)
         {
-            bool changed = color ? Book.NextColor(optic) : Book.NextReticle(optic);
+            bool changed = SightReticles.HasPalette(optic)
+                ? !color && Book.NextPalette(optic)
+                : color ? Book.NextColor(optic) : Book.NextReticle(optic);
             if (!changed) return;
             Settings.Value = SightSettingsNet.From(Book);
             Haptics.Pulse(hand, color ? 0.4f : 0.25f, color ? 0.05f : 0.03f);
@@ -110,7 +114,16 @@ namespace VRFPS.Sights
         {
             if (!IsSpawned) return;
             var optic = _mount.Current;
-            if (!optic || !SightReticles.IsAdjustable(optic.Type)) { _shown = null; return; }
+            if (!optic || !SightReticles.IsTunable(optic.Type)) { _shown = null; return; }
+            if (SightReticles.HasPalette(optic.Type))
+            {
+                var p = Settings.Value.Palette(optic.Type);
+                if (optic == _shown && p == _shownPalette) return;
+                SightLook.ApplyPalette(optic.Lens, p);
+                _shown = optic;
+                _shownPalette = p;
+                return;
+            }
             var s = Settings.Value.Get(optic.Type);
             if (optic == _shown && s.Equals(_shownSettings)) return;
             SightLook.Apply(optic.Lens, s);

@@ -22,11 +22,14 @@ namespace VRFPS.EditorTools
 
         public static OpticView[] BuildAll()
         {
+            ThermalRendererBuilder.Build();
             var views = new OpticView[System.Enum.GetValues(typeof(Optic)).Length];
             views[(int)Optic.RedDot] = BuildReflex(Optic.RedDot);
             views[(int)Optic.Holo] = BuildReflex(Optic.Holo);
             views[(int)Optic.Scope4x] = BuildScope(Optic.Scope4x);
             views[(int)Optic.Scope8x] = BuildScope(Optic.Scope8x);
+            views[(int)Optic.NightVision] = BuildDigital(Optic.NightVision);
+            views[(int)Optic.Thermal] = BuildDigital(Optic.Thermal);
             return views;
         }
 
@@ -165,6 +168,69 @@ namespace VRFPS.EditorTools
             v.Lens = Quad(v.LensCenter, "Lens", new Vector3(2f * lensR, 2f * lensR, 1f), mat);
             v.TubeLength = tube + 0.13f;
             // Lentille d'objectif, en retrait dans la cloche, tournée vers l'avant (vue d'une arme tenue à l'envers).
+            return Save(root, type);
+        }
+
+        /// <summary>
+        /// Lunettes vision nocturne et thermique : boîtier épais, objectif (verre sombre au germanium pour la thermique),
+        /// bonnette, compartiment pile à droite, trois boutons sur le dessus (celui du milieu : palette / phosphore).
+        /// </summary>
+        static OpticView BuildDigital(Optic type)
+        {
+            bool thermal = type == Optic.Thermal;
+            var mat = Materials.WithShader("ScopeLens_" + type, "VRFPS/ScopeLens");
+            var p = EyeBoxParams.Scope;
+            mat.SetFloat("_EyeRelief", p.EyeRelief);
+            mat.SetFloat("_ReliefTol", p.ReliefTolerance);
+            mat.SetFloat("_EyeRadius", p.Radius);
+            mat.SetFloat("_EyeMaskRadius", 0.025f);
+            mat.SetFloat("_Mode", ScopeOptics.LensMode(type));
+            mat.SetFloat("_Palette", 0f);
+            mat.SetColor("_IdleColor", thermal ? new Color(0.03f, 0.03f, 0.03f) : new Color(0.01f, 0.04f, 0.02f));
+
+            var root = new GameObject(type.ToString());
+            var v = root.AddComponent<OpticView>();
+            v.Type = type;
+            const float axisY = 0.042f, lensR = 0.016f;
+            float objR = thermal ? 0.028f : 0.023f;
+            const float back = -0.06f, front = 0.10f, lensZ = -0.092f;
+            var axis = new Vector3(0f, axisY, 0f);
+
+            var k = new MeshKit();
+            // Boîtier, pied de montage, mâchoires.
+            k.Box(Met, new Vector3(0f, axisY, (back + front) / 2f), new Vector3(0.05f, 0.05f, front - back), 0.007f, default, Worn);
+            k.Box(Met, new Vector3(0f, 0.009f, 0.01f), new Vector3(0.026f, 0.012f, 0.07f), 0.002f, default, Worn);
+            Clamp(k, -0.01f, 0.018f);
+            Clamp(k, 0.035f, 0.018f);
+            // Objectif : bague, pare-soleil, verre.
+            k.Lathe(Met, axis, default, new[]
+            {
+                V(front - 0.002f, 0f), V(front - 0.002f, objR + 0.002f), V(front + 0.03f, objR + 0.002f),
+                V(front + 0.03f, objR - 0.002f), V(front + 0.024f, objR - 0.002f), V(front + 0.024f, 0f),
+            }, 40, 35f);
+            k.Lathe(thermal ? Rub : Glass, axis, default, new[] { V(front + 0.0245f, objR - 0.002f), V(front + 0.0245f, 0f) }, 40);
+            // Oculaire et bonnette en caoutchouc.
+            k.Lathe(Met, axis, default, new[] { V(back + 0.002f, 0f), V(back + 0.002f, 0.019f), V(back - 0.018f, 0.018f), V(back - 0.018f, 0f) }, 36, 35f);
+            k.Lathe(Rub, axis, default, new[]
+            {
+                V(back - 0.017f, lensR + 0.001f), V(lensZ - 0.004f, lensR + 0.001f), V(lensZ - 0.004f, lensR + 0.006f),
+                V(lensZ, lensR + 0.007f), V(back - 0.017f, 0.0195f), V(back - 0.017f, lensR + 0.001f),
+            }, 36, 35f);
+            // Compartiment pile (à droite) et bouchon moleté.
+            var bat = new Vector3(0.029f, 0.03f, 0f);
+            k.Lathe(Met, bat, default, new[] { V(-0.03f, 0f), V(-0.03f, 0.0085f), V(0.05f, 0.0085f), V(0.05f, 0f) }, 24, 35f);
+            k.Lathe(Rub, bat, default, new[] { V(0.05f, 0f), V(0.05f, 0.009f), V(0.06f, 0.009f), V(0.06f, 0f) }, 32, 30f, 16, 0.08f);
+            // Boutons sur le dessus, à l'arrière.
+            const float btnY = axisY + 0.025f + 0.0015f, btnZ = -0.035f;
+            for (int i = 0; i < 3; i++)
+                k.Box(Rub, new Vector3(-0.01f + i * 0.01f, btnY, btnZ), new Vector3(0.007f, 0.003f, 0.009f), 0.001f);
+            k.Build("Body", root.transform, $"{MeshDir}/{type}.asset", Palette);
+
+            v.LensCenter = Point(root, "LensCenter", new Vector3(0f, axisY, lensZ + 0.003f));
+            v.LensRadius = lensR;
+            v.Lens = Quad(v.LensCenter, "Lens", new Vector3(2f * lensR, 2f * lensR, 1f), mat);
+            v.TubeLength = front + 0.03f - lensZ;
+            v.Button = Point(root, "Button", new Vector3(0f, btnY, btnZ));
             return Save(root, type);
         }
 
