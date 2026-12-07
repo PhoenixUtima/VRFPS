@@ -224,14 +224,21 @@ namespace VRFPS.Tests
         {
             var l = New(); var s = W(WeaponId.Shotgun); l.ForceState(s, 2, true);
             Assert.IsTrue(l.QuickSwap(s));
-            Assert.AreEqual(8, l.Chamber(s).TubeRounds);
-            Assert.AreEqual(2, l.ChestShells);
+            Assert.AreEqual(7, l.Chamber(s).TubeRounds, "tube de 7 (+ 1 chambrée)");
+            Assert.AreEqual(3, l.ChestShells);
+        }
+
+        /// <summary>Pompe neuve : 7 + 1, tube déjà plein (décision de utilisateur-52, relecture point 3).</summary>
+        [Test]
+        public void QuickSwap_NewShotgun_Refused()
+        {
+            Assert.IsFalse(New().CanQuickSwap(W(WeaponId.Shotgun)));
         }
 
         [Test]
         public void QuickSwap_Shotgun_Refused_WhenTubeFullOrNoShells()
         {
-            var l = New(); var s = W(WeaponId.Shotgun); l.ForceState(s, 8, true);
+            var l = New(); var s = W(WeaponId.Shotgun); l.ForceState(s, 7, true);
             Assert.IsFalse(l.QuickSwap(s), "tube plein");
             var empty = New(new AmmoSettings { StartShells = 0 }); empty.ForceState(s, 2, true);
             Assert.IsFalse(empty.QuickSwap(s), "plus de cartouches");
