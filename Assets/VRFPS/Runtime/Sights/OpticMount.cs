@@ -39,7 +39,7 @@ namespace VRFPS.Sights
         {
             if (!IsSpawned) return;
             var view = _rig.Current;
-            var slot = view ? _loadout.Loadout.Value.Get(view.Id) : default;
+            var slot = view ? _loadout.Loadout.Value.Get(view.Item) : default;
             var optic = view ? slot.Optic : Optic.None;
 
             if (view != _view || optic != _optic)

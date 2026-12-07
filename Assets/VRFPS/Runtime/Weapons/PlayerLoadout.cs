@@ -35,6 +35,8 @@ namespace VRFPS.Weapons
 
         /// <summary>Arme en main d'après l'état partagé (valable chez tous les clients).</summary>
         public WeaponId? InHand => Loadout.Value.InHandWeapon;
+        /// <summary>Numéro de l'arme en main, d'après l'état partagé (vrai chez tous les joueurs).</summary>
+        public ItemId? InHandItem => Loadout.Value.InHandItem;
 
         public event Action Changed;
 

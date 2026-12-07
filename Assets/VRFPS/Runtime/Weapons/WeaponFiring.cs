@@ -164,7 +164,7 @@ namespace VRFPS.Weapons
         void ServerOnLoadoutChanged(Net.LoadoutNet previous, Net.LoadoutNet now)
         {
             // Changer d'arme annule le rechargement en cours, sans perdre de balles.
-            if (previous.InHandWeapon != now.InHandWeapon) _serverReloadEnd.Clear();
+            if (previous.InHandItem != now.InHandItem) _serverReloadEnd.Clear();
         }
 
         /// <summary>Dernier tir à moins de MinGapFraction × intervalle, ou deux tirs en moins de 2 × CadenceTolerance × intervalle.</summary>
@@ -204,7 +204,8 @@ namespace VRFPS.Weapons
         bool ServerAccept(WeaponId id)
         {
             if (_loadout.InHand != id || _serverReloadEnd.ContainsKey(id)) return false;
-            if (_loadout.Loadout.Value.Get(id).Mode == FireMode.Safe) return false; // SÉCU publiée par le propriétaire
+            var net = _loadout.Loadout.Value;
+            if (net.InHandItem is ItemId held && net.Get(held).Mode == FireMode.Safe) return false; // SÉCU publiée par le propriétaire
             float now = Time.time;
             (float last, float prev)? history = _serverShots.TryGetValue(id, out var h) ? h : null;
             if (!CadenceOk(now, WeaponCatalog.Get(id).ShotInterval, history)) return false;

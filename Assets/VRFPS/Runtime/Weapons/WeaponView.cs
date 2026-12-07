@@ -7,6 +7,8 @@ namespace VRFPS.Weapons
     public class WeaponView : MonoBehaviour
     {
         public WeaponId Id;
+        /// <summary>Numéro de l'exemplaire affiché (posé à l'exécution par celui qui crée la copie).</summary>
+        [System.NonSerialized] public ItemId Item;
         public Transform GripPoint;
         public Transform BarrelPoint;
         public Transform Muzzle;

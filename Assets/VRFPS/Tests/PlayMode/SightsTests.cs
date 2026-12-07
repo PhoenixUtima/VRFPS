@@ -100,6 +100,14 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator RigView_CarriesInHandItem()
+        {
+            yield return Equip(WeaponId.Rifle);
+            Assert.AreEqual(WeaponInventory.StarterItem(0, WeaponId.Rifle), Rig.Current.Item);
+            Assert.AreEqual(Loadout.Loadout.Value.InHandItem, Rig.Current.Item);
+        }
+
+        [UnityTest]
         public IEnumerator NoOptic_ShowsIronSights()
         {
             var bare = LoadoutNet.Default.With(WeaponId.Rifle, new WeaponSlotNet(Optic.None, 0.05f, FireMode.Semi));

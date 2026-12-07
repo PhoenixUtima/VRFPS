@@ -108,7 +108,8 @@ namespace VRFPS.Weapons
             var prefab = rig && (int)Id < rig.Prefabs.Length ? rig.Prefabs[(int)Id] : null;
             if (!prefab) return;
             var mount = loadout.GetComponent<VRFPS.Sights.OpticMount>();
-            View = WeaponDisplay.BuildCopy(prefab, mount ? mount.Prefabs : null, loadout.Loadout.Value.Get(Id), transform, true);
+            View = WeaponDisplay.BuildCopy(prefab, mount ? mount.Prefabs : null, loadout.Loadout.Value.Get(Item), transform, true);
+            View.Item = Item;
             Body = WeaponDisplay.EnsureBody(View, false);
             name = "Dropped " + prefab.name;
         }

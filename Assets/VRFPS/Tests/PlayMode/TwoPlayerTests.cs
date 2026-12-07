@@ -63,6 +63,24 @@ namespace VRFPS.Tests
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator Remote_HolsterViews_FollowOwnerIds()
+        {
+            ulong clientId = m_ClientNetworkManagers[0].LocalClientId;
+            var holsters = m_PlayerNetworkObjects[HostId][clientId].GetComponent<HolsterRig>();
+            var rifle = WeaponInventory.StarterItem(clientId, WeaponId.Rifle);
+            yield return WaitForConditionOrTimeOut(() => holsters.ShownCount == 3 && holsters.ViewFor(rifle));
+            AssertOnTimeout("l'hôte n'affiche pas les armes rangées du client sous ses numéros");
+            foreach (var model in new[] { WeaponId.Rifle, WeaponId.Sniper, WeaponId.Pistol })
+            {
+                var item = WeaponInventory.StarterItem(clientId, model);
+                var view = holsters.ViewFor(item);
+                Assert.IsNotNull(view, model.ToString());
+                Assert.AreEqual(item, view.Item);
+            }
+            Assert.IsNull(holsters.ViewFor(WeaponInventory.StarterItem(clientId, WeaponId.Shotgun)), "pompe en réserve");
+        }
+
         PlayerLoadout ClientLoadoutOnClient
         {
             get { ulong c = m_ClientNetworkManagers[0].LocalClientId; return m_PlayerNetworkObjects[c][c].GetComponent<PlayerLoadout>(); }

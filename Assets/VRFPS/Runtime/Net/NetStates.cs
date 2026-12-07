@@ -31,86 +31,186 @@ namespace VRFPS.Net
         public override int GetHashCode() => HashCode.Combine(_optic, _railPos, _mode);
     }
 
-    /// <summary>Arme en main + emplacement et état visible des 4 armes. Écrit par le propriétaire.</summary>
+    /// <summary>Sérialisation d'un numéro d'objet (son entier de 32 bits).</summary>
+    public static class NetIds
+    {
+        public static void Serialize<T>(BufferSerializer<T> s, ref ItemId id) where T : IReaderWriter
+        {
+            uint v = id.Value;
+            s.SerializeValue(ref v);
+            if (s.IsReader) id = new ItemId(v);
+        }
+    }
+
+    /// <summary>Une arme du joueur vue par tous : numéro, modèle, emplacement, viseur, rail et mode.</summary>
+    public struct WeaponEntryNet : INetworkSerializable, IEquatable<WeaponEntryNet>
+    {
+        ItemId _item; byte _model; byte _location; WeaponSlotNet _slot;
+
+        public WeaponEntryNet(ItemId item, WeaponId model, WeaponLocation location, WeaponSlotNet slot)
+        { _item = item; _model = (byte)model; _location = (byte)location; _slot = slot; }
+
+        public ItemId Item => _item;
+        public WeaponId Model => (WeaponId)_model;
+        public WeaponLocation Location => (WeaponLocation)_location;
+        public WeaponSlotNet Slot => _slot;
+
+        internal WeaponEntryNet WithLocation(WeaponLocation l) => new WeaponEntryNet(_item, Model, l, _slot);
+        internal WeaponEntryNet WithSlot(WeaponSlotNet slot) => new WeaponEntryNet(_item, Model, Location, slot);
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            NetIds.Serialize(serializer, ref _item);
+            serializer.SerializeValue(ref _model);
+            serializer.SerializeValue(ref _location);
+            _slot.NetworkSerialize(serializer);
+        }
+
+        public bool Equals(WeaponEntryNet o) => _item == o._item && _model == o._model && _location == o._location && _slot.Equals(o._slot);
+        public override bool Equals(object obj) => obj is WeaponEntryNet o && Equals(o);
+        public override int GetHashCode() => HashCode.Combine(_item, _model, _location, _slot);
+        public override string ToString() => $"{_item} {Model} {Location}";
+    }
+
+    /// <summary>
+    /// Arme en main et état visible des armes du joueur (au plus <see cref="Capacity"/>), chacune désignée par son
+    /// numéro. Écrit par le propriétaire. Seuls les <see cref="Count"/> premiers emplacements sont envoyés.
+    /// </summary>
     public struct LoadoutNet : INetworkSerializable, IEquatable<LoadoutNet>
     {
-        public const byte NoWeapon = 255;
-        byte _inHand;
-        WeaponSlotNet _s0, _s1, _s2, _s3;
-        byte _l0, _l1, _l2, _l3;
+        public const int Capacity = 8;
 
-        public WeaponId? InHandWeapon => _inHand == NoWeapon ? null : (WeaponId)_inHand;
-
-        public WeaponLocation Location(WeaponId id) => (WeaponLocation)(id switch
-        {
-            WeaponId.Pistol => _l0, WeaponId.Rifle => _l1, WeaponId.Shotgun => _l2, _ => _l3,
-        });
-
-        public LoadoutNet WithLocation(WeaponId id, WeaponLocation loc)
-        {
-            var l = this;
-            switch (id)
-            {
-                case WeaponId.Pistol: l._l0 = (byte)loc; break;
-                case WeaponId.Rifle: l._l1 = (byte)loc; break;
-                case WeaponId.Shotgun: l._l2 = (byte)loc; break;
-                default: l._l3 = (byte)loc; break;
-            }
-            return l;
-        }
+        ItemId _inHand;
+        byte _count;
+        WeaponEntryNet _e0, _e1, _e2, _e3, _e4, _e5, _e6, _e7;
 
         public static LoadoutNet Default => FromInventory(new WeaponInventory());
 
         public static LoadoutNet FromInventory(WeaponInventory inv)
         {
-            var l = new LoadoutNet { _inHand = inv.InHandModel.HasValue ? (byte)inv.InHandModel.Value : NoWeapon };
-            foreach (WeaponId id in Enum.GetValues(typeof(WeaponId)))
-                l = l.With(id, WeaponSlotNet.From(inv.Get(id))).WithLocation(id, inv.Location(id));
-            return l;
-        }
-
-        /// <summary>Met cette arme en main (l'arme tenue avant passe en réserve). Pour les tests et l'état initial.</summary>
-        public LoadoutNet WithInHand(WeaponId? id)
-        {
-            var l = this;
-            if (l.InHandWeapon is WeaponId prev) l = l.WithLocation(prev, WeaponLocation.Reserve);
-            l._inHand = id.HasValue ? (byte)id.Value : NoWeapon;
-            if (id.HasValue) l = l.WithLocation(id.Value, WeaponLocation.Hand);
-            return l;
-        }
-
-        public WeaponSlotNet Get(WeaponId id) => id switch
-        {
-            WeaponId.Pistol => _s0, WeaponId.Rifle => _s1, WeaponId.Shotgun => _s2, _ => _s3,
-        };
-
-        public LoadoutNet With(WeaponId id, WeaponSlotNet slot)
-        {
-            var l = this;
-            switch (id)
+            if (inv.All.Count > Capacity) throw new InvalidOperationException($"plus de {Capacity} armes à publier");
+            var l = new LoadoutNet { _inHand = inv.InHand ?? ItemId.None, _count = (byte)inv.All.Count };
+            for (int i = 0; i < inv.All.Count; i++)
             {
-                case WeaponId.Pistol: l._s0 = slot; break;
-                case WeaponId.Rifle: l._s1 = slot; break;
-                case WeaponId.Shotgun: l._s2 = slot; break;
-                default: l._s3 = slot; break;
+                var item = inv.All[i];
+                var state = inv.Get(item);
+                l.SetRaw(i, new WeaponEntryNet(item, state.Model, inv.Location(item), WeaponSlotNet.From(state)));
             }
             return l;
         }
 
-        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        public int Count => _count;
+
+        public WeaponEntryNet Entry(int index)
         {
-            serializer.SerializeValue(ref _inHand);
-            _s0.NetworkSerialize(serializer); _s1.NetworkSerialize(serializer);
-            _s2.NetworkSerialize(serializer); _s3.NetworkSerialize(serializer);
-            serializer.SerializeValue(ref _l0); serializer.SerializeValue(ref _l1);
-            serializer.SerializeValue(ref _l2); serializer.SerializeValue(ref _l3);
+            if (index < 0 || index >= _count) throw new ArgumentOutOfRangeException(nameof(index));
+            return Raw(index);
         }
 
-        public bool Equals(LoadoutNet o) =>
-            _inHand == o._inHand && _s0.Equals(o._s0) && _s1.Equals(o._s1) && _s2.Equals(o._s2) && _s3.Equals(o._s3)
-            && _l0 == o._l0 && _l1 == o._l1 && _l2 == o._l2 && _l3 == o._l3;
+        public ItemId? InHandItem => _inHand.IsNone ? (ItemId?)null : _inHand;
+        /// <summary>Modèle de l'arme en main.</summary>
+        public WeaponId? InHandWeapon => InHandItem is ItemId i && TryFind(i, out var e) ? e.Model : (WeaponId?)null;
+
+        public bool TryFind(ItemId item, out WeaponEntryNet entry)
+        {
+            int i = IndexOf(item);
+            entry = i >= 0 ? Raw(i) : default;
+            return i >= 0;
+        }
+
+        /// <summary>Emplacement de cette arme (Reserve si inconnue).</summary>
+        public WeaponLocation Location(ItemId item) => TryFind(item, out var e) ? e.Location : WeaponLocation.Reserve;
+        /// <summary>Viseur, rail et mode de cette arme (valeurs par défaut si inconnue).</summary>
+        public WeaponSlotNet Get(ItemId item) => TryFind(item, out var e) ? e.Slot : default;
+
+        public WeaponId ModelOf(ItemId item) =>
+            TryFind(item, out var e) ? e.Model : throw new System.Collections.Generic.KeyNotFoundException(item.ToString());
+
+        /// <summary>Premier exemplaire de ce modèle (tests et ponts par modèle seulement).</summary>
+        public ItemId? FindModel(WeaponId model)
+        {
+            for (int i = 0; i < _count; i++) if (Raw(i).Model == model) return Raw(i).Item;
+            return null;
+        }
+
+        /// <summary>Met cette arme en main (l'arme tenue avant passe en réserve) ; un numéro inconnu ne change rien.</summary>
+        public LoadoutNet WithInHandItem(ItemId? item)
+        {
+            if (item.HasValue && IndexOf(item.Value) < 0) return this;
+            var l = this;
+            if (l.InHandItem is ItemId prev) l = l.WithLocation(prev, WeaponLocation.Reserve);
+            l._inHand = item ?? ItemId.None;
+            if (item.HasValue) l = l.WithLocation(item.Value, WeaponLocation.Hand);
+            return l;
+        }
+
+        public LoadoutNet WithSlot(ItemId item, WeaponSlotNet slot)
+        {
+            int i = IndexOf(item);
+            if (i < 0) return this;
+            var l = this;
+            l.SetRaw(i, Raw(i).WithSlot(slot));
+            return l;
+        }
+
+        public LoadoutNet WithLocation(ItemId item, WeaponLocation location)
+        {
+            int i = IndexOf(item);
+            if (i < 0) return this;
+            var l = this;
+            l.SetRaw(i, Raw(i).WithLocation(location));
+            return l;
+        }
+
+        int IndexOf(ItemId item)
+        {
+            if (item.IsNone) return -1;
+            for (int i = 0; i < _count; i++) if (Raw(i).Item == item) return i;
+            return -1;
+        }
+
+        WeaponEntryNet Raw(int i) => i switch
+        {
+            0 => _e0, 1 => _e1, 2 => _e2, 3 => _e3, 4 => _e4, 5 => _e5, 6 => _e6, _ => _e7,
+        };
+
+        void SetRaw(int i, WeaponEntryNet e)
+        {
+            switch (i)
+            {
+                case 0: _e0 = e; break; case 1: _e1 = e; break; case 2: _e2 = e; break; case 3: _e3 = e; break;
+                case 4: _e4 = e; break; case 5: _e5 = e; break; case 6: _e6 = e; break; default: _e7 = e; break;
+            }
+        }
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            NetIds.Serialize(serializer, ref _inHand);
+            serializer.SerializeValue(ref _count);
+            if (serializer.IsReader && _count > Capacity) _count = Capacity;
+            for (int i = 0; i < Capacity; i++)
+            {
+                var e = i < _count ? Raw(i) : default;
+                if (i < _count) e.NetworkSerialize(serializer);
+                if (serializer.IsReader) SetRaw(i, e);
+            }
+        }
+
+        public bool Equals(LoadoutNet o)
+        {
+            if (_inHand != o._inHand || _count != o._count) return false;
+            for (int i = 0; i < _count; i++) if (!Raw(i).Equals(o.Raw(i))) return false;
+            return true;
+        }
+
         public override bool Equals(object obj) => obj is LoadoutNet o && Equals(o);
-        public override int GetHashCode() => HashCode.Combine(_inHand, _s0, _s1, _s2, _s3, _l0 | _l1 << 8 | _l2 << 16 | _l3 << 24);
+
+        public override int GetHashCode()
+        {
+            var h = HashCode.Combine(_inHand, _count);
+            for (int i = 0; i < _count; i++) h = HashCode.Combine(h, Raw(i));
+            return h;
+        }
     }
 
     /// <summary>
