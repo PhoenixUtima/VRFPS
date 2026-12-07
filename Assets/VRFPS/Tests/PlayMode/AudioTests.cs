@@ -173,6 +173,7 @@ namespace VRFPS.Tests
     {
         public AudioEventsTests() : base(HostOrServer.Host) { }
         protected override int NumberOfClients => 0;
+        protected override void OnServerAndClientsCreated() => TestNetwork.UseFreePort(m_NetworkManagers);
         protected override void OnCreatePlayerPrefab() => PlayerPrefabFactory.Populate(m_PlayerPrefab);
 
         static readonly Vector3 Origin = new Vector3(0f, 1.5f, 0f);

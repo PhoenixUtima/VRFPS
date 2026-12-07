@@ -91,10 +91,10 @@ namespace VRFPS.UI
             var inv = _loadout.Inventory;
             string left = "Mains vides";
             string optic = "";
-            if (inv.InHand is WeaponId id)
+            if (inv.InHand is ItemId item)
             {
-                var s = inv.Get(id);
-                left = $"{WeaponCatalog.Get(id).DisplayName}\n<size=140%>{HudText.Ammo(s.Ammo)}</size>\n{HudText.Mode(s.Mode)}";
+                var s = inv.Get(item);
+                left = $"{WeaponCatalog.Get(s.Model).DisplayName}\n<size=140%>{HudText.Ammo(s.Ammo)}</size>\n{HudText.Mode(s.Mode)}";
                 optic = HudText.Optic(s.Optic) + "\n";
             }
             var board = Scoreboard.Instance;

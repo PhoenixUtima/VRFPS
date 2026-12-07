@@ -66,14 +66,18 @@ namespace VRFPS.Weapons
         {
             if (!IsOwner) return;
             var now = Ammo.Value;
-            foreach (var spec in WeaponCatalog.All)
-                Inventory.Get(spec.Id).Ammo = now.Get(spec.Id);
+            foreach (var item in Inventory.All)
+            {
+                var state = Inventory.Get(item);
+                state.Ammo = now.Get(state.Model);
+            }
         }
 
         /// <summary>Propriétaire : sort une arme de l'inventaire dans cette main (par la poignée).</summary>
         public bool Equip(WeaponId id, HandSide hand)
         {
-            if (!IsOwner || !Inventory.TryTake(id, out _)) return false;
+            var item = Inventory.FindModel(id); // provisoire (étape 1, tâche 3 : Equip par numéro)
+            if (!IsOwner || !item.HasValue || !Inventory.TryTake(item.Value, out _)) return false;
             GripModel.ForceGrip(hand);
             Publish();
             return true;
@@ -82,7 +86,7 @@ namespace VRFPS.Weapons
         /// <summary>Propriétaire : la main tendue vers un étui dégaine l'arme qui s'y trouve.</summary>
         public bool Draw(WeaponLocation holster, HandSide hand)
         {
-            if (!IsOwner || !Inventory.TryDraw(holster, out _)) return false;
+            if (!IsOwner || !Inventory.TryDraw(holster, out ItemId _)) return false;
             GripModel.ForceGrip(hand);
             Publish();
             return true;
@@ -105,10 +109,10 @@ namespace VRFPS.Weapons
                 Stow();
                 return ReleaseOutcome.Stowed;
             }
-            var id = Inventory.Drop();
+            var item = Inventory.Drop();
             GripModel.Clear();
             Publish();
-            if (id.HasValue) SpawnDroppedRpc((byte)id.Value, weaponPose.position, weaponPose.rotation, velocity, angularVelocity);
+            if (item.HasValue) SpawnDroppedRpc((byte)Inventory.Get(item.Value).Model, weaponPose.position, weaponPose.rotation, velocity, angularVelocity);
             return ReleaseOutcome.Dropped;
         }
 

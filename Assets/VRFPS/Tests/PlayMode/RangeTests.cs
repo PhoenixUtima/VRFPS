@@ -29,6 +29,7 @@ namespace VRFPS.Tests
             _buttonPrefab.AddComponent<ResetButton>();
             _cratePrefab = CreateNetworkObjectPrefab("AmmoCrate");
             _cratePrefab.AddComponent<AmmoCrate>();
+            TestNetwork.UseFreePort(m_NetworkManagers);
             base.OnServerAndClientsCreated();
         }
 

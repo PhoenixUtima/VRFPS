@@ -17,6 +17,7 @@ namespace VRFPS.Tests
     {
         public WheelTests() : base(HostOrServer.Host) { }
         protected override int NumberOfClients => 0;
+        protected override void OnServerAndClientsCreated() => TestNetwork.UseFreePort(m_NetworkManagers);
         protected override void OnCreatePlayerPrefab() => PlayerPrefabFactory.Populate(m_PlayerPrefab);
 
         GameObject _templates;
@@ -114,9 +115,9 @@ namespace VRFPS.Tests
             Hands.GripPressed(HandSide.Left);
             yield return null;
 
-            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHand);
+            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHandModel);
             Assert.AreEqual(HandSide.Left, Loadout.GripModel.GripHand, "dans la main qui l'a attrapée");
-            CollectionAssert.Contains(Loadout.Inventory.Stored, WeaponId.Rifle);
+            CollectionAssert.Contains(Loadout.Inventory.Stored, Loadout.Item(WeaponId.Rifle));
             Assert.AreEqual(WeaponId.Pistol, Loadout.Loadout.Value.InHandWeapon);
             Assert.AreEqual(HandSide.Left, Loadout.Grip.Value.GripHand);
             Assert.IsFalse(WWheel.IsOpen);
@@ -130,7 +131,7 @@ namespace VRFPS.Tests
             Avatar.LeftHand.position = new Vector3(-1f, 0.5f, -1f);
             Hands.GripPressed(HandSide.Left);
             yield return null;
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHand);
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
             Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand);
             Assert.IsNull(Loadout.GripModel.BarrelHand);
             Assert.IsTrue(WWheel.IsOpen);
@@ -144,7 +145,7 @@ namespace VRFPS.Tests
             Avatar.LeftHand.position = WWheel.SlotPosition(WeaponId.Rifle);
             Hands.GripPressed(HandSide.Left);
             yield return null;
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHand);
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
             Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand);
             Assert.IsTrue(WWheel.IsOpen);
         }
@@ -190,7 +191,7 @@ namespace VRFPS.Tests
             Assert.IsTrue(WWheel.Menu.IsVisible, "animation de fermeture en cours");
             yield return new WaitForSeconds(RadialMenu.CloseSeconds + 0.1f);
             Assert.IsFalse(WWheel.Menu.IsVisible);
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHand);
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
         }
 
         [UnityTest]

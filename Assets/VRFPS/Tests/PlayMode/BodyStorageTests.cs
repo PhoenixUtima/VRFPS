@@ -31,6 +31,7 @@ namespace VRFPS.Tests
         {
             var dropped = CreateNetworkObjectPrefab("DroppedWeapon");
             m_PlayerPrefab.GetComponent<PlayerLoadout>().DroppedPrefab = DroppedWeapon.Configure(dropped);
+            TestNetwork.UseFreePort(m_NetworkManagers);
             base.OnServerAndClientsCreated();
         }
 
@@ -107,7 +108,7 @@ namespace VRFPS.Tests
             Hands.GripPressed(HandSide.Right);
             Avatar.RightHand.position = new Vector3(0.2f, 1.3f, 0.4f);
             yield return null; yield return null;
-            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHand);
+            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHandModel);
             var holster = Holsters.ThighHolsterView;
             Assert.IsNotNull(holster);
             Assert.IsTrue(holster.gameObject.activeInHierarchy, "l'étui vide reste visible");
@@ -121,7 +122,7 @@ namespace VRFPS.Tests
             Avatar.RightHand.position = Holsters.GrabPoint(WeaponLocation.BackRight);
             Hands.GripPressed(HandSide.Right);
             yield return null;
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHand);
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
             Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand);
             Assert.AreEqual(WeaponLocation.Hand, Loadout.Loadout.Value.Location(WeaponId.Rifle));
             Assert.IsNull(Holsters.ViewFor(WeaponId.Rifle), "n'est plus affiché dans le dos");
@@ -135,7 +136,7 @@ namespace VRFPS.Tests
             Avatar.RightHand.position = Holsters.GrabPoint(WeaponLocation.Thigh);
             Hands.GripPressed(HandSide.Right);
             yield return null;
-            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHand);
+            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHandModel);
         }
 
         [UnityTest]
@@ -176,7 +177,7 @@ namespace VRFPS.Tests
             Avatar.RightHand.position = dropped.View.GripPoint.position;
             Hands.GripPressed(HandSide.Right);
             yield return null; yield return null;
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHand);
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
             Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand);
             Assert.IsNull(FindDropped(WeaponId.Rifle), "l'objet au sol a disparu");
         }
@@ -193,7 +194,7 @@ namespace VRFPS.Tests
             Avatar.LeftHand.position = dropped.View.BarrelZone.transform.position;
             Hands.GripPressed(HandSide.Left);
             yield return null;
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHand);
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
             Assert.AreEqual(HandSide.Left, Loadout.GripModel.BarrelHand);
             Assert.IsNull(Loadout.GripModel.GripHand);
         }

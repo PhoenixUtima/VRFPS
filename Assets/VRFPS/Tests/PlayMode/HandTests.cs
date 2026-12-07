@@ -49,6 +49,7 @@ namespace VRFPS.Tests
         protected override int NumberOfClients => 0;
         GameObject _templates;
 
+        protected override void OnServerAndClientsCreated() => TestNetwork.UseFreePort(m_NetworkManagers);
         protected override void OnCreatePlayerPrefab()
         {
             PlayerPrefabFactory.Populate(m_PlayerPrefab);
@@ -206,6 +207,7 @@ namespace VRFPS.Tests
         protected override int NumberOfClients => 1;
         GameObject _templates;
 
+        protected override void OnServerAndClientsCreated() => TestNetwork.UseFreePort(m_NetworkManagers);
         protected override void OnCreatePlayerPrefab()
         {
             PlayerPrefabFactory.Populate(m_PlayerPrefab);

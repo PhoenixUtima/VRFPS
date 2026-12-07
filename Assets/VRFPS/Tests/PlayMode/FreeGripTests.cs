@@ -33,6 +33,7 @@ namespace VRFPS.Tests
         {
             var dropped = CreateNetworkObjectPrefab("DroppedWeapon");
             m_PlayerPrefab.GetComponent<PlayerLoadout>().DroppedPrefab = DroppedWeapon.Configure(dropped);
+            TestNetwork.UseFreePort(m_NetworkManagers);
             base.OnServerAndClientsCreated();
         }
 
@@ -162,7 +163,7 @@ namespace VRFPS.Tests
             Assert.IsNull(Loadout.GripModel.GripHand);
             Assert.IsNull(Loadout.GripModel.FiringHand, "pas de tir sans la poignée");
             Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand);
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHand, "toujours en main");
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel, "toujours en main");
             AssertSamePose(before, Rig.Current.transform, 0.002f, 0.5f, "aucun saut");
 
             // Ensuite l'arme suit rigidement la main qui la tient.
@@ -234,7 +235,7 @@ namespace VRFPS.Tests
             Hands.GripPressed(HandSide.Left);
             yield return Frames(3);
 
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHand);
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
             Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand, "prise libre, pas forcée sur la poignée");
             Assert.IsNull(Loadout.GripModel.GripHand);
             Assert.IsNotNull(Rig.Current);

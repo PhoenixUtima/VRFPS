@@ -48,9 +48,9 @@ namespace VRFPS.UI
         {
             var inHand = _loadout.Inventory.InHand;
             if (!inHand.HasValue) return false;
-            var mounted = _loadout.Inventory.Get(inHand.Value).Optic;
-            if (o == Optic.None || o == mounted) return true;
-            return _loadout.Optics.Contains(o) && WeaponCatalog.IsCompatible(inHand.Value, o);
+            var state = _loadout.Inventory.Get(inHand.Value);
+            if (o == Optic.None || o == state.Optic) return true;
+            return _loadout.Optics.Contains(o) && WeaponCatalog.IsCompatible(state.Model, o);
         }
 
         public void Toggle()
@@ -69,6 +69,7 @@ namespace VRFPS.UI
             if (!_menu) _menu = RadialMenu.Create("OpticWheel", DiscMaterial);
             var inHand = _loadout.Inventory.InHand;
             var mounted = inHand.HasValue ? _loadout.Inventory.Get(inHand.Value).Optic : Optic.None;
+            var model = _loadout.Inventory.InHandModel;
             var items = new List<RadialMenu.Item>();
             foreach (var o in Order)
             {
@@ -76,7 +77,7 @@ namespace VRFPS.UI
                 items.Add(new RadialMenu.Item
                 {
                     Label = Name(o),
-                    Detail = Detail(o, inHand, mounted),
+                    Detail = Detail(o, model, mounted),
                     Icon = prefab ? prefab.gameObject : null,
                     Enabled = IsSelectable(o),
                     Current = inHand.HasValue && o == mounted,
@@ -93,8 +94,11 @@ namespace VRFPS.UI
             if (!WeaponCatalog.IsCompatible(inHand.Value, o)) return "incompatible";
             if (!_loadout.Optics.Contains(o))
             {
-                foreach (var spec in WeaponCatalog.All)
-                    if (_loadout.Inventory.Get(spec.Id).Optic == o) return "sur " + spec.DisplayName;
+                foreach (var item in _loadout.Inventory.All)
+                {
+                    var other = _loadout.Inventory.Get(item);
+                    if (other.Optic == o) return "sur " + WeaponCatalog.Get(other.Model).DisplayName;
+                }
             }
             return "disponible";
         }
@@ -129,7 +133,7 @@ namespace VRFPS.UI
             if (state.Optic == o) return;
             bool changed = o == Optic.None
                 ? _loadout.Optics.Detach(state)
-                : _loadout.Optics.TryAttach(state, o, WeaponCatalog.Get(inHand.Value).RailDefault);
+                : _loadout.Optics.TryAttach(state, o, WeaponCatalog.Get(state.Model).RailDefault);
             if (!changed) return;
             _loadout.Publish();
             AnyOpticChanged?.Invoke(this, o);

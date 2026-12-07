@@ -99,7 +99,7 @@ namespace VRFPS.Sights
         {
             var s = _hands[(int)hand];
             if (s.Mode == Mode.None) return false;
-            if (s.Mode == Mode.Carrying && s.SnapValid && _loadout.Inventory.InHand is WeaponId id)
+            if (s.Mode == Mode.Carrying && s.SnapValid && _loadout.Inventory.InHand is ItemId id)
             {
                 if (_loadout.Optics.TryAttach(_loadout.Inventory.Get(id), s.Optic, s.SnapPos))
                 {
@@ -141,7 +141,7 @@ namespace VRFPS.Sights
                     var state = _loadout.Inventory.Get(inHand.Value);
                     if (RailMath.TrySnap(point, view.RailStart.position, view.RailEnd.position, out float pos))
                     {
-                        var spec = WeaponCatalog.Get(state.Id);
+                        var spec = WeaponCatalog.Get(state.Model);
                         pos = Mathf.Clamp(pos, spec.RailMin, spec.RailMax);
                         if (Mathf.Abs(pos - state.RailPos) > 0.001f)
                         {
