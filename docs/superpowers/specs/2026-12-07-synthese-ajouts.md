@@ -1,4 +1,4 @@
-# Synthèse des ajouts : à valider en une fois
+# Synthèse des ajouts : validée
 
 Date : 2026-12-07 · Résume trois dossiers : **munitions et rechargement**, **tablette, râteliers et rappel**, **viseurs, heure,
 avatar et armes** (même dossier `specs/`). Il suffit de répondre aux questions du §3 ; le détail reste dans les dossiers.
@@ -54,7 +54,9 @@ gros chantiers.
 | Fusil à pompe et fusil de précision | Un dossier les transformait, l'autre voulait de nouvelles armes | **Les deux armes actuelles deviennent manuelles** (**validé**, étape 5 bis) : pompe après chaque tir, verrou après chaque tir. Pas de nouvelle arme pour cela. |
 | Plus d'armes | Le passage à plus de 4 armes était prévu deux fois | **Pas de nouvelle arme pour le moment** (**validé**). L'étape 1 suffit à les rendre possibles plus tard ; l'outil d'armes par pièces est reporté avec elles. |
 
-## 3. Questions (les plus importantes d'abord)
+## 3. Questions
+
+**2026-12-07 : toutes validées par l'utilisateur (« parfait »), avec les recommandations ci-dessous pour celles qui n'avaient pas encore de réponse.** (les plus importantes d'abord)
 
 Il suffit de répondre « d'accord » ou de corriger les points qui ne te conviennent pas. Les lignes marquées **validé**
 sont déjà réglées.
