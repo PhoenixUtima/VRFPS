@@ -132,6 +132,56 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] captures prises OK");
         }
 
+        /// <summary>Douille tenue dans la main droite (poing serré, gâchette latérale) : vue du joueur et vue d'un autre.</summary>
+        public static void CaptureHeldCasing()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.6f, 0.7f);
+            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.42f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.2f, 0.18f, 0.16f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.5f;
+            sun.transform.rotation = Quaternion.Euler(35f, -120f, 0f);
+            var fill = new GameObject("Fill").AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.intensity = 0.8f;
+            fill.transform.rotation = Quaternion.Euler(20f, 60f, 0f);
+            var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+            var lib = VRFPS.Fx.FxLibrary.Load();
+            if (!lib) { Debug.LogError("[VRFPS] FxLibrary absente (lancer SceneBuilder.BuildAll)"); return; }
+
+            var frame = new GameObject("Grip").transform; // repère de prise : avant = tir, haut = côté pouce
+            frame.position = new Vector3(0f, 1.2f, 0f);
+            var hand = VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Right, VRFPS.Player.Hands.GloveTexture.Fallback());
+            hand.Skin.forceMatrixRecalculationPerRender = true;
+            var angles = new float[VRFPS.Core.HandJoint.Count];
+            VRFPS.Core.HandPoses.Free(new VRFPS.Core.HandFlex(0.6f, 0.3f, 1f), angles);
+            hand.ApplyAngles(angles);
+
+            var casing = new GameObject("Casing");
+            casing.transform.SetParent(frame, false);
+            casing.transform.localPosition = VRFPS.Fx.FxRules.HeldCasingPose.position;
+            casing.transform.localRotation = VRFPS.Fx.FxRules.HeldCasingPose.rotation;
+            var filter = casing.AddComponent<MeshFilter>();
+            var renderer = casing.AddComponent<MeshRenderer>();
+            foreach (var (kind, tag) in new[] { (VRFPS.Fx.CasingKind.Rifle, "rifle"), (VRFPS.Fx.CasingKind.Shell, "shell") })
+            {
+                filter.sharedMesh = lib.CasingMeshes[(int)kind];
+                renderer.sharedMaterials = kind == VRFPS.Fx.CasingKind.Shell
+                    ? new[] { lib.ShellPlastic, lib.Brass } : new[] { lib.Brass };
+                var at = casing.transform.position;
+                // Chauffe : le premier rendu après un changement n'a pas encore la pose ni le matériau de la main.
+                Shoot(cam, frame.TransformPoint(new Vector3(0.08f, 0.22f, -0.3f)), at, "_warmup", 30f);
+                File.Delete($"{OutDir}/_warmup.png");
+                Shoot(cam, frame.TransformPoint(new Vector3(0.08f, 0.22f, -0.3f)), at, $"casing_held_{tag}_player", 30f);
+                Shoot(cam, frame.TransformPoint(new Vector3(-0.25f, 0.08f, 0.35f)), at, $"casing_held_{tag}_other", 30f);
+            }
+            Object.DestroyImmediate(frame.gameObject);
+            Debug.Log("[VRFPS] captures douille tenue OK");
+        }
+
         /// <summary>
         /// Diagnostic : main droite en pose crosse calée (sécurité / détente) sur chaque arme. Pire enfoncement par partie
         /// de la main (capsules des phalanges, sommets de la paume), position de la pulpe de l'index par rapport à la détente.

@@ -166,6 +166,92 @@ namespace VRFPS.Tests
             Assert.LessOrEqual(Fx.SmokeSystem.particleCount, Fx.SmokeSystem.main.maxParticles);
         }
 
+        // ---------- Douilles attrapées ----------
+
+        Casing EjectAt(WeaponId id, Vector3 where)
+        {
+            var view = View(id, new Vector3(0f, 1.3f, 0f));
+            Fx.Shot(view, id, Vector3.zero, Vector3.forward);
+            var c = Fx.LastCasing;
+            c.Body.isKinematic = true;
+            c.transform.position = c.Body.position = where;
+            Physics.SyncTransforms();
+            return c;
+        }
+
+        [UnityTest]
+        public IEnumerator GrabCasing_TakesTheNearestWithinReach_RefusesBeyond()
+        {
+            var far = EjectAt(WeaponId.Pistol, new Vector3(0.5f, 1f, 0.06f));
+            var near = EjectAt(WeaponId.Pistol, new Vector3(0.5f, 1f, 0.03f));
+            var palm = new Vector3(0.5f, 1f, 0f);
+            Assert.IsNull(Fx.GrabCasing(palm + Vector3.up * 0.2f, FxRules.CasingGrabReach), "hors de portée");
+            var got = Fx.GrabCasing(palm, FxRules.CasingGrabReach);
+            Assert.AreSame(near, got, "la plus proche");
+            Assert.IsTrue(got.Held);
+            Assert.IsTrue(got.Body.isKinematic, "tenue : ne tombe pas");
+            Assert.IsFalse(got.Collider.enabled, "tenue : ne pousse rien");
+            Assert.AreSame(far, Fx.GrabCasing(palm, FxRules.CasingGrabReach), "une douille tenue ne se reprend pas");
+            Assert.IsNull(Fx.GrabCasing(palm, FxRules.CasingGrabReach));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator HeldCasing_DoesNotExpire_NorGetRecycled_WhenThePoolOverflows()
+        {
+            var held = EjectAt(WeaponId.Rifle, new Vector3(0f, 1f, 0f));
+            Assert.AreSame(held, Fx.GrabCasing(new Vector3(0f, 1f, 0.02f), FxRules.CasingGrabReach));
+            held.Born = Time.time - FxRules.CasingLife - 5f;
+            yield return null;
+            Assert.IsTrue(held.gameObject.activeSelf, "tenue : n'expire pas");
+            var view = View(WeaponId.Rifle, new Vector3(0f, 1.3f, 0f));
+            for (int i = 0; i < FxRules.MaxCasings + 10; i++) Fx.Shot(view, WeaponId.Rifle, Vector3.zero, Vector3.forward);
+            Assert.IsTrue(held.Held && held.gameObject.activeSelf, "jamais recyclée tant qu'on la tient");
+            Assert.AreEqual(FxRules.MaxCasings, Fx.ActiveCasings);
+        }
+
+        [UnityTest]
+        public IEnumerator ThrowCasing_LeavesWithTheGivenMotion_ThenLivesAgainAndBounces()
+        {
+            Ground();
+            var c = EjectAt(WeaponId.Pistol, new Vector3(0f, 1f, 0f));
+            Fx.GrabCasing(new Vector3(0f, 1f, 0.02f), FxRules.CasingGrabReach);
+            int events = 0;
+            System.Action<Vector3, WeaponId> onBounce = (p, id) => events++;
+            Casing.CasingBounced += onBounce;
+            try
+            {
+                var pose = new Pose(new Vector3(0.2f, 1.1f, 0.1f), Quaternion.Euler(0f, 40f, 0f));
+                Fx.ThrowCasing(c, pose, new Vector3(1f, 1.5f, 0f), new Vector3(0f, 8f, 0f), null);
+                Assert.IsFalse(c.Held);
+                Assert.IsFalse(c.Body.isKinematic);
+                Assert.IsTrue(c.Collider.enabled);
+                Assert.Less(Vector3.Distance(pose.position, c.transform.position), 1e-4f);
+                Assert.Less(Vector3.Distance(new Vector3(1f, 1.5f, 0f), c.Body.linearVelocity), 1e-3f);
+                Assert.AreEqual(Time.time, c.Born, 1e-4f, "45 s à partir du lâcher");
+                float t0 = Time.time;
+                while (events == 0 && Time.time - t0 < 3f) yield return null;
+                Assert.Greater(events, 0, "elle tinte en touchant le sol");
+            }
+            finally { Casing.CasingBounced -= onBounce; }
+        }
+
+        [UnityTest]
+        public IEnumerator ShowHeldCasing_HasTheWeaponModel_AndDropFallsFreely()
+        {
+            var c = Fx.ShowHeldCasing(WeaponId.Shotgun);
+            Assert.IsNotNull(c);
+            Assert.IsTrue(c.Held && c.Body.isKinematic && c.gameObject.activeSelf);
+            Assert.AreEqual(Fx.Library.CasingMeshes[(int)CasingKind.Shell], c.Filter.sharedMesh);
+            Assert.AreEqual(WeaponId.Shotgun, c.Weapon);
+            c.transform.position = new Vector3(0f, 2f, 0f);
+            Fx.DropCasing(c);
+            Assert.IsFalse(c.Held);
+            Assert.IsFalse(c.Body.isKinematic);
+            Assert.Less(c.Body.linearVelocity.magnitude, 1e-4f, "lâchée sans élan");
+            yield return null;
+        }
+
         // ---------- Impacts ----------
 
         [UnityTest]

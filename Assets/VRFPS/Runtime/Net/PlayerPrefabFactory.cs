@@ -22,6 +22,7 @@ namespace VRFPS.Net
             root.AddComponent<VRFPS.UI.WeaponWheel>();
             root.AddComponent<VRFPS.UI.OpticWheel>();
             root.AddComponent<VRFPS.Player.HandInteraction>();
+            root.AddComponent<VRFPS.Player.CasingHands>();
             root.AddComponent<VRFPS.UI.ReticleHud>();
             root.AddComponent<VRFPS.UI.HelmetHud>();
             root.AddComponent<VRFPS.UI.AmmoHologram>();

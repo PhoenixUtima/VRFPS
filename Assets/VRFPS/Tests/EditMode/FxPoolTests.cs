@@ -36,6 +36,22 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void BusyItems_AreNeverRecycled_AndNothingIsReturnedWhenAllAreBusy()
+        {
+            var created = new List<Item>();
+            var busy = new HashSet<Item>();
+            var pool = new FxPool<Item>(3, () => { var it = new Item { Id = created.Count }; created.Add(it); return it; },
+                null, it => busy.Contains(it));
+            var a = pool.Get(); var b = pool.Get(); var c = pool.Get();
+            busy.Add(a);
+            Assert.AreSame(b, pool.Get(), "le plus ancien non occupé est recyclé");
+            busy.Add(b); busy.Add(c);
+            Assert.IsNull(pool.Get(), "tout est occupé : rien à recycler");
+            Assert.IsFalse(pool.LastWasRecycled);
+            Assert.AreEqual(3, pool.ActiveCount);
+        }
+
+        [Test]
         public void Release_ReusesFreeItem_BeforeCreating()
         {
             var created = new List<Item>();

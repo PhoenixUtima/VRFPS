@@ -19,11 +19,13 @@ namespace VRFPS.Fx
 
         readonly List<Slot> _slots;
         readonly Func<T> _create;
-        readonly Func<T, bool> _alive;
+        readonly Func<T, bool> _alive, _busy;
         uint _stamp;
 
-        public FxPool(int capacity, Func<T> create, Func<T, bool> alive = null)
+        /// <param name="busy">Objet actif à ne jamais recycler (douille tenue en main, par exemple).</param>
+        public FxPool(int capacity, Func<T> create, Func<T, bool> alive = null, Func<T, bool> busy = null)
         {
+            _busy = busy ?? (_ => false);
             Capacity = Math.Max(1, capacity);
             _create = create ?? throw new ArgumentNullException(nameof(create));
             _alive = alive ?? (x => x != null);
@@ -58,7 +60,7 @@ namespace VRFPS.Fx
             {
                 var s = _slots[i];
                 if (!s.Active) { if (free < 0) free = i; }
-                else if (oldest < 0 || s.Stamp < _slots[oldest].Stamp) oldest = i;
+                else if (!_busy(s.Item) && (oldest < 0 || s.Stamp < _slots[oldest].Stamp)) oldest = i;
             }
 
             int index;
@@ -68,11 +70,12 @@ namespace VRFPS.Fx
                 _slots.Add(new Slot { Item = _create() });
                 index = _slots.Count - 1;
             }
-            else
+            else if (oldest >= 0)
             {
                 index = oldest;
                 LastWasRecycled = true;
             }
+            else return null; // tout est occupé
 
             var slot = _slots[index];
             slot.Active = true;

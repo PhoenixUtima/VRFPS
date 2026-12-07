@@ -23,6 +23,13 @@ namespace VRFPS.Tests
 
         GameObject _templates, _floor;
 
+        /// <summary>
+        /// Tolérance d'angle : 0,5° plus le balancement de RecoilSway (bruit de Perlin sur Time.time, deux axes, jusqu'à
+        /// 0,8° par axe pour une arme longue à une main). Le balancement dépend de l'heure à laquelle le test tourne,
+        /// pas de la prise : sans cette marge, ces tests échouent selon les tests lancés avant eux.
+        /// </summary>
+        static readonly float MaxDeg = 0.5f + RecoilSway.SwayOneHandLongDeg * 1.5f;
+
         protected override void OnCreatePlayerPrefab()
         {
             PlayerPrefabFactory.Populate(m_PlayerPrefab);
@@ -147,7 +154,7 @@ namespace VRFPS.Tests
             Avatar.LeftHand.position = new Vector3(0.1f, 1.5f, 0.6f);
             yield return Frames();
             var view = Rig.Current;
-            Assert.Less(Quaternion.Angle(view.transform.rotation, Avatar.GripFrame(HandSide.Right).rotation), 0.5f,
+            Assert.Less(Quaternion.Angle(view.transform.rotation, Avatar.GripFrame(HandSide.Right).rotation), MaxDeg,
                 "l'arme suit seulement la main de la poignée");
         }
 
@@ -164,7 +171,7 @@ namespace VRFPS.Tests
             Assert.IsNull(Loadout.GripModel.FiringHand, "pas de tir sans la poignée");
             Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand);
             Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel, "toujours en main");
-            AssertSamePose(before, Rig.Current.transform, 0.002f, 0.5f, "aucun saut");
+            AssertSamePose(before, Rig.Current.transform, 0.002f, MaxDeg, "aucun saut");
 
             // Ensuite l'arme suit rigidement la main qui la tient.
             var leftBefore = PoseOf(Avatar.GripFrame(HandSide.Left));
@@ -173,7 +180,7 @@ namespace VRFPS.Tests
                 Quaternion.Euler(0f, 40f, 0f) * Avatar.LeftHand.rotation);
             yield return Frames();
             var expected = GripModel.Carry(PoseOf(Avatar.GripFrame(HandSide.Left)), anchor);
-            AssertSamePose(expected, Rig.Current.transform, 0.002f, 0.5f, "portée par la main libre");
+            AssertSamePose(expected, Rig.Current.transform, 0.002f, MaxDeg, "portée par la main libre");
         }
 
         [UnityTest]
@@ -209,7 +216,7 @@ namespace VRFPS.Tests
             yield return Frames();
             Assert.AreEqual(HandSide.Left, Loadout.GripModel.BarrelHand, "toujours tenue par le canon");
             Assert.IsTrue(Loadout.Grip.Value.Anchor.HasValue, "ancre prise sur la pose actuelle");
-            AssertSamePose(before, view.transform, 0.002f, 0.5f, "l'arme reste où elle est");
+            AssertSamePose(before, view.transform, 0.002f, MaxDeg, "l'arme reste où elle est");
         }
 
         static DroppedWeapon FindDropped(WeaponId id)
