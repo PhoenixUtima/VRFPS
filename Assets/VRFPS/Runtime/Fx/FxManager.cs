@@ -335,14 +335,6 @@ namespace VRFPS.Fx
             c.Launch(c.Weapon, pose.position, pose.rotation, velocity, angular, now);
         }
 
-        /// <summary>Rend une douille d'affichage au pool sans la lâcher (joueur parti en la tenant).</summary>
-        public void ReturnCasing(Casing c)
-        {
-            if (!c || _casings == null) return;
-            c.gameObject.SetActive(false);
-            _casings.Release(c);
-        }
-
         /// <summary>Lâcher sans élan, là où elle est.</summary>
         public void DropCasing(Casing c)
         {
