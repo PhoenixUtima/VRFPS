@@ -74,7 +74,9 @@ namespace VRFPS.Tests
         [Test]
         public void HudText_Formats()
         {
-            Assert.AreEqual("30 / 90", HudText.Ammo(new AmmoState(30, 90)));
+            Assert.AreEqual("29+1 / 90", HudText.Ammo(new AmmoState(29, true, 90)));
+            Assert.AreEqual("0 / 90", HudText.Ammo(new AmmoState(0, false, 90)));
+            Assert.AreEqual("0+1 / 0", HudText.Ammo(new AmmoState(0, true, 0)));
             Assert.AreEqual("SEMI", HudText.Mode(FireMode.Semi));
             Assert.AreEqual("RAFALE", HudText.Mode(FireMode.Burst));
             Assert.AreEqual("AUTO", HudText.Mode(FireMode.Auto));

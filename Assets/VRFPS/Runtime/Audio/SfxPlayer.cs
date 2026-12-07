@@ -387,9 +387,11 @@ namespace VRFPS.Audio
         void OnReload(WeaponFiring f, WeaponId weapon)
         {
             var loadout = f.GetComponent<PlayerLoadout>();
-            var spec = WeaponCatalog.Get(weapon);
-            var ammo = loadout ? loadout.Ammo.Value.Get(weapon) : new AmmoState(0, spec.ReserveAmmo);
-            foreach (var c in ReloadSequence.For(weapon, ammo.Magazine, ammo.Reserve)) AddWeaponCue(f, weapon, c.Time, c.Id);
+            var mags = f.GetComponent<PlayerMagazines>();
+            var item = loadout ? loadout.InHandItem : null;
+            var ammo = mags && item.HasValue ? mags.View(item.Value) : new AmmoState(0, false, WeaponCatalog.Get(weapon).ReserveAmmo);
+            int loaded = ammo.Chambered ? ammo.Magazine + 1 : 0;
+            foreach (var c in ReloadSequence.For(weapon, loaded, ammo.Reserve)) AddWeaponCue(f, weapon, c.Time, c.Id);
         }
 
         void OnDryFire(WeaponFiring f, WeaponId weapon) => PlayNow(SoundId.DryFire, WeaponTransform(f).position, 1f, true, 1f);

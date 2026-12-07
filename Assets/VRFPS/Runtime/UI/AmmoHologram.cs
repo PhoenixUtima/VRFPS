@@ -61,7 +61,7 @@ namespace VRFPS.UI
 
             if (!_loadout.Inventory.Contains(view.Item)) return;
             var s = _loadout.Inventory.Get(view.Item);
-            _text.text = $"<size=150%>{s.Ammo.Magazine}</size> / {s.Ammo.Reserve}\n<size=70%>{HudText.Mode(s.Mode)}</size>";
+            _text.text = $"<size=150%>{HudText.Loaded(s.Ammo)}</size> / {s.Ammo.Reserve}\n<size=70%>{HudText.Mode(s.Mode)}</size>";
             var pos = view.BarrelPoint.position + view.transform.up * Height;
             var face = pos - _avatar.Head.position;
             _text.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(face.sqrMagnitude > 1e-6f ? face : view.transform.forward, Vector3.up));

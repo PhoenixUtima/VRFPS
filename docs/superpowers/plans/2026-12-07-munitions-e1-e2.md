@@ -15,7 +15,7 @@
 **Dossier de conception :** `docs/superpowers/specs/2026-12-07-munitions-rechargement-design.md` (validé), et la synthèse `docs/superpowers/specs/2026-12-07-synthese-ajouts.md` (étape 2 et note de mise en œuvre).
 
 **Prérequis :** l'étape 1 (plan `docs/superpowers/plans/2026-12-07-etape1-numeros-objets.md`) est **faite**. Ce plan utilise son interface telle que utilisateur-b9 l'a figée :
-- `ItemId` (`Value`, `None`, `IsNone`, `Make`, `OwnedBy`), `ItemCreator { Owner, Host }`, `ItemIdAllocator(ulong owner, ItemCreator creator).Next()` ;
+- `ItemId` (`Value`, `None`, `IsNone`, `Make`, `CreatedFor` — « créé pour », pas « porté par »), `ItemCreator { Owner, Host }`, `ItemIdAllocator(ulong owner, ItemCreator creator).Next()` ;
 - `NetIds.Serialize(s, ref ItemId)` ;
 - `WeaponState.Item`, `WeaponState.Model` ;
 - `Inventory.Get(ItemId)`, `Inventory.All`, `Inventory.FindModel(WeaponId)` ;
@@ -38,6 +38,7 @@ Les raccourcis par modèle (`RequestFire/RequestReload(WeaponId)`, `Equip(Weapon
   - Affichage `29+1`.
   - Un chargeur à moitié vide garde ses balles.
 - Arme neuve : chargeur de `MagazineSize` balles inséré puis **armé**, soit `MagazineSize − 1` dans le chargeur plus 1 dans la chambre (14+1, 29+1, 4+1 ; le fusil à pompe a un tube de 7+1). Le total ne change pas par rapport à aujourd'hui.
+- **Deux armes en main** (utilisateur, 2026-12-07 ; étape à part) et **arme au dernier qui l'a tenue** : ne jamais supposer une seule arme en main par joueur, ni indexer un état par (joueur, modèle). L'état des munitions et du rechargement est rattaché à l'arme (`ItemId`) ; un geste en cours, à la main (`HandSide`). Le chargeur engagé et la cartouche chambrée suivent l'arme quand elle change de porteur (transfert à l'étape 9).
 - Poches du plastron en E1-E2 : fixes, une par chargeur de la dotation (3 / 3 / 2). Les poches selon les armes portées arriveront à l'étape 3.
 - Hors périmètre : pas de visuel de chargeur, pas de geste, pas de bac par type (étapes 3 à 5). `WeaponSpec.ReserveAmmo` et `ReloadSeconds` restent (l'audio et le minutage provisoire de B s'en servent) ; ils seront retirés à l'étape 4.
 - Tests : `tools/run-tests.sh EditMode|PlayMode [filtre]` (le filtre est un nom de test complet ou partiel, par ex. `VRFPS.Tests.MagazineLedgerTests`). Unity doit être fermé sur le projet.
@@ -229,10 +230,10 @@ Assert.AreEqual("SÛR", HudText.Mode(FireMode.Safe));
   Assert.AreEqual(3 + 8, l.Magazines.Count);                    // 3 insérés + 3 + 3 + 2 en poche
   CollectionAssert.AreEqual(new[] { 0, 1, 2 }, l.Magazines.Where(m => m.Where == MagLocation.Chest && m.Type == AmmoType.Rifle556).Select(m => m.Slot).OrderBy(s => s)); }
 
-[Test] public void MagIds_AreUnique_HostCreated_OwnedByPlayer()
+[Test] public void MagIds_AreUnique_HostCreated_ForPlayer()
 { var l = New();
   Assert.AreEqual(l.Magazines.Count, l.Magazines.Select(m => m.Id).Distinct().Count());
-  Assert.IsTrue(l.Magazines.All(m => m.Id.Creator == ItemCreator.Host && m.Id.OwnedBy(1))); }
+  Assert.IsTrue(l.Magazines.All(m => m.Id.Creator == ItemCreator.Host && m.Id.CreatedFor(1))); }
 
 [Test] public void EnsureWeapon_IsIdempotent()
 { var l = New(); int n = l.Magazines.Count;

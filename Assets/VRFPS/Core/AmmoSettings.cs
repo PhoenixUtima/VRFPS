@@ -9,6 +9,12 @@ namespace VRFPS.Core
     [Serializable]
     public sealed class AmmoSettings
     {
+        /// <summary>Chargeurs au plus par poche du plastron, donc dotation de départ maximale par type.</summary>
+        public const int MaxMagsPerType = 5;
+
+        /// <summary>Chargeurs au sol au plus par joueur : au-delà, le plus ancien disparaît.</summary>
+        public const int MaxDroppedPerPlayer = 12;
+
         public GameMode Mode = GameMode.Real;
 
         /// <summary>Chargeurs au plastron au départ, en plus de celui inséré dans l'arme (mode réel).</summary>
@@ -17,7 +23,13 @@ namespace VRFPS.Core
         /// <summary>Cartouches de fusil à pompe sur la cartouchière au départ.</summary>
         public int StartShells = 8;
 
-        /// <summary>Chargeurs de ce type au départ. Créatif : un par type (infini). Cartouches : voir StartShells.</summary>
+        /// <summary>Sort des chargeurs lâchés au sol.</summary>
+        public DroppedMagRule DroppedMags = DroppedMagRule.Stay;
+
+        /// <summary>Délai avant disparition (règle <see cref="DroppedMagRule.VanishAfter"/>), en secondes.</summary>
+        public float DroppedVanishSeconds = 60f;
+
+        /// <summary>Chargeurs de ce type au départ (0 à <see cref="MaxMagsPerType"/>). Créatif : un par type (infini). Cartouches : voir StartShells.</summary>
         public int StartMags(AmmoType type)
         {
             if (type == AmmoType.Shell12) return 0;
@@ -29,7 +41,7 @@ namespace VRFPS.Core
                 AmmoType.Sniper308 => SniperMags,
                 _ => 0,
             };
-            return Math.Max(0, n);
+            return Math.Min(MaxMagsPerType, Math.Max(0, n));
         }
     }
 }

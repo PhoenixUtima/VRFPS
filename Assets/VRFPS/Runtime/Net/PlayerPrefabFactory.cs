@@ -11,6 +11,7 @@ namespace VRFPS.Net
         {
             var avatar = root.AddComponent<PlayerAvatar>();
             root.AddComponent<PlayerLoadout>();
+            root.AddComponent<PlayerMagazines>();
             root.AddComponent<WeaponRig>();
             root.AddComponent<HolsterRig>();
             root.AddComponent<WeaponFiring>();

@@ -15,6 +15,8 @@ namespace VRFPS.Core
     public enum MagLocation : byte { InWeapon, Chest, Hand, Dropped }
     /// <summary>Réel (par défaut) : dotation limitée ; créatif : chargeurs infinis, rechargement quand même obligatoire.</summary>
     public enum GameMode : byte { Real, Creative }
+    /// <summary>Sort des chargeurs lâchés au sol (réglage de l'hôte) : restent, disparaissent tout de suite, ou après un délai.</summary>
+    public enum DroppedMagRule : byte { Stay, VanishNow, VanishAfter }
     /// <summary>Où se trouve une arme : en main, dans un étui (dos gauche / droit, cuisse), en réserve (menu X) ou au sol.</summary>
     public enum WeaponLocation : byte { Hand, BackLeft, BackRight, Thigh, Reserve, Dropped }
     /// <summary>Qui a créé un objet (et choisi son numéro) : son propriétaire, ou l'hôte.</summary>

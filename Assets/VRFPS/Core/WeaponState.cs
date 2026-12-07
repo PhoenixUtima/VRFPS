@@ -16,7 +16,7 @@ namespace VRFPS.Core
 
         public static WeaponState CreateDefault(ItemId item, WeaponSpec spec) => new WeaponState(item, spec.Id)
         {
-            Ammo = AmmoState.Full(spec),
+            Ammo = new AmmoState(spec.MagazineSize - 1, true, 0), // vue provisoire avant le premier miroir
             Mode = FireMode.Semi,
             Optic = DefaultOptic(spec.Id),
             RailPos = spec.RailDefault,

@@ -1650,6 +1650,7 @@ GameObject:
   - component: {fileID: 8196807491060608868}
   - component: {fileID: 4742308448346679471}
   - component: {fileID: 1871292625538986094}
+  - component: {fileID: 8866307112053446039}
   - component: {fileID: 2085287357763639404}
   - component: {fileID: 8569476827391736019}
   - component: {fileID: 2167512740682259872}
@@ -1750,6 +1751,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.PlayerLoadout
   ShowTopMostFoldoutHeaderGroup: 1
   DroppedPrefab: {fileID: 6392104251975548748, guid: 2ef2d16ce2ef60c4097172ec6f987489, type: 3}
+--- !u!114 &8866307112053446039
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ce80842f1b371048823748d5b190fd9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.PlayerMagazines
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &2085287357763639404
 MonoBehaviour:
   m_ObjectHideFlags: 0

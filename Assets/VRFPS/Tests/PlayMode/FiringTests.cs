@@ -26,6 +26,8 @@ namespace VRFPS.Tests
         static readonly Vector3 Origin = new Vector3(0f, 1.5f, 0f);
 
         PlayerLoadout Loadout => m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<PlayerLoadout>();
+        PlayerMagazines Mags => m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<PlayerMagazines>();
+        ItemId Item(WeaponId model) => Loadout.Inventory.FindModel(model).Value;
         WeaponFiring Firing => m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<WeaponFiring>();
 
         readonly System.Collections.Generic.List<GameObject> _spawned = new System.Collections.Generic.List<GameObject>();
@@ -62,7 +64,7 @@ namespace VRFPS.Tests
             yield return null; yield return null;
             Assert.AreEqual(1, t.Hits);
             Assert.AreEqual(30f, t.LastDamage);
-            Assert.AreEqual(29, Loadout.Ammo.Value.Get(WeaponId.Rifle).Magazine);
+            Assert.AreEqual(new AmmoState(28, true, 90), Mags.View(Item(WeaponId.Rifle)));
         }
 
         /// <summary>Les effets reçoivent le tir et l'impact (point, normale, surface acier pour une cible).</summary>
@@ -126,13 +128,14 @@ namespace VRFPS.Tests
 
         /// <summary>Tir refusé par l'hôte : le compteur prédit du tireur se recale sur la valeur de l'hôte.</summary>
         [UnityTest]
-        public IEnumerator RejectedShot_ResyncsOwnerAmmo()
+        public IEnumerator RejectedShot_ResyncsOwnerMirror()
         {
             yield return Equip(WeaponId.Pistol);
-            Loadout.Inventory.Get(WeaponId.Rifle).Ammo = new AmmoState(10, 90); // prédiction locale décalée
-            Firing.RequestFire(WeaponId.Rifle, Origin, Vector3.forward);     // refusé : pas en main
+            Mags.Mirror.ForceState(Item(WeaponId.Rifle), 10, true);       // prédiction locale décalée
+            Firing.RequestFire(WeaponId.Rifle, Origin, Vector3.forward);  // refusé : pas en main
             yield return null; yield return null;
-            Assert.AreEqual(30, Loadout.Inventory.Get(WeaponId.Rifle).Ammo.Magazine);
+            Assert.AreEqual(29, Mags.View(Item(WeaponId.Rifle)).Magazine);
+            Assert.AreEqual(29, Loadout.Inventory.Get(WeaponId.Rifle).Ammo.Magazine, "inventaire recopié du miroir");
         }
 
         [UnityTest]
@@ -140,7 +143,7 @@ namespace VRFPS.Tests
         {
             var t = Target(new Vector3(1f, 1f, 0.2f));
             yield return Equip(WeaponId.Rifle);
-            Loadout.Ammo.Value = Loadout.Ammo.Value.With(WeaponId.Rifle, new AmmoState(0, 90));
+            Mags.ServerForceState(Item(WeaponId.Rifle), 0, false);
             Firing.RequestFire(WeaponId.Rifle, Origin, Vector3.forward);
             yield return null; yield return null;
             Assert.AreEqual(0, t.Hits);
@@ -158,7 +161,7 @@ namespace VRFPS.Tests
             Firing.RequestFire(WeaponId.Rifle, Origin, Vector3.forward);
             yield return null; yield return null;
             Assert.AreEqual(0, t.Hits);
-            Assert.AreEqual(30, Loadout.Ammo.Value.Get(WeaponId.Rifle).Magazine);
+            Assert.AreEqual(29, Mags.View(Item(WeaponId.Rifle)).Magazine);
         }
 
         [UnityTest]
@@ -177,7 +180,7 @@ namespace VRFPS.Tests
             yield return Equip(WeaponId.Rifle);
             Firing.RequestFire(ItemId.Make(0, ItemCreator.Owner, 99), Origin, Vector3.forward);
             for (int i = 0; i < 4; i++) yield return null;
-            Assert.AreEqual(30, Loadout.Ammo.Value.Get(WeaponId.Rifle).Magazine);
+            Assert.AreEqual(29, Mags.View(Item(WeaponId.Rifle)).Magazine);
         }
 
         [UnityTest]
@@ -186,7 +189,7 @@ namespace VRFPS.Tests
             yield return Equip(WeaponId.Rifle);
             Firing.RequestFire(Loadout.Loadout.Value.InHandItem.Value, Origin, Vector3.forward);
             for (int i = 0; i < 4; i++) yield return null;
-            Assert.AreEqual(29, Loadout.Ammo.Value.Get(WeaponId.Rifle).Magazine);
+            Assert.AreEqual(28, Mags.View(Item(WeaponId.Rifle)).Magazine);
         }
 
         [UnityTest]
@@ -211,29 +214,38 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator Server_Reload_RefillsAfterDelay()
+        public IEnumerator Server_Reload_SwapsAfterDelay()
         {
             yield return Equip(WeaponId.Pistol);
-            Loadout.Ammo.Value = Loadout.Ammo.Value.With(WeaponId.Pistol, new AmmoState(2, 45));
+            Mags.ServerForceState(Item(WeaponId.Pistol), 2, true);
             Firing.RequestReload(WeaponId.Pistol);
             yield return null;
-            Assert.AreEqual(2, Loadout.Ammo.Value.Get(WeaponId.Pistol).Magazine);
+            Assert.AreEqual(2, Mags.View(Item(WeaponId.Pistol)).Magazine);
             yield return new WaitForSeconds(1.8f);
-            Assert.AreEqual(15, Loadout.Ammo.Value.Get(WeaponId.Pistol).Magazine);
-            Assert.AreEqual(32, Loadout.Ammo.Value.Get(WeaponId.Pistol).Reserve);
+            Assert.AreEqual(new AmmoState(15, true, 15 + 2), Mags.View(Item(WeaponId.Pistol)),
+                "le chargeur de 2 balles est rangé avec ses balles");
+        }
+
+        [UnityTest]
+        public IEnumerator Server_EmptyReload_Rechambers()
+        {
+            yield return Equip(WeaponId.Pistol);
+            Mags.ServerForceState(Item(WeaponId.Pistol), 0, false);
+            Firing.RequestReload(WeaponId.Pistol);
+            yield return new WaitForSeconds(1.8f);
+            Assert.AreEqual(new AmmoState(14, true, 15 + 0), Mags.View(Item(WeaponId.Pistol)));
         }
 
         [UnityTest]
         public IEnumerator Server_SwitchWeapon_CancelsReload_KeepsAmmo()
         {
             yield return Equip(WeaponId.Pistol);
-            Loadout.Ammo.Value = Loadout.Ammo.Value.With(WeaponId.Pistol, new AmmoState(2, 45));
+            Mags.ServerForceState(Item(WeaponId.Pistol), 2, true);
             Firing.RequestReload(WeaponId.Pistol);
             yield return null;
             yield return Equip(WeaponId.Rifle);
             yield return new WaitForSeconds(1.8f);
-            Assert.AreEqual(2, Loadout.Ammo.Value.Get(WeaponId.Pistol).Magazine);
-            Assert.AreEqual(45, Loadout.Ammo.Value.Get(WeaponId.Pistol).Reserve);
+            Assert.AreEqual(new AmmoState(2, true, 30), Mags.View(Item(WeaponId.Pistol)));
         }
     }
 }
