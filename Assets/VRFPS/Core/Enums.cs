@@ -4,8 +4,17 @@ namespace VRFPS.Core
     public enum GripPart : byte { None, Grip, Barrel, Free }
     /// <summary>None = mires de l'arme.</summary>
     public enum Optic : byte { None, RedDot, Holo, Scope4x, Scope8x }
-    public enum FireMode : byte { Semi, Burst, Auto }
+    /// <summary>Safe = cran de sécurité du sélecteur A (ajouté en dernier : les octets déjà publiés ne bougent pas).</summary>
+    public enum FireMode : byte { Semi, Burst, Auto, Safe }
     public enum WeaponId : byte { Pistol, Rifle, Shotgun, Sniper }
+    /// <summary>Type de munition : un bac par type ; plusieurs armes pourront partager un type.</summary>
+    public enum AmmoType : byte { Pistol9, Rifle556, Shell12, Sniper308 }
+    /// <summary>Alimentation : chargeur amovible, ou tube chargé cartouche par cartouche (fusil à pompe).</summary>
+    public enum FeedKind : byte { DetachableMag, TubeShells }
+    /// <summary>Où se trouve un chargeur.</summary>
+    public enum MagLocation : byte { InWeapon, Chest, Hand, Dropped }
+    /// <summary>Réel (par défaut) : dotation limitée ; créatif : chargeurs infinis, rechargement quand même obligatoire.</summary>
+    public enum GameMode : byte { Real, Creative }
     /// <summary>Où se trouve une arme : en main, dans un étui (dos gauche / droit, cuisse), en réserve (menu X) ou au sol.</summary>
     public enum WeaponLocation : byte { Hand, BackLeft, BackRight, Thigh, Reserve, Dropped }
     /// <summary>Qui a créé un objet (et choisi son numéro) : son propriétaire, ou l'hôte.</summary>

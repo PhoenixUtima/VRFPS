@@ -103,7 +103,8 @@ namespace VRFPS.Weapons
             var hand = _loadout.GripModel.FiringHand;
             bool held = hand.HasValue && _inputs && _inputs.TriggerHeld(hand.Value);
             var ammo = state.Ammo;
-            if (held && !_triggerWasHeld && ammo.Magazine == 0 && !_fire[id].IsReloading) AnyDryFire?.Invoke(this, id);
+            if (held && !_triggerWasHeld && ammo.Magazine == 0 && !_fire[id].IsReloading && _fire[id].Mode != FireMode.Safe)
+                AnyDryFire?.Invoke(this, id);
             _triggerWasHeld = held;
             int shots = _fire[id].Tick(Time.time, held, ref ammo);
             state.Ammo = ammo;
@@ -203,6 +204,7 @@ namespace VRFPS.Weapons
         bool ServerAccept(WeaponId id)
         {
             if (_loadout.InHand != id || _serverReloadEnd.ContainsKey(id)) return false;
+            if (_loadout.Loadout.Value.Get(id).Mode == FireMode.Safe) return false; // SÉCU publiée par le propriétaire
             float now = Time.time;
             (float last, float prev)? history = _serverShots.TryGetValue(id, out var h) ? h : null;
             if (!CadenceOk(now, WeaponCatalog.Get(id).ShotInterval, history)) return false;
