@@ -125,7 +125,6 @@ namespace VRFPS.Weapons
 
             if (shots > 0 && _rig && _rig.Current)
             {
-                _mags.PredictShot(item);
                 var muzzle = _rig.Current.Muzzle;
                 RequestFire(item, muzzle.position, muzzle.forward);
                 _rig.OnShot();
@@ -136,11 +135,16 @@ namespace VRFPS.Weapons
             }
         }
 
-        /// <summary>Propriétaire : demande un tir de cet exemplaire (l'hôte refuse s'il n'est pas en main).</summary>
+        /// <summary>
+        /// Propriétaire : prédit puis demande un tir de cet exemplaire (l'hôte refuse s'il n'est pas en main, et
+        /// acquitte chaque numéro de tir, accepté ou refusé).
+        /// </summary>
         public void RequestFire(ItemId item, Vector3 origin, Vector3 direction)
         {
             if (!IsOwner) return;
-            FireRpc(item.Value, origin, direction, ++_seq);
+            uint seq = ++_seq;
+            if (_mags) _mags.PredictShot(item, seq);
+            FireRpc(item.Value, origin, direction, seq);
             if (TryModelOf(item, out var model)) LocalShot?.Invoke(model);
         }
 
@@ -202,11 +206,9 @@ namespace VRFPS.Weapons
 
         void ServerShot(ItemId item, Vector3 origin, Vector3 direction, uint seq)
         {
-            if (!ServerAccept(item, out var id))
-            {
-                ResyncAmmoRpc(); // la prédiction du tireur a décompté une balle que l'hôte n'a pas tirée
-                return;
-            }
+            bool accepted = ServerAccept(item, out var id);
+            _mags.ServerAckShot(seq); // même image que les listes : le tireur oublie ce tir prédit, accepté ou refusé
+            if (!accepted) return;
             var spec = WeaponCatalog.Get(id);
             var rng = new System.Random(unchecked((int)(seq * 2654435761u ^ (uint)OwnerClientId)));
             var points = new List<Vector3>(spec.Pellets);
@@ -241,9 +243,6 @@ namespace VRFPS.Weapons
             _serverShots[item] = (now, history?.last ?? float.NegativeInfinity);
             return true;
         }
-
-        [Rpc(SendTo.Owner)]
-        void ResyncAmmoRpc() => _mags.AdoptServer();
 
         void ServerReload(ItemId item)
         {

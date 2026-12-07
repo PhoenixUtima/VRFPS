@@ -98,6 +98,33 @@ namespace VRFPS.Tests
             Assert.AreEqual(13, HostMags.Mirror.LoadedRounds(item));
         }
 
+        /// <summary>
+        /// Latence : un miroir reconstruit avant que l'hôte ait traité le tir prédit garde ce tir (pas de balle qui
+        /// « revient », donc pas de tir fantôme en fin de chargeur).
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Owner_PredictedShot_SurvivesStaleRebuild()
+        {
+            var clientRifle = WeaponInventory.StarterItem(ClientId, WeaponId.Rifle);
+            var owner = m_PlayerNetworkObjects[ClientId][ClientId];
+            var ownerMags = owner.GetComponent<PlayerMagazines>();
+            Assert.IsTrue(owner.GetComponent<PlayerLoadout>().Equip(clientRifle, HandSide.Right));
+            var hostView = m_PlayerNetworkObjects[HostId][ClientId];
+            yield return WaitForConditionOrTimeOut(() => hostView.GetComponent<PlayerLoadout>().InHandItem == clientRifle
+                && ownerMags.View(clientRifle).Chambered);
+            AssertOnTimeout("arme du client pas en main chez l'hôte, ou pas chargée");
+
+            owner.GetComponent<WeaponFiring>().RequestFire(clientRifle, new Vector3(0f, 1.4f, 0f), Vector3.forward);
+            ownerMags.AdoptServer(); // reconstruction depuis des listes encore en retard
+            Assert.AreEqual(28, ownerMags.View(clientRifle).Magazine, "tir prédit gardé");
+
+            yield return WaitForConditionOrTimeOut(() => ServerViewOfClientMags.Server.LoadedRounds(clientRifle) == 28
+                && ownerMags.LastShotSeq.Value >= 1);
+            AssertOnTimeout("tir jamais traité par l'hôte");
+            yield return null;
+            Assert.AreEqual(28, ownerMags.View(clientRifle).Magazine, "acquitté : pas compté deux fois");
+        }
+
         [UnityTest]
         public IEnumerator Server_IsNullOnClient_MirrorEverywhere()
         {

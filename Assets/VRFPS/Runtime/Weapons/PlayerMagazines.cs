@@ -21,6 +21,10 @@ namespace VRFPS.Weapons
         public readonly NetworkList<ChamberNet> Chambers = new NetworkList<ChamberNet>(
             null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        /// <summary>Dernier numéro de tir du propriétaire traité par l'hôte (accepté ou refusé).</summary>
+        public readonly NetworkVariable<uint> LastShotSeq = new NetworkVariable<uint>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         public readonly NetworkVariable<byte> ChestShells = new NetworkVariable<byte>(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
@@ -35,6 +39,7 @@ namespace VRFPS.Weapons
 
         PlayerLoadout _loadout;
         bool _dirty;
+        readonly PendingShots _pending = new PendingShots();
 
         public override void OnNetworkSpawn()
         {
@@ -42,6 +47,7 @@ namespace VRFPS.Weapons
             Magazines.OnListChanged += OnMagazinesChanged;
             Chambers.OnListChanged += OnChambersChanged;
             ChestShells.OnValueChanged += OnShellsChanged;
+            LastShotSeq.OnValueChanged += OnShotAcked;
             if (IsServer)
             {
                 Server = new MagazineLedger(DefaultSettings, new ItemIdAllocator(OwnerClientId, ItemCreator.Host));
@@ -58,12 +64,14 @@ namespace VRFPS.Weapons
             Magazines.OnListChanged -= OnMagazinesChanged;
             Chambers.OnListChanged -= OnChambersChanged;
             ChestShells.OnValueChanged -= OnShellsChanged;
+            LastShotSeq.OnValueChanged -= OnShotAcked;
             if (_loadout) _loadout.Loadout.OnValueChanged -= OnLoadoutChanged;
         }
 
         void OnMagazinesChanged(NetworkListEvent<MagazineNet> _) => _dirty = true;
         void OnChambersChanged(NetworkListEvent<ChamberNet> _) => _dirty = true;
         void OnShellsChanged(byte _, byte __) => _dirty = true;
+        void OnShotAcked(uint _, uint __) => _dirty = true;
 
         void OnLoadoutChanged(LoadoutNet _, LoadoutNet __)
         {
@@ -91,6 +99,11 @@ namespace VRFPS.Weapons
             if (Server != null && !ReferenceEquals(Mirror.Settings, Server.Settings))
                 Mirror = new MagazineLedger(Server.Settings, null);
             Mirror.Restore(mags, chambers, ChestShells.Value);
+            if (IsOwner)
+            {
+                _pending.Ack(LastShotSeq.Value);
+                _pending.Replay(Mirror); // tirs prédits que l'hôte n'a pas encore traités
+            }
             if (IsOwner && _loadout)
             {
                 foreach (var item in _loadout.Inventory.All)
@@ -159,10 +172,20 @@ namespace VRFPS.Weapons
             while (list.Count > states.Count) list.RemoveAt(list.Count - 1);
         }
 
-        /// <summary>Propriétaire : prédit un tir dans le miroir (l'hôte le confirme ou le corrige).</summary>
-        public bool PredictShot(ItemId weapon)
+        /// <summary>Hôte : le tir numéro <paramref name="seq"/> du propriétaire est traité (accepté ou refusé).</summary>
+        public void ServerAckShot(uint seq)
+        {
+            if (IsServer && seq > LastShotSeq.Value) LastShotSeq.Value = seq;
+        }
+
+        /// <summary>
+        /// Propriétaire : prédit le tir numéro <paramref name="seq"/> dans le miroir. Il y est rejoué à chaque
+        /// reconstruction jusqu'à ce que l'hôte l'ait traité.
+        /// </summary>
+        public bool PredictShot(ItemId weapon, uint seq)
         {
             if (!Mirror.ConsumeShot(weapon)) return false;
+            _pending.Add(seq, weapon);
             if (_loadout && _loadout.Inventory.Contains(weapon)) _loadout.Inventory.Get(weapon).Ammo = Mirror.View(weapon);
             return true;
         }
