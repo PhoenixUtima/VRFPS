@@ -172,11 +172,18 @@ namespace VRFPS.Weapons
         // ---------- Hôte ----------
 
         [Rpc(SendTo.Server)]
-        void FireRpc(uint item, Vector3 origin, Vector3 direction, uint seq) =>
+        void FireRpc(uint item, Vector3 origin, Vector3 direction, uint seq, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return; // seul le propriétaire tire avec ses armes
             ServerShot(new ItemId(item), origin, direction, seq);
+        }
 
         [Rpc(SendTo.Server)]
-        void ReloadRpc(uint item) => ServerReload(new ItemId(item));
+        void ReloadRpc(uint item, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerReload(new ItemId(item));
+        }
 
         void ServerOnLoadoutChanged(Net.LoadoutNet previous, Net.LoadoutNet now)
         {
