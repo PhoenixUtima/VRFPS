@@ -69,7 +69,8 @@ namespace VRFPS.EditorTools
             foreach (var t in Object.FindObjectsByType<TextMeshPro>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 var d = t.gameObject.AddComponent<NightDimmer>();
-                d.NightScale = t.name == "Label" || t.name.StartsWith("Sign RESET") || t.name.StartsWith("Sign MUNITIONS") ? 0.45f
+                d.NightScale = t.name.StartsWith("Sign RESET") ? 0.6f // peint sur le bois clair sous le plafonnier : garder du contraste
+                    : t.name == "Label" || t.name.StartsWith("Sign MUNITIONS") ? 0.45f
                     : t.name.StartsWith("Lane ") ? 0.35f
                     : 0.5f; // panneaux de distance : texte sombre, simple accord avec le panneau
             }
