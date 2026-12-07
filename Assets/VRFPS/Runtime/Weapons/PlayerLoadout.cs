@@ -57,8 +57,8 @@ namespace VRFPS.Weapons
             Grip.OnValueChanged -= OnAnyChanged;
             Ammo.OnValueChanged -= OnAmmoChanged;
             if (!IsServer) return;
-            foreach (var w in DroppedWeapon.All.ToArray())
-                if (w && w.IsSpawned && w.OwnerPlayer == OwnerClientId) w.NetworkObject.Despawn(true);
+            foreach (var w in DroppedWeapon.On(NetworkManager).ToArray())
+                if (w.OwnerPlayer == OwnerClientId) w.NetworkObject.Despawn(true);
         }
 
         void OnAnyChanged<T>(T _, T __) => Changed?.Invoke();
@@ -131,13 +131,32 @@ namespace VRFPS.Weapons
             !item.IsNone && item.OwnedBy(sender) && !alreadyOnGround.Contains(item);
 
         [Rpc(SendTo.Server)]
-        void SpawnDroppedRpc(uint item, byte model, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 angular)
+        void SpawnDroppedRpc(uint item, byte model, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 angular,
+            RpcParams rpc = default)
         {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return; // seul le propriétaire lâche ses armes
             var id = new ItemId(item);
-            if (!DroppedPrefab || !AcceptDropRequest(id, OwnerClientId, DroppedWeapon.All.Select(w => w.Item))) return;
+            if (!DroppedPrefab || !AcceptDropRequest(id, OwnerClientId, DroppedWeapon.On(NetworkManager).Select(w => w.Item)))
+            {
+                DropRefusedRpc(item);
+                return;
+            }
             var w = Instantiate(DroppedPrefab, position, rotation);
             w.Init(id, (WeaponId)model, OwnerClientId, velocity, angular);
             w.NetworkObject.Spawn(true);
+        }
+
+        /// <summary>
+        /// Propriétaire : l'hôte a refusé le lâcher. Sans copie de ce numéro au sol, l'arme reviendrait jamais :
+        /// elle retourne dans un étui libre (sinon en réserve).
+        /// </summary>
+        [Rpc(SendTo.Owner)]
+        void DropRefusedRpc(uint item)
+        {
+            var id = new ItemId(item);
+            if (DroppedWeapon.On(NetworkManager).Any(w => w.Item == id)) return;
+            Debug.LogWarning($"[VRFPS] lâcher de {id} refusé par l'hôte : arme rangée");
+            if (Inventory.Recover(id)) Publish();
         }
 
         /// <summary>
@@ -176,8 +195,9 @@ namespace VRFPS.Weapons
         }
 
         [Rpc(SendTo.Server)]
-        void DespawnDroppedRpc(ulong networkObjectId)
+        void DespawnDroppedRpc(ulong networkObjectId, RpcParams rpc = default)
         {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
             if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(networkObjectId, out var no)) return;
             var w = no.GetComponent<DroppedWeapon>();
             if (w && w.OwnerPlayer == OwnerClientId) no.Despawn(true);

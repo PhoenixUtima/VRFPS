@@ -124,6 +124,26 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator X_GrabSlot_FlashesTheSlot_WithoutDenial()
+        {
+            yield return Setup(WeaponId.Rifle);
+            Hands.ToggleWeaponWheel();
+            var sounds = new System.Collections.Generic.List<RadialSound>();
+            void Record(RadialMenu m, RadialSound s) => sounds.Add(s);
+            RadialMenu.AnySound += Record;
+            try
+            {
+                Avatar.LeftHand.position = WWheel.SlotPosition(WeaponId.Pistol);
+                Hands.GripPressed(HandSide.Left);
+                yield return null;
+            }
+            finally { RadialMenu.AnySound -= Record; }
+            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHandModel);
+            CollectionAssert.Contains(sounds, RadialSound.Select, "la case prise s'éclaire (son de sélection)");
+            CollectionAssert.DoesNotContain(sounds, RadialSound.Denied);
+        }
+
+        [UnityTest]
         public IEnumerator X_GripInEmptyAir_DoesNothing()
         {
             yield return Setup(WeaponId.Rifle);

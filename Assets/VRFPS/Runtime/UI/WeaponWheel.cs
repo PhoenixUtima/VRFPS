@@ -114,7 +114,7 @@ namespace VRFPS.UI
             var id = _ids[i];
             var loc = _loadout.Inventory.Location(id);
             if (loc == WeaponLocation.Hand || loc == WeaponLocation.Dropped) { _menu.Deny(); Haptics.Pulse(hand, 0.15f, 0.04f); return true; }
-            if (!_loadout.Equip(_loadout.Inventory.FindModel(id).Value, hand)) // provisoire : tâche 6 { _menu.Deny(); return true; }
+            if (!_loadout.Equip(_loadout.Inventory.FindModel(id).Value, hand)) { _menu.Deny(); return true; } // FindModel provisoire : tâche 6
             _menu.Flash(i);
             Haptics.Pulse(hand, 0.35f, 0.04f);
             Close();

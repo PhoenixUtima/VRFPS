@@ -62,6 +62,12 @@ namespace VRFPS.Weapons
             _launchAngular = angular;
         }
 
+        /// <summary>Armes au sol vues par ce réseau (plusieurs réseaux coexistent dans les tests).</summary>
+        public static IEnumerable<DroppedWeapon> On(NetworkManager network)
+        {
+            foreach (var w in All) if (w && w.IsSpawned && w.NetworkManager == network) yield return w;
+        }
+
         /// <summary>L'arme au sol de ce numéro, ou null.</summary>
         public static DroppedWeapon Find(ItemId item)
         {
