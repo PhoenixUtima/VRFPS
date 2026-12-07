@@ -17,7 +17,7 @@ namespace VRFPS.Core
         public static WeaponState CreateDefault(ItemId item, WeaponSpec spec) => new WeaponState(item, spec.Id)
         {
             Ammo = AmmoState.Full(spec),
-            Mode = spec.FireModes[0],
+            Mode = FireMode.Semi,
             Optic = DefaultOptic(spec.Id),
             RailPos = spec.RailDefault,
         };

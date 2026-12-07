@@ -241,6 +241,32 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Crosse_WithAFit_UsesItsAngles_AndBlendsTheIndexSpread()
+        {
+            var fit = new CrosseFit
+            {
+                Wrap = new[] { 70f, 80f, 40f, 71f, 81f, 41f, 72f, 82f, 42f },
+                Thumb = new[] { 5f, 50f, 10f, 3f },
+                IndexSafe = new[] { 8f, 2f, 1f }, IndexSafeSpread = 15f,
+                IndexRest = new[] { 30f, 70f, 60f }, IndexRestSpread = 12f,
+                IndexPulled = new[] { 32f, 76f, 64f },
+            };
+            var safe = Angles(); var half = Angles(); var onTrigger = Angles();
+            HandPoses.Crosse(0f, 0f, safe, fit);
+            HandPoses.Crosse(0f, 0.5f, half, fit);
+            HandPoses.Crosse(0f, 1f, onTrigger, fit);
+            Assert.AreEqual(15f, safe[HandJoint.IndexSpread], 1e-4f);
+            Assert.AreEqual(13.5f, half[HandJoint.IndexSpread], 1e-4f);
+            Assert.AreEqual(12f, onTrigger[HandJoint.IndexSpread], 1e-4f, "écart pour passer dans le pontet");
+            Assert.AreEqual(30f, onTrigger[HandJoint.Finger(0, 0)], 1e-4f);
+            Assert.AreEqual(81f, safe[HandJoint.Finger(2, 1)], 1e-4f);
+            Assert.AreEqual(50f, safe[1], 1e-4f);
+            Assert.AreEqual(Vector3.zero, CrosseFit.OffsetFor(null, HandSide.Left));
+            fit.Offset = new Vector3(0.002f, -0.01f, -0.02f);
+            Assert.AreEqual(new Vector3(-0.002f, -0.01f, -0.02f), CrosseFit.OffsetFor(fit, HandSide.Left), "gauche en miroir");
+        }
+
+        [Test]
         public void Crosse_PressingCountsAsTouching()
         {
             Assert.AreEqual(1f, HandPoseInput.FromController(0f, 0.4f, false, true, triggerTouched: false).Touch,

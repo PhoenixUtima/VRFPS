@@ -1,5 +1,36 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &465656988445588878
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4989220513767319129}
+  m_Layer: 0
+  m_Name: TriggerPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4989220513767319129
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 465656988445588878}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.019, z: 0.038600013}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4074765497427419161}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &596096484282535507
 GameObject:
   m_ObjectHideFlags: 0
@@ -127,6 +158,7 @@ Transform:
   - {fileID: 5741420879700342213}
   - {fileID: 8839988363355095689}
   - {fileID: 332931667715739590}
+  - {fileID: 4989220513767319129}
   - {fileID: 3718084407456482191}
   - {fileID: 3583730942198290279}
   m_Father: {fileID: 0}
@@ -153,6 +185,38 @@ MonoBehaviour:
   GripZone: {fileID: 4555280597647026516}
   BarrelZone: {fileID: 5205726889568838970}
   MuzzleFlash: {fileID: 596096484282535507}
+  TriggerPoint: {fileID: 4989220513767319129}
+  HandFit:
+    Offset: {x: -0.0005830079, y: -0.0025, z: -0.027500005}
+    Wrap:
+    - 25.5
+    - 66.5
+    - 64.75
+    - 17.25
+    - 94
+    - 0.25
+    - 5.5
+    - 75
+    - 19.25
+    Thumb:
+    - 10.5
+    - 49.5
+    - -12.5
+    - 7.5
+    IndexSafe:
+    - 10.625
+    - 0
+    - 0
+    IndexSafeSpread: 15
+    IndexRest:
+    - -0.625
+    - 61.25
+    - 60
+    IndexRestSpread: 11.25
+    IndexPulled:
+    - 1.375
+    - 67.25
+    - 64
 --- !u!1 &1349700559151500631
 GameObject:
   m_ObjectHideFlags: 0

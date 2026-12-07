@@ -31,6 +31,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1802498303740108493}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &301380331992340087
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 753465512820911759}
+  m_Layer: 0
+  m_Name: TriggerPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &753465512820911759
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 301380331992340087}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.019199999, z: 0.032750014}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1802498303740108493}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &313576078126498421
 GameObject:
   m_ObjectHideFlags: 0
@@ -68,6 +99,7 @@ Transform:
   - {fileID: 445684304422563163}
   - {fileID: 7068303182482822063}
   - {fileID: 5867560742653544769}
+  - {fileID: 753465512820911759}
   - {fileID: 2861446991129016742}
   - {fileID: 4854698536905177206}
   m_Father: {fileID: 0}
@@ -94,6 +126,38 @@ MonoBehaviour:
   GripZone: {fileID: 1851682546684749426}
   BarrelZone: {fileID: 1765811597073848029}
   MuzzleFlash: {fileID: 2046049103916218219}
+  TriggerPoint: {fileID: 753465512820911759}
+  HandFit:
+    Offset: {x: -0.0017783204, y: -0.005, z: -0.035000004}
+    Wrap:
+    - 16.75
+    - 81
+    - 35.25
+    - 10
+    - 94.5
+    - 1.75
+    - 1.25
+    - 51.5
+    - 57.25
+    Thumb:
+    - -3
+    - 43.5
+    - 2.5
+    - -2.5
+    IndexSafe:
+    - 6.875
+    - 2.5
+    - 10
+    IndexSafeSpread: 15
+    IndexRest:
+    - -1.25
+    - 55
+    - 60
+    IndexRestSpread: 3.75
+    IndexPulled:
+    - 0.75
+    - 61
+    - 64
 --- !u!1 &552536239227270007
 GameObject:
   m_ObjectHideFlags: 0

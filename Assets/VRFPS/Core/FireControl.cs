@@ -12,7 +12,11 @@ namespace VRFPS.Core
         int _burstRemaining;
         float _reloadEnd;
 
-        public FireControl(WeaponSpec spec) { _spec = spec; }
+        public FireControl(WeaponSpec spec)
+        {
+            _spec = spec;
+            SetMode(FireMode.Semi);
+        }
 
         public FireMode Mode => _spec.FireModes[_modeIndex];
         public bool IsReloading { get; private set; }
@@ -47,6 +51,7 @@ namespace VRFPS.Core
         {
             bool pressed = triggerHeld && !_wasHeld;
             _wasHeld = triggerHeld;
+            if (Mode == FireMode.Safe) { _burstRemaining = 0; return 0; }
 
             if (IsReloading)
             {

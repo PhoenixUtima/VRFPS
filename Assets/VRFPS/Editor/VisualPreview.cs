@@ -115,12 +115,12 @@ namespace VRFPS.EditorTools
                 var frame = new GameObject("Frame").transform;
                 var hand = VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Right, VRFPS.Player.Hands.GloveTexture.Fallback());
                 hand.Skin.forceMatrixRecalculationPerRender = true;
-                var pose = VRFPS.Player.Hands.HandVisual.CrossePose(view);
+                var pose = VRFPS.Player.Hands.HandVisual.CrossePose(view, VRFPS.Core.HandSide.Right);
                 hand.transform.SetPositionAndRotation(pose.position, pose.rotation);
                 var g = view.GripPoint.position;
                 foreach (var (touch, tag) in new[] { (0f, "safe"), (1f, "trigger") })
                 {
-                    VRFPS.Core.HandPoses.Crosse(0f, touch, angles);
+                    VRFPS.Core.HandPoses.Crosse(0f, touch, angles, view.HandFit);
                     hand.ApplyAngles(angles);
                     Shoot(cam, g + new Vector3(0.32f, 0.04f, 0.02f), g, $"grip_{name}_{tag}_right", 30f);
                     Shoot(cam, g + new Vector3(-0.32f, 0.06f, 0.05f), g, $"grip_{name}_{tag}_left", 30f);
@@ -133,217 +133,68 @@ namespace VRFPS.EditorTools
         }
 
         /// <summary>
-        /// Diagnostic : main droite en pose crosse (sécurité / détente) sur chaque arme ; compte les sommets du gant
-        /// à l'intérieur du modèle (lancer de rayons, parité des faces), par partie de la main, et situe le bout de l'index.
+        /// Diagnostic : main droite en pose crosse calée (sécurité / détente) sur chaque arme. Pire enfoncement par partie
+        /// de la main (capsules des phalanges, sommets de la paume), position de la pulpe de l'index par rapport à la détente.
         /// </summary>
         public static void ReportGripFit()
         {
-            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            bool backfaces = Physics.queriesHitBackfaces;
-            Physics.queriesHitBackfaces = true;
-            var angles = new float[VRFPS.Core.HandJoint.Count];
             var report = new System.Text.StringBuilder("[VRFPS] ajustement des prises");
+            var a = new float[VRFPS.Core.HandJoint.Count];
+            var m = new Matrix4x4[VRFPS.Player.Hands.HandSkeleton.BoneCount];
             foreach (var name in new[] { "Pistol", "Rifle", "Shotgun", "Sniper" })
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{name}.prefab");
                 if (!prefab) continue;
-                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-                go.transform.position = new Vector3(0f, 10f, 0f);
-                var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
-                foreach (var col in go.GetComponentsInChildren<Collider>()) col.enabled = false;
-                foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
-                    if (mf.sharedMesh && mf.GetComponent<Renderer>() && mf.GetComponent<Renderer>().enabled && mf.gameObject.activeInHierarchy)
-                        mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
-                Physics.SyncTransforms();
-                var frame = new GameObject("Frame").transform;
-                var hand = VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Right);
-                var pose = VRFPS.Player.Hands.HandVisual.CrossePose(view);
-                hand.transform.SetPositionAndRotation(pose.position, pose.rotation);
-                var weights = hand.Skin.sharedMesh.boneWeights;
-                var baked = new Mesh();
-                foreach (var (touch, tag) in new[] { (0f, "sécurité"), (1f, "détente") })
+                var view = prefab.GetComponent<VRFPS.Weapons.WeaponView>();
+                using (var probe = new GripProbe(prefab))
                 {
-                    VRFPS.Core.HandPoses.Crosse(0f, touch, angles);
-                    hand.ApplyAngles(angles);
-                    hand.Skin.BakeMesh(baked, true);
-                    var verts = baked.vertices;
-                    var m = hand.Skin.transform.localToWorldMatrix;
-                    int[] inside = new int[4], total = new int[4];
-                    for (int i = 0; i < verts.Length; i++)
-                    {
-                        int b = weights[i].boneIndex0;
-                        int g = b == 0 ? 0 : b <= 3 ? 1 : b <= 6 ? 2 : 3;
-                        total[g]++;
-                        if (Inside(m.MultiplyPoint3x4(verts[i]))) inside[g]++;
-                    }
-                    var tip = hand.Bones[VRFPS.Player.Hands.HandSkeleton.FingerBone(0, 2)];
-                    var tipW = tip.TransformPoint(new Vector3(0f, 0f, 0.016f));
-                    var tipL = go.transform.InverseTransformPoint(tipW);
-                    report.AppendLine($"{name} {tag} : dedans paume {inside[0]}/{total[0]}, pouce {inside[1]}/{total[1]}, index {inside[2]}/{total[2]}, autres {inside[3]}/{total[3]} ; bout de l'index (arme) {tipL.x:0.000} {tipL.y:0.000} {tipL.z:0.000}");
+                    foreach (var side in new[] { VRFPS.Core.HandSide.Right, VRFPS.Core.HandSide.Left })
+                        foreach (var (touch, tag) in new[] { (0f, "sécurité"), (1f, "détente") })
+                        {
+                            VRFPS.Core.HandPoses.Crosse(0f, touch, a, view.HandFit);
+                            var root = GripFit.Root(view, view.HandFit, side);
+                            GripFit.Bones(side, root, a, m);
+                            report.AppendLine().Append($"{name} {side} {tag} :");
+                            string[] parts = { "pouce", "index", "majeur", "annulaire", "auriculaire" };
+                            for (int f = 0; f < 5; f++)
+                            {
+                                int b0 = f == 0 ? 1 : 4 + (f - 1) * 3;
+                                float worst = float.MaxValue;
+                                for (int b = b0; b < b0 + 3; b++)
+                                {
+                                    var l = GripFit.LinkOf(side, m, b);
+                                    float c = probe.Inside((l.A + l.B) * 0.5f) ? -l.R : probe.Clearance(l.A, l.B, l.R);
+                                    worst = Mathf.Min(worst, c);
+                                }
+                                report.Append($" {parts[f]} {worst * 1000f:0.0}");
+                            }
+                            int inside = 0;
+                            foreach (var v in GripFit.PalmVertices(side))
+                                if (probe.Inside(root.position + root.rotation * v)) inside++;
+                            report.Append($" mm ; paume dedans {inside}");
+                            if (view.TriggerPoint)
+                            {
+                                var t = GripFit.WeaponLocal(view, view.TriggerPoint);
+                                var pad = GripFit.IndexPad(side, m);
+                                var tip = GripFit.IndexTip(side, m);
+                                report.Append($" ; pulpe → détente {Vector3.Distance(pad, t) * 1000f:0.0} mm, bout x {tip.x * 1000f:0.0} mm");
+                            }
+                        }
                 }
-                Object.DestroyImmediate(baked);
-                Object.DestroyImmediate(frame.gameObject);
-                Object.DestroyImmediate(go);
             }
-            Physics.queriesHitBackfaces = backfaces;
             Debug.Log(report.ToString());
         }
 
-        /// <summary>
-        /// Ajuste la pose crosse sur les 4 armes. Critère : le plus de sommets du gant au contact de la surface (à moins de
-        /// 5 mm) et le moins à l'intérieur (pénalité ×3). Alterne : décalage de la main (repère de l'arme, main droite),
-        /// flexion de chaque doigt enroulé (MCP × a, PIP/DIP × b), pouce (écartement, base). Puis l'index sur la détente :
-        /// bout dans le plan de l'arme (|x| ≤ 6 mm), le moins dedans. Écrit les valeurs dans le journal.
-        /// </summary>
+        /// <summary>Recalcule le calage de la pose crosse sur chaque arme (sans l'enregistrer) et l'écrit dans le journal.</summary>
         public static void FitGripPose()
         {
-            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            Physics.queriesHitBackfaces = true;
-            var weapons = new System.Collections.Generic.List<(GameObject go, VRFPS.Player.Hands.HandVisual hand)>();
-            float x = 0f;
             foreach (var name in new[] { "Pistol", "Rifle", "Shotgun", "Sniper" })
             {
-                var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{name}.prefab"));
-                go.transform.position = new Vector3(x, 10f, 0f); x += 3f;
-                foreach (var col in go.GetComponentsInChildren<Collider>()) col.enabled = false;
-                foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
-                    if (mf.sharedMesh && mf.GetComponent<Renderer>() && mf.GetComponent<Renderer>().enabled && mf.gameObject.activeInHierarchy)
-                        mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
-                var frame = new GameObject("Frame").transform;
-                weapons.Add((go, VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Right)));
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{name}.prefab");
+                if (!prefab) continue;
+                var fit = GripFit.Solve(prefab.GetComponent<VRFPS.Weapons.WeaponView>(), out var log);
+                Debug.Log(log + (fit == null ? " | ÉCHEC" : $" | retenu : {JsonUtility.ToJson(fit)}"));
             }
-            Physics.SyncTransforms();
-            var weights = weapons[0].hand.Skin.sharedMesh.boneWeights;
-            var baked = new Mesh();
-            var a = new float[VRFPS.Core.HandJoint.Count];
-            VRFPS.Core.HandPoses.Crosse(0f, 1f, a);
-            var off = Vector3.zero;
-
-            void Place()
-            {
-                foreach (var (go, hand) in weapons)
-                {
-                    var p = VRFPS.Player.Hands.HandVisual.CrossePose(go.GetComponent<VRFPS.Weapons.WeaponView>());
-                    hand.transform.SetPositionAndRotation(p.position + go.transform.rotation * off, p.rotation);
-                }
-            }
-            // Score des os [b0, b1] : contact moyen − 3 × pire part dedans.
-            float Score(int b0, int b1, out float inside, out float near)
-            {
-                inside = 0f; near = 0f;
-                foreach (var (go, hand) in weapons)
-                {
-                    hand.ApplyAngles(a);
-                    hand.Skin.BakeMesh(baked, true);
-                    var v = baked.vertices; var m = hand.Skin.transform.localToWorldMatrix;
-                    int n = 0, c = 0, t = 0;
-                    for (int i = 0; i < v.Length; i++)
-                    {
-                        int b = weights[i].boneIndex0;
-                        if (b < b0 || b > b1) continue;
-                        t++;
-                        var w = m.MultiplyPoint3x4(v[i]);
-                        if (Inside(w)) n++;
-                        else if (Physics.CheckSphere(w, 0.005f, ~0, QueryTriggerInteraction.Ignore)) c++;
-                    }
-                    if (t == 0) continue;
-                    inside = Mathf.Max(inside, (float)n / t);
-                    near += (float)c / t / weapons.Count;
-                }
-                return near - 3f * inside;
-            }
-            float All() => Score(0, 15, out _, out _);
-
-            for (int pass = 0; pass < 2; pass++)
-            {
-                for (int axis = 0; axis < 3; axis++)
-                {
-                    float best = float.NegativeInfinity, bestV = off[axis], c0 = off[axis];
-                    for (float d = -0.03f; d <= 0.0301f; d += 0.005f)
-                    {
-                        off[axis] = c0 + d; Place();
-                        float sc = All();
-                        if (sc > best) { best = sc; bestV = off[axis]; }
-                    }
-                    off[axis] = bestV; Place();
-                }
-                for (int f = 1; f < 4; f++)
-                {
-                    int j0 = VRFPS.Core.HandJoint.Finger(f, 0);
-                    float m0 = a[j0], p0 = a[j0 + 1], d0 = a[j0 + 2], best = float.NegativeInfinity;
-                    (float, float, float) bestA = (m0, p0, d0);
-                    for (float sa = 0.5f; sa <= 1.51f; sa += 0.1f)
-                        for (float sb = 0.5f; sb <= 1.51f; sb += 0.1f)
-                        {
-                            a[j0] = m0 * sa; a[j0 + 1] = Mathf.Min(110f, p0 * sb); a[j0 + 2] = Mathf.Min(80f, d0 * sb);
-                            float sc = Score(4 + f * 3, 6 + f * 3, out _, out _);
-                            if (sc > best) { best = sc; bestA = (a[j0], a[j0 + 1], a[j0 + 2]); }
-                        }
-                    (a[j0], a[j0 + 1], a[j0 + 2]) = bestA;
-                }
-                {
-                    float best = float.NegativeInfinity; (float, float) bestT = (a[0], a[1]);
-                    for (float sp = 0f; sp <= 70f; sp += 5f)
-                        for (float cm = -30f; cm <= 40f; cm += 5f)
-                        {
-                            a[0] = sp; a[1] = cm;
-                            float sc = Score(1, 3, out _, out _);
-                            if (sc > best) { best = sc; bestT = (sp, cm); }
-                        }
-                    (a[0], a[1]) = bestT;
-                }
-            }
-
-            var log = new System.Text.StringBuilder("[VRFPS] pose ajustée");
-            log.Append($" | décalage {off.x:0.000} {off.y:0.000} {off.z:0.000}");
-            string[] names = { "paume", "pouce", "index", "majeur", "annulaire", "auriculaire" };
-            int[,] ranges = { { 0, 0 }, { 1, 3 }, { 4, 6 }, { 7, 9 }, { 10, 12 }, { 13, 15 } };
-            for (int g = 0; g < 6; g++)
-            {
-                Score(ranges[g, 0], ranges[g, 1], out var ins, out var near);
-                log.Append($" | {names[g]} dedans {ins:P0} contact {near:P0}");
-            }
-            for (int f = 1; f < 4; f++)
-            {
-                int j0 = VRFPS.Core.HandJoint.Finger(f, 0);
-                log.Append($" | doigt {f} : {a[j0]:0} {a[j0 + 1]:0} {a[j0 + 2]:0}");
-            }
-            log.Append($" | pouce : écart {a[0]:0} base {a[1]:0} mcp {a[2]:0} ip {a[3]:0}");
-            {
-                int i0 = VRFPS.Core.HandJoint.Finger(0, 0);
-                float bestScore = float.NegativeInfinity, bestIns = 1f, bestX = 0f; (float, float) best = (a[i0], a[i0 + 1]);
-                for (float mc = 0f; mc <= 60f; mc += 2.5f)
-                    for (float pp = 0f; pp <= 90f; pp += 5f)
-                    {
-                        a[i0] = mc; a[i0 + 1] = pp; a[i0 + 2] = pp * 0.5f;
-                        Score(4, 6, out var ins, out _);
-                        float worstX = 0f;
-                        foreach (var (go, hand) in weapons)
-                        {
-                            var tip = hand.Bones[VRFPS.Player.Hands.HandSkeleton.FingerBone(0, 2)].TransformPoint(new Vector3(0f, 0f, 0.016f));
-                            worstX = Mathf.Max(worstX, Mathf.Abs(go.transform.InverseTransformPoint(tip).x));
-                        }
-                        float score = worstX <= 0.006f ? -ins * 10f + (mc + pp) * 0.001f : -1f - worstX - ins;
-                        if (score > bestScore) { bestScore = score; best = (mc, pp); bestIns = ins; bestX = worstX; }
-                    }
-                log.Append($" | index sur détente : {best.Item1:0.#} {best.Item2:0} {best.Item2 * 0.5f:0.#} (dedans {bestIns:P0}, |x| bout {bestX * 1000f:0} mm)");
-            }
-            Object.DestroyImmediate(baked);
-            Debug.Log(log.ToString());
-        }
-
-        static readonly RaycastHit[] s_hits = new RaycastHit[64];
-
-        /// <summary>Point dans le modèle : nombre impair de faces traversées, majorité sur 3 directions.</summary>
-        static bool Inside(Vector3 p)
-        {
-            int votes = 0;
-            foreach (var d in new[] { new Vector3(1f, 0.013f, 0.007f), new Vector3(-0.011f, 1f, 0.017f), new Vector3(0.009f, -0.015f, -1f) })
-            {
-                int n = Physics.RaycastNonAlloc(p, d.normalized, s_hits, 5f, ~0, QueryTriggerInteraction.Ignore);
-                if ((n & 1) == 1) votes++;
-            }
-            return votes >= 2;
         }
 
         /// <summary>Le stand vu depuis le pas de tir, puis de plus haut.</summary>

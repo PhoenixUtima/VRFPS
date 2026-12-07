@@ -17,6 +17,10 @@ namespace VRFPS.Weapons
         public Collider GripZone;
         public Collider BarrelZone;
         public GameObject MuzzleFlash;
+        /// <summary>Face avant de la queue de détente, là où se pose la pulpe de l'index.</summary>
+        public Transform TriggerPoint;
+        /// <summary>Pose crosse calée sur cette poignée (générée avec le prefab).</summary>
+        public CrosseFit HandFit;
 
         /// <summary>Distance paume → surface de la zone (0 si la paume est dedans).</summary>
         public static float SurfaceDistance(Collider zone, Vector3 palm) =>

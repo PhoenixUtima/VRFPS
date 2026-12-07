@@ -1,7 +1,39 @@
+using System;
 using UnityEngine;
 
 namespace VRFPS.Core
 {
+    /// <summary>
+    /// Pose crosse calée sur une arme (calculée à la génération du prefab : doigts fermés jusqu'au contact de la
+    /// poignée). Décalage de la main dans son repère (main droite ; x opposé pour la gauche), angles des doigts.
+    /// </summary>
+    [Serializable]
+    public class CrosseFit
+    {
+        public Vector3 Offset;
+        /// <summary>Majeur, annulaire, auriculaire × (MCP, PIP, DIP).</summary>
+        public float[] Wrap = new float[9];
+        /// <summary>Écartement, base, MCP, IP.</summary>
+        public float[] Thumb = new float[4];
+        /// <summary>Index en sécurité, à plat sur le flanc de la carcasse, et son écart vers le pouce.</summary>
+        public float[] IndexSafe = new float[3];
+        public float IndexSafeSpread;
+        /// <summary>Index posé sur la queue de détente (et son écart, pour passer dans le pontet), puis détente pressée.</summary>
+        public float[] IndexRest = new float[3];
+        public float IndexRestSpread;
+        public float[] IndexPulled = new float[3];
+
+        public bool IsValid => Wrap != null && Wrap.Length == 9 && Thumb != null && Thumb.Length == 4
+            && IndexSafe != null && IndexSafe.Length == 3 && IndexRest != null && IndexRest.Length == 3
+            && IndexPulled != null && IndexPulled.Length == 3;
+
+        public static Vector3 OffsetFor(CrosseFit fit, HandSide side)
+        {
+            if (fit == null || !fit.IsValid) return Vector3.zero;
+            return side == HandSide.Right ? fit.Offset : new Vector3(-fit.Offset.x, fit.Offset.y, fit.Offset.z);
+        }
+    }
+
     /// <summary>
     /// Angles des jointures pour chaque pose (voir <see cref="HandJoint"/>). Les fonctions écrivent dans un tableau
     /// fourni par l'appelant (aucune allocation par image).
@@ -38,11 +70,11 @@ namespace VRFPS.Core
         static readonly float[] SupportIndexPulled = { 58f, 76f, 46f };
         static readonly float[] SupportThumb = { 35f, -25f, 0f, 2f };
 
-        public static void Solve(HandPoseMode mode, HandFlex flex, float[] angles)
+        public static void Solve(HandPoseMode mode, HandFlex flex, float[] angles, CrosseFit fit = null)
         {
             switch (mode)
             {
-                case HandPoseMode.Crosse: Crosse(flex.Index, flex.Touch, angles); break;
+                case HandPoseMode.Crosse: Crosse(flex.Index, flex.Touch, angles, fit); break;
                 case HandPoseMode.Support: Support(flex.Index, angles); break;
                 default: Free(flex, angles); break;
             }
@@ -71,22 +103,31 @@ namespace VRFPS.Core
         /// Pose crosse : doigts enroulés sur la poignée. Index tendu le long du pontet (sécurité) tant que la gâchette
         /// de la manette n'est pas touchée ; sinon sur la détente, qui se plie avec la gâchette. Appuyer vaut contact.
         /// </summary>
-        public static void Crosse(float trigger, float touch, float[] angles)
+        public static void Crosse(float trigger, float touch, float[] angles, CrosseFit fit = null)
         {
+            bool own = fit != null && fit.IsValid;
+            var safe = own ? fit.IndexSafe : CrosseIndexSafe;
+            var onRest = own ? fit.IndexRest : CrosseIndexRest;
+            var pulled = own ? fit.IndexPulled : CrosseIndexPulled;
+            var wrap = own ? fit.Wrap : CrosseWrap;
+            var thumb = own ? fit.Thumb : CrosseThumb;
+            float safeSpread = own ? fit.IndexSafeSpread : CrosseIndexSafeSpread;
+            float restSpread = own ? fit.IndexRestSpread : 0f;
+
             trigger = Mathf.Clamp01(trigger);
             // Le contact seul décide (FromController met déjà « appui ⇒ contact ») : la flexion lissée de l'index
             // ne revient jamais exactement à 0 et garderait le doigt sur la détente plusieurs secondes.
             float onTrigger = Mathf.Clamp01(touch);
             for (int j = 0; j < 3; j++)
             {
-                float rest = Mathf.Lerp(CrosseIndexSafe[j], CrosseIndexRest[j], onTrigger);
-                angles[HandJoint.Finger(0, j)] = Mathf.Lerp(rest, CrosseIndexPulled[j], trigger);
+                float rest = Mathf.Lerp(safe[j], onRest[j], onTrigger);
+                angles[HandJoint.Finger(0, j)] = Mathf.Lerp(rest, pulled[j], trigger);
             }
-            angles[HandJoint.IndexSpread] = CrosseIndexSafeSpread * (1f - onTrigger);
+            angles[HandJoint.IndexSpread] = Mathf.Lerp(safeSpread, restSpread, onTrigger);
             for (int finger = 1; finger < HandJoint.FingerCount; finger++)
                 for (int j = 0; j < 3; j++)
-                    angles[HandJoint.Finger(finger, j)] = CrosseWrap[(finger - 1) * 3 + j];
-            for (int j = 0; j < 4; j++) angles[j] = CrosseThumb[j];
+                    angles[HandJoint.Finger(finger, j)] = wrap[(finger - 1) * 3 + j];
+            for (int j = 0; j < 4; j++) angles[j] = thumb[j];
         }
 
         /// <summary>Pose de soutien : main enroulée sur le garde-main ; l'index se serre un peu avec la gâchette.</summary>

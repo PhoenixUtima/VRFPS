@@ -20,6 +20,7 @@ namespace VRFPS.UI
         {
             FireMode.Burst => "RAFALE",
             FireMode.Auto => "AUTO",
+            FireMode.Safe => "SÛR",
             _ => "SEMI",
         };
 

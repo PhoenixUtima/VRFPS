@@ -12,5 +12,7 @@ namespace VRFPS.Tests
     {
         public static ItemId Item(this PlayerLoadout l, WeaponId model) =>
             l.Inventory.FindModel(model) ?? throw new AssertionException($"aucun {model} dans l'inventaire");
+
+        public static bool Equip(this PlayerLoadout l, WeaponId model, HandSide hand) => l.Equip(l.Item(model), hand);
     }
 }

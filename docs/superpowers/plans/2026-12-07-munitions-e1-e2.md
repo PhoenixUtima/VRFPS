@@ -23,7 +23,7 @@
 - `LoadoutNet.InHandItem`, `Count`, `Entry(i)` (`.Item`, `.Model`, `.Location`, `.Slot`), `TryFind`, `ModelOf` ;
 - `FireRpc` / `ReloadRpc` qui portent l'ItemId.
 
-Si un nom diffère dans le code livré, c'est le code de l'étape 1 qui fait foi.
+Les raccourcis par modèle (`RequestFire/RequestReload(WeaponId)`, `Equip(WeaponId)`, `LoadoutNet.WithInHand(WeaponId)`) n'existent plus que dans les tests PlayMode, comme extensions de `Tests/PlayMode/ModelShortcuts.cs` ; le code de jeu passe par l'ItemId. Si un nom diffère dans le code livré, c'est le code de l'étape 1 qui fait foi.
 
 ## Contraintes globales
 
@@ -115,7 +115,7 @@ Assert.AreEqual("SÛR", HudText.Mode(FireMode.Safe));
 
 // InventoryTests (nouveau)
 [Test] public void NewWeapon_StartsInSemi()
-{ var inv = new WeaponInventory();   // construit comme dans les tests de l'étape 1
+{ var inv = new WeaponInventory();   // joueur 0 (étape 1)
   foreach (var item in inv.All) Assert.AreEqual(FireMode.Semi, inv.Get(item).Mode); }
 ```
 
@@ -143,7 +143,7 @@ Assert.AreEqual("SÛR", HudText.Mode(FireMode.Safe));
   - `Tick` : `if (Mode == FireMode.Safe) { _burstRemaining = 0; return 0; }`, après la mise à jour de `_wasHeld`.
   - `HudText.Mode` : `FireMode.Safe => "SÛR"`.
   - `WeaponFiring` côté propriétaire : ne pas lever `AnyDryFire` en `Safe`.
-  - `WeaponFiring.ServerAccept` : refuser si le mode de l'entrée en main est `Safe`. Lire le mode publié par le propriétaire dans `Loadout.Value` (`TryFind(item, out e)`, puis le mode porté par l'entrée, `e.Slot.Mode` selon l'étape 1).
+  - `WeaponFiring.ServerAccept` : refuser si le mode de l'entrée en main est `Safe`. Lire le mode publié par le propriétaire : `Loadout.Value.Get(item).Mode` (`WeaponSlotNet`, valeur par défaut si le numéro est absent ; confirmé par l'étape 1).
 - [ ] **Étape 4 : vérifier la réussite** : `tools/run-tests.sh EditMode` puis `tools/run-tests.sh PlayMode VRFPS.Tests.FiringTests`. Attendu : tout passe.
 - [ ] **Étape 5 : commit** : `feat(armes): cran SÉCU sur le sélecteur A, départ en coup par coup`
 
@@ -152,7 +152,7 @@ Assert.AreEqual("SÛR", HudText.Mode(FireMode.Safe));
 **Fichiers :**
 - Modifier : `Core/Enums.cs`, `Core/WeaponSpec.cs`, `Core/WeaponCatalog.cs`
 - Créer : `Core/AmmoSettings.cs`
-- Tester : `Tests/EditMode/WeaponCatalogTests.cs`, `Tests/EditMode/MagazineLedgerTests.cs` (nouveau fichier ; la classe commence ici)
+- Tester : `Tests/EditMode/WeaponCatalogTests.cs`, `Tests/EditMode/AmmoSettingsTests.cs` (nouveau)
 
 **Interfaces :**
 - Produit :
@@ -178,8 +178,8 @@ Assert.AreEqual("SÛR", HudText.Mode(FireMode.Safe));
   Assert.AreEqual(30, WeaponCatalog.MagazineCapacity(AmmoType.Rifle556));
   Assert.AreEqual(15, WeaponCatalog.MagazineCapacity(AmmoType.Pistol9)); }
 
-// MagazineLedgerTests
-[Test] public void Settings_Defaults_AreReal_332_8()
+// AmmoSettingsTests
+[Test] public void Defaults_AreReal_332_And8Shells()
 { var s = new AmmoSettings();
   Assert.AreEqual(GameMode.Real, s.Mode);
   Assert.AreEqual(3, s.StartMags(AmmoType.Rifle556)); Assert.AreEqual(3, s.StartMags(AmmoType.Sniper308));
@@ -213,7 +213,7 @@ Assert.AreEqual("SÛR", HudText.Mode(FireMode.Safe));
     - `void FillChest()` : vide les poches et les cartouches, puis applique la dotation (`StartMags` par type, poches 0..n-1 ; `ChestShells = StartShells`) ;
     - `int LoadedRounds(ItemId weapon)` (balles dans le chargeur inséré ou le tube, hors chambre), `int ChestRounds(AmmoType t)` (somme des chargeurs en poche du type, ou `ChestShells` pour `Shell12`).
 
-- [ ] **Étape 1 : tests** (aide commune : `static MagazineLedger New(GameMode m = GameMode.Real)` qui crée le ledger avec `new ItemIdAllocator(1, ItemCreator.Host)` et `EnsureWeapon` sur `W(model)`, où `W(model) = ItemId.Make(1, ItemCreator.Owner, (uint)model + 1)` (numéros 1 à 4, comme l'étape 1), puis `FillChest()`)
+- [ ] **Étape 1 : tests** (aide commune : `static MagazineLedger New(GameMode m = GameMode.Real)` qui crée le ledger avec `new ItemIdAllocator(1, ItemCreator.Host)` et `EnsureWeapon` sur `W(model)`, où `W(model) = WeaponInventory.StarterItem(1, model)` (numéros 1 à 4, fournis par l'étape 1), puis `FillChest()`)
 
 ```csharp
 [Test] public void NewWeapon_IsLoadedAndChambered()
@@ -436,7 +436,7 @@ public class MagazineNetworkTests : NetcodeIntegrationTest
     protected override int NumberOfClients => 1;
     protected override void OnCreatePlayerPrefab() => PlayerPrefabFactory.Populate(m_PlayerPrefab);
     // aides : HostMags (PlayerMagazines du joueur hôte, chez l'hôte), ClientViewOfHostMags (le même objet vu par le client),
-    //         Item(model) = ItemId.Make(hostClientId, ItemCreator.Owner, (uint)model + 1)
+    //         Item(model) = WeaponInventory.StarterItem(hostClientId, model)
 
     [UnityTest] public IEnumerator HostSpawn_LoadsEveryWeapon_AndFillsChest()
     { yield return null;
