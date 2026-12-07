@@ -44,5 +44,23 @@ namespace VRFPS.Tests
             var s = new AmmoSettings { SniperMags = -2 };
             Assert.AreEqual(0, s.StartMags(AmmoType.Sniper308));
         }
+
+        /// <summary>Une poche contient au plus 5 chargeurs : la dotation est bornée à 5 par type.</summary>
+        [Test]
+        public void StartMags_CappedAt5()
+        {
+            Assert.AreEqual(5, new AmmoSettings { RifleMags = 9 }.StartMags(AmmoType.Rifle556));
+            Assert.AreEqual(AmmoSettings.MaxMagsPerType, ChestLayout.PouchCapacity);
+        }
+
+        /// <summary>Chargeurs au sol : restent par défaut, délai de 60 s, plafond de 12 par joueur.</summary>
+        [Test]
+        public void DroppedMags_DefaultStay_60s_Cap12()
+        {
+            var s = new AmmoSettings();
+            Assert.AreEqual(DroppedMagRule.Stay, s.DroppedMags);
+            Assert.AreEqual(60f, s.DroppedVanishSeconds);
+            Assert.AreEqual(12, AmmoSettings.MaxDroppedPerPlayer);
+        }
     }
 }
