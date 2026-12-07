@@ -21,7 +21,7 @@ namespace VRFPS.UI
         /// <summary>Viseur monté ou retiré par le menu (pour le son).</summary>
         public static event Action<OpticWheel, Optic> AnyOpticChanged;
 
-        static readonly Optic[] Order = { Optic.None, Optic.RedDot, Optic.Holo, Optic.Scope4x, Optic.Scope8x };
+        static readonly Optic[] Order = { Optic.None, Optic.RedDot, Optic.Holo, Optic.Scope4x, Optic.Scope8x, Optic.NightVision, Optic.Thermal };
 
         PlayerLoadout _loadout;
         PlayerAvatar _avatar;
@@ -109,6 +109,8 @@ namespace VRFPS.UI
             Optic.Holo => "Holo",
             Optic.Scope4x => "Lunette ×4",
             Optic.Scope8x => "Lunette ×8",
+            Optic.NightVision => "Vision nocturne",
+            Optic.Thermal => "Thermique",
             _ => "Mire",
         };
 

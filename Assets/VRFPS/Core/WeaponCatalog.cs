@@ -7,7 +7,7 @@ namespace VRFPS.Core
     public static class WeaponCatalog
     {
         /// <summary>Tous les viseurs se montent sur toutes les armes (choix de l'utilisateur).</summary>
-        static readonly Optic[] AllOptics = { Optic.RedDot, Optic.Holo, Optic.Scope4x, Optic.Scope8x };
+        static readonly Optic[] AllOptics = { Optic.RedDot, Optic.Holo, Optic.Scope4x, Optic.Scope8x, Optic.NightVision, Optic.Thermal };
 
         /// <summary>SÉCU en premier cran du sélecteur A ; une arme démarre en coup par coup (WeaponState, FireControl).</summary>
         static readonly FireMode[] SafeSemi = { FireMode.Safe, FireMode.Semi };

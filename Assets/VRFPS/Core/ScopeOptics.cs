@@ -8,7 +8,23 @@ namespace VRFPS.Core
         {
             Optic.Scope4x => 4f,
             Optic.Scope8x => 8f,
+            Optic.NightVision => 4f,
+            Optic.Thermal => 3f,
             _ => 1f,
+        };
+
+        /// <summary>Lunette (caméra de lunette, lentille oculaire) : tout ce qui grossit.</summary>
+        public static bool IsScope(Optic optic) => Magnification(optic) > 1f;
+
+        /// <summary>Vision nocturne : texture HDR (gain fort, sinon bandes).</summary>
+        public static bool IsHdr(Optic optic) => optic == Optic.NightVision;
+
+        /// <summary>Mode de la lentille (shader ScopeLens) : 0 lunette, 1 vision nocturne, 2 thermique.</summary>
+        public static int LensMode(Optic optic) => optic switch
+        {
+            Optic.NightVision => 1,
+            Optic.Thermal => 2,
+            _ => 0,
         };
 
         /// <summary>

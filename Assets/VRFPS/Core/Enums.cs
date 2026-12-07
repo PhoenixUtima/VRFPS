@@ -2,8 +2,8 @@ namespace VRFPS.Core
 {
     public enum HandSide : byte { Left, Right }
     public enum GripPart : byte { None, Grip, Barrel, Free }
-    /// <summary>None = mires de l'arme.</summary>
-    public enum Optic : byte { None, RedDot, Holo, Scope4x, Scope8x }
+    /// <summary>None = mires de l'arme. Valeurs envoyées sur le réseau : n'ajouter qu'à la fin.</summary>
+    public enum Optic : byte { None, RedDot, Holo, Scope4x, Scope8x, NightVision, Thermal }
     /// <summary>Safe = cran de sécurité du sélecteur A (ajouté en dernier : les octets déjà publiés ne bougent pas).</summary>
     public enum FireMode : byte { Semi, Burst, Auto, Safe }
     public enum WeaponId : byte { Pistol, Rifle, Shotgun, Sniper }

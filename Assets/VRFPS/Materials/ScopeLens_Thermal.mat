@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ScopeLens_Thermal
+  m_Shader: {fileID: 4800000, guid: faa8c2ca786254f4491097bc6cb6a86a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ScopeTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Active: 0
+    - _EyeMaskRadius: 0.025
+    - _EyeRadius: 0.015
+    - _EyeRelief: 0.08
+    - _GainMax: 30
+    - _GainMin: 1.5
+    - _GrainAmount: 0.12
+    - _HaloStrength: 0.6
+    - _ImageShift: 0.15
+    - _LineWidth: 0.004
+    - _Mode: 2
+    - _NvTarget: 0.35
+    - _Palette: 0
+    - _ReliefTol: 0.04
+    - _ScopeMips: 0
+    - _ShadowShift: 0.6
+    m_Colors:
+    - _IdleColor: {r: 0.03, g: 0.03, b: 0.03, a: 1}
+    - _ReticleColor: {r: 0, g: 0, b: 0, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -77,7 +77,7 @@ namespace VRFPS.Tests
             var rig = Rig;
             for (int i = 0; i < 4; i++) rig.Prefabs[i] = WeaponTemplate((WeaponId)i);
             var mount = rig.GetComponent<OpticMount>();
-            mount.Prefabs = new OpticView[5];
+            mount.Prefabs = new OpticView[System.Enum.GetValues(typeof(Optic)).Length];
             foreach (Optic o in System.Enum.GetValues(typeof(Optic)))
                 if (o != Optic.None) mount.Prefabs[(int)o] = OpticTemplate(o);
             Loadout.Grip.Value = new GripNet(HandSide.Right, null);

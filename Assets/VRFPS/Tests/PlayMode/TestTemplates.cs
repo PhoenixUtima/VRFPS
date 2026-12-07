@@ -48,7 +48,7 @@ namespace VRFPS.Tests
                 rig.Prefabs[i] = v;
             }
             var mount = playerPrefab.GetComponent<OpticMount>();
-            mount.Prefabs = new OpticView[5];
+            mount.Prefabs = new OpticView[System.Enum.GetValues(typeof(Optic)).Length];
             foreach (Optic o in System.Enum.GetValues(typeof(Optic)))
             {
                 if (o == Optic.None) continue;
@@ -62,22 +62,28 @@ namespace VRFPS.Tests
             return templates;
         }
 
+        static Material _scopeLens;
+        /// <summary>Matériau partagé des lentilles de test (vision nocturne / thermique).</summary>
+        public static Material ScopeLensMaterial =>
+            _scopeLens ? _scopeLens : (_scopeLens = new Material(Shader.Find("VRFPS/ScopeLens")) { name = "TestScopeLens" });
+
         /// <summary>
-        /// Ajoute aux viseurs point rouge / holo une vitre au shader du viseur et un bouton de réglage. À part : la vitre est
-        /// un maillage, elle changerait la boîte Body des armes de test (calculée sur les maillages) au sol.
+        /// Ajoute aux viseurs réglables (point rouge / holo, vision nocturne / thermique) une vitre ou une lentille et un
+        /// bouton de réglage. À part : la vitre est un maillage, elle changerait la boîte Body des armes de test (calculée
+        /// sur les maillages) au sol.
         /// </summary>
         public static void AddReflexGlass(GameObject playerPrefab)
         {
             foreach (var ov in playerPrefab.GetComponent<OpticMount>().Prefabs)
             {
-                if (!ov || !SightReticles.IsAdjustable(ov.Type)) continue;
+                if (!ov || !SightReticles.IsTunable(ov.Type)) continue;
                 var glass = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 Object.DestroyImmediate(glass.GetComponent<Collider>());
                 glass.name = "Glass";
                 glass.transform.SetParent(ov.LensCenter, false);
                 glass.transform.localScale = new Vector3(0.03f, 0.03f, 1f);
                 var r = glass.GetComponent<Renderer>();
-                r.sharedMaterial = ReflexMaterial;
+                r.sharedMaterial = SightReticles.HasPalette(ov.Type) ? ScopeLensMaterial : ReflexMaterial;
                 ov.Lens = r;
                 ov.Button = Child(ov.transform, "Button", new Vector3(0f, 0.02f, -0.04f));
             }
