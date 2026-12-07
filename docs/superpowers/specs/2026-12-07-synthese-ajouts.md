@@ -77,6 +77,7 @@ sont déjà réglées.
 7. **Coin équipement** : derrière la ligne de tir, contre le mur de séparation à droite, hors des balles ? → *Oui.*
 8. **Exemplaires d'une même arme** : par joueur, de 1 à 5, 2 par défaut ? → *Oui.*
 9. **Chacun ne ramasse et ne rappelle que ses propres objets** (armes, chargeurs, viseurs) ? → *Oui.*
+   **Modifié le 2026-12-07 pour les armes** : une arme appartient au **dernier joueur qui l'a tenue**. Ramasser l'arme d'un autre au sol la rend mienne (ramassage et rappel pour moi seul). Chargeurs et viseurs restent personnels. Le numéro d'objet ne change jamais de main (son champ « propriétaire » = joueur pour qui il a été créé) ; le porteur est tenu à part (inventaire, `DroppedWeapon.OwnerPlayer`). Mis en œuvre à l'étape 9 (le contrôle `OwnedBy` du lâcher sera remplacé par « expéditeur = porteur, numéro pas déjà au sol »). Reste à demander : prise dans la main/l'étui d'un autre (proposé : au sol seulement) ; inventaire plein (refus ou l'arme tenue tombe).
 10. **Viseurs** : vrais objets pris au présentoir ; la roue des viseurs (Y) n'existe plus qu'en créatif ? → *Oui.*
 11. **Validé** : la dotation de départ est un réglage de l'hôte ; par défaut, 3 chargeurs pour le fusil d'assaut, 3 pour
     le fusil de précision, 2 pour le pistolet et 8 cartouches pour le fusil à pompe.
