@@ -1659,6 +1659,7 @@ GameObject:
   - component: {fileID: 5428699221575350909}
   - component: {fileID: 847210345336940405}
   - component: {fileID: 1075015138926420868}
+  - component: {fileID: 4848558418507812262}
   - component: {fileID: 4603050298938056286}
   - component: {fileID: 9077130261266205173}
   - component: {fileID: 8602552520911376620}
@@ -1876,6 +1877,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 12c1e919d12eec74993cc8bf0e8a1795, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Player.HandInteraction
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &4848558418507812262
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c83f93e6ee0b2a6438d536c751ce7338, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Player.CasingHands
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &4603050298938056286
 MonoBehaviour:
