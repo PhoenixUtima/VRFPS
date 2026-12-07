@@ -150,8 +150,9 @@ namespace VRFPS.Tests
         [UnityTest]
         public IEnumerator NightVisionButton_ShortPress_TogglesPhosphor()
         {
-            Loadout.Loadout.Value = Loadout.Loadout.Value.With(WeaponId.Rifle, new WeaponSlotNet(Optic.NightVision, 0.1f, FireMode.Semi));
             yield return HoldInRight(WeaponId.Rifle);
+            Loadout.Loadout.Value = Loadout.Loadout.Value.With(WeaponId.Rifle, new WeaponSlotNet(Optic.NightVision, 0.1f, FireMode.Semi));
+            yield return null; yield return null;
             var v = Mount.Current;
             Assert.AreEqual(Optic.NightVision, v.Type);
             yield return LeftOnButton();

@@ -41,6 +41,7 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Menu des viseurs (en rond) | **Y** : joystick gauche vers la case puis relâcher ; le viseur est monté sur le rail (« Mire » = sans viseur) ; tous les viseurs vont sur toutes les armes, ceux déjà montés sur une autre arme sont grisés |
 | Régler / retirer le viseur | gâchette latérale de la main libre sur le viseur monté : le faire glisser sur le rail, ou l'en éloigner pour le ranger |
 | Réticule et couleur du point rouge / holo | main libre au contact du bouton du viseur (côté droit du point rouge, arrière du holo) + gâchette principale : appui court = réticule suivant (point rouge : point, point + cercle, chevron ; holo : cercle + point, cercle + croix, triangle, fer à cheval), appui long = rouge ↔ vert |
+| Palette des lunettes vision nocturne / thermique | même geste sur le bouton du milieu, sur le dessus à l'arrière : appui court = phosphore vert ↔ blanc (vision nocturne), blanc-chaud ↔ noir-chaud (thermique) |
 | Remettre le score à zéro | appuyer avec la main sur le bouton rouge de l'établi |
 
 L'arme tenue ne traverse pas les murs : elle est repoussée hors du décor et la manette vibre au contact.
@@ -108,6 +109,9 @@ Ces points ne peuvent pas être testés automatiquement :
   `PlayerAvatar.GripEuler` (90° par défaut).
 - **Lunette ×8** : grossissement seulement dans la lentille ; ombre qui apparaît quand on décale l'œil ; réticule qui se décale.
 - **Point rouge / holo** : le réticule reste sur la cible quand on bouge la tête.
+- **Vision nocturne ×4 / thermique ×3** (roue des viseurs, heure « nuit » dans `TimeOfDay`) : la vision nocturne est lisible la nuit,
+  saturée le jour, avec du grain et un halo sur les projecteurs. En thermique, les joueurs sont blancs, les cibles tièdes et le canon
+  chauffe en tirant puis refroidit ; le ciel est froid. Garder au moins 72 images/s avec l'une des deux.
 - **Menus en rond** : X (prendre l'arme à la main, la case survolée s'éclaire) puis Y (choix au joystick gauche, déplacement coupé pendant ce temps), animations d'ouverture et de fermeture ;
   monter la lunette ×4 sur le fusil, puis la faire glisser sur le rail ; X pour passer au fusil de précision et revenir
   (l'arme retrouve son viseur et ses munitions).

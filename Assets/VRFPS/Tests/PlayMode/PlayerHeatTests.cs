@@ -48,6 +48,12 @@ namespace VRFPS.Tests
             Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
             yield return null; yield return null;
             Assert.IsNotNull(Rig.Current);
+            // Les armes de test n'ont pas de maillage : un bloc pour le canon.
+            var barrel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.Destroy(barrel.GetComponent<Collider>());
+            barrel.transform.SetParent(Rig.Current.transform, false);
+            barrel.transform.localScale = Vector3.one * 0.02f;
+            yield return null;
         }
 
         [UnityTest]
@@ -58,7 +64,9 @@ namespace VRFPS.Tests
                 .Where(r => !r.GetComponentInParent<WeaponView>() && !r.GetComponentInParent<OpticView>()).ToArray();
             Assert.IsNotEmpty(body);
             foreach (var r in body) Assert.AreEqual(HeatModel.Player, HeatOf(r), 1e-4f, r.name);
-            foreach (var r in Rig.Current.GetComponentsInChildren<Renderer>()) Assert.AreEqual(0f, HeatOf(r), 1e-4f, r.name);
+            var weapon = Rig.Current.GetComponentsInChildren<Renderer>();
+            Assert.IsNotEmpty(weapon);
+            foreach (var r in weapon) Assert.AreEqual(0f, HeatOf(r), 1e-4f, r.name);
         }
 
         [UnityTest]

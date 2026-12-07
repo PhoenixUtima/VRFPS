@@ -1656,6 +1656,7 @@ GameObject:
   - component: {fileID: 545959740721509118}
   - component: {fileID: 3649158197108676248}
   - component: {fileID: 8141841306291010672}
+  - component: {fileID: 7573344044694114353}
   - component: {fileID: 5428699221575350909}
   - component: {fileID: 847210345336940405}
   - component: {fileID: 1075015138926420868}
@@ -1812,6 +1813,8 @@ MonoBehaviour:
   - {fileID: 8432853685455629, guid: 0af5c4ab999c0024897caebc658ab454, type: 3}
   - {fileID: 558629962091793386, guid: 59d3f8f1721fd384c8aff7cffba77888, type: 3}
   - {fileID: 756844279261001618, guid: 1443f2a9ead55b34c96b1cc335ebf159, type: 3}
+  - {fileID: 9083828578046734269, guid: 09c51423818f66c49a85bc2ca262251c, type: 3}
+  - {fileID: 7665929436483804589, guid: 74d21503baeb80c4480f1f6b4f680df5, type: 3}
 --- !u!114 &3649158197108676248
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1838,6 +1841,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Sights.SightTuning
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &7573344044694114353
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac86e697956a01742ad59d8d195397e2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Sights.PlayerHeat
 --- !u!114 &5428699221575350909
 MonoBehaviour:
   m_ObjectHideFlags: 0
