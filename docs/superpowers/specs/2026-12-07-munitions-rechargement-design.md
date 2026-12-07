@@ -123,3 +123,10 @@ Exemple avec le fusil d'assaut tenu dans la main droite, sur la poignée.
 | Q9 | Plastron | **Zones en surbrillance** quand la main approche ; poches selon les armes portées (P6) |
 | Q10 | Chargeurs au sol | **Paramètre** : reste, disparaît tout de suite, ou disparaît après un délai |
 | Q11 | Mode par défaut | **Réel** |
+| Q12 | Plastron sans l'arme | **Les chargeurs restent visibles même sans l'arme** : une poche s'affiche si l'arme est portée, si la poche contient des chargeurs ou si la main en tient un |
+| Q13 | Lâcher loin de la plaque | **Le chargeur tombe au sol** (ramassable par son propriétaire seul) ; sur la plaque, il va dans la poche de son type |
+| Q14 | Poches | **Une poche par type**, qui contient plusieurs chargeurs, avec un **petit compteur** (`×3`) quand il y en a plusieurs |
+| Q15 | Disposition | **Une seule rangée**, groupée par type |
+| Q16 | Cartouchière | **Pas avant** le chargement cartouche par cartouche (E8) |
+| Q17 | Sons | Sons provisoires pour l'instant ; **de vrais sons de qualité plus tard** |
+| Q18 | Propriété | Une **arme** appartient au dernier qui l'a tenue ; **chargeurs et viseurs restent personnels** (jusqu'à nouvel ordre) |
