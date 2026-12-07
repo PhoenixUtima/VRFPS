@@ -35,7 +35,11 @@ namespace VRFPS.EditorTools
             bool holo = type == Optic.Holo;
             var mat = Materials.WithShader("Reflex_" + type, "VRFPS/ReflexSight");
             mat.SetFloat("_DotRadiusDeg", 0.1f);
-            mat.SetFloat("_RingRadiusDeg", holo ? 1.08f : 0f);
+            // Réticule par défaut ; chaque exemplaire monté reçoit ses propres réglages (SightTuning, bloc de propriétés).
+            var look = SightReticles.Default(type);
+            mat.SetFloat("_ReticleType", (int)look.Reticle);
+            mat.SetFloat("_RingRadiusDeg", SightReticles.RingRadiusDeg(look.Reticle));
+            mat.SetColor("_ReticleColor", SightReticles.ToColor(look.Color));
 
             var root = new GameObject(type.ToString());
             var v = root.AddComponent<OpticView>();
@@ -87,6 +91,8 @@ namespace VRFPS.EditorTools
             v.LensCenter = Point(root, "LensCenter", new Vector3(0f, y, z));
             v.LensRadius = Mathf.Min(w, h) / 2f;
             v.Lens = Quad(v.LensCenter, "Glass", new Vector3(w, h, 1f), mat);
+            // Bouton de réglage : celui du milieu à l'arrière (holo), le bouton latéral droit (point rouge).
+            v.Button = Point(root, "Button", holo ? new Vector3(0f, 0.019f, -0.0435f) : new Vector3(bw / 2f + 0.0015f, 0.006f, -0.005f));
             return Save(root, type);
         }
 
