@@ -2,6 +2,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using VRFPS.EditorTools;
 using VRFPS.Sights;
 
 namespace VRFPS.Tests
@@ -37,6 +38,29 @@ namespace VRFPS.Tests
             var mat = new SerializedObject(feature).FindProperty("settings.overrideMaterial").objectReferenceValue as Material;
             Assert.IsNotNull(mat);
             Assert.AreEqual("VRFPS/Heat", mat.shader.name);
+        }
+
+        static long FeatureId()
+        {
+            var features = new SerializedObject(AssetDatabase.LoadMainAssetAtPath(ThermalPath)).FindProperty("m_RendererFeatures");
+            Assert.AreEqual(1, features.arraySize);
+            AssetDatabase.TryGetGUIDAndLocalFileIdentifier(features.GetArrayElementAtIndex(0).objectReferenceValue, out _, out long id);
+            return id;
+        }
+
+        [Test]
+        public void Build_KeepsTheExistingFeature_NoNoiseOnRegeneration()
+        {
+            long committed = FeatureId();
+            ThermalRendererBuilder.Build();
+            Assert.AreEqual(committed, FeatureId(), "la feature déjà dans l'asset est réutilisée");
+            ThermalRendererBuilder.Build();
+            Assert.AreEqual(committed, FeatureId(), "deuxième génération");
+            var data = new SerializedObject(AssetDatabase.LoadMainAssetAtPath(ThermalPath));
+            var map = data.FindProperty("m_RendererFeatureMap");
+            Assert.AreEqual(1, map.arraySize);
+            Assert.AreEqual(committed, map.GetArrayElementAtIndex(0).longValue, "carte des features inchangée");
+            Assert.AreEqual(1, AssetDatabase.LoadAllAssetRepresentationsAtPath(ThermalPath).Length, "pas de feature orpheline");
         }
 
         [Test]
