@@ -15,7 +15,7 @@
 **Dossier de conception :** `docs/superpowers/specs/2026-12-07-munitions-rechargement-design.md` (validé), et la synthèse `docs/superpowers/specs/2026-12-07-synthese-ajouts.md` (étape 2 et note de mise en œuvre).
 
 **Prérequis :** l'étape 1 (plan `docs/superpowers/plans/2026-12-07-etape1-numeros-objets.md`) est **faite**. Ce plan utilise son interface telle que utilisateur-b9 l'a figée :
-- `ItemId` (`Value`, `None`, `IsNone`, `Make`, `OwnedBy`), `ItemCreator { Owner, Host }`, `ItemIdAllocator(ulong owner, ItemCreator creator).Next()` ;
+- `ItemId` (`Value`, `None`, `IsNone`, `Make`, `CreatedFor` — « créé pour », pas « porté par »), `ItemCreator { Owner, Host }`, `ItemIdAllocator(ulong owner, ItemCreator creator).Next()` ;
 - `NetIds.Serialize(s, ref ItemId)` ;
 - `WeaponState.Item`, `WeaponState.Model` ;
 - `Inventory.Get(ItemId)`, `Inventory.All`, `Inventory.FindModel(WeaponId)` ;
@@ -230,10 +230,10 @@ Assert.AreEqual("SÛR", HudText.Mode(FireMode.Safe));
   Assert.AreEqual(3 + 8, l.Magazines.Count);                    // 3 insérés + 3 + 3 + 2 en poche
   CollectionAssert.AreEqual(new[] { 0, 1, 2 }, l.Magazines.Where(m => m.Where == MagLocation.Chest && m.Type == AmmoType.Rifle556).Select(m => m.Slot).OrderBy(s => s)); }
 
-[Test] public void MagIds_AreUnique_HostCreated_OwnedByPlayer()
+[Test] public void MagIds_AreUnique_HostCreated_ForPlayer()
 { var l = New();
   Assert.AreEqual(l.Magazines.Count, l.Magazines.Select(m => m.Id).Distinct().Count());
-  Assert.IsTrue(l.Magazines.All(m => m.Id.Creator == ItemCreator.Host && m.Id.OwnedBy(1))); }
+  Assert.IsTrue(l.Magazines.All(m => m.Id.Creator == ItemCreator.Host && m.Id.CreatedFor(1))); }
 
 [Test] public void EnsureWeapon_IsIdempotent()
 { var l = New(); int n = l.Magazines.Count;
