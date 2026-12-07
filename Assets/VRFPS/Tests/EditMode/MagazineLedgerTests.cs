@@ -1,6 +1,7 @@
 using System.Linq;
 using NUnit.Framework;
 using VRFPS.Core;
+using VRFPS.Net;
 
 namespace VRFPS.Tests
 {
@@ -195,6 +196,20 @@ namespace VRFPS.Tests
             Assert.IsFalse(l.Chamber(r).Inserted.Equals(old));
             Assert.IsFalse(l.Magazines.Any(m => m.Id.Equals(old)));
             Assert.AreEqual(30, l.ChestRounds(AmmoType.Rifle556));
+        }
+
+        /// <summary>Le miroir (sans allocateur) répond comme l'hôte en créatif ; seul l'hôte crée le chargeur neuf.</summary>
+        [Test]
+        public void Mirror_Creative_CanQuickSwap()
+        {
+            var settings = new AmmoSettings { Mode = GameMode.Creative };
+            var host = New(settings); var r = W(WeaponId.Rifle); host.ForceState(r, 10, true);
+            var mirror = new MagazineLedger(settings, null);
+            mirror.Restore(host.Magazines.Select(m => MagazineNet.From(m).ToState()),
+                host.Chambers.Select(c => ChamberNet.From(c).ToState()), host.ChestShells);
+            Assert.IsTrue(host.CanQuickSwap(r));
+            Assert.IsTrue(mirror.CanQuickSwap(r), "B accepté chez le propriétaire");
+            Assert.IsFalse(mirror.QuickSwap(r), "le miroir ne fabrique pas de chargeur");
         }
 
         [Test]

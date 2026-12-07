@@ -21,6 +21,10 @@ namespace VRFPS.Weapons
         public readonly NetworkList<ChamberNet> Chambers = new NetworkList<ChamberNet>(
             null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        /// <summary>Mode de jeu de l'hôte : le miroir de chaque machine applique les mêmes règles.</summary>
+        public readonly NetworkVariable<byte> Mode = new NetworkVariable<byte>(
+            (byte)GameMode.Real, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         /// <summary>Dernier numéro de tir du propriétaire traité par l'hôte (accepté ou refusé).</summary>
         public readonly NetworkVariable<uint> LastShotSeq = new NetworkVariable<uint>(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -48,9 +52,11 @@ namespace VRFPS.Weapons
             Chambers.OnListChanged += OnChambersChanged;
             ChestShells.OnValueChanged += OnShellsChanged;
             LastShotSeq.OnValueChanged += OnShotAcked;
+            Mode.OnValueChanged += OnModeChanged;
             if (IsServer)
             {
                 Server = new MagazineLedger(DefaultSettings, new ItemIdAllocator(OwnerClientId, ItemCreator.Host));
+                Mode.Value = (byte)Server.Settings.Mode;
                 if (_loadout) _loadout.Loadout.OnValueChanged += OnLoadoutChanged;
                 EnsureWeapons();
                 Server.FillChest();
@@ -65,6 +71,7 @@ namespace VRFPS.Weapons
             Chambers.OnListChanged -= OnChambersChanged;
             ChestShells.OnValueChanged -= OnShellsChanged;
             LastShotSeq.OnValueChanged -= OnShotAcked;
+            Mode.OnValueChanged -= OnModeChanged;
             if (_loadout) _loadout.Loadout.OnValueChanged -= OnLoadoutChanged;
         }
 
@@ -72,6 +79,7 @@ namespace VRFPS.Weapons
         void OnChambersChanged(NetworkListEvent<ChamberNet> _) => _dirty = true;
         void OnShellsChanged(byte _, byte __) => _dirty = true;
         void OnShotAcked(uint _, uint __) => _dirty = true;
+        void OnModeChanged(byte _, byte __) => _dirty = true;
 
         void OnLoadoutChanged(LoadoutNet _, LoadoutNet __)
         {
@@ -96,8 +104,10 @@ namespace VRFPS.Weapons
             foreach (var m in Magazines) mags.Add(m.ToState());
             var chambers = new List<ChamberState>(Chambers.Count);
             foreach (var c in Chambers) chambers.Add(c.ToState());
-            if (Server != null && !ReferenceEquals(Mirror.Settings, Server.Settings))
-                Mirror = new MagazineLedger(Server.Settings, null);
+            var mode = (GameMode)Mode.Value;
+            var settings = Server != null ? Server.Settings
+                : Mirror.Settings.Mode == mode ? Mirror.Settings : new AmmoSettings { Mode = mode };
+            if (!ReferenceEquals(Mirror.Settings, settings)) Mirror = new MagazineLedger(settings, null);
             Mirror.Restore(mags, chambers, ChestShells.Value);
             if (IsOwner)
             {

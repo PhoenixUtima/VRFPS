@@ -178,7 +178,7 @@ namespace VRFPS.Core
             if (c == null) return false;
             if (IsTube(c)) return ShellsToLoad(c) > 0;
             var inserted = Mag(c.Inserted);
-            if (Settings.Mode == GameMode.Creative) return _ids != null && (inserted == null || inserted.Rounds < inserted.Capacity);
+            if (Settings.Mode == GameMode.Creative) return inserted == null || inserted.Rounds < inserted.Capacity;
             return SwapCandidate(c, inserted) != null;
         }
 
@@ -192,6 +192,7 @@ namespace VRFPS.Core
         {
             if (!CanQuickSwap(weapon)) return false;
             var c = Chamber(weapon);
+            if (Settings.Mode == GameMode.Creative && !IsTube(c) && _ids == null) return false; // miroir : seul l'hôte crée des chargeurs
             if (IsTube(c))
             {
                 int n = ShellsToLoad(c);
