@@ -5,6 +5,7 @@
         "VRFPS.Core",
         "VRFPS.Runtime",
         "Unity.Netcode.Runtime",
+        "Unity.Collections",
         "Unity.Networking.Transport",
         "Unity.XR.CoreUtils",
         "Unity.InputSystem",

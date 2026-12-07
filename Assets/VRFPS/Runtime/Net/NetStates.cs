@@ -1,5 +1,6 @@
 using System;
 using Unity.Netcode;
+using UnityEngine;
 using VRFPS.Core;
 
 namespace VRFPS.Net
@@ -112,29 +113,66 @@ namespace VRFPS.Net
         public override int GetHashCode() => HashCode.Combine(_inHand, _s0, _s1, _s2, _s3, _l0 | _l1 << 8 | _l2 << 16 | _l3 << 24);
     }
 
-    /// <summary>Quelle main tient la poignée et le canon (-1 = aucune).</summary>
+    /// <summary>
+    /// Quelle main tient la poignée, le canon, ou l'arme ailleurs (prise libre) (-1 = aucune), et l'ancre de la main
+    /// de soutien (pose de l'arme dans son repère de prise) pour que tous les clients posent l'arme pareil.
+    /// </summary>
     public struct GripNet : INetworkSerializable, IEquatable<GripNet>
     {
-        sbyte _grip, _barrel;
+        sbyte _grip, _barrel, _free;
+        bool _hasAnchor;
+        Vector3 _anchorPos;
+        Quaternion _anchorRot;
 
-        public GripNet(HandSide? grip, HandSide? barrel)
-        { _grip = grip.HasValue ? (sbyte)grip.Value : (sbyte)-1; _barrel = barrel.HasValue ? (sbyte)barrel.Value : (sbyte)-1; }
+        public GripNet(HandSide? grip, HandSide? barrel) : this(grip, barrel, null, null) { }
+
+        public GripNet(HandSide? grip, HandSide? barrel, HandSide? free, Pose? anchor)
+        {
+            _grip = Side(grip);
+            _barrel = Side(barrel);
+            _free = barrel.HasValue ? (sbyte)-1 : Side(free);
+            _hasAnchor = anchor.HasValue;
+            _anchorPos = anchor.HasValue ? anchor.Value.position : Vector3.zero;
+            _anchorRot = anchor.HasValue ? anchor.Value.rotation : Quaternion.identity;
+        }
+
+        static sbyte Side(HandSide? h) => h.HasValue ? (sbyte)h.Value : (sbyte)-1;
 
         public static GripNet None => new GripNet(null, null);
-        public static GripNet From(GripModel g) => new GripNet(g.GripHand, g.BarrelHand);
+        public static GripNet From(GripModel g) => new GripNet(g.GripHand, g.BarrelHand, g.FreeHand, g.Anchor);
 
         public HandSide? GripHand => _grip < 0 ? null : (HandSide)_grip;
         public HandSide? BarrelHand => _barrel < 0 ? null : (HandSide)_barrel;
+        public HandSide? FreeHand => _free < 0 ? null : (HandSide)_free;
+        /// <summary>Main de soutien : canon ou prise libre.</summary>
+        public HandSide? SupportHand => BarrelHand ?? FreeHand;
+        public Pose? Anchor => _hasAnchor ? new Pose(_anchorPos, _anchorRot) : null;
+        public bool IsHeld => _grip >= 0 || _barrel >= 0 || _free >= 0;
+
+        /// <summary>Cette main tient l'arme (n'importe quelle pièce).</summary>
+        public bool Holds(HandSide side) => GripHand == side || BarrelHand == side || FreeHand == side;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref _grip);
             serializer.SerializeValue(ref _barrel);
+            serializer.SerializeValue(ref _free);
+            serializer.SerializeValue(ref _hasAnchor);
+            if (!_hasAnchor)
+            {
+                if (serializer.IsReader) { _anchorPos = Vector3.zero; _anchorRot = Quaternion.identity; }
+                return;
+            }
+            serializer.SerializeValue(ref _anchorPos);
+            serializer.SerializeValue(ref _anchorRot);
         }
 
-        public bool Equals(GripNet o) => _grip == o._grip && _barrel == o._barrel;
+        public bool Equals(GripNet o) =>
+            _grip == o._grip && _barrel == o._barrel && _free == o._free && _hasAnchor == o._hasAnchor
+            && (!_hasAnchor || (_anchorPos.Equals(o._anchorPos) && _anchorRot.Equals(o._anchorRot)));
         public override bool Equals(object obj) => obj is GripNet o && Equals(o);
-        public override int GetHashCode() => HashCode.Combine(_grip, _barrel);
+        public override int GetHashCode() =>
+            HashCode.Combine(_grip, _barrel, _free, _hasAnchor, _hasAnchor ? _anchorPos : Vector3.zero, _hasAnchor ? _anchorRot : Quaternion.identity);
     }
 
     /// <summary>Munitions des 4 armes. Écrit par l'hôte (autorité).</summary>

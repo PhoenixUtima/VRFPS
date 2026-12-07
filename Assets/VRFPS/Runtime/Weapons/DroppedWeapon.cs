@@ -8,7 +8,8 @@ namespace VRFPS.Weapons
 {
     /// <summary>
     /// Arme lâchée hors d'un étui : objet physique partagé (simulé par l'hôte), à ramasser à la main par son
-    /// propriétaire (poignée → prise par la poignée ; canon → l'arme pend depuis la main). Une arme tombée
+    /// propriétaire (poignée → prise par la poignée ; canon → l'arme pend depuis la main ; ailleurs → tenue là où
+    /// elle est attrapée). Une arme tombée
     /// hors du monde revient dans un étui libre.
     /// </summary>
     public class DroppedWeapon : NetworkBehaviour

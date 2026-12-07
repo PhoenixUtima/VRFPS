@@ -145,6 +145,28 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator FreeHoldHand_StaysOnController_NotStuck()
+        {
+            var avatar = Player.GetComponent<PlayerAvatar>();
+            avatar.RightHand.SetPositionAndRotation(new Vector3(0f, 1.3f, 0f), HandTestWeapons.AimingForward);
+            avatar.LeftHand.SetPositionAndRotation(new Vector3(0.02f, 1.32f, 0.6f), Quaternion.Euler(-10f, 20f, 70f));
+            var l = Player.GetComponent<PlayerLoadout>();
+            l.Loadout.Value = LoadoutNet.Default.WithInHand(WeaponId.Rifle);
+            l.Grip.Value = new GripNet(HandSide.Right, null, HandSide.Left, new Pose(new Vector3(0f, -0.05f, -0.6f), Quaternion.identity));
+            yield return new WaitForSeconds(0.25f);
+            var h = HandTestWeapons.Hand(Player, HandSide.Left);
+            Assert.AreEqual(HandPoseMode.Free, h.Mode, "prise libre : main affichée sur la manette");
+            Assert.Less(Vector3.Distance(h.transform.position, avatar.LeftGrip.position), 0.001f);
+            Assert.AreEqual(HandPoseMode.Crosse, HandTestWeapons.Hand(Player, HandSide.Right).Mode);
+
+            // Tenue seulement en prise libre : toujours sur la manette.
+            l.Grip.Value = new GripNet(null, null, HandSide.Left, new Pose(new Vector3(0f, -0.05f, -0.6f), Quaternion.identity));
+            yield return new WaitForSeconds(0.25f);
+            Assert.AreEqual(HandPoseMode.Free, h.Mode);
+            Assert.Less(Vector3.Distance(h.transform.position, avatar.LeftGrip.position), 0.001f);
+        }
+
+        [UnityTest]
         public IEnumerator Release_BlendsBackToController()
         {
             var avatar = Player.GetComponent<PlayerAvatar>();
