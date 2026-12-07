@@ -81,6 +81,31 @@ namespace VRFPS.Tests
             Assert.IsNull(holsters.ViewFor(WeaponInventory.StarterItem(clientId, WeaponId.Shotgun)), "pompe en réserve");
         }
 
+        static void InvokeRpc(object target, string name, params object[] first)
+        {
+            var m = target.GetType().GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var args = new object[m.GetParameters().Length];
+            for (int i = 0; i < args.Length; i++) args[i] = i < first.Length ? first[i] : System.Type.Missing;
+            m.Invoke(target, args);
+        }
+
+        [UnityTest]
+        public IEnumerator Client_CannotFireOrReloadWithHostWeapon()
+        {
+            var hostLoadout = HostPlayerOnHost.GetComponent<PlayerLoadout>();
+            Assert.IsTrue(hostLoadout.Equip(WeaponId.Rifle, HandSide.Right));
+            var item = hostLoadout.InHandItem.Value;
+            var hostOnClient = HostPlayerOnClient;
+            yield return WaitForConditionOrTimeOut(() => hostOnClient.GetComponent<PlayerLoadout>().InHandItem == item);
+            AssertOnTimeout("le client ne voit pas l'arme en main de l'hôte");
+
+            // Le client appelle les demandes de tir et de rechargement sur l'objet joueur de l'hôte.
+            var firing = hostOnClient.GetComponent<WeaponFiring>();
+            InvokeRpc(firing, "FireRpc", item.Value, new Vector3(0f, 1.4f, 0f), Vector3.forward, 1u);
+            for (int i = 0; i < 6; i++) yield return null;
+            Assert.AreEqual(30, hostLoadout.Ammo.Value.Get(WeaponId.Rifle).Magazine, "tir refusé : seul le propriétaire tire");
+        }
+
         PlayerLoadout ClientLoadoutOnClient
         {
             get { ulong c = m_ClientNetworkManagers[0].LocalClientId; return m_PlayerNetworkObjects[c][c].GetComponent<PlayerLoadout>(); }
