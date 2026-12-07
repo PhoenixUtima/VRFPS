@@ -90,5 +90,33 @@ namespace VRFPS.Tests
                 Assert.IsFalse(v.GetComponentsInChildren<Collider>(true).Any(c => !c.isTrigger), o.ToString());
             }
         }
+            [Test]
+        public void ReflexShader_HasReticleSettings()
+        {
+            var s = Shader.Find("VRFPS/ReflexSight");
+            foreach (var prop in new[] { "_ReticleType", "_ReticleColor", "_RingRadiusDeg", "_DotRadiusDeg" })
+                Assert.GreaterOrEqual(s.FindPropertyIndex(prop), 0, prop);
+        }
+
+        [TestCase(Optic.RedDot)]
+        [TestCase(Optic.Holo)]
+        public void ReflexPrefabs_HaveAButton_AndTheDefaultReticle(Optic o)
+        {
+            var mount = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab").GetComponent<OpticMount>();
+            var v = mount.Prefabs[(int)o];
+            Assert.IsNotNull(v.Button, "repère du bouton");
+            Assert.Less(v.Button.localPosition.magnitude, 0.08f, "sur le boîtier du viseur");
+            var d = SightReticles.Default(o);
+            var mat = v.Lens.sharedMaterial;
+            Assert.AreEqual((float)(int)d.Reticle, mat.GetFloat("_ReticleType"), 1e-4f);
+            Assert.AreEqual(SightReticles.RingRadiusDeg(d.Reticle), mat.GetFloat("_RingRadiusDeg"), 1e-4f);
+        }
+
+        [Test]
+        public void Player_HasSightTuning()
+        {
+            var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
+            Assert.IsNotNull(player.GetComponent<SightTuning>());
+        }
     }
 }

@@ -1655,6 +1655,7 @@ GameObject:
   - component: {fileID: 2167512740682259872}
   - component: {fileID: 545959740721509118}
   - component: {fileID: 3649158197108676248}
+  - component: {fileID: 8141841306291010672}
   - component: {fileID: 5428699221575350909}
   - component: {fileID: 847210345336940405}
   - component: {fileID: 1075015138926420868}
@@ -1824,6 +1825,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Sights.RailMount
   GhostMaterial: {fileID: 2100000, guid: 416dd6e6677bf674e98a5821813924c9, type: 2}
+--- !u!114 &8141841306291010672
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7cbf42427cad2764890ab21ce5c19012, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Sights.SightTuning
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &5428699221575350909
 MonoBehaviour:
   m_ObjectHideFlags: 0

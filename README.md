@@ -40,6 +40,7 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Menu des armes (en rond) | **X** : il apparaît devant la main gauche et reste en place ; attraper une arme à la gâchette latérale (l'une ou l'autre main) : elle va dans cette main, celle que vous teniez prend sa place (dos, cuisse ou réserve) ; les armes au sol sont grisées ; X à nouveau ferme ; on peut se déplacer pendant ce temps |
 | Menu des viseurs (en rond) | **Y** : joystick gauche vers la case puis relâcher ; le viseur est monté sur le rail (« Mire » = sans viseur) ; tous les viseurs vont sur toutes les armes, ceux déjà montés sur une autre arme sont grisés |
 | Régler / retirer le viseur | gâchette latérale de la main libre sur le viseur monté : le faire glisser sur le rail, ou l'en éloigner pour le ranger |
+| Réticule et couleur du point rouge / holo | main libre au contact du bouton du viseur (côté droit du point rouge, arrière du holo) + gâchette principale : appui court = réticule suivant (point rouge : point, point + cercle, chevron ; holo : cercle + point, cercle + croix, triangle, fer à cheval), appui long = rouge ↔ vert |
 | Remettre le score à zéro | appuyer avec la main sur le bouton rouge de l'établi |
 
 L'arme tenue ne traverse pas les murs : elle est repoussée hors du décor et la manette vibre au contact.

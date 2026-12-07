@@ -1,0 +1,121 @@
+using Unity.Netcode;
+using UnityEngine;
+using VRFPS.Core;
+using VRFPS.Net;
+using VRFPS.Player;
+using VRFPS.Weapons;
+
+namespace VRFPS.Sights
+{
+    /// <summary>
+    /// Réglage des viseurs point rouge / holo par leur bouton. Chez le propriétaire : une main qui ne tient ni la poignée
+    /// (elle tire) ni le canon (sa gâchette montre les munitions) presse la gâchette principale au contact du bouton du
+    /// viseur monté : appui court = réticule suivant, appui long = couleur suivante. Chez tous les clients : les réglages
+    /// reçus sont appliqués à la vitre de l'optique montée (bloc de propriétés : propre à cet exemplaire).
+    /// </summary>
+    [DefaultExecutionOrder(160)] // après OpticMount (150) : l'optique de cette image est montée
+    public class SightTuning : NetworkBehaviour
+    {
+        /// <summary>Portée paume → bouton (m).</summary>
+        public const float ButtonReach = 0.05f;
+
+        public readonly NetworkVariable<SightSettingsNet> Settings = new NetworkVariable<SightSettingsNet>(
+            SightSettingsNet.Default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        /// <summary>Réglages du propriétaire (source de <see cref="Settings"/>).</summary>
+        public SightSettingsBook Book { get; } = new SightSettingsBook();
+
+        readonly PressTimer[] _press = { new PressTimer(), new PressTimer() };
+        readonly OpticView[] _pressed = new OpticView[2];
+        PlayerAvatar _avatar;
+        PlayerLoadout _loadout;
+        OpticMount _mount;
+        PlayerInputs _inputs;
+        OpticView _shown;
+        SightSettings _shownSettings;
+
+        void Awake()
+        {
+            _avatar = GetComponent<PlayerAvatar>();
+            _loadout = GetComponent<PlayerLoadout>();
+            _mount = GetComponent<OpticMount>();
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            if (!IsOwner) return;
+            _inputs = FindAnyObjectByType<PlayerInputs>();
+            if (!_inputs) return;
+            _inputs.TriggerPressed += OnTriggerPressed;
+            _inputs.TriggerReleased += OnTriggerReleased;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (!_inputs) return;
+            _inputs.TriggerPressed -= OnTriggerPressed;
+            _inputs.TriggerReleased -= OnTriggerReleased;
+        }
+
+        void OnTriggerPressed(HandSide hand) => TriggerPressed(hand);
+        void OnTriggerReleased(HandSide hand) => TriggerReleased(hand);
+
+        /// <summary>Propriétaire : gâchette principale pressée ; vrai si l'appui est pris par le bouton d'un viseur.</summary>
+        public bool TriggerPressed(HandSide hand)
+        {
+            if (!IsOwner) return false;
+            var part = _loadout.GripModel.PartOf(hand);
+            if (part == GripPart.Grip || part == GripPart.Barrel) return false;
+            var optic = _mount.Current;
+            if (!optic || !optic.Button || !SightReticles.IsAdjustable(optic.Type)) return false;
+            if (Vector3.Distance(_avatar.Hand(hand).position, optic.Button.position) > ButtonReach) return false;
+            _press[(int)hand].Down(Time.time);
+            _pressed[(int)hand] = optic;
+            Haptics.Pulse(hand, 0.1f, 0.015f);
+            return true;
+        }
+
+        /// <summary>Propriétaire : gâchette principale relâchée.</summary>
+        public void TriggerReleased(HandSide hand)
+        {
+            if (!IsOwner) return;
+            int i = (int)hand;
+            var kind = _press[i].Up(Time.time);
+            if (kind == PressKind.None || !StillMounted(i)) return;
+            Change(hand, _pressed[i].Type, kind == PressKind.Long);
+        }
+
+        bool StillMounted(int i) => _pressed[i] && _pressed[i] == _mount.Current;
+
+        void Change(HandSide hand, Optic optic, bool color)
+        {
+            bool changed = color ? Book.NextColor(optic) : Book.NextReticle(optic);
+            if (!changed) return;
+            Settings.Value = SightSettingsNet.From(Book);
+            Haptics.Pulse(hand, color ? 0.4f : 0.25f, color ? 0.05f : 0.03f);
+        }
+
+        void Update()
+        {
+            if (!IsSpawned || !IsOwner) return;
+            for (int i = 0; i < 2; i++)
+            {
+                if (!_press[i].IsDown) continue;
+                if (!StillMounted(i)) { _press[i].Cancel(); continue; }
+                if (_press[i].Tick(Time.time)) Change((HandSide)i, _pressed[i].Type, true);
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (!IsSpawned) return;
+            var optic = _mount.Current;
+            if (!optic || !SightReticles.IsAdjustable(optic.Type)) { _shown = null; return; }
+            var s = Settings.Value.Get(optic.Type);
+            if (optic == _shown && s.Equals(_shownSettings)) return;
+            SightLook.Apply(optic.Lens, s);
+            _shown = optic;
+            _shownSettings = s;
+        }
+    }
+}

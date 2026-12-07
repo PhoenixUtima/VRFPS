@@ -1,6 +1,8 @@
-// Point rouge / holo collimaté : le réticule est dessiné là où la direction œil → fragment
-// fait un angle inférieur à son rayon angulaire avec l'axe du viseur. Calculé par œil
+// Point rouge / holo collimaté : la direction œil → fragment donne des coordonnées angulaires 2D
+// (degrés, sur les axes droite / haut du viseur) où l'on dessine le réticule. Calculé par œil
 // (GetCameraPositionWS en stéréo instancié), donc le réticule reste sur la cible quand la tête bouge.
+// _ReticleType (Core.Reticle) : 0 point, 1 point + cercle, 2 chevron, 3 cercle + point, 4 cercle + croix,
+// 5 triangle, 6 fer à cheval. Couleur et forme propres à chaque exemplaire (MaterialPropertyBlock).
 Shader "VRFPS/ReflexSight"
 {
     Properties
@@ -11,6 +13,8 @@ Shader "VRFPS/ReflexSight"
         _DotRadiusDeg ("Dot Radius (deg)", Float) = 0.1
         _RingRadiusDeg ("Ring Radius (deg, 0 = none)", Float) = 0
         _RingWidthDeg ("Ring Width (deg)", Float) = 0.07
+        _ReticleType ("Reticle Type (Core.Reticle)", Float) = 0
+        _LineWidthDeg ("Line Width (deg)", Float) = 0.07
     }
     SubShader
     {
@@ -36,6 +40,8 @@ Shader "VRFPS/ReflexSight"
                 float _DotRadiusDeg;
                 float _RingRadiusDeg;
                 float _RingWidthDeg;
+                float _ReticleType;
+                float _LineWidthDeg;
             CBUFFER_END
 
             struct Attributes
@@ -49,6 +55,8 @@ Shader "VRFPS/ReflexSight"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 axisWS : TEXCOORD1;
+                float3 rightWS : TEXCOORD2;
+                float3 upWS : TEXCOORD3;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -61,24 +69,80 @@ Shader "VRFPS/ReflexSight"
                 o.positionCS = p.positionCS;
                 o.positionWS = p.positionWS;
                 o.axisWS = TransformObjectToWorldDir(float3(0, 0, 1));
+                o.rightWS = TransformObjectToWorldDir(float3(1, 0, 0));
+                o.upWS = TransformObjectToWorldDir(float3(0, 1, 0));
                 return o;
             }
+
+            // Distances (degrés) aux formes, dans le plan angulaire du viseur.
+            float SegDist(float2 p, float2 a, float2 b)
+            {
+                float2 ab = b - a;
+                float t = saturate(dot(p - a, ab) / dot(ab, ab));
+                return length(p - a - ab * t);
+            }
+
+            float Fill(float d, float halfW, float aa) { return 1 - smoothstep(halfW - aa, halfW + aa, d); }
 
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float3 viewDir = normalize(i.positionWS - GetCameraPositionWS());
                 float3 axis = normalize(i.axisWS);
-                // atan2 plutôt qu'acos : précis aux très petits angles.
-                float angDeg = degrees(atan2(length(cross(viewDir, axis)), dot(viewDir, axis)));
-                float aa = max(fwidth(angDeg), 1e-4);
+                float fwd = dot(viewDir, axis);
+                // Coordonnées angulaires (degrés) : atan2 précis aux très petits angles.
+                float2 p = degrees(float2(atan2(dot(viewDir, normalize(i.rightWS)), fwd),
+                                          atan2(dot(viewDir, normalize(i.upWS)), fwd)));
+                float r = length(p);
+                float aa = max(max(fwidth(p.x), fwidth(p.y)), 1e-4);
+                int type = (int)round(_ReticleType);
+                float lineW = _LineWidthDeg * 0.5;
+                float ringW = _RingWidthDeg * 0.5;
+                float R = _RingRadiusDeg;
 
-                float reticle = 1 - smoothstep(_DotRadiusDeg - aa, _DotRadiusDeg + aa, angDeg);
-                if (_RingRadiusDeg > 0)
+                // Point central (tous sauf chevron et croix, qui marquent le centre eux-mêmes).
+                float reticle = (type == 2 || type == 4) ? 0 : Fill(r, _DotRadiusDeg, aa);
+                // Cercle : point + cercle, cercle + point, cercle + croix ; fer à cheval = cercle ouvert en bas.
+                bool ring = R > 0 && (type == 1 || type == 3 || type == 4 || type == 6 || type == 0);
+                if (ring)
                 {
-                    float halfW = _RingWidthDeg * 0.5;
-                    reticle = max(reticle, 1 - smoothstep(halfW - aa, halfW + aa, abs(angDeg - _RingRadiusDeg)));
+                    float ringD = abs(r - R);
+                    if (type == 6)
+                    {
+                        // Ouverture de ±40° autour du bas : on mesure la distance aux extrémités de l'arc.
+                        float ang = degrees(atan2(p.x, -p.y));
+                        if (abs(ang) < 40)
+                        {
+                            float2 e = R * float2(sin(radians(40)), -cos(radians(40)));
+                            ringD = min(length(p - e), length(p - float2(-e.x, e.y)));
+                        }
+                    }
+                    reticle = max(reticle, Fill(ringD, ringW, aa));
                 }
+                if (type == 2)
+                {
+                    // Chevron : V renversé, la pointe sur le point visé.
+                    float c = 0.55;
+                    float d = min(SegDist(p, float2(0, 0), float2(-c, -c)), SegDist(p, float2(0, 0), float2(c, -c)));
+                    reticle = max(reticle, Fill(d, lineW, aa));
+                }
+                else if (type == 4)
+                {
+                    // Croix dans le cercle, centre dégagé.
+                    float g = 0.18, e = R * 0.82;
+                    float d = min(min(SegDist(p, float2(g, 0), float2(e, 0)), SegDist(p, float2(-g, 0), float2(-e, 0))),
+                                  min(SegDist(p, float2(0, g), float2(0, e)), SegDist(p, float2(0, -g), float2(0, -e))));
+                    reticle = max(reticle, Fill(d, lineW, aa));
+                }
+                else if (type == 5)
+                {
+                    // Triangle pointe en haut, centré sur le point visé.
+                    float t = 0.95;
+                    float2 a0 = float2(0, t), a1 = float2(-t * 0.866, -t * 0.5), a2 = float2(t * 0.866, -t * 0.5);
+                    float d = min(SegDist(p, a0, a1), min(SegDist(p, a1, a2), SegDist(p, a2, a0)));
+                    reticle = max(reticle, Fill(d, lineW, aa));
+                }
+
                 half3 col = lerp(_GlassTint.rgb, _ReticleColor.rgb * _Intensity, reticle);
                 return half4(col, max(_GlassTint.a, reticle));
             }

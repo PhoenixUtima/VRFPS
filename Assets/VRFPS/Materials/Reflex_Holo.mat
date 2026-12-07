@@ -27,6 +27,8 @@ Material:
     m_Floats:
     - _DotRadiusDeg: 0.1
     - _Intensity: 3
+    - _LineWidthDeg: 0.07
+    - _ReticleType: 3
     - _RingRadiusDeg: 1.08
     - _RingWidthDeg: 0.07
     m_Colors:
