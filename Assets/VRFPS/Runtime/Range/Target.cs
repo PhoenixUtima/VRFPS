@@ -24,6 +24,15 @@ namespace VRFPS.Range
 
         float _raiseAt;
 
+        void Awake()
+        {
+            // Silhouette tiède pour la lunette thermique.
+            if (!Pivot) return;
+            var heat = Pivot.GetComponent<VRFPS.Sights.HeatSource>();
+            if (!heat) heat = Pivot.gameObject.AddComponent<VRFPS.Sights.HeatSource>();
+            heat.Heat = HeatModel.Target;
+        }
+
         public override void OnNetworkSpawn()
         {
             s_All.Add(this);

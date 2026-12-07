@@ -77,7 +77,7 @@ namespace VRFPS.Tests
             var rig = Rig;
             for (int i = 0; i < 4; i++) rig.Prefabs[i] = WeaponTemplate((WeaponId)i);
             var mount = rig.GetComponent<OpticMount>();
-            mount.Prefabs = new OpticView[5];
+            mount.Prefabs = new OpticView[System.Enum.GetValues(typeof(Optic)).Length];
             foreach (Optic o in System.Enum.GetValues(typeof(Optic)))
                 if (o != Optic.None) mount.Prefabs[(int)o] = OpticTemplate(o);
             Loadout.Grip.Value = new GripNet(HandSide.Right, null);
@@ -97,6 +97,14 @@ namespace VRFPS.Tests
             var expected = view.RailStart.localPosition + Vector3.forward * WeaponCatalog.Get(WeaponId.Rifle).RailDefault;
             Assert.That(Vector3.Distance(expected, optic.transform.localPosition), Is.LessThan(1e-4f));
             Assert.IsFalse(view.IronSights.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator RigView_CarriesInHandItem()
+        {
+            yield return Equip(WeaponId.Rifle);
+            Assert.AreEqual(WeaponInventory.StarterItem(0, WeaponId.Rifle), Rig.Current.Item);
+            Assert.AreEqual(Loadout.Loadout.Value.InHandItem, Rig.Current.Item);
         }
 
         [UnityTest]

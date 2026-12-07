@@ -32,6 +32,8 @@ namespace VRFPS.Tests
         {
             _targetPrefab = CreateNetworkObjectPrefab("Target");
             _targetPrefab.AddComponent<Target>();
+            var dropped = CreateNetworkObjectPrefab("DroppedWeapon");
+            m_PlayerPrefab.GetComponent<PlayerLoadout>().DroppedPrefab = DroppedWeapon.Configure(dropped);
             TestNetwork.UseFreePort(m_NetworkManagers);
             base.OnServerAndClientsCreated();
         }
@@ -54,11 +56,84 @@ namespace VRFPS.Tests
             var client = m_ClientNetworkManagers[0];
             ulong clientId = client.LocalClientId;
             var inv = m_PlayerNetworkObjects[clientId][clientId].GetComponent<PlayerLoadout>().Inventory;
-            Assert.IsTrue(inv.All.All(i => i.OwnedBy(clientId) && i.Creator == ItemCreator.Owner), "numéros du client");
+            Assert.IsTrue(inv.All.All(i => i.CreatedFor(clientId) && i.Creator == ItemCreator.Owner), "numéros du client");
             CollectionAssert.AreEqual(new uint[] { 1, 2, 3, 4 }, inv.All.Select(i => i.Serial).ToArray());
             var hostInv = HostPlayerOnHost.GetComponent<PlayerLoadout>().Inventory;
-            Assert.IsTrue(hostInv.All.All(i => i.OwnedBy(HostId)), "numéros de l'hôte");
+            Assert.IsTrue(hostInv.All.All(i => i.CreatedFor(HostId)), "numéros de l'hôte");
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Remote_HolsterViews_FollowOwnerIds()
+        {
+            ulong clientId = m_ClientNetworkManagers[0].LocalClientId;
+            var holsters = m_PlayerNetworkObjects[HostId][clientId].GetComponent<HolsterRig>();
+            var rifle = WeaponInventory.StarterItem(clientId, WeaponId.Rifle);
+            yield return WaitForConditionOrTimeOut(() => holsters.ShownCount == 3 && holsters.ViewFor(rifle));
+            AssertOnTimeout("l'hôte n'affiche pas les armes rangées du client sous ses numéros");
+            foreach (var model in new[] { WeaponId.Rifle, WeaponId.Sniper, WeaponId.Pistol })
+            {
+                var item = WeaponInventory.StarterItem(clientId, model);
+                var view = holsters.ViewFor(item);
+                Assert.IsNotNull(view, model.ToString());
+                Assert.AreEqual(item, view.Item);
+            }
+            Assert.IsNull(holsters.ViewFor(WeaponInventory.StarterItem(clientId, WeaponId.Shotgun)), "pompe en réserve");
+        }
+
+        PlayerLoadout ClientLoadoutOnClient
+        {
+            get { ulong c = m_ClientNetworkManagers[0].LocalClientId; return m_PlayerNetworkObjects[c][c].GetComponent<PlayerLoadout>(); }
+        }
+
+        DroppedWeapon DroppedOnHost(ItemId item) =>
+            DroppedWeapon.All.FirstOrDefault(w => w && w.NetworkManager == m_ServerNetworkManager && w.Item == item);
+
+        [UnityTest]
+        public IEnumerator Client_DropsOwnWeapon_HostSpawnsItWithClientItem()
+        {
+            ulong clientId = m_ClientNetworkManagers[0].LocalClientId;
+            var loadout = ClientLoadoutOnClient;
+            var rifle = WeaponInventory.StarterItem(clientId, WeaponId.Rifle);
+            Assert.IsTrue(loadout.Equip(rifle, HandSide.Right));
+            loadout.ReleaseHeld(null, new Pose(new Vector3(0f, 1.2f, 0.5f), Quaternion.identity), Vector3.zero, Vector3.zero);
+            yield return WaitForConditionOrTimeOut(() => DroppedOnHost(rifle));
+            AssertOnTimeout("l'hôte n'a pas fait apparaître l'arme lâchée par le client");
+            Assert.AreEqual(clientId, DroppedOnHost(rifle).OwnerPlayer);
+        }
+
+        [UnityTest]
+        public IEnumerator Client_DropRefusedByHost_WeaponComesBack()
+        {
+            var loadout = ClientLoadoutOnClient;
+            // Régression simulée : inventaire du client resté aux numéros du joueur 0 → l'hôte refuse le lâcher.
+            typeof(PlayerLoadout).GetProperty(nameof(PlayerLoadout.Inventory)).SetValue(loadout, new WeaponInventory(0));
+            var rifle = WeaponInventory.StarterItem(0, WeaponId.Rifle);
+            Assert.IsTrue(loadout.Equip(rifle, HandSide.Right));
+            loadout.ReleaseHeld(null, new Pose(new Vector3(0f, 1.2f, 0.5f), Quaternion.identity), Vector3.zero, Vector3.zero);
+            Assert.AreEqual(WeaponLocation.Dropped, loadout.Inventory.Location(rifle));
+            yield return WaitForConditionOrTimeOut(() => loadout.Inventory.Location(rifle) == WeaponLocation.BackRight);
+            AssertOnTimeout("arme refusée par l'hôte restée perdue (Dropped sans objet au sol)");
+            Assert.IsNull(DroppedOnHost(rifle));
+        }
+
+        [UnityTest]
+        public IEnumerator Client_DropRefusedAsDuplicate_StaysOnGround()
+        {
+            ulong clientId = m_ClientNetworkManagers[0].LocalClientId;
+            var rifle = WeaponInventory.StarterItem(clientId, WeaponId.Rifle);
+            var ghost = Object.Instantiate(m_PlayerPrefab.GetComponent<PlayerLoadout>().DroppedPrefab, new Vector3(3f, 0.5f, 0f), Quaternion.identity);
+            ghost.Init(rifle, WeaponId.Rifle, clientId, Vector3.zero, Vector3.zero);
+            ghost.GetComponent<Rigidbody>().isKinematic = true;
+            ghost.NetworkObject.Spawn(true);
+            var loadout = ClientLoadoutOnClient;
+            yield return WaitForConditionOrTimeOut(() => DroppedWeapon.All.Any(w => w && w.NetworkManager == m_ClientNetworkManagers[0] && w.Item == rifle));
+            AssertOnTimeout("copie au sol pas vue par le client");
+            Assert.IsTrue(loadout.Equip(rifle, HandSide.Right));
+            loadout.ReleaseHeld(null, new Pose(new Vector3(0f, 1.2f, 0.5f), Quaternion.identity), Vector3.zero, Vector3.zero);
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.AreEqual(WeaponLocation.Dropped, loadout.Inventory.Location(rifle), "une copie est au sol : elle reste ramassable");
+            Assert.AreEqual(1, DroppedWeapon.All.Count(w => w && w.NetworkManager == m_ServerNetworkManager && w.Item == rifle));
         }
 
         [UnityTest]

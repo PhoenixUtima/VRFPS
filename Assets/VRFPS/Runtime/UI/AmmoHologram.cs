@@ -59,7 +59,8 @@ namespace VRFPS.UI
             _text.gameObject.SetActive(_opacity > 0f && view);
             if (!_text.gameObject.activeSelf) return;
 
-            var s = _loadout.Inventory.Get(view.Id);
+            if (!_loadout.Inventory.Contains(view.Item)) return;
+            var s = _loadout.Inventory.Get(view.Item);
             _text.text = $"<size=150%>{s.Ammo.Magazine}</size> / {s.Ammo.Reserve}\n<size=70%>{HudText.Mode(s.Mode)}</size>";
             var pos = view.BarrelPoint.position + view.transform.up * Height;
             var face = pos - _avatar.Head.position;

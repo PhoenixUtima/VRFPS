@@ -30,6 +30,8 @@ namespace VRFPS.UI
             Core.Optic.Holo => "Holo ×1",
             Core.Optic.Scope4x => "Lunette ×4",
             Core.Optic.Scope8x => "Lunette ×8",
+            Core.Optic.NightVision => "Vision nocturne ×4",
+            Core.Optic.Thermal => "Thermique ×3",
             _ => "Mire",
         };
 

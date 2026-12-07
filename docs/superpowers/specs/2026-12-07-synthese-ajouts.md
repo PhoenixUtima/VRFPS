@@ -77,6 +77,7 @@ sont déjà réglées.
 7. **Coin équipement** : derrière la ligne de tir, contre le mur de séparation à droite, hors des balles ? → *Oui.*
 8. **Exemplaires d'une même arme** : par joueur, de 1 à 5, 2 par défaut ? → *Oui.*
 9. **Chacun ne ramasse et ne rappelle que ses propres objets** (armes, chargeurs, viseurs) ? → *Oui.*
+   **Modifié le 2026-12-07 pour les armes** : une arme appartient au **dernier joueur qui l'a tenue**. Ramasser l'arme d'un autre au sol la rend mienne (ramassage et rappel pour moi seul). Chargeurs et viseurs restent personnels. Le numéro d'objet ne change jamais de main (son champ « propriétaire » = joueur pour qui il a été créé) ; le porteur est tenu à part (inventaire, `DroppedWeapon.OwnerPlayer`). Mis en œuvre à l'étape 9 (le contrôle `OwnedBy` du lâcher sera remplacé par « expéditeur = porteur, numéro pas déjà au sol »). Reste à demander : prise dans la main/l'étui d'un autre (proposé : au sol seulement) ; inventaire plein (refus ou l'arme tenue tombe).
 10. **Viseurs** : vrais objets pris au présentoir ; la roue des viseurs (Y) n'existe plus qu'en créatif ? → *Oui.*
 11. **Validé** : la dotation de départ est un réglage de l'hôte ; par défaut, 3 chargeurs pour le fusil d'assaut, 3 pour
     le fusil de précision, 2 pour le pistolet et 8 cartouches pour le fusil à pompe.
@@ -104,6 +105,18 @@ sont déjà réglées.
     gris ; sans arme en main, on touche la tablette du doigt ? → *Oui.*
 22. **Douilles** : elles restent 45 s par défaut ? → *Oui.* (**Validé** : une douille attrapée est vue par tous tant
     qu'on la tient.)
+23. **Validé le 2026-12-07** (réponses directes de l'utilisateur, relayées par les sessions) :
+    - l'arme d'un autre ne se prend **qu'au sol**, jamais dans sa main ni dans ses étuis ; elle arrive avec son chargeur
+      engagé et sa cartouche chambrée (ses balles la suivent) ;
+    - **deux armes en main**, une par main, de n'importe quel type, chacune tire ; tenue à deux mains si l'autre main est
+      libre ;
+    - sur soi : 2 armes au plus dans le dos, 1 pistolet à la cuisse ; **réserve supprimée** (au plus 5 armes portées) ; le
+      menu X ne montre que ce qu'on porte ; au départ la pompe est posée ailleurs (râtelier) ; deux mains occupées = on
+      ne ramasse rien ;
+    - pour recharger en tenant deux armes, il faut d'abord en ranger ou en poser une (pas de geste spécial).
+    Mise en œuvre : l'étape 1 garde la réserve (rien de visible ne change) ; la réserve disparaît avec le râtelier
+    (étape 9) ; « deux armes en main » devient une **étape à part**, après l'étape 1 et avant les munitions par chargeur.
+    `LoadoutNet` déduit déjà l'arme en main de l'emplacement (deux mains = deux valeurs d'emplacement).
 
 ---
 

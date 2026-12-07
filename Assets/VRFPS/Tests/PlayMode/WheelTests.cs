@@ -72,7 +72,7 @@ namespace VRFPS.Tests
                 v.GripZone = gz; v.BarrelZone = bz;
                 Rig.Prefabs[i] = v;
             }
-            Mount.Prefabs = new OpticView[5];
+            Mount.Prefabs = new OpticView[System.Enum.GetValues(typeof(Optic)).Length];
             foreach (Optic o in System.Enum.GetValues(typeof(Optic)))
             {
                 if (o == Optic.None) continue;
@@ -121,6 +121,36 @@ namespace VRFPS.Tests
             Assert.AreEqual(WeaponId.Pistol, Loadout.Loadout.Value.InHandWeapon);
             Assert.AreEqual(HandSide.Left, Loadout.Grip.Value.GripHand);
             Assert.IsFalse(WWheel.IsOpen);
+        }
+
+        [UnityTest]
+        public IEnumerator Wheel_SlotsFollowInventoryOrder()
+        {
+            yield return Setup(WeaponId.Rifle);
+            WWheel.Toggle();
+            Assert.AreEqual(Loadout.Inventory.All.Count, WWheel.Count);
+            for (int i = 0; i < WWheel.Count; i++) Assert.AreEqual(i, WWheel.IndexOf(Loadout.Inventory.All[i]));
+            Assert.AreEqual(0, WWheel.IndexOf(WeaponId.Pistol), "le pistolet reste en première case");
+        }
+
+        [UnityTest]
+        public IEnumerator X_GrabSlot_FlashesTheSlot_WithoutDenial()
+        {
+            yield return Setup(WeaponId.Rifle);
+            Hands.ToggleWeaponWheel();
+            var sounds = new System.Collections.Generic.List<RadialSound>();
+            void Record(RadialMenu m, RadialSound s) => sounds.Add(s);
+            RadialMenu.AnySound += Record;
+            try
+            {
+                Avatar.LeftHand.position = WWheel.SlotPosition(WeaponId.Pistol);
+                Hands.GripPressed(HandSide.Left);
+                yield return null;
+            }
+            finally { RadialMenu.AnySound -= Record; }
+            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHandModel);
+            CollectionAssert.Contains(sounds, RadialSound.Select, "la case prise s'éclaire (son de sélection)");
+            CollectionAssert.DoesNotContain(sounds, RadialSound.Denied);
         }
 
         [UnityTest]

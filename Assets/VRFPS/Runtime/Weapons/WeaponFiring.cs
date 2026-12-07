@@ -24,11 +24,11 @@ namespace VRFPS.Weapons
         PlayerLoadout _loadout;
         WeaponRig _rig;
         PlayerInputs _inputs;
-        readonly Dictionary<WeaponId, FireControl> _fire = new Dictionary<WeaponId, FireControl>();
-        readonly Dictionary<WeaponId, (float last, float prev)> _serverShots = new Dictionary<WeaponId, (float, float)>();
-        readonly Dictionary<WeaponId, float> _serverReloadEnd = new Dictionary<WeaponId, float>();
-        readonly List<WeaponId> _done = new List<WeaponId>();
-        WeaponId? _ownerLastInHand;
+        readonly Dictionary<ItemId, FireControl> _fire = new Dictionary<ItemId, FireControl>();
+        readonly Dictionary<ItemId, (float last, float prev)> _serverShots = new Dictionary<ItemId, (float, float)>();
+        readonly Dictionary<ItemId, (float end, WeaponId model)> _serverReloadEnd = new Dictionary<ItemId, (float, WeaponId)>();
+        readonly List<ItemId> _done = new List<ItemId>();
+        ItemId? _ownerLastInHand;
         uint _seq;
 
         /// <summary>Chez le propriétaire : un tir vient de partir.</summary>
@@ -50,11 +50,21 @@ namespace VRFPS.Weapons
         public WeaponView View => _rig ? _rig.Current : null;
         bool _triggerWasHeld;
 
-        public FireControl Control(WeaponId id) => _fire[id];
-
-        void Awake()
+        /// <summary>Commande de tir de cet exemplaire (créée à la demande d'après la fiche de son modèle).</summary>
+        public FireControl Control(ItemId item)
         {
-            foreach (var spec in WeaponCatalog.All) _fire[spec.Id] = new FireControl(spec);
+            if (_fire.TryGetValue(item, out var c)) return c;
+            if (!TryModelOf(item, out var model)) throw new KeyNotFoundException(item.ToString());
+            return _fire[item] = new FireControl(WeaponCatalog.Get(model));
+        }
+
+        /// <summary>Modèle d'un numéro : d'après l'état partagé, sinon l'inventaire du propriétaire.</summary>
+        bool TryModelOf(ItemId item, out WeaponId model)
+        {
+            if (_loadout && _loadout.Loadout.Value.TryFind(item, out var e)) { model = e.Model; return true; }
+            if (_loadout && _loadout.Inventory != null && _loadout.Inventory.Contains(item)) { model = _loadout.Inventory.Get(item).Model; return true; }
+            model = default;
+            return false;
         }
 
         public override void OnNetworkSpawn()
@@ -89,30 +99,33 @@ namespace VRFPS.Weapons
             if (IsServer) ServerTickReloads();
             if (!IsOwner) return;
 
-            var inHand = _loadout.InHand;
+            var inHand = _loadout.InHandItem;
+            if (inHand.HasValue && !_loadout.Inventory.Contains(inHand.Value)) inHand = null; // état partagé pas encore publié
             if (inHand != _ownerLastInHand)
             {
-                if (_ownerLastInHand.HasValue) _fire[_ownerLastInHand.Value].CancelReload();
-                if (inHand.HasValue) _fire[inHand.Value].SetMode(_loadout.Inventory.Get(inHand.Value).Mode);
+                if (_ownerLastInHand.HasValue && _fire.TryGetValue(_ownerLastInHand.Value, out var prev)) prev.CancelReload();
+                if (inHand.HasValue) Control(inHand.Value).SetMode(_loadout.Inventory.Get(inHand.Value).Mode);
                 _ownerLastInHand = inHand;
             }
             if (!inHand.HasValue) return;
 
-            var id = inHand.Value;
-            var state = _loadout.Inventory.Get(id);
+            var item = inHand.Value;
+            var state = _loadout.Inventory.Get(item);
+            var id = state.Model;
+            var fire = Control(item);
             var hand = _loadout.GripModel.FiringHand;
             bool held = hand.HasValue && _inputs && _inputs.TriggerHeld(hand.Value);
             var ammo = state.Ammo;
-            if (held && !_triggerWasHeld && ammo.Magazine == 0 && !_fire[id].IsReloading && _fire[id].Mode != FireMode.Safe)
+            if (held && !_triggerWasHeld && ammo.Magazine == 0 && !fire.IsReloading && fire.Mode != FireMode.Safe)
                 AnyDryFire?.Invoke(this, id);
             _triggerWasHeld = held;
-            int shots = _fire[id].Tick(Time.time, held, ref ammo);
+            int shots = fire.Tick(Time.time, held, ref ammo);
             state.Ammo = ammo;
 
             if (shots > 0 && _rig && _rig.Current)
             {
                 var muzzle = _rig.Current.Muzzle;
-                RequestFire(id, muzzle.position, muzzle.forward);
+                RequestFire(item, muzzle.position, muzzle.forward);
                 _rig.OnShot();
                 AnyShot?.Invoke(this, id, muzzle.position, muzzle.forward);
                 Haptics.Pulse(hand!.Value, 0.7f, 0.06f);
@@ -121,50 +134,54 @@ namespace VRFPS.Weapons
             }
         }
 
-        public void RequestFire(WeaponId id, Vector3 origin, Vector3 direction)
+        /// <summary>Propriétaire : demande un tir de cet exemplaire (l'hôte refuse s'il n'est pas en main).</summary>
+        public void RequestFire(ItemId item, Vector3 origin, Vector3 direction)
         {
             if (!IsOwner) return;
-            FireRpc((byte)id, origin, direction, ++_seq);
-            LocalShot?.Invoke(id);
+            FireRpc(item.Value, origin, direction, ++_seq);
+            if (TryModelOf(item, out var model)) LocalShot?.Invoke(model);
         }
 
-        public void RequestReload(WeaponId id)
+        public void RequestReload(ItemId item)
         {
-            if (IsOwner) ReloadRpc((byte)id);
+            if (IsOwner) ReloadRpc(item.Value);
         }
+
+        /// <summary>Numéro de l'arme en main chez le propriétaire, s'il est déjà dans son inventaire.</summary>
+        ItemId? OwnerInHand =>
+            _loadout.InHandItem is ItemId i && _loadout.Inventory.Contains(i) ? i : (ItemId?)null;
 
         void OnReloadPressed()
         {
-            var id = _loadout.InHand;
-            if (!id.HasValue) return;
-            var state = _loadout.Inventory.Get(id.Value);
+            if (!(OwnerInHand is ItemId item)) return;
+            var state = _loadout.Inventory.Get(item);
             var ammo = state.Ammo;
-            if (_fire[id.Value].BeginReload(Time.time, ref ammo)) RequestReload(id.Value);
+            if (Control(item).BeginReload(Time.time, ref ammo)) RequestReload(item);
         }
 
         void OnFireModePressed()
         {
-            var id = _loadout.InHand;
-            if (!id.HasValue) return;
-            var mode = _fire[id.Value].CycleMode();
-            _loadout.Inventory.Get(id.Value).Mode = mode;
+            if (!(OwnerInHand is ItemId item)) return;
+            var mode = Control(item).CycleMode();
+            var state = _loadout.Inventory.Get(item);
+            state.Mode = mode;
             _loadout.Publish();
-            AnyFireModeChanged?.Invoke(this, id.Value, mode);
+            AnyFireModeChanged?.Invoke(this, state.Model, mode);
         }
 
         // ---------- Hôte ----------
 
         [Rpc(SendTo.Server)]
-        void FireRpc(byte weapon, Vector3 origin, Vector3 direction, uint seq) =>
-            ServerShot((WeaponId)weapon, origin, direction, seq);
+        void FireRpc(uint item, Vector3 origin, Vector3 direction, uint seq) =>
+            ServerShot(new ItemId(item), origin, direction, seq);
 
         [Rpc(SendTo.Server)]
-        void ReloadRpc(byte weapon) => ServerReload((WeaponId)weapon);
+        void ReloadRpc(uint item) => ServerReload(new ItemId(item));
 
         void ServerOnLoadoutChanged(Net.LoadoutNet previous, Net.LoadoutNet now)
         {
             // Changer d'arme annule le rechargement en cours, sans perdre de balles.
-            if (previous.InHandWeapon != now.InHandWeapon) _serverReloadEnd.Clear();
+            if (previous.InHandItem != now.InHandItem) _serverReloadEnd.Clear();
         }
 
         /// <summary>Dernier tir à moins de MinGapFraction × intervalle, ou deux tirs en moins de 2 × CadenceTolerance × intervalle.</summary>
@@ -176,9 +193,9 @@ namespace VRFPS.Weapons
                    && (float.IsNegativeInfinity(prev) || now - prev >= 2f * interval * CadenceTolerance);
         }
 
-        void ServerShot(WeaponId id, Vector3 origin, Vector3 direction, uint seq)
+        void ServerShot(ItemId item, Vector3 origin, Vector3 direction, uint seq)
         {
-            if (!ServerAccept(id))
+            if (!ServerAccept(item, out var id))
             {
                 ResyncAmmoRpc(); // la prédiction du tireur a décompté une balle que l'hôte n'a pas tirée
                 return;
@@ -201,16 +218,21 @@ namespace VRFPS.Weapons
             ShotFxRpc((byte)id, origin, direction, points.ToArray(), normals.ToArray(), kinds.ToArray());
         }
 
-        bool ServerAccept(WeaponId id)
+        /// <summary>Hôte : seulement l'exemplaire en main d'après l'état partagé, hors rechargement et SÉCU.</summary>
+        bool ServerAccept(ItemId item, out WeaponId id)
         {
-            if (_loadout.InHand != id || _serverReloadEnd.ContainsKey(id)) return false;
-            if (_loadout.Loadout.Value.Get(id).Mode == FireMode.Safe) return false; // SÉCU publiée par le propriétaire
+            var net = _loadout.Loadout.Value;
+            id = default;
+            if (item.IsNone || net.InHandItem != item || !net.TryFind(item, out var entry)) return false;
+            id = entry.Model;
+            if (_serverReloadEnd.ContainsKey(item)) return false;
+            if (entry.Slot.Mode == FireMode.Safe) return false; // SÉCU publiée par le propriétaire
             float now = Time.time;
-            (float last, float prev)? history = _serverShots.TryGetValue(id, out var h) ? h : null;
+            (float last, float prev)? history = _serverShots.TryGetValue(item, out var h) ? h : null;
             if (!CadenceOk(now, WeaponCatalog.Get(id).ShotInterval, history)) return false;
             var ammo = _loadout.Ammo.Value.Get(id);
             if (!ammo.TryConsume()) return false;
-            _serverShots[id] = (now, history?.last ?? float.NegativeInfinity);
+            _serverShots[item] = (now, history?.last ?? float.NegativeInfinity);
             _loadout.Ammo.Value = _loadout.Ammo.Value.With(id, ammo);
             return true;
         }
@@ -218,12 +240,14 @@ namespace VRFPS.Weapons
         [Rpc(SendTo.Owner)]
         void ResyncAmmoRpc() => _loadout.AdoptServerAmmo();
 
-        void ServerReload(WeaponId id)
+        void ServerReload(ItemId item)
         {
-            if (_loadout.InHand != id || _serverReloadEnd.ContainsKey(id)) return;
+            var net = _loadout.Loadout.Value;
+            if (item.IsNone || net.InHandItem != item || !net.TryFind(item, out var entry) || _serverReloadEnd.ContainsKey(item)) return;
+            var id = entry.Model;
             var spec = WeaponCatalog.Get(id);
             if (!_loadout.Ammo.Value.Get(id).CanReload(spec.MagazineSize)) return;
-            _serverReloadEnd[id] = Time.time + spec.ReloadSeconds;
+            _serverReloadEnd[item] = (Time.time + spec.ReloadSeconds, id);
             ReloadFxRpc((byte)id);
         }
 
@@ -234,10 +258,11 @@ namespace VRFPS.Weapons
         {
             if (_serverReloadEnd.Count == 0) return;
             _done.Clear();
-            foreach (var kv in _serverReloadEnd) if (Time.time >= kv.Value) _done.Add(kv.Key);
-            foreach (var id in _done)
+            foreach (var kv in _serverReloadEnd) if (Time.time >= kv.Value.end) _done.Add(kv.Key);
+            foreach (var item in _done)
             {
-                _serverReloadEnd.Remove(id);
+                var id = _serverReloadEnd[item].model;
+                _serverReloadEnd.Remove(item);
                 var ammo = _loadout.Ammo.Value.Get(id);
                 ammo.Reload(WeaponCatalog.Get(id).MagazineSize);
                 _loadout.Ammo.Value = _loadout.Ammo.Value.With(id, ammo);

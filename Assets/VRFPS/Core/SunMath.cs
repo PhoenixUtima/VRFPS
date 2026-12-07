@@ -54,6 +54,16 @@ namespace VRFPS.Core
         /// <summary>La lune : haute, derrière le tireur, les cibles éclairées de face.</summary>
         public static readonly Quaternion MoonRotation = Quaternion.Euler(38f, 25f, 0f);
 
+        /// <summary>Obscurité de 17 h : en dessous, plein jour pour les textes et voyants.</summary>
+        const float DayDarkness = 0.1f;
+
+        /// <summary>
+        /// Facteur de couleur des éléments non éclairés (textes, écrans) : 1 de jour (17 h compris), descend
+        /// linéairement jusqu'à <paramref name="nightScale"/> en nuit noire. Lisibles, sans briller dans le noir.
+        /// </summary>
+        public static float NightTint(float darkness, float nightScale) =>
+            1f - (1f - nightScale) * Mathf.Clamp01((darkness - DayDarkness) / (1f - DayDarkness));
+
         public static string Name(DayPreset preset) => preset switch
         {
             DayPreset.Dawn => "Aube",
@@ -75,7 +85,9 @@ namespace VRFPS.Core
                         C(0.36f, 0.42f, 0.56f), C(0.56f, 0.47f, 0.44f), C(0.20f, 0.18f, 0.16f),
                         C(0.64f, 0.62f, 0.64f), 1.0f, 0.45f, false, 0.3f);
                 case DayPreset.Noon:
-                    return Day(12f, C(1f, 0.96f, 0.90f), 1.6f, 0.85f,
+                    // Soleil haut : le sol à plat reçoit presque toute la lumière directe, d'où une intensité
+                    // modérée pour que le gravier ne soit pas éblouissant (au plus 2× le sol de 17 h).
+                    return Day(12f, C(1f, 0.96f, 0.90f), 1.3f, 0.85f,
                         C(0.50f, 0.60f, 0.76f), C(0.64f, 0.64f, 0.62f), C(0.30f, 0.28f, 0.24f),
                         C(0.74f, 0.78f, 0.82f), 1.2f, 0.0f, false, 0f);
                 case DayPreset.Dusk:
@@ -94,7 +106,7 @@ namespace VRFPS.Core
                     // 17 h : valeurs d'origine du stand (RangeLighting les lit ici).
                     return Day(RefHour, C(1f, 0.84f, 0.66f), 2.1f, 0.85f,
                         C(0.46f, 0.55f, 0.70f), C(0.60f, 0.56f, 0.50f), C(0.27f, 0.24f, 0.20f),
-                        C(0.71f, 0.72f, 0.72f), 1.2f, 0.35f, false, 0.1f);
+                        C(0.71f, 0.72f, 0.72f), 1.2f, 0.35f, false, DayDarkness);
             }
         }
 

@@ -33,7 +33,7 @@ namespace VRFPS.Weapons
         Vector3 _lastPos, _velocity, _angular;
         Quaternion _lastRot;
         bool _hasLast, _twoHanded;
-        WeaponId? _viewId;
+        ItemId? _viewItem;
         readonly RecoilSway _recoil = new RecoilSway();
         readonly float[] _untrackedSince = { -1f, -1f };
 
@@ -63,17 +63,20 @@ namespace VRFPS.Weapons
 
         void Refresh()
         {
-            var id = _loadout.InHand;
-            if (id == _viewId) return;
+            var net = _loadout.Loadout.Value;
+            var item = net.InHandItem;
+            if (item == _viewItem) return;
             if (_view) Destroy(_view.gameObject);
             _view = null;
-            var prefab = id.HasValue ? Prefabs[(int)id.Value] : null;
+            var model = net.InHandWeapon;
+            var prefab = model.HasValue ? Prefabs[(int)model.Value] : null;
             if (prefab)
             {
                 _view = Instantiate(prefab, transform);
+                _view.Item = item.Value;
                 _body = WeaponDisplay.EnsureBody(_view, true);
             }
-            _viewId = id;
+            _viewItem = item;
             _hasLast = false;
             ViewChanged?.Invoke(_view);
         }

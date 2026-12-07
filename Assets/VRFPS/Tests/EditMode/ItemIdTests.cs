@@ -44,12 +44,12 @@ namespace VRFPS.Tests
         public void Owner_WrapsAt4096() => Assert.AreEqual(3, ItemId.Make(4096 + 3, ItemCreator.Owner, 1).Owner);
 
         [Test]
-        public void OwnedBy_MatchesOwnerOnly()
+        public void CreatedFor_MatchesOwnerOnly()
         {
             var id = ItemId.Make(2, ItemCreator.Host, 1);
-            Assert.IsTrue(id.OwnedBy(2));
-            Assert.IsFalse(id.OwnedBy(1));
-            Assert.IsFalse(ItemId.None.OwnedBy(0));
+            Assert.IsTrue(id.CreatedFor(2));
+            Assert.IsFalse(id.CreatedFor(1));
+            Assert.IsFalse(ItemId.None.CreatedFor(0));
         }
 
         [Test]
@@ -67,7 +67,7 @@ namespace VRFPS.Tests
             var ids = Enumerable.Range(0, 1000).Select(_ => a.Next()).ToList();
             Assert.AreEqual(1u, ids[0].Serial);
             Assert.AreEqual(1000, ids.Distinct().Count());
-            Assert.IsTrue(ids.All(i => i.OwnedBy(9) && i.Creator == ItemCreator.Owner));
+            Assert.IsTrue(ids.All(i => i.CreatedFor(9) && i.Creator == ItemCreator.Owner));
         }
 
         [Test]
