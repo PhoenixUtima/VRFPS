@@ -139,6 +139,7 @@ namespace VRFPS.Tests
             _backup = RenderSettingsBackup.Take();
             _prefab = CreateNetworkObjectPrefab("TimeOfDay");
             _prefab.AddComponent<TimeOfDay>();
+            TestNetwork.UseFreePort(m_NetworkManagers);
             base.OnServerAndClientsCreated();
         }
 
