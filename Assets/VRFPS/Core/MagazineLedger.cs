@@ -242,5 +242,15 @@ namespace VRFPS.Core
             }
             FillChest();
         }
+
+        /// <summary>Remplace tout l'état (miroir reconstruit depuis l'état publié par l'hôte).</summary>
+        public void Restore(IEnumerable<MagazineState> magazines, IEnumerable<ChamberState> chambers, int chestShells)
+        {
+            _mags.Clear();
+            _mags.AddRange(magazines);
+            _chambers.Clear();
+            _chambers.AddRange(chambers);
+            ChestShells = chestShells;
+        }
     }
 }

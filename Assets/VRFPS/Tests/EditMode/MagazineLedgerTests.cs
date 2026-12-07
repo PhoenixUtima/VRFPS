@@ -10,11 +10,11 @@ namespace VRFPS.Tests
     /// </summary>
     public class MagazineLedgerTests
     {
-        static ItemId W(WeaponId model) => WeaponInventory.StarterItem(1, model);
+        internal static ItemId W(WeaponId model) => WeaponInventory.StarterItem(1, model);
 
-        static MagazineLedger New(GameMode mode = GameMode.Real) => New(new AmmoSettings { Mode = mode });
+        internal static MagazineLedger New(GameMode mode = GameMode.Real) => New(new AmmoSettings { Mode = mode });
 
-        static MagazineLedger New(AmmoSettings settings)
+        internal static MagazineLedger New(AmmoSettings settings)
         {
             var l = new MagazineLedger(settings, new ItemIdAllocator(1, ItemCreator.Host));
             foreach (var spec in WeaponCatalog.All) l.EnsureWeapon(W(spec.Id), spec.Id);
