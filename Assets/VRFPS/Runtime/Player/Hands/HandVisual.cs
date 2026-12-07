@@ -102,6 +102,7 @@ namespace VRFPS.Player.Hands
                 if (grip.GripHand == Side && view.GripPoint) mode = HandPoseMode.Crosse;
                 else if (grip.BarrelHand == Side && view.BarrelZone is CapsuleCollider) mode = HandPoseMode.Support;
             }
+            if (mode != HandPoseMode.Support) _barrelSideKnown = false; // prochaine prise : côté de la main réelle
 
             var frame = transform.parent;
             if (mode != HandPoseMode.Free && frame)
@@ -147,7 +148,7 @@ namespace VRFPS.Player.Hands
         public static Pose CrossePose(WeaponView view) =>
             new Pose(view.GripPoint.position, view.GripPoint.rotation * Quaternion.Euler(HandPoses.CrosseTiltDeg, 0f, 0f));
 
-        bool _barrelReversed;
+        bool _barrelReversed, _barrelSideKnown;
 
         /// <summary>Pose de soutien : collée au point de l'axe du garde-main le plus proche de la manette.</summary>
         public Pose SupportPose(CapsuleCollider zone, Transform frame)
@@ -156,6 +157,11 @@ namespace VRFPS.Player.Hands
             var zt = zone.transform;
             var s = zt.lossyScale;
             float radius = zone.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
+            if (!_barrelSideKnown)
+            {
+                _barrelReversed = Vector3.Dot(frame.up, zt.TransformDirection(b - a)) < 0f;
+                _barrelSideKnown = true;
+            }
             return HandPoseSnap.OnBarrel(zt.TransformPoint(a), zt.TransformPoint(b), frame.position, frame.rotation,
                 Mathf.Max(0f, radius * SupportRadiusFactor - HandPoses.FistRadius), Side == HandSide.Right ? 1f : -1f,
                 ref _barrelReversed);

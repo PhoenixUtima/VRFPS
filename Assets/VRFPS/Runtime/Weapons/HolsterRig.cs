@@ -29,11 +29,18 @@ namespace VRFPS.Weapons
         float _bodyYaw;
         bool _yawReady;
         Transform _xrOrigin;
+        float _nextOriginSearch;
+        float _standing;
 
         readonly NetworkVariable<float> _eyeHeight = new NetworkVariable<float>(HolsterLayout.StandingEyeHeight,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
-        /// <summary>Hauteur des yeux au-dessus du sol du joueur (m).</summary>
+        /// <summary>
+        /// Hauteur des yeux ramenée à un joueur de référence (debout = <see cref="HolsterLayout.StandingEyeHeight"/>) :
+        /// le rapport à la hauteur debout du joueur (calibrée) dit s'il est accroupi. À partager avec l'avatar.
+        /// </summary>
         public float EyeHeight => _eyeHeight.Value;
+        /// <summary>Accroupissement : 1 debout, plus petit en se baissant.</summary>
+        public float StandRatio => _eyeHeight.Value / HolsterLayout.StandingEyeHeight;
 
         struct Shown { public WeaponView View; public WeaponSlotNet Slot; }
         readonly Dictionary<WeaponId, Shown> _shown = new Dictionary<WeaponId, Shown>();
@@ -106,18 +113,25 @@ namespace VRFPS.Weapons
             }
         }
 
-        /// <summary>Propriétaire : hauteur des yeux dans le rig XR (son origine est au sol), partagée au-delà de 2 cm.</summary>
+        /// <summary>
+        /// Propriétaire : hauteur des yeux dans le rig XR (son origine est au sol), rapportée à sa hauteur debout (la
+        /// plus haute observée, bornée 1,4–1,9 m), partagée au-delà de 2 cm.
+        /// </summary>
         void MeasureEyeHeight()
         {
             if (!IsOwner) return;
             if (!_xrOrigin)
             {
+                if (Time.unscaledTime < _nextOriginSearch) return;
+                _nextOriginSearch = Time.unscaledTime + 1f;
                 var loco = FindAnyObjectByType<VRFPS.Player.RigLocomotion>();
                 if (!loco) return;
                 _xrOrigin = loco.transform;
             }
             float h = _xrOrigin.InverseTransformPoint(_avatar.Head.position).y;
-            if (Mathf.Abs(h - _eyeHeight.Value) > 0.02f) _eyeHeight.Value = h;
+            _standing = Mathf.Clamp(Mathf.Max(_standing, h), 1.4f, 1.9f);
+            float normalized = HolsterLayout.StandingEyeHeight * h / _standing;
+            if (Mathf.Abs(normalized - _eyeHeight.Value) > 0.02f) _eyeHeight.Value = normalized;
         }
 
         /// <summary>L'étui reste sur la cuisse, pistolet rangé ou non.</summary>

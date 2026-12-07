@@ -164,6 +164,10 @@ namespace VRFPS.Tests
             _eye.transform.position = scope.FrontLensCenter.position + lens.forward * 0.02f + lens.right * 0.15f;
             yield return null; yield return null;
             Assert.IsFalse(ScopeCamera.Local.Camera.enabled, "côté objectif");
+            // Épaulé mais tête décalée : dans le cône, mais aucun œil ne voit l'image (masque) → pas de rendu.
+            _eye.transform.position = lens.position - lens.forward * 0.15f + lens.right * 0.08f;
+            yield return null; yield return null;
+            Assert.IsFalse(ScopeCamera.Local.Camera.enabled, "décalé de 8 cm");
         }
 
         [UnityTest]

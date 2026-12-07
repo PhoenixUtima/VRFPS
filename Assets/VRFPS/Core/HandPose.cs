@@ -48,6 +48,8 @@ namespace VRFPS.Core
     {
         /// <summary>Constante de temps du lissage des doigts (s).</summary>
         public const float SmoothTime = 0.05f;
+        /// <summary>Zone morte de la gâchette : bruit d'une gâchette au repos, pas un appui.</summary>
+        public const float TriggerDeadzone = 0.02f;
         /// <summary>Durée de la transition entre la main libre et la main collée à l'arme (s).</summary>
         public const float AttachSeconds = 0.08f;
         /// <summary>Capteur de contact présent mais pouce levé : il suit un peu la gâchette latérale.</summary>
@@ -62,7 +64,7 @@ namespace VRFPS.Core
             grip = Mathf.Clamp01(grip);
             trigger = Mathf.Clamp01(trigger);
             float thumb = !hasThumbTouch ? grip : thumbTouched ? 1f : grip * ThumbLiftedFollow;
-            return new HandFlex(thumb, trigger, grip, triggerTouched || trigger > 0f ? 1f : 0f);
+            return new HandFlex(thumb, trigger, grip, triggerTouched || trigger > TriggerDeadzone ? 1f : 0f);
         }
 
         /// <summary>Lissage exponentiel, indépendant de la cadence d'images.</summary>

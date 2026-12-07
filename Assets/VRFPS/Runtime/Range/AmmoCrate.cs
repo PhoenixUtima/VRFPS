@@ -13,7 +13,11 @@ namespace VRFPS.Range
     public class AmmoCrate : NetworkBehaviour
     {
         /// <summary>Demi-dimensions de la zone de prise, au-dessus du bac (origine = fond du bac).</summary>
-        public static readonly Vector3 Reach = new Vector3(0.25f, 0.2f, 0.2f);
+        /// <summary>Demi-tailles de la zone, au-dessus du bac (un peu plus large que lui).</summary>
+        public static readonly Vector3 Reach = new Vector3(0.22f, 0.15f, 0.15f);
+        /// <summary>Bas de la zone au-dessus du dessus de l'établi : main posée à côté ou dessous = rien.</summary>
+        public const float ReachBottom = 0.02f;
+        static readonly HandSide[] Sides = { HandSide.Left, HandSide.Right };
         public const float ReleaseMargin = 0.08f;
 
         /// <summary>Nombre de remplissages faits par l'hôte (tests, diagnostic).</summary>
@@ -32,7 +36,7 @@ namespace VRFPS.Range
                 var loadout = player.GetComponent<PlayerLoadout>();
                 if (!avatar || !loadout) continue;
                 bool inReach = false, nearby = false;
-                foreach (HandSide side in new[] { HandSide.Left, HandSide.Right })
+                foreach (HandSide side in Sides)
                 {
                     var hand = avatar.Hand(side);
                     if (!hand) continue;
@@ -51,7 +55,7 @@ namespace VRFPS.Range
 
         bool Inside(Vector3 world, float margin)
         {
-            var l = transform.InverseTransformPoint(world) - new Vector3(0f, Reach.y * 0.5f, 0f);
+            var l = transform.InverseTransformPoint(world) - new Vector3(0f, ReachBottom + Reach.y, 0f);
             return Mathf.Abs(l.x) <= Reach.x + margin && Mathf.Abs(l.y) <= Reach.y + margin && Mathf.Abs(l.z) <= Reach.z + margin;
         }
 

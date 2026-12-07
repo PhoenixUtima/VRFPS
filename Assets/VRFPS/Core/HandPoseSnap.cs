@@ -26,7 +26,7 @@ namespace VRFPS.Core
         public static Pose OnBarrel(Vector3 axisStart, Vector3 axisEnd, Vector3 handPos, Quaternion handRot,
             float radialOffset, float backSign)
         {
-            bool reversed = false;
+            bool reversed = Vector3.Dot(handRot * Vector3.up, axisEnd - axisStart) < 0f; // sans mémoire : côté réel
             return OnBarrel(axisStart, axisEnd, handPos, handRot, radialOffset, backSign, ref reversed);
         }
 

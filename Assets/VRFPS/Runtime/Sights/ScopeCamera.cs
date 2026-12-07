@@ -15,6 +15,11 @@ namespace VRFPS.Sights
         public const float MaxEyeDistance = 0.3f;
         /// <summary>Cosinus minimal entre l'axe de la lunette et la direction de l'œil (cône d'environ 60°).</summary>
         public const float MinAxisCos = 0.5f;
+        /// <summary>
+        /// Écart latéral maximal de l'œil central (entre les deux yeux) à l'axe de l'oculaire : au-delà, aucun œil
+        /// n'est dans le masque de la lentille (2,5 cm) et le rendu serait perdu.
+        /// </summary>
+        public const float MaxLateral = 0.06f;
         static readonly int ScopeTexId = Shader.PropertyToID("_ScopeTex");
         static readonly int ActiveId = Shader.PropertyToID("_Active");
         static readonly int ReticleId = Shader.PropertyToID("_ShowReticle");
@@ -91,7 +96,8 @@ namespace VRFPS.Sights
                 var e = eye.transform.position;
                 var d = e - lens.position;
                 // Œil proche ET dans un cône autour de l'axe (arme portée près du visage, œil sur le côté : rien).
-                rear = d.magnitude <= MaxEyeDistance && Vector3.Dot(d.normalized, -lens.forward) > MinAxisCos;
+                rear = d.magnitude <= MaxEyeDistance && Vector3.Dot(d.normalized, -lens.forward) > MinAxisCos
+                    && Vector3.ProjectOnPlane(d, lens.forward).magnitude <= MaxLateral;
                 var f = Bound.FrontLensCenter;
                 var df = f ? e - f.position : Vector3.zero;
                 front = !rear && f && Bound.FrontLens && df.magnitude <= MaxEyeDistance && Vector3.Dot(df.normalized, lens.forward) > MinAxisCos;

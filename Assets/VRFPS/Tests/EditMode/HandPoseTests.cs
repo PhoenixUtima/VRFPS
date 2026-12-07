@@ -243,10 +243,23 @@ namespace VRFPS.Tests
         [Test]
         public void Crosse_PressingCountsAsTouching()
         {
-            var pressed = Angles(); var onTrigger = Angles();
-            HandPoses.Crosse(0.4f, 0f, pressed);
-            HandPoses.Crosse(0.4f, 1f, onTrigger);
-            CollectionAssert.AreEqual(onTrigger, pressed, "manette sans capteur de contact : appuyer = doigt sur la détente");
+            Assert.AreEqual(1f, HandPoseInput.FromController(0f, 0.4f, false, true, triggerTouched: false).Touch,
+                "manette sans capteur de contact : appuyer = doigt sur la détente");
+            Assert.AreEqual(0f, HandPoseInput.FromController(0f, 0.005f, false, true, triggerTouched: false).Touch,
+                "bruit de gâchette au repos : pas un appui");
+        }
+
+        [Test]
+        public void Crosse_AfterReleasingTheTrigger_IndexReturnsToSafety_DespiteSmoothing()
+        {
+            // Tir puis doigt levé : la flexion lissée décroît sans jamais valoir exactement 0.
+            var flex = new HandFlex(0f, 1f, 1f, 1f);
+            var target = HandPoseInput.FromController(1f, 0f, false, true, triggerTouched: false);
+            for (int i = 0; i < 27; i++) flex = HandFlex.Smooth(flex, target, 1f / 90f, HandPoseInput.SmoothTime);
+            Assert.Greater(flex.Index, 0f, "hypothèse du test : l'index lissé n'est pas encore à 0");
+            var a = Angles();
+            HandPoses.Solve(HandPoseMode.Crosse, flex, a);
+            Assert.Greater(a[HandJoint.IndexSpread], 10f, "0,3 s après : index revenu le long du pontet");
         }
 
         [Test]
@@ -343,6 +356,16 @@ namespace VRFPS.Tests
             var down = Quaternion.LookRotation(Vector3.up, Vector3.back); // poing pointé vers l'arrière du canon
             HandPoseSnap.OnBarrel(start, end, new Vector3(0f, 0.95f, 0.2f), down, 0f, 1f, ref reversed);
             Assert.IsTrue(reversed, "franchement retourné : bascule");
+        }
+
+        [Test]
+        public void OnBarrel_OneShot_NearPerpendicular_FollowsTheActualSide()
+        {
+            var start = new Vector3(0f, 1f, 0f); var end = new Vector3(0f, 1f, 0.4f);
+            var handRot = Quaternion.Euler(-6f, 0f, 0f); // poing vertical, légèrement penché vers l'arrière (cos < 0)
+            var p = HandPoseSnap.OnBarrel(start, end, new Vector3(0f, 0.95f, 0.2f), handRot, 0f, 1f);
+            Assert.Less(Vector3.Dot(p.rotation * Vector3.up, (end - start).normalized), -0.9f,
+                "sans mémoire : le côté de la main réelle (retourné), pas un parti pris");
         }
 
         [Test]

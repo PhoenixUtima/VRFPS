@@ -3,6 +3,7 @@
 // la position de l'œil (choix de l'utilisateur : visée plus simple). Léger assombrissement du bord.
 // Masque par œil (sans décalage d'image) : l'œil qui n'est pas dans l'axe (à plus de _EyeMaskRadius sur le côté,
 // l'autre œil en VR) voit la lentille noire, sinon les deux yeux fixent une image collée à 8 cm (diplopie).
+// Seulement sur l'oculaire : seule la lunette grossit, quand on vise dans l'axe (choix de l'utilisateur).
 // _ShowReticle : réticule « duplex » (oculaire) ou non (objectif).
 Shader "VRFPS/ScopeLens"
 {
@@ -97,7 +98,8 @@ Shader "VRFPS/ScopeLens"
                 float3 right = normalize(TransformObjectToWorldDir(float3(1, 0, 0)));
                 float3 up = normalize(TransformObjectToWorldDir(float3(0, 1, 0)));
                 float lat = length(float2(dot(d, right), dot(d, up)));
-                vis *= 1 - smoothstep(_EyeMaskRadius * 0.75, _EyeMaskRadius, lat);
+                // Oculaire seulement (_ShowReticle = 1) : l'objectif (dézoom) se regarde de loin, avec les deux yeux.
+                vis *= 1 - step(0.5, _ShowReticle) * smoothstep(_EyeMaskRadius * 0.75, _EyeMaskRadius, lat);
                 float2 q = p;
                 half3 img = _Active > 0.5
                     ? SAMPLE_TEXTURE2D(_ScopeTex, sampler_ScopeTex, q * 0.5 + 0.5).rgb

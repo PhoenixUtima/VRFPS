@@ -74,7 +74,9 @@ namespace VRFPS.Core
         public static void Crosse(float trigger, float touch, float[] angles)
         {
             trigger = Mathf.Clamp01(trigger);
-            float onTrigger = trigger > 0f ? 1f : Mathf.Clamp01(touch);
+            // Le contact seul décide (FromController met déjà « appui ⇒ contact ») : la flexion lissée de l'index
+            // ne revient jamais exactement à 0 et garderait le doigt sur la détente plusieurs secondes.
+            float onTrigger = Mathf.Clamp01(touch);
             for (int j = 0; j < 3; j++)
             {
                 float rest = Mathf.Lerp(CrosseIndexSafe[j], CrosseIndexRest[j], onTrigger);

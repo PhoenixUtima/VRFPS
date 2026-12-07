@@ -125,6 +125,14 @@ namespace VRFPS.Tests
             yield return null; yield return null;
             Assert.AreEqual(empty, loadout.Ammo.Value, "main loin du bac : rien");
 
+            var avatarFar = player.GetComponent<PlayerAvatar>();
+            avatarFar.LeftHand.position = crate.transform.position + new Vector3(0.3f, 0.05f, 0f);
+            yield return null; yield return null;
+            Assert.AreEqual(empty, loadout.Ammo.Value, "main sur l'établi à côté du bac : rien");
+            avatarFar.LeftHand.position = crate.transform.position + new Vector3(0f, -0.05f, 0f);
+            yield return null; yield return null;
+            Assert.AreEqual(empty, loadout.Ammo.Value, "main sous l'établi : rien");
+
             var avatar = player.GetComponent<PlayerAvatar>();
             avatar.LeftHand.position = crate.transform.position + new Vector3(0.1f, 0.05f, 0f);
             yield return null; yield return null;
