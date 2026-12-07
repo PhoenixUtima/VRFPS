@@ -132,3 +132,4 @@ Exemple avec le fusil d'assaut tenu dans la main droite, sur la poignée.
 | Q18 | Propriété | Une **arme** appartient au dernier qui l'a tenue ; **chargeurs et viseurs restent personnels** (jusqu'à nouvel ordre) |
 | Q18 bis | Arme d'un autre | Prise **seulement au sol** ; elle arrive avec ses balles : chargeur engagé et cartouche chambrée partent avec elle (le chargeur engagé devient celui du nouveau porteur) |
 | Q19 | Deux armes | **Une arme par main**, chacune tire ; réserve supprimée (2 en main, 2 dans le dos, 1 pistolet à la cuisse). Étape à part |
+| Q20 | Recharger avec deux armes | **Il faut d'abord ranger ou poser une arme** pour libérer une main : aucun geste spécial (« l'akimbo a ses avantages et ses inconvénients ») |

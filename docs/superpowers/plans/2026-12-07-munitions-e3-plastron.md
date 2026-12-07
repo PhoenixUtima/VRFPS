@@ -480,7 +480,7 @@ Aides à écrire dans les classes de test :
 - Produit, dans `ChestRig` (propriétaire seulement ; ailleurs, renvoie faux ou null) :
   - `bool TryTake(HandSide hand, Vector3 palm)` :
     - refusé si la main tient l'arme (`Grip.Value.Holds(hand)`) ou porte déjà un chargeur, confirmé ou en attente ;
-    - la poche est `ChestLayout.TakeTarget`, avec `hasMag` lu dans `Mirror` et `preferred` = le type de l'arme tenue par **l'autre main** si elle a un chargeur amovible (les deux mains prises : aucune prise possible, il faut d'abord ranger ou lâcher une arme) ;
+    - la poche est `ChestLayout.TakeTarget`, avec `hasMag` lu dans `Mirror` et `preferred` = le type de l'arme tenue par **l'autre main** si elle a un chargeur amovible (les deux mains prises : aucune prise possible, il faut d'abord ranger ou poser une arme — décision Q20 de l'utilisateur, l'akimbo a ses inconvénients) ;
     - si une poche est trouvée : une **prise en attente** est affichée tout de suite (la vue de `PouchMagView` passe dans la main ; en créatif, une copie neuve), puis `RequestTake`, `Haptics.Pulse(hand, 0.3f, 0.03f)` et `Sfx.Play(SoundId.WeaponGrab, palm, 0.5f)` ;
   - `bool TryPickUp(HandSide hand, Vector3 palm)` : refusé si la main tient l'arme ou un chargeur. Sinon, le `DroppedMagazine` du propriétaire le plus proche à moins de `GripModel.ContactTolerance` est ramassé (`RequestPickUp`), avec la même prise en attente et le même retour (vibration, son) ;
   - `bool Release(HandSide hand, Vector3 palm)` : faux si la main ne porte rien. Sinon :
