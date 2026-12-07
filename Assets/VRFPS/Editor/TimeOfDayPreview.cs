@@ -37,6 +37,7 @@ namespace VRFPS.EditorTools
             {
                 tod.Apply(p);
                 DynamicGI.UpdateEnvironment();
+                foreach (var d in Object.FindObjectsByType<NightDimmer>(FindObjectsSortMode.None)) d.Refresh(SunMath.Get(p).Darkness);
                 string n = $"heure_{(int)p}_{p}";
                 VisualPreview.Shoot(cam, new Vector3(0f, 1.6f, -0.8f), new Vector3(0f, 1.2f, 30f), "warmup", 90f, 64, 64);
                 VisualPreview.Shoot(cam, new Vector3(0f, 1.6f, -0.8f), new Vector3(0f, 1.2f, 30f), n + "_pasdetir", 90f, 1400, 875);
@@ -45,6 +46,7 @@ namespace VRFPS.EditorTools
             }
             File.Delete(".superpowers/shots/warmup.png");
             tod.Apply(SunMath.Default);
+            foreach (var d in Object.FindObjectsByType<NightDimmer>(FindObjectsSortMode.None)) d.Refresh(SunMath.Get(SunMath.Default).Darkness);
             Debug.Log("[VRFPS] captures heure OK");
         }
     }

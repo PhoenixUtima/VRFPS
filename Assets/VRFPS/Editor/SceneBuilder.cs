@@ -42,6 +42,7 @@ namespace VRFPS.EditorTools
 
             BuildLanes();
             FxBuilder.PlaceAmbientDust(); // poussière dans le soleil sous l'auvent
+            AddNightDimmers(); // avant le casque : seuls les textes du stand baissent la nuit
             BuildRig();
             BuildNetwork();
 
@@ -57,6 +58,21 @@ namespace VRFPS.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        }
+
+        /// <summary>
+        /// Textes du stand (TextMeshPro, non éclairés) : ils baissent avec l'obscurité (TimeOfDay) au lieu de briller
+        /// dans le noir. Écran de score et inscriptions des établis, sous les plafonniers, gardent un peu plus.
+        /// </summary>
+        static void AddNightDimmers()
+        {
+            foreach (var t in Object.FindObjectsByType<TextMeshPro>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                var d = t.gameObject.AddComponent<NightDimmer>();
+                d.NightScale = t.name == "Label" || t.name.StartsWith("Sign RESET") || t.name.StartsWith("Sign MUNITIONS") ? 0.45f
+                    : t.name.StartsWith("Lane ") ? 0.35f
+                    : 0.5f; // panneaux de distance : texte sombre, simple accord avec le panneau
+            }
         }
 
         static void BuildRig()
