@@ -1655,6 +1655,8 @@ GameObject:
   - component: {fileID: 8569476827391736019}
   - component: {fileID: 7441742483428092173}
   - component: {fileID: 2673922710531506924}
+  - component: {fileID: 8122058030830757865}
+  - component: {fileID: 2534421373570686587}
   - component: {fileID: 2167512740682259872}
   - component: {fileID: 545959740721509118}
   - component: {fileID: 3649158197108676248}
@@ -1831,6 +1833,32 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7f9640ebf005ac24c9272ad45b2b0e98, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.MagWellHands
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &8122058030830757865
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a28b6b65469cc84e98a0271b59d9815, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.ActionGrip
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &2534421373570686587
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 442f536eba20a2644afdb7e463185357, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.ActionAnimator
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &2167512740682259872
 MonoBehaviour:

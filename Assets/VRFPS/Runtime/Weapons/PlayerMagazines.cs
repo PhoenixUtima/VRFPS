@@ -355,6 +355,42 @@ namespace VRFPS.Weapons
             if (IsOwner) TakeFromWeaponRpc(weapon.Value, (byte)hand);
         }
 
+        /// <summary>Chez les autres joueurs : une manœuvre du propriétaire a éjecté la balle chambrée de cette arme.</summary>
+        public event Action<ItemId> RackEjected;
+
+        /// <summary>Propriétaire : la culasse de cette arme a été tirée au-delà du seuil puis est revenue en place.</summary>
+        public void RequestRack(ItemId weapon)
+        {
+            if (IsOwner) RackRpc(weapon.Value);
+        }
+
+        [Rpc(SendTo.Server)]
+        void RackRpc(uint weapon, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerRack(new ItemId(weapon));
+        }
+
+        /// <summary>
+        /// Hôte : manœuvre de la culasse d'une arme du joueur (en main ou rangée en pleine manœuvre : le ressort la
+        /// ramène). Arme inconnue : refusé. Une balle éjectée est montrée aux autres.
+        /// </summary>
+        public bool ServerRack(ItemId weapon)
+        {
+            var r = default(RackResult);
+            bool ok = ServerApply(l =>
+            {
+                if (l.Chamber(weapon) == null) return false;
+                r = l.Rack(weapon);
+                return true;
+            });
+            if (ok && r.EjectedLive && IsSpawned) RackFxRpc(weapon.Value);
+            return ok;
+        }
+
+        [Rpc(SendTo.NotOwner)]
+        void RackFxRpc(uint weapon) => RackEjected?.Invoke(new ItemId(weapon));
+
         /// <summary>Propriétaire : le chargeur de cette main s'engage dans l'arme tenue par l'autre main.</summary>
         public void RequestInsert(ItemId weapon, HandSide hand)
         {

@@ -16,6 +16,8 @@ namespace VRFPS.Net
             root.AddComponent<HolsterRig>();
             root.AddComponent<ChestRig>();
             root.AddComponent<MagWellHands>();
+            root.AddComponent<ActionGrip>();
+            root.AddComponent<ActionAnimator>();
             root.AddComponent<WeaponFiring>();
             root.AddComponent<VRFPS.Sights.OpticMount>();
             root.AddComponent<VRFPS.Sights.RailMount>();

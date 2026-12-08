@@ -8,3 +8,5 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 | 2026-12-08 | Douilles (CasingGrabTests) | ~~Douille tenue ramenée à son ancienne pose selon le rythme des images~~ | corrigé : f17b593 |
 | 2026-12-08 | Arme au sol (DroppedWeapon) | Une arme lâchée sans chargeur l'affiche quand même (copie WeaponDisplay sans lien au miroir) ; hors périmètre E4 | régler `WeaponView.Magazine` dans DroppedWeapon d'après la chambre de l'exemplaire |
 | 2026-12-08 | Sons E4 (MagWellHands) | Sons MagOut / MagIn joués chez le propriétaire seulement, et non vérifiés par un test | les envoyer aux autres joueurs (comme ReloadFxRpc) et ajouter un test PlayedLog |
+| 2026-12-08 | Culasse du pistolet (ActionGrip) | Son de culasse joué chez le propriétaire seulement ; balle éjectée affichée comme une douille (sans pointe) | RackFxRpc porte déjà l'éjection aux autres : y ajouter le son ; maillage de cartouche dans le pool des douilles |
+| 2026-12-08 | Culasse du pistolet, client | Après la manœuvre, le compteur (+1) et la culasse bloquée attendent la réponse de l'hôte (pas de prédiction) | rejouer Rack dans le miroir comme PredictShot |

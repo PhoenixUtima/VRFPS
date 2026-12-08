@@ -1,0 +1,133 @@
+using System;
+using Unity.Netcode;
+using UnityEngine;
+using VRFPS.Core;
+using VRFPS.Fx;
+using VRFPS.Net;
+
+namespace VRFPS.Weapons
+{
+    /// <summary>Position de la culasse manœuvrée à la main, publiée par le propriétaire (millimètres).</summary>
+    public struct ActionNet : INetworkSerializable, IEquatable<ActionNet>
+    {
+        ItemId _weapon;
+        byte _travelMm;
+
+        public ActionNet(ItemId weapon, float travel)
+        {
+            _weapon = weapon;
+            _travelMm = (byte)Mathf.Clamp(Mathf.RoundToInt(travel * 1000f), 0, 255);
+        }
+
+        public ItemId Weapon => _weapon;
+        public float Travel => _travelMm / 1000f;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
+        {
+            NetIds.Serialize(s, ref _weapon);
+            s.SerializeValue(ref _travelMm);
+        }
+
+        public bool Equals(ActionNet o) => _weapon == o._weapon && _travelMm == o._travelMm;
+    }
+
+    /// <summary>
+    /// Pose de la pièce mobile de l'arme en main (glissière du pistolet), chez tous : tirée à la main (propriétaire :
+    /// valeur locale, autres : <see cref="Manual"/>), sinon ouverte si la culasse est bloquée, sinon recul du dernier tir.
+    /// Joue aussi chez les autres l'éjection d'une balle chambrée par une manœuvre.
+    /// </summary>
+    [DefaultExecutionOrder(113)] // après ActionGrip (111) et WeaponRig : la vue en main est posée
+    public class ActionAnimator : NetworkBehaviour
+    {
+        public readonly NetworkVariable<ActionNet> Manual = new NetworkVariable<ActionNet>(
+            default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        WeaponRig _rig;
+        PlayerMagazines _mags;
+        WeaponFiring _firing;
+        ItemId _localItem = ItemId.None;
+        float _localTravel;
+        float _shotAt = -1f;
+        WeaponId _shotModel;
+
+        /// <summary>Reculs joués par cette instance (tests).</summary>
+        public int ShotsSeen { get; private set; }
+
+        void Awake()
+        {
+            _rig = GetComponent<WeaponRig>();
+            _mags = GetComponent<PlayerMagazines>();
+            _firing = GetComponent<WeaponFiring>();
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            WeaponFiring.AnyShot += OnAnyShot;
+            if (_firing) _firing.LocalShot += OnLocalShot;
+            if (_mags) _mags.RackEjected += OnRackEjected;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            WeaponFiring.AnyShot -= OnAnyShot;
+            if (_firing) _firing.LocalShot -= OnLocalShot;
+            if (_mags) _mags.RackEjected -= OnRackEjected;
+        }
+
+        void OnLocalShot(WeaponId id) { if (IsOwner) Kick(id); }
+
+        void OnAnyShot(WeaponFiring f, WeaponId id, Vector3 _, Vector3 __) { if (f == _firing && !IsOwner) Kick(id); }
+
+        void Kick(WeaponId id)
+        {
+            _shotAt = Time.time;
+            _shotModel = id;
+            ShotsSeen++;
+        }
+
+        /// <summary>Autres joueurs : la manœuvre du propriétaire a éjecté une balle chambrée.</summary>
+        void OnRackEjected(ItemId weapon)
+        {
+            var v = _rig ? _rig.Current : null;
+            if (!IsOwner && v && v.Item == weapon && FxManager.Instance) FxManager.Instance.EjectRound(v, v.Id);
+        }
+
+        /// <summary>Propriétaire : la main tient la pièce à cette course (<see cref="ItemId.None"/> : lâchée).</summary>
+        public void SetManual(ItemId weapon, float travel)
+        {
+            if (!IsOwner) return;
+            _localItem = weapon;
+            _localTravel = travel;
+            var n = new ActionNet(weapon, weapon.IsNone ? 0f : travel);
+            if (IsSpawned && !Manual.Value.Equals(n)) Manual.Value = n;
+        }
+
+        /// <summary>Recul au tir : la glissière part en butée, y reste 0,02 s, puis revient en 0,05 s. Armes manœuvrables seulement.</summary>
+        public static float RecoilTravel(WeaponId id, float sinceShot)
+        {
+            if (!ActionRules.ByHand(id) || sinceShot < 0f) return 0f;
+            float max = ActionRules.For(id).MaxTravel;
+            if (sinceShot <= 0.02f) return max;
+            if (sinceShot < 0.07f) return max * (1f - (sinceShot - 0.02f) / 0.05f);
+            return 0f;
+        }
+
+        /// <summary>Course affichée de la pièce mobile de cette vue.</summary>
+        public float TravelOf(WeaponView v)
+        {
+            if (IsOwner ? _localItem == v.Item : Manual.Value.Weapon == v.Item)
+                return IsOwner ? _localTravel : Manual.Value.Travel;
+            var c = _mags ? _mags.Mirror.Chamber(v.Item) : null;
+            if (c != null && c.BoltLocked) return ActionRules.For(v.Id).MaxTravel;
+            return RecoilTravel(v.Id, _shotAt >= 0f && _shotModel == v.Id ? Time.time - _shotAt : -1f);
+        }
+
+        void LateUpdate()
+        {
+            if (!IsSpawned || !_rig) return;
+            var v = _rig.Current;
+            if (!v || !v.ActionMoving || v.Item.IsNone) return;
+            v.ActionMoving.localPosition = v.ActionAxis * TravelOf(v);
+        }
+    }
+}

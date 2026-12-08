@@ -293,6 +293,15 @@ namespace VRFPS.Fx
             LastCasing = c;
         }
 
+        /// <summary>
+        /// Balle chambrée éjectée par une manœuvre de culasse. Provisoire : même objet qu'une douille (attrapable comme
+        /// elle), sans pointe de balle.
+        /// </summary>
+        public void EjectRound(WeaponView view, WeaponId id)
+        {
+            if (view) EjectCasing(view, id, view.transform.root, Time.time);
+        }
+
         // ---------- Douilles attrapées ----------
 
         /// <summary>Attrape la douille active, non tenue, la plus proche de la paume dans la portée ; sinon null.</summary>
