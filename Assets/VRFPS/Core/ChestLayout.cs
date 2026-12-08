@@ -30,22 +30,23 @@ namespace VRFPS.Core
     public static class ChestLayout
     {
         /// <summary>Hauteur des poches sous les yeux (m), sans mise à l'échelle : le buste ne change pas accroupi.</summary>
-        public const float PlateDrop = 0.36f;
-        /// <summary>Avancée des poches devant les yeux (m).</summary>
-        public const float PlateForward = 0.06f;
+        public const float PlateDrop = 0.66f;
+        /// <summary>Avancée des poches devant les yeux (m) ; négatif = en retrait du plan des yeux (retour casque).</summary>
+        public const float PlateForward = -0.14f;
         /// <summary>Écart entre deux poches voisines (m).</summary>
         public const float PouchPitch = 0.075f;
         /// <summary>Chargeurs au plus dans une poche.</summary>
         public const int PouchCapacity = AmmoSettings.MaxMagsPerType;
-        /// <summary>Distance de prise d'une poche, sans arme tenue (m).</summary>
-        public const float PouchReach = 0.08f;
+        /// <summary>Distance de prise d'une poche (m) : il faut mettre la main dedans (retour casque : 8 cm était trop sensible).</summary>
+        public const float PouchReach = 0.05f;
 
         // Zone de la plaque (repère du corps) : là où relâcher un chargeur le range, et où l'arme tenue désigne sa poche.
         public const float ZoneMarginX = 0.06f;
         public const float ZoneBelow = 0.12f;
         public const float ZoneAbove = 0.10f;
-        public const float ZoneMinZ = 0.0f;
-        public const float ZoneMaxZ = 0.26f;
+        /// <summary>Profondeur de la zone derrière et devant les poches (m).</summary>
+        public const float ZoneBehind = 0.06f;
+        public const float ZoneFront = 0.20f;
 
         /// <summary>Arme portée sur soi (en main ou dans un étui), par opposition à la réserve ou au sol.</summary>
         public static bool IsCarried(WeaponLocation l) =>
@@ -97,7 +98,7 @@ namespace VRFPS.Core
             var local = Quaternion.Inverse(bodyYaw) * (palm - head);
             return local.x >= minX - ZoneMarginX && local.x <= maxX + ZoneMarginX
                 && local.y >= -PlateDrop - ZoneBelow && local.y <= -PlateDrop + ZoneAbove
-                && local.z >= ZoneMinZ && local.z <= ZoneMaxZ;
+                && local.z >= PlateForward - ZoneBehind && local.z <= PlateForward + ZoneFront;
         }
 
         static int IndexOf(IReadOnlyList<ChestPouch> pouches, AmmoType type)
@@ -107,16 +108,16 @@ namespace VRFPS.Core
         }
 
         /// <summary>
-        /// Poche où la main prend un chargeur, ou −1. Avec une arme tenue (<paramref name="preferred"/>), n'importe où
-        /// dans la zone : sa poche si elle a un chargeur (P6). Sinon, la poche non vide la plus proche à portée.
+        /// Poche où la main prend un chargeur, ou −1 : seulement une poche non vide à portée (main dedans). Si plusieurs
+        /// le sont, celle de l'arme tenue (<paramref name="preferred"/>, P6), sinon la plus proche.
         /// </summary>
         public static int TakeTarget(Vector3 palm, Vector3 head, Quaternion bodyYaw, IReadOnlyList<ChestPouch> pouches,
             Func<AmmoType, bool> hasMag, AmmoType? preferred)
         {
-            if (preferred.HasValue && InZone(palm, head, bodyYaw, pouches))
+            if (preferred.HasValue)
             {
                 int i = IndexOf(pouches, preferred.Value);
-                if (i >= 0 && hasMag(preferred.Value)) return i;
+                if (i >= 0 && hasMag(preferred.Value) && Vector3.Distance(palm, head + bodyYaw * pouches[i].Local) <= PouchReach) return i;
             }
             int best = -1;
             float bestDistance = PouchReach;

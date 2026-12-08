@@ -61,6 +61,8 @@ namespace VRFPS.Tests
             Assert.AreEqual(ChestLayout.PouchPitch, p[2].Local.x - p[1].Local.x, 1e-4f);
             Assert.AreEqual(-ChestLayout.PlateDrop, p[0].Local.y, 1e-4f);
             Assert.AreEqual(ChestLayout.PlateForward, p[0].Local.z, 1e-4f);
+            Assert.AreEqual(0.66f, ChestLayout.PlateDrop, 1e-4f, "retour casque : 30 cm plus bas");
+            Assert.AreEqual(-0.14f, ChestLayout.PlateForward, 1e-4f, "retour casque : 20 cm plus près");
         }
 
         [Test]
@@ -72,15 +74,28 @@ namespace VRFPS.Tests
             Assert.AreEqual(turned, pose.rotation);
         }
 
-        /// <summary>Arme tenue : n'importe où sur la plaque, la main prend un chargeur de cette arme (P6).</summary>
+        /// <summary>Retour casque : il faut vraiment mettre la main dans la poche, même avec une arme tenue.</summary>
         [Test]
-        public void TakeTarget_WithWeaponType_AnywhereOnPlate()
+        public void TakeTarget_WithWeapon_OnlyThePouchUnderTheHand()
         {
-            var palmOverPistol = head + Start[0].Local + new Vector3(0f, 0f, 0.03f);
-            Assert.AreEqual(1, ChestLayout.TakeTarget(palmOverPistol, head, yaw, Start, _ => true, AmmoType.Rifle556),
-                "poche de l'arme tenue (P6)");
-            Assert.AreEqual(0, ChestLayout.TakeTarget(palmOverPistol, head, yaw, Start, t => t != AmmoType.Rifle556, AmmoType.Rifle556),
-                "vide : la plus proche");
+            var palmInPistol = head + Start[0].Local + new Vector3(0f, 0f, 0.03f);
+            Assert.AreEqual(0, ChestLayout.TakeTarget(palmInPistol, head, yaw, Start, _ => true, AmmoType.Rifle556),
+                "la poche de l'arme tenue est trop loin : celle sous la main");
+            var between = head + Start[0].Local + new Vector3(0.03f, 0f, 0f);
+            Assert.AreEqual(1, ChestLayout.TakeTarget(between, head, yaw, Start, _ => true, AmmoType.Rifle556),
+                "deux poches à portée : celle de l'arme tenue (P6)");
+            var overPlate = head + Start[1].Local + new Vector3(0f, 0f, 0.09f);
+            Assert.AreEqual(-1, ChestLayout.TakeTarget(overPlate, head, yaw, Start, _ => true, AmmoType.Rifle556),
+                "main devant la plaque, pas dedans");
+        }
+
+        [Test]
+        public void TakeTarget_HandMustBeInThePouch()
+        {
+            Assert.LessOrEqual(ChestLayout.PouchReach, 0.05f);
+            Assert.AreEqual(1, ChestLayout.TakeTarget(head + Start[1].Local + new Vector3(0f, 0.03f, 0f), head, yaw, Start, _ => true, null));
+            Assert.AreEqual(-1, ChestLayout.TakeTarget(head + Start[1].Local + new Vector3(0f, 0.06f, 0f), head, yaw, Start, _ => true, null),
+                "6 cm au-dessus : pas encore dedans");
         }
 
         [Test]
@@ -88,7 +103,7 @@ namespace VRFPS.Tests
         {
             var palm = head + Start[2].Local + new Vector3(-0.02f, 0.02f, 0.02f);
             Assert.AreEqual(2, ChestLayout.TakeTarget(palm, head, yaw, Start, _ => true, null));
-            Assert.AreEqual(1, ChestLayout.TakeTarget(palm, head, yaw, Start, t => t != AmmoType.Sniper308, null), "poche vide ignorée");
+            Assert.AreEqual(-1, ChestLayout.TakeTarget(palm, head, yaw, Start, t => t != AmmoType.Sniper308, null), "poche vide : la voisine est hors de portée");
             Assert.AreEqual(-1, ChestLayout.TakeTarget(head + new Vector3(0f, -0.36f, 0.5f), head, yaw, Start, _ => true, null), "trop loin");
         }
 
@@ -119,18 +134,21 @@ namespace VRFPS.Tests
         [Test]
         public void InZone_FrontOfChestOnly()
         {
-            Assert.IsTrue(ChestLayout.InZone(head + new Vector3(0f, -0.36f, 0.15f), head, yaw, Start));
-            Assert.IsFalse(ChestLayout.InZone(head + new Vector3(0f, -0.36f, -0.1f), head, yaw, Start), "dans le dos");
+            var plate = new Vector3(0f, -ChestLayout.PlateDrop, ChestLayout.PlateForward);
+            Assert.IsTrue(ChestLayout.InZone(head + plate, head, yaw, Start), "sur les poches");
+            Assert.IsTrue(ChestLayout.InZone(head + plate + new Vector3(0f, 0f, 0.15f), head, yaw, Start), "juste devant");
+            Assert.IsFalse(ChestLayout.InZone(head + plate + new Vector3(0f, 0f, -0.1f), head, yaw, Start), "dans le corps");
             Assert.IsFalse(ChestLayout.InZone(head + new Vector3(0.2f, -0.83f, 0.02f), head, yaw, Start), "cuisse");
-            Assert.IsFalse(ChestLayout.InZone(head + new Vector3(0f, -0.36f, 0.15f), head, yaw, new ChestPouch[0]), "sans poche");
+            Assert.IsFalse(ChestLayout.InZone(head + new Vector3(0f, -ChestLayout.PlateDrop, ChestLayout.PlateForward), head, yaw, new ChestPouch[0]), "sans poche");
         }
 
         [Test]
         public void InZone_FollowsBodyYaw()
         {
             var turned = Quaternion.Euler(0f, 90f, 0f);
-            Assert.IsTrue(ChestLayout.InZone(head + turned * new Vector3(0f, -0.36f, 0.15f), head, turned, Start));
-            Assert.IsFalse(ChestLayout.InZone(head + new Vector3(0f, -0.36f, 0.15f), head, turned, Start), "devant l'ancien cap");
+            var front = new Vector3(0f, -ChestLayout.PlateDrop, ChestLayout.PlateForward - 0.05f); // bord de zone : hors zone une fois tourné
+            Assert.IsTrue(ChestLayout.InZone(head + turned * front, head, turned, Start));
+            Assert.IsFalse(ChestLayout.InZone(head + front, head, turned, Start), "devant l'ancien cap");
         }
 
         /// <summary>La zone de la plaque ne mord ni sur les étuis du dos ni sur celui de la cuisse.</summary>

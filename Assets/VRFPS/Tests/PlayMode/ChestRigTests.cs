@@ -173,14 +173,17 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator WithRifleInHand_FreeHandOnPlate_LightsRiflePouch()
+        public IEnumerator WithRifleInHand_LightsOnlyThePouchUnderTheHand()
         {
             yield return Stand();
             yield return HostEquip(WeaponId.Rifle); // main droite
             HostAvatar.LeftHand.position = Pouch(AmmoType.Pistol9);
             yield return null;
-            Assert.IsTrue(HostChest.IsLit(AmmoType.Rifle556), "poche de l'arme tenue (P6)");
-            Assert.IsFalse(HostChest.IsLit(AmmoType.Pistol9));
+            Assert.IsTrue(HostChest.IsLit(AmmoType.Pistol9), "retour casque : la poche où est la main");
+            Assert.IsFalse(HostChest.IsLit(AmmoType.Rifle556));
+            HostAvatar.LeftHand.position = Vector3.Lerp(Pouch(AmmoType.Pistol9), Pouch(AmmoType.Rifle556), 0.45f);
+            yield return null;
+            Assert.IsTrue(HostChest.IsLit(AmmoType.Rifle556), "entre deux poches : celle de l'arme tenue (P6)");
         }
 
         [UnityTest]
