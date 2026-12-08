@@ -335,6 +335,21 @@ namespace VRFPS.EditorTools
             ReportBudget();
         }
 
+        /// <summary>Écran des scores de près, avec son bouton « Menu » (visé au canon).</summary>
+        public static void CaptureScoreboard()
+        {
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePath, OpenSceneMode.Single);
+            var cam = MakeCamera(Color.black);
+            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            var board = GameObject.Find("Scoreboard").transform;
+            var eye = board.TransformPoint(new Vector3(0.05f, 0.05f, -0.9f));
+            Shoot(cam, eye, board.position, "warmup", 60f, 64, 64);
+            File.Delete($"{OutDir}/warmup.png");
+            Shoot(cam, eye, board.position, "scoreboard_menu", 60f, 1400, 900);
+            Debug.Log("[VRFPS] capture écran des scores OK");
+        }
+
         /// <summary>Budget de la scène ouverte : triangles affichés (hors textes) et matériaux distincts.</summary>
         public static void ReportBudget()
         {

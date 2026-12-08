@@ -1667,6 +1667,7 @@ GameObject:
   - component: {fileID: 1075015138926420868}
   - component: {fileID: 4848558418507812262}
   - component: {fileID: 8461921962062679625}
+  - component: {fileID: 7192632799429717948}
   - component: {fileID: 4603050298938056286}
   - component: {fileID: 9077130261266205173}
   - component: {fileID: 8602552520911376620}
@@ -1999,6 +2000,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Player.MenuHands
   ShowTopMostFoldoutHeaderGroup: 1
   PanelMaterial: {fileID: 2100000, guid: 6d67ffc0f56e0cb4ab201e8be67be6bf, type: 2}
+--- !u!114 &7192632799429717948
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3d40f68ca9eed8a4c8c6f97a466f5ad8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Player.ScreenPointer
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &4603050298938056286
 MonoBehaviour:
   m_ObjectHideFlags: 0

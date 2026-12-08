@@ -309,6 +309,48 @@ namespace VRFPS.EditorTools
             tmp.color = new Color(0.4f, 0.9f, 1f);
             tmp.text = "SCORE  0";
             board.Label = tmp;
+            BuildScreenMenuButton(go.transform);
+        }
+
+        /// <summary>
+        /// L'écran des scores se vise au canon (laser) ; son bouton « Menu », en bas à droite, ouvre la tablette quand
+        /// on tire dessus (la balle ne part pas).
+        /// </summary>
+        static void BuildScreenMenuButton(Transform board)
+        {
+            board.gameObject.AddComponent<VRFPS.UI.PointerScreen>().Size = new Vector2(0.7f, 0.35f);
+            var go = new GameObject("MenuButton");
+            go.transform.SetParent(board, false);
+            go.transform.localPosition = new Vector3(0.26f, -0.13f, -0.004f);
+            var button = go.AddComponent<VRFPS.UI.ScreenButton>();
+            button.Size = new Vector2(0.13f, 0.06f);
+            button.Action = VRFPS.UI.ScreenAction.OpenMenu;
+
+            var mat = Materials.WithShader("ScreenButton", "VRFPS/Panel");
+            mat.SetColor("_Color", new Color(0.12f, 0.32f, 0.48f, 0.95f));
+            mat.SetColor("_EdgeColor", new Color(0.4f, 0.9f, 1f, 1f));
+            mat.SetFloat("_Edge", 0.08f);
+            mat.SetFloat("_EdgeGlow", 0.35f);
+            EditorUtility.SetDirty(mat);
+            var face = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(face.GetComponent<Collider>());
+            face.name = "Face";
+            face.transform.SetParent(go.transform, false);
+            face.transform.localScale = new Vector3(button.Size.x, button.Size.y, 1f);
+            var r = face.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            button.Face = r;
+
+            var textGo = new GameObject("MenuText");
+            textGo.transform.SetParent(go.transform, false);
+            textGo.transform.localPosition = new Vector3(0f, 0f, -0.001f);
+            var tmp = textGo.AddComponent<TextMeshPro>();
+            tmp.rectTransform.sizeDelta = button.Size;
+            tmp.fontSize = 0.32f;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = Color.white;
+            tmp.text = "MENU";
         }
 
         static void BuildResetButton(Transform parent)

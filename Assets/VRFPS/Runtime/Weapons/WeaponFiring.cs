@@ -25,6 +25,7 @@ namespace VRFPS.Weapons
         PlayerMagazines _mags;
         WeaponRig _rig;
         ActionGrip _action;
+        ScreenPointer _pointer;
         PlayerInputs _inputs;
         readonly Dictionary<ItemId, FireControl> _fire = new Dictionary<ItemId, FireControl>();
         readonly Dictionary<ItemId, (float last, float prev)> _serverShots = new Dictionary<ItemId, (float, float)>();
@@ -75,6 +76,7 @@ namespace VRFPS.Weapons
             _mags = GetComponent<PlayerMagazines>();
             _rig = GetComponent<WeaponRig>();
             _action = GetComponent<ActionGrip>();
+            _pointer = GetComponent<ScreenPointer>();
             if (IsServer) _loadout.Loadout.OnValueChanged += ServerOnLoadoutChanged;
             if (!IsOwner) return;
             _inputs = FindAnyObjectByType<PlayerInputs>();
@@ -120,6 +122,7 @@ namespace VRFPS.Weapons
             var hand = _loadout.GripModel.FiringHand;
             bool held = hand.HasValue && _inputs && _inputs.TriggerHeld(hand.Value);
             if (_action && _action.IsOpen(item)) held = false; // glissière tirée à la main : la gâchette ne fait rien
+            if (_pointer && _pointer.ConsumeTrigger(held)) held = false; // écran visé : la gâchette clique, aucune balle
             bool chambered = _mags.View(item).Chambered;
             if (held && !_triggerWasHeld && !chambered && !fire.IsReloading && fire.Mode != FireMode.Safe)
                 AnyDryFire?.Invoke(this, id);

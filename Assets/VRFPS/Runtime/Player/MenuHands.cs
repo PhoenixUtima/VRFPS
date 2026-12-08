@@ -75,6 +75,13 @@ namespace VRFPS.Player
                 Sfx.Play2D(SoundId.MenuClose);
                 return;
             }
+            Open();
+        }
+
+        /// <summary>Ouvre la tablette devant la tête si elle est fermée (bouton « Menu » de l'écran des scores).</summary>
+        public void Open()
+        {
+            if (!Tablet || Tablet.IsOpen) return;
             var head = _avatar.Head;
             var fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up);
             if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up); // regard à la verticale
