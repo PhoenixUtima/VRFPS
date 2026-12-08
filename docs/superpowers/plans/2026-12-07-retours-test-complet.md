@@ -49,3 +49,5 @@ proposition) et **ajouts** (avec mes propositions, à valider).
 - En cours dans des sessions parallèles : prise n'importe où sur l'arme (branche feat/prise-partout), main calée sur la poignée sans la traverser (branche feat/prise-poignee).
 - **Dézoom retiré** : à la demande de l'utilisateur, la lunette regardée par l'objectif ne montre plus d'image.
 - Reste connu (mineur) : l'étui de cuisse descend de quelques cm quand on baisse la tête pour le regarder.
+- **5bf04c3 + f81e1c0** (munitions E4) : chargeur retiré à la main (SÉCU s'il reste des balles), puits en surbrillance à 10 cm, emboîtement à 5 cm et 35°, arme affichée sans chargeur (en main, à l'étui, chez les autres). B réservé au fusil à pompe. Correctif : `MagWellHands` manquait au prefab du joueur (nouveau test prefab ↔ fabrique). Vérif casque à faire.
+- **feat/culasse-pa** : culasse du pistolet attrapable (arrière de la glissière, main libre), tirée de 4 cm puis relâchée : éjecte la balle chambrée et chambre ; recul au tir, ouverte à vide, vue par tous ; insérer un chargeur dans le pistolet ne chambre plus. Autres armes : chambrage provisoire à l'insertion (choix utilisateur). Vérif casque à faire.
