@@ -156,19 +156,6 @@ namespace VRFPS.Core
             c.BoltLocked = !chambered && loadedRounds == 0;
         }
 
-        /// <summary>Chargeur du plastron que B insérerait (réel) : le plus plein du type, s'il l'est plus que l'inséré.</summary>
-        MagazineState SwapCandidate(ChamberState c, MagazineState inserted)
-        {
-            var type = WeaponCatalog.Get(c.Model).Ammo;
-            MagazineState best = null;
-            foreach (var m in _mags)
-                if (m.Where == MagLocation.Chest && m.Type == type
-                    && (best == null || m.Rounds > best.Rounds || (m.Rounds == best.Rounds && m.Slot < best.Slot)))
-                    best = m;
-            int current = inserted?.Rounds ?? 0;
-            return best != null && best.Rounds > current ? best : null;
-        }
-
         /// <summary>Cartouches que contient le tube plein : MagazineSize − 1 (la dernière est chambrée), soit 7 + 1.</summary>
         public static int TubeCapacity(WeaponId model) => WeaponCatalog.Get(model).MagazineSize - 1;
 
@@ -178,62 +165,61 @@ namespace VRFPS.Core
             return System.Math.Max(0, Settings.Mode == GameMode.Creative ? room : System.Math.Min(room, ChestShells));
         }
 
-        /// <summary>B possible : voir <see cref="QuickSwap"/>.</summary>
+        /// <summary>B possible : voir <see cref="QuickSwap"/>. Faux pour une arme à chargeur amovible (E4 : à la main).</summary>
         public bool CanQuickSwap(ItemId weapon)
         {
             var c = Chamber(weapon);
-            if (c == null) return false;
-            if (IsTube(c)) return ShellsToLoad(c) > 0;
-            var inserted = Mag(c.Inserted);
-            if (Settings.Mode == GameMode.Creative) return inserted == null || inserted.Rounds < inserted.Capacity;
-            return SwapCandidate(c, inserted) != null;
+            return c != null && IsTube(c) && ShellsToLoad(c) > 0;
         }
 
         /// <summary>
-        /// Échange provisoire (B), jusqu'à l'étape 4, qui garde exactement le compte des balles. Réel : le chargeur le
-        /// plus plein du plastron (plus plein que l'inséré) est inséré, l'inséré prend la poche libérée avec ses
-        /// balles. Créatif : un chargeur plein neuf remplace l'inséré, qui disparaît. Tube : cartouches de la
-        /// cartouchière. Puis armement automatique si la chambre est vide.
+        /// B, réservé au tube jusqu'à E8 : charge les cartouches de la cartouchière (créatif : sans en retirer), puis
+        /// armement automatique si la chambre est vide. Les armes à chargeur se rechargent à la main (E4).
         /// </summary>
         public bool QuickSwap(ItemId weapon)
         {
             if (!CanQuickSwap(weapon)) return false;
             var c = Chamber(weapon);
-            if (Settings.Mode == GameMode.Creative && !IsTube(c) && _ids == null) return false; // miroir : seul l'hôte crée des chargeurs
-            if (IsTube(c))
-            {
-                int n = ShellsToLoad(c);
-                c.TubeRounds += n;
-                if (Settings.Mode != GameMode.Creative) ChestShells -= n;
-            }
-            else
-            {
-                var inserted = Mag(c.Inserted);
-                if (Settings.Mode == GameMode.Creative)
-                {
-                    if (inserted != null) _mags.Remove(inserted);
-                    var spec = WeaponCatalog.Get(c.Model);
-                    var fresh = NewMag(spec.Ammo, spec.MagazineSize);
-                    fresh.Where = MagLocation.InWeapon;
-                    fresh.Weapon = weapon;
-                    c.Inserted = fresh.Id;
-                }
-                else
-                {
-                    var taken = SwapCandidate(c, inserted);
-                    int pouch = taken.Slot;
-                    taken.Where = MagLocation.InWeapon;
-                    taken.Weapon = weapon;
-                    taken.Slot = 0;
-                    c.Inserted = taken.Id;
-                    if (inserted != null)
-                    {
-                        inserted.Where = MagLocation.Chest;
-                        inserted.Weapon = ItemId.None;
-                        inserted.Slot = pouch;
-                    }
-                }
-            }
+            int n = ShellsToLoad(c);
+            c.TubeRounds += n;
+            if (Settings.Mode != GameMode.Creative) ChestShells -= n;
+            if (!c.Chambered) Feed(c);
+            return true;
+        }
+
+        // ---------- E4 : retirer et insérer à la main ----------
+
+        /// <summary>
+        /// La main sort le chargeur engagé dans cette arme. Refusé si l'arme est inconnue ou à tube, sans chargeur
+        /// engagé, si la main tient déjà un chargeur, ou s'il reste des balles et que l'arme n'est pas en SÉCU
+        /// (<paramref name="safe"/>). La chambre ne change pas (rechargement tactique).
+        /// </summary>
+        public bool TakeFromWeapon(ItemId weapon, HandSide hand, bool safe)
+        {
+            var c = Chamber(weapon);
+            if (c == null || IsTube(c) || InHand(hand) != null) return false;
+            var m = Mag(c.Inserted);
+            if (m == null || (m.Rounds > 0 && !safe)) return false;
+            PutInHand(m, hand);
+            c.Inserted = ItemId.None;
+            return true;
+        }
+
+        /// <summary>
+        /// Le chargeur de cette main s'engage dans l'arme. Refusé sans chargeur en main, pour une arme inconnue ou à
+        /// tube, si un chargeur est déjà engagé, ou si le type de munition diffère. Provisoire jusqu'à E5 (culasse) :
+        /// une chambre vide reprend une balle toute seule.
+        /// </summary>
+        public bool Insert(ItemId weapon, HandSide hand)
+        {
+            var m = InHand(hand);
+            var c = Chamber(weapon);
+            if (m == null || c == null || IsTube(c) || !c.Inserted.IsNone) return false;
+            if (m.Type != WeaponCatalog.Get(c.Model).Ammo) return false;
+            m.Where = MagLocation.InWeapon;
+            m.Weapon = weapon;
+            m.Slot = 0;
+            c.Inserted = m.Id;
             if (!c.Chambered) Feed(c);
             return true;
         }

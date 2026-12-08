@@ -125,98 +125,95 @@ namespace VRFPS.Tests
             Assert.IsFalse(New().ConsumeShot(ItemId.Make(1, ItemCreator.Owner, 99)));
         }
 
-        // --- Échange provisoire (B), jusqu'à l'étape 4 ; mode créatif ---
+        // --- E4 : retirer et insérer à la main ; B réservé au tube ---
 
         [Test]
-        public void QuickSwap_HalfEmptyMag_KeepsItsRounds()
+        public void TakeFromWeapon_RequiresSafe_WhenRoundsLeft()
         {
-            var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 12, true);
-            var old = l.Chamber(r).Inserted;
-            Assert.IsTrue(l.QuickSwap(r));
-            Assert.AreEqual(30, l.LoadedRounds(r));
-            Assert.IsTrue(l.Chamber(r).Chambered);
-            var back = l.Magazines.Single(m => m.Id.Equals(old));
-            Assert.AreEqual(MagLocation.Chest, back.Where);
-            Assert.AreEqual(12, back.Rounds);
-            Assert.AreEqual(60 + 12, l.ChestRounds(AmmoType.Rifle556));
+            var l = New(); var r = W(WeaponId.Rifle);
+            Assert.IsFalse(l.TakeFromWeapon(r, HandSide.Left, safe: false));
+            Assert.IsTrue(l.TakeFromWeapon(r, HandSide.Left, safe: true));
+            Assert.AreEqual(29, l.InHand(HandSide.Left).Rounds);
+            Assert.IsTrue(l.Chamber(r).Inserted.IsNone);
+            Assert.IsTrue(l.Chamber(r).Chambered, "rechargement tactique : la chambre reste");
         }
 
         [Test]
-        public void QuickSwap_TakesFullestMag_AndReusesItsPouch()
-        {
-            var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 12, true); l.QuickSwap(r); // une poche : 12
-            l.ForceState(r, 5, true);
-            var fullest = l.Magazines.Where(m => m.Where == MagLocation.Chest && m.Type == AmmoType.Rifle556)
-                .OrderByDescending(m => m.Rounds).First();
-            int pouch = fullest.Slot;
-            l.QuickSwap(r);
-            Assert.AreEqual(30, l.LoadedRounds(r));
-            Assert.AreEqual(pouch, l.Magazines.Single(m => m.Where == MagLocation.Chest && m.Type == AmmoType.Rifle556 && m.Rounds == 5).Slot);
-        }
-
-        [Test]
-        public void QuickSwap_Refused_WhenNoFullerMagOnChest()
-        {
-            var l = New(); var p = W(WeaponId.Pistol);
-            foreach (var m in l.Magazines.Where(m => m.Type == AmmoType.Pistol9 && m.Where == MagLocation.Chest)) m.Rounds = 3;
-            l.ForceState(p, 3, true);
-            Assert.IsFalse(l.CanQuickSwap(p));
-            Assert.IsFalse(l.QuickSwap(p));
-            Assert.AreEqual(3, l.LoadedRounds(p));
-            Assert.AreEqual(6, l.ChestRounds(AmmoType.Pistol9));
-        }
-
-        [Test]
-        public void QuickSwap_Empty_RechambersFromNewMag()
+        public void TakeFromWeapon_EmptyMag_NoSafeNeeded()
         {
             var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 0, false);
-            Assert.IsTrue(l.Chamber(r).BoltLocked);
-            Assert.IsTrue(l.QuickSwap(r));
-            Assert.AreEqual(29, l.LoadedRounds(r));
-            Assert.IsTrue(l.Chamber(r).Chambered);
+            Assert.IsTrue(l.TakeFromWeapon(r, HandSide.Left, safe: false));
+        }
+
+        [Test]
+        public void TakeFromWeapon_Refused_HandFull_NoMag_Tube()
+        {
+            var l = New(); var r = W(WeaponId.Rifle);
+            l.TakeFromChest(AmmoType.Rifle556, HandSide.Left);
+            Assert.IsFalse(l.TakeFromWeapon(r, HandSide.Left, true), "main déjà chargée");
+            Assert.IsTrue(l.TakeFromWeapon(r, HandSide.Right, true));
+            Assert.IsFalse(l.TakeFromWeapon(r, HandSide.Right, true), "plus de chargeur engagé");
+            Assert.IsFalse(l.TakeFromWeapon(W(WeaponId.Shotgun), HandSide.Right, true), "tube");
+        }
+
+        [Test]
+        public void Insert_SeatsMag_ChambersIfEmpty_Provisional()
+        {
+            var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 0, false);
+            l.TakeFromWeapon(r, HandSide.Right, false);
+            l.TakeFromChest(AmmoType.Rifle556, HandSide.Left);
+            Assert.IsTrue(l.Insert(r, HandSide.Left));
+            Assert.IsNull(l.InHand(HandSide.Left));
+            Assert.AreEqual(new AmmoState(29, true, 60), l.View(r));
             Assert.IsFalse(l.Chamber(r).BoltLocked);
         }
 
         [Test]
-        public void QuickSwap_TotalRoundsConserved_Real()
+        public void Insert_Refused_WrongType()
         {
-            var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 7, true);
-            int before = 7 + 1 + l.ChestRounds(AmmoType.Rifle556);
-            l.QuickSwap(r);
+            var l = New(); var r = W(WeaponId.Rifle);
+            l.TakeFromWeapon(r, HandSide.Right, true);
+            l.TakeFromChest(AmmoType.Pistol9, HandSide.Left);
+            Assert.IsFalse(l.Insert(r, HandSide.Left));
+            Assert.IsNotNull(l.InHand(HandSide.Left));
+        }
+
+        [Test]
+        public void Insert_Refused_WhenMagInserted()
+        {
+            var l = New(); var r = W(WeaponId.Rifle);
+            l.TakeFromChest(AmmoType.Rifle556, HandSide.Left);
+            Assert.IsFalse(l.Insert(r, HandSide.Left));
+            Assert.IsNotNull(l.InHand(HandSide.Left));
+        }
+
+        /// <summary>L'ancien échange B, fait à la main : le chargeur à moitié vide garde ses balles.</summary>
+        [Test]
+        public void ManualReload_KeepsRounds()
+        {
+            var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 12, true);
+            var old = l.Chamber(r).Inserted;
+            int before = 12 + 1 + l.ChestRounds(AmmoType.Rifle556);
+            Assert.IsTrue(l.TakeFromWeapon(r, HandSide.Left, true));
+            Assert.IsTrue(l.StoreInChest(HandSide.Left));
+            Assert.IsTrue(l.TakeFromChest(AmmoType.Rifle556, HandSide.Left));
+            Assert.IsTrue(l.Insert(r, HandSide.Left));
+            Assert.AreEqual(30, l.LoadedRounds(r));
+            Assert.AreEqual(12, l.Magazines.Single(m => m.Id.Equals(old)).Rounds);
             Assert.AreEqual(before, l.LoadedRounds(r) + 1 + l.ChestRounds(AmmoType.Rifle556));
         }
 
         [Test]
-        public void QuickSwap_Creative_FreshMag_ChestUntouched()
+        public void QuickSwap_OnlyForTube()
         {
-            var l = New(GameMode.Creative); var r = W(WeaponId.Rifle); l.ForceState(r, 3, true);
-            var old = l.Chamber(r).Inserted;
-            Assert.IsTrue(l.QuickSwap(r));
-            Assert.AreEqual(30, l.LoadedRounds(r));
-            Assert.IsFalse(l.Chamber(r).Inserted.Equals(old));
-            Assert.IsFalse(l.Magazines.Any(m => m.Id.Equals(old)));
-            Assert.AreEqual(30, l.ChestRounds(AmmoType.Rifle556));
-        }
-
-        /// <summary>Le miroir (sans allocateur) répond comme l'hôte en créatif ; seul l'hôte crée le chargeur neuf.</summary>
-        [Test]
-        public void Mirror_Creative_CanQuickSwap()
-        {
-            var settings = new AmmoSettings { Mode = GameMode.Creative };
-            var host = New(settings); var r = W(WeaponId.Rifle); host.ForceState(r, 10, true);
-            var mirror = new MagazineLedger(settings, null);
-            mirror.Restore(host.Magazines.Select(m => MagazineNet.From(m).ToState()),
-                host.Chambers.Select(c => ChamberNet.From(c).ToState()), host.ChestShells);
-            Assert.IsTrue(host.CanQuickSwap(r));
-            Assert.IsTrue(mirror.CanQuickSwap(r), "B accepté chez le propriétaire");
-            Assert.IsFalse(mirror.QuickSwap(r), "le miroir ne fabrique pas de chargeur");
-        }
-
-        [Test]
-        public void QuickSwap_Creative_Refused_WhenInsertedFull()
-        {
-            var l = New(GameMode.Creative); var r = W(WeaponId.Rifle); l.ForceState(r, 30, true);
+            var l = New(); var r = W(WeaponId.Rifle); var s = W(WeaponId.Shotgun);
+            l.ForceState(r, 3, true);
+            Assert.IsFalse(l.CanQuickSwap(r));
             Assert.IsFalse(l.QuickSwap(r));
+            l.ForceState(s, 2, true);
+            Assert.IsTrue(l.CanQuickSwap(s));
+            var creative = New(GameMode.Creative); creative.ForceState(r, 3, true);
+            Assert.IsFalse(creative.CanQuickSwap(r), "créatif aussi : on recharge à la main");
         }
 
         [Test]
@@ -247,7 +244,7 @@ namespace VRFPS.Tests
         [Test]
         public void RefillAll_RestoresNewState()
         {
-            var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 0, false); l.QuickSwap(r); l.RefillAll();
+            var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 0, false); l.RefillAll();
             Assert.AreEqual(29, l.LoadedRounds(r));
             Assert.AreEqual(90, l.ChestRounds(AmmoType.Rifle556));
             Assert.AreEqual(3 + 8, l.Magazines.Count, "aucun chargeur en trop");
