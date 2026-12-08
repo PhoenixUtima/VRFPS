@@ -132,5 +132,58 @@ namespace VRFPS.Tests
             Assert.IsNull(ClientViewOfHostMags.Server);
             Assert.IsNotNull(ClientViewOfHostMags.Mirror);
         }
+    
+        // ---------- E3 : intentions par main ----------
+
+        static readonly Pose AwayPose = new Pose(new Vector3(0f, 1f, 0.5f), Quaternion.identity);
+        PlayerMagazines ClientMags => m_PlayerNetworkObjects[ClientId][ClientId].GetComponent<PlayerMagazines>();
+
+        IEnumerator ClientReady()
+        {
+            yield return WaitForConditionOrTimeOut(() => ClientMags.Mirror.PouchMags(AmmoType.Rifle556).Count == 3);
+            AssertOnTimeout("chargeurs du client jamais publiés");
+        }
+
+        IEnumerator ClientEquip(WeaponId model, HandSide hand)
+        {
+            var owner = m_PlayerNetworkObjects[ClientId][ClientId].GetComponent<PlayerLoadout>();
+            Assert.IsTrue(owner.Equip(model, hand));
+            var hostView = m_PlayerNetworkObjects[HostId][ClientId].GetComponent<PlayerLoadout>();
+            yield return WaitForConditionOrTimeOut(() => hostView.Grip.Value.Holds(hand));
+            AssertOnTimeout("prise du client jamais vue par l'hôte");
+        }
+
+        [UnityTest]
+        public IEnumerator Client_TakesFromChest_HostAndClientAgree()
+        {
+            yield return ClientReady();
+            ClientMags.RequestTake(AmmoType.Rifle556, HandSide.Left);
+            yield return WaitForConditionOrTimeOut(() => ClientMags.Mirror.InHand(HandSide.Left) != null);
+            AssertOnTimeout("chargeur jamais arrivé en main");
+            Assert.AreEqual(ServerViewOfClientMags.Server.InHand(HandSide.Left).Id, ClientMags.Mirror.InHand(HandSide.Left).Id);
+            Assert.AreEqual(2, ClientMags.Mirror.PouchMags(AmmoType.Rifle556).Count);
+        }
+
+        [UnityTest]
+        public IEnumerator Client_TakeThenReleaseAtOnce_EndsInPouch()
+        {
+            yield return ClientReady();
+            ClientMags.RequestTake(AmmoType.Rifle556, HandSide.Left);
+            ClientMags.RequestRelease(HandSide.Left, true, AwayPose, Vector3.zero, Vector3.zero); // même image
+            yield return WaitForConditionOrTimeOut(() => ServerViewOfClientMags.Server.InHand(HandSide.Left) == null
+                                                      && ClientMags.Mirror.PouchMags(AmmoType.Rifle556).Count == 3
+                                                      && ServerViewOfClientMags.Server.PouchMags(AmmoType.Rifle556).Count == 3);
+            AssertOnTimeout("le chargeur n'est pas revenu dans sa poche");
+            Assert.AreEqual(0, DroppedMagazine.All.Count);
+        }
+
+        [UnityTest]
+        public IEnumerator Server_RefusesTake_WithHandHoldingWeapon()
+        {
+            yield return ClientReady();
+            yield return ClientEquip(WeaponId.Rifle, HandSide.Right);
+            Assert.IsFalse(ServerViewOfClientMags.ServerTake(AmmoType.Rifle556, HandSide.Right));
+            Assert.IsTrue(ServerViewOfClientMags.ServerTake(AmmoType.Rifle556, HandSide.Left));
+        }
     }
 }

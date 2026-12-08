@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Unity.Netcode;
+using UnityEngine;
 using VRFPS.Core;
 using VRFPS.Net;
 
@@ -14,6 +15,9 @@ namespace VRFPS.Weapons
     {
         /// <summary>Réglages des munitions utilisés par l'hôte (en attendant le menu de l'étape 6).</summary>
         public static AmmoSettings DefaultSettings = new AmmoSettings();
+
+        /// <summary>Prefab réseau d'un chargeur lâché au sol.</summary>
+        public DroppedMagazine DroppedPrefab;
 
         public readonly NetworkList<MagazineNet> Magazines = new NetworkList<MagazineNet>(
             null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -71,7 +75,7 @@ namespace VRFPS.Weapons
             if (_loadout) _loadout.Loadout.OnValueChanged += OnLoadoutChanged;
             if (IsServer)
             {
-                Server = new MagazineLedger(DefaultSettings, new ItemIdAllocator(OwnerClientId, ItemCreator.Host));
+                Server = new MagazineLedger(DefaultSettings.Clone(), new ItemIdAllocator(OwnerClientId, ItemCreator.Host));
                 Mode.Value = (byte)Server.Settings.Mode;
                 EnsureWeapons();
                 Server.FillChest();
@@ -239,6 +243,117 @@ namespace VRFPS.Weapons
             _pending.Add(seq, weapon);
             if (_loadout && _loadout.Inventory.Contains(weapon)) _loadout.Inventory.Get(weapon).Ammo = Mirror.View(weapon);
             return true;
+        }
+    
+        // ---------- E3 : intentions par main (propriétaire → hôte), chargeurs au sol ----------
+
+        /// <summary>Propriétaire : cette main prend un chargeur dans la poche de ce type.</summary>
+        public void RequestTake(AmmoType type, HandSide hand)
+        {
+            if (IsOwner) TakeFromChestRpc((byte)type, (byte)hand);
+        }
+
+        /// <summary>
+        /// Propriétaire : cette main relâche son chargeur, sur la plaque (<paramref name="onChest"/>) ou ailleurs. Il
+        /// porte sur le chargeur que l'hôte lui a donné, même si sa confirmation n'est pas encore arrivée.
+        /// </summary>
+        public void RequestRelease(HandSide hand, bool onChest, Pose pose, Vector3 velocity, Vector3 angular)
+        {
+            if (IsOwner) ReleaseMagRpc((byte)hand, onChest, pose.position, pose.rotation, velocity, angular);
+        }
+
+        /// <summary>Propriétaire : cette main ramasse ce chargeur au sol.</summary>
+        public void RequestPickUp(DroppedMagazine m, HandSide hand)
+        {
+            if (IsOwner && m) PickUpMagRpc(m.NetworkObjectId, (byte)hand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void TakeFromChestRpc(byte type, byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerTake((AmmoType)type, (HandSide)hand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void ReleaseMagRpc(byte hand, bool onChest, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 angular,
+            RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerRelease((HandSide)hand, onChest, new Pose(position, rotation), velocity, angular);
+        }
+
+        [Rpc(SendTo.Server)]
+        void PickUpMagRpc(ulong networkObjectId, byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(networkObjectId, out var no)) return;
+            ServerPickUp(no.GetComponent<DroppedMagazine>(), (HandSide)hand);
+        }
+
+        bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
+
+        /// <summary>Hôte : la main prend un chargeur de ce type. Refusé si elle tient l'arme, un chargeur, ou poche vide.</summary>
+        public bool ServerTake(AmmoType type, HandSide hand)
+        {
+            if (Server == null || HandHoldsWeapon(hand)) return false;
+            return ServerApply(l => l.TakeFromChest(type, hand));
+        }
+
+        /// <summary>
+        /// Hôte : la main relâche son chargeur. Sur la plaque, et poche pas pleine → rangé ; sinon il tombe (ou disparaît
+        /// selon le réglage), et au-delà du plafond par joueur le plus ancien au sol disparaît. Faux sans chargeur.
+        /// </summary>
+        public bool ServerRelease(HandSide hand, bool onChest, Pose pose, Vector3 velocity, Vector3 angular)
+        {
+            if (Server == null || Server.InHand(hand) == null) return false;
+            if (onChest && Server.StoreInChest(hand)) { ServerPublish(); return true; }
+            var m = Server.Drop(hand);
+            if (Server.Settings.DroppedMags == DroppedMagRule.VanishNow || !DroppedPrefab) Server.Remove(m.Id);
+            else
+            {
+                var d = Instantiate(DroppedPrefab, pose.position, pose.rotation);
+                d.Init(m.Id, m.Type, OwnerClientId, velocity, angular);
+                d.NetworkObject.Spawn(true);
+            }
+            var dropped = Server.DroppedOldestFirst();
+            for (int i = 0; i < dropped.Count - AmmoSettings.MaxDroppedPerPlayer; i++) VanishFromWorld(dropped[i].Id);
+            ServerPublish();
+            return true;
+        }
+
+        /// <summary>Hôte : la main ramasse ce chargeur. Refusé s'il est à un autre joueur ou si la main tient l'arme.</summary>
+        public bool ServerPickUp(DroppedMagazine m, HandSide hand)
+        {
+            if (Server == null || !m || !m.IsSpawned || m.OwnerPlayer != OwnerClientId || HandHoldsWeapon(hand)) return false;
+            if (!Server.PickUp(m.Mag, hand)) return false;
+            m.NetworkObject.Despawn(true);
+            ServerPublish();
+            return true;
+        }
+
+        /// <summary>Hôte : ce chargeur disparaît, avec ses balles (au sol : l'objet aussi).</summary>
+        public void ServerVanish(ItemId mag)
+        {
+            if (Server == null) return;
+            VanishFromWorld(mag);
+            ServerPublish();
+        }
+
+        void VanishFromWorld(ItemId mag)
+        {
+            Server.Remove(mag);
+            var d = DroppedMagazine.Find(NetworkManager, mag);
+            if (d) d.NetworkObject.Despawn(true);
+        }
+
+        /// <summary>Hôte (tests, diagnostic) : fixe les balles du chargeur de cette main, puis publie.</summary>
+        public void ServerForceMagRounds(HandSide hand, int rounds)
+        {
+            var m = Server?.InHand(hand);
+            if (m == null) return;
+            m.Rounds = Mathf.Clamp(rounds, 0, m.Capacity);
+            ServerPublish();
         }
     }
 }

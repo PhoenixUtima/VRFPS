@@ -29,6 +29,9 @@ namespace VRFPS.Core
         /// <summary>Délai avant disparition (règle <see cref="DroppedMagRule.VanishAfter"/>), en secondes.</summary>
         public float DroppedVanishSeconds = 60f;
 
+        /// <summary>Copie indépendante (chaque ledger d'hôte a la sienne).</summary>
+        public AmmoSettings Clone() => (AmmoSettings)MemberwiseClone();
+
         /// <summary>Chargeurs de ce type au départ (0 à <see cref="MaxMagsPerType"/>). Créatif : un par type (infini). Cartouches : voir StartShells.</summary>
         public int StartMags(AmmoType type)
         {

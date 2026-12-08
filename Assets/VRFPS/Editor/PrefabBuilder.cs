@@ -14,6 +14,7 @@ namespace VRFPS.EditorTools
         public const string PrefabDir = "Assets/VRFPS/Prefabs";
         public const string PlayerPath = PrefabDir + "/Player.prefab";
         public const string DroppedPath = PrefabDir + "/DroppedWeapon.prefab";
+        public const string DroppedMagPath = PrefabDir + "/Ammo/DroppedMagazine.prefab";
 
         public static void BuildAll()
         {
@@ -45,6 +46,7 @@ namespace VRFPS.EditorTools
             foreach (var t in new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308 })
                 chest.MagazinePrefabs[(int)t] = WeaponPrefabBuilder.BuildMagazine(t);
             root.GetComponent<PlayerLoadout>().DroppedPrefab = BuildDropped();
+            root.GetComponent<PlayerMagazines>().DroppedPrefab = BuildDroppedMagazine();
             VRFPS.Player.Hands.GloveAssets.SaveAndAssign(root); // matériau, texture et maillages des gants
             return Save(root, PlayerPath);
         }
@@ -56,6 +58,15 @@ namespace VRFPS.EditorTools
             go.AddComponent<NetworkObject>();
             DroppedWeapon.Configure(go);
             return Save(go, DroppedPath).GetComponent<DroppedWeapon>();
+        }
+
+        /// <summary>Chargeur lâché au sol : objet réseau physique (simulé par l'hôte).</summary>
+        static DroppedMagazine BuildDroppedMagazine()
+        {
+            var go = new GameObject("DroppedMagazine");
+            go.AddComponent<NetworkObject>();
+            DroppedMagazine.Configure(go);
+            return Save(go, DroppedMagPath).GetComponent<DroppedMagazine>();
         }
 
         internal static GameObject Save(GameObject root, string path)
