@@ -180,15 +180,49 @@ namespace VRFPS.Weapons
             return true;
         }
 
-        void Grabbed(HandSide hand, MagazineState mag, Vector3 palm)
+        void Grabbed(HandSide hand, MagazineState mag, Vector3 palm, bool feedback = true)
         {
             int i = (int)hand;
             _pending[i] = new Pending { Mag = mag, Since = Time.time };
             _released[i] = ItemId.None;
             var v = ViewFor(mag);
             if (v) HoldAt(v, _avatar.GripFrame(hand));
+            if (!feedback) return;
             Haptics.Pulse(hand, 0.3f, 0.03f);
             Sfx.Play(SoundId.WeaponGrab, palm, 0.5f);
+        }
+
+        /// <summary>La main porte un chargeur (miroir ou prise en attente, propriétaire).</summary>
+        public bool Carries(HandSide hand) => Carried(hand) != null;
+
+        /// <summary>
+        /// Propriétaire (E4) : affiche tout de suite ce chargeur dans la main, pris ailleurs que sur la plaque (sorti de
+        /// l'arme) ; l'hôte confirme comme pour une prise sur la plaque. Sans vibration ni son (l'appelant s'en charge).
+        /// </summary>
+        public void ShowInHand(HandSide hand, MagazineState mag, Vector3 palm)
+        {
+            if (IsOwner && mag != null) Grabbed(hand, mag, palm, feedback: false);
+        }
+
+        /// <summary>
+        /// Propriétaire (E4) : la main lâche son chargeur ailleurs que par <see cref="Release"/> (emboîté dans l'arme) :
+        /// la vue disparaît tout de suite, sans message à l'hôte (l'appelant envoie le sien). Renvoie le chargeur, ou null.
+        /// </summary>
+        public MagazineState HandOff(HandSide hand)
+        {
+            if (!IsOwner) return null;
+            var m = Carried(hand);
+            if (m == null) return null;
+            int i = (int)hand;
+            _pending[i] = null;
+            _released[i] = m.Id;
+            _releasedAt[i] = Time.time;
+            if (_magViews.TryGetValue(m.Id, out var v))
+            {
+                if (v) Destroy(v.gameObject);
+                _magViews.Remove(m.Id);
+            }
+            return m;
         }
 
         /// <summary>

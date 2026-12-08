@@ -1,0 +1,169 @@
+using Unity.Netcode;
+using UnityEngine;
+using VRFPS.Audio;
+using VRFPS.Core;
+using VRFPS.Net;
+
+namespace VRFPS.Weapons
+{
+    /// <summary>
+    /// E4, puits de chargeur de l'arme tenue. Chez le propriétaire : la main libre saisit le chargeur engagé (zone
+    /// <see cref="WeaponView.MagZone"/>) et le sort si l'arme est en SÉCU ou si le chargeur est vide ; un chargeur
+    /// compatible tenu près de l'entrée allume le puits, et s'emboîte tout seul à moins de
+    /// <see cref="MagWellLayout.InsertReach"/> et <see cref="MagWellLayout.InsertAngleDeg"/>. Affiché tout de suite,
+    /// l'hôte confirme. Chez tous : le chargeur de l'arme en main n'est visible que s'il est engagé.
+    /// </summary>
+    [DefaultExecutionOrder(112)] // après ChestRig : le chargeur tenu est déjà posé dans la main
+    public class MagWellHands : NetworkBehaviour
+    {
+        PlayerAvatar _avatar;
+        ChestRig _chest;
+        PlayerMagazines _mags;
+        PlayerLoadout _loadout;
+        WeaponRig _rig;
+
+        /// <summary>Retrait ou insertion envoyé à l'hôte, affiché en attendant le miroir.</summary>
+        ItemId _predItem = ItemId.None;
+        bool _predInserted;
+        float _predAt;
+
+        /// <summary>
+        /// Chargeur que cette main vient de sortir : encore dans le puits, il ne s'y réemboîte qu'après en être sorti
+        /// au-delà de <see cref="MagWellLayout.GlowReach"/>.
+        /// </summary>
+        readonly bool[] _mustLeave = new bool[2];
+
+        /// <summary>Puits de l'arme en main allumé (propriétaire).</summary>
+        public bool IsWellLit { get; private set; }
+
+        void Awake()
+        {
+            _avatar = GetComponent<PlayerAvatar>();
+            _chest = GetComponent<ChestRig>();
+            _mags = GetComponent<PlayerMagazines>();
+            _loadout = GetComponent<PlayerLoadout>();
+            _rig = GetComponent<WeaponRig>();
+        }
+
+        static HandSide Other(HandSide hand) => hand == HandSide.Left ? HandSide.Right : HandSide.Left;
+
+        bool Holds(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
+
+        /// <summary>Un chargeur est engagé dans cette arme : prédiction du propriétaire, sinon miroir (arme inconnue : oui).</summary>
+        public bool IsInserted(ItemId item)
+        {
+            var c = _mags ? _mags.Mirror.Chamber(item) : null;
+            bool mirror = c == null || !c.Inserted.IsNone;
+            if (IsOwner && _predItem == item)
+            {
+                if (mirror == _predInserted || Time.time - _predAt >= ChestRig.ReleaseTimeout) _predItem = ItemId.None;
+                else return _predInserted;
+            }
+            return mirror;
+        }
+
+        void Predict(ItemId item, bool inserted)
+        {
+            _predItem = item;
+            _predInserted = inserted;
+            _predAt = Time.time;
+        }
+
+        /// <summary>Arme tenue par l'autre main et sa vue, si elle a un puits.</summary>
+        WeaponView WeaponForOtherHand(HandSide hand)
+        {
+            if (!_rig || Holds(hand) || !Holds(Other(hand))) return null;
+            var v = _rig.Current;
+            return v && v.MagWell && !v.Item.IsNone ? v : null;
+        }
+
+        /// <summary>
+        /// Propriétaire : la main saisit le chargeur engagé dans l'arme de l'autre main et le sort. Refusé si elle tient
+        /// l'arme ou un chargeur, hors de la zone, sans chargeur engagé, ou s'il reste des balles hors SÉCU.
+        /// </summary>
+        public bool TryTakeOut(HandSide hand, Vector3 palm)
+        {
+            if (!IsOwner || !IsSpawned || !_mags || !_chest || _chest.Carries(hand)) return false;
+            var view = WeaponForOtherHand(hand);
+            if (!view || !view.MagZone || WeaponView.SurfaceDistance(view.MagZone, palm) > GripModel.ContactTolerance) return false;
+            var item = view.Item;
+            if (!IsInserted(item)) return false;
+            var chamber = _mags.Mirror.Chamber(item);
+            if (chamber == null) return false;
+            MagazineState mag = null;
+            foreach (var m in _mags.Mirror.Magazines) if (m.Id == chamber.Inserted) mag = m;
+            if (mag == null) return false;
+            bool safe = _loadout.Inventory.Contains(item) && _loadout.Inventory.Get(item).Mode == FireMode.Safe;
+            if (mag.Rounds > 0 && !safe) return false;
+            _chest.ShowInHand(hand, mag, palm);
+            _mags.RequestTakeFromWeapon(item, hand);
+            Predict(item, false);
+            _mustLeave[(int)hand] = true;
+            if (view.Magazine) view.Magazine.SetActive(false);
+            Haptics.Pulse(hand, 0.3f, 0.03f);
+            Sfx.Play(MagOut(view.Id), palm, 0.8f);
+            return true;
+        }
+
+        void LateUpdate()
+        {
+            if (!IsSpawned || !_mags || !_rig) return;
+            var view = _rig.Current;
+            if (IsOwner) UpdateWell(view);
+            if (view && view.Magazine && !view.Item.IsNone)
+            {
+                bool show = IsInserted(view.Item);
+                if (view.Magazine.activeSelf != show) view.Magazine.SetActive(show);
+            }
+        }
+
+        /// <summary>Propriétaire : surbrillance du puits, et emboîtement du chargeur tenu assez près et assez droit.</summary>
+        void UpdateWell(WeaponView view)
+        {
+            bool lit = false;
+            for (int i = 0; i < 2 && _chest; i++)
+            {
+                var hand = (HandSide)i;
+                var w = WeaponForOtherHand(hand);
+                if (!w || w != view || IsInserted(w.Item)) continue;
+                var held = _chest.HandMagView(hand);
+                if (!held) _mustLeave[i] = false;
+                if (!held || held.Type != WeaponCatalog.Get(w.Id).Ammo) continue;
+                var top = held.transform.position;
+                if (_mustLeave[i])
+                {
+                    if (MagWellLayout.Glows(top, w.MagWell.position)) continue;
+                    _mustLeave[i] = false;
+                }
+                if (MagWellLayout.CanSeat(top, held.transform.up, w.MagWell.position, w.MagWell.up))
+                {
+                    if (_chest.HandOff(hand) == null) continue;
+                    _mags.RequestInsert(w.Item, hand);
+                    Predict(w.Item, true);
+                    lit = false;
+                    Haptics.Pulse(hand, 0.4f, 0.05f);
+                    Haptics.Pulse(Other(hand), 0.4f, 0.05f);
+                    Sfx.Play(MagIn(w.Id), w.MagWell.position, 0.8f);
+                    break;
+                }
+                if (MagWellLayout.Glows(top, w.MagWell.position)) lit = true;
+            }
+            IsWellLit = lit;
+            if (view && view.MagWellGlow && view.MagWellGlow.activeSelf != lit) view.MagWellGlow.SetActive(lit);
+        }
+
+        static SoundId MagOut(WeaponId id) => id switch
+        {
+            WeaponId.Pistol => SoundId.MagOutPistol,
+            WeaponId.Sniper => SoundId.MagOutSniper,
+            _ => SoundId.MagOutRifle,
+        };
+
+        static SoundId MagIn(WeaponId id) => id switch
+        {
+            WeaponId.Pistol => SoundId.MagInPistol,
+            WeaponId.Sniper => SoundId.MagInSniper,
+            _ => SoundId.MagInRifle,
+        };
+    }
+}

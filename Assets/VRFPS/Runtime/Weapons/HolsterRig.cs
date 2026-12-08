@@ -24,6 +24,7 @@ namespace VRFPS.Weapons
 
         PlayerAvatar _avatar;
         PlayerLoadout _loadout;
+        PlayerMagazines _mags;
         WeaponRig _rig;
         OpticMount _mount;
         float _bodyYaw;
@@ -52,6 +53,7 @@ namespace VRFPS.Weapons
         {
             _avatar = GetComponent<PlayerAvatar>();
             _loadout = GetComponent<PlayerLoadout>();
+            _mags = GetComponent<PlayerMagazines>();
             _rig = GetComponent<WeaponRig>();
             _mount = GetComponent<OpticMount>();
         }
@@ -118,6 +120,12 @@ namespace VRFPS.Weapons
                 var pose = HolsterLayout.WeaponPose(loc, prefab.GripPoint ? prefab.GripPoint.localPosition : Vector3.zero,
                     _avatar.Head.position, BodyYaw, EyeHeight);
                 s.View.transform.SetPositionAndRotation(pose.position, pose.rotation);
+                if (s.View.Magazine)
+                {
+                    var chamber = _mags ? _mags.Mirror.Chamber(entry.Item) : null;
+                    bool inserted = chamber == null || !chamber.Inserted.IsNone;
+                    if (s.View.Magazine.activeSelf != inserted) s.View.Magazine.SetActive(inserted);
+                }
             }
         }
 

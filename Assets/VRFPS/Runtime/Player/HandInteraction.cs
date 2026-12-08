@@ -28,6 +28,7 @@ namespace VRFPS.Player
         OpticWheel _opticWheel;
         CasingHands _casings;
         ChestRig _chest;
+        MagWellHands _wells;
         readonly GrabChain _grabs = new GrabChain();
         readonly Vector3[] _lastPalm = new Vector3[2];
         readonly Vector3[] _palmVelocity = new Vector3[2];
@@ -50,9 +51,11 @@ namespace VRFPS.Player
             _weaponWheel = GetComponent<WeaponWheel>();
             _opticWheel = GetComponent<OpticWheel>();
             _chest = GetComponent<ChestRig>();
+            _wells = GetComponent<MagWellHands>();
             if (_weaponWheel) Register(GrabOrder.Wheel, HandGrab.Of(_weaponWheel.TryGrab));
             if (_rail) Register(GrabOrder.MountedOptic, HandGrab.Of(_rail.TryGrabMounted, (h, v) => _rail.Release(h)));
             if (_rig) Register(GrabOrder.WeaponGrip, HandGrab.Of((h, p) => _rig.TryGrabWeapon(h), (h, v) => _rig.ReleaseWeapon(h)));
+            if (_wells) Register(GrabOrder.MagWell, HandGrab.Of(_wells.TryTakeOut)); // lâcher : ChestRig.Release
             if (_chest) Register(GrabOrder.Chest, HandGrab.Of(_chest.TryTake, (h, v) => _chest.Release(h, v)));
             Register(GrabOrder.Holster, HandGrab.Of(TryDraw));
             if (_chest) Register(GrabOrder.DroppedMag, HandGrab.Of(_chest.TryPickUp));
