@@ -365,6 +365,20 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void UnderGrip_PalmUp_FistAlongBarrel_FingersToOtherSide()
+        {
+            var weapon = Quaternion.Euler(10f, 30f, 0f);
+            foreach (float back in new[] { -1f, 1f })
+            {
+                var r = HandPoseSnap.UnderGrip(weapon, back);
+                Assert.Less(Vector3.Angle(r * Vector3.up, weapon * Vector3.forward), 0.01f, "axe du poing vers la bouche");
+                Assert.Less(Vector3.Angle(r * (Vector3.right * -back), weapon * Vector3.up), 0.01f, "paume vers le haut");
+                Assert.Less(Vector3.Angle(r * Vector3.forward, weapon * (Vector3.right * -back)), 0.01f,
+                    "doigts vers l'autre flanc (main gauche : à droite)");
+            }
+        }
+
+        [Test]
         public void OnBarrel_NearPerpendicular_KeepsPreviousSide_NoFlicker()
         {
             var start = new Vector3(0f, 1f, 0f); var end = new Vector3(0f, 1f, 0.4f);

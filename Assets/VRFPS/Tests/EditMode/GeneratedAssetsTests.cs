@@ -119,8 +119,16 @@ namespace VRFPS.Tests
             var local = box.transform.InverseTransformPoint(v.BarrelPoint.position) - box.center;
             var outside = Vector3.Max(Vector3.zero, new Vector3(Mathf.Abs(local.x), Mathf.Abs(local.y), Mathf.Abs(local.z)) - box.size / 2f);
             Assert.Greater(outside.magnitude, GripModel.ContactTolerance, "main de soutien hors de la glissière");
+            Assert.IsNotNull(v.ChamberRound, "balle chambrée");
+            Assert.IsFalse(v.ChamberRound.activeSelf, "cachée au repos");
+            Assert.IsFalse(v.ChamberRound.transform.IsChildOf(v.ActionMoving), "dans le canon, fixe");
+            Assert.IsNotNull(v.SupportHold, "main de soutien sous la poignée");
+            Assert.Less(v.SupportHold.localPosition.y, -0.07f, "sous le talon");
             foreach (var id in new[] { WeaponId.Rifle, WeaponId.Shotgun, WeaponId.Sniper })
+            {
                 Assert.IsNull(rig.Prefabs[(int)id].ActionMoving, id + " : pas encore");
+                Assert.IsNull(rig.Prefabs[(int)id].SupportHold, id + " : main sur le garde-main");
+            }
         }
 
         [Test]

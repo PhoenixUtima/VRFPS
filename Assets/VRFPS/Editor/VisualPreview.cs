@@ -132,6 +132,48 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] captures prises OK");
         }
 
+        /// <summary>Pistolet à deux mains (soutien gauche sous la poignée), glissière entrouverte : balle chambrée visible.</summary>
+        public static void CapturePistolSupport()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.6f, 0.7f);
+            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.42f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.2f, 0.18f, 0.16f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.5f;
+            sun.transform.rotation = Quaternion.Euler(35f, -120f, 0f);
+            var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+            var angles = new float[VRFPS.Core.HandJoint.Count];
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Weapons/Pistol.prefab"));
+            var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
+            var frame = new GameObject("Frame").transform;
+            var right = VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Right, VRFPS.Player.Hands.GloveTexture.Fallback());
+            right.Skin.forceMatrixRecalculationPerRender = true;
+            var rp = VRFPS.Player.Hands.HandVisual.CrossePose(view, VRFPS.Core.HandSide.Right);
+            right.transform.SetPositionAndRotation(rp.position, rp.rotation);
+            VRFPS.Core.HandPoses.Crosse(0f, 0f, angles, view.HandFit);
+            right.ApplyAngles(angles);
+            var left = VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Left, VRFPS.Player.Hands.GloveTexture.Fallback());
+            left.Skin.forceMatrixRecalculationPerRender = true;
+            left.transform.SetPositionAndRotation(view.SupportHold.position, VRFPS.Core.HandPoseSnap.UnderGrip(go.transform.rotation, -1f));
+            VRFPS.Core.HandPoses.Solve(VRFPS.Core.HandPoseMode.Support, new VRFPS.Core.HandFlex(1f, 1f, 1f), angles);
+            left.ApplyAngles(angles);
+            var g = view.GripPoint.position;
+            Shoot(cam, g + new Vector3(0.30f, 0.02f, 0.05f), g, "support_Pistol_right", 34f);
+            Shoot(cam, g + new Vector3(-0.30f, 0.02f, 0.05f), g, "support_Pistol_left", 34f);
+            Shoot(cam, g + new Vector3(0.05f, -0.3f, -0.05f), g, "support_Pistol_below", 34f);
+            frame.gameObject.SetActive(false);
+            view.ActionMoving.localPosition = view.ActionAxis * 0.02f;
+            view.ChamberRound.SetActive(true);
+            var port = go.transform.TransformPoint(new Vector3(0f, 0.055f, 0.025f));
+            Shoot(cam, port + new Vector3(0.22f, 0.12f, 0.03f), port, "presscheck_Pistol", 14f);
+            Object.DestroyImmediate(frame.gameObject);
+            Object.DestroyImmediate(go);
+            Debug.Log("[VRFPS] captures prises OK");
+        }
+
         /// <summary>Douille tenue dans la main droite (poing serré, gâchette latérale) : vue du joueur et vue d'un autre.</summary>
         public static void CaptureHeldCasing()
         {

@@ -246,13 +246,15 @@ namespace VRFPS.Weapons
                 {
                     supportWorld = _avatar.Hand(grip.BarrelHand.Value).position;
                     supportLocal = barrelLocal;
-                    aim = twoHanded = true;
+                    twoHanded = true;
+                    aim = spec.LongGun; // pistolet : la main de soutien est sous la poignée, l'arme suit la main de tir
                 }
                 else if (grip.FreeHand.HasValue && grip.Anchor is Pose a)
                 {
                     supportWorld = _avatar.GripFrame(grip.FreeHand.Value).position;
                     supportLocal = GripModel.HandPointInWeapon(a);
-                    aim = twoHanded = TwoHandAim.CanAim(gripLocal, supportLocal);
+                    twoHanded = TwoHandAim.CanAim(gripLocal, supportLocal);
+                    aim = twoHanded && spec.LongGun;
                 }
                 if (aim && (supportWorld - hand.position).magnitude >= TwoHandAim.MinHandSpacing)
                     rot = TwoHandAim.WeaponRotation(hand.position, rot, supportWorld, gripLocal, supportLocal);

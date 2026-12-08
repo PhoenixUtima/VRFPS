@@ -53,6 +53,18 @@ namespace VRFPS.Core
             return new Pose(pos, rot);
         }
 
+        /// <summary>
+        /// Main de soutien sous la poignée d'un pistolet : axe du poing dans le sens du canon (vers la bouche), paume
+        /// vers le haut, doigts qui remontent sur le flanc opposé. Fixe par rapport à l'arme (pas de roulis de la main réelle).
+        /// </summary>
+        /// <param name="backSign">+1 main droite, −1 main gauche (dos de la main = backSign · X).</param>
+        public static Quaternion UnderGrip(Quaternion weaponRot, float backSign)
+        {
+            var up = weaponRot * Vector3.forward;
+            var right = weaponRot * Vector3.up * -backSign; // dos de la main vers le bas
+            return Quaternion.LookRotation(Vector3.Cross(right, up), up);
+        }
+
         /// <summary>Axe d'une capsule (convention CapsuleCollider : direction 0 = X, 1 = Y, 2 = Z) entre les centres des calottes.</summary>
         public static void CapsuleAxis(Vector3 center, int direction, float height, float radius, out Vector3 a, out Vector3 b)
         {

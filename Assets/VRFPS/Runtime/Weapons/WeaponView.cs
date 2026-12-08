@@ -44,6 +44,13 @@ namespace VRFPS.Weapons
         public Vector3 ActionAxis = Vector3.back;
         /// <summary>Zone où la main libre attrape la pièce (arrière de la glissière), portée par elle.</summary>
         public Collider ActionZone;
+        /// <summary>Balle dans la chambre (fixe, dans le canon), montrée quand on entrouvre la glissière (contrôle de chambre).</summary>
+        public GameObject ChamberRound;
+        /// <summary>
+        /// Pistolet : centre du poing de la main de soutien, sous le talon de la poignée (pose
+        /// <see cref="VRFPS.Core.HandPoseSnap.UnderGrip"/>). Nul : la main de soutien se colle au garde-main.
+        /// </summary>
+        public Transform SupportHold;
 
         /// <summary>Distance paume → surface de la zone (0 si la paume est dedans).</summary>
         public static float SurfaceDistance(Collider zone, Vector3 palm) =>

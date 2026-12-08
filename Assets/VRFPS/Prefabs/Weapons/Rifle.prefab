@@ -196,6 +196,8 @@ MonoBehaviour:
   ActionMoving: {fileID: 0}
   ActionAxis: {x: 0, y: 0, z: -1}
   ActionZone: {fileID: 0}
+  ChamberRound: {fileID: 0}
+  SupportHold: {fileID: 0}
 --- !u!1 &1278941015594635101
 GameObject:
   m_ObjectHideFlags: 0

@@ -71,7 +71,7 @@ namespace VRFPS.Weapons
             var c = _mags ? _mags.Mirror.Chamber(_item) : null;
             _base = c != null && c.BoltLocked ? rule.MaxTravel : 0f; // culasse bloquée : on la prend ouverte
             Handle(_stroke.Step(_base), v);
-            if (_anim) _anim.SetManual(_item, _stroke.Travel);
+            if (_anim) _anim.SetManual(_item, _stroke.Travel, _stroke.IsOpen && !_stroke.PressCheck);
             Haptics.Pulse(hand, 0.2f, 0.02f);
             return true;
         }
@@ -99,7 +99,7 @@ namespace VRFPS.Weapons
                 if (_anim) _anim.SetManual(ItemId.None, 0f);
                 return;
             }
-            if (_anim) _anim.SetManual(_item, _stroke.Travel);
+            if (_anim) _anim.SetManual(_item, _stroke.Travel, _stroke.IsOpen && !_stroke.PressCheck);
         }
 
         void Handle(ActionEvent e, WeaponView v)

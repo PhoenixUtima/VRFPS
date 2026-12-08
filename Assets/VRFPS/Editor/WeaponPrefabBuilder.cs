@@ -91,6 +91,16 @@ namespace VRFPS.EditorTools
                 v.ActionAxis = Vector3.back;
                 v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", new Vector3(0f, 0.055f, -0.022f), new Vector3(0.030f, 0.034f, 0.050f));
                 sightsParent = v.ActionMoving;
+                // Balle chambrée (étui laiton, pointe), dans l'axe du canon ; l'étui dépasse en arrière du bloc de culasse.
+                var round = new MeshKit();
+                var axis = new Vector3(0f, d.BoreY, 0f);
+                round.Cylinder(0, axis, default, 0.0045f, -0.008f, 0.019f, 0.0006f, 20);
+                round.Cylinder(0, axis, default, 0.0036f, 0.019f, 0.029f, 0.0027f, 16);
+                var brass = Materials.Textured("ChamberBrass", "GunWorn", 0.05f, new Color(0.95f, 0.72f, 0.36f));
+                v.ChamberRound = round.Build("ChamberRound", root.transform, $"{MeshDir}/{spec.Id}_Chamber.asset", new[] { brass }, castShadows: false);
+                v.ChamberRound.SetActive(false);
+                // Main de soutien : poing sous le talon (le talon du chargeur descend à y = −0,077).
+                v.SupportHold = Point(root, "SupportHold", new Vector3(0f, -0.081f, -0.030f));
             }
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
             if (spec.Id != WeaponId.Shotgun)
@@ -275,9 +285,15 @@ namespace VRFPS.EditorTools
         static void Pistol(MeshKit k, MeshKit ir, MeshKit mag, MeshKit sl, Dims d)
         {
             float by = d.BoreY;
-            // Glissière (pièce mobile), stries arrière et avant ; capot de canon dans la fenêtre d'éjection (fixe).
-            sl.Extrude(Met, Fillet(3, P(-0.044f, 0.040f, 0.0015f), P(0.160f, 0.040f, 0.0015f), P(0.160f, 0.064f, 0.003f),
-                P(0.150f, 0.070f, 0.004f), P(-0.040f, 0.070f, 0.003f), P(-0.046f, 0.064f, 0.002f)), -0.013f, 0.013f, 0.0025f, Worn);
+            // Glissière (pièce mobile) ouverte sur la fenêtre d'éjection (côté droit, z 0,012 → 0,052) : arrière, avant,
+            // flanc gauche et fond. Le canon (fixe) remplit la fenêtre : on voit la balle entre lui et la glissière tirée.
+            sl.Extrude(Met, Fillet(3, P(-0.044f, 0.040f, 0.0015f), P(0.012f, 0.040f), P(0.012f, 0.070f), P(-0.040f, 0.070f, 0.003f),
+                P(-0.046f, 0.064f, 0.002f)), -0.013f, 0.013f, 0.0025f, Worn);
+            sl.Extrude(Met, Fillet(3, P(0.052f, 0.040f), P(0.160f, 0.040f, 0.0015f), P(0.160f, 0.064f, 0.003f), P(0.150f, 0.070f, 0.004f),
+                P(0.052f, 0.070f)), -0.013f, 0.013f, 0.0025f, Worn);
+            sl.Box(Met, new Vector3(-0.0105f, 0.055f, 0.032f), new Vector3(0.005f, 0.030f, 0.040f), 0.0005f, default, Worn);
+            sl.Box(Met, new Vector3(0.0025f, 0.0445f, 0.032f), new Vector3(0.021f, 0.009f, 0.040f), 0.0005f, default, Worn);
+            k.Box(Steel, new Vector3(0.002f, 0.0575f, 0.032f), new Vector3(0.020f, 0.017f, 0.040f), 0.0006f); // bloc de culasse du canon
             for (int sx = -1; sx <= 1; sx += 2)
             {
                 for (int i = 0; i < 7; i++)

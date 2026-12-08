@@ -62,6 +62,9 @@ namespace VRFPS.Tests
                     var az = Child(v.ActionMoving, "ActionZone", new Vector3(0f, 0.07f, -0.04f)).gameObject.AddComponent<BoxCollider>();
                     az.isTrigger = true; az.size = new Vector3(0.03f, 0.03f, 0.05f);
                     v.ActionZone = az;
+                    v.ChamberRound = Child(go.transform, "ChamberRound", new Vector3(0f, 0.06f, 0.02f)).gameObject;
+                    v.ChamberRound.SetActive(false);
+                    v.SupportHold = Child(go.transform, "SupportHold", new Vector3(0f, -0.09f, -0.03f));
                 }
                 rig.Prefabs[i] = v;
             }

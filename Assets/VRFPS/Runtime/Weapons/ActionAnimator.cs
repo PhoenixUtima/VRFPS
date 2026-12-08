@@ -7,20 +7,26 @@ using VRFPS.Net;
 
 namespace VRFPS.Weapons
 {
-    /// <summary>Position de la culasse manœuvrée à la main, publiée par le propriétaire (millimètres).</summary>
+    /// <summary>
+    /// Position de la culasse manœuvrée à la main, publiée par le propriétaire : course en millimètres (7 bits), et
+    /// seuil franchi (bit 7 : la balle chambrée est déjà éjectée).
+    /// </summary>
     public struct ActionNet : INetworkSerializable, IEquatable<ActionNet>
     {
+        const byte OpenedBit = 0x80;
+
         ItemId _weapon;
         byte _travelMm;
 
-        public ActionNet(ItemId weapon, float travel)
+        public ActionNet(ItemId weapon, float travel, bool opened = false)
         {
             _weapon = weapon;
-            _travelMm = (byte)Mathf.Clamp(Mathf.RoundToInt(travel * 1000f), 0, 255);
+            _travelMm = (byte)(Mathf.Clamp(Mathf.RoundToInt(travel * 1000f), 0, 127) | (opened ? OpenedBit : 0));
         }
 
         public ItemId Weapon => _weapon;
-        public float Travel => _travelMm / 1000f;
+        public float Travel => (_travelMm & ~OpenedBit) / 1000f;
+        public bool Opened => (_travelMm & OpenedBit) != 0;
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
@@ -47,6 +53,7 @@ namespace VRFPS.Weapons
         WeaponFiring _firing;
         ItemId _localItem = ItemId.None;
         float _localTravel;
+        bool _localOpened;
         float _shotAt = -1f;
         WeaponId _shotModel;
 
@@ -92,13 +99,17 @@ namespace VRFPS.Weapons
             if (!IsOwner && v && v.Item == weapon && FxManager.Instance) FxManager.Instance.EjectRound(v, v.Id);
         }
 
-        /// <summary>Propriétaire : la main tient la pièce à cette course (<see cref="ItemId.None"/> : lâchée).</summary>
-        public void SetManual(ItemId weapon, float travel)
+        /// <summary>
+        /// Propriétaire : la main tient la pièce à cette course (<see cref="ItemId.None"/> : lâchée) ; <paramref name="opened"/> :
+        /// le seuil a été franchi (balle éjectée).
+        /// </summary>
+        public void SetManual(ItemId weapon, float travel, bool opened = false)
         {
             if (!IsOwner) return;
             _localItem = weapon;
             _localTravel = travel;
-            var n = new ActionNet(weapon, weapon.IsNone ? 0f : travel);
+            _localOpened = opened;
+            var n = new ActionNet(weapon, weapon.IsNone ? 0f : travel, opened && !weapon.IsNone);
             if (IsSpawned && !Manual.Value.Equals(n)) Manual.Value = n;
         }
 
@@ -112,11 +123,23 @@ namespace VRFPS.Weapons
             return 0f;
         }
 
+        bool IsManual(WeaponView v) => IsOwner ? _localItem == v.Item : Manual.Value.Weapon == v.Item;
+
+        /// <summary>
+        /// Contrôle de chambre : glissière entrouverte à la main sans avoir franchi le seuil, avec une balle chambrée.
+        /// </summary>
+        public bool ShowsChamberedRound(WeaponView v)
+        {
+            if (!IsManual(v)) return false;
+            bool opened = IsOwner ? _localOpened : Manual.Value.Opened;
+            var c = _mags ? _mags.Mirror.Chamber(v.Item) : null;
+            return !opened && c != null && c.Chambered && TravelOf(v) > ActionRules.HomeEpsilon;
+        }
+
         /// <summary>Course affichée de la pièce mobile de cette vue.</summary>
         public float TravelOf(WeaponView v)
         {
-            if (IsOwner ? _localItem == v.Item : Manual.Value.Weapon == v.Item)
-                return IsOwner ? _localTravel : Manual.Value.Travel;
+            if (IsManual(v)) return IsOwner ? _localTravel : Manual.Value.Travel;
             var c = _mags ? _mags.Mirror.Chamber(v.Item) : null;
             if (c != null && c.BoltLocked) return ActionRules.For(v.Id).MaxTravel;
             return RecoilTravel(v.Id, _shotAt >= 0f && _shotModel == v.Id ? Time.time - _shotAt : -1f);
@@ -128,6 +151,11 @@ namespace VRFPS.Weapons
             var v = _rig.Current;
             if (!v || !v.ActionMoving || v.Item.IsNone) return;
             v.ActionMoving.localPosition = v.ActionAxis * TravelOf(v);
+            if (v.ChamberRound)
+            {
+                bool show = ShowsChamberedRound(v);
+                if (v.ChamberRound.activeSelf != show) v.ChamberRound.SetActive(show);
+            }
         }
     }
 }

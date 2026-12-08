@@ -218,6 +218,50 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator PressCheck_ShowsChamberedRound_Only()
+        {
+            yield return HoldPistol();
+            var round = HostRig.Current.ChamberRound;
+            Assert.IsFalse(round.activeSelf, "glissière fermée");
+            yield return GrabSlide();
+            yield return Pull(0.02f);
+            Assert.IsTrue(round.activeSelf, "contrôle de chambre : balle visible");
+            for (float t = 0f; t < 0.5f && !ClientViewOfHostRig.Current.ChamberRound.activeSelf; t += Time.deltaTime) yield return null;
+            Assert.IsTrue(ClientViewOfHostRig.Current.ChamberRound.activeSelf, "visible chez le client");
+            yield return Pull(0.025f);
+            Assert.IsFalse(round.activeSelf, "au-delà de 4 cm : éjectée");
+            yield return Release();
+            Assert.IsFalse(round.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator PressCheck_EmptyChamber_NoRound()
+        {
+            yield return HoldPistol();
+            HostMags.ServerForceState(HostPistol, 15, false);
+            yield return null; yield return null;
+            yield return GrabSlide();
+            yield return Pull(0.02f);
+            Assert.IsFalse(HostRig.Current.ChamberRound.activeSelf);
+            yield return Release();
+        }
+
+        /// <summary>Pistolet à deux mains : l'orientation reste celle de la main de tir, la main de soutien ne la change pas.</summary>
+        [UnityTest]
+        public IEnumerator TwoHands_PistolFollowsFiringHandOnly()
+        {
+            yield return HoldPistol();
+            HostAvatar.LeftHand.position = HostRig.Current.BarrelPoint.position;
+            HostHands.GripPressed(HandSide.Left);
+            yield return null; yield return null;
+            Assert.AreEqual(HandSide.Left, HostLoadout.GripModel.BarrelHand, "prise de soutien");
+            var before = HostRig.Current.transform.rotation;
+            HostAvatar.LeftHand.position += new Vector3(0.15f, 0.1f, 0f);
+            yield return null; yield return null;
+            Assert.Less(Quaternion.Angle(before, HostRig.Current.transform.rotation), 0.5f, "pas de visée entre les mains");
+        }
+
+        [UnityTest]
         public IEnumerator Rifle_HasNoSlideToGrab()
         {
             yield return Stand();

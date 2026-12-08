@@ -100,14 +100,17 @@ namespace VRFPS.Player.Hands
             {
                 var grip = _owner.Grip;
                 if (grip.GripHand == Side && view.GripPoint) mode = HandPoseMode.Crosse;
-                else if (grip.BarrelHand == Side && view.BarrelZone is CapsuleCollider) mode = HandPoseMode.Support;
+                else if (grip.BarrelHand == Side && (view.SupportHold || view.BarrelZone is CapsuleCollider)) mode = HandPoseMode.Support;
             }
             if (mode != HandPoseMode.Support) _barrelSideKnown = false; // prochaine prise : côté de la main réelle
 
             var frame = transform.parent;
             if (mode != HandPoseMode.Free && frame)
             {
-                var world = mode == HandPoseMode.Crosse ? CrossePose(view, Side) : SupportPose((CapsuleCollider)view.BarrelZone, frame);
+                var world = mode == HandPoseMode.Crosse ? CrossePose(view, Side)
+                    : view.SupportHold // pistolet : poing sous la poignée, fixe par rapport à l'arme
+                        ? new Pose(view.SupportHold.position, HandPoseSnap.UnderGrip(view.transform.rotation, Side == HandSide.Right ? 1f : -1f))
+                        : SupportPose((CapsuleCollider)view.BarrelZone, frame);
                 _attachedPos = frame.InverseTransformPoint(world.position);
                 _attachedRot = Quaternion.Inverse(frame.rotation) * world.rotation;
             }
