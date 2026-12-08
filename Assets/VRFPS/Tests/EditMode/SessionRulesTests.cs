@@ -1,0 +1,93 @@
+using NUnit.Framework;
+using VRFPS.Core;
+
+namespace VRFPS.Tests
+{
+    public class SessionRulesTests
+    {
+        static SessionValues D => SessionValues.Defaults;
+
+        [Test]
+        public void Defaults_MatchValidatedValues()
+        {
+            Assert.AreEqual((int)DayPreset.Afternoon, D.Get(SettingId.Time));
+            Assert.AreEqual("45 s", SessionRules.Format(SettingId.Casings, D.Get(SettingId.Casings)));
+            Assert.AreEqual((int)GameMode.Real, D.Get(SettingId.Mode));
+            Assert.AreEqual(2, D.Get(SettingId.PistolMags));
+            Assert.AreEqual(3, D.Get(SettingId.RifleMags));
+            Assert.AreEqual(3, D.Get(SettingId.SniperMags));
+            Assert.AreEqual(8, D.Get(SettingId.Shells));
+            Assert.AreEqual((int)DroppedMagRule.Stay, D.Get(SettingId.DroppedMags));
+            Assert.AreEqual("60 s", SessionRules.Format(SettingId.DroppedDelay, D.Get(SettingId.DroppedDelay)));
+            Assert.AreEqual(2, D.Get(SettingId.CopiesPerModel));
+            Assert.AreEqual(4, D.Get(SettingId.DetachedOptics));
+            Assert.AreEqual(0, D.Get(SettingId.LeftHanded), "droitier par défaut");
+        }
+
+        [Test]
+        public void Step_Numbers_Clamp()
+        {
+            Assert.AreEqual(5, SessionRules.Step(SettingId.PistolMags, 5, +1));
+            Assert.AreEqual(0, SessionRules.Step(SettingId.PistolMags, 0, -1));
+            Assert.AreEqual(1, SessionRules.Step(SettingId.CopiesPerModel, 1, -1));
+        }
+
+        [Test]
+        public void Step_Lists_Cycle()
+        {
+            Assert.AreEqual((int)DayPreset.Dawn, SessionRules.Step(SettingId.Time, (int)DayPreset.DarkNight, +1));
+            Assert.AreEqual(1, SessionRules.Step(SettingId.Mode, 0, -1));
+            Assert.AreEqual(1, SessionRules.Step(SettingId.LeftHanded, 0, +1));
+        }
+
+        [Test]
+        public void With_ClampsOutOfRange()
+        {
+            Assert.AreEqual(16, D.With(SettingId.Shells, 200).Get(SettingId.Shells));
+            int t = D.With(SettingId.Time, 99).Get(SettingId.Time);
+            Assert.That(t, Is.InRange(SessionRules.Min(SettingId.Time), SessionRules.Max(SettingId.Time)));
+        }
+
+        [Test]
+        public void CasingLife_PerChoice()
+        {
+            Assert.AreEqual(1.5f, SessionRules.CasingLifeSeconds(0));
+            Assert.AreEqual(10f, SessionRules.CasingLifeSeconds(1));
+            Assert.AreEqual(45f, SessionRules.CasingLifeSeconds(2));
+            Assert.AreEqual(120f, SessionRules.CasingLifeSeconds(3));
+            Assert.AreEqual(float.PositiveInfinity, SessionRules.CasingLifeSeconds(4));
+        }
+
+        [Test]
+        public void Inactive_AreFlagged()
+        {
+            Assert.IsTrue(SessionRules.IsActive(SettingId.Time));
+            Assert.IsTrue(SessionRules.IsActive(SettingId.Casings));
+            Assert.IsTrue(SessionRules.IsActive(SettingId.LeftHanded));
+            Assert.IsFalse(SessionRules.IsActive(SettingId.CopiesPerModel));
+            Assert.IsFalse(SessionRules.IsActive(SettingId.Bots));
+        }
+
+        [Test]
+        public void Personal_OnlyHandedness()
+        {
+            Assert.IsTrue(SessionRules.IsPersonal(SettingId.LeftHanded));
+            Assert.IsFalse(SessionRules.IsPersonal(SettingId.Time));
+        }
+
+        [Test]
+        public void Format_French()
+        {
+            Assert.AreEqual("45 s", SessionRules.Format(SettingId.Casings, 2));
+            Assert.AreEqual("Réel", SessionRules.Format(SettingId.Mode, 0));
+            Assert.AreEqual("Gaucher", SessionRules.Format(SettingId.LeftHanded, 1));
+        }
+
+        [Test]
+        public void Equality_ByValue()
+        {
+            Assert.AreNotEqual(D, D.With(SettingId.Shells, 9));
+            Assert.AreEqual(D, D.With(SettingId.Shells, 8));
+        }
+    }
+}
