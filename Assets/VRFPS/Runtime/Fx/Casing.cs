@@ -32,6 +32,8 @@ namespace VRFPS.Fx
         {
             Held = true;
             Body.isKinematic = true;
+            // Sans interpolation : sinon le moteur physique la ramène chaque image à son ancienne pose avant Place.
+            Body.interpolation = RigidbodyInterpolation.None;
             if (Collider) Collider.enabled = false;
         }
 
@@ -48,6 +50,7 @@ namespace VRFPS.Fx
             Body.position = position;
             Body.rotation = rotation;
             Body.isKinematic = false;
+            Body.interpolation = RigidbodyInterpolation.Interpolate;
             Body.linearVelocity = velocity;
             Body.angularVelocity = angularVelocity;
             Body.WakeUp();
