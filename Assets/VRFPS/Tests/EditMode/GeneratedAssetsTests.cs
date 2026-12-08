@@ -102,3 +102,29 @@ namespace VRFPS.Tests
         }
     }
 }
+
+namespace VRFPS.Tests
+{
+    using UnityEditor;
+    using UnityEngine;
+    using VRFPS.Core;
+    using VRFPS.Weapons;
+
+    public class ChestPrefabTests
+    {
+        [Test]
+        public void PlayerPrefab_HasChestRig_WithPlatePouchAndMagazines()
+        {
+            var chest = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab").GetComponent<ChestRig>();
+            Assert.IsNotNull(chest);
+            Assert.IsNotNull(chest.Plate);
+            Assert.IsNotNull(chest.Pouch.transform.Find("Glow"));
+            foreach (var t in new[] { AmmoType.Pistol9, AmmoType.Rifle556, AmmoType.Sniper308 })
+            {
+                Assert.IsNotNull(chest.MagazinePrefabs[(int)t], t.ToString());
+                Assert.AreEqual(t, chest.MagazinePrefabs[(int)t].Type);
+                Assert.IsNotNull(chest.MagazinePrefabs[(int)t].GripPoint);
+            }
+        }
+    }
+}

@@ -14,6 +14,7 @@ namespace VRFPS.Net
             root.AddComponent<PlayerMagazines>();
             root.AddComponent<WeaponRig>();
             root.AddComponent<HolsterRig>();
+            root.AddComponent<ChestRig>();
             root.AddComponent<WeaponFiring>();
             root.AddComponent<VRFPS.Sights.OpticMount>();
             root.AddComponent<VRFPS.Sights.RailMount>();

@@ -43,6 +43,21 @@ namespace VRFPS.Weapons
 
         PlayerLoadout _loadout;
         bool _dirty;
+        IReadOnlyList<ChestPouch> _pouches = Array.Empty<ChestPouch>();
+        bool _pouchesDirty = true;
+
+        /// <summary>
+        /// Poches du plastron, sur chaque machine : types des armes portées et des chargeurs possédés (en poche ou en
+        /// main) d'après le miroir. Même instance tant que rien ne change.
+        /// </summary>
+        public IReadOnlyList<ChestPouch> Pouches
+        {
+            get
+            {
+                if (_pouchesDirty) RecomputePouches();
+                return _pouches;
+            }
+        }
         readonly PendingShots _pending = new PendingShots();
 
         public override void OnNetworkSpawn()
@@ -53,11 +68,11 @@ namespace VRFPS.Weapons
             ChestShells.OnValueChanged += OnShellsChanged;
             LastShotSeq.OnValueChanged += OnShotAcked;
             Mode.OnValueChanged += OnModeChanged;
+            if (_loadout) _loadout.Loadout.OnValueChanged += OnLoadoutChanged;
             if (IsServer)
             {
                 Server = new MagazineLedger(DefaultSettings, new ItemIdAllocator(OwnerClientId, ItemCreator.Host));
                 Mode.Value = (byte)Server.Settings.Mode;
-                if (_loadout) _loadout.Loadout.OnValueChanged += OnLoadoutChanged;
                 EnsureWeapons();
                 Server.FillChest();
                 ServerPublish();
@@ -83,6 +98,7 @@ namespace VRFPS.Weapons
 
         void OnLoadoutChanged(LoadoutNet _, LoadoutNet __)
         {
+            _pouchesDirty = true;
             if (Server == null) return;
             int before = Server.Chambers.Count;
             EnsureWeapons();
@@ -109,6 +125,7 @@ namespace VRFPS.Weapons
                 : Mirror.Settings.Mode == mode ? Mirror.Settings : new AmmoSettings { Mode = mode };
             if (!ReferenceEquals(Mirror.Settings, settings)) Mirror = new MagazineLedger(settings, null);
             Mirror.Restore(mags, chambers, ChestShells.Value);
+            _pouchesDirty = true;
             if (IsOwner)
             {
                 _pending.Ack(LastShotSeq.Value);
@@ -121,6 +138,30 @@ namespace VRFPS.Weapons
                 _loadout.RaiseChanged();
             }
             Changed?.Invoke();
+        }
+
+        void RecomputePouches()
+        {
+            _pouchesDirty = false;
+            var carried = new List<WeaponId>();
+            if (_loadout)
+            {
+                var net = _loadout.Loadout.Value;
+                for (int i = 0; i < net.Count; i++)
+                    if (ChestLayout.IsCarried(net.Entry(i).Location)) carried.Add(net.Entry(i).Model);
+            }
+            var owned = new List<AmmoType>();
+            foreach (var m in Mirror.Magazines)
+                if (m.Where == MagLocation.Chest || m.Where == MagLocation.Hand) owned.Add(m.Type);
+            var pouches = ChestLayout.Pouches(ChestLayout.TypesShown(carried, owned));
+            if (!SamePouches(pouches, _pouches)) _pouches = pouches;
+        }
+
+        static bool SamePouches(IReadOnlyList<ChestPouch> a, IReadOnlyList<ChestPouch> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++) if (!a[i].Equals(b[i])) return false;
+            return true;
         }
 
         /// <summary>Vue d'affichage d'une arme d'après le miroir.</summary>

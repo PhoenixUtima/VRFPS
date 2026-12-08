@@ -47,6 +47,21 @@ namespace VRFPS.Tests
                 v.GripZone = gz; v.BarrelZone = bz;
                 rig.Prefabs[i] = v;
             }
+            var chest = playerPrefab.GetComponent<ChestRig>();
+            if (chest)
+            {
+                chest.Plate = Child(templates.transform, "ChestPlate", Vector3.zero).gameObject;
+                chest.Pouch = Child(templates.transform, "Pouch", Vector3.zero).gameObject;
+                Child(chest.Pouch.transform, "Glow", Vector3.zero).gameObject.SetActive(false);
+                chest.MagazinePrefabs = new MagazineView[4];
+                foreach (var t in new[] { AmmoType.Pistol9, AmmoType.Rifle556, AmmoType.Sniper308 })
+                {
+                    var mv = Child(templates.transform, "Magazine " + t, Vector3.zero).gameObject.AddComponent<MagazineView>();
+                    mv.Type = t;
+                    mv.GripPoint = Child(mv.transform, "GripPoint", new Vector3(0f, -0.04f, 0f));
+                    chest.MagazinePrefabs[(int)t] = mv;
+                }
+            }
             var mount = playerPrefab.GetComponent<OpticMount>();
             mount.Prefabs = new OpticView[System.Enum.GetValues(typeof(Optic)).Length];
             foreach (Optic o in System.Enum.GetValues(typeof(Optic)))

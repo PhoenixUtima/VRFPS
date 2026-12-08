@@ -38,6 +38,12 @@ namespace VRFPS.EditorTools
             root.GetComponent<VRFPS.UI.OpticWheel>().DiscMaterial = disc;
             root.GetComponent<VRFPS.Sights.RailMount>().GhostMaterial = holo;
             root.GetComponent<HolsterRig>().ThighHolster = WeaponPrefabBuilder.BuildThighHolster();
+            var chest = root.GetComponent<ChestRig>();
+            chest.Plate = WeaponPrefabBuilder.BuildChestPlate();
+            chest.Pouch = WeaponPrefabBuilder.BuildPouch();
+            chest.MagazinePrefabs = new MagazineView[4];
+            foreach (var t in new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308 })
+                chest.MagazinePrefabs[(int)t] = WeaponPrefabBuilder.BuildMagazine(t);
             root.GetComponent<PlayerLoadout>().DroppedPrefab = BuildDropped();
             VRFPS.Player.Hands.GloveAssets.SaveAndAssign(root); // matériau, texture et maillages des gants
             return Save(root, PlayerPath);

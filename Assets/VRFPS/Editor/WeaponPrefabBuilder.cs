@@ -158,6 +158,102 @@ namespace VRFPS.EditorTools
             return PrefabBuilder.Save(root, $"{PrefabBuilder.PrefabDir}/ThighHolster.prefab");
         }
 
+        // ---------- Plaque porte-chargeurs (E3) ----------
+
+        public const string AmmoMeshDir = "Assets/VRFPS/Meshes/Ammo";
+        public const string AmmoPrefabDir = PrefabBuilder.PrefabDir + "/Ammo";
+
+        /// <summary>Hauteur de chargeur qui dépasse de la poche, pour la main (m) : l'ouverture est sous l'origine.</summary>
+        public const float MagAbovePouch = 0.03f;
+
+        /// <summary>Plaque 30 × 22 × 2 cm vert olive, origine au centre (mise à l'échelle en largeur par ChestRig).</summary>
+        public static GameObject BuildChestPlate()
+        {
+            var k = new MeshKit();
+            k.Box(Poly, Vector3.zero, new Vector3(ChestRig.PlateWidth, 0.22f, 0.02f), 0.004f);
+            // Sangles d'épaule qui montent derrière la plaque.
+            foreach (var x in new[] { -0.10f, 0.10f })
+                k.Box(Rub, new Vector3(x, 0.14f, -0.004f), new Vector3(0.035f, 0.07f, 0.008f), 0.002f);
+            var root = new GameObject("ChestPlate");
+            k.Build("Model", root.transform, $"{AmmoMeshDir}/ChestPlate.asset", Palette(WeaponId.Shotgun));
+            return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/ChestPlate.prefab");
+        }
+
+        /// <summary>
+        /// Poche ouverte 7,2 × 12 × 4 cm. Origine : là où se pose le haut du chargeur, <see cref="MagAbovePouch"/> au-dessus
+        /// de l'ouverture. Enfant « Glow » (Holo, inactif) allumé quand la main approche.
+        /// </summary>
+        public static GameObject BuildPouch()
+        {
+            const float w = 0.072f, h = 0.12f, d = 0.04f, t = 0.003f, top = -MagAbovePouch;
+            var k = new MeshKit();
+            float cy = top - h / 2f;
+            k.Box(Poly, new Vector3(0f, cy, d / 2f - t / 2f), new Vector3(w, h, t), 0.001f);          // devant
+            k.Box(Poly, new Vector3(0f, cy, -d / 2f + t / 2f), new Vector3(w, h, t), 0.001f);         // dos
+            for (int sx = -1; sx <= 1; sx += 2)
+                k.Box(Poly, new Vector3(sx * (w / 2f - t / 2f), cy, 0f), new Vector3(t, h, d - 2f * t), 0.001f);
+            k.Box(Poly, new Vector3(0f, top - h + t / 2f, 0f), new Vector3(w, t, d), 0.001f);         // fond
+            k.Box(Rub, new Vector3(0f, top - 0.004f, d / 2f + 0.001f), new Vector3(w + 0.002f, 0.008f, 0.003f), 0.001f); // élastique
+            var root = new GameObject("Pouch");
+            k.Build("Model", root.transform, $"{AmmoMeshDir}/Pouch.asset", Palette(WeaponId.Shotgun));
+
+            var glow = new MeshKit();
+            glow.Box(0, new Vector3(0f, top, 0f), new Vector3(w + 0.012f, 0.006f, d + 0.012f), 0.002f);
+            var g = glow.Build("Glow", root.transform, $"{AmmoMeshDir}/PouchGlow.asset",
+                new[] { Materials.WithShader("Holo", "VRFPS/Holo") }, castShadows: false);
+            g.SetActive(false);
+            return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/Pouch.prefab");
+        }
+
+        /// <summary>
+        /// Chargeur, origine au centre du haut ; corps vers le bas, face avant (balles) vers +x, épaisseur sur z, comme
+        /// rangé dans une poche. <c>GripPoint</c> : la main le tient comme une poignée, balles vers l'avant.
+        /// </summary>
+        public static MagazineView BuildMagazine(AmmoType type)
+        {
+            var k = new MeshKit();
+            float height;
+            switch (type)
+            {
+                case AmmoType.Pistol9: // droit 2,4 × 12 × 3,2 cm
+                    height = 0.12f;
+                    k.Box(Met, new Vector3(0f, -0.06f, 0f), new Vector3(0.032f, 0.112f, 0.024f), 0.002f);
+                    k.Box(Poly, new Vector3(0f, -0.116f, 0f), new Vector3(0.036f, 0.008f, 0.027f), 0.002f); // talon
+                    k.Box(Steel, new Vector3(0.006f, -0.002f, 0f), new Vector3(0.012f, 0.004f, 0.009f), 0.001f); // cartouche
+                    break;
+                case AmmoType.Rifle556: // courbe : 3 tronçons inclinés de 6 × 6,5 × 2,4 cm
+                {
+                    height = 0.19f;
+                    var p = new Vector3(0f, 0f, 0f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var rot = Quaternion.Euler(0f, 0f, 6f + i * 9f); // le bas part vers l'avant (+x)
+                        var c = p + rot * new Vector3(0f, -0.0325f, 0f);
+                        k.Box(Met, c, new Vector3(0.06f, 0.066f, 0.024f), 0.002f, rot);
+                        p += rot * new Vector3(0f, -0.065f, 0f);
+                    }
+                    var foot = Quaternion.Euler(0f, 0f, 24f);
+                    k.Box(Poly, p + foot * new Vector3(0f, -0.004f, 0f), new Vector3(0.064f, 0.008f, 0.027f), 0.002f, foot);
+                    k.Box(Steel, new Vector3(0.012f, -0.002f, 0f), new Vector3(0.022f, 0.004f, 0.01f), 0.001f);
+                    break;
+                }
+                default: // 7,62 court 2,2 × 9 × 7 cm
+                    height = 0.09f;
+                    k.Box(Poly, new Vector3(0f, -0.045f, 0f), new Vector3(0.07f, 0.084f, 0.022f), 0.002f);
+                    k.Box(Poly, new Vector3(0f, -0.088f, 0f), new Vector3(0.074f, 0.006f, 0.025f), 0.002f);
+                    k.Box(Steel, new Vector3(0.012f, -0.002f, 0f), new Vector3(0.03f, 0.004f, 0.01f), 0.001f);
+                    break;
+            }
+            var root = new GameObject("Magazine_" + type);
+            var v = root.AddComponent<MagazineView>();
+            v.Type = type;
+            k.Build("Model", root.transform, $"{AmmoMeshDir}/Magazine_{type}.asset",
+                Palette(type == AmmoType.Pistol9 ? WeaponId.Pistol : type == AmmoType.Sniper308 ? WeaponId.Sniper : WeaponId.Rifle));
+            v.GripPoint = Point(root, "GripPoint", new Vector3(0f, -Mathf.Min(0.045f, height * 0.4f), 0f));
+            v.GripPoint.localRotation = Quaternion.Euler(0f, 90f, 0f); // avant de la main (+z) = balles (+x)
+            return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/Magazine_{type}.prefab").GetComponent<MagazineView>();
+        }
+
         // ---------- Pistolet ----------
 
         static void Pistol(MeshKit k, MeshKit ir, Dims d)
