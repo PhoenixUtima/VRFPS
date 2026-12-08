@@ -1,0 +1,100 @@
+using System.Linq;
+using NUnit.Framework;
+using VRFPS.Core;
+
+namespace VRFPS.Tests
+{
+    public class TabletMenuModelTests
+    {
+        static SessionValues D => SessionValues.Defaults;
+
+        static int RowOf(TabletMenuModel m, SettingId id) =>
+            TabletMenuModel.RowsOf(m.Page).ToList().IndexOf(id);
+
+        [Test]
+        public void Tab_ChangesPage_NoRequest()
+        {
+            var m = new TabletMenuModel(true);
+            Assert.IsFalse(m.Press(new TabletButton(TabletButtonKind.Tab, 1), D, out _, out _));
+            Assert.AreEqual(MenuPage.Munitions, m.Page);
+        }
+
+        [Test]
+        public void Plus_OnEditableRow_RequestsNextValue()
+        {
+            var m = new TabletMenuModel(true);
+            Assert.AreEqual(MenuPage.Partie, m.Page);
+            Assert.IsTrue(m.Press(new TabletButton(TabletButtonKind.Plus, RowOf(m, SettingId.Time)), D, out var id, out var value));
+            Assert.AreEqual(SettingId.Time, id);
+            Assert.AreEqual(SessionRules.Step(SettingId.Time, D.Get(SettingId.Time), +1), value);
+        }
+
+        [Test]
+        public void Guest_CannotRequest()
+        {
+            var m = new TabletMenuModel(false);
+            int r = RowOf(m, SettingId.Time);
+            Assert.IsFalse(m.Press(new TabletButton(TabletButtonKind.Plus, r), D, out _, out _));
+            Assert.AreEqual("hôte seulement", m.Rows(D)[r].Hint);
+            Assert.IsFalse(m.Rows(D)[r].Editable);
+        }
+
+        [Test]
+        public void Guest_CanChangeOwnHandedness()
+        {
+            var m = new TabletMenuModel(false);
+            m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Joueur), D, out _, out _);
+            int r = RowOf(m, SettingId.LeftHanded);
+            Assert.IsTrue(m.Rows(D)[r].Editable);
+            Assert.AreEqual("", m.Rows(D)[r].Hint);
+            Assert.IsTrue(m.Press(new TabletButton(TabletButtonKind.Plus, r), D, out var id, out var value));
+            Assert.AreEqual(SettingId.LeftHanded, id);
+            Assert.AreEqual(1, value);
+        }
+
+        [Test]
+        public void Inactive_Row_GreyedSoon()
+        {
+            var m = new TabletMenuModel(true);
+            int r = RowOf(m, SettingId.Bots);
+            Assert.IsFalse(m.Rows(D)[r].Editable);
+            Assert.AreEqual("bientôt", m.Rows(D)[r].Hint);
+            Assert.IsFalse(m.Press(new TabletButton(TabletButtonKind.Plus, r), D, out _, out _));
+        }
+
+        [Test]
+        public void Rows_ShowFormattedValues()
+        {
+            var m = new TabletMenuModel(true);
+            m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Objets), D, out _, out _);
+            Assert.AreEqual("45 s", m.Rows(D)[RowOf(m, SettingId.Casings)].Value);
+        }
+
+        [Test]
+        public void OutOfRangeRowIndex_Ignored()
+        {
+            var m = new TabletMenuModel(true);
+            Assert.IsFalse(m.Press(new TabletButton(TabletButtonKind.Plus, 99), D, out _, out _));
+            Assert.IsFalse(m.Press(new TabletButton(TabletButtonKind.Tab, 99), D, out _, out _));
+            Assert.AreEqual(MenuPage.Partie, m.Page);
+        }
+
+        [Test]
+        public void Close_SetsCloseRequested()
+        {
+            var m = new TabletMenuModel(true);
+            Assert.IsFalse(m.CloseRequested);
+            m.Press(new TabletButton(TabletButtonKind.Close, 0), D, out _, out _);
+            Assert.IsTrue(m.CloseRequested);
+        }
+
+        [Test]
+        public void Pages_HoldValidatedRows()
+        {
+            CollectionAssert.AreEqual(new[] { SettingId.Mode, SettingId.Time, SettingId.Bots, SettingId.Map }, TabletMenuModel.RowsOf(MenuPage.Partie));
+            CollectionAssert.AreEqual(new[] { SettingId.Casings, SettingId.CopiesPerModel, SettingId.DetachedOptics }, TabletMenuModel.RowsOf(MenuPage.Objets));
+            Assert.AreEqual(6, TabletMenuModel.RowsOf(MenuPage.Munitions).Count);
+            CollectionAssert.AreEqual(new[] { SettingId.LeftHanded }, TabletMenuModel.RowsOf(MenuPage.Joueur));
+        }
+    }
+}
