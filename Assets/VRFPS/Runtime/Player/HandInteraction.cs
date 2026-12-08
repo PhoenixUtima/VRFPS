@@ -11,7 +11,8 @@ namespace VRFPS.Player
     /// <summary>
     /// Répartit les appuis du propriétaire. Gâchette latérale : liste ordonnée des prises (<see cref="GrabChain"/>,
     /// priorités dans <see cref="GrabOrder"/>) ; chaque fonctionnalité y inscrit la sienne avec <see cref="Register"/>.
-    /// Ici : menu des armes, viseur monté, l'arme (poignée / canon / n'importe où), étuis, arme au sol, douilles.
+    /// Ici : menu des armes, viseur monté, poche du plastron, l'arme (poignée / canon / n'importe où), étuis, chargeur
+    /// au sol, arme au sol, douilles.
     /// X / Y ouvrent ou ferment les menus en rond (armes : à la main ; viseurs : au joystick gauche).
     /// Les tests appellent ces méthodes directement (entrées simulées).
     /// </summary>
@@ -26,6 +27,7 @@ namespace VRFPS.Player
         WeaponWheel _weaponWheel;
         OpticWheel _opticWheel;
         CasingHands _casings;
+        ChestRig _chest;
         readonly GrabChain _grabs = new GrabChain();
         readonly Vector3[] _lastPalm = new Vector3[2];
         readonly Vector3[] _palmVelocity = new Vector3[2];
@@ -47,10 +49,13 @@ namespace VRFPS.Player
             _rail = GetComponent<RailMount>();
             _weaponWheel = GetComponent<WeaponWheel>();
             _opticWheel = GetComponent<OpticWheel>();
+            _chest = GetComponent<ChestRig>();
             if (_weaponWheel) Register(GrabOrder.Wheel, HandGrab.Of(_weaponWheel.TryGrab));
             if (_rail) Register(GrabOrder.MountedOptic, HandGrab.Of(_rail.TryGrabMounted, (h, v) => _rail.Release(h)));
             if (_rig) Register(GrabOrder.WeaponGrip, HandGrab.Of((h, p) => _rig.TryGrabWeapon(h), (h, v) => _rig.ReleaseWeapon(h)));
+            if (_chest) Register(GrabOrder.Chest, HandGrab.Of(_chest.TryTake, (h, v) => _chest.Release(h, v)));
             Register(GrabOrder.Holster, HandGrab.Of(TryDraw));
+            if (_chest) Register(GrabOrder.DroppedMag, HandGrab.Of(_chest.TryPickUp));
             Register(GrabOrder.DroppedWeapon, HandGrab.Of(TryPickUp));
             if (_casings) Register(GrabOrder.Casing, HandGrab.Of(_casings.TryGrab, (h, v) => _casings.Release(h)));
         }

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
+using VRFPS.Audio;
 using VRFPS.Core;
 using VRFPS.Net;
 
@@ -11,12 +12,18 @@ namespace VRFPS.Weapons
     /// Plaque porte-chargeurs sur la poitrine, visible chez tous les joueurs d'après le miroir des munitions : une poche
     /// par type (<see cref="PlayerMagazines.Pouches"/>), le chargeur que la main prendrait dans chacune avec un compteur,
     /// et les chargeurs tenus en main. Placée comme les étuis, d'après la tête et le cap du corps.
+    /// Chez le propriétaire : prendre, ranger, ramasser à la main (affiché tout de suite, l'hôte confirme), poche visée
+    /// en surbrillance, balles du chargeur tenu.
     /// </summary>
     [DefaultExecutionOrder(111)]
     public class ChestRig : NetworkBehaviour
     {
         /// <summary>Largeur du modèle de la plaque (m), mise à l'échelle selon le nombre de poches.</summary>
         public const float PlateWidth = 0.30f;
+        /// <summary>Prise affichée sans confirmation de l'hôte au-delà de ce délai : abandonnée (refus).</summary>
+        public const float PendingTimeout = 0.5f;
+        /// <summary>Chargeur relâché encore tenu dans le miroir au-delà de ce délai : réaffiché.</summary>
+        public const float ReleaseTimeout = 1f;
 
         public GameObject Plate;
         /// <summary>
@@ -30,10 +37,21 @@ namespace VRFPS.Weapons
         PlayerAvatar _avatar;
         HolsterRig _holsters;
         PlayerMagazines _mags;
+        PlayerLoadout _loadout;
+        VRFPS.Player.HandInteraction _hands;
+
+        /// <summary>Prise envoyée à l'hôte, pas encore confirmée par le miroir.</summary>
+        struct Pending { public MagazineState Mag; public float Since; }
+        readonly Pending?[] _pending = new Pending?[2];
+        /// <summary>Chargeur relâché, encore en main dans le miroir : caché en attendant l'hôte.</summary>
+        readonly ItemId[] _released = { ItemId.None, ItemId.None };
+        readonly float[] _releasedAt = new float[2];
+        readonly AmmoType?[] _litBy = new AmmoType?[2];
+        readonly TextMeshPro[] _heldLabels = new TextMeshPro[2];
         Transform _plate;
         IReadOnlyList<ChestPouch> _builtFor;
 
-        struct PouchShown { public AmmoType Type; public Transform View; public TextMeshPro Label; }
+        struct PouchShown { public AmmoType Type; public Transform View; public TextMeshPro Label; public GameObject Glow; }
         readonly List<PouchShown> _pouches = new List<PouchShown>();
         readonly Dictionary<ItemId, MagazineView> _magViews = new Dictionary<ItemId, MagazineView>();
         readonly HashSet<ItemId> _wanted = new HashSet<ItemId>();
@@ -57,8 +75,146 @@ namespace VRFPS.Weapons
 
         public MagazineView HandMagView(HandSide hand)
         {
-            var m = _mags ? _mags.Mirror.InHand(hand) : null;
+            var m = Carried(hand);
             return m != null && _magViews.TryGetValue(m.Id, out var v) ? v : null;
+        }
+
+        /// <summary>Poche allumée par une main (propriétaire).</summary>
+        public bool IsLit(AmmoType t) => _litBy[0] == t || _litBy[1] == t;
+
+        /// <summary>Balles du chargeur porté par cette main (propriétaire), ou null.</summary>
+        public string HeldLabel(HandSide hand)
+        {
+            if (!IsOwner) return null;
+            var m = Carried(hand);
+            return m == null ? null : m.Rounds.ToString();
+        }
+
+        /// <summary>
+        /// Chargeur porté par cette main, tel qu'affiché : celui du miroir (sauf s'il vient d'être relâché), sinon la prise
+        /// en attente.
+        /// </summary>
+        MagazineState Carried(HandSide hand)
+        {
+            if (!_mags) return null;
+            int i = (int)hand;
+            var inHand = _mags.Mirror.InHand(hand);
+            if (inHand != null)
+            {
+                if (inHand.Id == _released[i] && Time.time - _releasedAt[i] < ReleaseTimeout) return null;
+                return inHand;
+            }
+            return _pending[i]?.Mag;
+        }
+
+        bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
+
+        bool IsPendingTake(ItemId id) =>
+            (_pending[0].HasValue && _pending[0].Value.Mag.Id == id) || (_pending[1].HasValue && _pending[1].Value.Mag.Id == id);
+
+        bool HasMag(AmmoType t)
+        {
+            foreach (var m in _mags.Mirror.PouchMags(t)) if (!IsPendingTake(m.Id)) return true;
+            return false;
+        }
+
+        /// <summary>Type de chargeur de l'arme tenue par l'autre main (P6), s'il est amovible.</summary>
+        AmmoType? PreferredType(HandSide hand)
+        {
+            var other = hand == HandSide.Left ? HandSide.Right : HandSide.Left;
+            if (!_loadout || !_loadout.Grip.Value.Holds(other)) return null;
+            var model = _loadout.Inventory.InHandModel;
+            if (!model.HasValue) return null;
+            var spec = WeaponCatalog.Get(model.Value);
+            return spec.Feed == FeedKind.DetachableMag ? spec.Ammo : (AmmoType?)null;
+        }
+
+        Quaternion BodyYaw() =>
+            _holsters ? _holsters.BodyYaw : Quaternion.Euler(0f, HolsterLayout.HeadYaw(_avatar.Head.rotation), 0f);
+
+        /// <summary>
+        /// Propriétaire : la main prend un chargeur sur la plaque (celui de l'arme tenue par l'autre main, sinon la poche
+        /// la plus proche). Affiché tout de suite ; l'hôte confirme.
+        /// </summary>
+        public bool TryTake(HandSide hand, Vector3 palm)
+        {
+            if (!IsOwner || !IsSpawned || !_mags || !_avatar.Head || HandHoldsWeapon(hand) || Carried(hand) != null) return false;
+            var pouches = _mags.Pouches;
+            int i = ChestLayout.TakeTarget(palm, _avatar.Head.position, BodyYaw(), pouches, HasMag, PreferredType(hand));
+            if (i < 0) return false;
+            var type = pouches[i].Type;
+            MagazineState mag;
+            if (_mags.Mirror.Settings.Mode == GameMode.Creative)
+                mag = new MagazineState(new ItemId(uint.MaxValue - (uint)hand), type, WeaponCatalog.MagazineCapacity(type));
+            else
+            {
+                mag = null;
+                foreach (var m in _mags.Mirror.PouchMags(type))
+                    if (!IsPendingTake(m.Id) && (mag == null || m.Rounds > mag.Rounds)) mag = m;
+                if (mag == null) return false;
+            }
+            Grabbed(hand, mag, palm);
+            _mags.RequestTake(type, hand);
+            return true;
+        }
+
+        /// <summary>Propriétaire : la main ramasse un de ses chargeurs au sol, au contact.</summary>
+        public bool TryPickUp(HandSide hand, Vector3 palm)
+        {
+            if (!IsOwner || !IsSpawned || !_mags || HandHoldsWeapon(hand) || Carried(hand) != null) return false;
+            DroppedMagazine best = null;
+            float bestD = GripModel.ContactTolerance;
+            foreach (var d in DroppedMagazine.On(NetworkManager))
+            {
+                if (d.OwnerPlayer != OwnerClientId) continue;
+                float dist = d.Distance(palm);
+                if (dist <= bestD) { best = d; bestD = dist; }
+            }
+            if (!best) return false;
+            MagazineState mag = null;
+            foreach (var m in _mags.Mirror.Magazines) if (m.Id == best.Mag) mag = m;
+            mag ??= new MagazineState(best.Mag, best.Type, 0);
+            best.Hide();
+            Grabbed(hand, mag, palm);
+            _mags.RequestPickUp(best, hand);
+            return true;
+        }
+
+        void Grabbed(HandSide hand, MagazineState mag, Vector3 palm)
+        {
+            int i = (int)hand;
+            _pending[i] = new Pending { Mag = mag, Since = Time.time };
+            _released[i] = ItemId.None;
+            var v = ViewFor(mag);
+            if (v) HoldAt(v, _avatar.GripFrame(hand));
+            Haptics.Pulse(hand, 0.3f, 0.03f);
+            Sfx.Play(SoundId.WeaponGrab, palm, 0.5f);
+        }
+
+        /// <summary>
+        /// Propriétaire : la main relâche son chargeur. Sur la plaque → rangé dans sa poche ; ailleurs → il tombe avec
+        /// l'élan de la main. Faux si la main ne porte rien.
+        /// </summary>
+        public bool Release(HandSide hand, Vector3 velocity)
+        {
+            if (!IsOwner || !_mags) return false;
+            var m = Carried(hand);
+            if (m == null) return false;
+            int i = (int)hand;
+            var palm = _avatar.Hand(hand) ? _avatar.Hand(hand).position : transform.position;
+            bool onChest = _avatar.Head && ChestLayout.StoreTarget(palm, _avatar.Head.position, BodyYaw(), _mags.Pouches, m.Type,
+                t => _mags.Mirror.Settings.Mode != GameMode.Creative && _mags.Mirror.PouchMags(t).Count >= ChestLayout.PouchCapacity) >= 0;
+            var pose = _magViews.TryGetValue(m.Id, out var v) && v
+                ? new Pose(v.transform.position, v.transform.rotation)
+                : new Pose(palm, _avatar.GripFrame(hand).rotation);
+            _mags.RequestRelease(hand, onChest, pose, velocity, Vector3.zero);
+            _pending[i] = null;
+            _released[i] = m.Id;
+            _releasedAt[i] = Time.time;
+            if (v) { Destroy(v.gameObject); _magViews.Remove(m.Id); }
+            Haptics.Pulse(hand, 0.25f, 0.03f);
+            Sfx.Play(SoundId.WeaponRelease, palm, 0.5f);
+            return true;
         }
 
         /// <summary>« ×n » à partir de deux chargeurs, « ∞ » en créatif, sinon null.</summary>
@@ -75,6 +231,7 @@ namespace VRFPS.Weapons
             _avatar = GetComponent<PlayerAvatar>();
             _holsters = GetComponent<HolsterRig>();
             _mags = GetComponent<PlayerMagazines>();
+            _loadout = GetComponent<PlayerLoadout>();
         }
 
         /// <summary>Chargeur de la poche que la main prendrait : le plus plein, à égalité le plus petit rang.</summary>
@@ -82,7 +239,8 @@ namespace VRFPS.Weapons
         {
             if (!_mags) return null;
             MagazineState best = null;
-            foreach (var m in _mags.Mirror.PouchMags(t)) if (best == null || m.Rounds > best.Rounds) best = m;
+            foreach (var m in _mags.Mirror.PouchMags(t))
+                if (!IsPendingTake(m.Id) && (best == null || m.Rounds > best.Rounds)) best = m;
             return best;
         }
 
@@ -90,7 +248,8 @@ namespace VRFPS.Weapons
         {
             if (!IsSpawned || !_avatar.Head || !_mags) return;
             var head = _avatar.Head.position;
-            var yaw = _holsters ? _holsters.BodyYaw : Quaternion.Euler(0f, HolsterLayout.HeadYaw(_avatar.Head.rotation), 0f);
+            var yaw = BodyYaw();
+            if (IsOwner) UpdateHands(head, yaw);
             var pouches = _mags.Pouches;
             if (!ReferenceEquals(pouches, _builtFor)) RebuildPouches(pouches);
             PosePlate(head, yaw, pouches.Count);
@@ -101,6 +260,7 @@ namespace VRFPS.Weapons
                 var p = _pouches[i];
                 var pose = ChestLayout.PouchPose(pouches[i], head, yaw);
                 p.View.SetPositionAndRotation(pose.position, pose.rotation);
+                if (p.Glow) p.Glow.SetActive(IsOwner && IsLit(p.Type));
                 if (p.Label) p.Label.text = PouchLabel(p.Type) ?? "";
                 var m = Shown(p.Type);
                 if (m == null) continue;
@@ -109,10 +269,10 @@ namespace VRFPS.Weapons
             }
             foreach (HandSide hand in new[] { HandSide.Left, HandSide.Right })
             {
-                var m = _mags.Mirror.InHand(hand);
-                if (m == null) continue;
-                var v = ViewFor(m);
+                var m = Carried(hand);
+                var v = m != null ? ViewFor(m) : null;
                 if (v) HoldAt(v, _avatar.GripFrame(hand));
+                if (IsOwner) PoseHeldLabel(hand, v, m, head);
             }
             _gone.Clear();
             foreach (var kv in _magViews) if (!_wanted.Contains(kv.Key)) _gone.Add(kv.Key);
@@ -176,8 +336,62 @@ namespace VRFPS.Weapons
                 var view = Instantiate(Pouch, transform).transform;
                 view.name = "Pouch " + cp.Type;
                 StripColliders(view.gameObject);
-                _pouches.Add(new PouchShown { Type = cp.Type, View = view, Label = CreateLabel(view) });
+                var glow = view.Find("Glow");
+                _pouches.Add(new PouchShown { Type = cp.Type, View = view, Label = CreateLabel(view), Glow = glow ? glow.gameObject : null });
             }
+        }
+
+        /// <summary>
+        /// Propriétaire : prises confirmées ou abandonnées, relâchers confirmés, puis poche visée par chaque main libre
+        /// (où ranger si elle porte un chargeur, sinon où prendre), avec une petite vibration quand elle change.
+        /// </summary>
+        void UpdateHands(Vector3 head, Quaternion yaw)
+        {
+            var pouches = _mags.Pouches;
+            for (int i = 0; i < 2; i++)
+            {
+                var hand = (HandSide)i;
+                var inHand = _mags.Mirror.InHand(hand);
+                if (_pending[i].HasValue && (inHand != null || Time.time - _pending[i].Value.Since > PendingTimeout))
+                    _pending[i] = null;
+                if (!_released[i].IsNone && (inHand == null || inHand.Id != _released[i] || Time.time - _releasedAt[i] >= ReleaseTimeout))
+                    _released[i] = ItemId.None;
+
+                AmmoType? lit = null;
+                var palmT = _avatar.Hand(hand);
+                if (palmT && !HandHoldsWeapon(hand))
+                {
+                    var carried = Carried(hand);
+                    int p = carried != null
+                        ? ChestLayout.StoreTarget(palmT.position, head, yaw, pouches, carried.Type,
+                            t => _mags.Mirror.Settings.Mode != GameMode.Creative && _mags.Mirror.PouchMags(t).Count >= ChestLayout.PouchCapacity)
+                        : ChestLayout.TakeTarget(palmT.position, head, yaw, pouches, HasMag, PreferredType(hand));
+                    if (p >= 0) lit = pouches[p].Type;
+                }
+                if (lit.HasValue && lit != _litBy[i]) Haptics.Pulse(hand, 0.1f, 0.015f);
+                _litBy[i] = lit;
+            }
+        }
+
+        /// <summary>Balles du chargeur tenu, au-dessus de lui, tournées vers les yeux (propriétaire seul).</summary>
+        void PoseHeldLabel(HandSide hand, MagazineView v, MagazineState m, Vector3 head)
+        {
+            int i = (int)hand;
+            if (!v || m == null)
+            {
+                if (_heldLabels[i]) _heldLabels[i].gameObject.SetActive(false);
+                return;
+            }
+            if (!_heldLabels[i])
+            {
+                _heldLabels[i] = CreateLabel(transform);
+                _heldLabels[i].name = "HeldCount " + hand;
+            }
+            var label = _heldLabels[i];
+            label.gameObject.SetActive(true);
+            label.text = m.Rounds.ToString();
+            var pos = v.transform.position + Vector3.up * 0.035f;
+            label.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(pos - head, Vector3.up));
         }
 
         /// <summary>Compteur sur le bord avant de la poche, tourné vers les yeux du porteur qui baisse la tête.</summary>
@@ -208,6 +422,7 @@ namespace VRFPS.Weapons
             _pouches.Clear();
             foreach (var v in _magViews.Values) if (v) Destroy(v.gameObject);
             _magViews.Clear();
+            foreach (var l in _heldLabels) if (l) Destroy(l.gameObject);
             _builtFor = null;
         }
     }
