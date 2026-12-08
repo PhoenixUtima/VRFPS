@@ -45,10 +45,26 @@ namespace VRFPS.Weapons
         /// <summary>Gaucher (réglage personnel du menu ≡) : étui de cuisse à gauche, vu ainsi par tous.</summary>
         public bool LeftHanded => _leftHanded.Value;
 
-        /// <summary>Propriétaire seulement.</summary>
+        /// <summary>Clé des préférences de la machine où le réglage gaucher est gardé d'une partie à l'autre.</summary>
+        public const string SavedHandednessKey = "VRFPS.LeftHanded";
+        /// <summary>Clé utilisée (les tests en prennent une à eux, pour ne pas toucher au réglage du joueur).</summary>
+        public static string HandednessKey = SavedHandednessKey;
+
+        /// <summary>Propriétaire seulement ; gardé sur la machine pour les parties suivantes.</summary>
         public void SetLeftHanded(bool on)
         {
-            if (IsSpawned && IsOwner && _leftHanded.Value != on) _leftHanded.Value = on;
+            if (!IsSpawned || !IsOwner) return;
+            if (_leftHanded.Value != on) _leftHanded.Value = on;
+            if (PlayerPrefs.GetInt(HandednessKey, 0) != (on ? 1 : 0))
+            {
+                PlayerPrefs.SetInt(HandednessKey, on ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            if (IsOwner) _leftHanded.Value = PlayerPrefs.GetInt(HandednessKey, 0) != 0;
         }
 
         /// <summary>Accroupissement : 1 debout, plus petit en se baissant.</summary>

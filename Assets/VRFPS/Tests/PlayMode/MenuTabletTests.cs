@@ -37,6 +37,12 @@ namespace VRFPS.Tests
             base.OnServerAndClientsCreated();
         }
 
+        protected override void OnNewClientCreated(NetworkManager networkManager)
+        {
+            TestNetwork.Follow(m_ServerNetworkManager, networkManager);
+            base.OnNewClientCreated(networkManager);
+        }
+
         protected override IEnumerator OnSetup()
         {
             yield return null;
@@ -46,6 +52,7 @@ namespace VRFPS.Tests
         {
             foreach (var m in Object.FindObjectsByType<MenuTablet>(FindObjectsInactive.Include)) Object.Destroy(m.gameObject);
             Object.Destroy(_templates);
+            PlayerPrefs.DeleteKey(HolsterRig.HandednessKey); // ne pas rendre gauchers les joueurs des tests suivants
             yield return null;
         }
 
@@ -209,6 +216,19 @@ namespace VRFPS.Tests
             _hostSettings.Request(SettingId.Time, (int)DayPreset.Noon);
             yield return WaitForConditionOrTimeOut(() => hands.Tablet.RowValueText(row) == "Midi");
             Assert.AreEqual("Midi", hands.Tablet.RowValueText(row));
+        }
+
+        [UnityTest]
+        public IEnumerator LeftHanded_RememberedForTheNextGame()
+        {
+            yield return Ready();
+            Assert.AreNotEqual(HolsterRig.SavedHandednessKey, HolsterRig.HandednessKey, "les tests n'écrivent pas le réglage du joueur");
+            ClientObj.GetComponent<HolsterRig>().SetLeftHanded(true);
+            Assert.AreEqual(1, PlayerPrefs.GetInt(HolsterRig.HandednessKey, 0), "enregistré sur la machine");
+            yield return CreateAndStartNewClient();
+            var late = m_ClientNetworkManagers[m_ClientNetworkManagers.Length - 1];
+            yield return WaitForConditionOrTimeOut(() => late.LocalClient != null && late.LocalClient.PlayerObject);
+            Assert.IsTrue(late.LocalClient.PlayerObject.GetComponent<HolsterRig>().LeftHanded, "partie suivante : déjà gaucher");
         }
 
         [UnityTest]
