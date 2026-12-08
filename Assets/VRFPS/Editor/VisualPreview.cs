@@ -132,6 +132,32 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] captures prises OK");
         }
 
+        /// <summary>Tablette du menu ≡ : page Partie (hôte), Munitions (invité), Joueur ; de jour puis de nuit.</summary>
+        public static void CaptureMenuTablet()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var cam = MakeCamera(new Color(0.45f, 0.55f, 0.65f));
+            var mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/VRFPS/Materials/MenuPanel.mat");
+            var tablet = VRFPS.UI.MenuTablet.Create("MenuTablet", mat);
+            foreach (var (night, tag) in new[] { (false, "day"), (true, "night") })
+            {
+                Shader.SetGlobalFloat(VRFPS.Range.TimeOfDay.DarknessId, night ? 1f : 0f);
+                if (night) cam.backgroundColor = new Color(0.02f, 0.03f, 0.05f);
+                foreach (var (page, edit) in new[] { (VRFPS.Core.MenuPage.Partie, true), (VRFPS.Core.MenuPage.Munitions, false), (VRFPS.Core.MenuPage.Joueur, false) })
+                {
+                    tablet.OpenAt(new Pose(Vector3.zero, Quaternion.identity));
+                    tablet.Model.CanEdit = edit;
+                    tablet.Model.Press(new VRFPS.Core.TabletButton(VRFPS.Core.TabletButtonKind.Tab, (int)page), VRFPS.Core.SessionValues.Defaults, out _, out _);
+                    tablet.SendMessage("Refresh");
+                    foreach (var d in tablet.GetComponentsInChildren<VRFPS.Range.NightDimmer>()) d.SendMessage("LateUpdate");
+                    Shoot(cam, new Vector3(0f, 0f, -0.45f), Vector3.zero, $"menu_tablet_{page}_{tag}", 50f);
+                }
+            }
+            Shader.SetGlobalFloat(VRFPS.Range.TimeOfDay.DarknessId, 0f);
+            Object.DestroyImmediate(tablet.gameObject);
+            Debug.Log("[VRFPS] captures prises OK");
+        }
+
         /// <summary>Pistolet à deux mains (soutien gauche sous la poignée), glissière entrouverte : balle chambrée visible.</summary>
         public static void CapturePistolSupport()
         {

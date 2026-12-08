@@ -37,6 +37,7 @@ namespace VRFPS.EditorTools
             var disc = Materials.WithShader("HoloDisc", "VRFPS/HoloDisc");
             root.GetComponent<VRFPS.UI.WeaponWheel>().DiscMaterial = disc;
             root.GetComponent<VRFPS.UI.OpticWheel>().DiscMaterial = disc;
+            root.GetComponent<VRFPS.Player.MenuHands>().PanelMaterial = Materials.WithShader("MenuPanel", "VRFPS/Panel");
             root.GetComponent<VRFPS.Sights.RailMount>().GhostMaterial = holo;
             root.GetComponent<HolsterRig>().ThighHolster = WeaponPrefabBuilder.BuildThighHolster();
             var chest = root.GetComponent<ChestRig>();

@@ -175,8 +175,8 @@ namespace VRFPS.Tests
             yield return HoldPistol();
             yield return GrabSlide();
             yield return Pull(0.03f);
-            // Publiée au tick réseau : on l'attend (0,5 s au plus).
-            for (float t = 0f; t < 0.5f && Mathf.Abs(Travel(ClientViewOfHostRig.Current) - 0.03f) > 0.003f; t += Time.deltaTime) yield return null;
+            // Arme et course publiées au tick réseau : on les attend (1 s au plus).
+            for (float t = 0f; t < 1f && (!ClientViewOfHostRig.Current || Mathf.Abs(Travel(ClientViewOfHostRig.Current) - 0.03f) > 0.003f); t += Time.deltaTime) yield return null;
             Assert.AreEqual(0.03f, Travel(ClientViewOfHostRig.Current), 0.003f);
             yield return Release();
             Assert.AreEqual(0f, Travel(ClientViewOfHostRig.Current), 0.001f);
@@ -226,7 +226,7 @@ namespace VRFPS.Tests
             yield return GrabSlide();
             yield return Pull(0.02f);
             Assert.IsTrue(round.activeSelf, "contrôle de chambre : balle visible");
-            for (float t = 0f; t < 0.5f && !ClientViewOfHostRig.Current.ChamberRound.activeSelf; t += Time.deltaTime) yield return null;
+            for (float t = 0f; t < 1f && !(ClientViewOfHostRig.Current && ClientViewOfHostRig.Current.ChamberRound.activeSelf); t += Time.deltaTime) yield return null;
             Assert.IsTrue(ClientViewOfHostRig.Current.ChamberRound.activeSelf, "visible chez le client");
             yield return Pull(0.025f);
             Assert.IsFalse(round.activeSelf, "au-delà de 4 cm : éjectée");

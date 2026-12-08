@@ -16,12 +16,12 @@ namespace VRFPS.Player
         public Transform RightHand;
 
         public event Action<HandSide> GripPressed, GripReleased, TriggerPressed, TriggerReleased;
-        public event Action ReloadPressed, FireModePressed, WeaponPanelPressed, OpticPanelPressed;
+        public event Action ReloadPressed, FireModePressed, WeaponPanelPressed, OpticPanelPressed, MenuPressed;
 
         readonly InputAction[] _grip = new InputAction[2];
         readonly InputAction[] _trigger = new InputAction[2];
         readonly InputAction[] _tracked = new InputAction[2];
-        InputAction _x, _y, _a, _b, _move, _turn;
+        InputAction _x, _y, _a, _b, _menu, _move, _turn;
 
         public Vector2 Move => _move?.ReadValue<Vector2>() ?? Vector2.zero;
         public Vector2 Turn => _turn?.ReadValue<Vector2>() ?? Vector2.zero;
@@ -104,6 +104,7 @@ namespace VRFPS.Player
             _y = Button("Y", $"{Dev(HandSide.Left)}/{{SecondaryButton}}", () => OpticPanelPressed?.Invoke(), null);
             _a = Button("A", $"{Dev(HandSide.Right)}/{{PrimaryButton}}", () => FireModePressed?.Invoke(), null);
             _b = Button("B", $"{Dev(HandSide.Right)}/{{SecondaryButton}}", () => ReloadPressed?.Invoke(), null);
+            _menu = Button("Menu", $"{Dev(HandSide.Left)}/{{MenuButton}}", () => MenuPressed?.Invoke(), null); // ≡
             _move = new InputAction("Move", InputActionType.Value, $"{Dev(HandSide.Left)}/{{Primary2DAxis}}", expectedControlType: "Vector2");
             _turn = new InputAction("Turn", InputActionType.Value, $"{Dev(HandSide.Right)}/{{Primary2DAxis}}", expectedControlType: "Vector2");
             CreateAnalogActions();
@@ -126,7 +127,7 @@ namespace VRFPS.Player
             foreach (var a in _grip) if (a != null) f(a);
             foreach (var a in _trigger) if (a != null) f(a);
             foreach (var a in _tracked) if (a != null) f(a);
-            foreach (var a in new[] { _x, _y, _a, _b, _move, _turn }) if (a != null) f(a);
+            foreach (var a in new[] { _x, _y, _a, _b, _menu, _move, _turn }) if (a != null) f(a);
             foreach (var a in _gripAxis) if (a != null) f(a);
             foreach (var a in _triggerAxis) if (a != null) f(a);
             foreach (var a in _thumbTouch) if (a != null) f(a);

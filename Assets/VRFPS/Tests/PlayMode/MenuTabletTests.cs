@@ -1,0 +1,214 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using Unity.Netcode;
+using Unity.Netcode.TestHelpers.Runtime;
+using UnityEngine;
+using UnityEngine.TestTools;
+using VRFPS.Core;
+using VRFPS.Net;
+using VRFPS.Player;
+using VRFPS.Session;
+using VRFPS.UI;
+using VRFPS.Weapons;
+
+namespace VRFPS.Tests
+{
+    /// <summary>Menu ≡ : tablette flottante devant la tête, touchée du bout du doigt d'une main libre.</summary>
+    public class MenuTabletTests : NetcodeIntegrationTest
+    {
+        public MenuTabletTests() : base(HostOrServer.Host) { }
+        protected override int NumberOfClients => 1;
+
+        GameObject _templates, _settingsPrefab;
+        SessionSettings _hostSettings, _clientSettings;
+
+        protected override void OnCreatePlayerPrefab()
+        {
+            PlayerPrefabFactory.Populate(m_PlayerPrefab);
+            _templates = TestTemplates.Create(m_PlayerPrefab);
+        }
+
+        protected override void OnServerAndClientsCreated()
+        {
+            _settingsPrefab = CreateNetworkObjectPrefab("SessionSettings");
+            _settingsPrefab.AddComponent<SessionSettings>();
+            TestNetwork.UseFreePort(m_NetworkManagers);
+            base.OnServerAndClientsCreated();
+        }
+
+        protected override IEnumerator OnSetup()
+        {
+            yield return null;
+        }
+
+        protected override IEnumerator OnTearDown()
+        {
+            foreach (var m in Object.FindObjectsByType<MenuTablet>(FindObjectsInactive.Include)) Object.Destroy(m.gameObject);
+            Object.Destroy(_templates);
+            yield return null;
+        }
+
+        ulong HostId => m_ServerNetworkManager.LocalClientId;
+        ulong ClientId => m_ClientNetworkManagers[0].LocalClientId;
+        GameObject HostObj => m_PlayerNetworkObjects[HostId][HostId].gameObject;
+        GameObject ClientObj => m_PlayerNetworkObjects[ClientId][ClientId].gameObject;
+
+        IEnumerator Ready()
+        {
+            var obj = SpawnObject(_settingsPrefab, m_ServerNetworkManager);
+            _hostSettings = obj.GetComponent<SessionSettings>();
+            ulong id = obj.GetComponent<NetworkObject>().NetworkObjectId;
+            yield return WaitForConditionOrTimeOut(() => m_ClientNetworkManagers[0].SpawnManager.SpawnedObjects.ContainsKey(id));
+            _clientSettings = m_ClientNetworkManagers[0].SpawnManager.SpawnedObjects[id].GetComponent<SessionSettings>();
+            foreach (var p in new[] { HostObj, ClientObj }) Stand(p.GetComponent<PlayerAvatar>());
+            yield return null; yield return null;
+        }
+
+        static void Stand(PlayerAvatar a)
+        {
+            a.Head.SetPositionAndRotation(new Vector3(0f, 1.6f, 0f), Quaternion.identity);
+            a.LeftHand.SetPositionAndRotation(new Vector3(-0.25f, 1.1f, 0.1f), Quaternion.identity);
+            a.RightHand.SetPositionAndRotation(new Vector3(0.25f, 1.1f, 0.1f), Quaternion.identity);
+        }
+
+        /// <summary>Place la main pour que le bout du doigt soit sur ce bouton, à cette distance devant l'écran.</summary>
+        static void Finger(GameObject player, HandSide side, TabletButton b, float depth)
+        {
+            var hands = player.GetComponent<MenuHands>();
+            var hand = player.GetComponent<PlayerAvatar>().Hand(side);
+            var t = hands.Tablet.transform;
+            var target = hands.Tablet.ButtonCenter(b) - t.forward * depth;
+            hand.position += target - hands.FingerTip(side);
+        }
+
+        static IEnumerator Poke(GameObject player, HandSide side, TabletButton b)
+        {
+            Finger(player, side, b, 0.06f);
+            yield return null;
+            Finger(player, side, b, 0f);
+            yield return null; yield return null;
+            Finger(player, side, b, 0.06f);
+            yield return null;
+        }
+
+        static int RowOf(SettingId id, MenuPage page) => TabletMenuModel.RowsOf(page).ToList().IndexOf(id);
+        static TabletButton Tab(MenuPage p) => new TabletButton(TabletButtonKind.Tab, (int)p);
+        static TabletButton Plus(SettingId id, MenuPage p) => new TabletButton(TabletButtonKind.Plus, RowOf(id, p));
+
+        [UnityTest]
+        public IEnumerator Menu_OpensInFrontOfHead()
+        {
+            yield return Ready();
+            var hands = HostObj.GetComponent<MenuHands>();
+            var head = HostObj.GetComponent<PlayerAvatar>().Head;
+            hands.Toggle();
+            yield return null;
+            Assert.IsTrue(hands.Tablet.IsOpen);
+            var t = hands.Tablet.transform;
+            var flat = t.position - head.position;
+            Assert.AreEqual(0f, flat.y, 0.01f, "hauteur de la tête");
+            flat.y = 0f;
+            Assert.AreEqual(MenuHands.OpenDistance, flat.magnitude, 0.01f);
+            Assert.Less(Vector3.Angle(t.forward, Vector3.forward), 1f, "face au joueur");
+            var before = t.position;
+            head.rotation = Quaternion.Euler(0f, 70f, 0f);
+            yield return null;
+            Assert.Less(Vector3.Distance(before, t.position), 1e-4f, "fixe dans le monde");
+            hands.Toggle();
+            Assert.IsFalse(hands.Tablet.IsOpen, "≡ referme");
+        }
+
+        [UnityTest]
+        public IEnumerator Menu_ClosesWhenWalkingAway()
+        {
+            yield return Ready();
+            var hands = HostObj.GetComponent<MenuHands>();
+            hands.Toggle();
+            yield return null;
+            HostObj.GetComponent<PlayerAvatar>().Head.position += new Vector3(0f, 0f, -1.6f - MenuHands.OpenDistance);
+            yield return null; yield return null;
+            Assert.IsFalse(hands.Tablet.IsOpen);
+        }
+
+        [UnityTest]
+        public IEnumerator Poke_Plus_ChangesSettingOnHost()
+        {
+            yield return Ready();
+            var hands = HostObj.GetComponent<MenuHands>();
+            hands.Toggle();
+            yield return null;
+            yield return Poke(HostObj, HandSide.Right, Tab(MenuPage.Objets));
+            Assert.AreEqual(MenuPage.Objets, hands.Tablet.Model.Page);
+            yield return Poke(HostObj, HandSide.Right, Plus(SettingId.Casings, MenuPage.Objets));
+            Assert.AreEqual(3, _hostSettings.Values.Get(SettingId.Casings), "45 s → 2 min");
+            Assert.AreEqual("2 min", hands.Tablet.RowValueText(RowOf(SettingId.Casings, MenuPage.Objets)));
+        }
+
+        [UnityTest]
+        public IEnumerator Poke_HeldFinger_PressesOnce()
+        {
+            yield return Ready();
+            var hands = HostObj.GetComponent<MenuHands>();
+            hands.Toggle();
+            yield return null;
+            yield return Poke(HostObj, HandSide.Right, Tab(MenuPage.Objets));
+            var plus = Plus(SettingId.Casings, MenuPage.Objets);
+            Finger(HostObj, HandSide.Right, plus, 0.06f);
+            yield return null;
+            Finger(HostObj, HandSide.Right, plus, 0f);
+            for (int i = 0; i < 30; i++) yield return null;
+            Assert.AreEqual(3, _hostSettings.Values.Get(SettingId.Casings), "une seule pression");
+            Finger(HostObj, HandSide.Right, plus, 0.04f);
+            yield return null;
+            Finger(HostObj, HandSide.Right, plus, 0f);
+            yield return null; yield return null;
+            Assert.AreEqual(4, _hostSettings.Values.Get(SettingId.Casings), "ressortir puis revenir : seconde pression");
+        }
+
+        [UnityTest]
+        public IEnumerator Poke_HandHoldingWeapon_Ignored()
+        {
+            yield return Ready();
+            var loadout = HostObj.GetComponent<PlayerLoadout>();
+            Assert.IsTrue(loadout.Equip(loadout.Inventory.FindModel(WeaponId.Pistol).Value, HandSide.Right));
+            yield return null; yield return null;
+            var hands = HostObj.GetComponent<MenuHands>();
+            hands.Toggle();
+            yield return null;
+            yield return Poke(HostObj, HandSide.Right, Tab(MenuPage.Objets));
+            Assert.AreEqual(MenuPage.Partie, hands.Tablet.Model.Page, "main armée : pas d'appui");
+            yield return Poke(HostObj, HandSide.Left, Tab(MenuPage.Objets));
+            Assert.AreEqual(MenuPage.Objets, hands.Tablet.Model.Page, "l'autre main appuie");
+        }
+
+        [UnityTest]
+        public IEnumerator Guest_Poke_SendsNothing()
+        {
+            yield return Ready();
+            var hands = ClientObj.GetComponent<MenuHands>();
+            hands.Toggle();
+            yield return null;
+            Assert.IsTrue(hands.Tablet.IsOpen);
+            yield return Poke(ClientObj, HandSide.Right, Tab(MenuPage.Objets));
+            yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.Casings, MenuPage.Objets));
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.AreEqual(SessionValues.Defaults.Get(SettingId.Casings), _hostSettings.Values.Get(SettingId.Casings));
+            StringAssert.Contains("hôte seulement", hands.Tablet.HintText);
+        }
+
+        [UnityTest]
+        public IEnumerator Menu_RefreshesOnRemoteChange()
+        {
+            yield return Ready();
+            var hands = ClientObj.GetComponent<MenuHands>();
+            hands.Toggle();
+            yield return null;
+            int row = RowOf(SettingId.Time, MenuPage.Partie);
+            Assert.AreEqual("Après-midi", hands.Tablet.RowValueText(row));
+            _hostSettings.Request(SettingId.Time, (int)DayPreset.Noon);
+            yield return WaitForConditionOrTimeOut(() => hands.Tablet.RowValueText(row) == "Midi");
+            Assert.AreEqual("Midi", hands.Tablet.RowValueText(row));
+        }
+    }
+}
