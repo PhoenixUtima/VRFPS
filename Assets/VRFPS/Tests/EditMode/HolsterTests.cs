@@ -201,6 +201,22 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void LeftHanded_ThighOnTheLeft_BackUnchanged()
+        {
+            var id = Quaternion.identity;
+            const float eye = HolsterLayout.StandingEyeHeight;
+            var right = HolsterLayout.GrabPoint(TH, Head, id);
+            var left = HolsterLayout.GrabPoint(TH, Head, id, eye, true);
+            Assert.AreEqual(-right.x, left.x, 1e-5f, "miroir");
+            Assert.AreEqual(right.y, left.y, 1e-5f);
+            Assert.AreEqual(right.z, left.z, 1e-5f);
+            Assert.AreEqual(TH, HolsterLayout.HolsterAt(left, Head, id, eye, true));
+            Assert.IsNull(HolsterLayout.HolsterAt(right, Head, id, eye, true), "plus d'étui à droite");
+            Assert.AreEqual(HolsterLayout.GrabPoint(BR, Head, id), HolsterLayout.GrabPoint(BR, Head, id, eye, true), "dos inchangé");
+            Assert.Less(HolsterLayout.WeaponPose(TH, Vector3.zero, Head, id, eye, true).position.x, -0.1f, "pistolet rangé à gauche");
+        }
+
+        [Test]
         public void HolsterAt_ChestAndFrontOfShoulder_AreNotTheBack()
         {
             var id = Quaternion.identity;

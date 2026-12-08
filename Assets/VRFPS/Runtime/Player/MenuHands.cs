@@ -3,6 +3,7 @@ using UnityEngine;
 using VRFPS.Audio;
 using VRFPS.Core;
 using VRFPS.Net;
+using VRFPS.Session;
 using VRFPS.UI;
 using VRFPS.Weapons;
 
@@ -29,6 +30,7 @@ namespace VRFPS.Player
         PlayerAvatar _avatar;
         PlayerLoadout _loadout;
         CasingHands _casings;
+        HolsterRig _holsters;
         readonly bool[] _armed = { true, true };
 
         public override void OnNetworkSpawn()
@@ -37,7 +39,11 @@ namespace VRFPS.Player
             _avatar = GetComponent<PlayerAvatar>();
             _loadout = GetComponent<PlayerLoadout>();
             _casings = GetComponent<CasingHands>();
+            _holsters = GetComponent<HolsterRig>();
             Tablet = MenuTablet.Create("MenuTablet", PanelMaterial);
+            // Réglage personnel : lu et écrit sur son propre joueur, jamais envoyé à l'hôte comme réglage de partie.
+            Tablet.Values = () => SessionSettings.CurrentValues.With(SettingId.LeftHanded, _holsters && _holsters.LeftHanded ? 1 : 0);
+            Tablet.PersonalChanged += OnPersonalChanged;
             _inputs = FindAnyObjectByType<PlayerInputs>();
             if (_inputs) _inputs.MenuPressed += Toggle;
         }
@@ -46,6 +52,11 @@ namespace VRFPS.Player
         {
             if (_inputs) _inputs.MenuPressed -= Toggle;
             if (Tablet) Destroy(Tablet.gameObject);
+        }
+
+        void OnPersonalChanged(SettingId id, int value)
+        {
+            if (id == SettingId.LeftHanded && _holsters) _holsters.SetLeftHanded(value != 0);
         }
 
         public Vector3 FingerTip(HandSide side)

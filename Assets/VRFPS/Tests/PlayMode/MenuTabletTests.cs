@@ -210,5 +210,26 @@ namespace VRFPS.Tests
             yield return WaitForConditionOrTimeOut(() => hands.Tablet.RowValueText(row) == "Midi");
             Assert.AreEqual("Midi", hands.Tablet.RowValueText(row));
         }
+
+        [UnityTest]
+        public IEnumerator Guest_LeftHanded_MovesTheirThighHolster()
+        {
+            yield return Ready();
+            var hands = ClientObj.GetComponent<MenuHands>();
+            hands.Toggle();
+            yield return null;
+            yield return Poke(ClientObj, HandSide.Right, Tab(MenuPage.Joueur));
+            yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.LeftHanded, MenuPage.Joueur));
+            Assert.IsTrue(ClientObj.GetComponent<HolsterRig>().LeftHanded, "réglage personnel : l'invité le change");
+            Assert.AreEqual(SessionRules.Format(SettingId.LeftHanded, 1), hands.Tablet.RowValueText(RowOf(SettingId.LeftHanded, MenuPage.Joueur)));
+            StringAssert.DoesNotContain("hôte seulement", hands.Tablet.HintText);
+            var onHost = m_PlayerNetworkObjects[HostId][ClientId].GetComponent<HolsterRig>();
+            yield return WaitForConditionOrTimeOut(() => onHost.LeftHanded);
+            Assert.IsTrue(onHost.LeftHanded, "vu par les autres joueurs");
+            var head = onHost.GetComponent<PlayerAvatar>().Head.position;
+            var local = Quaternion.Inverse(onHost.BodyYaw) * (onHost.GrabPoint(WeaponLocation.Thigh) - head);
+            Assert.Less(local.x, -0.1f, "étui à la cuisse gauche");
+            Assert.AreEqual(SessionValues.Defaults, _hostSettings.Values, "pas un réglage de la partie");
+        }
     }
 }

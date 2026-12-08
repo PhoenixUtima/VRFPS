@@ -4,7 +4,8 @@ namespace VRFPS.Core
 {
     /// <summary>
     /// Position des étuis autour du corps, déduite de la tête (pas de suivi du buste) : dos gauche et droit
-    /// au-dessus des épaules, derrière la tête (on y tend la main par-dessus l'épaule), pistolet à la cuisse droite.
+    /// au-dessus des épaules, derrière la tête (on y tend la main par-dessus l'épaule), pistolet à la cuisse droite
+    /// (gauche pour un gaucher : <c>leftHanded</c>, réglage personnel du menu).
     /// Le corps suit le cap de la tête avec une zone morte, pour qu'un coup d'œil ne déplace pas les étuis.
     /// Tout est relatif au casque (jamais au sol) : les étuis suivent le joueur en haut d'une butte.
     /// Repère du corps : x à droite, y en haut, z devant.
@@ -60,14 +61,15 @@ namespace VRFPS.Core
         /// Point où la main saisit l'arme rangée (et où elle doit la lâcher pour la ranger).
         /// <paramref name="eyeHeight"/> : hauteur actuelle des yeux au-dessus du sol du joueur (debout par défaut).
         /// </summary>
-        public static Vector3 GrabPoint(WeaponLocation holster, Vector3 head, Quaternion bodyYaw, float eyeHeight = StandingEyeHeight)
+        public static Vector3 GrabPoint(WeaponLocation holster, Vector3 head, Quaternion bodyYaw, float eyeHeight = StandingEyeHeight,
+            bool leftHanded = false)
         {
             switch (holster)
             {
                 case WeaponLocation.BackRight: return head + bodyYaw * BackRightOffset;
                 case WeaponLocation.BackLeft: return head + bodyYaw * Vector3.Scale(BackRightOffset, new Vector3(-1f, 1f, 1f));
                 case WeaponLocation.Thigh:
-                    var p = head + bodyYaw * ThighSide;
+                    var p = head + bodyYaw * (leftHanded ? Vector3.Scale(ThighSide, new Vector3(-1f, 1f, 1f)) : ThighSide);
                     p.y = head.y - ThighDropAt(eyeHeight);
                     return p;
                 default: return head;
@@ -78,7 +80,8 @@ namespace VRFPS.Core
         /// Étui visé par la paume, ou null. Dos : toute la zone derrière la tête et au-dessus des épaules (côté selon
         /// x) ; cuisse : sphère autour de l'étui.
         /// </summary>
-        public static WeaponLocation? HolsterAt(Vector3 palm, Vector3 head, Quaternion bodyYaw, float eyeHeight = StandingEyeHeight)
+        public static WeaponLocation? HolsterAt(Vector3 palm, Vector3 head, Quaternion bodyYaw, float eyeHeight = StandingEyeHeight,
+            bool leftHanded = false)
         {
             var local = Quaternion.Inverse(bodyYaw) * (palm - head);
             float maxForward = local.y < BackShoulderY ? BackMaxForwardLow : BackMaxForward;
@@ -89,7 +92,8 @@ namespace VRFPS.Core
                 float l = Vector3.Distance(palm, GrabPoint(WeaponLocation.BackLeft, head, bodyYaw));
                 return r <= l ? WeaponLocation.BackRight : WeaponLocation.BackLeft;
             }
-            if (Vector3.Distance(palm, GrabPoint(WeaponLocation.Thigh, head, bodyYaw, eyeHeight)) <= ThighReach) return WeaponLocation.Thigh;
+            if (Vector3.Distance(palm, GrabPoint(WeaponLocation.Thigh, head, bodyYaw, eyeHeight, leftHanded)) <= ThighReach)
+                return WeaponLocation.Thigh;
             return null;
         }
 
@@ -98,7 +102,7 @@ namespace VRFPS.Core
         /// Dos : en travers vers la hanche opposée, dessus de l'arme vers l'arrière. Cuisse : dessus vers l'avant.
         /// </summary>
         public static Pose WeaponPose(WeaponLocation holster, Vector3 gripLocal, Vector3 head, Quaternion bodyYaw,
-            float eyeHeight = StandingEyeHeight)
+            float eyeHeight = StandingEyeHeight, bool leftHanded = false)
         {
             Vector3 barrel, up;
             switch (holster)
@@ -108,7 +112,7 @@ namespace VRFPS.Core
                 default: barrel = new Vector3(0f, -1f, 0.05f); up = Vector3.forward; break;
             }
             var rot = bodyYaw * Quaternion.LookRotation(barrel.normalized, up);
-            var pos = GrabPoint(holster, head, bodyYaw, eyeHeight) - rot * gripLocal;
+            var pos = GrabPoint(holster, head, bodyYaw, eyeHeight, leftHanded) - rot * gripLocal;
             return new Pose(pos, rot);
         }
     }

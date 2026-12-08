@@ -40,6 +40,17 @@ namespace VRFPS.Weapons
         /// le rapport à la hauteur debout du joueur (calibrée) dit s'il est accroupi. À partager avec l'avatar.
         /// </summary>
         public float EyeHeight => _eyeHeight.Value;
+        readonly NetworkVariable<bool> _leftHanded = new NetworkVariable<bool>(false,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>Gaucher (réglage personnel du menu ≡) : étui de cuisse à gauche, vu ainsi par tous.</summary>
+        public bool LeftHanded => _leftHanded.Value;
+
+        /// <summary>Propriétaire seulement.</summary>
+        public void SetLeftHanded(bool on)
+        {
+            if (IsSpawned && IsOwner && _leftHanded.Value != on) _leftHanded.Value = on;
+        }
+
         /// <summary>Accroupissement : 1 debout, plus petit en se baissant.</summary>
         public float StandRatio => _eyeHeight.Value / HolsterLayout.StandingEyeHeight;
 
@@ -62,13 +73,13 @@ namespace VRFPS.Weapons
         public WeaponLocation? HolsterAt(Vector3 palm)
         {
             UpdateYaw();
-            return HolsterLayout.HolsterAt(palm, _avatar.Head.position, BodyYaw, EyeHeight);
+            return HolsterLayout.HolsterAt(palm, _avatar.Head.position, BodyYaw, EyeHeight, LeftHanded);
         }
 
         public Vector3 GrabPoint(WeaponLocation holster)
         {
             UpdateYaw();
-            return HolsterLayout.GrabPoint(holster, _avatar.Head.position, BodyYaw, EyeHeight);
+            return HolsterLayout.GrabPoint(holster, _avatar.Head.position, BodyYaw, EyeHeight, LeftHanded);
         }
 
         /// <summary>Copie affichée de cet exemplaire s'il est dans un étui.</summary>
@@ -118,7 +129,7 @@ namespace VRFPS.Weapons
                     _shown[entry.Item] = s;
                 }
                 var pose = HolsterLayout.WeaponPose(loc, prefab.GripPoint ? prefab.GripPoint.localPosition : Vector3.zero,
-                    _avatar.Head.position, BodyYaw, EyeHeight);
+                    _avatar.Head.position, BodyYaw, EyeHeight, LeftHanded);
                 s.View.transform.SetPositionAndRotation(pose.position, pose.rotation);
                 if (s.View.Magazine)
                 {
@@ -162,7 +173,7 @@ namespace VRFPS.Weapons
             }
             var pistol = (int)WeaponId.Pistol < _rig.Prefabs.Length ? _rig.Prefabs[(int)WeaponId.Pistol] : null;
             var grip = pistol && pistol.GripPoint ? pistol.GripPoint.localPosition : Vector3.zero;
-            var pose = HolsterLayout.WeaponPose(WeaponLocation.Thigh, grip, _avatar.Head.position, BodyYaw, EyeHeight);
+            var pose = HolsterLayout.WeaponPose(WeaponLocation.Thigh, grip, _avatar.Head.position, BodyYaw, EyeHeight, LeftHanded);
             _thighHolster.SetPositionAndRotation(pose.position, pose.rotation);
         }
 
