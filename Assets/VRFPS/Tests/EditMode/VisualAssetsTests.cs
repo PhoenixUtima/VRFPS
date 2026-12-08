@@ -41,7 +41,8 @@ namespace VRFPS.Tests
             {
                 int tris = v.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh).Sum(f => Triangles(f.sharedMesh));
                 Assert.That(tris, Is.InRange(3000, 15000), $"{v.name} : {tris} triangles");
-                Assert.IsTrue(v.transform.Find("IronSights"), $"{v.name} : IronSights");
+                // La mire du pistolet est portée par la glissière (elle recule avec elle).
+                Assert.IsTrue(v.IronSights && v.IronSights.name == "IronSights" && v.IronSights.transform.IsChildOf(v.transform), $"{v.name} : IronSights");
                 foreach (var f in v.GetComponentsInChildren<MeshFilter>(true))
                     if (f.sharedMesh && (!v.MuzzleFlash || !f.transform.IsChildOf(v.MuzzleFlash.transform)))
                         StringAssert.StartsWith("Assets/VRFPS/Meshes/", AssetDatabase.GetAssetPath(f.sharedMesh), $"{v.name}/{f.name}");

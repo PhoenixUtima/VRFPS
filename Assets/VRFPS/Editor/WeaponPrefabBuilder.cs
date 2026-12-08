@@ -73,16 +73,26 @@ namespace VRFPS.EditorTools
             var model = new MeshKit();
             var irons = new MeshKit();
             var mag = new MeshKit();
+            var slide = new MeshKit();   // glissière du pistolet (pièce mobile)
             switch (spec.Id)
             {
-                case WeaponId.Pistol: Pistol(model, irons, mag, d); break;
+                case WeaponId.Pistol: Pistol(model, irons, mag, slide, d); break;
                 case WeaponId.Rifle: Rifle(model, irons, mag, d); break;
                 case WeaponId.Shotgun: Shotgun(model, irons, d); break;
                 default: Sniper(model, irons, mag, d); break;
             }
             var mats = Palette(spec.Id);
             model.Build("Model", root.transform, $"{MeshDir}/{spec.Id}.asset", mats);
-            v.IronSights = irons.Build("IronSights", root.transform, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
+            var sightsParent = root.transform;
+            if (spec.Id == WeaponId.Pistol)
+            {
+                // Glissière : pièce mobile au repos à l'origine ; la mire et la zone de prise reculent avec elle.
+                v.ActionMoving = slide.Build("Slide", root.transform, $"{MeshDir}/{spec.Id}_Slide.asset", mats).transform;
+                v.ActionAxis = Vector3.back;
+                v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", new Vector3(0f, 0.055f, -0.022f), new Vector3(0.030f, 0.034f, 0.050f));
+                sightsParent = v.ActionMoving;
+            }
+            v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
             if (spec.Id != WeaponId.Shotgun)
             {
                 v.Magazine = mag.Build("Magazine", root.transform, $"{MeshDir}/{spec.Id}_Magazine.asset", mats);
@@ -262,25 +272,25 @@ namespace VRFPS.EditorTools
 
         // ---------- Pistolet ----------
 
-        static void Pistol(MeshKit k, MeshKit ir, MeshKit mag, Dims d)
+        static void Pistol(MeshKit k, MeshKit ir, MeshKit mag, MeshKit sl, Dims d)
         {
             float by = d.BoreY;
-            // Glissière, stries arrière et avant, capot de canon dans la fenêtre d'éjection.
-            k.Extrude(Met, Fillet(3, P(-0.044f, 0.040f, 0.0015f), P(0.160f, 0.040f, 0.0015f), P(0.160f, 0.064f, 0.003f),
+            // Glissière (pièce mobile), stries arrière et avant ; capot de canon dans la fenêtre d'éjection (fixe).
+            sl.Extrude(Met, Fillet(3, P(-0.044f, 0.040f, 0.0015f), P(0.160f, 0.040f, 0.0015f), P(0.160f, 0.064f, 0.003f),
                 P(0.150f, 0.070f, 0.004f), P(-0.040f, 0.070f, 0.003f), P(-0.046f, 0.064f, 0.002f)), -0.013f, 0.013f, 0.0025f, Worn);
             for (int sx = -1; sx <= 1; sx += 2)
             {
                 for (int i = 0; i < 7; i++)
-                    k.Box(Met, new Vector3(sx * 0.0132f, 0.055f, -0.036f + i * 0.0042f), new Vector3(0.0012f, 0.02f, 0.0018f), 0.0005f, default, Worn);
+                    sl.Box(Met, new Vector3(sx * 0.0132f, 0.055f, -0.036f + i * 0.0042f), new Vector3(0.0012f, 0.02f, 0.0018f), 0.0005f, default, Worn);
                 for (int i = 0; i < 5; i++)
-                    k.Box(Met, new Vector3(sx * 0.0132f, 0.056f, 0.114f + i * 0.0042f), new Vector3(0.0012f, 0.016f, 0.0018f), 0.0005f, default, Worn);
+                    sl.Box(Met, new Vector3(sx * 0.0132f, 0.056f, 0.114f + i * 0.0042f), new Vector3(0.0012f, 0.016f, 0.0018f), 0.0005f, default, Worn);
             }
             k.Box(Steel, new Vector3(0f, 0.0686f, 0.032f), new Vector3(0.016f, 0.0042f, 0.040f), 0.0008f);
             k.Box(Steel, new Vector3(0.0128f, 0.059f, 0.032f), new Vector3(0.0012f, 0.016f, 0.036f), 0.0004f);
             // Bouche : couronne du canon, âme sombre, bouchon de ressort.
             k.Tube(Steel, new Vector3(0f, by, 0f), default, 0.0058f, 0.0046f, 0.150f, 0.1606f, 0.0005f, 28);
             k.Cylinder(Rub, new Vector3(0f, by, 0f), default, 0.0047f, 0.150f, 0.158f, 0f, 20);
-            k.Cylinder(Steel, new Vector3(0f, 0.0455f, 0f), default, 0.0042f, 0.148f, 0.1585f, 0.0006f, 20);
+            sl.Cylinder(Steel, new Vector3(0f, 0.0455f, 0f), default, 0.0042f, 0.148f, 0.1585f, 0.0006f, 20);
             // Plaque d'optique et son rail.
             k.Box(Met, new Vector3(0f, 0.0715f, 0.070f), new Vector3(0.019f, 0.003f, 0.032f), 0.0008f, default, Worn);
             Rail(k, Met, Worn, d.RailY, d.RailZ0 - 0.004f, d.RailZ1 + 0.004f, 0.0725f, 0.019f);

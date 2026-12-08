@@ -35,6 +35,16 @@ namespace VRFPS.Weapons
         /// <summary>Surbrillance de l'entrée du puits (Holo), allumée quand un chargeur compatible approche.</summary>
         public GameObject MagWellGlow;
 
+        /// <summary>
+        /// Pièce qui recule (glissière du pistolet ; nulle pour les autres armes pour l'instant), au repos à l'origine :
+        /// pose = <see cref="ActionAxis"/> × course.
+        /// </summary>
+        public Transform ActionMoving;
+        /// <summary>Direction du recul de la pièce, dans le repère de l'arme (normalisée).</summary>
+        public Vector3 ActionAxis = Vector3.back;
+        /// <summary>Zone où la main libre attrape la pièce (arrière de la glissière), portée par elle.</summary>
+        public Collider ActionZone;
+
         /// <summary>Distance paume → surface de la zone (0 si la paume est dedans).</summary>
         public static float SurfaceDistance(Collider zone, Vector3 palm) =>
             zone ? Vector3.Distance(zone.ClosestPoint(palm), palm) : float.PositiveInfinity;

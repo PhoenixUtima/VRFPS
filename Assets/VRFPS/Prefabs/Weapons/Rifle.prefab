@@ -193,6 +193,9 @@ MonoBehaviour:
   MagZone: {fileID: 3375705279551251915}
   Magazine: {fileID: 388400125866751373}
   MagWellGlow: {fileID: 3227813228909737436}
+  ActionMoving: {fileID: 0}
+  ActionAxis: {x: 0, y: 0, z: -1}
+  ActionZone: {fileID: 0}
 --- !u!1 &1278941015594635101
 GameObject:
   m_ObjectHideFlags: 0

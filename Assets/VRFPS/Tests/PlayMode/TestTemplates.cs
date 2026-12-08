@@ -56,6 +56,13 @@ namespace VRFPS.Tests
                     mz.isTrigger = true; mz.size = new Vector3(0.04f, 0.08f, 0.06f);
                     v.MagZone = mz;
                 }
+                if ((WeaponId)i == WeaponId.Pistol)
+                {
+                    v.ActionMoving = Child(go.transform, "Slide", Vector3.zero);
+                    var az = Child(v.ActionMoving, "ActionZone", new Vector3(0f, 0.07f, -0.04f)).gameObject.AddComponent<BoxCollider>();
+                    az.isTrigger = true; az.size = new Vector3(0.03f, 0.03f, 0.05f);
+                    v.ActionZone = az;
+                }
                 rig.Prefabs[i] = v;
             }
             var chest = playerPrefab.GetComponent<ChestRig>();

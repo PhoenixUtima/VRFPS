@@ -102,6 +102,28 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Pistol_HasMovingSlide_WithZoneAndSights_OthersNone()
+        {
+            var rig = Rig();
+            var v = rig.Prefabs[(int)WeaponId.Pistol];
+            Assert.IsNotNull(v.ActionMoving, "glissière");
+            Assert.AreNotSame(v.transform, v.ActionMoving);
+            Assert.AreEqual(Vector3.zero, v.ActionMoving.localPosition, "repos à l'origine");
+            Assert.IsNotNull(v.ActionMoving.GetComponent<MeshFilter>().sharedMesh, "maillage de la glissière");
+            Assert.Less(v.ActionAxis.z, -0.99f, "recule vers l'arrière");
+            Assert.IsTrue(v.ActionZone && v.ActionZone.isTrigger, "zone de prise");
+            Assert.IsTrue(v.ActionZone.transform.IsChildOf(v.ActionMoving), "la zone suit la glissière");
+            Assert.IsTrue(v.IronSights.transform.IsChildOf(v.ActionMoving), "la mire recule avec la glissière");
+            // Distance de la main de soutien à la boîte (prefab hors scène : pas de ClosestPoint).
+            var box = (BoxCollider)v.ActionZone;
+            var local = box.transform.InverseTransformPoint(v.BarrelPoint.position) - box.center;
+            var outside = Vector3.Max(Vector3.zero, new Vector3(Mathf.Abs(local.x), Mathf.Abs(local.y), Mathf.Abs(local.z)) - box.size / 2f);
+            Assert.Greater(outside.magnitude, GripModel.ContactTolerance, "main de soutien hors de la glissière");
+            foreach (var id in new[] { WeaponId.Rifle, WeaponId.Shotgun, WeaponId.Sniper })
+                Assert.IsNull(rig.Prefabs[(int)id].ActionMoving, id + " : pas encore");
+        }
+
+        [Test]
         public void WeaponPrefabs_HaveNoSolidCollider_SoTheyNeverBlockTheirOwnShots()
         {
             foreach (var v in Rig().Prefabs)
