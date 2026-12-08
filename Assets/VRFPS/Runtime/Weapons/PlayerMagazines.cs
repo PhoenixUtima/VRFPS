@@ -347,6 +347,64 @@ namespace VRFPS.Weapons
             if (d) d.NetworkObject.Despawn(true);
         }
 
+        // ---------- E4 : retirer et insérer à la main ----------
+
+        /// <summary>Propriétaire : cette main sort le chargeur engagé dans l'arme tenue par l'autre main.</summary>
+        public void RequestTakeFromWeapon(ItemId weapon, HandSide hand)
+        {
+            if (IsOwner) TakeFromWeaponRpc(weapon.Value, (byte)hand);
+        }
+
+        /// <summary>Propriétaire : le chargeur de cette main s'engage dans l'arme tenue par l'autre main.</summary>
+        public void RequestInsert(ItemId weapon, HandSide hand)
+        {
+            if (IsOwner) InsertRpc(weapon.Value, (byte)hand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void TakeFromWeaponRpc(uint weapon, byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerTakeFromWeapon(new ItemId(weapon), (HandSide)hand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void InsertRpc(uint weapon, byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerInsert(new ItemId(weapon), (HandSide)hand);
+        }
+
+        /// <summary>L'arme est celle que le joueur tient en main, et ce n'est pas cette main qui la tient.</summary>
+        bool WeaponInOtherHand(ItemId weapon, HandSide hand, out WeaponEntryNet entry)
+        {
+            entry = default;
+            if (Server == null || !_loadout || HandHoldsWeapon(hand)) return false;
+            var net = _loadout.Loadout.Value;
+            return net.InHandItem == weapon && net.TryFind(weapon, out entry);
+        }
+
+        /// <summary>
+        /// Hôte : la main sort le chargeur de l'arme en main. Refusé si l'arme n'est pas en main ou si cette main la
+        /// tient ; s'il reste des balles, l'arme doit être en SÉCU (mode publié par le propriétaire).
+        /// </summary>
+        public bool ServerTakeFromWeapon(ItemId weapon, HandSide hand)
+        {
+            if (!WeaponInOtherHand(weapon, hand, out var entry)) return false;
+            bool safe = entry.Slot.Mode == FireMode.Safe;
+            return ServerApply(l => l.TakeFromWeapon(weapon, hand, safe));
+        }
+
+        /// <summary>Hôte : le chargeur de cette main s'engage dans l'arme en main (mêmes contrôles d'arme et de main).</summary>
+        public bool ServerInsert(ItemId weapon, HandSide hand)
+        {
+            if (!WeaponInOtherHand(weapon, hand, out _)) return false;
+            return ServerApply(l => l.Insert(weapon, hand));
+        }
+
+        /// <summary>Hôte (tests, diagnostic) : range le chargeur de cette main sur la plaque, puis publie.</summary>
+        public bool ServerStore(HandSide hand) => ServerApply(l => l.StoreInChest(hand));
+
         /// <summary>Hôte (tests, diagnostic) : fixe les balles du chargeur de cette main, puis publie.</summary>
         public void ServerForceMagRounds(HandSide hand, int rounds)
         {

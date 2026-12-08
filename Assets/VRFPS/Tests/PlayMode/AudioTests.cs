@@ -228,19 +228,15 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator Reload_PlaysMagazineOutThenIn()
+        public IEnumerator Reload_Shotgun_PlaysShellInserts()
         {
-            yield return Equip(WeaponId.Rifle);
-            Firing.RequestFire(WeaponId.Rifle, Origin, Vector3.up); // une balle de moins, sinon pas de rechargement
+            yield return Equip(WeaponId.Shotgun);
+            Firing.RequestFire(WeaponId.Shotgun, Origin, Vector3.up); // une cartouche de moins, sinon pas de rechargement
             yield return null; yield return null;
             using var log = new PlayedLog();
-            Firing.RequestReload(WeaponId.Rifle);
-            yield return log.WaitFor(SoundId.MagInRifle, 2f);
-            var outT = log.FirstTime(SoundId.MagOutRifle);
-            var inT = log.FirstTime(SoundId.MagInRifle);
-            Assert.IsTrue(outT.HasValue && inT.HasValue, "chargeur sorti puis remis");
-            Assert.Less(outT.Value, inT.Value);
-            Assert.IsFalse(log.FirstTime(SoundId.ChargingHandle).HasValue, "rechargement tactique : pas de levier");
+            Firing.RequestReload(WeaponId.Shotgun);
+            yield return log.WaitFor(SoundId.ShellInsert, 2f);
+            Assert.IsTrue(log.FirstTime(SoundId.ShellInsert).HasValue, "cartouche glissée dans le tube");
         }
 
         [UnityTest]

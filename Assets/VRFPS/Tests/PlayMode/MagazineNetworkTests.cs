@@ -185,5 +185,74 @@ namespace VRFPS.Tests
             Assert.IsFalse(ServerViewOfClientMags.ServerTake(AmmoType.Rifle556, HandSide.Right));
             Assert.IsTrue(ServerViewOfClientMags.ServerTake(AmmoType.Rifle556, HandSide.Left));
         }
+
+        // ---------- E4 : retirer et insérer à la main ----------
+
+        PlayerLoadout ClientOwnerLoadout => m_PlayerNetworkObjects[ClientId][ClientId].GetComponent<PlayerLoadout>();
+        PlayerLoadout ServerViewOfClientLoadout => m_PlayerNetworkObjects[HostId][ClientId].GetComponent<PlayerLoadout>();
+        ItemId ClientItem(WeaponId model) => ClientOwnerLoadout.Inventory.FindModel(model).Value;
+        ItemId ClientRifle => ClientItem(WeaponId.Rifle);
+
+        IEnumerator ClientSetMode(ItemId item, FireMode mode)
+        {
+            ClientOwnerLoadout.Inventory.Get(item).Mode = mode;
+            ClientOwnerLoadout.Publish();
+            yield return WaitForConditionOrTimeOut(() => ServerViewOfClientLoadout.Loadout.Value.Get(item).Mode == mode);
+            AssertOnTimeout("mode du client jamais vu par l'hôte");
+        }
+
+        [UnityTest]
+        public IEnumerator Client_TakesMagOutInSafe_ThenInsertsFromChest()
+        {
+            yield return ClientReady();
+            yield return ClientEquip(WeaponId.Rifle, HandSide.Right);
+            yield return ClientSetMode(ClientRifle, FireMode.Safe);
+            ClientMags.RequestTakeFromWeapon(ClientRifle, HandSide.Left);
+            yield return WaitForConditionOrTimeOut(() => ClientMags.Mirror.InHand(HandSide.Left) != null);
+            AssertOnTimeout("chargeur jamais sorti");
+            Assert.IsTrue(ClientMags.Mirror.Chamber(ClientRifle).Inserted.IsNone);
+            ServerViewOfClientMags.ServerStore(HandSide.Left);
+            yield return WaitForConditionOrTimeOut(() => ClientMags.Mirror.InHand(HandSide.Left) == null);
+            ClientMags.RequestTake(AmmoType.Rifle556, HandSide.Left);
+            yield return WaitForConditionOrTimeOut(() => ClientMags.Mirror.InHand(HandSide.Left) != null);
+            AssertOnTimeout("chargeur jamais pris sur la plaque");
+            ClientMags.RequestInsert(ClientRifle, HandSide.Left);
+            yield return WaitForConditionOrTimeOut(() => !ClientMags.Mirror.Chamber(ClientRifle).Inserted.IsNone);
+            AssertOnTimeout("chargeur jamais engagé");
+            Assert.IsNull(ClientMags.Mirror.InHand(HandSide.Left));
+        }
+
+        [UnityTest]
+        public IEnumerator Server_RefusesTakeOut_NotSafe_WithRounds()
+        {
+            yield return ClientReady();
+            yield return ClientEquip(WeaponId.Rifle, HandSide.Right);
+            Assert.IsFalse(ServerViewOfClientMags.ServerTakeFromWeapon(ClientRifle, HandSide.Left));
+        }
+
+        [UnityTest]
+        public IEnumerator Server_RefusesTakeOut_WithHandHoldingWeapon_OrWeaponNotInHand()
+        {
+            yield return ClientReady();
+            yield return ClientEquip(WeaponId.Rifle, HandSide.Right);
+            yield return ClientSetMode(ClientRifle, FireMode.Safe);
+            Assert.IsFalse(ServerViewOfClientMags.ServerTakeFromWeapon(ClientRifle, HandSide.Right), "main qui tient l'arme");
+            Assert.IsFalse(ServerViewOfClientMags.ServerTakeFromWeapon(ClientItem(WeaponId.Sniper), HandSide.Left), "arme pas en main");
+            Assert.IsTrue(ServerViewOfClientMags.ServerTakeFromWeapon(ClientRifle, HandSide.Left));
+        }
+
+        [UnityTest]
+        public IEnumerator Client_TakeOutThenInsertAtOnce_EndsInserted()
+        {
+            yield return ClientReady();
+            yield return ClientEquip(WeaponId.Rifle, HandSide.Right);
+            yield return ClientSetMode(ClientRifle, FireMode.Safe);
+            ClientMags.RequestTakeFromWeapon(ClientRifle, HandSide.Left);
+            ClientMags.RequestInsert(ClientRifle, HandSide.Left); // même image
+            yield return WaitForConditionOrTimeOut(() => ServerViewOfClientMags.Server.InHand(HandSide.Left) == null
+                                                      && !ServerViewOfClientMags.Server.Chamber(ClientRifle).Inserted.IsNone
+                                                      && ClientMags.Mirror.InHand(HandSide.Left) == null);
+            AssertOnTimeout("le chargeur aurait dû revenir dans l'arme");
+        }
     }
 }

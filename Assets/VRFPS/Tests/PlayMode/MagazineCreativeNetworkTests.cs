@@ -50,8 +50,8 @@ namespace VRFPS.Tests
             yield return WaitForConditionOrTimeOut(() => hostOnClient.View(rifle).Magazine == 10);
             AssertOnTimeout("état de l'hôte non reçu");
             Assert.AreEqual(GameMode.Creative, hostOnClient.Mirror.Settings.Mode);
-            Assert.IsTrue(hostOnClient.Mirror.CanQuickSwap(rifle), "créatif : B accepté même sans chargeur plus plein");
-            Assert.IsTrue(hostMags.Mirror.CanQuickSwap(rifle), "et chez l'hôte propriétaire");
+            Assert.IsFalse(hostOnClient.Mirror.CanQuickSwap(rifle), "créatif aussi : chargeur changé à la main (E4)");
+            Assert.IsFalse(hostMags.Mirror.CanQuickSwap(rifle), "et chez l'hôte propriétaire");
         }
     }
 }
