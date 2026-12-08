@@ -145,6 +145,21 @@ namespace VRFPS.Core
             return true;
         }
 
+        /// <summary>
+        /// Culasse tirée au-delà du seuil puis relâchée : éjecte la balle chambrée (perdue), puis reprend une balle du
+        /// chargeur ; à vide, la culasse reste bloquée ouverte, sans chargeur elle se referme. Arme inconnue : rien.
+        /// </summary>
+        public RackResult Rack(ItemId weapon)
+        {
+            var c = Chamber(weapon);
+            if (c == null) return default;
+            bool live = c.Chambered;
+            c.Chambered = false;
+            Feed(c);
+            if (!IsTube(c) && c.Inserted.IsNone) c.BoltLocked = false;
+            return new RackResult(live, c.Chambered);
+        }
+
         /// <summary>Tests et diagnostic : fixe les balles du chargeur inséré (ou du tube) et la chambre.</summary>
         public void ForceState(ItemId weapon, int loadedRounds, bool chambered)
         {
@@ -207,8 +222,8 @@ namespace VRFPS.Core
 
         /// <summary>
         /// Le chargeur de cette main s'engage dans l'arme. Refusé sans chargeur en main, pour une arme inconnue ou à
-        /// tube, si un chargeur est déjà engagé, ou si le type de munition diffère. Provisoire jusqu'à E5 (culasse) :
-        /// une chambre vide reprend une balle toute seule.
+        /// tube, si un chargeur est déjà engagé, ou si le type de munition diffère. Provisoire sauf pour le pistolet
+        /// (<see cref="ActionRules.ByHand"/>, culasse à armer) : une chambre vide reprend une balle toute seule.
         /// </summary>
         public bool Insert(ItemId weapon, HandSide hand)
         {
@@ -220,7 +235,7 @@ namespace VRFPS.Core
             m.Weapon = weapon;
             m.Slot = 0;
             c.Inserted = m.Id;
-            if (!c.Chambered) Feed(c);
+            if (!c.Chambered && !ActionRules.ByHand(c.Model)) Feed(c); // pistolet : à la culasse (ActionGrip)
             return true;
         }
 

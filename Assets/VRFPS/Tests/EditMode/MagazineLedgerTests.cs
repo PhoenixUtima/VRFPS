@@ -169,6 +169,69 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Insert_Pistol_DoesNotChamber_SlideStaysLocked()
+        {
+            var l = New(); var p = W(WeaponId.Pistol); l.ForceState(p, 0, false);
+            Assert.IsTrue(l.Chamber(p).BoltLocked);
+            l.TakeFromWeapon(p, HandSide.Right, false);
+            l.TakeFromChest(AmmoType.Pistol9, HandSide.Left);
+            Assert.IsTrue(l.Insert(p, HandSide.Left));
+            Assert.AreEqual(new AmmoState(15, false, 15), l.View(p), "culasse à armer à la main");
+            Assert.IsTrue(l.Chamber(p).BoltLocked);
+        }
+
+        [Test]
+        public void Rack_Chambered_EjectsLiveRound_FeedsNext()
+        {
+            var l = New(); var p = W(WeaponId.Pistol);
+            var r = l.Rack(p);
+            Assert.IsTrue(r.EjectedLive);
+            Assert.IsTrue(r.Chambered);
+            Assert.AreEqual(new AmmoState(13, true, 30), l.View(p), "balle éjectée perdue");
+        }
+
+        [Test]
+        public void Rack_EmptyChamber_FeedsFromMag_Unlocks()
+        {
+            var l = New(); var p = W(WeaponId.Pistol); l.ForceState(p, 15, false);
+            l.Chamber(p).BoltLocked = true;
+            var r = l.Rack(p);
+            Assert.IsFalse(r.EjectedLive);
+            Assert.IsTrue(r.Chambered);
+            Assert.AreEqual(new AmmoState(14, true, 30), l.View(p));
+            Assert.IsFalse(l.Chamber(p).BoltLocked);
+        }
+
+        [Test]
+        public void Rack_EmptyMag_StaysLockedOpen()
+        {
+            var l = New(); var p = W(WeaponId.Pistol); l.ForceState(p, 0, false);
+            var r = l.Rack(p);
+            Assert.IsFalse(r.Chambered);
+            Assert.IsTrue(l.Chamber(p).BoltLocked);
+        }
+
+        [Test]
+        public void Rack_NoMag_EjectsRound_SlideCloses()
+        {
+            var l = New(); var p = W(WeaponId.Pistol);
+            l.TakeFromWeapon(p, HandSide.Right, true);
+            var r = l.Rack(p);
+            Assert.IsTrue(r.EjectedLive);
+            Assert.IsFalse(r.Chambered);
+            Assert.IsFalse(l.Chamber(p).BoltLocked, "pas de chargeur vide pour retenir la culasse");
+            Assert.IsFalse(l.ConsumeShot(p));
+        }
+
+        [Test]
+        public void Rack_UnknownWeapon_Nothing()
+        {
+            var l = New();
+            var r = l.Rack(new ItemIdAllocator(9, ItemCreator.Host).Next());
+            Assert.IsFalse(r.EjectedLive || r.Chambered);
+        }
+
+        [Test]
         public void Insert_Refused_WrongType()
         {
             var l = New(); var r = W(WeaponId.Rifle);

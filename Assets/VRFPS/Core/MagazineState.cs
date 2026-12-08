@@ -39,4 +39,16 @@ namespace VRFPS.Core
             Model = model;
         }
     }
+
+    /// <summary>Ce qu'une manœuvre de culasse a fait : balle éjectée (perdue), nouvelle balle chambrée.</summary>
+    public readonly struct RackResult
+    {
+        public readonly bool EjectedLive, Chambered;
+
+        public RackResult(bool ejectedLive, bool chambered)
+        {
+            EjectedLive = ejectedLive;
+            Chambered = chambered;
+        }
+    }
 }
