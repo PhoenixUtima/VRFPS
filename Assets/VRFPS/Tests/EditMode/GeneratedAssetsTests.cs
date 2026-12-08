@@ -119,6 +119,15 @@ namespace VRFPS.Tests
             var local = box.transform.InverseTransformPoint(v.BarrelPoint.position) - box.center;
             var outside = Vector3.Max(Vector3.zero, new Vector3(Mathf.Abs(local.x), Mathf.Abs(local.y), Mathf.Abs(local.z)) - box.size / 2f);
             Assert.Greater(outside.magnitude, GripModel.ContactTolerance, "main de soutien hors de la glissière");
+            // Toute la glissière se prend (pas seulement les stries arrière) ; la main de soutien reste loin.
+            var zone = (BoxCollider)v.ActionZone;
+            foreach (var z in new[] { -0.04f, 0.04f, 0.14f })
+            {
+                var pz = zone.transform.InverseTransformPoint(v.transform.TransformPoint(new Vector3(0f, 0.055f, z)));
+                var half = zone.size * 0.5f;
+                var d = pz - zone.center;
+                Assert.IsTrue(Mathf.Abs(d.x) <= half.x && Mathf.Abs(d.y) <= half.y && Mathf.Abs(d.z) <= half.z, $"glissière prenable à z = {z}");
+            }
             Assert.IsNotNull(v.ChamberRound, "balle chambrée");
             Assert.IsFalse(v.ChamberRound.activeSelf, "cachée au repos");
             Assert.IsFalse(v.ChamberRound.transform.IsChildOf(v.ActionMoving), "dans le canon, fixe");

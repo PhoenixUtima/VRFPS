@@ -89,7 +89,8 @@ namespace VRFPS.EditorTools
                 // Glissière : pièce mobile au repos à l'origine ; la mire et la zone de prise reculent avec elle.
                 v.ActionMoving = slide.Build("Slide", root.transform, $"{MeshDir}/{spec.Id}_Slide.asset", mats).transform;
                 v.ActionAxis = Vector3.back;
-                v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", new Vector3(0f, 0.055f, -0.022f), new Vector3(0.030f, 0.034f, 0.050f));
+                // Toute la glissière se prend pour la manœuvrer (pas seulement les stries arrière).
+                v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", new Vector3(0f, 0.055f, 0.058f), new Vector3(0.032f, 0.036f, 0.212f));
                 sightsParent = v.ActionMoving;
                 // Balle chambrée (étui laiton, pointe), dans l'axe du canon ; l'étui dépasse en arrière du bloc de culasse.
                 var round = new MeshKit();

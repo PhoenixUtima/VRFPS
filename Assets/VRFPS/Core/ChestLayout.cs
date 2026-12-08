@@ -32,7 +32,7 @@ namespace VRFPS.Core
         /// <summary>Hauteur des poches sous les yeux (m), sans mise à l'échelle : le buste ne change pas accroupi.</summary>
         public const float PlateDrop = 0.36f;
         /// <summary>Avancée des poches devant les yeux (m).</summary>
-        public const float PlateForward = 0.12f;
+        public const float PlateForward = 0.09f;
         /// <summary>Écart entre deux poches voisines (m).</summary>
         public const float PouchPitch = 0.075f;
         /// <summary>Chargeurs au plus dans une poche.</summary>
