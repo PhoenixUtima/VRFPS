@@ -44,6 +44,7 @@ namespace VRFPS.EditorTools
             FxBuilder.PlaceAmbientDust(); // poussière dans le soleil sous l'auvent
             AddNightDimmers(); // avant le casque : seuls les textes du stand baissent la nuit
             BuildRig();
+            BuildSessionSettings();
             BuildNetwork();
 
             var boot = new GameObject("SessionBootstrap").AddComponent<SessionBootstrap>();
@@ -388,6 +389,14 @@ namespace VRFPS.EditorTools
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = new Color(0.95f, 0.95f, 0.9f);
             tmp.text = text;
+        }
+
+        /// <summary>Réglages de la partie (menu ≡) : objet réseau de la scène, comme l'heure.</summary>
+        static void BuildSessionSettings()
+        {
+            var go = new GameObject("SessionSettings");
+            go.AddComponent<NetworkObject>();
+            go.AddComponent<VRFPS.Session.SessionSettings>();
         }
 
         static void BuildNetwork()

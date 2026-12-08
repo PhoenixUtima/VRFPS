@@ -220,6 +220,38 @@ namespace VRFPS.Net
         }
     }
 
+    /// <summary>Réglages de la partie : un octet par réglage dans l'ordre de <see cref="SettingId"/>, bornés à la lecture.</summary>
+    public struct SessionSettingsNet : INetworkSerializable, IEquatable<SessionSettingsNet>
+    {
+        SessionValues _values;
+
+        public SessionSettingsNet(SessionValues values) => _values = values;
+
+        public SessionValues Values => _values;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
+        {
+            if (s.IsReader)
+            {
+                var raw = new byte[SessionValues.Count];
+                for (int i = 0; i < raw.Length; i++) s.SerializeValue(ref raw[i]);
+                _values = SessionValues.FromRaw(id => raw[(int)id]);
+            }
+            else
+            {
+                for (int i = 0; i < SessionValues.Count; i++)
+                {
+                    byte b = (byte)_values.Get((SettingId)i);
+                    s.SerializeValue(ref b);
+                }
+            }
+        }
+
+        public bool Equals(SessionSettingsNet o) => _values == o._values;
+        public override bool Equals(object obj) => obj is SessionSettingsNet o && Equals(o);
+        public override int GetHashCode() => _values.GetHashCode();
+    }
+
     /// <summary>
     /// Quelle main tient la poignée, le canon, ou l'arme ailleurs (prise libre) (-1 = aucune), et l'ancre de la main
     /// de soutien (pose de l'arme dans son repère de prise) pour que tous les clients posent l'arme pareil.

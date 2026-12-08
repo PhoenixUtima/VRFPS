@@ -625,7 +625,7 @@ namespace VRFPS.Fx
             {
                 if (!_casings.IsActive(i)) continue;
                 var c = _casings.ItemAt(i);
-                if (!c || c.Held || now - c.Born < FxRules.CasingLife) continue;
+                if (!c || c.Held || now - c.Born < VRFPS.Session.SessionSettings.CasingLife) continue;
                 c.gameObject.SetActive(false);
                 _casings.Release(c);
             }
