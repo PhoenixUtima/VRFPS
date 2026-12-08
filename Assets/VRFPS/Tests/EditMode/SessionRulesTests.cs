@@ -69,6 +69,34 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Ammo_Rows_Active()
+        {
+            foreach (var id in new[] { SettingId.Mode, SettingId.PistolMags, SettingId.RifleMags, SettingId.SniperMags,
+                         SettingId.Shells, SettingId.DroppedMags, SettingId.DroppedDelay })
+                Assert.IsTrue(SessionRules.IsActive(id), id.ToString());
+        }
+
+        [Test]
+        public void ToAmmo_MapsEveryField()
+        {
+            var v = D.With(SettingId.Mode, 1).With(SettingId.PistolMags, 5).With(SettingId.RifleMags, 1).With(SettingId.SniperMags, 0)
+                .With(SettingId.Shells, 12).With(SettingId.DroppedMags, (int)DroppedMagRule.VanishAfter).With(SettingId.DroppedDelay, 3);
+            var a = SessionRules.ToAmmo(v);
+            Assert.AreEqual(GameMode.Creative, a.Mode);
+            Assert.AreEqual(5, a.PistolMags);
+            Assert.AreEqual(1, a.RifleMags);
+            Assert.AreEqual(0, a.SniperMags);
+            Assert.AreEqual(12, a.StartShells);
+            Assert.AreEqual(DroppedMagRule.VanishAfter, a.DroppedMags);
+            Assert.AreEqual(120f, a.DroppedVanishSeconds);
+            var d = SessionRules.ToAmmo(D);
+            var reference = new AmmoSettings();
+            Assert.AreEqual(reference.PistolMags, d.PistolMags);
+            Assert.AreEqual(reference.StartShells, d.StartShells);
+            Assert.AreEqual(reference.DroppedVanishSeconds, d.DroppedVanishSeconds, "défauts identiques à AmmoSettings");
+        }
+
+        [Test]
         public void Personal_OnlyHandedness()
         {
             Assert.IsTrue(SessionRules.IsPersonal(SettingId.LeftHanded));

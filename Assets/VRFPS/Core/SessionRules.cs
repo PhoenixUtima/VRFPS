@@ -186,6 +186,13 @@ namespace VRFPS.Core
             {
                 case SettingId.Time:
                 case SettingId.Casings:
+                case SettingId.Mode:
+                case SettingId.PistolMags:
+                case SettingId.RifleMags:
+                case SettingId.SniperMags:
+                case SettingId.Shells:
+                case SettingId.DroppedMags:
+                case SettingId.DroppedDelay:
                 case SettingId.LeftHanded: return true;
                 default: return false;
             }
@@ -225,5 +232,17 @@ namespace VRFPS.Core
         public static float CasingLifeSeconds(int casingsValue) => CasingSeconds[Clamp(SettingId.Casings, casingsValue)];
 
         public static float DroppedDelaySeconds(int delayValue) => DelaySeconds[Clamp(SettingId.DroppedDelay, delayValue)];
+
+        /// <summary>Réglages des munitions (mode, dotation, chargeurs au sol) tirés des réglages de la partie.</summary>
+        public static AmmoSettings ToAmmo(SessionValues v) => new AmmoSettings
+        {
+            Mode = (GameMode)v.Get(SettingId.Mode),
+            PistolMags = v.Get(SettingId.PistolMags),
+            RifleMags = v.Get(SettingId.RifleMags),
+            SniperMags = v.Get(SettingId.SniperMags),
+            StartShells = v.Get(SettingId.Shells),
+            DroppedMags = (DroppedMagRule)v.Get(SettingId.DroppedMags),
+            DroppedVanishSeconds = DroppedDelaySeconds(v.Get(SettingId.DroppedDelay)),
+        };
     }
 }

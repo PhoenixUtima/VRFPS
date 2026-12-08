@@ -4,6 +4,7 @@ using VRFPS.Core;
 using VRFPS.Fx;
 using VRFPS.Net;
 using VRFPS.Range;
+using VRFPS.Weapons;
 
 namespace VRFPS.Session
 {
@@ -35,6 +36,7 @@ namespace VRFPS.Session
             Net.OnValueChanged += OnNetChanged;
             if (IsServer && TimeOfDay.Current)
                 Net.Value = new SessionSettingsNet(Net.Value.Values.With(SettingId.Time, (int)TimeOfDay.Current.Preset));
+            if (IsServer) ApplyAmmo();
         }
 
         public override void OnNetworkDespawn()
@@ -53,6 +55,19 @@ namespace VRFPS.Session
             if (next == Net.Value.Values) return;
             Net.Value = new SessionSettingsNet(next);
             if (id == SettingId.Time && TimeOfDay.Current) TimeOfDay.Current.Preset = (DayPreset)next.Get(SettingId.Time);
+            ApplyAmmo();
+        }
+
+        /// <summary>Réglages des munitions tirés des réglages actuels.</summary>
+        public AmmoSettings ToAmmo() => SessionRules.ToAmmo(Values);
+
+        /// <summary>Hôte : la dotation des prochains joueurs et les règles des joueurs déjà là suivent le menu.</summary>
+        void ApplyAmmo()
+        {
+            var ammo = ToAmmo();
+            PlayerMagazines.DefaultSettings = ammo;
+            foreach (var o in NetworkManager.SpawnManager.SpawnedObjectsList)
+                if (o.TryGetComponent<PlayerMagazines>(out var mags)) mags.ServerApplySettings(ammo);
         }
 
         /// <summary>Demande venue du réseau : refusée sauf si elle vient de l'hôte lui-même.</summary>

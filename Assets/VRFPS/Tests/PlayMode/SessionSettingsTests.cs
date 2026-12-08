@@ -56,6 +56,7 @@ namespace VRFPS.Tests
             if (_timeRoot) Object.Destroy(_timeRoot);
             if (_weapon) Object.Destroy(_weapon);
             _backup.Restore();
+            PlayerMagazines.DefaultSettings = new AmmoSettings(); // réglage statique : ne pas fuir vers les autres tests
             yield return null;
         }
 
@@ -127,6 +128,24 @@ namespace VRFPS.Tests
             var late = m_ClientNetworkManagers[m_ClientNetworkManagers.Length - 1];
             yield return WaitForConditionOrTimeOut(() => late.SpawnManager.SpawnedObjects.ContainsKey(id));
             Assert.AreEqual(0, late.SpawnManager.SpawnedObjects[id].GetComponent<SessionSettings>().Values.Get(SettingId.Casings));
+        }
+
+        [UnityTest]
+        public IEnumerator Host_ModeChange_ReachesServerLedger()
+        {
+            yield return SpawnSettings();
+            ulong hostId = m_ServerNetworkManager.LocalClientId, clientId = m_ClientNetworkManagers[0].LocalClientId;
+            var clientMagsOnHost = m_PlayerNetworkObjects[hostId][clientId].GetComponent<PlayerMagazines>();
+            var clientMagsOnClient = m_PlayerNetworkObjects[clientId][clientId].GetComponent<PlayerMagazines>();
+            HostSettings.Request(SettingId.Mode, (int)GameMode.Creative);
+            HostSettings.Request(SettingId.PistolMags, 5);
+            yield return null;
+            Assert.AreEqual(GameMode.Creative, PlayerMagazines.DefaultSettings.Mode, "prochaine dotation");
+            Assert.AreEqual(5, PlayerMagazines.DefaultSettings.PistolMags);
+            Assert.AreEqual(GameMode.Creative, clientMagsOnHost.Server.Settings.Mode, "joueur déjà là : tout de suite");
+            Assert.AreEqual(5, clientMagsOnHost.Server.Settings.PistolMags, "au prochain remplissage");
+            yield return WaitForConditionOrTimeOut(() => clientMagsOnClient.Mirror.Settings.Mode == GameMode.Creative);
+            Assert.AreEqual(GameMode.Creative, clientMagsOnClient.Mirror.Settings.Mode, "miroir du client");
         }
 
         [Test]

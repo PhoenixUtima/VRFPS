@@ -32,6 +32,13 @@ namespace VRFPS.Core
         /// <summary>Copie indépendante (chaque ledger d'hôte a la sienne).</summary>
         public AmmoSettings Clone() => (AmmoSettings)MemberwiseClone();
 
+        /// <summary>Reprend tous les réglages de <paramref name="o"/> (le ledger garde sa propre instance).</summary>
+        public void CopyFrom(AmmoSettings o)
+        {
+            Mode = o.Mode; PistolMags = o.PistolMags; RifleMags = o.RifleMags; SniperMags = o.SniperMags;
+            StartShells = o.StartShells; DroppedMags = o.DroppedMags; DroppedVanishSeconds = o.DroppedVanishSeconds;
+        }
+
         /// <summary>Chargeurs de ce type au départ (0 à <see cref="MaxMagsPerType"/>). Créatif : un par type (infini). Cartouches : voir StartShells.</summary>
         public int StartMags(AmmoType type)
         {

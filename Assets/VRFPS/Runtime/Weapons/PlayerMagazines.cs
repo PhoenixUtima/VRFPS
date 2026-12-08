@@ -13,7 +13,7 @@ namespace VRFPS.Weapons
     /// </summary>
     public class PlayerMagazines : NetworkBehaviour
     {
-        /// <summary>Réglages des munitions utilisés par l'hôte (en attendant le menu de l'étape 6).</summary>
+        /// <summary>Réglages des munitions des prochains joueurs, tenus par l'hôte (écrits par SessionSettings depuis le menu).</summary>
         public static AmmoSettings DefaultSettings = new AmmoSettings();
 
         /// <summary>Prefab réseau d'un chargeur lâché au sol.</summary>
@@ -202,6 +202,15 @@ namespace VRFPS.Weapons
 
         public bool ServerQuickSwap(ItemId weapon) => ServerApply(l => l.QuickSwap(weapon));
         public void ServerRefillAll() => ServerApply(l => { l.RefillAll(); return true; });
+
+        /// <summary>Hôte : nouveaux réglages du menu. Mode et chargeurs au sol valent tout de suite, la dotation au prochain remplissage.</summary>
+        public void ServerApplySettings(AmmoSettings s)
+        {
+            if (Server == null) return;
+            Server.Settings.CopyFrom(s);
+            Mode.Value = (byte)Server.Settings.Mode;
+            _dirty = true;
+        }
         public void ServerForceState(ItemId weapon, int loadedRounds, bool chambered) =>
             ServerApply(l => { l.ForceState(weapon, loadedRounds, chambered); return true; });
 
