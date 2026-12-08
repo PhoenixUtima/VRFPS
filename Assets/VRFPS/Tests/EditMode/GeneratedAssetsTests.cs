@@ -16,6 +16,26 @@ namespace VRFPS.Tests
             Assert.IsTrue(m.Success);
             Assert.AreNotEqual("0", m.Groups[1].Value);
         }
+
+        /// <summary>
+        /// Le prefab sur disque (celui du jeu) porte tout ce que la fabrique ajoute (celle des tests) : sinon un
+        /// composant ajouté sans relancer SceneBuilder.BuildAll marche en test et manque au casque.
+        /// </summary>
+        [Test]
+        public void PlayerPrefab_HasEveryComponentOfTheFactory()
+        {
+            var built = new UnityEngine.GameObject("Factory");
+            try
+            {
+                VRFPS.Net.PlayerPrefabFactory.Populate(built);
+                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
+                var have = new System.Collections.Generic.HashSet<System.Type>();
+                foreach (var c in prefab.GetComponentsInChildren<UnityEngine.Component>(true)) if (c) have.Add(c.GetType());
+                foreach (var c in built.GetComponentsInChildren<UnityEngine.Component>(true))
+                    if (c) Assert.IsTrue(have.Contains(c.GetType()), $"{c.GetType().Name} manque à Player.prefab : relancer SceneBuilder.BuildAll");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(built); }
+        }
     }
 }
 

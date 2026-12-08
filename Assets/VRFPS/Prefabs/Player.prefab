@@ -1654,6 +1654,7 @@ GameObject:
   - component: {fileID: 2085287357763639404}
   - component: {fileID: 8569476827391736019}
   - component: {fileID: 7441742483428092173}
+  - component: {fileID: 2673922710531506924}
   - component: {fileID: 2167512740682259872}
   - component: {fileID: 545959740721509118}
   - component: {fileID: 3649158197108676248}
@@ -1818,6 +1819,19 @@ MonoBehaviour:
   - {fileID: 3570885452813261072, guid: a2ddefa2adc38c047923f4c64f62740a, type: 3}
   - {fileID: 0}
   - {fileID: 4131372054184843388, guid: 9ad370462f13ec740a99f4e5ae195838, type: 3}
+--- !u!114 &2673922710531506924
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f9640ebf005ac24c9272ad45b2b0e98, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.MagWellHands
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &2167512740682259872
 MonoBehaviour:
   m_ObjectHideFlags: 0
