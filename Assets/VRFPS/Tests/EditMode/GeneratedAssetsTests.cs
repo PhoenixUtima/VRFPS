@@ -65,6 +65,23 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void MagWeapons_HaveWellZoneMagazineAndGlow_ShotgunNone()
+        {
+            var rig = Rig();
+            foreach (var id in new[] { WeaponId.Pistol, WeaponId.Rifle, WeaponId.Sniper })
+            {
+                var v = rig.Prefabs[(int)id];
+                Assert.IsNotNull(v.MagWell, id + " puits");
+                Assert.IsTrue(v.MagZone && v.MagZone.isTrigger, id + " zone");
+                Assert.IsNotNull(v.Magazine, id + " chargeur");
+                Assert.IsNotNull(v.Magazine.GetComponent<MeshFilter>().sharedMesh, id + " maillage du chargeur");
+                Assert.IsNotNull(v.MagWellGlow, id + " lueur");
+                Assert.IsFalse(v.MagWellGlow.activeSelf, id + " lueur éteinte");
+            }
+            Assert.IsNull(rig.Prefabs[(int)WeaponId.Shotgun].MagWell);
+        }
+
+        [Test]
         public void WeaponPrefabs_HaveNoSolidCollider_SoTheyNeverBlockTheirOwnShots()
         {
             foreach (var v in Rig().Prefabs)

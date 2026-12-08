@@ -23,6 +23,17 @@ namespace VRFPS.Weapons
         public Transform TriggerPoint;
         /// <summary>Pose crosse calée sur cette poignée (générée avec le prefab).</summary>
         public CrosseFit HandFit;
+        /// <summary>
+        /// Entrée du puits de chargeur : up = sens d'insertion (vers l'intérieur de l'arme), right = avant du chargeur.
+        /// Null pour le fusil à pompe (tube).
+        /// </summary>
+        public Transform MagWell;
+        /// <summary>Zone (déclencheur) autour de la partie visible du chargeur, où la main le saisit pour le sortir.</summary>
+        public Collider MagZone;
+        /// <summary>Chargeur engagé de l'arme (maillage à part), caché quand aucun chargeur n'est engagé.</summary>
+        public GameObject Magazine;
+        /// <summary>Surbrillance de l'entrée du puits (Holo), allumée quand un chargeur compatible approche.</summary>
+        public GameObject MagWellGlow;
 
         /// <summary>Distance paume → surface de la zone (0 si la paume est dedans).</summary>
         public static float SurfaceDistance(Collider zone, Vector3 palm) =>

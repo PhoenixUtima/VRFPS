@@ -45,6 +45,17 @@ namespace VRFPS.Tests
                 var bz = Child(go.transform, "BarrelZone", new Vector3(0f, 0.05f, 0.3f)).gameObject.AddComponent<CapsuleCollider>();
                 bz.isTrigger = true; bz.radius = 0.035f; bz.height = 0.2f; bz.direction = 2;
                 v.GripZone = gz; v.BarrelZone = bz;
+                if ((WeaponId)i != WeaponId.Shotgun)
+                {
+                    v.MagWell = Child(go.transform, "MagWell", new Vector3(0f, -0.05f, 0.05f));
+                    v.MagWell.localRotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
+                    v.Magazine = Child(go.transform, "Magazine", Vector3.zero).gameObject;
+                    v.MagWellGlow = Child(v.MagWell, "MagWellGlow", Vector3.zero).gameObject;
+                    v.MagWellGlow.SetActive(false);
+                    var mz = Child(go.transform, "MagZone", new Vector3(0f, -0.09f, 0.05f)).gameObject.AddComponent<BoxCollider>();
+                    mz.isTrigger = true; mz.size = new Vector3(0.04f, 0.08f, 0.06f);
+                    v.MagZone = mz;
+                }
                 rig.Prefabs[i] = v;
             }
             var chest = playerPrefab.GetComponent<ChestRig>();

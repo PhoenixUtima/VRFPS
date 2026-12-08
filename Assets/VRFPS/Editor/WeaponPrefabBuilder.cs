@@ -72,16 +72,22 @@ namespace VRFPS.EditorTools
 
             var model = new MeshKit();
             var irons = new MeshKit();
+            var mag = new MeshKit();
             switch (spec.Id)
             {
-                case WeaponId.Pistol: Pistol(model, irons, d); break;
-                case WeaponId.Rifle: Rifle(model, irons, d); break;
+                case WeaponId.Pistol: Pistol(model, irons, mag, d); break;
+                case WeaponId.Rifle: Rifle(model, irons, mag, d); break;
                 case WeaponId.Shotgun: Shotgun(model, irons, d); break;
-                default: Sniper(model, irons, d); break;
+                default: Sniper(model, irons, mag, d); break;
             }
             var mats = Palette(spec.Id);
             model.Build("Model", root.transform, $"{MeshDir}/{spec.Id}.asset", mats);
             v.IronSights = irons.Build("IronSights", root.transform, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
+            if (spec.Id != WeaponId.Shotgun)
+            {
+                v.Magazine = mag.Build("Magazine", root.transform, $"{MeshDir}/{spec.Id}_Magazine.asset", mats);
+                MagWellParts(root, v, spec.Id, s);
+            }
 
             // Repères (inchangés : les mains, le recul et les viseurs s'y fient).
             v.GripPoint = Point(root, "GripPoint", Vector3.zero);
@@ -256,7 +262,7 @@ namespace VRFPS.EditorTools
 
         // ---------- Pistolet ----------
 
-        static void Pistol(MeshKit k, MeshKit ir, Dims d)
+        static void Pistol(MeshKit k, MeshKit ir, MeshKit mag, Dims d)
         {
             float by = d.BoreY;
             // Glissière, stries arrière et avant, capot de canon dans la fenêtre d'éjection.
@@ -293,7 +299,7 @@ namespace VRFPS.EditorTools
             var panel = Fillet(3, P(0.014f, 0.016f, 0.004f), P(-0.009f, -0.058f, 0.004f), P(-0.041f, -0.058f, 0.004f), P(-0.021f, 0.004f, 0.006f), P(-0.019f, 0.016f, 0.004f));
             k.Extrude(Rub, panel, 0.0148f, 0.0157f, 0.0003f);
             k.Extrude(Rub, panel, -0.0157f, -0.0148f, 0.0003f);
-            k.Box(Poly, new Vector3(0f, -0.0735f, -0.030f), new Vector3(0.031f, 0.007f, 0.052f), 0.002f);
+            mag.Box(Poly, new Vector3(0f, -0.0735f, -0.030f), new Vector3(0.031f, 0.007f, 0.052f), 0.002f);
 
             // Pontet, queue de détente, arrêtoir de culasse, leviers de démontage.
             k.Extrude(Poly, Band(new[] { V(0.021f, 0.010f), V(0.029f, 0.002f), V(0.054f, 0.002f), V(0.064f, 0.008f), V(0.067f, 0.020f), V(0.066f, 0.032f) }, 0.0045f),
@@ -312,7 +318,7 @@ namespace VRFPS.EditorTools
 
         // ---------- Fusil d'assaut ----------
 
-        static void Rifle(MeshKit k, MeshKit ir, Dims d)
+        static void Rifle(MeshKit k, MeshKit ir, MeshKit mag, Dims d)
         {
             float by = d.BoreY;
             // Carcasse supérieure, rail, fenêtre d'éjection, déflecteur, assistance de fermeture, levier d'armement.
@@ -342,16 +348,16 @@ namespace VRFPS.EditorTools
             Trigger(k, RifleTrigger);
 
             // Chargeur courbe et son talon.
-            k.Extrude(Poly, Fillet(3, P(0.058f, 0.030f), P(0.059f, 0.000f), P(0.062f, -0.030f), P(0.068f, -0.060f), P(0.077f, -0.090f),
+            mag.Extrude(Poly, Fillet(3, P(0.058f, 0.030f), P(0.059f, 0.000f), P(0.062f, -0.030f), P(0.068f, -0.060f), P(0.077f, -0.090f),
                 P(0.084f, -0.108f, 0.004f), P(0.134f, -0.100f, 0.004f), P(0.128f, -0.083f), P(0.120f, -0.055f), P(0.114f, -0.025f),
                 P(0.111f, 0.005f), P(0.110f, 0.030f)), -0.0105f, 0.0105f, 0.0018f);
-            k.Extrude(Poly, Fillet(3, P(0.081f, -0.105f, 0.002f), P(0.137f, -0.096f, 0.002f), P(0.139f, -0.104f, 0.002f), P(0.083f, -0.114f, 0.002f)),
+            mag.Extrude(Poly, Fillet(3, P(0.081f, -0.105f, 0.002f), P(0.137f, -0.096f, 0.002f), P(0.139f, -0.104f, 0.002f), P(0.083f, -0.114f, 0.002f)),
                 -0.0122f, 0.0122f, 0.0015f);
             for (int i = 0; i < 3; i++) // nervures
             {
                 float y = -0.020f - i * 0.025f;
                 float z0 = 0.060f + i * 0.004f + (i == 2 ? 0.004f : 0f);
-                k.Box(Poly, new Vector3(0f, y, z0 + 0.026f), new Vector3(0.0222f, 0.003f, 0.036f), 0.001f, Quaternion.Euler(-8f - i * 6f, 0f, 0f));
+                mag.Box(Poly, new Vector3(0f, y, z0 + 0.026f), new Vector3(0.0222f, 0.003f, 0.036f), 0.001f, Quaternion.Euler(-8f - i * 6f, 0f, 0f));
             }
 
             // Garde-main ajouré (octogone fait de bandes, fenêtres sur les flancs), canon, bloc de gaz, cache-flamme.
@@ -428,7 +434,7 @@ namespace VRFPS.EditorTools
 
         // ---------- Fusil de précision à verrou ----------
 
-        static void Sniper(MeshKit k, MeshKit ir, Dims d)
+        static void Sniper(MeshKit k, MeshKit ir, MeshKit mag, Dims d)
         {
             float by = d.BoreY;
             // Boîtier rond, tenon, rail, culasse polie dans la fenêtre, manchon, levier à boule.
@@ -473,7 +479,7 @@ namespace VRFPS.EditorTools
             k.Extrude(Met, Band(new[] { V(0.018f, 0.022f), V(0.022f, 0.004f), V(0.060f, 0.003f), V(0.068f, 0.010f), V(0.070f, 0.026f) }, 0.0045f),
                 -0.0055f, 0.0055f, 0.0012f, Worn);
             Trigger(k, SniperTrigger);
-            k.Box(Met, new Vector3(0f, 0.016f, 0.104f), new Vector3(0.020f, 0.030f, 0.060f), 0.002f, default, Worn);
+            mag.Box(Met, new Vector3(0f, 0.016f, 0.104f), new Vector3(0.020f, 0.030f, 0.060f), 0.002f, default, Worn);
             k.Box(Met, new Vector3(0f, 0.022f, 0.138f), new Vector3(0.008f, 0.006f, 0.006f), 0.001f, default, Worn);
             foreach (float z in new[] { 0.150f, -0.090f })
                 k.Cylinder(Steel, new Vector3(0f, 0.027f, z), Quaternion.Euler(90f, 0f, 0f), 0.004f, 0f, 0.0018f, 0.0004f, 16);
@@ -592,6 +598,65 @@ namespace VRFPS.EditorTools
                     k.Box(Met, new Vector3(x, cy, z), new Vector3(t, sideH, rib), 0.0008f, default, Worn);
                 }
             }
+        }
+
+        /// <summary>
+        /// Puits de chargeur (E4) : entrée et sens d'insertion, zone où la main saisit le chargeur visible, anneau de
+        /// surbrillance (Holo, inactif) à l'entrée.
+        /// </summary>
+        static void MagWellParts(GameObject root, WeaponView v, WeaponId id, Shape s)
+        {
+            Vector3 mouth, insert;
+            Vector2 footprint; // largeur (x), profondeur (z du chargeur)
+            switch (id)
+            {
+                case WeaponId.Pistol:
+                    mouth = new Vector3(0f, -0.070f, -0.029f);
+                    insert = Quaternion.Euler(s.Rake, 0f, 0f) * Vector3.up; // le long de la poignée inclinée
+                    footprint = new Vector2(0.026f, 0.034f);
+                    var pz = BoxZone(root, "MagZone", new Vector3(0f, -0.0735f, -0.030f), new Vector3(0.034f, 0.014f, 0.056f));
+                    v.MagZone = pz;
+                    break;
+                case WeaponId.Rifle:
+                    mouth = new Vector3(0f, 0.030f, 0.084f);
+                    insert = Vector3.up;
+                    footprint = new Vector2(0.024f, 0.054f);
+                    // Capsule le long du chargeur courbe visible, de (0, 0, 0.088) à (0, −0.095, 0.108).
+                    var rz = Zone(root, "MagZone", new Vector3(0f, -0.0475f, 0.098f), 0.022f, 0.141f, 1);
+                    rz.transform.localRotation = Quaternion.Euler(-Mathf.Atan2(0.020f, 0.095f) * Mathf.Rad2Deg, 0f, 0f);
+                    v.MagZone = rz;
+                    break;
+                default:
+                    mouth = new Vector3(0f, 0.026f, 0.104f); // dessous de la crosse
+                    insert = Vector3.up;
+                    footprint = new Vector2(0.022f, 0.062f);
+                    v.MagZone = BoxZone(root, "MagZone", new Vector3(0f, 0.016f, 0.104f), new Vector3(0.026f, 0.036f, 0.066f));
+                    break;
+            }
+            v.MagWell = Point(root, "MagWell", mouth);
+            v.MagWell.localRotation = Quaternion.LookRotation(Vector3.left, insert); // right = avant de l'arme
+
+            // Cadre à l'entrée, dans le repère du puits : avant du chargeur sur x, épaisseur sur z.
+            var glow = new MeshKit();
+            float w = footprint.x + 0.010f, l = footprint.y + 0.010f, t = 0.003f;
+            glow.Box(0, new Vector3(0f, 0f, w / 2f), new Vector3(l, t, t), 0.0005f);
+            glow.Box(0, new Vector3(0f, 0f, -w / 2f), new Vector3(l, t, t), 0.0005f);
+            glow.Box(0, new Vector3(l / 2f, 0f, 0f), new Vector3(t, t, w), 0.0005f);
+            glow.Box(0, new Vector3(-l / 2f, 0f, 0f), new Vector3(t, t, w), 0.0005f);
+            v.MagWellGlow = glow.Build("MagWellGlow", v.MagWell, $"{MeshDir}/{id}_MagWellGlow.asset",
+                new[] { Materials.WithShader("Holo", "VRFPS/Holo") }, castShadows: false);
+            v.MagWellGlow.SetActive(false);
+        }
+
+        static BoxCollider BoxZone(GameObject parent, string name, Vector3 pos, Vector3 size)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent.transform, false);
+            go.transform.localPosition = pos;
+            var c = go.AddComponent<BoxCollider>();
+            c.isTrigger = true;
+            c.size = size;
+            return c;
         }
 
         static Transform Point(GameObject parent, string name, Vector3 pos)

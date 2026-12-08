@@ -158,6 +158,10 @@ MonoBehaviour:
     - 0.75
     - 61
     - 64
+  MagWell: {fileID: 0}
+  MagZone: {fileID: 0}
+  Magazine: {fileID: 0}
+  MagWellGlow: {fileID: 0}
 --- !u!1 &552536239227270007
 GameObject:
   m_ObjectHideFlags: 0

@@ -55,6 +55,7 @@ namespace VRFPS.Tests
             foreach (var r in v.GetComponentsInChildren<MeshRenderer>(true))
             {
                 if (v.MuzzleFlash && r.transform.IsChildOf(v.MuzzleFlash.transform)) continue;
+                if (v.MagWellGlow && r.transform.IsChildOf(v.MagWellGlow.transform)) continue; // surbrillance Holo
                 foreach (var m in r.sharedMaterials)
                 {
                     Assert.IsNotNull(m, $"{v.name}/{r.name}");
