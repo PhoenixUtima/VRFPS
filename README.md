@@ -121,8 +121,10 @@ Ces points ne peuvent pas être testés automatiquement :
   quand on tourne la tête au-delà de 35° ; dégainer par-dessus l'épaule, ranger au même endroit ; lâcher ailleurs → au sol,
   ramassage à la main. Les points d'accroche se règlent dans `HolsterLayout` (portée 16 cm au dos, 14 cm à la cuisse).
 - **Murs** : l'arme glisse le long du mur sans le traverser ; vibration au contact, plus forte quand on pousse.
-- **HUD** : le HUD du viseur apparaît quand l'œil est bien placé et la visière s'efface ; la visière ne gêne jamais le centre ;
-  gâchette de la main du canon → hologramme des balles ; A change le mode de tir et l'affichage suit.
+- **HUD de visée** : en mettant en joue (à la mire comme avec une optique, sans alignement précis), arme et munitions,
+  mode de tir, optique et distance apparaissent autour du centre du regard, par-dessus tout, jamais dans la lunette ;
+  ils disparaissent quand on baisse l'arme. Plus de visière permanente. Gâchette de la main du canon → hologramme des balles ;
+  A change le mode de tir et l'affichage suit.
 - **Fusil à pompe et cartouchière (E8)** : clic à vide après le tir tant qu'on n'a pas pompé ; la douille sort à droite au pompage ;
   la pompe ne bouge pas en visant à deux mains ; pomper une cartouche non tirée l'éjecte. Cartouchière bien placée à la hanche
   (réglages hauteur, écart, sensibilité dans l'onglet Équipement de la tablette), à droite pour un gaucher ; une cartouche

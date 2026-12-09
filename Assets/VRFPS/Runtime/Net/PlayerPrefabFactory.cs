@@ -30,8 +30,7 @@ namespace VRFPS.Net
             root.AddComponent<VRFPS.Player.CasingHands>();
             root.AddComponent<VRFPS.Player.MenuHands>();
             root.AddComponent<VRFPS.Player.ScreenPointer>();
-            root.AddComponent<VRFPS.UI.ReticleHud>();
-            root.AddComponent<VRFPS.UI.HelmetHud>();
+            root.AddComponent<VRFPS.UI.AimHud>();
             root.AddComponent<VRFPS.UI.AmmoHologram>();
 
             avatar.Head = Tracked(root.transform, "Head");

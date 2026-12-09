@@ -1669,8 +1669,7 @@ GameObject:
   - component: {fileID: 4848558418507812262}
   - component: {fileID: 8461921962062679625}
   - component: {fileID: 7192632799429717948}
-  - component: {fileID: 4603050298938056286}
-  - component: {fileID: 9077130261266205173}
+  - component: {fileID: 8323695262975594400}
   - component: {fileID: 8602552520911376620}
   - component: {fileID: 1664080442513128758}
   m_Layer: 0
@@ -2029,7 +2028,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Player.ScreenPointer
   ShowTopMostFoldoutHeaderGroup: 1
---- !u!114 &4603050298938056286
+--- !u!114 &8323695262975594400
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -2038,23 +2037,11 @@ MonoBehaviour:
   m_GameObject: {fileID: 8226706315450110393}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b3d640bfc72d676499ea580d6383017f, type: 3}
+  m_Script: {fileID: 11500000, guid: 4d6a44a48f03b844d8970261e20074d9, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.UI.ReticleHud
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.UI.AimHud
   ShowTopMostFoldoutHeaderGroup: 1
---- !u!114 &9077130261266205173
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8226706315450110393}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e37b70955615194408748d29cce59adb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.UI.HelmetHud
-  ShowTopMostFoldoutHeaderGroup: 1
+  OverlayMaterial: {fileID: 2100000, guid: dc3a1dc073068a04c97d258cca50a7c6, type: 2}
 --- !u!114 &8602552520911376620
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -39,6 +39,7 @@ namespace VRFPS.EditorTools
             root.GetComponent<VRFPS.UI.OpticWheel>().DiscMaterial = disc;
             root.GetComponent<VRFPS.Player.MenuHands>().PanelMaterial = Materials.WithShader("MenuPanel", "VRFPS/Panel");
             root.GetComponent<VRFPS.Sights.RailMount>().GhostMaterial = holo;
+            root.GetComponent<VRFPS.UI.AimHud>().OverlayMaterial = AimHudOverlay();
             root.GetComponent<HolsterRig>().ThighHolster = WeaponPrefabBuilder.BuildThighHolster();
             var chest = root.GetComponent<ChestRig>();
             chest.Plate = WeaponPrefabBuilder.BuildChestPlate();
@@ -53,6 +54,23 @@ namespace VRFPS.EditorTools
             root.GetComponent<PlayerMagazines>().DroppedPrefab = BuildDroppedMagazine();
             VRFPS.Player.Hands.GloveAssets.SaveAndAssign(root); // matériau, texture et maillages des gants
             return Save(root, PlayerPath);
+        }
+
+        /// <summary>
+        /// Police du HUD de visée dessinée par-dessus tout : matériau de la police par défaut avec le shader Overlay,
+        /// enregistré pour être inclus dans la build (même GUID d'une génération à l'autre).
+        /// </summary>
+        static Material AimHudOverlay()
+        {
+            const string path = "Assets/VRFPS/Materials/AimHudOverlay.mat";
+            var font = TMPro.TMP_Settings.defaultFontAsset;
+            var fresh = new Material(font.material) { shader = Shader.Find("TextMeshPro/Mobile/Distance Field Overlay"), name = "AimHudOverlay" };
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!existing) { AssetDatabase.CreateAsset(fresh, path); return fresh; }
+            EditorUtility.CopySerialized(fresh, existing);
+            Object.DestroyImmediate(fresh);
+            EditorUtility.SetDirty(existing);
+            return existing;
         }
 
         /// <summary>Arme lâchée au sol : objet réseau physique (simulé par l'hôte).</summary>

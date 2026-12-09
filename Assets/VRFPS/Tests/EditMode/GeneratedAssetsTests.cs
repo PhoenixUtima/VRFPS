@@ -37,6 +37,18 @@ namespace VRFPS.Tests
             finally { UnityEngine.Object.DestroyImmediate(built); }
         }
 
+        /// <summary>HUD de visée : un seul HUD (AimHud), police Overlay générée ; plus de visière ni de HUD dans la lentille.</summary>
+        [Test]
+        public void PlayerPrefab_HasAimHud_WithOverlayFont()
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
+            var hud = prefab.GetComponent<VRFPS.UI.AimHud>();
+            Assert.IsNotNull(hud, "relancer SceneBuilder.BuildAll");
+            Assert.IsNotNull(hud.OverlayMaterial);
+            StringAssert.Contains("Overlay", hud.OverlayMaterial.shader.name);
+            Assert.IsNotNull(hud.OverlayMaterial.mainTexture, "atlas de la police");
+        }
+
         /// <summary>Cartouchière (E8) : bande à 8 passants et modèle de cartouche branchés sur le prefab joueur.</summary>
         [Test]
         public void PlayerPrefab_HasBandolierModels()

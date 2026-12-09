@@ -38,16 +38,16 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void HelmetElements_NeverInCentral15Degrees()
+        public void AimHud_Elements_AroundCenter_OutsideTheScope()
         {
-            foreach (var (az, el) in HelmetHud.Layout)
+            foreach (var (az, el) in AimHud.Layout)
             {
-                float angle = Vector3.Angle(Vector3.forward, HelmetHud.Direction(az, el));
-                Assert.GreaterOrEqual(angle, 15f, $"élément à {az}°/{el}°");
+                float angle = Vector3.Angle(Vector3.forward, AimHud.Direction(az, el));
+                Assert.GreaterOrEqual(angle, 12f, $"élément à {az}°/{el}° : hors de l'image de la lunette");
+                Assert.LessOrEqual(angle, 20f, $"élément à {az}°/{el}° : lisible sans tourner les yeux");
             }
-            Assert.AreEqual(20f, HelmetHud.SideAzimuth);
-            Assert.AreEqual(0.7f, HelmetHud.Radius); // retour casque : HUD rapproché
-            Assert.AreEqual(-12f, HelmetHud.Elevation);
+            Assert.AreEqual(4, AimHud.Layout.Count);
+            Assert.AreEqual(0.7f, AimHud.Radius);
         }
 
         [Test]
@@ -63,12 +63,32 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void ReticleHud_NeedsAnOpticAndAlignment()
+        public void AimDetect_EyeBehindSightLine_Aiming()
         {
-            Assert.IsFalse(ReticleHud.WantsVisible(Optic.None, 1f), "rien pour les mires");
-            Assert.IsFalse(ReticleHud.WantsVisible(Optic.Scope8x, EyeBox.HudThreshold - 0.01f));
-            Assert.IsTrue(ReticleHud.WantsVisible(Optic.Scope8x, EyeBox.HudThreshold));
-            Assert.IsTrue(ReticleHud.WantsVisible(Optic.RedDot, 0.9f));
+            Assert.IsTrue(AimDetect.Aiming(new Vector3(0f, 0f, -0.3f), Vector3.forward, Vector3.zero, Vector3.forward));
+        }
+
+        [Test]
+        public void AimDetect_Generous_5cmOff_StillAiming_8cmNot()
+        {
+            Assert.IsTrue(AimDetect.Aiming(new Vector3(0.05f, 0f, -0.3f), Vector3.forward, Vector3.zero, Vector3.forward), "5 cm à côté : en joue");
+            Assert.IsTrue(AimDetect.Aiming(new Vector3(0f, -0.055f, -0.08f), Vector3.forward, Vector3.zero, Vector3.forward), "joue basse, œil près de l'optique");
+            Assert.IsFalse(AimDetect.Aiming(new Vector3(0.08f, 0f, -0.3f), Vector3.forward, Vector3.zero, Vector3.forward), "8 cm : arme pas épaulée");
+        }
+
+        [Test]
+        public void AimDetect_EyeInFrontOrTooFar_NotAiming()
+        {
+            Assert.IsFalse(AimDetect.Aiming(new Vector3(0f, 0f, 0.1f), Vector3.forward, Vector3.zero, Vector3.forward), "œil devant le viseur");
+            Assert.IsFalse(AimDetect.Aiming(new Vector3(0f, 0f, -0.7f), Vector3.forward, Vector3.zero, Vector3.forward), "arme tenue loin devant");
+        }
+
+        [Test]
+        public void AimDetect_LookingAway_NotAiming()
+        {
+            var eye = new Vector3(0f, 0f, -0.3f);
+            Assert.IsTrue(AimDetect.Aiming(eye, Quaternion.Euler(0f, 15f, 0f) * Vector3.forward, Vector3.zero, Vector3.forward), "15° : en joue");
+            Assert.IsFalse(AimDetect.Aiming(eye, Quaternion.Euler(0f, 30f, 0f) * Vector3.forward, Vector3.zero, Vector3.forward), "30° : regarde ailleurs");
         }
 
         [Test]
