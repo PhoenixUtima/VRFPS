@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 using VRFPS.Core;
 
 namespace VRFPS.Tests
@@ -66,6 +67,80 @@ namespace VRFPS.Tests
             Assert.IsTrue(SessionRules.IsActive(SettingId.LeftHanded));
             Assert.IsFalse(SessionRules.IsActive(SettingId.CopiesPerModel));
             Assert.IsFalse(SessionRules.IsActive(SettingId.Bots));
+        }
+
+        static readonly SettingId[] Body =
+        {
+            SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach,
+            SettingId.ThighHeight, SettingId.ThighSide, SettingId.ThighReach,
+        };
+
+        [Test]
+        public void Body_Rows_PersonalAndActive()
+        {
+            foreach (var id in Body)
+            {
+                Assert.IsTrue(SessionRules.IsActive(id), id.ToString());
+                Assert.IsTrue(SessionRules.IsPersonal(id), id + " : chaque joueur règle son corps");
+            }
+        }
+
+        [Test]
+        public void Body_Defaults_KeepTheCurrentLayout()
+        {
+            var f = BodyFit.Default;
+            Assert.IsFalse(f.LeftHanded);
+            Assert.AreEqual(Vector3.zero, f.ChestOffset);
+            Assert.AreEqual(ChestLayout.PouchReach, f.PouchReach, 1e-5f);
+            Assert.AreEqual(0f, f.ThighRaise, 1e-5f);
+            Assert.AreEqual(0.2f, f.ThighSide, 1e-5f);
+            Assert.AreEqual(HolsterLayout.ThighReach, f.ThighReach, 1e-5f);
+        }
+
+        [Test]
+        public void Body_Format_InCentimetres()
+        {
+            Assert.AreEqual("0 cm", SessionRules.Format(SettingId.ChestHeight, SessionRules.Default(SettingId.ChestHeight)));
+            Assert.AreEqual("+4 cm", SessionRules.Format(SettingId.ChestHeight, SessionRules.Default(SettingId.ChestHeight) + 2));
+            Assert.AreEqual("−4 cm", SessionRules.Format(SettingId.ChestDistance, SessionRules.Default(SettingId.ChestDistance) - 2));
+            Assert.AreEqual("5 cm", SessionRules.Format(SettingId.ChestReach, SessionRules.Default(SettingId.ChestReach)));
+            Assert.AreEqual("20 cm", SessionRules.Format(SettingId.ThighSide, SessionRules.Default(SettingId.ThighSide)));
+            Assert.AreEqual("20 cm", SessionRules.Format(SettingId.ThighReach, SessionRules.Default(SettingId.ThighReach)));
+            Assert.AreEqual("Plastron : hauteur", SessionRules.Label(SettingId.ChestHeight));
+            Assert.AreEqual("Étui : sensibilité", SessionRules.Label(SettingId.ThighReach));
+        }
+
+        [Test]
+        public void BodyFit_FromValues()
+        {
+            int Def(SettingId id) => SessionRules.Default(id);
+            var v = D.With(SettingId.LeftHanded, 1)
+                .With(SettingId.ChestHeight, Def(SettingId.ChestHeight) + 3)
+                .With(SettingId.ChestDistance, Def(SettingId.ChestDistance) - 3)
+                .With(SettingId.ChestReach, 8)
+                .With(SettingId.ThighHeight, Def(SettingId.ThighHeight) - 5)
+                .With(SettingId.ThighSide, 25)
+                .With(SettingId.ThighReach, Def(SettingId.ThighReach) - 4);
+            var f = BodyFit.From(v);
+            Assert.IsTrue(f.LeftHanded);
+            Assert.AreEqual(0.06f, f.ChestOffset.y, 1e-5f, "plus haut");
+            Assert.AreEqual(-0.06f, f.ChestOffset.z, 1e-5f, "plus près");
+            Assert.AreEqual(0f, f.ChestOffset.x, 1e-5f);
+            Assert.AreEqual(0.08f, f.PouchReach, 1e-5f);
+            Assert.AreEqual(-0.10f, f.ThighRaise, 1e-5f, "plus bas");
+            Assert.AreEqual(0.25f, f.ThighSide, 1e-5f);
+            Assert.AreEqual(0.12f, f.ThighReach, 1e-5f);
+        }
+
+        [Test]
+        public void Body_Bounds()
+        {
+            var lo = BodyFit.From(SessionValues.FromRaw(id => -100));
+            var hi = BodyFit.From(SessionValues.FromRaw(id => 255));
+            Assert.AreEqual(-0.20f, lo.ChestOffset.y, 1e-5f); Assert.AreEqual(0.20f, hi.ChestOffset.y, 1e-5f);
+            Assert.AreEqual(0.03f, lo.PouchReach, 1e-5f); Assert.AreEqual(0.10f, hi.PouchReach, 1e-5f);
+            Assert.AreEqual(0.10f, lo.ThighSide, 1e-5f); Assert.AreEqual(0.30f, hi.ThighSide, 1e-5f);
+            Assert.AreEqual(0.06f, lo.ThighReach, 1e-5f); Assert.AreEqual(0.30f, hi.ThighReach, 1e-5f);
         }
 
         [Test]

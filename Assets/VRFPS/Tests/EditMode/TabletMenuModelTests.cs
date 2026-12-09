@@ -94,7 +94,21 @@ namespace VRFPS.Tests
             CollectionAssert.AreEqual(new[] { SettingId.Mode, SettingId.Time, SettingId.Bots, SettingId.Map }, TabletMenuModel.RowsOf(MenuPage.Partie));
             CollectionAssert.AreEqual(new[] { SettingId.Casings, SettingId.CopiesPerModel, SettingId.DetachedOptics }, TabletMenuModel.RowsOf(MenuPage.Objets));
             Assert.AreEqual(6, TabletMenuModel.RowsOf(MenuPage.Munitions).Count);
-            CollectionAssert.AreEqual(new[] { SettingId.LeftHanded }, TabletMenuModel.RowsOf(MenuPage.Joueur));
+            Assert.AreEqual(SettingId.LeftHanded, TabletMenuModel.RowsOf(MenuPage.Joueur)[0]);
+        }
+
+        [Test]
+        public void JoueurPage_BodySettings_EditableByAGuest()
+        {
+            var m = new TabletMenuModel(false);
+            var rows = TabletMenuModel.RowsOf(MenuPage.Joueur);
+            CollectionAssert.AreEqual(new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach,
+                SettingId.ThighHeight, SettingId.ThighSide, SettingId.ThighReach }, rows);
+            m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Joueur), D, out _, out _);
+            foreach (var r in m.Rows(D)) Assert.IsTrue(r.Editable, r.Label);
+            Assert.IsTrue(m.Press(new TabletButton(TabletButtonKind.Plus, 1), D, out var id, out var value));
+            Assert.AreEqual(SettingId.ChestHeight, id);
+            Assert.AreEqual(SessionRules.Default(SettingId.ChestHeight) + 1, value);
         }
     }
 }

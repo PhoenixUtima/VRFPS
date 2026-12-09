@@ -48,7 +48,8 @@ namespace VRFPS.Core
             new[] { SettingId.Mode, SettingId.Time, SettingId.Bots, SettingId.Map },
             new[] { SettingId.PistolMags, SettingId.RifleMags, SettingId.SniperMags, SettingId.Shells, SettingId.DroppedMags, SettingId.DroppedDelay },
             new[] { SettingId.Casings, SettingId.CopiesPerModel, SettingId.DetachedOptics },
-            new[] { SettingId.LeftHanded },
+            new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach,
+                SettingId.ThighHeight, SettingId.ThighSide, SettingId.ThighReach },
         };
 
         public static readonly string[] PageNames = { "Partie", "Munitions", "Objets", "Joueur" };

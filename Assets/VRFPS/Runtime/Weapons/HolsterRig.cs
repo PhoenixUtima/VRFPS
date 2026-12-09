@@ -40,31 +40,53 @@ namespace VRFPS.Weapons
         /// le rapport à la hauteur debout du joueur (calibrée) dit s'il est accroupi. À partager avec l'avatar.
         /// </summary>
         public float EyeHeight => _eyeHeight.Value;
-        readonly NetworkVariable<bool> _leftHanded = new NetworkVariable<bool>(false,
-            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
-        /// <summary>Gaucher (réglage personnel du menu ≡) : étui de cuisse à gauche, vu ainsi par tous.</summary>
-        public bool LeftHanded => _leftHanded.Value;
+        // Réglages personnels de la page Joueur (seules leurs valeurs comptent) : vus par tous, pour poser l'étui et le
+        // plastron de chacun au bon endroit.
+        readonly NetworkVariable<SessionSettingsNet> _personal = new NetworkVariable<SessionSettingsNet>(
+            new SessionSettingsNet(SessionValues.Defaults), NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
-        /// <summary>Clé des préférences de la machine où le réglage gaucher est gardé d'une partie à l'autre.</summary>
-        public const string SavedHandednessKey = "VRFPS.LeftHanded";
-        /// <summary>Clé utilisée (les tests en prennent une à eux, pour ne pas toucher au réglage du joueur).</summary>
-        public static string HandednessKey = SavedHandednessKey;
+        /// <summary>Corps du joueur réglé au menu (main forte, place et sensibilité du plastron et de l'étui).</summary>
+        public BodyFit Fit => BodyFit.From(_personal.Value.Values);
+        /// <summary>Gaucher (réglage personnel du menu ≡) : étui de cuisse à gauche, vu ainsi par tous.</summary>
+        public bool LeftHanded => Personal(SettingId.LeftHanded) != 0;
+
+        /// <summary>Début des clés des préférences de la machine où les réglages personnels sont gardés d'une partie à l'autre.</summary>
+        public const string SavedPrefsPrefix = "VRFPS.";
+        /// <summary>Début utilisé (les tests en prennent un à eux, pour ne pas toucher aux réglages du joueur).</summary>
+        public static string PrefsPrefix = SavedPrefsPrefix;
+        public const string SavedHandednessKey = SavedPrefsPrefix + "LeftHanded";
+        public static string HandednessKey => PrefKey(SettingId.LeftHanded);
+        public static string PrefKey(SettingId id) => PrefsPrefix + id;
+
+        /// <summary>Supprime les réglages personnels gardés (tests).</summary>
+        public static void DeleteSavedPersonal()
+        {
+            for (int i = 0; i < SessionValues.Count; i++)
+                if (SessionRules.IsPersonal((SettingId)i)) PlayerPrefs.DeleteKey(PrefKey((SettingId)i));
+        }
+
+        public int Personal(SettingId id) => _personal.Value.Values.Get(id);
 
         /// <summary>Propriétaire seulement ; gardé sur la machine pour les parties suivantes.</summary>
-        public void SetLeftHanded(bool on)
+        public void SetPersonal(SettingId id, int value)
         {
-            if (!IsSpawned || !IsOwner) return;
-            if (_leftHanded.Value != on) _leftHanded.Value = on;
-            if (PlayerPrefs.GetInt(HandednessKey, 0) != (on ? 1 : 0))
+            if (!IsSpawned || !IsOwner || !SessionRules.IsPersonal(id)) return;
+            value = SessionRules.Clamp(id, value);
+            if (Personal(id) != value) _personal.Value = new SessionSettingsNet(_personal.Value.Values.With(id, value));
+            if (PlayerPrefs.GetInt(PrefKey(id), SessionRules.Default(id)) != value)
             {
-                PlayerPrefs.SetInt(HandednessKey, on ? 1 : 0);
+                PlayerPrefs.SetInt(PrefKey(id), value);
                 PlayerPrefs.Save();
             }
         }
 
+        public void SetLeftHanded(bool on) => SetPersonal(SettingId.LeftHanded, on ? 1 : 0);
+
         public override void OnNetworkSpawn()
         {
-            if (IsOwner) _leftHanded.Value = PlayerPrefs.GetInt(HandednessKey, 0) != 0;
+            if (!IsOwner) return;
+            _personal.Value = new SessionSettingsNet(SessionValues.FromRaw(id =>
+                SessionRules.IsPersonal(id) ? PlayerPrefs.GetInt(PrefKey(id), SessionRules.Default(id)) : SessionRules.Default(id)));
         }
 
         /// <summary>Accroupissement : 1 debout, plus petit en se baissant.</summary>
@@ -89,13 +111,13 @@ namespace VRFPS.Weapons
         public WeaponLocation? HolsterAt(Vector3 palm)
         {
             UpdateYaw();
-            return HolsterLayout.HolsterAt(palm, _avatar.Head.position, BodyYaw, EyeHeight, LeftHanded);
+            return HolsterLayout.HolsterAt(palm, _avatar.Head.position, BodyYaw, EyeHeight, Fit);
         }
 
         public Vector3 GrabPoint(WeaponLocation holster)
         {
             UpdateYaw();
-            return HolsterLayout.GrabPoint(holster, _avatar.Head.position, BodyYaw, EyeHeight, LeftHanded);
+            return HolsterLayout.GrabPoint(holster, _avatar.Head.position, BodyYaw, EyeHeight, Fit);
         }
 
         /// <summary>Copie affichée de cet exemplaire s'il est dans un étui.</summary>
@@ -145,7 +167,7 @@ namespace VRFPS.Weapons
                     _shown[entry.Item] = s;
                 }
                 var pose = HolsterLayout.WeaponPose(loc, prefab.GripPoint ? prefab.GripPoint.localPosition : Vector3.zero,
-                    _avatar.Head.position, BodyYaw, EyeHeight, LeftHanded);
+                    _avatar.Head.position, BodyYaw, EyeHeight, Fit);
                 s.View.transform.SetPositionAndRotation(pose.position, pose.rotation);
                 if (s.View.Magazine)
                 {
@@ -189,7 +211,7 @@ namespace VRFPS.Weapons
             }
             var pistol = (int)WeaponId.Pistol < _rig.Prefabs.Length ? _rig.Prefabs[(int)WeaponId.Pistol] : null;
             var grip = pistol && pistol.GripPoint ? pistol.GripPoint.localPosition : Vector3.zero;
-            var pose = HolsterLayout.WeaponPose(WeaponLocation.Thigh, grip, _avatar.Head.position, BodyYaw, EyeHeight, LeftHanded);
+            var pose = HolsterLayout.WeaponPose(WeaponLocation.Thigh, grip, _avatar.Head.position, BodyYaw, EyeHeight, Fit);
             _thighHolster.SetPositionAndRotation(pose.position, pose.rotation);
         }
 

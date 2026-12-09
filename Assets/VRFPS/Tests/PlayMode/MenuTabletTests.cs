@@ -52,7 +52,7 @@ namespace VRFPS.Tests
         {
             foreach (var m in Object.FindObjectsByType<MenuTablet>(FindObjectsInactive.Include)) Object.Destroy(m.gameObject);
             Object.Destroy(_templates);
-            PlayerPrefs.DeleteKey(HolsterRig.HandednessKey); // ne pas rendre gauchers les joueurs des tests suivants
+            HolsterRig.DeleteSavedPersonal(); // ne pas rendre gauchers les joueurs des tests suivants
             yield return null;
         }
 
@@ -250,6 +250,39 @@ namespace VRFPS.Tests
             var local = Quaternion.Inverse(onHost.BodyYaw) * (onHost.GrabPoint(WeaponLocation.Thigh) - head);
             Assert.Less(local.x, -0.1f, "étui à la cuisse gauche");
             Assert.AreEqual(SessionValues.Defaults, _hostSettings.Values, "pas un réglage de la partie");
+        }
+
+        [UnityTest]
+        public IEnumerator Guest_BodySettings_MoveChestAndHolster_SeenAndRemembered()
+        {
+            yield return Ready();
+            var onHost = m_PlayerNetworkObjects[HostId][ClientId];
+            var chest = onHost.GetComponent<ChestRig>();
+            var holsters = onHost.GetComponent<HolsterRig>();
+            yield return WaitForConditionOrTimeOut(() => chest.PlateView);
+            var head = onHost.GetComponent<PlayerAvatar>().Head;
+            Vector3 Local(Vector3 p) => Quaternion.Inverse(holsters.BodyYaw) * (p - head.position);
+            var plate0 = Local(chest.PlateView.position);
+            var thigh0 = Local(holsters.GrabPoint(WeaponLocation.Thigh));
+
+            var hands = ClientObj.GetComponent<MenuHands>();
+            hands.Toggle();
+            yield return null;
+            yield return Poke(ClientObj, HandSide.Right, Tab(MenuPage.Joueur));
+            for (int i = 0; i < 2; i++) yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.ChestHeight, MenuPage.Joueur));
+            yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.ChestDistance, MenuPage.Joueur));
+            yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.ThighSide, MenuPage.Joueur));
+            Assert.AreEqual("+4 cm", hands.Tablet.RowValueText(RowOf(SettingId.ChestHeight, MenuPage.Joueur)));
+
+            yield return WaitForConditionOrTimeOut(() => holsters.Fit.ThighSide > 0.205f);
+            yield return null;
+            var plate = Local(chest.PlateView.position);
+            Assert.AreEqual(plate0.y + 0.04f, plate.y, 0.003f, "plastron 4 cm plus haut, vu par l'hôte");
+            Assert.AreEqual(plate0.z + 0.02f, plate.z, 0.003f, "et 2 cm plus loin");
+            Assert.AreEqual(thigh0.x + 0.01f, Local(holsters.GrabPoint(WeaponLocation.Thigh)).x, 0.002f, "étui 1 cm plus écarté");
+            Assert.AreEqual(SessionValues.Defaults, _hostSettings.Values, "pas un réglage de la partie");
+            Assert.AreEqual(SessionRules.Default(SettingId.ChestHeight) + 2, PlayerPrefs.GetInt(HolsterRig.PrefKey(SettingId.ChestHeight), -1),
+                "gardé sur la machine");
         }
     }
 }

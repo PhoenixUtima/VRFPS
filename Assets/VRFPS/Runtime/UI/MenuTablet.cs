@@ -17,8 +17,8 @@ namespace VRFPS.UI
     public class MenuTablet : MonoBehaviour
     {
         public const float Width = 0.36f, Height = 0.24f;
-        const int MaxRows = 6;
-        const float RowTop = 0.058f, RowStep = 0.028f, TabY = 0.095f, HintY = -0.104f;
+        const int MaxRows = 7;
+        const float RowTop = 0.058f, RowStep = 0.025f, TabY = 0.095f, HintY = -0.110f;
         const float HoverDistance = 0.03f;
         /// <summary>Sur un écran : part de sa hauteur occupée, et décalage devant sa surface (m).</summary>
         const float DockFill = 0.96f, DockOffset = 0.006f;

@@ -37,7 +37,7 @@ namespace VRFPS.Core
         public const float PouchPitch = 0.075f;
         /// <summary>Chargeurs au plus dans une poche.</summary>
         public const int PouchCapacity = AmmoSettings.MaxMagsPerType;
-        /// <summary>Distance de prise d'une poche (m) : il faut mettre la main dedans (retour casque : 8 cm était trop sensible).</summary>
+        /// <summary>Distance de prise d'une poche par défaut (m) : main dedans ; réglable (BodyFit.PouchReach).</summary>
         public const float PouchReach = 0.05f;
 
         // Zone de la plaque (repère du corps) : là où relâcher un chargeur le range, et où l'arme tenue désigne sa poche.
@@ -112,15 +112,15 @@ namespace VRFPS.Core
         /// le sont, celle de l'arme tenue (<paramref name="preferred"/>, P6), sinon la plus proche.
         /// </summary>
         public static int TakeTarget(Vector3 palm, Vector3 head, Quaternion bodyYaw, IReadOnlyList<ChestPouch> pouches,
-            Func<AmmoType, bool> hasMag, AmmoType? preferred)
+            Func<AmmoType, bool> hasMag, AmmoType? preferred, float reach = PouchReach)
         {
             if (preferred.HasValue)
             {
                 int i = IndexOf(pouches, preferred.Value);
-                if (i >= 0 && hasMag(preferred.Value) && Vector3.Distance(palm, head + bodyYaw * pouches[i].Local) <= PouchReach) return i;
+                if (i >= 0 && hasMag(preferred.Value) && Vector3.Distance(palm, head + bodyYaw * pouches[i].Local) <= reach) return i;
             }
             int best = -1;
-            float bestDistance = PouchReach;
+            float bestDistance = reach;
             for (int i = 0; i < pouches.Count; i++)
             {
                 if (!hasMag(pouches[i].Type)) continue;

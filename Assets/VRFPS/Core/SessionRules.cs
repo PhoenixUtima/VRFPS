@@ -2,25 +2,30 @@ using System;
 
 namespace VRFPS.Core
 {
-    /// <summary>Réglages du menu ≡. Tous sont ceux de la partie (hôte seul), sauf <see cref="LeftHanded"/>, propre à chaque joueur.</summary>
+    /// <summary>
+    /// Réglages du menu ≡. Tous sont ceux de la partie (hôte seul), sauf ceux de la page Joueur (main forte, plastron,
+    /// étui), propres à chaque joueur (<see cref="SessionRules.IsPersonal"/>).
+    /// </summary>
     public enum SettingId : byte
     {
         Time, Casings, Mode, PistolMags, RifleMags, SniperMags, Shells, DroppedMags, DroppedDelay, CopiesPerModel,
-        DetachedOptics, Bots, Map, LeftHanded
+        DetachedOptics, Bots, Map, LeftHanded, ChestHeight, ChestDistance, ChestReach, ThighHeight, ThighSide, ThighReach
     }
 
     /// <summary>Valeurs de tous les réglages, un octet chacun, toujours bornées.</summary>
     public readonly struct SessionValues : IEquatable<SessionValues>
     {
-        public const int Count = (int)SettingId.LeftHanded + 1;
+        public const int Count = (int)SettingId.ThighReach + 1;
 
         // Pas de tableau : la structure reste une valeur copiable sans allocation (NetworkVariable).
-        readonly byte _time, _casings, _mode, _pistol, _rifle, _sniper, _shells, _dropped, _delay, _copies, _optics, _bots, _map, _left;
+        readonly byte _time, _casings, _mode, _pistol, _rifle, _sniper, _shells, _dropped, _delay, _copies, _optics, _bots, _map, _left,
+            _chestHeight, _chestDistance, _chestReach, _thighHeight, _thighSide, _thighReach;
 
         SessionValues(byte[] v)
         {
             _time = v[0]; _casings = v[1]; _mode = v[2]; _pistol = v[3]; _rifle = v[4]; _sniper = v[5]; _shells = v[6];
             _dropped = v[7]; _delay = v[8]; _copies = v[9]; _optics = v[10]; _bots = v[11]; _map = v[12]; _left = v[13];
+            _chestHeight = v[14]; _chestDistance = v[15]; _chestReach = v[16]; _thighHeight = v[17]; _thighSide = v[18]; _thighReach = v[19];
         }
 
         public static SessionValues Defaults
@@ -59,6 +64,12 @@ namespace VRFPS.Core
                 case SettingId.Bots: return _bots;
                 case SettingId.Map: return _map;
                 case SettingId.LeftHanded: return _left;
+                case SettingId.ChestHeight: return _chestHeight;
+                case SettingId.ChestDistance: return _chestDistance;
+                case SettingId.ChestReach: return _chestReach;
+                case SettingId.ThighHeight: return _thighHeight;
+                case SettingId.ThighSide: return _thighSide;
+                case SettingId.ThighReach: return _thighReach;
                 default: return 0;
             }
         }
@@ -129,9 +140,25 @@ namespace VRFPS.Core
             {
                 case SettingId.CopiesPerModel:
                 case SettingId.DetachedOptics: return 1;
+                case SettingId.ChestReach: return 3;
+                case SettingId.ThighSide: return 10;
+                case SettingId.ThighReach: return 3;
                 default: return 0;
             }
         }
+
+        // Décalages (hauteur, distance) : 0 à 20 par pas de 2 cm, 10 = position d'origine.
+        const int OffsetCentre = 10, OffsetStepCm = 2, OffsetMax = 20;
+
+        static bool IsOffset(SettingId id) =>
+            id == SettingId.ChestHeight || id == SettingId.ChestDistance || id == SettingId.ThighHeight;
+
+        /// <summary>Décalage en mètres d'un réglage de hauteur ou de distance (0 = position d'origine).</summary>
+        public static float OffsetMeters(SettingId id, int value) => (Clamp(id, value) - OffsetCentre) * OffsetStepCm * 0.01f;
+
+        /// <summary>Distance (m) d'un réglage de portée ou d'écart.</summary>
+        public static float Meters(SettingId id, int value) =>
+            Clamp(id, value) * (id == SettingId.ThighReach ? 2 : 1) * 0.01f;
 
         public static int Max(SettingId id)
         {
@@ -145,6 +172,12 @@ namespace VRFPS.Core
                 case SettingId.Shells: return 16;
                 case SettingId.CopiesPerModel: return 5;
                 case SettingId.DetachedOptics: return 8;
+                case SettingId.ChestHeight:
+                case SettingId.ChestDistance:
+                case SettingId.ThighHeight: return OffsetMax;
+                case SettingId.ChestReach: return 10;
+                case SettingId.ThighSide: return 30;
+                case SettingId.ThighReach: return 15; // ×2 cm : 30 cm
                 default: return 0;
             }
         }
@@ -164,6 +197,12 @@ namespace VRFPS.Core
                 case SettingId.DroppedDelay: return 2;
                 case SettingId.CopiesPerModel: return 2;
                 case SettingId.DetachedOptics: return 4;
+                case SettingId.ChestHeight:
+                case SettingId.ChestDistance:
+                case SettingId.ThighHeight: return OffsetCentre;
+                case SettingId.ChestReach: return 5;   // ChestLayout.PouchReach
+                case SettingId.ThighSide: return 20;   // écart d'origine de l'étui
+                case SettingId.ThighReach: return 10;  // 20 cm, HolsterLayout.ThighReach
                 default: return 0;
             }
         }
@@ -193,13 +232,19 @@ namespace VRFPS.Core
                 case SettingId.Shells:
                 case SettingId.DroppedMags:
                 case SettingId.DroppedDelay:
-                case SettingId.LeftHanded: return true;
+                case SettingId.LeftHanded:
+                case SettingId.ChestHeight:
+                case SettingId.ChestDistance:
+                case SettingId.ChestReach:
+                case SettingId.ThighHeight:
+                case SettingId.ThighSide:
+                case SettingId.ThighReach: return true;
                 default: return false;
             }
         }
 
         /// <summary>Réglage propre à chaque joueur (chacun le change), pas un réglage de la partie (hôte seul).</summary>
-        public static bool IsPersonal(SettingId id) => id == SettingId.LeftHanded;
+        public static bool IsPersonal(SettingId id) => id >= SettingId.LeftHanded;
 
         public static string Label(SettingId id)
         {
@@ -219,6 +264,12 @@ namespace VRFPS.Core
                 case SettingId.Bots: return "Bots";
                 case SettingId.Map: return "Carte";
                 case SettingId.LeftHanded: return "Main forte";
+                case SettingId.ChestHeight: return "Plastron : hauteur";
+                case SettingId.ChestDistance: return "Plastron : distance";
+                case SettingId.ChestReach: return "Plastron : sensibilité";
+                case SettingId.ThighHeight: return "Étui : hauteur";
+                case SettingId.ThighSide: return "Étui : écart";
+                case SettingId.ThighReach: return "Étui : sensibilité";
                 default: return id.ToString();
             }
         }
@@ -226,7 +277,15 @@ namespace VRFPS.Core
         public static string Format(SettingId id, int value)
         {
             var names = Names(id);
-            return names != null ? names[Clamp(id, value) - Min(id)] : Clamp(id, value).ToString();
+            if (names != null) return names[Clamp(id, value) - Min(id)];
+            if (IsOffset(id))
+            {
+                int cm = (Clamp(id, value) - OffsetCentre) * OffsetStepCm;
+                return cm == 0 ? "0 cm" : (cm > 0 ? "+" : "−") + Math.Abs(cm) + " cm";
+            }
+            if (id == SettingId.ChestReach || id == SettingId.ThighSide || id == SettingId.ThighReach)
+                return Math.Round(Meters(id, value) * 100f) + " cm";
+            return Clamp(id, value).ToString();
         }
 
         public static float CasingLifeSeconds(int casingsValue) => CasingSeconds[Clamp(SettingId.Casings, casingsValue)];

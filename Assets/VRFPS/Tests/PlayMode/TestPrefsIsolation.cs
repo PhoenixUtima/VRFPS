@@ -14,15 +14,15 @@ namespace VRFPS.Tests
         [OneTimeSetUp]
         public void Isolate()
         {
-            HolsterRig.HandednessKey = "VRFPS.Tests.LeftHanded";
-            PlayerPrefs.DeleteKey(HolsterRig.HandednessKey);
+            HolsterRig.PrefsPrefix = "VRFPS.Tests.";
+            HolsterRig.DeleteSavedPersonal();
         }
 
         [OneTimeTearDown]
         public void Restore()
         {
-            PlayerPrefs.DeleteKey(HolsterRig.HandednessKey);
-            HolsterRig.HandednessKey = HolsterRig.SavedHandednessKey;
+            HolsterRig.DeleteSavedPersonal();
+            HolsterRig.PrefsPrefix = HolsterRig.SavedPrefsPrefix;
         }
     }
 }

@@ -42,7 +42,11 @@ namespace VRFPS.Player
             _holsters = GetComponent<HolsterRig>();
             Tablet = MenuTablet.Create("MenuTablet", PanelMaterial);
             // Réglage personnel : lu et écrit sur son propre joueur, jamais envoyé à l'hôte comme réglage de partie.
-            Tablet.Values = () => SessionSettings.CurrentValues.With(SettingId.LeftHanded, _holsters && _holsters.LeftHanded ? 1 : 0);
+            Tablet.Values = () =>
+            {
+                var game = SessionSettings.CurrentValues;
+                return SessionValues.FromRaw(id => SessionRules.IsPersonal(id) && _holsters ? _holsters.Personal(id) : game.Get(id));
+            };
             Tablet.PersonalChanged += OnPersonalChanged;
             _inputs = FindAnyObjectByType<PlayerInputs>();
             if (_inputs) _inputs.MenuPressed += Toggle;
@@ -56,7 +60,7 @@ namespace VRFPS.Player
 
         void OnPersonalChanged(SettingId id, int value)
         {
-            if (id == SettingId.LeftHanded && _holsters) _holsters.SetLeftHanded(value != 0);
+            if (_holsters) _holsters.SetPersonal(id, value);
         }
 
         public Vector3 FingerTip(HandSide side)

@@ -90,6 +90,14 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void TakeTarget_ReachFromTheSettings()
+        {
+            var palm = head + Start[1].Local + new Vector3(0f, 0.07f, 0f);
+            Assert.AreEqual(-1, ChestLayout.TakeTarget(palm, head, yaw, Start, _ => true, null), "réglage par défaut : 5 cm");
+            Assert.AreEqual(1, ChestLayout.TakeTarget(palm, head, yaw, Start, _ => true, null, 0.08f), "sensibilité 8 cm");
+        }
+
+        [Test]
         public void TakeTarget_HandMustBeInThePouch()
         {
             Assert.LessOrEqual(ChestLayout.PouchReach, 0.05f);
