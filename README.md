@@ -137,6 +137,9 @@ Ces points ne peuvent pas être testés automatiquement :
   le levier n'est pas assez levé ; la douille sort à droite vers 6 cm ; tiré à moitié, la balle se voit dans la fenêtre ;
   gâchette sans effet levier levé ; lâché tout en avant il retombe et se ferme ; insérer un chargeur ne chambre pas ; un
   autre joueur voit le levier et le verrou bouger.
+  Toute la pièce se prend : levier, boule et manchon arrière. Tenu par le manchon (près de l'axe), le verrou coulisse
+  sans tourner : fermé, il ne bouge pas ; ouvert, on le tire et le repousse, et lâché en avant il retombe fermé. À vérifier :
+  la main qui règle la lunette par son arrière ne doit pas attraper le verrou.
 - **Levier d'armement et arrêtoir (E10)** : le levier en T se prend derrière le rail (pas sur un viseur), jamais comme prise
   de soutien ; tiré au bout, la balle sort à droite ; lâché, il revient et chambre ; au tir seule la culasse recule dans la
   fenêtre, le levier ne bouge pas ; dernière balle → culasse bloquée ouverte, levier en avant ; nouveau chargeur puis B → chambré ;

@@ -70,13 +70,64 @@ namespace VRFPS.Tests
 
         IEnumerator HoldAndGrabBolt()
         {
+            yield return HoldSniper();
+            yield return Grab();
+        }
+
+        IEnumerator HoldSniper()
+        {
             HostAvatar.Head.SetPositionAndRotation(new Vector3(0f, 1.6f, 0f), Quaternion.identity);
             HostAvatar.LeftHand.SetPositionAndRotation(new Vector3(-0.2f, 1.2f, 0.3f), Quaternion.LookRotation(Vector3.up, Vector3.back));
             HostAvatar.RightHand.SetPositionAndRotation(new Vector3(0.2f, 1.2f, 0.3f), Quaternion.LookRotation(Vector3.up, Vector3.back));
             yield return null; yield return null;
             Assert.IsTrue(HostLoadout.Equip(Sniper, HandSide.Right));
             yield return null; yield return null;
-            yield return Grab();
+        }
+
+        /// <summary>Main gauche sur le manchon arrière du verrou, presque sur l'axe du canon.</summary>
+        IEnumerator GrabShroud()
+        {
+            HostAvatar.LeftHand.position = HostRig.Current.BoltLift.TransformPoint(new Vector3(0f, 0.005f, -0.05f));
+            HostHands.GripPressed(HandSide.Left);
+            yield return null; yield return null;
+            Assert.IsTrue(HostAction.Holds(HandSide.Left), "la main gauche tient le manchon");
+        }
+
+        /// <summary>Toute la pièce se prend : le manchon fait coulisser le verrou, sans le tourner (trop près de l'axe).</summary>
+        [UnityTest]
+        public IEnumerator Bolt_GrabbedByShroud_DoesNotTurn_ClosedStaysShut()
+        {
+            yield return HoldSniper();
+            yield return GrabShroud();
+            var v = HostRig.Current;
+            HostAvatar.LeftHand.position += v.transform.up * 0.03f - v.transform.right * 0.03f;
+            yield return null; yield return null;
+            Assert.AreEqual(0f, Lift(v), 1f, "le manchon ne lève pas le levier");
+            Assert.IsFalse(HostAction.IsOpen(Sniper));
+            yield return Pull(0.04f);
+            Assert.AreEqual(0f, Travel(v), 0.001f, "fermé : il ne recule pas");
+            Assert.IsTrue(Chamber.Chambered);
+        }
+
+        [UnityTest]
+        public IEnumerator Bolt_OpenedByKnob_SlidByShroud_FallsClosedWhenReleasedForward()
+        {
+            yield return HoldAndGrabBolt();
+            yield return Rotate(55f);
+            yield return Pull(0.04f);
+            HostHands.GripReleased(HandSide.Left);
+            yield return null; yield return null;
+            yield return GrabShroud();
+            yield return Pull(0.03f);
+            Assert.AreEqual(0.07f, Travel(HostRig.Current), 0.006f, "tiré par le manchon");
+            Assert.AreEqual(55f, Lift(HostRig.Current), 3f, "le levier reste levé");
+            yield return Pull(-0.09f);
+            Assert.AreEqual(0f, Travel(HostRig.Current), 0.001f, "repoussé par le manchon");
+            Assert.AreEqual(55f, Lift(HostRig.Current), 3f, "toujours levé : la main ne le tourne pas");
+            HostHands.GripReleased(HandSide.Left);
+            yield return new WaitForSeconds(0.6f);
+            Assert.AreEqual(0f, Lift(HostRig.Current), 1f, "lâché en avant : retombe");
+            Assert.IsFalse(HostAction.IsOpen(Sniper));
         }
 
         IEnumerator Grab()

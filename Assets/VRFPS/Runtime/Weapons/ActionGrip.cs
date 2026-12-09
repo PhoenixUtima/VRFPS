@@ -27,6 +27,8 @@ namespace VRFPS.Weapons
         public const float SpringSeconds = 0.05f;
         /// <summary>Temps de chute du levier lâché tout en avant (de la levée complète à fermé).</summary>
         public const float BoltFallSeconds = 0.12f;
+        /// <summary>Paume à moins de cette distance de l'axe du canon (m) à la prise : le verrou coulisse sans tourner.</summary>
+        public const float BoltTurnRadius = 0.02f;
 
         PlayerAvatar _avatar;
         PlayerLoadout _loadout;
@@ -57,6 +59,8 @@ namespace VRFPS.Weapons
         HandSide? _boltHand;
         Vector3 _boltPalm;
         float _boltAngleRef, _boltAngleBase, _boltTravelBase;
+        /// <summary>Verrou tenu loin de l'axe (levier, boule) : la main le tourne ; sur le manchon, il ne fait que coulisser.</summary>
+        bool _boltTurns;
 
         // Arrêtoir (B) : blocage demandé à l'hôte, la pièce tenue ne revient plus sous le seuil en attendant.
         float _caughtUntil = -1f;
@@ -111,7 +115,7 @@ namespace VRFPS.Weapons
             if (_chest && _chest.Carries(hand)) return false;
             var v = _rig.Current;
             if (!v || v.Item.IsNone || !v.ActionMoving || !v.ActionZone || !ActionRules.ByHand(v.Id)) return false;
-            if (WeaponView.SurfaceDistance(v.ActionZone, palm) > GripModel.ContactTolerance) return false;
+            if (v.ActionDistance(palm) > GripModel.ContactTolerance) return false;
             if (ActionRules.BoltAction(v.Id)) return GrabBolt(hand, palm, v);
             var rule = ActionRules.For(v.Id);
             _hand = hand;
@@ -141,6 +145,7 @@ namespace VRFPS.Weapons
             _boltHand = hand;
             _boltPalm = palm;
             _boltAngleRef = HandAngle(v, palm);
+            _boltTurns = HandRadius(v, palm) >= BoltTurnRadius;
             _boltAngleBase = _bolt.Angle;
             _boltTravelBase = _bolt.Travel;
             Haptics.Pulse(hand, 0.2f, 0.02f);
@@ -150,9 +155,18 @@ namespace VRFPS.Weapons
         /// <summary>Angle (degrés) de la paume autour de l'axe du canon, vu de l'arrière : 0 à droite, 90 en haut.</summary>
         static float HandAngle(WeaponView v, Vector3 palm)
         {
+            var p = AroundAxis(v, palm);
+            return Mathf.Atan2(p.y, p.x) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>Distance (m) de la paume à l'axe du canon : trop près, l'angle n'a pas de sens.</summary>
+        static float HandRadius(WeaponView v, Vector3 palm) => AroundAxis(v, palm).magnitude;
+
+        static Vector2 AroundAxis(WeaponView v, Vector3 palm)
+        {
             var pivot = v.BoltLift ? v.BoltLift.position : v.transform.position;
             var p = v.transform.InverseTransformPoint(palm) - v.transform.InverseTransformPoint(pivot);
-            return Mathf.Atan2(p.y, p.x) * Mathf.Rad2Deg;
+            return new Vector2(p.x, p.y);
         }
 
         /// <summary>
@@ -306,7 +320,7 @@ namespace VRFPS.Weapons
             {
                 var hand = _boltHand.Value;
                 var palm = _avatar.Hand(hand).position;
-                float angle = _boltAngleBase + Mathf.DeltaAngle(_boltAngleRef, HandAngle(v, palm));
+                float angle = _boltTurns ? _boltAngleBase + Mathf.DeltaAngle(_boltAngleRef, HandAngle(v, palm)) : _boltAngleBase;
                 float travel = _boltTravelBase + Vector3.Dot(palm - _boltPalm, v.transform.TransformDirection(v.ActionAxis));
                 Handle(_bolt.Step(angle, travel), v, _boltItem, _boltModel, hand);
             }

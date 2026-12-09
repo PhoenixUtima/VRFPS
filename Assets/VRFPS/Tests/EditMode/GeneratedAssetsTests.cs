@@ -220,6 +220,20 @@ namespace VRFPS.Tests
             Assert.Greater(knob.x, 0.02f, "boule à droite");
             Assert.Less(knob.y, 0f, "boule sous l'axe au repos");
             Assert.GreaterOrEqual(Mathf.Min(box.size.x, box.size.y, box.size.z), 0.039f, "zone large (~4 cm)");
+            // Toute la pièce se prend : levier, boule et manchon arrière (repère de l'arme, verrou au repos).
+            float by = v.BoltLift.localPosition.y;
+            foreach (var p in new[] { new Vector3(0f, by, -0.120f), new Vector3(0.012f, by, -0.115f), new Vector3(0f, by + 0.010f, -0.138f),
+                                      new Vector3(0f, by, -0.148f), new Vector3(0.040f, by - 0.023f, -0.090f), new Vector3(0.016f, by, -0.079f) })
+            {
+                bool inside = false;
+                foreach (var c in v.ActionZone.GetComponents<BoxCollider>())
+                {
+                    var d = c.transform.InverseTransformPoint(v.transform.TransformPoint(p)) - c.center;
+                    var h = c.size * 0.5f;
+                    if (Mathf.Abs(d.x) <= h.x && Mathf.Abs(d.y) <= h.y && Mathf.Abs(d.z) <= h.z) inside = true;
+                }
+                Assert.IsTrue(inside, $"verrou prenable en {p}");
+            }
             Assert.IsNotNull(v.EjectionBolt, "verrou vu dans la fenêtre");
             Assert.AreEqual(v.transform, v.EjectionBolt.parent);
             Assert.Greater(v.EjectionBolt.localPosition.x, 0.01f, "fenêtre à droite");

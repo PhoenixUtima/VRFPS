@@ -104,6 +104,9 @@ namespace VRFPS.Tests
                     var az = Child(v.BoltLift, "ActionZone", new Vector3(0.04f, -0.02f, -0.01f)).gameObject.AddComponent<BoxCollider>();
                     az.isTrigger = true; az.size = new Vector3(0.04f, 0.04f, 0.04f);
                     v.ActionZone = az;
+                    // Manchon arrière (sur l'axe, 5 cm derrière le pivot) : prenable aussi.
+                    var shroud = az.gameObject.AddComponent<BoxCollider>();
+                    shroud.isTrigger = true; shroud.center = new Vector3(-0.04f, 0.02f, -0.04f); shroud.size = new Vector3(0.03f, 0.03f, 0.04f);
                     v.EjectionBolt = Child(go.transform, "EjectionBolt", new Vector3(0.016f, 0.07f, -0.03f));
                     v.EjectionPortLength = 0.07f;
                     v.ChamberRound = Child(go.transform, "ChamberRound", new Vector3(0.007f, 0.06f, 0f)).gameObject;

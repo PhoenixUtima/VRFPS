@@ -146,6 +146,13 @@ namespace VRFPS.EditorTools
                 v.BoltLift = lift.Build("BoltLift", v.ActionMoving, $"{MeshDir}/{spec.Id}_BoltLift.asset", mats).transform;
                 v.BoltLift.localPosition = new Vector3(0f, d.BoreY, 0f);
                 v.ActionZone = BoxZone(v.BoltLift.gameObject, "ActionZone", new Vector3(0.032f, -0.012f, -0.086f), new Vector3(0.045f, 0.040f, 0.040f));
+                // Toute la pièce se prend (comme la glissière du pistolet) : manchon arrière aussi, sur l'axe. Pavé qui
+                // contient tout le disque du manchon : il le couvre encore quand le levier est levé. Tenu là, le verrou
+                // coulisse sans tourner (ActionGrip.BoltTurnRadius).
+                var shroud = v.ActionZone.gameObject.AddComponent<BoxCollider>();
+                shroud.isTrigger = true;
+                shroud.center = new Vector3(0f, 0f, -0.129f) - v.ActionZone.transform.localPosition;
+                shroud.size = new Vector3(0.030f, 0.030f, 0.046f);
                 // Fenêtre d'éjection : verrou poli vu dans la fenêtre, raccourci quand le verrou recule.
                 var port = new MeshKit();
                 port.Box(Steel, new Vector3(0f, 0f, SniperPortLength / 2f), new Vector3(0.0016f, 0.012f, SniperPortLength), 0.0004f);

@@ -44,7 +44,10 @@ namespace VRFPS.Weapons
         public Transform ActionMoving;
         /// <summary>Direction du recul de la pièce, dans le repère de l'arme (normalisée).</summary>
         public Vector3 ActionAxis = Vector3.back;
-        /// <summary>Zone où la main libre attrape la pièce (arrière de la glissière), portée par elle.</summary>
+        /// <summary>
+        /// Zone où la main libre attrape la pièce mobile, portée par elle. Les autres colliders du même objet en font
+        /// partie (verrou : levier et manchon arrière), voir <see cref="ActionDistance"/>.
+        /// </summary>
         public Collider ActionZone;
         /// <summary>
         /// Verrou (fusil de précision, E9) : levier et corps du verrou, enfant de <see cref="ActionMoving"/>, pivot sur
@@ -80,6 +83,16 @@ namespace VRFPS.Weapons
         public Transform EjectionBolt;
         /// <summary>Longueur de la fenêtre d'éjection (m).</summary>
         public float EjectionPortLength;
+
+        /// <summary>Distance paume → la plus proche des zones de la pièce mobile (∞ sans zone).</summary>
+        public float ActionDistance(Vector3 palm)
+        {
+            if (!ActionZone) return float.PositiveInfinity;
+            float best = float.PositiveInfinity;
+            foreach (var c in ActionZone.GetComponents<Collider>())
+                if (c.enabled) best = Mathf.Min(best, SurfaceDistance(c, palm));
+            return best;
+        }
 
         /// <summary>Distance paume → surface de la zone (0 si la paume est dedans).</summary>
         public static float SurfaceDistance(Collider zone, Vector3 palm) =>
