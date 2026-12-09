@@ -167,6 +167,40 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Rack_EjectedLiveRound_IsLoose_Pickable()
+        {
+            var l = New();
+            var rifle = W(WeaponId.Rifle);
+            l.ForceState(rifle, 10, true);
+            Assert.IsTrue(l.Rack(rifle).EjectedLive);
+            Assert.AreEqual(1, l.LooseRounds(AmmoType.Rifle556), "balle éjectée au sol");
+            Assert.IsTrue(l.PickRound(HandSide.Left, AmmoType.Rifle556));
+            l.ForceState(rifle, 10, false);
+            Assert.IsFalse(l.Rack(rifle).EjectedLive);
+            Assert.AreEqual(0, l.LooseRounds(AmmoType.Rifle556), "rien éjecté : rien au sol");
+        }
+
+        [Test]
+        public void LockOpen_EjectedLiveRound_IsLoose()
+        {
+            var l = New();
+            var pistol = W(WeaponId.Pistol);
+            l.ForceState(pistol, 5, true);
+            Assert.IsTrue(l.LockOpen(pistol).EjectedLive);
+            Assert.AreEqual(1, l.LooseRounds(AmmoType.Pistol9));
+        }
+
+        [Test]
+        public void Rack_Shotgun_LiveShell_NotLoose()
+        {
+            var l = New();
+            var shotgun = W(WeaponId.Shotgun);
+            l.ForceState(shotgun, 3, true);
+            Assert.IsTrue(l.Rack(shotgun).EjectedLive);
+            Assert.AreEqual(0, l.LooseRounds(AmmoType.Shell12), "cartouche de chasse : simple effet");
+        }
+
+        [Test]
         public void Refill_ClearsLooseRounds()
         {
             var l = New();

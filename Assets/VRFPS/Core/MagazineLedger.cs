@@ -171,6 +171,7 @@ namespace VRFPS.Core
             bool live = c.Chambered, spent = c.Spent;
             c.Chambered = false;
             c.Spent = false;
+            if (live) EjectLoose(c);
             Feed(c);
             if (IsTube(c) || c.Inserted.IsNone) c.BoltLocked = false;
             return new RackResult(live, spent, c.Chambered);
@@ -187,8 +188,16 @@ namespace VRFPS.Core
             bool live = c.Chambered, spent = c.Spent;
             c.Chambered = false;
             c.Spent = false;
+            if (live) EjectLoose(c);
             c.BoltLocked = true;
             return new RackResult(live, spent, false);
+        }
+
+        /// <summary>Balle chambrée éjectée par une manœuvre : cartouche au sol, ramassable (E11) ; pas le fusil à pompe.</summary>
+        void EjectLoose(ChamberState c)
+        {
+            if (IsTube(c)) return;
+            _loose[(int)WeaponCatalog.Get(c.Model).Ammo]++;
         }
 
         /// <summary>

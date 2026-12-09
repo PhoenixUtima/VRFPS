@@ -36,3 +36,13 @@ directement dans la chambre d'une arme sans chargeur, ou la remettre dans un cha
 - Sons : sortie du chargeur = clic léger ; chambrage = fermeture de culasse ; retour au chargeur = son d'insertion.
 - Chambrer à la main ne remet pas de chargeur : l'arme tire une balle puis reste culasse bloquée (pistolet, fusil
   d'assaut) ou attend la manœuvre (précision).
+
+## Complément (validé « Oui », 2026-12-09) : balle éjectée ramassable
+
+- Une balle chambrée éjectée par une manœuvre (glissière, levier, verrou, ou B culasse tirée) devient une cartouche
+  à l'unité : elle sort par la fenêtre comme avant, retombe, et se ramasse, se chambre, se rend au chargeur comme les autres.
+- Pas pour le fusil à pompe (une cartouche de chasse éjectée reste un simple effet, comme avant).
+- Registre : Rack et LockOpen comptent la balle éjectée parmi les cartouches au sol (hôte).
+- Réseau : le tireur la montre tout de suite (numéro à lui) et passe ce numéro avec la manœuvre ; l'hôte la diffuse ;
+  sans numéro (manœuvre décidée par l'hôte), l'hôte en attribue un dans une plage à part (≥ 0x8000).
+
