@@ -160,7 +160,6 @@ namespace VRFPS.Tests
             Assert.IsFalse(v.ChamberRound.transform.IsChildOf(v.ActionMoving), "dans le canon, fixe");
             Assert.IsNotNull(v.SupportHold, "main de soutien sous la poignée");
             Assert.Less(v.SupportHold.localPosition.y, -0.07f, "sous le talon");
-            Assert.IsNull(rig.Prefabs[(int)WeaponId.Rifle].ActionMoving, "Rifle : pas encore");
             foreach (var id in new[] { WeaponId.Rifle, WeaponId.Shotgun, WeaponId.Sniper })
                 Assert.IsNull(rig.Prefabs[(int)id].SupportHold, id + " : main sur le garde-main");
         }
@@ -175,6 +174,29 @@ namespace VRFPS.Tests
             Assert.AreEqual(0.05f, v.EjectionPortLength, 1e-4f);
             Assert.Greater(v.EjectionBolt.localPosition.x, 0.01f, "côté droit");
             Assert.IsNotNull(v.ChamberRound, "cartouche de chambre");
+            Assert.IsFalse(v.ChamberRound.activeSelf);
+        }
+
+        [Test]
+        public void Rifle_HasChargingHandle_StaysForward_ZoneBehindRail_EjectionPort()
+        {
+            var v = Rig().Prefabs[(int)WeaponId.Rifle];
+            Assert.IsNotNull(v.ActionMoving, "levier d'armement");
+            Assert.AreEqual(Vector3.zero, v.ActionMoving.localPosition);
+            Assert.Less(v.ActionAxis.z, -0.99f);
+            Assert.IsTrue(v.HandleStaysForward, "le levier ne recule pas au tir");
+            Assert.IsNotNull(v.ActionMoving.GetComponent<MeshFilter>().sharedMesh, "maillage du T");
+            Assert.IsNotNull(v.ActionZone);
+            Assert.IsTrue(v.ActionZone.transform.IsChildOf(v.ActionMoving));
+            var box = (BoxCollider)v.ActionZone;
+            var c = box.transform.localPosition + box.center;
+            Assert.Less(c.z + box.size.z / 2f, v.RailStart.localPosition.z, "zone derrière le rail");
+            Assert.Greater(c.y, v.Muzzle.localPosition.y, "au-dessus de l'axe, sous le rail");
+            Assert.GreaterOrEqual(box.size.x, 0.039f, "le T se prend des deux côtés (~4 cm)");
+            Assert.IsNotNull(v.EjectionBolt, "culasse vue dans la fenêtre");
+            Assert.Greater(v.EjectionBolt.localPosition.x, 0.01f, "fenêtre à droite");
+            Assert.Greater(v.EjectionPortLength, 0.04f);
+            Assert.IsNotNull(v.ChamberRound);
             Assert.IsFalse(v.ChamberRound.activeSelf);
         }
 

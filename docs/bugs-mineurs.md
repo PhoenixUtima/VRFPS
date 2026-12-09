@@ -11,6 +11,7 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 | 2026-12-08 | Culasse du pistolet (ActionGrip) | Son de culasse joué chez le propriétaire seulement ; balle éjectée affichée comme une douille (sans pointe) | RackFxRpc porte déjà l'éjection aux autres : y ajouter le son ; maillage de cartouche dans le pool des douilles |
 | 2026-12-08 | Culasse du pistolet, client | Après la manœuvre, le compteur (+1) et la culasse bloquée attendent la réponse de l'hôte (pas de prédiction) | rejouer Rack dans le miroir comme PredictShot |
 - Pistolet : la zone de prise de la glissière (prioritaire) recouvre le viseur monté ; l'attraper pour l'enlever risque de manœuvrer la glissière (déjà le cas avec l'ancienne zone arrière).
-- À faire avec les autres culasses mobiles : comme au pistolet, toute la pièce mobile se prend pour la manœuvrer, jamais comme prise de soutien.
+- ~~À faire avec les autres culasses mobiles : jamais comme prise de soutien.~~ fait en E10 (WeaponRig refuse la prise sur la zone d'action).
 - 2026-12-09 (E8) : `FireControl.BeginReload`/`IsReloading` et `AudioLogic.ReloadSequence` ne servent plus depuis le retrait de B : à supprimer lors d'une passe de nettoyage.
 - 2026-12-09 (E9) : comme la glissière et la pompe, les sons du verrou (levée, ouverture, fermeture) ne sont joués que chez le tireur ; les autres voient bouger le levier et le verrou sans les entendre. Au contrôle de chambre du fusil de précision, seul l'étui de la balle se voit (la pointe reste sous la fenêtre).
+- 2026-12-09 (E10) : les sons de l'arrêtoir (B) et du levier d'armement ne sont joués que chez le tireur, comme les autres manœuvres. B ne se prédit pas : sur un client, la culasse ne se bloque ou ne se libère qu'à la réponse de l'hôte.

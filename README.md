@@ -31,9 +31,11 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Tenir l'arme ailleurs (crosse, carcasse, bout du canon…) | gâchette latérale **au contact** de l'arme : elle reste tenue là où on l'a attrapée (sans tirer) ; avec l'autre main sur la poignée, cette main sert de soutien pour viser à deux mains |
 | Tirer | gâchette principale de la main sur la poignée |
 | Voir les balles restantes (hologramme) | gâchette principale de la main sur le canon |
-| Recharger (chargeurs) | à la main : prendre un chargeur dans une poche du plastron (gâchette latérale, main libre), l'emboîter dans l'arme, armer ; sortir le chargeur engagé avec l'autre main (B ne recharge plus) |
+| Recharger (chargeurs) | à la main : prendre un chargeur dans une poche du plastron (gâchette latérale, main libre), l'emboîter dans l'arme, armer ; sortir le chargeur engagé avec l'autre main ; insérer un chargeur ne chambre pas : armer ou B si la culasse est bloquée |
 | Pomper (fusil à pompe) | la main qui tient le garde-main est la pompe : la tirer vers soi (la douille sort), puis la repousser (une cartouche monte) ; lâchée à mi-course, elle reste ouverte |
 | Manœuvrer le verrou (fusil de précision) | main libre sur la boule du levier (gâchette latérale) : lever le levier (au moins 45°), tirer le verrou vers soi (la douille sort), le repousser (une balle monte), rabaisser le levier ; lâché tout en avant il retombe seul, lâché reculé il reste ouvert |
+| Armer (fusil d'assaut) | main libre sur le levier en T à l'arrière, sous le bout du rail (gâchette latérale) : le tirer vers soi (la balle sort vers 4 cm), le lâcher : il revient seul et chambre ; tiré à moitié, la balle se voit dans la fenêtre |
+| Bloquer / libérer la culasse (pistolet, fusil d'assaut) | **B** : glissière ou levier tiré au bout → culasse bloquée ouverte (la balle chambrée sort) ; culasse bloquée → B la libère, elle avance et chambre |
 | Charger des cartouches | prendre une cartouche à la cartouchière (hanche côté main faible, gâchette latérale), l'approcher de la fenêtre sous le fusil à pompe tenu par l'autre main : elle entre seule ; lâchée près de la cartouchière elle y retourne, ailleurs elle est perdue |
 | Changer le mode de tir (coup par coup / rafale / auto) | **A** |
 | Dégainer une arme longue | main par-dessus l'épaule (droite : fusil, gauche : précision au départ), gâchette latérale |
@@ -134,4 +136,9 @@ Ces points ne peuvent pas être testés automatiquement :
   le levier n'est pas assez levé ; la douille sort à droite vers 6 cm ; tiré à moitié, la balle se voit dans la fenêtre ;
   gâchette sans effet levier levé ; lâché tout en avant il retombe et se ferme ; insérer un chargeur ne chambre pas ; un
   autre joueur voit le levier et le verrou bouger.
+- **Levier d'armement et arrêtoir (E10)** : le levier en T se prend derrière le rail (pas sur un viseur), jamais comme prise
+  de soutien ; tiré au bout, la balle sort à droite ; lâché, il revient et chambre ; au tir seule la culasse recule dans la
+  fenêtre, le levier ne bouge pas ; dernière balle → culasse bloquée ouverte, levier en avant ; nouveau chargeur puis B → chambré ;
+  levier ou glissière tiré + B → reste ouverte ; une main sur la glissière, le levier ou le verrou ne tient jamais l'arme à deux mains ;
+  un autre joueur voit le levier et la culasse bouger.
 - **Performance** : au moins 72 images/s en permanence, lunette ×8 comprise (Frame Timing / OVR Metrics).

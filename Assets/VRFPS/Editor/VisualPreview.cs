@@ -237,6 +237,39 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] captures pompe OK");
         }
 
+        /// <summary>Levier d'armement du fusil d'assaut (E10) : au repos, tiré, culasse bloquée (levier en avant), contrôle de chambre.</summary>
+        public static void CaptureRifleHandle()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.6f, 0.7f);
+            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.42f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.2f, 0.18f, 0.16f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.5f;
+            sun.transform.rotation = Quaternion.Euler(35f, -120f, 0f);
+            var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Weapons/Rifle.prefab"));
+            var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
+            var c = go.transform.TransformPoint(new Vector3(0f, 0.08f, -0.05f));
+            var eye = c + new Vector3(0.28f, 0.14f, -0.14f);
+            Shoot(cam, eye, c, "handle_Rifle_rest", 35f);
+            Shoot(cam, eye, c, "handle_Rifle_rest", 35f); // 2e prise : la première sort trop sombre
+            view.ActionMoving.localPosition = view.ActionAxis * VRFPS.Core.ActionRules.For(VRFPS.Core.WeaponId.Rifle).MaxTravel;
+            view.EjectionBolt.localScale = new Vector3(1f, 1f, 0f);
+            Shoot(cam, eye, c, "handle_Rifle_pulled", 35f);
+            view.ActionMoving.localPosition = Vector3.zero;
+            Shoot(cam, eye, c, "handle_Rifle_locked", 35f);
+            view.ActionMoving.localPosition = view.ActionAxis * 0.025f;
+            view.EjectionBolt.localScale = new Vector3(1f, 1f, VRFPS.Core.EjectionPort.BoltCover(0.025f, view.EjectionPortLength));
+            view.ChamberRound.SetActive(true);
+            var portAt = view.EjectionBolt.position + go.transform.forward * (view.EjectionPortLength / 2f);
+            Shoot(cam, portAt + new Vector3(0.2f, 0.06f, -0.05f), portAt, "handle_Rifle_presscheck", 30f);
+            Object.DestroyImmediate(go);
+            Debug.Log("[VRFPS] captures levier OK");
+        }
+
         /// <summary>Verrou du fusil de précision (E9) : fermé, levier levé, verrou tiré, contrôle de chambre.</summary>
         public static void CaptureSniperBolt()
         {

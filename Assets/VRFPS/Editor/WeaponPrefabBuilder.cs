@@ -78,7 +78,7 @@ namespace VRFPS.EditorTools
             switch (spec.Id)
             {
                 case WeaponId.Pistol: Pistol(model, irons, mag, slide, d); break;
-                case WeaponId.Rifle: Rifle(model, irons, mag, d); break;
+                case WeaponId.Rifle: Rifle(model, irons, mag, slide, d); break;
                 case WeaponId.Shotgun: Shotgun(model, irons, slide, d); break;
                 default: Sniper(model, irons, mag, slide, lift, d); break;
             }
@@ -124,6 +124,29 @@ namespace VRFPS.EditorTools
                 var hull = new MeshKit();
                 hull.Cylinder(0, new Vector3(0.0072f, 0.071f, 0f), default, 0.0090f, EjectPortZ0 + 0.002f, EjectPortZ0 + EjectPortLength - 0.002f, 0.001f, 20);
                 v.ChamberRound = hull.Build("ChamberRound", root.transform, $"{MeshDir}/{spec.Id}_Chamber.asset", new[] { Materials.Textured("ChamberShellRed", "GunWorn", 0.05f, new Color(0.75f, 0.1f, 0.07f)) }, castShadows: false);
+                v.ChamberRound.SetActive(false);
+            }
+            if (spec.Id == WeaponId.Rifle)
+            {
+                // Levier d'armement en T (E10) : il ne suit que la main ; la culasse vue dans la fenêtre suit la course, le
+                // recul et le blocage. Zone (T des deux côtés) derrière le rail : pas sur un viseur monté en arrière.
+                v.ActionMoving = slide.Build("ChargingHandle", root.transform, $"{MeshDir}/{spec.Id}_Handle.asset", mats).transform;
+                v.ActionAxis = Vector3.back;
+                v.HandleStaysForward = true;
+                v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", new Vector3(0f, 0.0915f, -0.106f), new Vector3(0.045f, 0.025f, 0.030f));
+                var carrier = new MeshKit();
+                carrier.Box(Steel, new Vector3(0f, 0f, RiflePortLength / 2f), new Vector3(0.0016f, 0.013f, RiflePortLength), 0.0004f);
+                carrier.Box(Met, new Vector3(0.0010f, 0.003f, RiflePortLength * 0.8f), new Vector3(0.0008f, 0.004f, 0.005f), 0.0003f); // ergot d'extracteur
+                v.EjectionBolt = carrier.Build("EjectionBolt", root.transform, $"{MeshDir}/{spec.Id}_Carrier.asset", mats).transform;
+                v.EjectionBolt.localPosition = new Vector3(0.0140f, RiflePortY, RiflePortZ0);
+                v.EjectionPortLength = RiflePortLength;
+                // Balle de 5,56 affleurant la fenêtre : vue au contrôle de chambre.
+                var round = new MeshKit();
+                var axis = new Vector3(0.0083f, RiflePortY, 0f);
+                round.Cylinder(0, axis, default, 0.0048f, RiflePortZ0 + 0.003f, RiflePortZ0 + 0.040f, 0.0007f, 20);
+                round.Cylinder(0, axis, default, 0.0030f, RiflePortZ0 + 0.040f, RiflePortZ0 + RiflePortLength - 0.002f, 0.0026f, 16);
+                var brass = Materials.Textured("ChamberBrass", "GunWorn", 0.05f, new Color(0.95f, 0.72f, 0.36f));
+                v.ChamberRound = round.Build("ChamberRound", root.transform, $"{MeshDir}/{spec.Id}_Chamber.asset", new[] { brass }, castShadows: false);
                 v.ChamberRound.SetActive(false);
             }
             if (spec.Id == WeaponId.Sniper)
@@ -451,19 +474,22 @@ namespace VRFPS.EditorTools
 
         // ---------- Fusil d'assaut ----------
 
-        static void Rifle(MeshKit k, MeshKit ir, MeshKit mag, Dims d)
+        static void Rifle(MeshKit k, MeshKit ir, MeshKit mag, MeshKit handle, Dims d)
         {
             float by = d.BoreY;
-            // Carcasse supérieure, rail, fenêtre d'éjection, déflecteur, assistance de fermeture, levier d'armement.
+            // Carcasse supérieure, rail, fenêtre d'éjection (fond sombre ; la culasse y est une pièce à part), déflecteur,
+            // assistance de fermeture.
             k.Extrude(Met, Fillet(3, P(-0.100f, 0.061f, 0.002f), P(0.145f, 0.061f, 0.002f), P(0.145f, 0.095f, 0.002f), P(-0.100f, 0.095f, 0.003f)),
                 -0.0115f, 0.0115f, 0.0018f, Worn);
             Rail(k, Met, Worn, d.RailY, d.RailZ0 - 0.012f, d.RailZ1 + 0.012f, 0.0945f);
-            k.Box(Met, new Vector3(0.0121f, 0.0765f, 0.030f), new Vector3(0.0014f, 0.016f, 0.058f), 0.0006f, default, Worn);
-            k.Box(Steel, new Vector3(0.0124f, 0.0765f, 0.012f), new Vector3(0.0012f, 0.004f, 0.006f), 0.0004f);
+            k.Box(Rub, new Vector3(0.0120f, RiflePortY, RiflePortZ0 + RiflePortLength / 2f), new Vector3(0.0012f, 0.015f, RiflePortLength + 0.002f), 0.0004f);
             k.Extrude(Met, Fillet(3, P(-0.014f, 0.066f, 0.002f), P(0.002f, 0.066f, 0.002f), P(-0.004f, 0.092f, 0.004f), P(-0.014f, 0.092f, 0.002f)),
                 0.0110f, 0.0175f, 0.0012f, Worn);
             k.Cylinder(Met, new Vector3(0.0150f, 0.084f, 0f), default, 0.0048f, -0.052f, -0.026f, 0.001f, 20);
-            k.Box(Met, new Vector3(0f, 0.0915f, -0.104f), new Vector3(0.036f, 0.006f, 0.010f), 0.0015f, default, Worn);
+            // Levier d'armement en T (E10, mobile) : barre en T à l'arrière, tige sous le rail, loquet à gauche.
+            handle.Box(Met, new Vector3(0f, 0.0915f, -0.104f), new Vector3(0.036f, 0.006f, 0.010f), 0.0015f, default, Worn);
+            handle.Box(Met, new Vector3(0f, 0.0905f, -0.055f), new Vector3(0.008f, 0.005f, 0.090f), 0.0010f, default, Worn);
+            handle.Box(Steel, new Vector3(-0.0150f, 0.0925f, -0.101f), new Vector3(0.006f, 0.003f, 0.012f), 0.0008f);
 
             // Carcasse inférieure avec puits de chargeur, axes, arrêtoir, sélecteur, bouton d'éjection du chargeur.
             k.Extrude(Met, Fillet(3, P(-0.096f, 0.0615f), P(-0.096f, 0.047f, 0.006f), P(-0.030f, 0.034f, 0.004f), P(0.050f, 0.034f, 0.002f),
@@ -520,6 +546,8 @@ namespace VRFPS.EditorTools
         const float EjectPortZ0 = 0.015f, EjectPortLength = 0.050f;
         // Fenêtre d'éjection du fusil de précision (côté droit du boîtier).
         const float SniperPortZ0 = -0.004f, SniperPortLength = 0.058f;
+        // Fenêtre d'éjection du fusil d'assaut (côté droit de la carcasse supérieure).
+        const float RiflePortZ0 = 0.001f, RiflePortLength = 0.058f, RiflePortY = 0.0765f;
 
         static void Shotgun(MeshKit k, MeshKit ir, MeshKit pumpKit, Dims d)
         {

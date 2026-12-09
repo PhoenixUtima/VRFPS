@@ -441,6 +441,7 @@ MonoBehaviour:
   ActionAxis: {x: 0, y: 0, z: -1}
   ActionZone: {fileID: 4613813950997835747}
   BoltLift: {fileID: 5963566356188231124}
+  HandleStaysForward: 0
   ChamberRound: {fileID: 7217396186690620691}
   SupportHold: {fileID: 0}
   LoadingPort: {fileID: 0}
