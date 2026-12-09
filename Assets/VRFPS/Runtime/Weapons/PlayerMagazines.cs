@@ -447,6 +447,76 @@ namespace VRFPS.Weapons
             return ServerApply(l => l.Insert(weapon, hand));
         }
 
+        // ---------- E8 : cartouches du fusil à pompe, une par main ----------
+
+        /// <summary>Partout : une cartouche relâchée hors de la bande tombe (effet de chute, elle est perdue).</summary>
+        public event Action<Vector3, Vector3> ShellDropped;
+
+        /// <summary>Propriétaire : cette main prend une cartouche dans la cartouchière.</summary>
+        public void RequestTakeShell(HandSide hand)
+        {
+            if (IsOwner) TakeShellRpc((byte)hand);
+        }
+
+        /// <summary>Propriétaire : la cartouche de cette main entre dans le tube de l'arme tenue par l'autre main.</summary>
+        public void RequestLoadShell(ItemId weapon, HandSide hand)
+        {
+            if (IsOwner) LoadShellRpc(weapon.Value, (byte)hand);
+        }
+
+        /// <summary>Propriétaire : cette main relâche sa cartouche, sur la bande (<paramref name="onBelt"/>) ou ailleurs.</summary>
+        public void RequestReleaseShell(HandSide hand, bool onBelt, Vector3 position, Vector3 velocity)
+        {
+            if (IsOwner) ReleaseShellRpc((byte)hand, onBelt, position, velocity);
+        }
+
+        [Rpc(SendTo.Server)]
+        void TakeShellRpc(byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerTakeShell((HandSide)hand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void LoadShellRpc(uint weapon, byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerLoadShell(new ItemId(weapon), (HandSide)hand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void ReleaseShellRpc(byte hand, bool onBelt, Vector3 position, Vector3 velocity, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerReleaseShell((HandSide)hand, onBelt, position, velocity);
+        }
+
+        /// <summary>Hôte : la main prend une cartouche. Refusé si elle tient l'arme, un chargeur, une cartouche, ou bande vide.</summary>
+        public bool ServerTakeShell(HandSide hand)
+        {
+            if (Server == null || HandHoldsWeapon(hand)) return false;
+            return ServerApply(l => l.TakeShell(hand));
+        }
+
+        /// <summary>Hôte : la cartouche de cette main entre dans le tube de l'arme en main, tenue par l'autre main.</summary>
+        public bool ServerLoadShell(ItemId weapon, HandSide hand)
+        {
+            if (!WeaponInOtherHand(weapon, hand, out _)) return false;
+            return ServerApply(l => l.LoadShell(weapon, hand));
+        }
+
+        /// <summary>Hôte : la main relâche sa cartouche : rendue sur la bande, ou perdue (chute vue par tous). Faux sans cartouche.</summary>
+        public bool ServerReleaseShell(HandSide hand, bool onBelt, Vector3 position, Vector3 velocity)
+        {
+            if (Server == null || !Server.ShellInHand(hand)) return false;
+            bool ok = ServerApply(l => { if (onBelt) l.ReturnShell(hand); else l.DropShell(hand); return true; });
+            if (ok && !onBelt && IsSpawned) ShellDroppedRpc(position, velocity);
+            return ok;
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        void ShellDroppedRpc(Vector3 position, Vector3 velocity) => ShellDropped?.Invoke(position, velocity);
+
         /// <summary>Hôte (tests, diagnostic) : range le chargeur de cette main sur la plaque, puis publie.</summary>
         public bool ServerStore(HandSide hand) => ServerApply(l => l.StoreInChest(hand));
 
