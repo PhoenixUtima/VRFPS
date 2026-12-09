@@ -293,7 +293,7 @@ namespace VRFPS.Net
         {
             _grip = Side(grip);
             _barrel = Side(barrel);
-            _free = barrel.HasValue ? (sbyte)-1 : Side(free);
+            _free = free.HasValue && free != barrel && free != grip ? Side(free) : (sbyte)-1;
             _hasAnchor = anchor.HasValue;
             _anchorPos = anchor.HasValue ? anchor.Value.position : Vector3.zero;
             _anchorRot = anchor.HasValue ? anchor.Value.rotation : Quaternion.identity;
@@ -307,8 +307,8 @@ namespace VRFPS.Net
         public HandSide? GripHand => _grip < 0 ? null : (HandSide)_grip;
         public HandSide? BarrelHand => _barrel < 0 ? null : (HandSide)_barrel;
         public HandSide? FreeHand => _free < 0 ? null : (HandSide)_free;
-        /// <summary>Main de soutien : canon ou prise libre.</summary>
-        public HandSide? SupportHand => BarrelHand ?? FreeHand;
+        /// <summary>Main de soutien qui porte : prise libre, sinon canon.</summary>
+        public HandSide? SupportHand => FreeHand ?? BarrelHand;
         public Pose? Anchor => _hasAnchor ? new Pose(_anchorPos, _anchorRot) : null;
         public bool IsHeld => _grip >= 0 || _barrel >= 0 || _free >= 0;
 

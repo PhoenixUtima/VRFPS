@@ -133,7 +133,7 @@ namespace VRFPS.Weapons
             var r = _loadout.GripModel.Release(hand);
             if (r != ReleaseResult.ReturnedToInventory)
             {
-                if (r == ReleaseResult.ReleasedGrip) Reanchor();
+                ReanchorAfter(r);
                 if (r != ReleaseResult.None) _loadout.Publish();
                 return r != ReleaseResult.None;
             }
@@ -167,8 +167,19 @@ namespace VRFPS.Weapons
         {
             // Perte de suivi : l'arme est rangée, jamais lâchée au sol.
             if (r == ReleaseResult.ReturnedToInventory) { _loadout.Stow(); return; }
-            if (r == ReleaseResult.ReleasedGrip) Reanchor();
+            ReanchorAfter(r);
             if (r != ReleaseResult.None) _loadout.Publish();
+        }
+
+        /// <summary>
+        /// Poignée lâchée, ou une des deux mains sans poignée (crosse + canon) : la main qui reste garde l'arme là où
+        /// elle est.
+        /// </summary>
+        void ReanchorAfter(ReleaseResult r)
+        {
+            if (r == ReleaseResult.ReleasedGrip
+                || ((r == ReleaseResult.ReleasedBarrel || r == ReleaseResult.ReleasedFree) && !_loadout.GripModel.GripHand.HasValue))
+                Reanchor();
         }
 
         /// <summary>La poignée vient d'être lâchée : la main de soutien garde l'arme là où elle est (aucun saut).</summary>
@@ -296,6 +307,20 @@ namespace VRFPS.Weapons
                 if (aim && (supportWorld - hand.position).magnitude >= TwoHandAim.MinHandSpacing)
                     rot = TwoHandAim.WeaponRotation(hand.position, rot, supportWorld, gripLocal, supportLocal);
                 pos = hand.position - rot * gripLocal;
+            }
+            else if (grip.FreeHand.HasValue && grip.BarrelHand.HasValue && grip.Anchor is Pose stock)
+            {
+                // Crosse (prise libre) + canon, personne sur la poignée : la main de la crosse porte, l'arme vise vers
+                // la main du canon (arme longue).
+                var free = FramePose(grip.FreeHand.Value);
+                var carried = GripModel.Carry(free, stock);
+                var pivotLocal = GripModel.HandPointInWeapon(stock);
+                var barrelWorld = _avatar.Hand(grip.BarrelHand.Value).position;
+                rot = carried.rotation;
+                if (spec.LongGun && TwoHandAim.CanAim(pivotLocal, barrelLocal))
+                    rot = TwoHandAim.WeaponRotation(free.position, rot, barrelWorld, pivotLocal, barrelLocal);
+                pos = free.position - rot * pivotLocal;
+                twoHanded = true;
             }
             else if (grip.SupportHand.HasValue && grip.Anchor is Pose anchor)
             {

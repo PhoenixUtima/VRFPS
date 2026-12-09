@@ -187,14 +187,72 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void FreeHold_OtherHandOnBarrelOrBody_Nothing()
+        public void FreeHold_OtherHandTakesBarrel_BothHold_KeepsAnchor()
+        {
+            // Choix utilisateur 2026-12-09 : arme tenue par la crosse, rien n'empêche de prendre le canon de l'autre main.
+            var g = new GripModel();
+            g.ForceFree(HandSide.Left, SomeAnchor);
+            Assert.AreEqual(GrabResult.TookBarrel, g.TryGrab(HandSide.Right, Far, 0f, 0f, Pose.identity));
+            Assert.AreEqual(HandSide.Left, g.FreeHand);
+            Assert.AreEqual(HandSide.Right, g.BarrelHand);
+            Assert.IsNull(g.GripHand, "personne sur la poignée : on ne tire pas");
+            Assert.AreEqual(HandSide.Left, g.SupportHand, "la main de la crosse porte l'arme");
+            Assert.AreEqual(GripPart.Free, g.PartOf(HandSide.Left));
+            Assert.AreEqual(GripPart.Barrel, g.PartOf(HandSide.Right));
+            AssertPose(SomeAnchor, g.Anchor, "le point d'ancrage reste celui de la crosse");
+        }
+
+        [Test]
+        public void FreeHold_OtherHandElsewhereOnBody_Nothing()
         {
             var g = new GripModel();
             g.ForceFree(HandSide.Left, SomeAnchor);
-            Assert.AreEqual(GrabResult.None, g.TryGrab(HandSide.Right, Far, 0f, 0f, Pose.identity));
             Assert.AreEqual(GrabResult.None, g.TryGrab(HandSide.Right, Far, Far, 0f, Pose.identity));
             Assert.AreEqual(HandSide.Left, g.FreeHand);
             Assert.IsNull(g.BarrelHand);
+        }
+
+        [Test]
+        public void BarrelHold_OtherHandOnBody_BothHold_AnchorOfThatHand()
+        {
+            var g = new GripModel();
+            g.ForceBarrel(HandSide.Left);
+            Assert.AreEqual(GrabResult.TookFree, g.TryGrab(HandSide.Right, Far, Far, 0f, SomeAnchor));
+            Assert.AreEqual(HandSide.Left, g.BarrelHand);
+            Assert.AreEqual(HandSide.Right, g.FreeHand);
+            AssertPose(SomeAnchor, g.Anchor);
+        }
+
+        [Test]
+        public void FreeAndBarrel_ReleaseEither_OtherKeepsWeapon()
+        {
+            var g = new GripModel();
+            g.ForceFree(HandSide.Left, SomeAnchor);
+            g.TryGrab(HandSide.Right, Far, 0f, 0f, Pose.identity);
+            Assert.AreEqual(ReleaseResult.ReleasedFree, g.Release(HandSide.Left));
+            Assert.IsTrue(g.IsHeld);
+            Assert.AreEqual(HandSide.Right, g.BarrelHand);
+            Assert.AreEqual(HandSide.Right, g.SupportHand);
+            Assert.IsNull(g.FreeHand);
+            Assert.AreEqual(GrabResult.TookGrip, g.TryGrab(HandSide.Left, 0f, Far), "la main revient sur la poignée");
+
+            g.ForceFree(HandSide.Left, SomeAnchor);
+            g.TryGrab(HandSide.Right, Far, 0f, 0f, Pose.identity);
+            Assert.AreEqual(ReleaseResult.ReleasedBarrel, g.Release(HandSide.Right));
+            Assert.AreEqual(HandSide.Left, g.FreeHand);
+            Assert.IsNull(g.BarrelHand);
+            AssertPose(SomeAnchor, g.Anchor);
+            Assert.AreEqual(ReleaseResult.ReturnedToInventory, g.Release(HandSide.Left));
+        }
+
+        [Test]
+        public void Set_FromNetwork_RestoresFreeAndBarrelTogether()
+        {
+            var g = new GripModel();
+            g.Set(null, HandSide.Right, HandSide.Left, SomeAnchor);
+            Assert.AreEqual(HandSide.Right, g.BarrelHand);
+            Assert.AreEqual(HandSide.Left, g.FreeHand);
+            AssertPose(SomeAnchor, g.Anchor);
         }
 
         [Test]

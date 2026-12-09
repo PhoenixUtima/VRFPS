@@ -219,6 +219,60 @@ namespace VRFPS.Tests
             AssertSamePose(before, view.transform, 0.002f, MaxDeg, "l'arme reste où elle est");
         }
 
+        /// <summary>
+        /// « Crosse » : le fusil de test n'en a pas (son corps commence à la poignée) ; point du rail entre la poignée et
+        /// le garde-main, hors des deux zones — même règle (prise libre derrière le canon).
+        /// </summary>
+        static readonly Vector3 Stock = new Vector3(0f, 0.07f, 0.1f);
+
+        [UnityTest]
+        public IEnumerator StockHeld_OtherHandTakesBarrel_AimsAlongHands_NoJump()
+        {
+            // Choix utilisateur 2026-12-09 : tenue par la crosse, l'autre main peut prendre le canon.
+            yield return HoldRifleRight();
+            var view = Rig.Current;
+            var stockPalm = view.transform.TransformPoint(Stock);
+            AssertNoZone(view, stockPalm);
+            Avatar.LeftHand.SetPositionAndRotation(stockPalm, Quaternion.Euler(0f, 10f, 80f));
+            yield return Frames();
+            Hands.GripPressed(HandSide.Left);
+            yield return Frames();
+            Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand, "crosse tenue (prise libre)");
+            Hands.GripReleased(HandSide.Right);
+            yield return Frames();
+
+            var before = PoseOf(view.transform);
+            var barrelPoint = view.BarrelPoint.position;
+            Physics.SyncTransforms();
+            Assert.LessOrEqual(WeaponView.SurfaceDistance(view.BarrelZone, barrelPoint), GripModel.ContactTolerance);
+            Avatar.RightHand.position = barrelPoint;
+            yield return Frames();
+            Hands.GripPressed(HandSide.Right);
+            yield return Frames();
+            Assert.AreEqual(HandSide.Right, Loadout.GripModel.BarrelHand, "canon pris par l'autre main");
+            Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand, "la crosse reste tenue");
+            Assert.AreEqual(HandSide.Right, Loadout.Grip.Value.BarrelHand, "publié : canon");
+            Assert.AreEqual(HandSide.Left, Loadout.Grip.Value.FreeHand, "publié : crosse");
+            AssertSamePose(before, view.transform, 0.005f, 1.5f, "aucun saut à la prise du canon");
+
+            // La main du canon monte de 10 cm : l'arme vise dans l'axe crosse → canon, la crosse reste dans la main.
+            var p = GripModel.HandPointInWeapon(Loadout.Grip.Value.Anchor.Value);
+            var barrelLocal = view.transform.InverseTransformPoint(view.BarrelPoint.position);
+            Avatar.RightHand.position += new Vector3(0f, 0.1f, 0f);
+            yield return Frames();
+            var stockHand = Avatar.GripFrame(HandSide.Left).position;
+            var weaponDir = view.transform.TransformPoint(barrelLocal) - view.transform.TransformPoint(p);
+            Assert.Less(Vector3.Angle(weaponDir, Avatar.RightHand.position - stockHand), 0.5f, "l'arme suit la main du canon");
+            Assert.Less(Vector3.Distance(view.transform.TransformPoint(p), stockHand), 0.005f, "la crosse reste dans la main");
+
+            var held = PoseOf(view.transform);
+            Hands.GripReleased(HandSide.Right);
+            yield return Frames();
+            Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand);
+            Assert.IsNull(Loadout.GripModel.BarrelHand);
+            AssertSamePose(held, view.transform, 0.005f, MaxDeg, "le canon lâché : l'arme reste où elle est");
+        }
+
         static DroppedWeapon FindDropped(WeaponId id)
         {
             foreach (var w in DroppedWeapon.All) if (w && w.Id == id) return w;
