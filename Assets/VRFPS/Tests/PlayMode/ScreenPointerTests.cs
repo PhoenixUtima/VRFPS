@@ -43,6 +43,7 @@ namespace VRFPS.Tests
             foreach (var m in Object.FindObjectsByType<MenuTablet>(FindObjectsInactive.Include)) Object.Destroy(m.gameObject);
             Object.Destroy(_templates);
             if (_screen) Object.Destroy(_screen);
+            HolsterRig.DeleteSavedPersonal(); // ne pas rendre gauchers les joueurs des tests suivants
             yield return null;
         }
 
@@ -127,6 +128,18 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Unarmed_HandLaser_ClicksMenuButton()
+        {
+            yield return Ready(armed: false);
+            AimHand(HandSide.Right, _button.transform.position);
+            yield return null;
+            Assert.AreSame(_button, Pointer.Button);
+            Assert.IsTrue(Pointer.LaserVisible, "laser de la main vide");
+            Assert.IsTrue(Pointer.ConsumeTrigger(true));
+            Assert.IsTrue(HostObj.GetComponent<MenuHands>().Tablet.IsOpen);
+        }
+
+        [UnityTest]
         public IEnumerator AwayFromScreen_NoLaser_ShotFiresNormally()
         {
             yield return Ready();
@@ -136,9 +149,112 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator Unarmed_NoLaser()
+        public IEnumerator Unarmed_AimingAway_NoLaser()
         {
             yield return Ready(armed: false);
+            AimHand(HandSide.Right, new Vector3(3f, 1.4f, -2f));
+            yield return null;
+            Assert.IsFalse(Pointer.LaserVisible);
+            Assert.IsFalse(Pointer.ConsumeTrigger(true));
+        }
+
+        static readonly TabletButton ObjetsTab = new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Objets);
+
+        MenuTablet OpenFloating()
+        {
+            var hands = HostObj.GetComponent<MenuHands>();
+            hands.Open();
+            return hands.Tablet;
+        }
+
+        /// <summary>Tourne la main vide pour que son laser vise ce point.</summary>
+        void AimHand(HandSide side, Vector3 target)
+        {
+            var hand = Avatar.Hand(side);
+            hand.rotation = Quaternion.LookRotation(target - hand.position) * Quaternion.Inverse(ScreenPointer.HandLaserTilt);
+        }
+
+        [UnityTest]
+        public IEnumerator EmptyHand_AimsFloatingTablet_TriggerPresses()
+        {
+            yield return Ready(armed: false);
+            var tablet = OpenFloating();
+            yield return null;
+            Assert.AreEqual(HandSide.Right, Pointer.LaserHand, "main forte par défaut : la droite");
+            AimHand(HandSide.Right, tablet.ButtonCenter(ObjetsTab));
+            yield return null;
+            Assert.IsTrue(Pointer.LaserVisible, "laser sur la tablette");
+            Assert.AreSame(tablet, Pointer.Menu);
+            Assert.IsNull(Pointer.Screen, "la tablette, plus proche que l'écran des scores, gagne");
+            Assert.IsTrue(Pointer.ConsumeTrigger(true));
+            Assert.AreEqual(MenuPage.Objets, tablet.Model.Page, "la gâchette valide");
+        }
+
+        [UnityTest]
+        public IEnumerator Weapon_AimsFloatingTablet_TriggerPresses_NoShot()
+        {
+            yield return Ready();
+            var tablet = OpenFloating();
+            tablet.transform.position += Vector3.forward; // le canon de l'avatar de test dépasse 45 cm : on la recule
+            yield return null;
+            yield return AimAt(tablet.ButtonCenter(ObjetsTab));
+            Assert.AreSame(tablet, Pointer.Menu);
+            Assert.IsTrue(Pointer.ConsumeTrigger(true), "la gâchette clique au lieu de tirer");
+            Assert.AreEqual(MenuPage.Objets, tablet.Model.Page);
+        }
+
+        [UnityTest]
+        public IEnumerator HeldTrigger_ArrivingOnButton_NoClickUntilReleased()
+        {
+            yield return Ready(armed: false);
+            var tablet = OpenFloating();
+            yield return null;
+            AimHand(HandSide.Right, tablet.transform.position + Vector3.up);
+            Assert.IsFalse(Pointer.ConsumeTrigger(true), "à côté : rien");
+            AimHand(HandSide.Right, tablet.ButtonCenter(ObjetsTab));
+            Assert.IsTrue(Pointer.ConsumeTrigger(true));
+            Assert.AreEqual(MenuPage.Partie, tablet.Model.Page, "gâchette déjà gardée : pas de clic");
+            Pointer.ConsumeTrigger(false);
+            Pointer.ConsumeTrigger(true);
+            Assert.AreEqual(MenuPage.Objets, tablet.Model.Page);
+        }
+
+        [UnityTest]
+        public IEnumerator LeftHanded_EmptyHands_LaserFromLeftHand()
+        {
+            yield return Ready(armed: false);
+            HostObj.GetComponent<HolsterRig>().SetLeftHanded(true);
+            var tablet = OpenFloating();
+            yield return null;
+            Assert.AreEqual(HandSide.Left, Pointer.LaserHand);
+            AimHand(HandSide.Left, tablet.ButtonCenter(ObjetsTab));
+            Assert.IsTrue(Pointer.ConsumeTrigger(true));
+            Assert.AreEqual(MenuPage.Objets, tablet.Model.Page);
+        }
+
+        [UnityTest]
+        public IEnumerator StrongHandHoldsShell_NoLaser()
+        {
+            yield return Ready(armed: false);
+            var tablet = OpenFloating();
+            yield return null;
+            AimHand(HandSide.Right, tablet.ButtonCenter(ObjetsTab));
+            Assert.IsTrue(HostObj.GetComponent<PlayerMagazines>().Mirror.TakeShell(HandSide.Right));
+            Assert.IsNull(Pointer.LaserHand, "main forte occupée");
+            Assert.IsFalse(Pointer.ConsumeTrigger(true));
+            Assert.AreEqual(MenuPage.Partie, tablet.Model.Page);
+        }
+
+        [UnityTest]
+        public IEnumerator ClosedTablet_NotAimed()
+        {
+            yield return Ready(armed: false);
+            var tablet = OpenFloating();
+            yield return null;
+            var at = tablet.ButtonCenter(ObjetsTab);
+            tablet.Close();
+            AimHand(HandSide.Right, at);
+            yield return null;
             Assert.IsFalse(Pointer.LaserVisible);
             Assert.IsFalse(Pointer.ConsumeTrigger(true));
         }

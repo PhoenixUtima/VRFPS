@@ -48,6 +48,7 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Régler / retirer le viseur | gâchette latérale de la main libre sur le viseur monté : le faire glisser sur le rail, ou l'en éloigner pour le ranger |
 | Réticule et couleur du point rouge / holo | main libre au contact du bouton du viseur (côté droit du point rouge, arrière du holo) + gâchette principale : appui court = réticule suivant (point rouge : point, point + cercle, chevron ; holo : cercle + point, cercle + croix, triangle, fer à cheval), appui long = rouge ↔ vert |
 | Palette des lunettes vision nocturne / thermique | même geste sur le bouton du milieu, sur le dessus à l'arrière : appui court = phosphore vert ↔ blanc (vision nocturne), blanc-chaud ↔ noir-chaud (thermique) |
+| Menu ≡ (réglages) | **≡** (manette gauche) : la tablette s'ouvre devant soi ; la viser au laser (canon de l'arme tenue, sinon main forte vide) et valider à la gâchette ; le doigt n'appuie plus ; sur l'écran des scores, bouton « Menu » visé de la même façon |
 | Remettre le score à zéro | appuyer avec la main sur le bouton rouge de l'établi |
 
 L'arme tenue ne traverse pas les murs : elle est repoussée hors du décor et la manette vibre au contact. Son volume épouse sa forme (quelques pavés le long de l'arme, pas un grand pavé englobant) : rien ne bute dans le vide sous le canon ou sous la crosse, et on ne l'attrape pas dans ce vide.
@@ -129,6 +130,8 @@ Ces points ne peuvent pas être testés automatiquement :
   mode de tir, optique et distance apparaissent autour du centre du regard, par-dessus tout, jamais dans la lunette ;
   ils disparaissent quand on baisse l'arme. Plus de visière permanente. Gâchette de la main du canon → hologramme des balles ;
   A change le mode de tir et l'affichage suit.
+- **Tablette ≡ au laser (R1)** : le laser de la main vide part bien dans l'axe de la manette (sinon régler
+  `ScreenPointer.HandLaserTilt`) ; un coup de gâchette = un clic ; avec une arme, aucune balle ne part sur la tablette.
 - **Fusil à pompe et cartouchière (E8)** : clic à vide après le tir tant qu'on n'a pas pompé ; la douille sort à droite au pompage ;
   la pompe ne bouge pas en visant à deux mains ; pomper une cartouche non tirée l'éjecte. Cartouchière bien placée à la hanche
   (réglages hauteur, écart, sensibilité dans l'onglet Équipement de la tablette), à droite pour un gaucher ; une cartouche

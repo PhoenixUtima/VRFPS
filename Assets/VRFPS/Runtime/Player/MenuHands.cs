@@ -10,16 +10,12 @@ using VRFPS.Weapons;
 namespace VRFPS.Player
 {
     /// <summary>
-    /// Menu ≡ du joueur local : ≡ (manette gauche) pose la tablette devant la tête, ≡ la referme ; le bout du doigt
-    /// d'une main libre (ni arme ni douille) appuie sur ses boutons, une pression par appui.
+    /// Menu ≡ du joueur local : ≡ (manette gauche) pose la tablette devant la tête, ≡ la referme. Ses boutons se
+    /// visent au laser et se valident à la gâchette (<see cref="ScreenPointer"/>).
     /// </summary>
     public class MenuHands : NetworkBehaviour
     {
-        public const float OpenDistance = 0.45f, AutoCloseDistance = 1.5f, PokeDepth = 0.015f, ReleaseDepth = 0.03f;
-        /// <summary>Au-delà, derrière l'écran : la main est passée à travers, pas d'appui.</summary>
-        public const float BehindLimit = 0.05f;
-        /// <summary>Bout de l'index tendu dans le repère de la main (paume + 9 cm vers l'avant) : à régler au casque.</summary>
-        public static readonly Vector3 FingerTipOffset = new Vector3(0f, 0f, 0.09f);
+        public const float OpenDistance = 0.45f, AutoCloseDistance = 1.5f;
 
         [Tooltip("Matériau des panneaux de la tablette (shader VRFPS/Panel).")]
         public Material PanelMaterial;
@@ -28,17 +24,12 @@ namespace VRFPS.Player
 
         PlayerInputs _inputs;
         PlayerAvatar _avatar;
-        PlayerLoadout _loadout;
-        CasingHands _casings;
         HolsterRig _holsters;
-        readonly bool[] _armed = { true, true };
 
         public override void OnNetworkSpawn()
         {
             if (!IsOwner) return;
             _avatar = GetComponent<PlayerAvatar>();
-            _loadout = GetComponent<PlayerLoadout>();
-            _casings = GetComponent<CasingHands>();
             _holsters = GetComponent<HolsterRig>();
             Tablet = MenuTablet.Create("MenuTablet", PanelMaterial);
             // Réglage personnel : lu et écrit sur son propre joueur, jamais envoyé à l'hôte comme réglage de partie.
@@ -63,12 +54,6 @@ namespace VRFPS.Player
             if (_holsters) _holsters.SetPersonal(id, value);
         }
 
-        public Vector3 FingerTip(HandSide side)
-        {
-            var h = _avatar.Hand(side);
-            return h.position + h.rotation * FingerTipOffset;
-        }
-
         /// <summary>≡ : ouvre la tablette devant la tête (cap horizontal, face au joueur) ou la referme.</summary>
         public void Toggle()
         {
@@ -88,7 +73,6 @@ namespace VRFPS.Player
             if (!Tablet || !screen || (Tablet.IsOpen && Tablet.DockedOn == screen)) return;
             Tablet.Model.CanEdit = IsServer;
             Tablet.DockOn(screen);
-            _armed[0] = _armed[1] = false;
             Sfx.Play2D(SoundId.MenuOpen);
         }
 
@@ -102,12 +86,8 @@ namespace VRFPS.Player
             fwd.Normalize();
             Tablet.Model.CanEdit = IsServer;
             Tablet.OpenAt(new Pose(head.position + fwd * OpenDistance, Quaternion.LookRotation(fwd, Vector3.up)));
-            _armed[0] = _armed[1] = false; // un doigt déjà dans l'écran à l'ouverture n'appuie pas
             Sfx.Play2D(SoundId.MenuOpen);
         }
-
-        bool Busy(HandSide side) =>
-            (_loadout && _loadout.Grip.Value.Holds(side)) || (_casings && _casings.Shown(side));
 
         void Update()
         {
@@ -121,27 +101,7 @@ namespace VRFPS.Player
                 Sfx.Play2D(SoundId.MenuClose);
                 return;
             }
-            Vector3? tipL = null, tipR = null;
-            foreach (HandSide side in new[] { HandSide.Left, HandSide.Right })
-            {
-                int i = (int)side;
-                if (Busy(side))
-                {
-                    _armed[i] = false;
-                    continue;
-                }
-                var tip = FingerTip(side);
-                if (side == HandSide.Left) tipL = tip; else tipR = tip;
-                bool over = Tablet.TryHit(tip, out _, out float depth);
-                if (!over || depth > ReleaseDepth) _armed[i] = true;
-                else if (_armed[i] && depth <= PokeDepth && depth >= -BehindLimit)
-                {
-                    _armed[i] = false;
-                    Tablet.TryPressAt(tip);
-                    if (!Tablet.IsOpen) return;
-                }
-            }
-            Tablet.Hover(tipL, tipR);
+            Tablet.Hover(null, null); // survol : le point du laser (LaserPoint)
         }
     }
 }

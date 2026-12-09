@@ -14,7 +14,7 @@ using VRFPS.Weapons;
 
 namespace VRFPS.Tests
 {
-    /// <summary>Menu ≡ : tablette flottante devant la tête, touchée du bout du doigt d'une main libre.</summary>
+    /// <summary>Menu ≡ : tablette flottante devant la tête, visée au laser (main forte, ou canon de l'arme), gâchette pour valider.</summary>
     public class MenuTabletTests : NetcodeIntegrationTest
     {
         public MenuTabletTests() : base(HostOrServer.Host) { }
@@ -79,23 +79,24 @@ namespace VRFPS.Tests
             a.RightHand.SetPositionAndRotation(new Vector3(0.25f, 1.1f, 0.1f), Quaternion.identity);
         }
 
-        /// <summary>Place la main pour que le bout du doigt soit sur ce bouton, à cette distance devant l'écran.</summary>
-        static void Finger(GameObject player, HandSide side, TabletButton b, float depth)
+        /// <summary>Tourne la main du laser (main forte sans arme) pour qu'elle vise ce bouton.</summary>
+        static void Aim(GameObject player, TabletButton b)
         {
-            var hands = player.GetComponent<MenuHands>();
-            var hand = player.GetComponent<PlayerAvatar>().Hand(side);
-            var t = hands.Tablet.transform;
-            var target = hands.Tablet.ButtonCenter(b) - t.forward * depth;
-            hand.position += target - hands.FingerTip(side);
+            var pointer = player.GetComponent<ScreenPointer>();
+            Assert.IsTrue(pointer.LaserHand.HasValue, "main du laser libre");
+            var hand = player.GetComponent<PlayerAvatar>().Hand(pointer.LaserHand.Value);
+            var target = player.GetComponent<MenuHands>().Tablet.ButtonCenter(b);
+            hand.rotation = Quaternion.LookRotation(target - hand.position) * Quaternion.Inverse(ScreenPointer.HandLaserTilt);
         }
 
-        static IEnumerator Poke(GameObject player, HandSide side, TabletButton b)
+        /// <summary>Vise ce bouton au laser et donne un coup de gâchette.</summary>
+        static IEnumerator Press(GameObject player, TabletButton b)
         {
-            Finger(player, side, b, 0.06f);
+            Aim(player, b);
             yield return null;
-            Finger(player, side, b, 0f);
-            yield return null; yield return null;
-            Finger(player, side, b, 0.06f);
+            var pointer = player.GetComponent<ScreenPointer>();
+            Assert.IsTrue(pointer.ConsumeTrigger(true), b.Kind + " visé");
+            pointer.ConsumeTrigger(false);
             yield return null;
         }
 
@@ -139,66 +140,67 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator Poke_Plus_ChangesSettingOnHost()
+        public IEnumerator Laser_Plus_ChangesSettingOnHost()
         {
             yield return Ready();
             var hands = HostObj.GetComponent<MenuHands>();
             hands.Toggle();
             yield return null;
-            yield return Poke(HostObj, HandSide.Right, Tab(MenuPage.Objets));
+            yield return Press(HostObj, Tab(MenuPage.Objets));
             Assert.AreEqual(MenuPage.Objets, hands.Tablet.Model.Page);
-            yield return Poke(HostObj, HandSide.Right, Plus(SettingId.Casings, MenuPage.Objets));
+            yield return Press(HostObj, Plus(SettingId.Casings, MenuPage.Objets));
             Assert.AreEqual(3, _hostSettings.Values.Get(SettingId.Casings), "45 s → 2 min");
             Assert.AreEqual("2 min", hands.Tablet.RowValueText(RowOf(SettingId.Casings, MenuPage.Objets)));
         }
 
         [UnityTest]
-        public IEnumerator Poke_HeldFinger_PressesOnce()
+        public IEnumerator Laser_HeldTrigger_PressesOnce()
         {
             yield return Ready();
             var hands = HostObj.GetComponent<MenuHands>();
+            var pointer = HostObj.GetComponent<ScreenPointer>();
             hands.Toggle();
             yield return null;
-            yield return Poke(HostObj, HandSide.Right, Tab(MenuPage.Objets));
-            var plus = Plus(SettingId.Casings, MenuPage.Objets);
-            Finger(HostObj, HandSide.Right, plus, 0.06f);
-            yield return null;
-            Finger(HostObj, HandSide.Right, plus, 0f);
-            for (int i = 0; i < 30; i++) yield return null;
+            yield return Press(HostObj, Tab(MenuPage.Objets));
+            Aim(HostObj, Plus(SettingId.Casings, MenuPage.Objets));
+            for (int i = 0; i < 30; i++) { pointer.ConsumeTrigger(true); yield return null; }
             Assert.AreEqual(3, _hostSettings.Values.Get(SettingId.Casings), "une seule pression");
-            Finger(HostObj, HandSide.Right, plus, 0.04f);
-            yield return null;
-            Finger(HostObj, HandSide.Right, plus, 0f);
+            pointer.ConsumeTrigger(false);
+            pointer.ConsumeTrigger(true);
             yield return null; yield return null;
-            Assert.AreEqual(4, _hostSettings.Values.Get(SettingId.Casings), "ressortir puis revenir : seconde pression");
+            Assert.AreEqual(4, _hostSettings.Values.Get(SettingId.Casings), "relâcher puis appuyer : seconde pression");
         }
 
         [UnityTest]
-        public IEnumerator Poke_HandHoldingWeapon_Ignored()
+        public IEnumerator Finger_NoLongerPresses()
         {
             yield return Ready();
-            var loadout = HostObj.GetComponent<PlayerLoadout>();
-            Assert.IsTrue(loadout.Equip(loadout.Inventory.FindModel(WeaponId.Pistol).Value, HandSide.Right));
-            yield return null; yield return null;
             var hands = HostObj.GetComponent<MenuHands>();
             hands.Toggle();
             yield return null;
-            yield return Poke(HostObj, HandSide.Right, Tab(MenuPage.Objets));
-            Assert.AreEqual(MenuPage.Partie, hands.Tablet.Model.Page, "main armée : pas d'appui");
-            yield return Poke(HostObj, HandSide.Left, Tab(MenuPage.Objets));
-            Assert.AreEqual(MenuPage.Objets, hands.Tablet.Model.Page, "l'autre main appuie");
+            var hand = HostObj.GetComponent<PlayerAvatar>().Hand(HandSide.Left);
+            var target = hands.Tablet.ButtonCenter(Tab(MenuPage.Objets));
+            // Bout de l'index de l'ancien toucher : 9 cm devant la paume ; on l'enfonce de 6 cm à 0 devant le bouton.
+            var tip = new Vector3(0f, 0f, 0.09f);
+            for (int i = 0; i <= 6; i++)
+            {
+                hand.position = target - hands.Tablet.transform.forward * (0.06f - 0.01f * i) - hand.rotation * tip;
+                yield return null;
+            }
+            yield return null;
+            Assert.AreEqual(MenuPage.Partie, hands.Tablet.Model.Page, "le doigt dans la tablette n'appuie plus");
         }
 
         [UnityTest]
-        public IEnumerator Guest_Poke_SendsNothing()
+        public IEnumerator Guest_Laser_SendsNothing()
         {
             yield return Ready();
             var hands = ClientObj.GetComponent<MenuHands>();
             hands.Toggle();
             yield return null;
             Assert.IsTrue(hands.Tablet.IsOpen);
-            yield return Poke(ClientObj, HandSide.Right, Tab(MenuPage.Objets));
-            yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.Casings, MenuPage.Objets));
+            yield return Press(ClientObj, Tab(MenuPage.Objets));
+            yield return Press(ClientObj, Plus(SettingId.Casings, MenuPage.Objets));
             for (int i = 0; i < 5; i++) yield return null;
             Assert.AreEqual(SessionValues.Defaults.Get(SettingId.Casings), _hostSettings.Values.Get(SettingId.Casings));
             StringAssert.Contains("hôte seulement", hands.Tablet.HintText);
@@ -238,12 +240,12 @@ namespace VRFPS.Tests
             var hands = ClientObj.GetComponent<MenuHands>();
             hands.Toggle();
             yield return null;
-            yield return Poke(ClientObj, HandSide.Right, Tab(MenuPage.Joueur));
-            yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.LeftHanded, MenuPage.Joueur));
+            yield return Press(ClientObj, Tab(MenuPage.Joueur));
+            yield return Press(ClientObj, Plus(SettingId.LeftHanded, MenuPage.Joueur));
             Assert.IsTrue(ClientObj.GetComponent<HolsterRig>().LeftHanded, "réglage personnel : l'invité le change");
             Assert.AreEqual(SessionRules.Format(SettingId.LeftHanded, 1), hands.Tablet.RowValueText(RowOf(SettingId.LeftHanded, MenuPage.Joueur)));
             StringAssert.DoesNotContain("hôte seulement", hands.Tablet.HintText);
-            yield return Poke(ClientObj, HandSide.Right, Tab(MenuPage.Equipement));
+            yield return Press(ClientObj, Tab(MenuPage.Equipement));
             StringAssert.DoesNotContain("hôte seulement", hands.Tablet.HintText, "page Équipement : réglages personnels aussi");
             var onHost = m_PlayerNetworkObjects[HostId][ClientId].GetComponent<HolsterRig>();
             yield return WaitForConditionOrTimeOut(() => onHost.LeftHanded);
@@ -270,13 +272,13 @@ namespace VRFPS.Tests
             var hands = ClientObj.GetComponent<MenuHands>();
             hands.Toggle();
             yield return null;
-            yield return Poke(ClientObj, HandSide.Right, Tab(MenuPage.Joueur));
-            for (int i = 0; i < 2; i++) yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.ChestHeight, MenuPage.Joueur));
-            yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.ChestDistance, MenuPage.Joueur));
+            yield return Press(ClientObj, Tab(MenuPage.Joueur));
+            for (int i = 0; i < 2; i++) yield return Press(ClientObj, Plus(SettingId.ChestHeight, MenuPage.Joueur));
+            yield return Press(ClientObj, Plus(SettingId.ChestDistance, MenuPage.Joueur));
             Assert.AreEqual("+4 cm", hands.Tablet.RowValueText(RowOf(SettingId.ChestHeight, MenuPage.Joueur)));
-            yield return Poke(ClientObj, HandSide.Right, Tab(MenuPage.Equipement));
-            yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.ThighSide, MenuPage.Equipement));
-            yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.BeltSide, MenuPage.Equipement));
+            yield return Press(ClientObj, Tab(MenuPage.Equipement));
+            yield return Press(ClientObj, Plus(SettingId.ThighSide, MenuPage.Equipement));
+            yield return Press(ClientObj, Plus(SettingId.BeltSide, MenuPage.Equipement));
 
             yield return WaitForConditionOrTimeOut(() => holsters.Fit.ThighSide > 0.205f && holsters.Fit.BeltSide > 0.185f);
             Assert.Greater(holsters.Fit.BeltSide, 0.185f, "cartouchière 1 cm plus écartée, vue par l'hôte");

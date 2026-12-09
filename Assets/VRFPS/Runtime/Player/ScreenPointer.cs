@@ -2,14 +2,16 @@ using Unity.Netcode;
 using UnityEngine;
 using VRFPS.Audio;
 using VRFPS.Core;
+using VRFPS.Net;
 using VRFPS.UI;
 using VRFPS.Weapons;
 
 namespace VRFPS.Player
 {
     /// <summary>
-    /// Joueur local : quand le canon de l'arme tenue vise un écran (<see cref="PointerScreen"/>, l'écran des scores),
-    /// un laser montre le point visé ; la gâchette y clique les boutons au lieu de tirer (aucune balle dépensée).
+    /// Joueur local : laser du canon de l'arme tenue, ou de la main forte vide. Quand il vise un écran
+    /// (<see cref="PointerScreen"/>, l'écran des scores) ou la tablette ≡ flottante, il montre le point visé ; la
+    /// gâchette y clique les boutons au lieu de tirer (aucune balle dépensée).
     /// </summary>
     [DefaultExecutionOrder(200)]
     public class ScreenPointer : NetworkBehaviour
@@ -17,21 +19,30 @@ namespace VRFPS.Player
         static readonly Color LaserColor = new Color(1f, 0.15f, 0.1f, 0.9f);
         const float DotSize = 0.012f;
 
+        /// <summary>Inclinaison du laser de la main vide par rapport à la manette : à régler au casque.</summary>
+        public static readonly Quaternion HandLaserTilt = Quaternion.identity;
+
         WeaponRig _rig;
         PlayerLoadout _loadout;
         MenuHands _menu;
+        PlayerAvatar _avatar;
+        CasingHands _casings;
+        PlayerMagazines _mags;
+        HolsterRig _holsters;
+        PlayerInputs _inputs;
         LineRenderer _line;
         Transform _dot;
         Material _laserMaterial;
         bool _triggerWas;
         ScreenButton _hovered;
 
+        /// <summary>Écran visé, ou null (rien, ou la tablette flottante).</summary>
         public PointerScreen Screen { get; private set; }
         /// <summary>Bouton visé, ou null.</summary>
         public ScreenButton Button { get; private set; }
         /// <summary>Point visé sur l'écran (valable si <see cref="Screen"/>).</summary>
         public Vector3 Point { get; private set; }
-        /// <summary>Menu affiché sur l'écran visé (ses boutons se cliquent au tir), ou null.</summary>
+        /// <summary>Tablette visée (sur l'écran visé, ou flottante) : ses boutons se cliquent à la gâchette ; ou null.</summary>
         public MenuTablet Menu { get; private set; }
         public bool LaserVisible => _line && _line.enabled;
 
@@ -40,6 +51,47 @@ namespace VRFPS.Player
             _rig = GetComponent<WeaponRig>();
             _loadout = GetComponent<PlayerLoadout>();
             _menu = GetComponent<MenuHands>();
+            _avatar = GetComponent<PlayerAvatar>();
+            _casings = GetComponent<CasingHands>();
+            _mags = GetComponent<PlayerMagazines>();
+            _holsters = GetComponent<HolsterRig>();
+            if (IsOwner) _inputs = FindAnyObjectByType<PlayerInputs>();
+        }
+
+        bool Armed => _rig && _rig.Current && _rig.Current.Muzzle && _loadout && _loadout.InHandItem.HasValue;
+
+        /// <summary>
+        /// Main du laser : la main de tir si une arme est tenue ; sinon la main forte, null si elle tient un objet
+        /// (douille, cartouche, chargeur).
+        /// </summary>
+        public HandSide? LaserHand
+        {
+            get
+            {
+                if (Armed) return _loadout.GripModel.FiringHand;
+                var hand = _holsters && _holsters.LeftHanded ? HandSide.Left : HandSide.Right;
+                if (_casings && _casings.Shown(hand)) return null;
+                var m = _mags ? _mags.Mirror : null;
+                if (m != null && (m.ShellInHand(hand) || m.RoundInHand(hand).HasValue || m.InHand(hand) != null)) return null;
+                return hand;
+            }
+        }
+
+        bool Ray(out Vector3 origin, out Vector3 dir)
+        {
+            origin = dir = default;
+            if (Armed)
+            {
+                origin = _rig.Current.Muzzle.position;
+                dir = _rig.Current.Muzzle.forward;
+                return true;
+            }
+            if (!_avatar || !(LaserHand is HandSide side)) return false;
+            var h = _avatar.Hand(side);
+            if (!h) return false;
+            origin = h.position;
+            dir = h.rotation * HandLaserTilt * Vector3.forward;
+            return true;
         }
 
         public override void OnNetworkDespawn()
@@ -56,10 +108,7 @@ namespace VRFPS.Player
             Screen = null;
             Button = null;
             Menu = null;
-            var view = _rig ? _rig.Current : null;
-            if (!IsSpawned || !IsOwner || !view || !view.Muzzle || !_loadout || !_loadout.InHandItem.HasValue) return false;
-            var origin = view.Muzzle.position;
-            var dir = view.Muzzle.forward;
+            if (!IsSpawned || !IsOwner || !Ray(out var origin, out var dir)) return false;
             float best = float.PositiveInfinity;
             foreach (var s in PointerScreen.All)
             {
@@ -72,7 +121,20 @@ namespace VRFPS.Player
                 Menu = s.Menu && s.Menu.IsOpen ? s.Menu : null;
                 Button = Menu ? null : s.ButtonAt(local);
             }
-            return Screen;
+            var t = _menu ? _menu.Tablet : null;
+            if (t && t.IsOpen && !t.DockedOn)
+            {
+                var pose = new Pose(t.transform.position, t.transform.rotation);
+                if (ScreenRay.Hit(origin, dir, pose, new Vector2(MenuTablet.Width, MenuTablet.Height), out var p, out _)
+                    && (p - origin).sqrMagnitude < best)
+                {
+                    Screen = null;
+                    Button = null;
+                    Menu = t;
+                    Point = p;
+                }
+            }
+            return Screen || Menu;
         }
 
         /// <summary>
@@ -93,7 +155,7 @@ namespace VRFPS.Player
         void Click(ScreenButton b)
         {
             Sfx.Play2D(SoundId.MenuSelect);
-            var hand = _loadout ? _loadout.GripModel.FiringHand : null;
+            var hand = LaserHand;
             if (hand.HasValue) Haptics.Pulse(hand.Value, 0.3f, 0.03f);
             switch (b.Action)
             {
@@ -101,6 +163,14 @@ namespace VRFPS.Player
                     if (_menu) _menu.OpenOn(b.GetComponentInParent<PointerScreen>());
                     break;
             }
+        }
+
+        void Update()
+        {
+            // Avec une arme, c'est le tir (WeaponFiring) qui passe la gâchette ; sans arme, on la lit ici.
+            if (!IsSpawned || !IsOwner || !_inputs || Armed) return;
+            var hand = LaserHand;
+            ConsumeTrigger(hand.HasValue && _inputs.TriggerHeld(hand.Value));
         }
 
         void LateUpdate()
@@ -118,11 +188,11 @@ namespace VRFPS.Player
                 return;
             }
             EnsureLaser();
-            var muzzle = _rig.Current.Muzzle.position;
+            Ray(out var origin, out _);
             _line.enabled = true;
-            _line.SetPosition(0, muzzle);
+            _line.SetPosition(0, origin);
             _line.SetPosition(1, Point);
-            var face = Screen.transform.rotation;
+            var face = Screen ? Screen.transform.rotation : Menu.transform.rotation;
             _dot.gameObject.SetActive(true);
             _dot.SetPositionAndRotation(Point - face * Vector3.forward * 0.004f, face);
         }
