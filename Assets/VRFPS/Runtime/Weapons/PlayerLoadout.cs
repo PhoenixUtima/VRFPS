@@ -5,6 +5,7 @@ using System.Linq;
 using Unity.Netcode;
 using VRFPS.Core;
 using VRFPS.Net;
+using VRFPS.Session;
 
 namespace VRFPS.Weapons
 {
@@ -27,6 +28,8 @@ namespace VRFPS.Weapons
 
         /// <summary>Modèle local du propriétaire (recréé au spawn avec les numéros de ce joueur).</summary>
         public WeaponInventory Inventory { get; private set; } = new WeaponInventory();
+        /// <summary>Numéros des exemplaires pris au râtelier (propriétaire), à partir de <see cref="ItemSerials.FirstFree"/>.</summary>
+        public ItemIdAllocator Ids { get; private set; } = new ItemIdAllocator(0, ItemCreator.Owner, ItemSerials.FirstFree);
         public OpticInventory Optics { get; } = new OpticInventory();
         public GripModel GripModel { get; } = new GripModel();
 
@@ -52,6 +55,7 @@ namespace VRFPS.Weapons
             if (IsOwner && Inventory.Owner != OwnerClientId)
             {
                 Inventory = new WeaponInventory(OwnerClientId);
+                Ids = new ItemIdAllocator(OwnerClientId, ItemCreator.Owner, ItemSerials.FirstFree);
                 Publish();
             }
         }
@@ -68,11 +72,103 @@ namespace VRFPS.Weapons
 
         void OnAnyChanged<T>(T _, T __) => Changed?.Invoke();
 
-        void ObserveCarried(LoadoutNet _, LoadoutNet now)
+        void ObserveCarried(LoadoutNet before, LoadoutNet now)
         {
             var items = new List<ItemId>(now.Count);
             for (int i = 0; i < now.Count; i++) items.Add(now.Entry(i).Item);
             _carried.Observe(items, Time.time);
+            for (int i = 0; i < before.Count; i++)
+            {
+                var gone = before.Entry(i).Item;
+                if (_refused.Contains(gone) && now.Location(gone) == null) ForgetAmmo(gone);
+            }
+            for (int i = 0; i < now.Count; i++) CheckRackCopy(now, now.Entry(i));
+        }
+
+        /// <summary>Hôte : oublie les balles d'une arme dans le registre de ce joueur.</summary>
+        void ForgetAmmo(ItemId item)
+        {
+            var mags = GetComponent<PlayerMagazines>();
+            if (mags) mags.ServerForget(item);
+        }
+
+        /// <summary>Exemplaires pris au râtelier déjà vus par l'hôte, et ceux qu'il a refusés.</summary>
+        readonly HashSet<ItemId> _seenRack = new HashSet<ItemId>(), _refused = new HashSet<ItemId>();
+
+        /// <summary>
+        /// Hôte : un exemplaire neuf de ce joueur (numéro de râtelier, jamais vu) qui fait dépasser la limite est
+        /// refusé ; le propriétaire le perd.
+        /// </summary>
+        void CheckRackCopy(LoadoutNet now, WeaponEntryNet e)
+        {
+            var item = e.Item;
+            if (item.IsNone || !item.CreatedFor(OwnerClientId) || item.Creator != ItemCreator.Owner
+                || item.Serial < ItemSerials.FirstFree || !_seenRack.Add(item)) return;
+            int copies = DroppedWeapon.On(NetworkManager).Count(w => w.Carrier == OwnerClientId && w.Id == e.Model);
+            for (int i = 0; i < now.Count; i++) if (now.Entry(i).Model == e.Model) copies++;
+            if (copies <= CopyLimit) return;
+            Debug.LogWarning($"[VRFPS] exemplaire {item} de trop pour le joueur {OwnerClientId} : refusé");
+            _refused.Add(item);
+            ForgetAmmo(item);
+            RackRefusedRpc(item.Value);
+        }
+
+        [Rpc(SendTo.Owner)]
+        void RackRefusedRpc(uint item) => LoseWeapon(new ItemId(item));
+
+        /// <summary>Propriétaire : l'arme quitte l'inventaire (et la main).</summary>
+        void LoseWeapon(ItemId id)
+        {
+            if (!Inventory.Contains(id)) return;
+            if (Inventory.InHand == id) GripModel.Clear();
+            Inventory.Remove(id);
+            Publish();
+        }
+
+        /// <summary>Exemplaires par modèle et par joueur (réglage de partie).</summary>
+        public int CopyLimit => SessionSettings.CurrentValues.Get(SettingId.CopiesPerModel);
+
+        /// <summary>Exemplaires de ce modèle à ce joueur : portés + au sol dont il est le porteur.</summary>
+        public int CopiesOf(WeaponId model) => Inventory.CountOf(model)
+            + (IsSpawned ? DroppedWeapon.On(NetworkManager).Count(w => w.Carrier == OwnerClientId && w.Id == model) : 0);
+
+        public bool CanTakeFromRack(WeaponId model) => RackRules.CanTake(CopiesOf(model), CopyLimit, Inventory.CanCarry(model));
+
+        /// <summary>Propriétaire : prend un exemplaire neuf au râtelier, en main par la poignée.</summary>
+        public bool TakeFromRack(WeaponId model, HandSide hand)
+        {
+            if (!IsOwner || !CanTakeFromRack(model)) return false;
+            if (!Inventory.TryAdd(WeaponState.CreateDefault(Ids.Next(), WeaponCatalog.Get(model)))) return false;
+            GripModel.ForceGrip(hand);
+            Publish();
+            return true;
+        }
+
+        /// <summary>
+        /// Propriétaire : repose une arme au râtelier. Un viseur autre que celui d'origine du modèle retourne dans
+        /// la réserve de viseurs (sinon il serait perdu).
+        /// </summary>
+        public bool ReturnToRack(ItemId item)
+        {
+            if (!IsOwner || !Inventory.Contains(item)) return false;
+            var state = Inventory.Get(item);
+            if (state.Optic != WeaponState.DefaultOptic(state.Model)) Optics.Detach(state);
+            if (Inventory.InHand == item) GripModel.Clear();
+            Inventory.Remove(item);
+            Publish();
+            ReturnedToRackRpc(item.Value);
+            return true;
+        }
+
+        /// <summary>Hôte : arme reposée — ses balles et son suivi sont oubliés (sauf si elle est au sol).</summary>
+        [Rpc(SendTo.Server)]
+        void ReturnedToRackRpc(uint item, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            var id = new ItemId(item);
+            if (DroppedWeapon.On(NetworkManager).Any(w => w.Item == id)) return;
+            _carried.Forget(id);
+            ForgetAmmo(id);
         }
 
         /// <summary>Hôte : un autre joueur porte cette arme d'après son état partagé.</summary>
@@ -247,9 +343,7 @@ namespace VRFPS.Weapons
         {
             var id = new ItemId(item);
             if (!Inventory.Contains(id)) return;
-            if (Inventory.InHand == id) GripModel.Clear();
-            Inventory.Remove(id);
-            Publish();
+            LoseWeapon(id);
             var copy = DroppedWeapon.On(NetworkManager).FirstOrDefault(w => w.Item == id);
             if (copy) copy.Show();
         }

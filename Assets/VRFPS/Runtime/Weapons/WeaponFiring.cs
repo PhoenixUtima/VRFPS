@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using VRFPS.Core;
+using VRFPS.Net;
 using VRFPS.Player;
 
 namespace VRFPS.Weapons
@@ -74,6 +75,7 @@ namespace VRFPS.Weapons
             _rig = GetComponent<WeaponRig>();
             _action = GetComponent<ActionGrip>();
             _pointer = GetComponent<ScreenPointer>();
+            if (_loadout) _loadout.Loadout.OnValueChanged += PurgeGone;
             if (!IsOwner) return;
             _inputs = FindAnyObjectByType<PlayerInputs>();
             if (_inputs) _inputs.FireModePressed += OnFireModePressed;
@@ -82,7 +84,18 @@ namespace VRFPS.Weapons
         public override void OnNetworkDespawn()
         {
             if (_inputs) _inputs.FireModePressed -= OnFireModePressed;
+            if (_loadout) _loadout.Loadout.OnValueChanged -= PurgeGone;
         }
+
+        /// <summary>Oublie l'état de tir des armes sorties de l'état partagé (reposées, lâchées, reprises).</summary>
+        void PurgeGone(LoadoutNet _, LoadoutNet now)
+        {
+            foreach (var item in new List<ItemId>(_fire.Keys)) if (now.Location(item) == null) _fire.Remove(item);
+            foreach (var item in new List<ItemId>(_serverShots.Keys)) if (now.Location(item) == null) _serverShots.Remove(item);
+        }
+
+        /// <summary>Une commande de tir existe pour cet exemplaire.</summary>
+        public bool HasFireState(ItemId item) => _fire.ContainsKey(item) || _serverShots.ContainsKey(item);
 
         // ---------- Propriétaire ----------
 
