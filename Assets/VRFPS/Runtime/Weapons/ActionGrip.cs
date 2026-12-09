@@ -15,12 +15,17 @@ namespace VRFPS.Weapons
     /// Fusil à pompe (<see cref="ActionRules.CyclesByHand"/>, E8) : la main qui tient le canon est la pompe ; elle la
     /// fait reculer en se rapprochant de la main de tir (<see cref="PumpTravel"/>). Lâchée, la pompe reste où elle est ;
     /// si l'arme quitte la main, elle revient seule.
+    /// Verrou du fusil de précision (<see cref="ActionRules.BoltAction"/>, E9) : la main libre attrape la boule, lève le
+    /// levier en tournant autour de l'axe du canon, tire puis pousse le verrou et le rabaisse (<see cref="BoltThrow"/>).
+    /// Lâché tout en avant, il retombe seul ; lâché reculé, il reste ; si l'arme quitte la main, il se referme seul.
     /// </summary>
     [DefaultExecutionOrder(111)]
     public class ActionGrip : NetworkBehaviour
     {
         /// <summary>Temps du retour d'une course complète par le ressort.</summary>
         public const float SpringSeconds = 0.05f;
+        /// <summary>Temps de chute du levier lâché tout en avant (de la levée complète à fermé).</summary>
+        public const float BoltFallSeconds = 0.12f;
 
         PlayerAvatar _avatar;
         PlayerLoadout _loadout;
@@ -44,6 +49,14 @@ namespace VRFPS.Weapons
         HandSide? _pumpHand;
         float _pumpRef, _pumpBase;
 
+        // Verrou de l'arme en main (fusil de précision) : il garde sa pose quand la main le lâche.
+        BoltThrow _bolt;
+        ItemId _boltItem = ItemId.None;
+        WeaponId _boltModel;
+        HandSide? _boltHand;
+        Vector3 _boltPalm;
+        float _boltAngleRef, _boltAngleBase, _boltTravelBase;
+
         void Awake()
         {
             _avatar = GetComponent<PlayerAvatar>();
@@ -59,11 +72,12 @@ namespace VRFPS.Weapons
         bool HoldsWeapon(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
 
         /// <summary>Cette main tient la glissière.</summary>
-        public bool Holds(HandSide hand) => _stroke != null && !_spring && _hand == hand;
+        public bool Holds(HandSide hand) => (_stroke != null && !_spring && _hand == hand) || _boltHand == hand;
 
         /// <summary>La glissière de cette arme est hors de sa place (tirée ou en train de revenir) : la gâchette ne fait rien.</summary>
         public bool IsOpen(ItemId weapon) =>
-            (_stroke != null && _item == weapon && _stroke.IsOpen) || (_pump != null && _pumpItem == weapon && _pump.IsOpen);
+            (_stroke != null && _item == weapon && _stroke.IsOpen) || (_pump != null && _pumpItem == weapon && _pump.IsOpen)
+            || (_bolt != null && _boltItem == weapon && _bolt.IsOpen);
 
         /// <summary>Main qui tient la pompe (main du canon d'un fusil à pompe tenu à deux mains), null sinon.</summary>
         public HandSide? PumpHand => _pump != null ? _pumpHand : null;
@@ -75,6 +89,7 @@ namespace VRFPS.Weapons
             var v = _rig.Current;
             if (!v || v.Item.IsNone || !v.ActionMoving || !v.ActionZone || !ActionRules.ByHand(v.Id)) return false;
             if (WeaponView.SurfaceDistance(v.ActionZone, palm) > GripModel.ContactTolerance) return false;
+            if (ActionRules.BoltAction(v.Id)) return GrabBolt(hand, palm, v);
             var rule = ActionRules.For(v.Id);
             _hand = hand;
             _item = v.Item;
@@ -90,8 +105,39 @@ namespace VRFPS.Weapons
             return true;
         }
 
+        bool GrabBolt(HandSide hand, Vector3 palm, WeaponView v)
+        {
+            if (_boltHand.HasValue) return false;
+            if (_bolt == null || _boltItem != v.Item)
+            {
+                _bolt = new BoltThrow(ActionRules.For(v.Id));
+                _boltItem = v.Item;
+                _boltModel = v.Id;
+            }
+            _boltHand = hand;
+            _boltPalm = palm;
+            _boltAngleRef = HandAngle(v, palm);
+            _boltAngleBase = _bolt.Angle;
+            _boltTravelBase = _bolt.Travel;
+            Haptics.Pulse(hand, 0.2f, 0.02f);
+            return true;
+        }
+
+        /// <summary>Angle (degrés) de la paume autour de l'axe du canon, vu de l'arrière : 0 à droite, 90 en haut.</summary>
+        static float HandAngle(WeaponView v, Vector3 palm)
+        {
+            var pivot = v.BoltLift ? v.BoltLift.position : v.transform.position;
+            var p = v.transform.InverseTransformPoint(palm) - v.transform.InverseTransformPoint(pivot);
+            return Mathf.Atan2(p.y, p.x) * Mathf.Rad2Deg;
+        }
+
         public bool Release(HandSide hand, Vector3 velocity)
         {
+            if (_boltHand == hand)
+            {
+                _boltHand = null;
+                return true;
+            }
             if (!Holds(hand)) return false;
             _spring = true;
             return true;
@@ -101,6 +147,7 @@ namespace VRFPS.Weapons
         {
             if (!IsOwner) return;
             UpdatePump();
+            UpdateBolt();
             if (_stroke == null) return;
             var v = _rig ? _rig.Current : null;
             if (!v || v.Item != _item || HoldsWeapon(_hand) || !HoldsWeapon(Other(_hand))) _spring = true; // rangée, lâchée
@@ -122,7 +169,8 @@ namespace VRFPS.Weapons
         {
             var v = _rig ? _rig.Current : null;
             var inHand = _loadout ? _loadout.InHandItem : null;
-            bool held = v && v.ActionMoving && inHand.HasValue && v.Item == inHand.Value && ActionRules.CyclesByHand(v.Id);
+            bool held = v && v.ActionMoving && inHand.HasValue && v.Item == inHand.Value && ActionRules.CyclesByHand(v.Id)
+                && !ActionRules.BoltAction(v.Id);
             if (_pump != null && (!held || v.Item != _pumpItem))
             {
                 // Arme rangée, lâchée ou changée : la pompe revient seule (et chambre si elle avait été ouverte).
@@ -164,11 +212,63 @@ namespace VRFPS.Weapons
             if (_anim) _anim.SetManual(_pumpItem, _pump.Travel, _pump.IsOpen && !_pump.PressCheck);
         }
 
+        void UpdateBolt()
+        {
+            if (_bolt == null) return;
+            var v = _rig ? _rig.Current : null;
+            var inHand = _loadout ? _loadout.InHandItem : null;
+            bool held = v && v.Item == _boltItem && inHand.HasValue && inHand.Value == _boltItem;
+            var rule = ActionRules.For(_boltModel);
+            if (!held)
+            {
+                // Arme rangée, lâchée ou changée : le verrou se referme seul (et chambre s'il avait été ouvert).
+                _boltHand = null;
+                float k = Time.deltaTime / SpringSeconds;
+                Handle(_bolt.Step(_bolt.Angle - rule.LiftDeg * k, _bolt.Travel - rule.MaxTravel * k), null, _boltItem, _boltModel, null);
+                if (!_bolt.IsOpen) EndBolt();
+                return;
+            }
+            if (_boltHand.HasValue && (HoldsWeapon(_boltHand.Value) || !HoldsWeapon(Other(_boltHand.Value)))) _boltHand = null;
+            if (_boltHand.HasValue)
+            {
+                var hand = _boltHand.Value;
+                var palm = _avatar.Hand(hand).position;
+                float angle = _boltAngleBase + Mathf.DeltaAngle(_boltAngleRef, HandAngle(v, palm));
+                float travel = _boltTravelBase + Vector3.Dot(palm - _boltPalm, v.transform.TransformDirection(v.ActionAxis));
+                Handle(_bolt.Step(angle, travel), v, _boltItem, _boltModel, hand);
+            }
+            else if (_bolt.FallsWhenReleased)
+                Handle(_bolt.Step(_bolt.Angle - rule.LiftDeg / BoltFallSeconds * Time.deltaTime, 0f), v, _boltItem, _boltModel, null);
+            if (!_bolt.IsOpen && !_boltHand.HasValue)
+            {
+                EndBolt();
+                return;
+            }
+            if (_anim) _anim.SetManual(_boltItem, _bolt.Travel, _bolt.Ejected && !_bolt.PressCheck, _bolt.Angle);
+        }
+
+        void EndBolt()
+        {
+            _bolt = null;
+            _boltItem = ItemId.None;
+            _boltHand = null;
+            if (_anim && _stroke == null && _pump == null) _anim.SetManual(ItemId.None, 0f);
+        }
+
         void Handle(ActionEvent e, WeaponView v, ItemId item, WeaponId model, HandSide? hand)
         {
             if (e == ActionEvent.None) return;
             var pos = v ? v.transform.position : transform.position;
-            var sound = ActionRules.CyclesByHand(model) ? SoundId.PumpRack : SoundId.SlideRelease;
+            bool bolt = ActionRules.BoltAction(model);
+            if (e == ActionEvent.Lifted || e == ActionEvent.Locked)
+            {
+                // Verrou : levée du levier (il se déverrouille) ou rabattement (il se verrouille).
+                Sfx.Play(e == ActionEvent.Lifted ? SoundId.BoltOpen : SoundId.BoltClose, pos, 0.4f);
+                if (hand.HasValue) Haptics.Pulse(hand.Value, 0.3f, 0.02f);
+                return;
+            }
+            var sound = bolt ? (e == ActionEvent.Opened ? SoundId.BoltOpen : SoundId.BoltClose)
+                : ActionRules.CyclesByHand(model) ? SoundId.PumpRack : SoundId.SlideRelease;
             if (e == ActionEvent.Opened)
             {
                 var c = _mags ? _mags.Mirror.Chamber(item) : null;

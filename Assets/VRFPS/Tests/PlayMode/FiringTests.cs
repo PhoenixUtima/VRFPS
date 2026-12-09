@@ -94,6 +94,7 @@ namespace VRFPS.Tests
             var t = Target(new Vector3(1f, 1f, 0.2f));
             yield return Equip(WeaponId.Sniper);
             Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
+            Mags.ServerRack(Item(WeaponId.Sniper)); // verrou manœuvré (E9) : seule la cadence refuse le 2e tir
             Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
             yield return null; yield return null;
             Assert.AreEqual(1, t.Hits);
@@ -107,6 +108,7 @@ namespace VRFPS.Tests
             yield return Equip(WeaponId.Sniper); // intervalle 1,5 s
             Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
             yield return new WaitForSeconds(0.9f);
+            Mags.ServerRack(Item(WeaponId.Sniper)); // verrou manœuvré (E9)
             Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
             yield return null; yield return null;
             Assert.AreEqual(2, t.Hits);
@@ -122,6 +124,7 @@ namespace VRFPS.Tests
             {
                 Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
                 yield return new WaitForSeconds(0.9f);
+                Mags.ServerRack(Item(WeaponId.Sniper)); // verrou manœuvré (E9)
             }
             Assert.AreEqual(2, t.Hits, "le 3e tir, 1,8 s après le 1er, dépasse la cadence moyenne");
         }

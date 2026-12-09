@@ -79,6 +79,20 @@ namespace VRFPS.Tests
                     v.ChamberRound = Child(go.transform, "ChamberRound", new Vector3(0.007f, 0.07f, 0.04f)).gameObject;
                     v.ChamberRound.SetActive(false);
                 }
+                if ((WeaponId)i == WeaponId.Sniper)
+                {
+                    // Verrou (E9) : le verrou recule, le levier (BoltLift, pivot sur l'axe du canon) tourne ; zone sur la boule.
+                    v.ActionMoving = Child(go.transform, "Bolt", Vector3.zero);
+                    v.ActionAxis = Vector3.back;
+                    v.BoltLift = Child(v.ActionMoving, "BoltLift", new Vector3(0f, 0.06f, -0.08f));
+                    var az = Child(v.BoltLift, "ActionZone", new Vector3(0.04f, -0.02f, -0.01f)).gameObject.AddComponent<BoxCollider>();
+                    az.isTrigger = true; az.size = new Vector3(0.04f, 0.04f, 0.04f);
+                    v.ActionZone = az;
+                    v.EjectionBolt = Child(go.transform, "EjectionBolt", new Vector3(0.016f, 0.07f, -0.03f));
+                    v.EjectionPortLength = 0.07f;
+                    v.ChamberRound = Child(go.transform, "ChamberRound", new Vector3(0.007f, 0.06f, 0f)).gameObject;
+                    v.ChamberRound.SetActive(false);
+                }
                 rig.Prefabs[i] = v;
             }
             var belt = playerPrefab.GetComponent<ShellBandolier>();

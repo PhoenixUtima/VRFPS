@@ -9,7 +9,7 @@ namespace VRFPS.Weapons
 {
     /// <summary>
     /// Position de la culasse manœuvrée à la main, publiée par le propriétaire : course en millimètres (7 bits), et
-    /// seuil franchi (bit 7 : la balle chambrée est déjà éjectée).
+    /// seuil franchi (bit 7 : la balle chambrée est déjà éjectée) ; levée du levier du verrou en degrés (E9).
     /// </summary>
     public struct ActionNet : INetworkSerializable, IEquatable<ActionNet>
     {
@@ -17,24 +17,29 @@ namespace VRFPS.Weapons
 
         ItemId _weapon;
         byte _travelMm;
+        byte _liftDeg;
 
-        public ActionNet(ItemId weapon, float travel, bool opened = false)
+        public ActionNet(ItemId weapon, float travel, bool opened = false, float lift = 0f)
         {
             _weapon = weapon;
             _travelMm = (byte)(Mathf.Clamp(Mathf.RoundToInt(travel * 1000f), 0, 127) | (opened ? OpenedBit : 0));
+            _liftDeg = (byte)Mathf.Clamp(Mathf.RoundToInt(lift), 0, 255);
         }
 
         public ItemId Weapon => _weapon;
         public float Travel => (_travelMm & ~OpenedBit) / 1000f;
         public bool Opened => (_travelMm & OpenedBit) != 0;
+        /// <summary>Levée du levier du verrou (degrés).</summary>
+        public float Lift => _liftDeg;
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
             NetIds.Serialize(s, ref _weapon);
             s.SerializeValue(ref _travelMm);
+            s.SerializeValue(ref _liftDeg);
         }
 
-        public bool Equals(ActionNet o) => _weapon == o._weapon && _travelMm == o._travelMm;
+        public bool Equals(ActionNet o) => _weapon == o._weapon && _travelMm == o._travelMm && _liftDeg == o._liftDeg;
     }
 
     /// <summary>
@@ -54,6 +59,7 @@ namespace VRFPS.Weapons
         ItemId _localItem = ItemId.None;
         float _localTravel;
         bool _localOpened;
+        float _localLift;
         float _shotAt = -1f;
         WeaponId _shotModel;
 
@@ -103,15 +109,16 @@ namespace VRFPS.Weapons
 
         /// <summary>
         /// Propriétaire : la main tient la pièce à cette course (<see cref="ItemId.None"/> : lâchée) ; <paramref name="opened"/> :
-        /// le seuil a été franchi (balle éjectée).
+        /// le seuil a été franchi (balle éjectée) ; <paramref name="lift"/> : levée du levier du verrou (degrés).
         /// </summary>
-        public void SetManual(ItemId weapon, float travel, bool opened = false)
+        public void SetManual(ItemId weapon, float travel, bool opened = false, float lift = 0f)
         {
             if (!IsOwner) return;
             _localItem = weapon;
             _localTravel = travel;
             _localOpened = opened;
-            var n = new ActionNet(weapon, weapon.IsNone ? 0f : travel, opened && !weapon.IsNone);
+            _localLift = weapon.IsNone ? 0f : lift;
+            var n = new ActionNet(weapon, weapon.IsNone ? 0f : travel, opened && !weapon.IsNone, _localLift);
             if (IsSpawned && !Manual.Value.Equals(n)) Manual.Value = n;
         }
 
@@ -148,6 +155,13 @@ namespace VRFPS.Weapons
             return RecoilTravel(v.Id, _shotAt >= 0f && _shotModel == v.Id ? Time.time - _shotAt : -1f);
         }
 
+        /// <summary>Levée affichée du levier du verrou de cette vue (0 : rabaissé).</summary>
+        public float LiftOf(WeaponView v)
+        {
+            if (!IsManual(v)) return 0f;
+            return IsOwner ? _localLift : Manual.Value.Lift;
+        }
+
         void LateUpdate()
         {
             if (!IsSpawned || !_rig) return;
@@ -155,6 +169,7 @@ namespace VRFPS.Weapons
             if (!v || !v.ActionMoving || v.Item.IsNone) return;
             float travel = TravelOf(v);
             v.ActionMoving.localPosition = v.ActionAxis * travel;
+            if (v.BoltLift) v.BoltLift.localRotation = Quaternion.Euler(0f, 0f, LiftOf(v));
             if (v.EjectionBolt)
             {
                 float cover = EjectionPort.BoltCover(travel, v.EjectionPortLength);

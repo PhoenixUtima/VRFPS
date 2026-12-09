@@ -44,6 +44,11 @@ namespace VRFPS.Weapons
         public Vector3 ActionAxis = Vector3.back;
         /// <summary>Zone où la main libre attrape la pièce (arrière de la glissière), portée par elle.</summary>
         public Collider ActionZone;
+        /// <summary>
+        /// Verrou (fusil de précision, E9) : levier et corps du verrou, enfant de <see cref="ActionMoving"/>, pivot sur
+        /// l'axe du canon ; levée = rotation sur z (vers le haut, côté droit). Nul pour les autres armes.
+        /// </summary>
+        public Transform BoltLift;
         /// <summary>Balle dans la chambre (fixe, dans le canon), montrée quand on entrouvre la glissière (contrôle de chambre).</summary>
         public GameObject ChamberRound;
         /// <summary>
