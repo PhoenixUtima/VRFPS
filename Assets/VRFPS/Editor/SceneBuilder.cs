@@ -80,7 +80,7 @@ namespace VRFPS.EditorTools
         static void BuildRig()
         {
             var rig = new GameObject("XR Rig");
-            rig.transform.position = RigSpawn; // couloir central, derrière l'établi, à côté du râtelier
+            rig.transform.position = RigSpawn; // poste des 200 m, derrière l'établi, à côté du râtelier
             var cc = rig.AddComponent<CharacterController>();
             cc.radius = 0.25f;
             cc.height = 1.7f;
@@ -138,7 +138,10 @@ namespace VRFPS.EditorTools
 
         public const float LaneWidth = 3f;
         /// <summary>Apparition du joueur : poste central, à côté de son râtelier (R2).</summary>
-        public static readonly Vector3 RigSpawn = new Vector3(0.4f, 0f, -1.0f);
+        /// <summary>Seul coin équipement (râtelier et casier) : le poste des 200 m (demande utilisateur 2026-12-09).</summary>
+        public const int EquipmentLane = 4;
+        /// <summary>Apparition : derrière l'établi du poste des 200 m, entre son râtelier et son casier.</summary>
+        public static readonly Vector3 RigSpawn = new Vector3((EquipmentLane - 2) * LaneWidth + 0.4f, 0f, -1.0f);
 
         static void BuildLanes()
         {
@@ -183,7 +186,7 @@ namespace VRFPS.EditorTools
         }
 
         /// <summary>
-        /// Un casier de viseurs par poste, derrière le joueur à son apparition, ouvert vers lui (R3) : meuble bas,
+        /// Le casier de viseurs du coin équipement, derrière le joueur à son apparition, ouvert vers lui (R3) : meuble bas,
         /// six cases (deux colonnes, trois rangées) (planches, cloisons, fond), le nom du viseur sous chaque case.
         /// </summary>
         static void BuildLockers(Transform parent)
@@ -204,12 +207,10 @@ namespace VRFPS.EditorTools
                 k.Box(1, new Vector3(x, (low + top) * 0.5f, zc), new Vector3(0.015f, top - low, d - 0.02f), 0.002f);     // cloisons
             }
             var names = new[] { "POINT ROUGE", "HOLO", "LUNETTE ×4", "LUNETTE ×8", "VISION NOCT.", "THERMIQUE" };
-            for (int i = 0; i < RangeRules.Distances.Length; i++)
             {
-                float laneX = (i - 2) * LaneWidth;
-                var player = new Vector3(laneX + RigSpawn.x, 0f, RigSpawn.z);
+                var player = new Vector3(RigSpawn.x, 0f, RigSpawn.z);
                 var pos = player + new Vector3(0.2f, 0f, -1.2f);
-                var go = new GameObject(i == 2 ? "OpticLocker" : $"OpticLocker {i + 1}");
+                var go = new GameObject("OpticLocker");
                 go.transform.SetParent(parent, false);
                 go.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(pos - player));
                 k.Build("Frame", go.transform, $"{RangeDecor.MeshDir}/OpticLocker.asset", new[] { Materials.SteelGreen, Materials.GunMetal });
@@ -240,7 +241,7 @@ namespace VRFPS.EditorTools
         }
 
         /// <summary>
-        /// Un râtelier mural par poste, debout derrière la ligne de tir à droite du poste, tourné vers le joueur (R2) :
+        /// Le râtelier mural du coin équipement, debout derrière la ligne de tir à droite du poste des 200 m, tourné vers le joueur (R2) :
         /// socle, deux montants, panneau, deux crochets sous chaque arme couchée ; nom de l'arme au-dessus du canon.
         /// </summary>
         static void BuildRacks(Transform parent)
@@ -260,12 +261,11 @@ namespace VRFPS.EditorTools
                     k.Box(1, new Vector3(x, y, panelZ * 0.5f), new Vector3(0.025f, 0.025f, panelZ), 0.003f);       // crochets
             }
             var labels = new[] { "PISTOLET", "FUSIL", "POMPE", "PRÉCISION" };
-            for (int i = 0; i < RangeRules.Distances.Length; i++)
             {
-                float laneX = (i - 2) * LaneWidth;
+                float laneX = (EquipmentLane - 2) * LaneWidth;
                 var pos = new Vector3(laneX + 1.2f, 0f, -1.2f);
-                var player = new Vector3(laneX + RigSpawn.x, 0f, RigSpawn.z);
-                var go = new GameObject(i == 2 ? "WeaponRack" : $"WeaponRack {i + 1}");
+                var player = new Vector3(RigSpawn.x, 0f, RigSpawn.z);
+                var go = new GameObject("WeaponRack");
                 go.transform.SetParent(parent, false);
                 go.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(pos - player));
                 k.Build("Frame", go.transform, $"{RangeDecor.MeshDir}/WeaponRack.asset", new[] { Materials.SteelGreen, Materials.GunMetal });

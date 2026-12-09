@@ -12,7 +12,7 @@ namespace VRFPS.Tests
     public class LockerSceneTests
     {
         [Test]
-        public void FiveLockers_NextToRacks_RigBetween()
+        public void OneLocker_NextToRack_RigBetween()
         {
             var scene = EditorSceneManager.OpenScene("Assets/VRFPS/Scenes/Range.unity", OpenSceneMode.Additive);
             try
@@ -20,7 +20,7 @@ namespace VRFPS.Tests
                 var all = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).ToArray();
                 var lockers = all.Select(t => t.GetComponent<OpticLocker>()).Where(l => l).ToArray();
                 var racks = all.Select(t => t.GetComponent<WeaponRack>()).Where(r => r).ToArray();
-                Assert.AreEqual(5, lockers.Length, "un casier par poste : relancer SceneBuilder.BuildAll");
+                Assert.AreEqual(1, lockers.Length, "un seul coin équipement : relancer SceneBuilder.BuildAll");
                 foreach (var l in lockers)
                 {
                     Assert.AreEqual(System.Enum.GetValues(typeof(Optic)).Length - 1, l.Slots.Length, "un emplacement par viseur");

@@ -115,6 +115,37 @@ namespace VRFPS.Tests
             Assert.IsTrue(DroppedWeapon.All.Any(w => w && w.Item == second), "lâchée loin du râtelier : au sol");
         }
 
+        /// <summary>
+        /// Retour casque : tenue à deux mains, poignée lâchée en premier — c'est la main du garde-main qui lâche en
+        /// dernier, loin de l'emplacement ; l'arme posée sur sa copie (poignée sur l'emplacement) doit quand même s'y reposer.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ReleaseBySupportHand_WeaponGripOnSlot_ReturnsToRack()
+        {
+            yield return Stand();
+            var rifle = WeaponInventory.StarterItem(Loadout.OwnerClientId, WeaponId.Rifle);
+            Assert.IsTrue(Loadout.Equip(rifle, HandSide.Right));
+            yield return null; yield return null;
+            var rig = PlayerObj.GetComponent<WeaponRig>();
+            Avatar.LeftHand.position = rig.Current.BarrelZone.bounds.center;
+            yield return null;
+            Hands.GripPressed(HandSide.Left);
+            yield return null;
+            Assert.AreEqual(HandSide.Left, Loadout.GripModel.BarrelHand, "garde-main tenu");
+            Hands.GripReleased(HandSide.Right);
+            yield return null; yield return null;
+            var delta = SlotOf(WeaponId.Rifle) - rig.Current.GripPoint.position;
+            Avatar.LeftHand.position += delta;
+            Avatar.RightHand.position = new Vector3(-1f, 1.2f, 0.5f);
+            yield return null; yield return null;
+            Assert.Less(Vector3.Distance(rig.Current.GripPoint.position, SlotOf(WeaponId.Rifle)), 0.1f, "poignée sur l'emplacement");
+            Assert.Greater(Vector3.Distance(Avatar.LeftHand.position, SlotOf(WeaponId.Rifle)), RackRules.ReturnReach, "main loin");
+            Hands.GripReleased(HandSide.Left);
+            yield return null; yield return null;
+            Assert.IsFalse(Loadout.Inventory.Contains(rifle), "reposée au râtelier");
+            Assert.IsFalse(DroppedWeapon.All.Any(w => w && w.Item == rifle), "pas au sol");
+        }
+
         [UnityTest]
         public IEnumerator ReleaseAtOtherModelsSlot_Drops()
         {

@@ -135,12 +135,12 @@ namespace VRFPS.Weapons
                 if (r != ReleaseResult.None) _loadout.Publish();
                 return r != ReleaseResult.None;
             }
-            // Dernière main : devant l'emplacement de son modèle au râtelier → reposée ; dans un étui → rangée ;
-            // ailleurs → au sol (lancée avec la vitesse de l'arme).
+            // Dernière main : devant l'emplacement de son modèle au râtelier (la main, ou la poignée de l'arme quand c'est
+            // la main du garde-main qui lâche en dernier) → reposée ; dans un étui → rangée ; ailleurs → au sol (lancée
+            // avec la vitesse de l'arme).
             var palm = Palm(hand);
             var held = _loadout.Inventory.InHand;
-            if (held.HasValue && VRFPS.Range.WeaponRack.AnyNear(palm, _loadout.Inventory.Get(held.Value).Model, RackRules.ReturnReach)
-                && _loadout.ReturnToRack(held.Value))
+            if (held.HasValue && NearOwnSlot(palm, _loadout.Inventory.Get(held.Value).Model) && _loadout.ReturnToRack(held.Value))
             {
                 Haptics.Pulse(hand, 0.5f, 0.05f);
                 return true;
@@ -152,6 +152,11 @@ namespace VRFPS.Weapons
                 outcome == PlayerLoadout.ReleaseOutcome.Holstered ? 0.05f : 0.03f);
             return true;
         }
+
+        /// <summary>La main ou la poignée de l'arme tenue à portée de l'emplacement de ce modèle, sur un râtelier.</summary>
+        bool NearOwnSlot(Vector3 palm, WeaponId model) =>
+            VRFPS.Range.WeaponRack.AnyNear(palm, model, RackRules.ReturnReach)
+            || (_view && _view.GripPoint && VRFPS.Range.WeaponRack.AnyNear(_view.GripPoint.position, model, RackRules.ReturnReach));
 
         void Handle(ReleaseResult r)
         {

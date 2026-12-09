@@ -12,14 +12,16 @@ namespace VRFPS.Tests
     public class RackSceneTests
     {
         [Test]
-        public void FiveRacks_BehindTheLine_RigNextToCentralRack()
+        public void OneRack_In200mLane_BehindTheLine_RigNextToIt()
         {
             var scene = EditorSceneManager.OpenScene("Assets/VRFPS/Scenes/Range.unity", OpenSceneMode.Additive);
             try
             {
                 var all = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).ToArray();
                 var racks = all.Select(t => t.GetComponent<WeaponRack>()).Where(r => r).ToArray();
-                Assert.AreEqual(5, racks.Length, "un râtelier par poste : relancer SceneBuilder.BuildAll");
+                Assert.AreEqual(1, racks.Length, "un seul coin équipement : relancer SceneBuilder.BuildAll");
+                var lane200 = all.First(t => t.name == "Target_200m").position.x;
+                Assert.Less(Mathf.Abs(racks[0].transform.position.x - lane200), 1.5f, "dans le couloir des 200 m");
                 foreach (var r in racks)
                 {
                     Assert.Less(r.transform.position.z, 0f, $"{r.name} derrière la ligne de tir");
