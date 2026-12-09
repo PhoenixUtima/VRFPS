@@ -25,6 +25,10 @@ namespace VRFPS.Core
         public int ChestShells { get; private set; }
         /// <summary>Mains qui tiennent une cartouche de fusil à pompe : bit 1 = gauche, bit 2 = droite.</summary>
         public int ShellHands { get; private set; }
+        /// <summary>Cartouches tenues à l'unité (E11) : 4 bits par main (gauche bas, droite haut), type + 1, 0 = rien.</summary>
+        public int RoundHands { get; private set; }
+        /// <summary>Cartouches tombées au sol, par type (hôte seulement, non publié) : de quoi en ramasser.</summary>
+        readonly int[] _loose = new int[4];
 
         public MagazineLedger(AmmoSettings settings, ItemIdAllocator ids)
         {
@@ -224,7 +228,7 @@ namespace VRFPS.Core
         public bool TakeFromWeapon(ItemId weapon, HandSide hand, bool safe)
         {
             var c = Chamber(weapon);
-            if (c == null || IsTube(c) || InHand(hand) != null) return false;
+            if (c == null || IsTube(c) || InHand(hand) != null || RoundInHand(hand).HasValue) return false;
             var m = Mag(c.Inserted);
             if (m == null || (m.Rounds > 0 && !safe)) return false;
             PutInHand(m, hand);
@@ -262,12 +266,14 @@ namespace VRFPS.Core
                 LoadNew(c);
             }
             FillChest();
+            System.Array.Clear(_loose, 0, _loose.Length);
         }
 
         /// <summary>Remplace tout l'état (miroir reconstruit depuis l'état publié par l'hôte).</summary>
         public void Restore(IEnumerable<MagazineState> magazines, IEnumerable<ChamberState> chambers, int chestShells,
-            int shellHands = 0)
+            int shellHands = 0, int roundHands = 0)
         {
+            RoundHands = roundHands & 0xFF;
             _mags.Clear();
             _mags.AddRange(magazines);
             _chambers.Clear();
@@ -289,7 +295,7 @@ namespace VRFPS.Core
         /// </summary>
         public bool TakeShell(HandSide hand)
         {
-            if (ShellInHand(hand) || InHand(hand) != null) return false;
+            if (ShellInHand(hand) || InHand(hand) != null || RoundInHand(hand).HasValue) return false;
             bool creative = Settings.Mode == GameMode.Creative;
             if (!creative && ChestShells <= 0) return false;
             if (!creative) ChestShells--;
@@ -324,6 +330,85 @@ namespace VRFPS.Core
         {
             if (!ShellInHand(hand)) return false;
             ShellHands &= ~Bit(hand);
+            return true;
+        }
+
+        // ---------- E11 : cartouches à l'unité ----------
+
+        static int Shift(HandSide hand) => hand == HandSide.Left ? 0 : 4;
+
+        /// <summary>Type de la cartouche tenue par cette main, ou null.</summary>
+        public AmmoType? RoundInHand(HandSide hand)
+        {
+            int v = (RoundHands >> Shift(hand)) & 0xF;
+            return v == 0 ? (AmmoType?)null : (AmmoType)(v - 1);
+        }
+
+        void SetRound(HandSide hand, AmmoType? type)
+        {
+            RoundHands &= ~(0xF << Shift(hand));
+            if (type.HasValue) RoundHands |= ((int)type.Value + 1) << Shift(hand);
+        }
+
+        /// <summary>Cartouches de ce type tombées au sol (hôte).</summary>
+        public int LooseRounds(AmmoType type) => _loose[(int)type];
+
+        /// <summary>Chargeur tenu par cette main + B : la cartouche du dessus sort et tombe. Refusé sans chargeur ou vide.</summary>
+        public bool StripRound(HandSide hand, out AmmoType type)
+        {
+            var m = InHand(hand);
+            type = m?.Type ?? default;
+            if (m == null || m.Rounds <= 0) return false;
+            m.Rounds--;
+            _loose[(int)type]++;
+            return true;
+        }
+
+        /// <summary>La main ramasse une cartouche tombée de ce type. Refusé si elle tient déjà quelque chose ou s'il n'y en a pas.</summary>
+        public bool PickRound(HandSide hand, AmmoType type)
+        {
+            if (InHand(hand) != null || ShellInHand(hand) || RoundInHand(hand).HasValue || _loose[(int)type] <= 0) return false;
+            _loose[(int)type]--;
+            SetRound(hand, type);
+            return true;
+        }
+
+        /// <summary>
+        /// La cartouche de cette main entre dans la chambre d'une arme à chargeur, sans chargeur engagé, chambre vide, même
+        /// munition ; la culasse se ferme. Sinon refusé (elle reste en main).
+        /// </summary>
+        public bool ChamberRound(ItemId weapon, HandSide hand)
+        {
+            var c = Chamber(weapon);
+            var t = RoundInHand(hand);
+            if (c == null || !t.HasValue || IsTube(c) || !c.Inserted.IsNone || c.Chambered) return false;
+            if (WeaponCatalog.Get(c.Model).Ammo != t.Value) return false;
+            c.Chambered = true;
+            c.Spent = false;
+            c.BoltLocked = false;
+            SetRound(hand, null);
+            return true;
+        }
+
+        /// <summary>La cartouche de cette main retourne dans le chargeur que tient l'autre main (même munition, pas plein).</summary>
+        public bool ReturnRound(HandSide hand, HandSide magHand)
+        {
+            var t = RoundInHand(hand);
+            var m = InHand(magHand);
+            if (!t.HasValue || m == null || m.Type != t.Value || m.Rounds >= m.Capacity) return false;
+            m.Rounds++;
+            SetRound(hand, null);
+            return true;
+        }
+
+        /// <summary>La cartouche de cette main retombe au sol (toujours ramassable).</summary>
+        public bool DropRound(HandSide hand, out AmmoType type)
+        {
+            var t = RoundInHand(hand);
+            type = t ?? default;
+            if (!t.HasValue) return false;
+            SetRound(hand, null);
+            _loose[(int)type]++;
             return true;
         }
 
@@ -368,7 +453,7 @@ namespace VRFPS.Core
         /// </summary>
         public bool TakeFromChest(AmmoType type, HandSide hand)
         {
-            if (InHand(hand) != null || ShellInHand(hand)) return false;
+            if (InHand(hand) != null || ShellInHand(hand) || RoundInHand(hand).HasValue) return false;
             var pouch = PouchMags(type);
             if (pouch.Count == 0) return false;
             if (Settings.Mode == GameMode.Creative)
@@ -415,7 +500,8 @@ namespace VRFPS.Core
         public bool PickUp(ItemId mag, HandSide hand)
         {
             var m = Mag(mag);
-            if (m == null || m.Where != MagLocation.Dropped || InHand(hand) != null || ShellInHand(hand)) return false;
+            if (m == null || m.Where != MagLocation.Dropped || InHand(hand) != null || ShellInHand(hand)
+                || RoundInHand(hand).HasValue) return false;
             _droppedAt.Remove(m.Id);
             PutInHand(m, hand);
             return true;
