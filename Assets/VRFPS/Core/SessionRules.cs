@@ -245,6 +245,7 @@ namespace VRFPS.Core
                 case SettingId.Shells:
                 case SettingId.DroppedMags:
                 case SettingId.DroppedDelay:
+                case SettingId.DetachedOptics:
                 case SettingId.LeftHanded:
                 case SettingId.ChestHeight:
                 case SettingId.ChestDistance:

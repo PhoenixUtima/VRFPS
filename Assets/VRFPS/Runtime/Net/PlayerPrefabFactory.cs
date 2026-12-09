@@ -29,6 +29,7 @@ namespace VRFPS.Net
             root.AddComponent<VRFPS.Player.HandInteraction>();
             root.AddComponent<VRFPS.Player.CasingHands>();
             root.AddComponent<VRFPS.Player.MenuHands>();
+            root.AddComponent<VRFPS.Sights.OpticDrops>();
             root.AddComponent<VRFPS.Player.ScreenPointer>();
             root.AddComponent<VRFPS.UI.AimHud>();
             root.AddComponent<VRFPS.UI.AmmoHologram>();

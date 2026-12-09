@@ -1668,6 +1668,7 @@ GameObject:
   - component: {fileID: 1075015138926420868}
   - component: {fileID: 4848558418507812262}
   - component: {fileID: 8461921962062679625}
+  - component: {fileID: 2885517320227940214}
   - component: {fileID: 7192632799429717948}
   - component: {fileID: 8323695262975594400}
   - component: {fileID: 8602552520911376620}
@@ -2020,6 +2021,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Player.MenuHands
   ShowTopMostFoldoutHeaderGroup: 1
   PanelMaterial: {fileID: 2100000, guid: 6d67ffc0f56e0cb4ab201e8be67be6bf, type: 2}
+--- !u!114 &2885517320227940214
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b10cc3693fba7894ab1c39d9b298ce73, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Sights.OpticDrops
+  ShowTopMostFoldoutHeaderGroup: 1
+  DroppedPrefab: {fileID: 9111630820753553215, guid: 306eb46ff8bedb448aa1cefeaa413486, type: 3}
 --- !u!114 &7192632799429717948
 MonoBehaviour:
   m_ObjectHideFlags: 0

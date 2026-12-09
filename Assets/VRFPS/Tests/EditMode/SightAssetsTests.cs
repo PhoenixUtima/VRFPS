@@ -31,6 +31,16 @@ namespace VRFPS.Tests
             Assert.AreEqual("VRFPS/Holo", r.GhostMaterial ? r.GhostMaterial.shader.name : null);
         }
 
+        [Test]
+        public void PlayerDropsOptics_PrefabRegistered()
+        {
+            var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
+            var drops = player.GetComponent<OpticDrops>();
+            Assert.IsTrue(drops && drops.DroppedPrefab, "OpticDrops relié au prefab du viseur au sol");
+            var list = AssetDatabase.LoadAssetAtPath<Unity.Netcode.NetworkPrefabsList>("Assets/DefaultNetworkPrefabs.asset");
+            Assert.IsTrue(list.PrefabList.Any(p => p.Prefab == drops.DroppedPrefab.gameObject), "viseur au sol enregistré dans le réseau");
+        }
+
         [TestCase("Scope4x")]
         [TestCase("Scope8x")]
         public void Scopes_HaveNoImageOnTheObjective(string name)

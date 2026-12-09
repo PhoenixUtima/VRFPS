@@ -28,12 +28,8 @@ namespace VRFPS.Weapons
             var opticPrefab = slot.Optic != Optic.None && optics != null && (int)slot.Optic < optics.Length ? optics[(int)slot.Optic] : null;
             if (opticPrefab)
             {
-                var o = Object.Instantiate(opticPrefab, view.transform);
-                o.name = opticPrefab.name;
-                o.transform.localRotation = Quaternion.identity;
+                var o = BuildOpticCopy(opticPrefab, view.transform);
                 o.transform.localPosition = OpticMount.RailLocalPosition(view, slot.RailPos);
-                foreach (var c in o.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
-                foreach (var b in o.GetComponentsInChildren<MonoBehaviour>(true)) b.enabled = false;
             }
             if (view.IronSights) view.IronSights.SetActive(!opticPrefab);
             return view;
@@ -110,6 +106,38 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>Volume des maillages visibles de l'arme (hors flash), à défaut ses points clés.</summary>
+        /// <summary>Copie inerte d'un viseur (sans collider, scripts coupés : jamais reliée à la caméra de lunette).</summary>
+        public static OpticView BuildOpticCopy(OpticView prefab, Transform parent)
+        {
+            var o = Object.Instantiate(prefab, parent, false);
+            o.name = prefab.name;
+            o.transform.localPosition = Vector3.zero;
+            o.transform.localRotation = Quaternion.identity;
+            foreach (var c in o.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
+            foreach (var b in o.GetComponentsInChildren<MonoBehaviour>(true)) b.enabled = false;
+            return o;
+        }
+
+        /// <summary>Boîte des maillages sous <paramref name="content"/>, dans le repère de <paramref name="frame"/>.</summary>
+        public static Bounds LocalBounds(Transform content, Transform frame)
+        {
+            bool any = false;
+            var b = new Bounds();
+            foreach (var mf in content.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!mf.sharedMesh) continue;
+                var mb = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var p = frame.InverseTransformPoint(mf.transform.TransformPoint(c));
+                    if (!any) { b = new Bounds(p, Vector3.zero); any = true; }
+                    else b.Encapsulate(p);
+                }
+            }
+            return b;
+        }
+
         public static Bounds LocalBounds(WeaponView view)
         {
             var root = view.transform;

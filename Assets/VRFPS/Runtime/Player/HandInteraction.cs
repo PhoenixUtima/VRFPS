@@ -62,6 +62,8 @@ namespace VRFPS.Player
             if (_shells) Register(GrabOrder.Shells, HandGrab.Of(_shells.TryTake, (h, v) => _shells.Release(h, v)));
             Register(GrabOrder.Rack, HandGrab.Of(TryTakeFromRack));
             Register(GrabOrder.Holster, HandGrab.Of(TryDraw));
+            var drops = GetComponent<OpticDrops>();
+            if (drops) Register(GrabOrder.DroppedOptic, HandGrab.Of(drops.TryPickUp));
             if (_chest) Register(GrabOrder.DroppedMag, HandGrab.Of(_chest.TryPickUp));
             Register(GrabOrder.DroppedWeapon, HandGrab.Of(TryPickUp));
             if (_rounds) Register(GrabOrder.LooseRound, HandGrab.Of(_rounds.TryGrab, (h, v) => _rounds.Release(h, v)));

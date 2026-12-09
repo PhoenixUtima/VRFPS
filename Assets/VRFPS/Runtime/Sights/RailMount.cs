@@ -33,9 +33,11 @@ namespace VRFPS.Sights
         PlayerAvatar _avatar;
         WeaponRig _rig;
         OpticMount _mount;
+        OpticDrops _drops;
 
         void Awake()
         {
+            _drops = GetComponent<OpticDrops>();
             _loadout = GetComponent<PlayerLoadout>();
             _avatar = GetComponent<PlayerAvatar>();
             _rig = GetComponent<WeaponRig>();
@@ -93,21 +95,45 @@ namespace VRFPS.Sights
             Haptics.Pulse(hand, 0.15f, 0.02f);
         }
 
-        /// <summary>Relâchement de la gâchette latérale ; renvoie vrai si cette main tenait une optique.</summary>
+        /// <summary>
+        /// Relâchement de la gâchette latérale ; renvoie vrai si cette main tenait une optique. Tenue : devant le rail
+        /// d'une arme compatible → montée ; ailleurs → elle tombe (avec la vitesse de la main).
+        /// </summary>
         public bool Release(HandSide hand, Vector3 velocity)
         {
             var s = _hands[(int)hand];
             if (s.Mode == Mode.None) return false;
-            if (s.Mode == Mode.Carrying && s.SnapValid && _loadout.Inventory.InHand is ItemId id)
+            if (s.Mode == Mode.Carrying)
             {
-                if (OpticRules.TryAttach(_loadout.Inventory.Get(id), s.Optic, s.SnapPos))
+                if (s.SnapValid && _loadout.Inventory.InHand is ItemId id
+                    && OpticRules.TryAttach(_loadout.Inventory.Get(id), s.Optic, s.SnapPos))
                 {
                     _loadout.Publish();
                     Haptics.Pulse(hand, 0.3f, 0.04f);
                 }
+                else if (_drops)
+                {
+                    _drops.Drop(s.Optic, CarriedPose(hand, s), velocity, Vector3.zero);
+                    Haptics.Pulse(hand, 0.15f, 0.02f);
+                }
             }
             Clear(s);
             return true;
+        }
+
+        /// <summary>Pose du viseur tenu (son visuel s'il existe, sinon la main).</summary>
+        Pose CarriedPose(HandSide hand, HandState s)
+        {
+            if (s.Visual) return new Pose(s.Visual.transform.position, s.Visual.transform.rotation);
+            var h = _avatar.Hand(hand);
+            return new Pose(h.position + s.Offset, h.rotation);
+        }
+
+        /// <summary>Prise refusée par l'hôte : la main lâche le viseur sans rien faire tomber.</summary>
+        public void CancelCarry(HandSide hand)
+        {
+            var s = _hands[(int)hand];
+            if (s.Mode == Mode.Carrying) Clear(s);
         }
 
         void Clear(HandState s)

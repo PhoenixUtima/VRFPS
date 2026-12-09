@@ -14,6 +14,7 @@ namespace VRFPS.EditorTools
         public const string PrefabDir = "Assets/VRFPS/Prefabs";
         public const string PlayerPath = PrefabDir + "/Player.prefab";
         public const string DroppedPath = PrefabDir + "/DroppedWeapon.prefab";
+        public const string DroppedOpticPath = PrefabDir + "/DroppedOptic.prefab";
         public const string DroppedMagPath = PrefabDir + "/Ammo/DroppedMagazine.prefab";
 
         public static void BuildAll()
@@ -53,6 +54,7 @@ namespace VRFPS.EditorTools
             foreach (var t in new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308 })
                 chest.MagazinePrefabs[(int)t] = WeaponPrefabBuilder.BuildMagazine(t);
             root.GetComponent<PlayerLoadout>().DroppedPrefab = BuildDropped();
+            root.GetComponent<VRFPS.Sights.OpticDrops>().DroppedPrefab = BuildDroppedOptic();
             root.GetComponent<PlayerMagazines>().DroppedPrefab = BuildDroppedMagazine();
             VRFPS.Player.Hands.GloveAssets.SaveAndAssign(root); // matériau, texture et maillages des gants
             return Save(root, PlayerPath);
@@ -76,6 +78,14 @@ namespace VRFPS.EditorTools
         }
 
         /// <summary>Arme lâchée au sol : objet réseau physique (simulé par l'hôte).</summary>
+        static VRFPS.Sights.DroppedOptic BuildDroppedOptic()
+        {
+            var go = new GameObject("DroppedOptic");
+            go.AddComponent<NetworkObject>();
+            VRFPS.Sights.DroppedOptic.Configure(go);
+            return Save(go, DroppedOpticPath).GetComponent<VRFPS.Sights.DroppedOptic>();
+        }
+
         static DroppedWeapon BuildDropped()
         {
             var go = new GameObject("DroppedWeapon");

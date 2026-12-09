@@ -511,6 +511,8 @@ namespace VRFPS.EditorTools
                 if (!list.Contains(player)) list.Add(new NetworkPrefab { Prefab = player });
                 var dropped = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.DroppedPath);
                 if (dropped && !list.Contains(dropped)) list.Add(new NetworkPrefab { Prefab = dropped });
+                var droppedOptic = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.DroppedOpticPath);
+                if (droppedOptic && !list.Contains(droppedOptic)) list.Add(new NetworkPrefab { Prefab = droppedOptic });
                 var droppedMag = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.DroppedMagPath);
                 if (droppedMag && !list.Contains(droppedMag)) list.Add(new NetworkPrefab { Prefab = droppedMag });
                 if (!nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Contains(list))
