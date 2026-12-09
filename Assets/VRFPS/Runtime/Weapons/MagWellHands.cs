@@ -50,7 +50,7 @@ namespace VRFPS.Weapons
 
         static HandSide Other(HandSide hand) => hand == HandSide.Left ? HandSide.Right : HandSide.Left;
 
-        bool Holds(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
+        bool Holds(HandSide hand) => _loadout && _loadout.Hands.Value.Holds(hand);
 
         /// <summary>Un chargeur est engagé dans cette arme : prédiction du propriétaire, sinon miroir (arme inconnue : oui).</summary>
         public bool IsInserted(ItemId item)

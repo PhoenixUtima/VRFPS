@@ -71,5 +71,44 @@ namespace VRFPS.Tests
             Assert.IsTrue(new GripNet(HandSide.Right, null).Holds(HandSide.Right));
             Assert.IsFalse(GripNet.None.Holds(HandSide.Left));
         }
+
+        [Test]
+        public void HandsNet_TwoWeapons_RoundTrip()
+        {
+            var held = new HeldWeapons();
+            var pistol = WeaponInventory.StarterItem(0, WeaponId.Pistol);
+            var rifle = WeaponInventory.StarterItem(0, WeaponId.Rifle);
+            held.TryTake(rifle, HandSide.Right, GripPart.Barrel, Pose.identity);
+            held.TryTake(pistol, HandSide.Left, GripPart.Free, Anchor);
+            var net = HandsNet.From(held);
+
+            using var writer = new FastBufferWriter(256, Allocator.Temp);
+            writer.WriteNetworkSerializable(net);
+            using var reader = new FastBufferReader(writer, Allocator.Temp);
+            reader.ReadNetworkSerializable(out HandsNet back);
+
+            Assert.AreEqual(net, back);
+            Assert.AreEqual(HandSide.Right, back.For(HandSide.Right).BarrelHand);
+            Assert.AreEqual(HandSide.Left, back.For(HandSide.Left).FreeHand);
+            Assert.AreEqual(Anchor.position, back.For(HandSide.Left).Anchor.Value.position);
+            Assert.IsTrue(back.Holds(HandSide.Left));
+            Assert.IsTrue(back.Holds(HandSide.Right));
+            Assert.IsFalse(HandsNet.None.Holds(HandSide.Left));
+            Assert.AreEqual(GripNet.None, HandsNet.None.For(HandSide.Right));
+        }
+
+        [Test]
+        public void HandsNet_TwoHanded_UnderPrincipal()
+        {
+            var held = new HeldWeapons();
+            var rifle = WeaponInventory.StarterItem(0, WeaponId.Rifle);
+            held.TryTake(rifle, HandSide.Left, GripPart.Grip, Pose.identity);
+            held.TryGrab(rifle, HandSide.Right, 1f, 0f, 1f, Pose.identity);
+            var net = HandsNet.From(held);
+            Assert.AreEqual(HandSide.Right, net.For(HandSide.Left).BarrelHand, "sous la main de la poignée");
+            Assert.IsFalse(net.For(HandSide.Right).IsHeld);
+            Assert.IsTrue(net.Holds(HandSide.Right));
+            Assert.AreEqual(net.For(HandSide.Left), HandsNet.None.With(HandSide.Left, net.For(HandSide.Left)).For(HandSide.Left));
+        }
     }
 }

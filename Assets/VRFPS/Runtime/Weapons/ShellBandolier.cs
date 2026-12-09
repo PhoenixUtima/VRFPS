@@ -85,7 +85,7 @@ namespace VRFPS.Weapons
 
         LooseRounds _loose;
 
-        bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
+        bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Hands.Value.Holds(hand);
 
         /// <summary>
         /// Cette main tient une cartouche, telle qu'affichée : celle du miroir (sauf si elle vient d'être relâchée ou

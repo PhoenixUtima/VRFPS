@@ -149,7 +149,7 @@ namespace VRFPS.Tests
             var owner = m_PlayerNetworkObjects[ClientId][ClientId].GetComponent<PlayerLoadout>();
             Assert.IsTrue(owner.Equip(model, hand));
             var hostView = m_PlayerNetworkObjects[HostId][ClientId].GetComponent<PlayerLoadout>();
-            yield return WaitForConditionOrTimeOut(() => hostView.Grip.Value.Holds(hand));
+            yield return WaitForConditionOrTimeOut(() => hostView.Hands.Value.Holds(hand));
             AssertOnTimeout("prise du client jamais vue par l'hôte");
         }
 

@@ -123,7 +123,7 @@ namespace VRFPS.Tests
             Hands.GripPressed(HandSide.Right);
             yield return null;
             Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.SoleModel);
-            Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand);
+            Assert.AreEqual(HandSide.Right, Loadout.HeldGrip().GripHand);
             Assert.AreEqual(WeaponLocation.HandRight, Loadout.Loadout.Value.Location(WeaponId.Rifle));
             Assert.IsNull(Holsters.ViewFor(WeaponId.Rifle), "n'est plus affiché dans le dos");
             Assert.IsNotNull(Rig.Current);
@@ -178,7 +178,7 @@ namespace VRFPS.Tests
             Hands.GripPressed(HandSide.Right);
             yield return null; yield return null;
             Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.SoleModel);
-            Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand);
+            Assert.AreEqual(HandSide.Right, Loadout.HeldGrip().GripHand);
             Assert.IsNull(FindDropped(WeaponId.Rifle), "l'objet au sol a disparu");
         }
 
@@ -260,8 +260,8 @@ namespace VRFPS.Tests
             Hands.GripPressed(HandSide.Left);
             yield return null;
             Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.SoleModel);
-            Assert.AreEqual(HandSide.Left, Loadout.GripModel.BarrelHand);
-            Assert.IsNull(Loadout.GripModel.GripHand);
+            Assert.AreEqual(HandSide.Left, Loadout.HeldGrip().BarrelHand);
+            Assert.IsNull(Loadout.HeldGrip().GripHand);
         }
 
         [UnityTest]
@@ -346,5 +346,165 @@ namespace VRFPS.Tests
             Assert.IsTrue(Rig.InWallContact, "pavé unique : contact dans le vide");
         }
 
+        // --- Une arme dans chaque main ---
+
+        static readonly Vector3 LeftRest = new Vector3(-0.2f, 1.2f, 0.3f), RightRest = new Vector3(0.2f, 1.2f, 0.3f);
+
+        /// <summary>Main gauche à la cuisse (pistolet), main droite par-dessus l'épaule (fusil), puis mains devant.</summary>
+        IEnumerator DrawBoth()
+        {
+            Avatar.LeftHand.position = Holsters.GrabPoint(WeaponLocation.Thigh);
+            Hands.GripPressed(HandSide.Left);
+            Avatar.RightHand.position = Holsters.GrabPoint(WeaponLocation.BackRight);
+            Hands.GripPressed(HandSide.Right);
+            Avatar.LeftHand.position = LeftRest;
+            Avatar.RightHand.position = RightRest;
+            yield return null; yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TwoWeapons_DrawBoth_BothShown()
+        {
+            yield return Stand();
+            yield return DrawBoth();
+            Assert.AreEqual(Loadout.Item(WeaponId.Pistol), Loadout.Inventory.InHand(HandSide.Left));
+            Assert.AreEqual(Loadout.Item(WeaponId.Rifle), Loadout.Inventory.InHand(HandSide.Right));
+            Assert.AreEqual(2, Rig.Views.Count);
+            var pistol = Rig.ViewIn(HandSide.Left);
+            var rifle = Rig.ViewIn(HandSide.Right);
+            Assert.AreEqual(WeaponId.Pistol, pistol.Id);
+            Assert.AreEqual(WeaponId.Rifle, rifle.Id);
+            Assert.IsTrue(pistol.gameObject.activeInHierarchy && rifle.gameObject.activeInHierarchy, "les deux affichées");
+            Assert.Less(Vector3.Distance(pistol.GripPoint.position, Avatar.GripFrame(HandSide.Left).position), 0.01f);
+            Assert.Less(Vector3.Distance(rifle.GripPoint.position, Avatar.GripFrame(HandSide.Right).position), 0.01f);
+            Assert.IsNull(Holsters.ViewFor(WeaponId.Pistol), "étui de cuisse vide");
+            Assert.IsNull(Holsters.ViewFor(WeaponId.Rifle), "dos droit vide");
+            Assert.IsNull(Rig.Current, "deux armes : pas d'arme unique");
+            Assert.AreSame(rifle, Rig.ViewOf(Loadout.Item(WeaponId.Rifle)));
+        }
+
+        [UnityTest]
+        public IEnumerator TwoWeapons_ReleaseOne_OtherStays()
+        {
+            yield return Stand();
+            yield return DrawBoth();
+            var rifle = Rig.ViewIn(HandSide.Right);
+            Hands.GripReleased(HandSide.Left);
+            yield return null; yield return null;
+            Assert.IsNotNull(FindDropped(WeaponId.Pistol), "pistolet lâché au sol");
+            Assert.AreEqual(Loadout.Item(WeaponId.Rifle), Loadout.Inventory.InHand(HandSide.Right));
+            Assert.AreSame(rifle, Rig.ViewIn(HandSide.Right), "même vue, pas recréée");
+            Assert.AreSame(rifle, Rig.Current);
+            Assert.AreEqual(HandSide.Right, Loadout.Held.For(Loadout.Item(WeaponId.Rifle)).GripHand);
+        }
+
+        [UnityTest]
+        public IEnumerator TwoWeapons_NoFreeHand_PickUpAndDrawRefused()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(WeaponId.Sniper, HandSide.Right));
+            yield return null; yield return null;
+            Hands.GripReleased(HandSide.Right);
+            yield return new WaitForSeconds(0.5f);
+            var sniper = FindDropped(WeaponId.Sniper);
+            Assert.IsNotNull(sniper);
+            yield return DrawBoth();
+            Assert.IsFalse(Loadout.PickUp(sniper, HandSide.Right, GripPart.Grip), "main droite prise");
+            Assert.IsFalse(Loadout.PickUp(sniper, HandSide.Left, GripPart.Grip), "main gauche prise");
+            Assert.IsFalse(Loadout.HandFree(HandSide.Left));
+            Hands.GripReleased(HandSide.Left);
+            yield return null;
+            Assert.IsTrue(Loadout.HandFree(HandSide.Left));
+            Assert.IsFalse(Loadout.Equip(Loadout.Item(WeaponId.Rifle), HandSide.Left), "déjà tenue");
+            Assert.IsFalse(Loadout.Draw(WeaponLocation.BackRight, HandSide.Right), "étui vide, main prise");
+        }
+
+        [UnityTest]
+        public IEnumerator ReleaseEmptyHand_OtherWeaponUntouched()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return null;
+            var view = Rig.Current;
+            Avatar.LeftHand.position = new Vector3(-1f, 1.2f, 0.3f);
+            Hands.GripPressed(HandSide.Left);
+            Hands.GripReleased(HandSide.Left);
+            yield return null; yield return null;
+            Assert.AreSame(view, Rig.Current);
+            Assert.AreEqual(Loadout.Item(WeaponId.Rifle), Loadout.Inventory.InHand(HandSide.Right));
+            Assert.AreEqual(HandSide.Right, Loadout.Held.For(Loadout.Item(WeaponId.Rifle)).GripHand);
+        }
+
+        [UnityTest]
+        public IEnumerator Handoff_MovesPrincipal_KeepsView()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return null; yield return null;
+            var view = Rig.Current;
+            var rifle = Loadout.Item(WeaponId.Rifle);
+            Avatar.LeftHand.position = view.BarrelPoint.position;
+            Hands.GripPressed(HandSide.Left);
+            Assert.IsTrue(Loadout.Held.For(rifle).TwoHanded, "canon pris par la main gauche");
+            Hands.GripReleased(HandSide.Right);
+            yield return null; yield return null;
+            Assert.AreEqual(rifle, Loadout.Inventory.InHand(HandSide.Left), "la main du canon porte l'arme");
+            Assert.AreEqual(WeaponLocation.HandLeft, Loadout.Loadout.Value.Location(rifle));
+            Assert.AreSame(view, Rig.Current, "même vue");
+            Assert.IsTrue(view.gameObject.activeInHierarchy);
+            Assert.AreSame(view, Rig.ViewIn(HandSide.Left));
+        }
+
+        [UnityTest]
+        public IEnumerator TrackingLost_OneHand_OnlyThatWeaponStowed()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(WeaponId.Pistol, HandSide.Left));
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return null;
+            Rig.OnTrackingLost(HandSide.Left);
+            yield return null; yield return null;
+            Assert.AreEqual(WeaponLocation.Thigh, Loadout.Loadout.Value.Location(WeaponId.Pistol), "rangé, pas lâché");
+            Assert.IsNull(FindDropped(WeaponId.Pistol));
+            Assert.AreEqual(Loadout.Item(WeaponId.Rifle), Loadout.Inventory.InHand(HandSide.Right));
+            Assert.AreEqual(1, Rig.Views.Count);
+        }
+
+        [UnityTest]
+        public IEnumerator TrackingLost_BothHands_BothStowed()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(WeaponId.Pistol, HandSide.Left));
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return null;
+            Rig.OnTrackingLost(HandSide.Left);
+            Rig.OnTrackingLost(HandSide.Right);
+            yield return null; yield return null;
+            Assert.AreEqual(0, Loadout.Inventory.Held.Count);
+            Assert.AreEqual(0, Loadout.Held.Items.Count);
+            Assert.AreEqual(WeaponLocation.Thigh, Loadout.Loadout.Value.Location(WeaponId.Pistol));
+            Assert.AreEqual(WeaponLocation.BackRight, Loadout.Loadout.Value.Location(WeaponId.Rifle));
+            Assert.AreEqual(0, Rig.Views.Count);
+        }
+
+        [UnityTest]
+        public IEnumerator HolsterEach_IntoItsHolster()
+        {
+            yield return Stand();
+            yield return DrawBoth();
+            Avatar.LeftHand.position = Holsters.GrabPoint(WeaponLocation.Thigh);
+            yield return null;
+            Hands.GripReleased(HandSide.Left);
+            yield return null;
+            Assert.AreEqual(WeaponLocation.Thigh, Loadout.Loadout.Value.Location(WeaponId.Pistol));
+            Assert.AreEqual(Loadout.Item(WeaponId.Rifle), Loadout.Inventory.InHand(HandSide.Right), "le fusil reste en main");
+            Avatar.RightHand.position = Holsters.GrabPoint(WeaponLocation.BackRight);
+            yield return null;
+            Hands.GripReleased(HandSide.Right);
+            yield return null;
+            Assert.AreEqual(WeaponLocation.BackRight, Loadout.Loadout.Value.Location(WeaponId.Rifle));
+            Assert.IsNull(FindDropped(WeaponId.Pistol));
+            Assert.IsNull(FindDropped(WeaponId.Rifle));
+        }
     }
 }

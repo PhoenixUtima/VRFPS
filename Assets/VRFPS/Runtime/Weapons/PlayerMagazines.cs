@@ -355,7 +355,7 @@ namespace VRFPS.Weapons
             ServerPickUp(no.GetComponent<DroppedMagazine>(), (HandSide)hand);
         }
 
-        bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
+        bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Hands.Value.Holds(hand);
 
         /// <summary>Hôte : la main prend un chargeur de ce type. Refusé si elle tient l'arme, un chargeur, ou poche vide.</summary>
         public bool ServerTake(AmmoType type, HandSide hand)

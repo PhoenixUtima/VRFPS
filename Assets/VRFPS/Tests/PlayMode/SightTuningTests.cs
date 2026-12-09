@@ -142,7 +142,7 @@ namespace VRFPS.Tests
         {
             yield return HoldInRight(WeaponId.Rifle);
             yield return LeftOnButton();
-            Loadout.GripModel.Set(HandSide.Right, HandSide.Left); // main gauche sur le canon : sa gâchette montre les munitions
+            Loadout.HeldGrip().Set(HandSide.Right, HandSide.Left); // main gauche sur le canon : sa gâchette montre les munitions
             Assert.IsFalse(Tuning.TriggerPressed(HandSide.Left));
             Assert.IsFalse(Tuning.TriggerPressed(HandSide.Right), "la main de la poignée tire");
         }
@@ -173,7 +173,7 @@ namespace VRFPS.Tests
             yield return LeftOnButton();
             yield return ShortPress(HandSide.Left);       // point rouge : point + cercle
 
-            Assert.IsTrue(Loadout.Equip(WeaponId.Shotgun, HandSide.Right));
+            Assert.IsTrue(Loadout.EquipInstead(WeaponId.Shotgun, HandSide.Right));
             yield return null; yield return null;
             Assert.AreEqual(Optic.Holo, Mount.Current.Type);
             Assert.AreEqual((float)(int)Reticle.CircleDot, Type(Mount.Current), "le holo garde son réglage");
@@ -181,7 +181,7 @@ namespace VRFPS.Tests
             yield return ShortPress(HandSide.Left);
             Assert.AreEqual((float)(int)Reticle.CircleCross, Type(Mount.Current));
 
-            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            Assert.IsTrue(Loadout.EquipInstead(WeaponId.Rifle, HandSide.Right));
             yield return null; yield return null;
             Assert.AreEqual((float)(int)Reticle.DotCircle, Type(Mount.Current), "le point rouge a gardé le sien");
             Assert.AreEqual(Reticle.CircleCross, Tuning.Settings.Value.Get(Optic.Holo).Reticle, "publié");

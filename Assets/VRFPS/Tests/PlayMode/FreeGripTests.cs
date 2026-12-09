@@ -117,9 +117,9 @@ namespace VRFPS.Tests
             var before = PoseOf(Rig.Current.transform);
             yield return GrabNearMuzzleLeft();
 
-            Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand, "prise libre");
-            Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand, "la poignée reste tenue");
-            var net = Loadout.Grip.Value;
+            Assert.AreEqual(HandSide.Left, Loadout.HeldGrip().FreeHand, "prise libre");
+            Assert.AreEqual(HandSide.Right, Loadout.HeldGrip().GripHand, "la poignée reste tenue");
+            var net = Loadout.SoleGrip();
             Assert.AreEqual(HandSide.Left, net.FreeHand, "publiée");
             Assert.IsTrue(net.Anchor.HasValue, "ancre publiée");
             AssertSamePose(before, Rig.Current.transform, 0.005f, 1f, "l'arme ne saute pas");
@@ -131,7 +131,7 @@ namespace VRFPS.Tests
             yield return HoldRifleRight();
             yield return GrabNearMuzzleLeft();
             var view = Rig.Current;
-            var p = GripModel.HandPointInWeapon(Loadout.Grip.Value.Anchor.Value);
+            var p = GripModel.HandPointInWeapon(Loadout.SoleGrip().Anchor.Value);
 
             // La main de soutien monte de 10 cm : le canon la suit (visée à deux mains).
             Avatar.LeftHand.position += new Vector3(0f, 0.1f, 0f);
@@ -150,7 +150,7 @@ namespace VRFPS.Tests
             yield return HoldRifleRight();
             var anchor = new Pose(-NextToGrip, Quaternion.identity);
             Assert.Less(GripModel.HandPointInWeapon(anchor).magnitude, TwoHandAim.MinHandSpacing);
-            Loadout.Grip.Value = new GripNet(HandSide.Right, null, HandSide.Left, anchor);
+            Loadout.SetSoleGrip(new GripNet(HandSide.Right, null, HandSide.Left, anchor));
             Avatar.LeftHand.position = new Vector3(0.1f, 1.5f, 0.6f);
             yield return Frames();
             var view = Rig.Current;
@@ -167,9 +167,9 @@ namespace VRFPS.Tests
             Hands.GripReleased(HandSide.Right);
             yield return Frames();
 
-            Assert.IsNull(Loadout.GripModel.GripHand);
-            Assert.IsNull(Loadout.GripModel.FiringHand, "pas de tir sans la poignée");
-            Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand);
+            Assert.IsNull(Loadout.HeldGrip().GripHand);
+            Assert.IsNull(Loadout.HeldGrip().FiringHand, "pas de tir sans la poignée");
+            Assert.AreEqual(HandSide.Left, Loadout.HeldGrip().FreeHand);
             Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.SoleModel, "toujours en main");
             AssertSamePose(before, Rig.Current.transform, 0.002f, MaxDeg, "aucun saut");
 
@@ -196,8 +196,8 @@ namespace VRFPS.Tests
             yield return Frames();
             Hands.GripPressed(HandSide.Right);
             yield return Frames();
-            Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand, "la poignée se cale");
-            Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand, "la main libre devient soutien");
+            Assert.AreEqual(HandSide.Right, Loadout.HeldGrip().GripHand, "la poignée se cale");
+            Assert.AreEqual(HandSide.Left, Loadout.HeldGrip().FreeHand, "la main libre devient soutien");
             Assert.Less(Vector3.Distance(view.GripPoint.position, Avatar.GripFrame(HandSide.Right).position), 0.002f);
         }
 
@@ -210,12 +210,12 @@ namespace VRFPS.Tests
             yield return Frames();
             Hands.GripPressed(HandSide.Left);
             yield return Frames();
-            Assert.AreEqual(HandSide.Left, Loadout.GripModel.BarrelHand);
+            Assert.AreEqual(HandSide.Left, Loadout.HeldGrip().BarrelHand);
             var before = PoseOf(view.transform);
             Hands.GripReleased(HandSide.Right);
             yield return Frames();
-            Assert.AreEqual(HandSide.Left, Loadout.GripModel.BarrelHand, "toujours tenue par le canon");
-            Assert.IsTrue(Loadout.Grip.Value.Anchor.HasValue, "ancre prise sur la pose actuelle");
+            Assert.AreEqual(HandSide.Left, Loadout.HeldGrip().BarrelHand, "toujours tenue par le canon");
+            Assert.IsTrue(Loadout.SoleGrip().Anchor.HasValue, "ancre prise sur la pose actuelle");
             AssertSamePose(before, view.transform, 0.002f, MaxDeg, "l'arme reste où elle est");
         }
 
@@ -237,7 +237,7 @@ namespace VRFPS.Tests
             yield return Frames();
             Hands.GripPressed(HandSide.Left);
             yield return Frames();
-            Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand, "crosse tenue (prise libre)");
+            Assert.AreEqual(HandSide.Left, Loadout.HeldGrip().FreeHand, "crosse tenue (prise libre)");
             Hands.GripReleased(HandSide.Right);
             yield return Frames();
 
@@ -249,14 +249,14 @@ namespace VRFPS.Tests
             yield return Frames();
             Hands.GripPressed(HandSide.Right);
             yield return Frames();
-            Assert.AreEqual(HandSide.Right, Loadout.GripModel.BarrelHand, "canon pris par l'autre main");
-            Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand, "la crosse reste tenue");
-            Assert.AreEqual(HandSide.Right, Loadout.Grip.Value.BarrelHand, "publié : canon");
-            Assert.AreEqual(HandSide.Left, Loadout.Grip.Value.FreeHand, "publié : crosse");
+            Assert.AreEqual(HandSide.Right, Loadout.HeldGrip().BarrelHand, "canon pris par l'autre main");
+            Assert.AreEqual(HandSide.Left, Loadout.HeldGrip().FreeHand, "la crosse reste tenue");
+            Assert.AreEqual(HandSide.Right, Loadout.SoleGrip().BarrelHand, "publié : canon");
+            Assert.AreEqual(HandSide.Left, Loadout.SoleGrip().FreeHand, "publié : crosse");
             AssertSamePose(before, view.transform, 0.005f, 1.5f, "aucun saut à la prise du canon");
 
             // La main du canon monte de 10 cm : l'arme vise dans l'axe crosse → canon, la crosse reste dans la main.
-            var p = GripModel.HandPointInWeapon(Loadout.Grip.Value.Anchor.Value);
+            var p = GripModel.HandPointInWeapon(Loadout.SoleGrip().Anchor.Value);
             var barrelLocal = view.transform.InverseTransformPoint(view.BarrelPoint.position);
             Avatar.RightHand.position += new Vector3(0f, 0.1f, 0f);
             yield return Frames();
@@ -268,8 +268,8 @@ namespace VRFPS.Tests
             var held = PoseOf(view.transform);
             Hands.GripReleased(HandSide.Right);
             yield return Frames();
-            Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand);
-            Assert.IsNull(Loadout.GripModel.BarrelHand);
+            Assert.AreEqual(HandSide.Left, Loadout.HeldGrip().FreeHand);
+            Assert.IsNull(Loadout.HeldGrip().BarrelHand);
             AssertSamePose(held, view.transform, 0.005f, MaxDeg, "le canon lâché : l'arme reste où elle est");
         }
 
@@ -297,8 +297,8 @@ namespace VRFPS.Tests
             yield return Frames(3);
 
             Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.SoleModel);
-            Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand, "prise libre, pas forcée sur la poignée");
-            Assert.IsNull(Loadout.GripModel.GripHand);
+            Assert.AreEqual(HandSide.Left, Loadout.HeldGrip().FreeHand, "prise libre, pas forcée sur la poignée");
+            Assert.IsNull(Loadout.HeldGrip().GripHand);
             Assert.IsNotNull(Rig.Current);
             AssertSamePose(groundPose, Rig.Current.transform, 0.01f, 1f, "l'arme reste là où elle a été attrapée");
         }
@@ -314,7 +314,7 @@ namespace VRFPS.Tests
             yield return Frames();
             Assert.IsNull(Loadout.Inventory.Sole);
             Assert.IsNull(Loadout.Loadout.Value.FindModel(WeaponId.Rifle), "au sol : sortie de l'état partagé");
-            Assert.IsFalse(Loadout.Grip.Value.IsHeld);
+            Assert.IsFalse(Loadout.SoleGrip().IsHeld);
         }
     }
 }

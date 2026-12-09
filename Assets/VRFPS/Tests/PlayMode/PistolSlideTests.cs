@@ -289,7 +289,7 @@ namespace VRFPS.Tests
             HostAvatar.LeftHand.position = HostRig.Current.BarrelPoint.position;
             HostHands.GripPressed(HandSide.Left);
             yield return null; yield return null;
-            Assert.AreEqual(HandSide.Left, HostLoadout.GripModel.BarrelHand, "prise de soutien");
+            Assert.AreEqual(HandSide.Left, HostLoadout.HeldGrip().BarrelHand, "prise de soutien");
             var before = HostRig.Current.transform.rotation;
             HostAvatar.LeftHand.position += new Vector3(0.15f, 0.1f, 0f);
             yield return null; yield return null;
@@ -338,7 +338,7 @@ namespace VRFPS.Tests
             HostAvatar.LeftHand.position = HostRig.Current.ActionZone.bounds.center;
             yield return null;
             Assert.IsFalse(HostRig.TryGrabWeapon(HandSide.Left), "main sur la glissière : pas de soutien");
-            Assert.IsNull(HostLoadout.GripModel.BarrelHand);
+            Assert.IsNull(HostLoadout.HeldGrip().BarrelHand);
         }
     }
 }

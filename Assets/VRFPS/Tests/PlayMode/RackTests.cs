@@ -58,6 +58,7 @@ namespace VRFPS.Tests
 
         ItemId Take(PlayerLoadout l)
         {
+            if (l.Held.ItemAt(HandSide.Right) is ItemId prev) l.Stow(prev); // une arme tenue : la précédente est rangée
             Assert.IsTrue(l.TakeFromRack(WeaponId.Shotgun, HandSide.Right), "prise au râtelier");
             return l.Inventory.Sole.Value;
         }
@@ -97,9 +98,9 @@ namespace VRFPS.Tests
             var a = Take(HostLoadout);
             Take(HostLoadout);
             Assert.AreEqual(2, HostLoadout.CopiesOf(WeaponId.Shotgun));
-            Assert.IsFalse(HostLoadout.TakeFromRack(WeaponId.Shotgun, HandSide.Right), "limite de 2 exemplaires");
+            Assert.IsFalse(HostLoadout.TakeFromRack(WeaponId.Shotgun, HandSide.Left), "limite de 2 exemplaires (main gauche libre)");
             Assert.IsTrue(HostLoadout.ReturnToRack(a));
-            Assert.IsTrue(HostLoadout.TakeFromRack(WeaponId.Shotgun, HandSide.Right));
+            Assert.IsTrue(HostLoadout.TakeFromRack(WeaponId.Shotgun, HandSide.Left), "main gauche libre, une place reprise");
             yield return null;
         }
 

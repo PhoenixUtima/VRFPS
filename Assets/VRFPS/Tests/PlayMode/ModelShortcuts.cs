@@ -41,6 +41,16 @@ namespace VRFPS.Tests
         /// <summary>Met en main le premier exemplaire de ce modèle (porté au besoin, voir <see cref="Carry"/>).</summary>
         public static bool Equip(this PlayerLoadout l, WeaponId model, HandSide hand) => l.Equip(l.Carry(model), hand);
 
+        /// <summary>
+        /// Change d'arme dans cette main (ancienne écriture, une arme tenue) : l'arme qu'elle tenait est rangée dans un
+        /// étui libre, puis ce modèle y arrive.
+        /// </summary>
+        public static bool EquipInstead(this PlayerLoadout l, WeaponId model, HandSide hand)
+        {
+            if (l.Held.ItemAt(hand) is ItemId prev) l.Stow(prev);
+            return l.Equip(model, hand);
+        }
+
         static ItemId Item(this LoadoutNet n, WeaponId model) =>
             n.FindModel(model) ?? throw new AssertionException($"aucun {model} dans l'état partagé");
 
@@ -76,6 +86,41 @@ namespace VRFPS.Tests
             inv.Get(inv.FindModel(model) ?? throw new AssertionException($"aucun {model} dans l'inventaire"));
         public static WeaponLocation Location(this WeaponInventory inv, WeaponId model) =>
             inv.Location(inv.FindModel(model) ?? throw new AssertionException($"aucun {model} dans l'inventaire"));
+
+        // --- Une arme tenue (ancienne écriture des tests) ---
+
+        static HandSide SoleHand(PlayerLoadout l) =>
+            WeaponInventory.HandOf(l.Inventory.Location(l.Inventory.Sole ?? throw new AssertionException("aucune arme seule en main"))).Value;
+
+        /// <summary>Prise de la seule arme tenue (propriétaire) ; AssertionException si zéro ou deux armes.</summary>
+        public static GripModel HeldGrip(this PlayerLoadout l) =>
+            l.SoleGrip ?? throw new AssertionException($"{l.Held.Items.Count} arme(s) tenue(s), une attendue");
+
+        /// <summary>Prise partagée de la seule arme tenue d'après l'état partagé (None sinon).</summary>
+        public static GripNet SoleGrip(this PlayerLoadout l)
+        {
+            var n = l.Loadout.Value;
+            return n.Sole is ItemId s && WeaponInventory.HandOf(n.Location(s).Value) is HandSide p ? l.Hands.Value.For(p) : GripNet.None;
+        }
+
+        /// <summary>
+        /// Écrit la prise partagée de la seule arme de l'état partagé : l'arme passe à la main principale de la prise
+        /// (poignée, sinon soutien).
+        /// </summary>
+        public static void SetSoleGrip(this PlayerLoadout l, GripNet grip)
+        {
+            var n = l.Loadout.Value;
+            var principal = grip.GripHand ?? grip.SupportHand;
+            if (n.Sole is ItemId s && principal.HasValue && n.InHand(principal.Value) != s) l.Loadout.Value = n.WithHand(s, principal.Value);
+            l.Hands.Value = principal.HasValue ? HandsNet.None.With(principal.Value, grip) : HandsNet.None;
+        }
+
+        /// <summary>La dernière main lâche la seule arme tenue (ancienne écriture, sans main).</summary>
+        public static PlayerLoadout.ReleaseOutcome ReleaseHeld(this PlayerLoadout l, WeaponLocation? holster, Pose pose, Vector3 velocity,
+            Vector3 angular) => l.ReleaseHeld(SoleHand(l), holster, pose, velocity, angular);
+
+        /// <summary>Range la seule arme tenue.</summary>
+        public static void Stow(this PlayerLoadout l) => l.Stow(l.Inventory.Sole ?? throw new AssertionException("aucune arme seule en main"));
 
         /// <summary>Copie rangée du premier exemplaire de ce modèle (d'après l'état partagé du joueur).</summary>
         public static WeaponView ViewFor(this HolsterRig h, WeaponId model) =>

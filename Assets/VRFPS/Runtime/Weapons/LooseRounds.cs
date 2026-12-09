@@ -124,7 +124,7 @@ namespace VRFPS.Weapons
 
         static HandSide Other(HandSide hand) => hand == HandSide.Left ? HandSide.Right : HandSide.Left;
 
-        bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
+        bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Hands.Value.Holds(hand);
 
         AmmoType? MirrorRound(HandSide hand) => _mags ? _mags.Mirror.RoundInHand(hand) : null;
 

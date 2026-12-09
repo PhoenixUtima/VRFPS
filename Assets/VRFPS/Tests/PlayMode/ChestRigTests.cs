@@ -83,7 +83,7 @@ namespace VRFPS.Tests
 
         IEnumerator HostEquip(WeaponId model)
         {
-            Assert.IsTrue(HostLoadout.Equip(model, HandSide.Right));
+            Assert.IsTrue(HostLoadout.EquipInstead(model, HandSide.Right));
             yield return null; yield return null;
         }
 
@@ -145,7 +145,7 @@ namespace VRFPS.Tests
             yield return Stand();
             yield return HostEquip(WeaponId.Pistol);
             HostLoadout.Inventory.Remove(HostLoadout.Inventory.Sole.Value); // pistolet au sol : plus porté (l'étui de cuisse le reprendrait sinon)
-            HostLoadout.GripModel.Clear();
+            HostLoadout.Held.Clear();
             HostLoadout.Publish();
             yield return null; yield return null;
             for (int i = 0; i < 2; i++)
@@ -250,7 +250,7 @@ namespace VRFPS.Tests
             yield return Stand();
             yield return HostEquip(WeaponId.Sniper);
             HostLoadout.Inventory.Remove(HostLoadout.Inventory.Sole.Value); // fusil de précision au sol : plus porté
-            HostLoadout.GripModel.Clear();
+            HostLoadout.Held.Clear();
             HostLoadout.Publish();
             for (int i = 0; i < 3; i++) // poche 7,62 vidée au sol
             {

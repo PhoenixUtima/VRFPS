@@ -80,7 +80,7 @@ namespace VRFPS.Tests
             mount.Prefabs = new OpticView[System.Enum.GetValues(typeof(Optic)).Length];
             foreach (Optic o in System.Enum.GetValues(typeof(Optic)))
                 if (o != Optic.None) mount.Prefabs[(int)o] = OpticTemplate(o);
-            Loadout.Grip.Value = new GripNet(HandSide.Right, null);
+            Loadout.SetSoleGrip(new GripNet(HandSide.Right, null));
             Loadout.Loadout.Value = (loadout ?? LoadoutNet.Default).WithInHand(id);
             yield return null;
             yield return null;

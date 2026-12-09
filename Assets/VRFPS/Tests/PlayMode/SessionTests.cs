@@ -44,7 +44,7 @@ namespace VRFPS.Tests
             var loadout = LoadoutNet.Default.WithInHand(WeaponId.Rifle)
                 .With(WeaponId.Rifle, new WeaponSlotNet(Optic.Scope4x, 0.12f, FireMode.Auto));
             hostLoadout.Loadout.Value = loadout;
-            hostLoadout.Grip.Value = new GripNet(HandSide.Right, HandSide.Left);
+            hostLoadout.SetSoleGrip(new GripNet(HandSide.Right, HandSide.Left));
             yield return null;
 
             yield return CreateAndStartNewClient();
@@ -64,8 +64,8 @@ namespace VRFPS.Tests
             var slot = remote.Loadout.Value.Get(WeaponId.Rifle);
             Assert.AreEqual(Optic.Scope4x, slot.Optic);
             Assert.AreEqual(0.12f, slot.RailPos, 1e-4f);
-            Assert.AreEqual(HandSide.Right, remote.Grip.Value.GripHand);
-            Assert.AreEqual(HandSide.Left, remote.Grip.Value.BarrelHand);
+            Assert.AreEqual(HandSide.Right, remote.SoleGrip().GripHand);
+            Assert.AreEqual(HandSide.Left, remote.SoleGrip().BarrelHand);
         }
     }
 }

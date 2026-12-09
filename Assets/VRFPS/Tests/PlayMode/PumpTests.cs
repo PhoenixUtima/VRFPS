@@ -84,7 +84,7 @@ namespace VRFPS.Tests
             HostAvatar.LeftHand.position = HostRig.Current.BarrelZone.bounds.center;
             HostHands.GripPressed(HandSide.Left);
             yield return null; yield return null; yield return null;
-            Assert.AreEqual(HandSide.Left, HostLoadout.GripModel.BarrelHand, "main du canon");
+            Assert.AreEqual(HandSide.Left, HostLoadout.HeldGrip().BarrelHand, "main du canon");
             Assert.AreEqual(HandSide.Left, HostAction.PumpHand, "la main du canon tient la pompe");
         }
 
@@ -218,7 +218,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(0.05f, Travel(HostRig.Current), 0.005f);
             HostHands.GripReleased(HandSide.Left);
             yield return new WaitForSeconds(0.2f);
-            Assert.IsNull(HostLoadout.GripModel.BarrelHand);
+            Assert.IsNull(HostLoadout.HeldGrip().BarrelHand);
             Assert.AreEqual(0.05f, Travel(HostRig.Current), 0.005f, "pas de ressort : la pompe reste");
             Assert.IsTrue(HostAction.IsOpen(Shotgun), "gâchette bloquée (WeaponFiring)");
             // Reprise ouverte : on la repousse jusqu'en place.

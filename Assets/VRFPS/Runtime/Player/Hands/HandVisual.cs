@@ -95,10 +95,9 @@ namespace VRFPS.Player.Hands
             _flex = HandFlex.Smooth(_flex, _owner.Flex(Side), dt, HandPoseInput.SmoothTime);
 
             var mode = HandPoseMode.Free;
-            var view = _owner.View;
+            var view = _owner.ViewHeldBy(Side, out var grip);
             if (view && view.gameObject.activeInHierarchy)
             {
-                var grip = _owner.Grip;
                 if (grip.GripHand == Side && view.GripPoint) mode = HandPoseMode.Crosse;
                 else if (grip.BarrelHand == Side && (view.SupportHold || view.BarrelZone is CapsuleCollider)) mode = HandPoseMode.Support;
             }
@@ -197,8 +196,12 @@ namespace VRFPS.Player.Hands
                 _sync = c.GetComponentInParent<HandPoseSync>();
             }
 
-            public WeaponView View => _rig && _loadout ? _rig.Current : null;
-            public VRFPS.Net.GripNet Grip => _loadout ? _loadout.Grip.Value : VRFPS.Net.GripNet.None;
+            /// <summary>Arme que cette main touche et sa prise (une arme par main).</summary>
+            public WeaponView ViewHeldBy(HandSide side, out VRFPS.Net.GripNet grip)
+            {
+                grip = VRFPS.Net.GripNet.None;
+                return _rig ? _rig.ViewHeldBy(side, out grip) : null;
+            }
             public HandFlex Flex(HandSide side) => _sync ? _sync.Get(side) : HandFlex.Open;
         }
     }

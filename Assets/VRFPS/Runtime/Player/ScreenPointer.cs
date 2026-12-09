@@ -68,7 +68,7 @@ namespace VRFPS.Player
         {
             get
             {
-                if (Armed) return _loadout.GripModel.FiringHand;
+                if (Armed) return _loadout.SoleGrip?.FiringHand;
                 var hand = _holsters && _holsters.LeftHanded ? HandSide.Left : HandSide.Right;
                 if (_casings && _casings.Shown(hand)) return null;
                 var m = _mags ? _mags.Mirror : null;

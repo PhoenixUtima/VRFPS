@@ -117,7 +117,7 @@ namespace VRFPS.Weapons
             var state = _loadout.Inventory.Get(item);
             var id = state.Model;
             var fire = Control(item);
-            var hand = _loadout.GripModel.FiringHand;
+            var hand = _loadout.SoleGrip?.FiringHand;
             bool held = hand.HasValue && _inputs && _inputs.TriggerHeld(hand.Value);
             if (_action && _action.IsOpen(item)) held = false; // glissière tirée à la main : la gâchette ne fait rien
             if (_pointer && _pointer.ConsumeTrigger(held)) held = false; // écran visé : la gâchette clique, aucune balle
@@ -134,7 +134,7 @@ namespace VRFPS.Weapons
                 _rig.OnShot();
                 AnyShot?.Invoke(this, id, muzzle.position, muzzle.forward);
                 Haptics.Pulse(hand!.Value, 0.7f, 0.06f);
-                var support = _loadout.GripModel.SupportHand;
+                var support = _loadout.SoleGrip?.SupportHand;
                 if (support.HasValue) Haptics.Pulse(support.Value, 0.35f, 0.05f);
             }
         }

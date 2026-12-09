@@ -84,7 +84,7 @@ namespace VRFPS.Sights
         public bool PickUp(DroppedOptic optic, HandSide hand)
         {
             if (!IsOwner || !optic || !optic.IsSpawned || optic.OwnerPlayer != OwnerClientId || !_rail) return false;
-            if (_rail.Busy(hand) || (_loadout && _loadout.GripModel.PartOf(hand) != GripPart.None)) return false;
+            if (_rail.Busy(hand) || (_loadout && !_loadout.HandFree(hand))) return false;
             _rail.BeginCarry(hand, optic.Type);
             optic.Hide();
             _pending[(int)hand] = optic.NetworkObjectId;

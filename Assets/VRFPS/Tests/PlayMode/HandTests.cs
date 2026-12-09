@@ -68,7 +68,7 @@ namespace VRFPS.Tests
         {
             var l = Player.GetComponent<PlayerLoadout>();
             l.Loadout.Value = LoadoutNet.Default.WithInHand(WeaponId.Rifle);
-            l.Grip.Value = new GripNet(grip, barrel);
+            l.SetSoleGrip(new GripNet(grip, barrel));
             yield return new WaitForSeconds(0.25f); // transition 0,08 s largement passée
         }
 
@@ -104,6 +104,25 @@ namespace VRFPS.Tests
             Assert.AreEqual(HandPoseMode.Free, h.Mode);
             Assert.Less(Vector3.Distance(h.transform.position, avatar.RightGrip.position), 0.001f);
             Assert.Less(Quaternion.Angle(h.transform.rotation, avatar.RightGrip.rotation), 0.5f);
+        }
+
+        [UnityTest]
+        public IEnumerator EachHandPosesOnItsWeapon()
+        {
+            var avatar = Player.GetComponent<PlayerAvatar>();
+            avatar.LeftHand.SetPositionAndRotation(new Vector3(-0.3f, 1.3f, 0.2f), HandTestWeapons.AimingForward);
+            avatar.RightHand.SetPositionAndRotation(new Vector3(0.3f, 1.3f, 0.2f), HandTestWeapons.AimingForward);
+            var l = Player.GetComponent<PlayerLoadout>();
+            Assert.IsTrue(l.Equip(WeaponId.Pistol, HandSide.Left));
+            Assert.IsTrue(l.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return new WaitForSeconds(0.25f);
+            var rig = Player.GetComponent<WeaponRig>();
+            var left = HandTestWeapons.Hand(Player, HandSide.Left);
+            var right = HandTestWeapons.Hand(Player, HandSide.Right);
+            Assert.AreEqual(HandPoseMode.Crosse, left.Mode);
+            Assert.AreEqual(HandPoseMode.Crosse, right.Mode);
+            Assert.Less(Vector3.Distance(left.transform.position, HandVisual.CrossePose(rig.ViewIn(HandSide.Left), HandSide.Left).position), 0.01f, "main gauche sur le pistolet");
+            Assert.Less(Vector3.Distance(right.transform.position, HandVisual.CrossePose(rig.ViewIn(HandSide.Right), HandSide.Right).position), 0.01f, "main droite sur le fusil");
         }
 
         [UnityTest]
@@ -153,7 +172,7 @@ namespace VRFPS.Tests
             avatar.LeftHand.SetPositionAndRotation(new Vector3(0.02f, 1.32f, 0.6f), Quaternion.Euler(-10f, 20f, 70f));
             var l = Player.GetComponent<PlayerLoadout>();
             l.Loadout.Value = LoadoutNet.Default.WithInHand(WeaponId.Rifle);
-            l.Grip.Value = new GripNet(HandSide.Right, null, HandSide.Left, new Pose(new Vector3(0f, -0.05f, -0.6f), Quaternion.identity));
+            l.SetSoleGrip(new GripNet(HandSide.Right, null, HandSide.Left, new Pose(new Vector3(0f, -0.05f, -0.6f), Quaternion.identity)));
             yield return new WaitForSeconds(0.25f);
             var h = HandTestWeapons.Hand(Player, HandSide.Left);
             Assert.AreEqual(HandPoseMode.Free, h.Mode, "prise libre : main affichée sur la manette");
@@ -161,7 +180,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(HandPoseMode.Crosse, HandTestWeapons.Hand(Player, HandSide.Right).Mode);
 
             // Tenue seulement en prise libre : toujours sur la manette.
-            l.Grip.Value = new GripNet(null, null, HandSide.Left, new Pose(new Vector3(0f, -0.05f, -0.6f), Quaternion.identity));
+            l.SetSoleGrip(new GripNet(null, null, HandSide.Left, new Pose(new Vector3(0f, -0.05f, -0.6f), Quaternion.identity)));
             yield return new WaitForSeconds(0.25f);
             Assert.AreEqual(HandPoseMode.Free, h.Mode);
             Assert.Less(Vector3.Distance(h.transform.position, avatar.LeftGrip.position), 0.001f);
@@ -174,7 +193,7 @@ namespace VRFPS.Tests
             avatar.RightHand.SetPositionAndRotation(new Vector3(0f, 1.3f, 0f), HandTestWeapons.AimingForward);
             avatar.LeftHand.SetPositionAndRotation(new Vector3(-0.05f, 1.33f, 0.32f), Quaternion.Euler(5f, 10f, 60f));
             yield return Hold(HandSide.Right, HandSide.Left);
-            Player.GetComponent<PlayerLoadout>().Grip.Value = new GripNet(HandSide.Right, null);
+            Player.GetComponent<PlayerLoadout>().SetSoleGrip(new GripNet(HandSide.Right, null));
             yield return new WaitForSeconds(0.25f);
             var h = HandTestWeapons.Hand(Player, HandSide.Left);
             Assert.AreEqual(HandPoseMode.Free, h.Mode);

@@ -218,7 +218,7 @@ namespace VRFPS.Tests
             Avatar.LeftHand.position = Rig.Current.BarrelZone.bounds.center;
             yield return null;
             Assert.IsFalse(Rig.TryGrabWeapon(HandSide.Left), "pas d'arme");
-            Assert.IsNull(Loadout.GripModel.BarrelHand);
+            Assert.IsNull(Loadout.HeldGrip().BarrelHand);
             Assert.IsTrue(Belt.Holds(HandSide.Left), "cartouche gardée");
             Assert.IsFalse(Belt.TryTake(HandSide.Left, Belt.BeltView.position), "une seule par main");
         }
@@ -233,7 +233,7 @@ namespace VRFPS.Tests
             yield return null;
             Hands.GripPressed(HandSide.Left);
             yield return null; yield return null;
-            Assert.IsFalse(Loadout.Grip.Value.Holds(HandSide.Left), "pas d'arme dans la main à la cartouche");
+            Assert.IsFalse(Loadout.Hands.Value.Holds(HandSide.Left), "pas d'arme dans la main à la cartouche");
             Assert.IsTrue(Belt.Holds(HandSide.Left), "cartouche gardée");
         }
 

@@ -181,7 +181,7 @@ namespace VRFPS.Tests
             HostPlayer.GetComponent<HandInteraction>().GripPressed(HandSide.Left);
             yield return Frames();
             Assert.IsNull(casings.Shown(HandSide.Left), "l'arme passe avant la douille");
-            Assert.IsTrue(loadout.Grip.Value.Holds(HandSide.Left), "la main gauche tient l'arme");
+            Assert.IsTrue(loadout.Hands.Value.Holds(HandSide.Left), "la main gauche tient l'arme");
         }
     }
 }

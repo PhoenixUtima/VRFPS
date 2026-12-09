@@ -66,7 +66,8 @@ namespace VRFPS.Sights
         public bool TriggerPressed(HandSide hand)
         {
             if (!IsOwner) return false;
-            var part = _loadout.GripModel.PartOf(hand);
+            var touched = _loadout.Held.ItemAt(hand);
+            var part = touched.HasValue ? _loadout.Held.For(touched.Value).PartOf(hand) : GripPart.None;
             if (part == GripPart.Grip || part == GripPart.Barrel) return false;
             var optic = _mount.Current;
             if (!optic || !optic.Button || !SightReticles.IsTunable(optic.Type)) return false;

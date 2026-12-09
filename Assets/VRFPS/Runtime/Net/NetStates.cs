@@ -355,4 +355,47 @@ namespace VRFPS.Net
         public override int GetHashCode() =>
             HashCode.Combine(_grip, _barrel, _free, _hasAnchor, _hasAnchor ? _anchorPos : Vector3.zero, _hasAnchor ? _anchorRot : Quaternion.identity);
     }
+
+    /// <summary>
+    /// Prises des armes tenues, chacune rangée sous sa main principale (poignée, sinon soutien) — la même main que
+    /// l'emplacement HandLeft / HandRight de l'arme dans <see cref="LoadoutNet"/>.
+    /// </summary>
+    public struct HandsNet : INetworkSerializable, IEquatable<HandsNet>
+    {
+        GripNet _left, _right;
+
+        public static HandsNet None => new HandsNet { _left = GripNet.None, _right = GripNet.None };
+
+        public static HandsNet From(HeldWeapons held)
+        {
+            var n = None;
+            foreach (var item in held.Items)
+                if (held.PrincipalHand(item) is HandSide p) n = n.With(p, GripNet.From(held.For(item)));
+            return n;
+        }
+
+        /// <summary>Prise de l'arme dont cette main est la main principale (None : aucune).</summary>
+        public GripNet For(HandSide principal) => principal == HandSide.Left ? _left : _right;
+
+        public HandsNet With(HandSide principal, GripNet grip)
+        {
+            var n = this;
+            if (principal == HandSide.Left) n._left = grip;
+            else n._right = grip;
+            return n;
+        }
+
+        /// <summary>Cette main tient une arme (n'importe laquelle, n'importe quelle pièce).</summary>
+        public bool Holds(HandSide hand) => _left.Holds(hand) || _right.Holds(hand);
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref _left);
+            serializer.SerializeValue(ref _right);
+        }
+
+        public bool Equals(HandsNet o) => _left.Equals(o._left) && _right.Equals(o._right);
+        public override bool Equals(object obj) => obj is HandsNet o && Equals(o);
+        public override int GetHashCode() => HashCode.Combine(_left, _right);
+    }
 }

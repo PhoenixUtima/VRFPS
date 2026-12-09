@@ -210,7 +210,7 @@ namespace VRFPS.Tests
         {
             yield return Hold();
             Assert.IsFalse(HostAction.BoltCatch(), "fusil d'assaut fermé : rien");
-            Assert.IsTrue(HostLoadout.Equip(HostLoadout.Inventory.FindModel(WeaponId.Sniper).Value, HandSide.Right));
+            Assert.IsTrue(HostLoadout.EquipInstead(WeaponId.Sniper, HandSide.Right));
             yield return null; yield return null;
             Assert.IsFalse(HostAction.BoltCatch(), "verrou : pas d'arrêtoir");
         }

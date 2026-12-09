@@ -61,7 +61,7 @@ namespace VRFPS.Player
         {
             int i = (int)side;
             if (!IsOwner || _shown[i]) return false;
-            if (_loadout && _loadout.Grip.Value.Holds(side)) return false;
+            if (_loadout && _loadout.Hands.Value.Holds(side)) return false;
             if (_rail && _rail.Busy(side)) return false;
             var fx = FxManager.Instance;
             var c = fx ? fx.GrabCasing(palm, FxRules.CasingGrabReach) : null;

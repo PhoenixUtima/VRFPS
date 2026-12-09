@@ -125,7 +125,7 @@ namespace VRFPS.Tests
             for (int i = 0; i < 3; i++) yield return null;
             Assert.IsNull(HostViewOfClientMags.Server.Chamber(HostRifle), "pas d'état neuf : l'arme est au sol");
             ClientLoadout.Inventory.Remove(HostRifle);
-            ClientLoadout.GripModel.Clear();
+            ClientLoadout.Held.Clear();
             ClientLoadout.Publish();
             Assert.IsTrue(ClientLoadout.PickUp(w, HandSide.Right, GripPart.Grip));
             yield return ClientHasRifleAmmo();
@@ -143,7 +143,7 @@ namespace VRFPS.Tests
             AssertOnTimeout("le client garde une arme fantôme");
             Assert.AreEqual(HostRifle, HostLoadout.Inventory.Sole, "l'hôte, premier servi, l'a");
             Assert.IsNull(ClientLoadout.Inventory.Sole);
-            Assert.IsFalse(ClientLoadout.GripModel.IsHeld, "main du client vide");
+            Assert.IsFalse(ClientLoadout.Held.Items.Count > 0, "main du client vide");
             Assert.IsNotNull(HostMags.Server.Chamber(HostRifle));
             Assert.IsNull(HostViewOfClientMags.Server.Chamber(HostRifle));
         }

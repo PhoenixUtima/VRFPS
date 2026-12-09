@@ -83,7 +83,32 @@ namespace VRFPS.Tests
             yield return GrabAtSlot(WeaponId.Shotgun);
             Assert.AreEqual(WeaponId.Shotgun, Loadout.Inventory.SoleModel);
             Assert.GreaterOrEqual(Loadout.Inventory.Sole.Value.Serial, (uint)ItemSerials.FirstFree);
-            Assert.AreEqual(GripPart.Grip, Loadout.GripModel.PartOf(HandSide.Right));
+            Assert.AreEqual(GripPart.Grip, Loadout.HeldGrip().PartOf(HandSide.Right));
+        }
+
+        [UnityTest]
+        public IEnumerator Rack_SecondWeapon_WithFreeHand()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.ReturnToRack(WeaponInventory.StarterItem(Loadout.OwnerClientId, WeaponId.Sniper)));
+            Assert.IsTrue(Loadout.Equip(WeaponInventory.StarterItem(Loadout.OwnerClientId, WeaponId.Pistol), HandSide.Left));
+            yield return GrabAtSlot(WeaponId.Shotgun);
+            Assert.AreEqual(WeaponInventory.StarterItem(Loadout.OwnerClientId, WeaponId.Pistol), Loadout.Inventory.InHand(HandSide.Left),
+                "le pistolet reste en main gauche");
+            var right = Loadout.Inventory.InHand(HandSide.Right);
+            Assert.IsTrue(right.HasValue, "pompe en main droite");
+            Assert.AreEqual(WeaponId.Shotgun, Loadout.Inventory.Get(right.Value).Model);
+            Assert.AreEqual(GripPart.Grip, Loadout.Held.For(right.Value).PartOf(HandSide.Right));
+        }
+
+        [UnityTest]
+        public IEnumerator Rack_Real_LimitCountsHeld()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(WeaponInventory.StarterItem(Loadout.OwnerClientId, WeaponId.Pistol), HandSide.Left));
+            yield return GrabAtSlot(WeaponId.Shotgun);
+            Assert.IsNull(Loadout.Inventory.InHand(HandSide.Right), "2 longues + le pistolet en main : rien de plus");
+            Assert.AreEqual(3, Loadout.Inventory.All.Count);
         }
 
         [UnityTest]
@@ -131,7 +156,7 @@ namespace VRFPS.Tests
             yield return null;
             Hands.GripPressed(HandSide.Left);
             yield return null;
-            Assert.AreEqual(HandSide.Left, Loadout.GripModel.BarrelHand, "garde-main tenu");
+            Assert.AreEqual(HandSide.Left, Loadout.HeldGrip().BarrelHand, "garde-main tenu");
             Hands.GripReleased(HandSide.Right);
             yield return null; yield return null;
             var delta = SlotOf(WeaponId.Rifle) - rig.Current.GripPoint.position;

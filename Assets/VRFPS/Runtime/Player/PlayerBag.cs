@@ -172,7 +172,7 @@ namespace VRFPS.Player
 
         /// <summary>La main ne tient rien (arme, chargeur, cartouche, viseur, douille).</summary>
         public bool HandEmpty(HandSide hand) =>
-            !(_loadout && _loadout.Grip.Value.Holds(hand)) && !(_chest && _chest.Carries(hand)) && !(_shells && _shells.Holds(hand))
+            !(_loadout && _loadout.Hands.Value.Holds(hand)) && !(_chest && _chest.Carries(hand)) && !(_shells && _shells.Holds(hand))
             && !(_rounds && _rounds.Holds(hand)) && !(_rail && _rail.Busy(hand)) && !(_casings && _casings.Shown(hand));
 
         void Update()

@@ -73,7 +73,7 @@ namespace VRFPS.Sights
         public bool TryGrabMounted(HandSide hand, Vector3 palm)
         {
             var s = _hands[(int)hand];
-            if (s.Mode != Mode.None || _loadout.GripModel.PartOf(hand) != GripPart.None) return false;
+            if (s.Mode != Mode.None || !_loadout.HandFree(hand)) return false;
             var optic = _mount.Current;
             if (!optic || !_rig.Current) return false;
             float d = Distance(optic, palm);

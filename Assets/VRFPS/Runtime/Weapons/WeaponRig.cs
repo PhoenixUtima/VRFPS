@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using VRFPS.Core;
@@ -9,9 +10,9 @@ using VRFPS.Player;
 namespace VRFPS.Weapons
 {
     /// <summary>
-    /// Affiche l'arme en main chez tous les clients et la pose d'après les mains synchronisées.
-    /// Chez le propriétaire : prise au contact réel (gâchette latérale) de la poignée, du canon ou de n'importe quel
-    /// endroit de l'arme (prise libre, à l'endroit attrapé), passage de relais, perte de suivi.
+    /// Affiche les armes tenues (une par main au plus) chez tous les clients et les pose d'après les mains
+    /// synchronisées. Chez le propriétaire : prise au contact réel (gâchette latérale) de la poignée, du canon ou de
+    /// n'importe quel endroit de l'arme (prise libre, à l'endroit attrapé), passage de relais, perte de suivi.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public class WeaponRig : NetworkBehaviour
@@ -22,32 +23,81 @@ namespace VRFPS.Weapons
         public const float WallContactEpsilon = 0.002f;
         public const int WallIterations = 3;
 
+        /// <summary>État d'une arme tenue : sa vue, son enveloppe, son recul, sa vitesse, ses murs.</summary>
+        sealed class Held
+        {
+            public ItemId Item;
+            public WeaponView View;
+            public BoxCollider[] Body;
+            public OpticView BodyOptic;
+            public bool InWall, HasLast, TwoHanded;
+            public float NextWallPulse, WallPush;
+            public Vector3 LastPos, Velocity, Angular;
+            public Quaternion LastRot;
+            public readonly RecoilSway Recoil = new RecoilSway();
+        }
+
+        static readonly HandSide[] BothHands = { HandSide.Left, HandSide.Right };
+
         PlayerAvatar _avatar;
         PlayerLoadout _loadout;
         PlayerInputs _inputs;
         HolsterRig _holsters;
         VRFPS.Player.PlayerBag _bag;
         ShellBandolier _shells;
-        WeaponView _view;
-        BoxCollider[] _body;
-        OpticView _bodyOptic;
+        readonly List<Held> _held = new List<Held>(2);
+        readonly List<WeaponView> _views = new List<WeaponView>(2);
         readonly Collider[] _overlaps = new Collider[16];
-        bool _inWall;
-        float _nextWallPulse;
-        Vector3 _lastPos, _velocity, _angular;
-        Quaternion _lastRot;
-        bool _hasLast, _twoHanded;
-        ItemId? _viewItem;
-        readonly RecoilSway _recoil = new RecoilSway();
         readonly float[] _untrackedSince = { -1f, -1f };
+        WeaponView _current;
 
-        public WeaponView Current => _view;
-        /// <summary>De combien l'arme tenue a été repoussée hors des murs à cette image (m).</summary>
-        public float WallPush { get; private set; }
+        /// <summary>Armes affichées en main.</summary>
+        public IReadOnlyList<WeaponView> Views => _views;
+        /// <summary>La seule arme tenue, sinon null (code qui ne connaît qu'une arme en main).</summary>
+        public WeaponView Current => _held.Count == 1 ? _held[0].View : null;
+
+        public WeaponView ViewOf(ItemId item) => Find(item)?.View;
+
+        /// <summary>Vue de l'arme dont cette main est la main principale.</summary>
+        public WeaponView ViewIn(HandSide principal) =>
+            _loadout && _loadout.Loadout.Value.InHand(principal) is ItemId i ? ViewOf(i) : null;
+
+        /// <summary>Vue de l'arme que cette main touche, et la prise de cette arme (mains gantées).</summary>
+        public WeaponView ViewHeldBy(HandSide hand, out GripNet grip)
+        {
+            grip = GripNet.None;
+            if (!_loadout) return null;
+            foreach (var p in BothHands)
+            {
+                var g = _loadout.Hands.Value.For(p);
+                if (!g.Holds(hand)) continue;
+                grip = g;
+                return ViewIn(p);
+            }
+            return null;
+        }
+
+        /// <summary>De combien une arme tenue a été repoussée hors des murs à cette image (m, la plus repoussée).</summary>
+        public float WallPush
+        {
+            get
+            {
+                float m = 0f;
+                foreach (var h in _held) m = Mathf.Max(m, h.WallPush);
+                return m;
+            }
+        }
         public bool InWallContact => WallPush > WallContactEpsilon;
-        /// <summary>Vitesse de l'arme tenue (pour la lancer en la lâchant).</summary>
-        public Vector3 Velocity => _velocity;
+        /// <summary>Vitesse de la seule arme tenue (pour la lancer en la lâchant).</summary>
+        public Vector3 Velocity => _held.Count == 1 ? _held[0].Velocity : Vector3.zero;
+        /// <summary>La seule arme tenue a changé (<see cref="Current"/>).</summary>
         public event Action<WeaponView> ViewChanged;
+
+        Held Find(ItemId item)
+        {
+            foreach (var h in _held) if (h.Item == item) return h;
+            return null;
+        }
 
         public override void OnNetworkSpawn()
         {
@@ -64,28 +114,42 @@ namespace VRFPS.Weapons
         public override void OnNetworkDespawn()
         {
             if (_loadout) _loadout.Changed -= Refresh;
-            if (_view) Destroy(_view.gameObject);
+            foreach (var h in _held) if (h.View) Destroy(h.View.gameObject);
+            _held.Clear();
+            _views.Clear();
         }
 
+        /// <summary>Une vue par arme tenue d'après l'état partagé ; une arme qui reste tenue garde sa vue (relais).</summary>
         void Refresh()
         {
             var net = _loadout.Loadout.Value;
-            var item = net.Sole;
-            if (item == _viewItem) return;
-            if (_view) Destroy(_view.gameObject);
-            _view = null;
-            var model = item.HasValue ? net.ModelOf(item.Value) : (WeaponId?)null;
-            var prefab = model.HasValue ? Prefabs[(int)model.Value] : null;
-            if (prefab)
+            var wanted = new List<ItemId>(2);
+            foreach (var p in BothHands) if (net.InHand(p) is ItemId i) wanted.Add(i);
+            for (int k = _held.Count - 1; k >= 0; k--)
             {
-                _view = Instantiate(prefab, transform);
-                _view.Item = item.Value;
-                _body = WeaponDisplay.EnsureBody(_view, true);
-                _bodyOptic = _view.GetComponentInChildren<OpticView>();
+                if (wanted.Contains(_held[k].Item)) continue;
+                if (_held[k].View) Destroy(_held[k].View.gameObject);
+                _held.RemoveAt(k);
             }
-            _viewItem = item;
-            _hasLast = false;
-            ViewChanged?.Invoke(_view);
+            foreach (var item in wanted)
+            {
+                if (Find(item) != null) continue;
+                var prefab = Prefabs[(int)net.ModelOf(item)];
+                if (!prefab) continue;
+                var view = Instantiate(prefab, transform);
+                view.Item = item;
+                _held.Add(new Held
+                {
+                    Item = item, View = view, Body = WeaponDisplay.EnsureBody(view, true),
+                    BodyOptic = view.GetComponentInChildren<OpticView>(),
+                });
+            }
+            _views.Clear();
+            foreach (var h in _held) _views.Add(h.View);
+            var current = Current;
+            if (current == _current) return;
+            _current = current;
+            ViewChanged?.Invoke(current);
         }
 
         Vector3 Palm(HandSide hand) => _avatar.Hand(hand).position;
@@ -96,120 +160,127 @@ namespace VRFPS.Weapons
             return new Pose(f.position, f.rotation);
         }
 
-        Pose ViewPose => new Pose(_view.transform.position, _view.transform.rotation);
+        static Pose PoseOf(WeaponView v) => new Pose(v.transform.position, v.transform.rotation);
 
-        /// <summary>Distance paume → surface de la zone du canon de l'arme en main (∞ sans arme).</summary>
+        /// <summary>Distance paume → surface de la zone du canon de la seule arme tenue (∞ sinon).</summary>
         public float BarrelDistance(HandSide hand) =>
-            _view ? WeaponView.SurfaceDistance(_view.BarrelZone, Palm(hand)) : float.PositiveInfinity;
+            Current ? WeaponView.SurfaceDistance(Current.BarrelZone, Palm(hand)) : float.PositiveInfinity;
 
         /// <summary>
-        /// Propriétaire : la main presse la gâchette latérale — prise au contact réel de la poignée, du canon, ou
-        /// n'importe où sur l'arme (boîte Body) : l'ancre mémorise alors la pose de l'arme dans le repère de prise.
+        /// Propriétaire : une main libre presse la gâchette latérale sur la seule arme tenue — prise au contact réel de
+        /// la poignée, du canon, ou n'importe où sur l'arme (boîte Body) : l'ancre mémorise alors la pose de l'arme
+        /// dans le repère de prise.
         /// </summary>
         public bool TryGrabWeapon(HandSide hand)
         {
-            if (!IsOwner || !_view || !_view.gameObject.activeInHierarchy) return false;
+            if (!IsOwner || _held.Count != 1 || !_loadout.HandFree(hand)) return false;
+            var h = _held[0];
+            var view = h.View;
+            if (!view || !view.gameObject.activeInHierarchy || !_loadout.Held.Holds(h.Item)) return false;
             if (_shells && _shells.Holds(hand)) return false; // cartouche en main (E8)
             Physics.SyncTransforms(); // l'arme a été posée en LateUpdate : les zones doivent être à jour
             var palm = Palm(hand);
             // Pièce mobile (glissière, levier, verrou) : elle se manœuvre, jamais prise à deux mains (choix utilisateur
             // 2026-12-09). La pompe n'a pas de zone d'action : c'est le garde-main.
-            if (_view.ActionDistance(palm) <= GripModel.ContactTolerance) return false;
-            var r = _loadout.GripModel.TryGrab(hand,
-                WeaponView.SurfaceDistance(_view.GripZone, palm),
-                WeaponView.SurfaceDistance(_view.BarrelZone, palm),
-                WeaponDisplay.SurfaceDistance(_body, palm),
-                GripModel.AnchorFrom(FramePose(hand), ViewPose));
+            if (view.ActionDistance(palm) <= GripModel.ContactTolerance) return false;
+            var r = _loadout.Held.TryGrab(h.Item, hand,
+                WeaponView.SurfaceDistance(view.GripZone, palm),
+                WeaponView.SurfaceDistance(view.BarrelZone, palm),
+                WeaponDisplay.SurfaceDistance(h.Body, palm),
+                GripModel.AnchorFrom(FramePose(hand), PoseOf(view)));
             if (r == GrabResult.None) return false;
             _loadout.Publish();
             Haptics.Pulse(hand, 0.2f, 0.03f);
             return true;
         }
 
-        /// <summary>Propriétaire : la main relâche la gâchette latérale. Vrai si cette main tenait l'arme.</summary>
+        /// <summary>Propriétaire : la main relâche la gâchette latérale. Vrai si cette main tenait une arme.</summary>
         public bool ReleaseWeapon(HandSide hand)
         {
             if (!IsOwner) return false;
-            var r = _loadout.GripModel.Release(hand);
+            var r = _loadout.Held.Release(hand, out var released);
+            if (!released.HasValue) return false;
+            var h = Find(released.Value);
             if (r != ReleaseResult.ReturnedToInventory)
             {
-                ReanchorAfter(r);
-                if (r != ReleaseResult.None) _loadout.Publish();
-                return r != ReleaseResult.None;
+                ReanchorAfter(r, released.Value);
+                _loadout.Publish();
+                return true;
             }
             // Dernière main : devant l'emplacement de son modèle au râtelier (la main, ou la poignée de l'arme quand c'est
             // la main du garde-main qui lâche en dernier) → reposée ; dans un étui → rangée ; ailleurs → au sol (lancée
             // avec la vitesse de l'arme).
+            var item = released.Value;
+            var view = h?.View;
             var palm = Palm(hand);
-            var held = _loadout.Inventory.Sole;
             // Au-dessus du sac ouvert (R4) : rangée en créatif ; en réel, vibration de refus puis lâcher normal.
-            if (held.HasValue && _bag && _bag.TryStoreWeapon(hand, palm, _view && _view.GripPoint ? _view.GripPoint.position : (Vector3?)null, held.Value))
+            if (_bag && _bag.TryStoreWeapon(hand, palm, view && view.GripPoint ? view.GripPoint.position : (Vector3?)null, item))
                 return true;
-            if (held.HasValue && NearOwnSlot(palm, _loadout.Inventory.Get(held.Value).Model) && _loadout.ReturnToRack(held.Value))
+            if (NearOwnSlot(palm, view, _loadout.Inventory.Get(item).Model) && _loadout.ReturnToRack(item))
             {
                 Haptics.Pulse(hand, 0.5f, 0.05f);
                 return true;
             }
             var holster = _holsters ? _holsters.HolsterAt(palm) : null;
-            var pose = _view ? new Pose(_view.transform.position, _view.transform.rotation) : new Pose(palm, Quaternion.identity);
-            var outcome = _loadout.ReleaseHeld(holster, pose, _velocity, _angular);
+            var pose = view ? PoseOf(view) : new Pose(palm, Quaternion.identity);
+            var outcome = _loadout.ReleaseHeld(hand, holster, pose, h?.Velocity ?? Vector3.zero, h?.Angular ?? Vector3.zero);
             Haptics.Pulse(hand, outcome == PlayerLoadout.ReleaseOutcome.Holstered ? 0.5f : 0.2f,
                 outcome == PlayerLoadout.ReleaseOutcome.Holstered ? 0.05f : 0.03f);
             return true;
         }
 
-        /// <summary>La main ou la poignée de l'arme tenue à portée de l'emplacement de ce modèle, sur un râtelier.</summary>
-        bool NearOwnSlot(Vector3 palm, WeaponId model) =>
+        /// <summary>La main ou la poignée de l'arme lâchée à portée de l'emplacement de ce modèle, sur un râtelier.</summary>
+        static bool NearOwnSlot(Vector3 palm, WeaponView view, WeaponId model) =>
             VRFPS.Range.WeaponRack.AnyNear(palm, model, RackRules.ReturnReach)
-            || (_view && _view.GripPoint && VRFPS.Range.WeaponRack.AnyNear(_view.GripPoint.position, model, RackRules.ReturnReach));
+            || (view && view.GripPoint && VRFPS.Range.WeaponRack.AnyNear(view.GripPoint.position, model, RackRules.ReturnReach));
 
-        void Handle(ReleaseResult r)
+        /// <summary>Propriétaire : la manette de cette main n'est plus suivie — son arme est rangée (jamais au sol).</summary>
+        public void OnTrackingLost(HandSide hand)
         {
-            // Perte de suivi : l'arme est rangée, jamais lâchée au sol.
-            if (r == ReleaseResult.ReturnedToInventory) { _loadout.Stow(); return; }
-            ReanchorAfter(r);
-            if (r != ReleaseResult.None) _loadout.Publish();
+            if (!IsOwner) return;
+            var r = _loadout.Held.Release(hand, out var item);
+            if (!item.HasValue) return;
+            if (r == ReleaseResult.ReturnedToInventory) { _loadout.Stow(item.Value); return; }
+            ReanchorAfter(r, item.Value);
+            _loadout.Publish();
         }
 
         /// <summary>
         /// Poignée lâchée, ou une des deux mains sans poignée (crosse + canon) : la main qui reste garde l'arme là où
         /// elle est.
         /// </summary>
-        void ReanchorAfter(ReleaseResult r)
+        void ReanchorAfter(ReleaseResult r, ItemId item)
         {
+            var g = _loadout.Held.For(item);
             if (r == ReleaseResult.ReleasedGrip
-                || ((r == ReleaseResult.ReleasedBarrel || r == ReleaseResult.ReleasedFree) && !_loadout.GripModel.GripHand.HasValue))
-                Reanchor();
-        }
-
-        /// <summary>La poignée vient d'être lâchée : la main de soutien garde l'arme là où elle est (aucun saut).</summary>
-        void Reanchor()
-        {
-            var g = _loadout.GripModel;
-            if (!_view || !g.SupportHand.HasValue) return;
-            g.SetAnchor(GripModel.AnchorFrom(FramePose(g.SupportHand.Value), ViewPose));
+                || ((r == ReleaseResult.ReleasedBarrel || r == ReleaseResult.ReleasedFree) && !g.GripHand.HasValue))
+            {
+                var view = ViewOf(item);
+                // La poignée vient d'être lâchée : la main de soutien garde l'arme là où elle est (aucun saut).
+                if (view && g.SupportHand.HasValue) g.SetAnchor(GripModel.AnchorFrom(FramePose(g.SupportHand.Value), PoseOf(view)));
+            }
         }
 
         /// <summary>
         /// Repousse l'arme hors du décor (murs, sol, cibles) : translation minimale calculée sur sa boîte englobante.
         /// Ignore le joueur lui-même, les déclencheurs et les objets physiques libres (douilles, armes au sol).
         /// </summary>
-        Vector3 ResolveWalls(Vector3 pos, Quaternion rot)
+        Vector3 ResolveWalls(Held h, Vector3 pos, Quaternion rot)
         {
-            WallPush = 0f;
-            if (_body == null || _body.Length == 0) return pos;
+            h.WallPush = 0f;
+            if (h.Body == null || h.Body.Length == 0) return pos;
             // Viseur monté ou retiré depuis : l'enveloppe le suit (E12).
-            var optic = _view ? _view.GetComponentInChildren<OpticView>() : null;
-            if (optic != _bodyOptic)
+            var optic = h.View.GetComponentInChildren<OpticView>();
+            if (optic != h.BodyOptic)
             {
-                _bodyOptic = optic;
-                _body = WeaponDisplay.EnsureBody(_view, true);
+                h.BodyOptic = optic;
+                h.Body = WeaponDisplay.EnsureBody(h.View, true);
             }
             var total = Vector3.zero;
             for (int iter = 0; iter < WallIterations; iter++)
             {
                 bool moved = false;
-                foreach (var part in _body)
+                foreach (var part in h.Body)
                 {
                     if (!part || !part.enabled) continue;
                     var center = pos + rot * part.center;
@@ -228,22 +299,21 @@ namespace VRFPS.Weapons
                 }
                 if (!moved) break;
             }
-            WallPush = total.magnitude;
+            h.WallPush = total.magnitude;
             return pos;
         }
 
-        void WallHaptics()
+        void WallHaptics(Held h, GripNet grip)
         {
-            bool contact = InWallContact;
-            if (contact && (!_inWall || Time.time >= _nextWallPulse))
+            bool contact = h.WallPush > WallContactEpsilon;
+            if (contact && (!h.InWall || Time.time >= h.NextWallPulse))
             {
-                float amp = !_inWall ? 0.45f : Mathf.Clamp(0.1f + WallPush * 6f, 0.1f, 0.6f);
-                var g = _loadout.GripModel;
-                if (g.GripHand.HasValue) Haptics.Pulse(g.GripHand.Value, amp, 0.03f);
-                if (g.SupportHand.HasValue) Haptics.Pulse(g.SupportHand.Value, amp * 0.8f, 0.03f);
-                _nextWallPulse = Time.time + 0.06f;
+                float amp = !h.InWall ? 0.45f : Mathf.Clamp(0.1f + h.WallPush * 6f, 0.1f, 0.6f);
+                if (grip.GripHand.HasValue) Haptics.Pulse(grip.GripHand.Value, amp, 0.03f);
+                if (grip.SupportHand.HasValue) Haptics.Pulse(grip.SupportHand.Value, amp * 0.8f, 0.03f);
+                h.NextWallPulse = Time.time + 0.06f;
             }
-            _inWall = contact;
+            h.InWall = contact;
         }
 
         void Update()
@@ -251,10 +321,10 @@ namespace VRFPS.Weapons
             if (!IsSpawned || !IsOwner) return;
 
             if (!_inputs) return;
-            foreach (HandSide hand in new[] { HandSide.Left, HandSide.Right })
+            foreach (var hand in BothHands)
             {
                 int i = (int)hand;
-                if (_loadout.GripModel.PartOf(hand) == GripPart.None || _inputs.IsTracked(hand))
+                if (_loadout.HandFree(hand) || _inputs.IsTracked(hand))
                 {
                     _untrackedSince[i] = -1f;
                     continue;
@@ -263,22 +333,36 @@ namespace VRFPS.Weapons
                 else if (Time.time - _untrackedSince[i] > GripModel.TrackingLossSeconds)
                 {
                     _untrackedSince[i] = -1f;
-                    Handle(_loadout.GripModel.TrackingLost(hand));
+                    OnTrackingLost(hand);
                 }
             }
         }
 
+        /// <summary>Prise partagée de cette arme : celle rangée sous sa main principale.</summary>
+        GripNet GripOf(ItemId item)
+        {
+            var net = _loadout.Loadout.Value;
+            return net.Location(item) is WeaponLocation l && WeaponInventory.HandOf(l) is HandSide p
+                ? _loadout.Hands.Value.For(p) : GripNet.None;
+        }
+
         void LateUpdate()
         {
-            if (!_view) return;
-            var grip = _loadout.Grip.Value;
-            bool held = grip.IsHeld;
-            if (_view.gameObject.activeSelf != held) _view.gameObject.SetActive(held);
-            if (!held) { WallPush = 0f; _hasLast = false; return; }
+            foreach (var h in _held) PlaceWeapon(h);
+        }
 
-            var spec = WeaponCatalog.Get(_view.Id);
-            var gripLocal = _view.GripPoint.localPosition;
-            var barrelLocal = _view.transform.InverseTransformPoint(_view.BarrelPoint.position); // fusil à pompe : suit la pompe
+        void PlaceWeapon(Held h)
+        {
+            var view = h.View;
+            if (!view) return;
+            var grip = GripOf(h.Item);
+            bool held = grip.IsHeld;
+            if (view.gameObject.activeSelf != held) view.gameObject.SetActive(held);
+            if (!held) { h.WallPush = 0f; h.HasLast = false; return; }
+
+            var spec = WeaponCatalog.Get(view.Id);
+            var gripLocal = view.GripPoint.localPosition;
+            var barrelLocal = view.transform.InverseTransformPoint(view.BarrelPoint.position); // fusil à pompe : suit la pompe
             bool twoHanded = false;
             Vector3 pos;
             Quaternion rot;
@@ -336,46 +420,52 @@ namespace VRFPS.Weapons
                 rot = hand.rotation;
                 pos = hand.position - rot * barrelLocal;
             }
-            _twoHanded = twoHanded;
+            h.TwoHanded = twoHanded;
 
-            _recoil.Apply(ref pos, ref rot, pos + rot * gripLocal, spec, twoHanded, Time.time, Time.deltaTime);
-            pos = ResolveWalls(pos, rot);
-            _view.transform.SetPositionAndRotation(pos, rot);
-            TrackVelocity(pos, rot);
-            if (IsOwner) WallHaptics();
+            h.Recoil.Apply(ref pos, ref rot, pos + rot * gripLocal, spec, twoHanded, Time.time, Time.deltaTime);
+            pos = ResolveWalls(h, pos, rot);
+            view.transform.SetPositionAndRotation(pos, rot);
+            TrackVelocity(h, pos, rot);
+            if (IsOwner) WallHaptics(h, grip);
 
             // L'ancienne sphère de flash reste cachée : l'éclair est fait par les particules (VRFPS.Fx).
-            if (_view.MuzzleFlash && _view.MuzzleFlash.activeSelf) _view.MuzzleFlash.SetActive(false);
+            if (view.MuzzleFlash && view.MuzzleFlash.activeSelf) view.MuzzleFlash.SetActive(false);
         }
 
-        void TrackVelocity(Vector3 pos, Quaternion rot)
+        static void TrackVelocity(Held h, Vector3 pos, Quaternion rot)
         {
             float dt = Time.deltaTime;
-            if (_hasLast && dt > 1e-5f)
+            if (h.HasLast && dt > 1e-5f)
             {
-                var v = (pos - _lastPos) / dt;
-                (rot * Quaternion.Inverse(_lastRot)).ToAngleAxis(out float deg, out var axis);
+                var v = (pos - h.LastPos) / dt;
+                (rot * Quaternion.Inverse(h.LastRot)).ToAngleAxis(out float deg, out var axis);
                 if (deg > 180f) deg -= 360f;
                 var w = float.IsFinite(axis.x) ? axis * (deg * Mathf.Deg2Rad / dt) : Vector3.zero;
                 float k = 1f - Mathf.Exp(-dt / 0.05f);
-                _velocity = Vector3.Lerp(_velocity, v, k);
-                _angular = Vector3.Lerp(_angular, w, k);
+                h.Velocity = Vector3.Lerp(h.Velocity, v, k);
+                h.Angular = Vector3.Lerp(h.Angular, w, k);
             }
             else
             {
-                _velocity = Vector3.zero;
-                _angular = Vector3.zero;
+                h.Velocity = Vector3.zero;
+                h.Angular = Vector3.zero;
             }
-            _lastPos = pos;
-            _lastRot = rot;
-            _hasLast = true;
+            h.LastPos = pos;
+            h.LastRot = rot;
+            h.HasLast = true;
         }
 
-        /// <summary>Tir effectué : recul et flash (chez le tireur, immédiatement ; chez les autres, à réception).</summary>
+        /// <summary>Tir effectué : recul et flash de la seule arme tenue (chez le tireur, immédiatement ; chez les autres, à réception).</summary>
         public void OnShot()
         {
-            if (!_view) return;
-            _recoil.Kick(WeaponCatalog.Get(_view.Id), _twoHanded);
+            if (_held.Count == 1) OnShot(_held[0].Item);
+        }
+
+        /// <summary>Tir effectué par cette arme : son recul.</summary>
+        public void OnShot(ItemId item)
+        {
+            var h = Find(item);
+            if (h != null && h.View) h.Recoil.Kick(WeaponCatalog.Get(h.View.Id), h.TwoHanded);
         }
     }
 }

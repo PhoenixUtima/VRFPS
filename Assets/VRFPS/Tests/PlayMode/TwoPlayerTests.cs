@@ -89,6 +89,64 @@ namespace VRFPS.Tests
             m.Invoke(target, args);
         }
 
+        IEnumerator HostHandsStill()
+        {
+            var avatar = HostPlayerOnHost.GetComponent<PlayerAvatar>();
+            avatar.Head.SetPositionAndRotation(new Vector3(0f, 1.6f, 0f), Quaternion.identity);
+            avatar.LeftHand.SetPositionAndRotation(new Vector3(-0.25f, 1.25f, 0.35f), Quaternion.LookRotation(Vector3.up, Vector3.back));
+            avatar.RightHand.SetPositionAndRotation(new Vector3(0.25f, 1.25f, 0.35f), Quaternion.LookRotation(Vector3.up, Vector3.back));
+            yield return null;
+        }
+
+        static void AssertSamePose(WeaponView a, WeaponView b, string what)
+        {
+            Assert.IsNotNull(a, what + " (hôte)");
+            Assert.IsNotNull(b, what + " (client)");
+            Assert.AreEqual(a.Id, b.Id, what);
+            Assert.Less(Vector3.Distance(a.transform.position, b.transform.position), 0.02f, what);
+        }
+
+        [UnityTest]
+        public IEnumerator Client_SeesHostTwoWeapons()
+        {
+            yield return HostHandsStill();
+            var hostLoadout = HostPlayerOnHost.GetComponent<PlayerLoadout>();
+            Assert.IsTrue(hostLoadout.Equip(WeaponId.Pistol, HandSide.Left));
+            Assert.IsTrue(hostLoadout.Equip(WeaponId.Rifle, HandSide.Right));
+            var seen = HostPlayerOnClient.GetComponent<WeaponRig>();
+            yield return WaitForConditionOrTimeOut(() => seen.Views.Count == 2);
+            AssertOnTimeout("le client ne voit pas les deux armes de l'hôte");
+            yield return new WaitForSeconds(0.5f);
+            var host = HostPlayerOnHost.GetComponent<WeaponRig>();
+            AssertSamePose(host.ViewIn(HandSide.Left), seen.ViewIn(HandSide.Left), "pistolet main gauche");
+            AssertSamePose(host.ViewIn(HandSide.Right), seen.ViewIn(HandSide.Right), "fusil main droite");
+            Assert.AreEqual(WeaponId.Pistol, seen.ViewIn(HandSide.Left).Id);
+        }
+
+        [UnityTest]
+        public IEnumerator Remote_SeesHandoff_SamePose()
+        {
+            yield return HostHandsStill();
+            var hostLoadout = HostPlayerOnHost.GetComponent<PlayerLoadout>();
+            var hostHands = HostPlayerOnHost.GetComponent<VRFPS.Player.HandInteraction>();
+            var hostAvatar = HostPlayerOnHost.GetComponent<PlayerAvatar>();
+            var host = HostPlayerOnHost.GetComponent<WeaponRig>();
+            Assert.IsTrue(hostLoadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return null; yield return null;
+            hostAvatar.LeftHand.position = host.Current.BarrelPoint.position;
+            hostHands.GripPressed(HandSide.Left);
+            yield return null;
+            hostHands.GripReleased(HandSide.Right);
+            yield return null;
+            Assert.AreEqual(WeaponLocation.HandLeft, hostLoadout.Loadout.Value.Location(WeaponId.Rifle));
+            var seen = HostPlayerOnClient.GetComponent<WeaponRig>();
+            yield return WaitForConditionOrTimeOut(() => seen.ViewIn(HandSide.Left));
+            AssertOnTimeout("le client ne voit pas le relais vers la main gauche");
+            yield return new WaitForSeconds(0.5f);
+            AssertSamePose(host.ViewIn(HandSide.Left), seen.ViewIn(HandSide.Left), "fusil tenu par le canon");
+            Assert.IsTrue(seen.ViewIn(HandSide.Left).gameObject.activeInHierarchy);
+        }
+
         [UnityTest]
         public IEnumerator Client_CannotFireOrReloadWithHostWeapon()
         {
@@ -191,7 +249,7 @@ namespace VRFPS.Tests
             var loadout = host.GetComponent<PlayerLoadout>();
             Assert.IsTrue(loadout.Equip(WeaponId.Rifle, HandSide.Right));
             var anchor = new Pose(new Vector3(0.03f, -0.08f, -0.55f), Quaternion.Euler(-15f, 25f, -70f));
-            loadout.GripModel.ForceFree(HandSide.Left, anchor);
+            loadout.HeldGrip().ForceFree(HandSide.Left, anchor);
             loadout.Publish();
             yield return null;
             var hostView = host.GetComponent<WeaponRig>().Current;
@@ -200,13 +258,13 @@ namespace VRFPS.Tests
             yield return WaitForConditionOrTimeOut(() =>
             {
                 var v = seen.GetComponent<WeaponRig>().Current;
-                return v && v.gameObject.activeSelf && seen.GetComponent<PlayerLoadout>().Grip.Value.FreeHand == HandSide.Left
+                return v && v.gameObject.activeSelf && seen.GetComponent<PlayerLoadout>().SoleGrip().FreeHand == HandSide.Left
                        && Vector3.Distance(v.transform.position, hostView.transform.position) < 0.01f;
             });
             AssertOnTimeout("le client ne voit pas l'arme de l'hôte tenue en prise libre au même endroit");
             var seenView = seen.GetComponent<WeaponRig>().Current;
             Assert.Less(Quaternion.Angle(seenView.transform.rotation, hostView.transform.rotation), 1f);
-            Assert.IsTrue(seen.GetComponent<PlayerLoadout>().Grip.Value.Anchor.HasValue, "ancre reçue");
+            Assert.IsTrue(seen.GetComponent<PlayerLoadout>().SoleGrip().Anchor.HasValue, "ancre reçue");
         }
 
         [UnityTest]

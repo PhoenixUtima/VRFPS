@@ -131,7 +131,7 @@ namespace VRFPS.Player
         bool TryTakeFromLocker(HandSide hand, Vector3 palm)
         {
             var optic = VRFPS.Range.OpticLocker.AnySlotAt(palm, RackRules.GrabReach);
-            if (!optic.HasValue || !_rail || _rail.Busy(hand) || _loadout.GripModel.PartOf(hand) != GripPart.None) return false;
+            if (!optic.HasValue || !_rail || _rail.Busy(hand) || !_loadout.HandFree(hand)) return false;
             _rail.BeginCarry(hand, optic.Value);
             return true;
         }
@@ -140,7 +140,7 @@ namespace VRFPS.Player
         bool TryTakeFromRack(HandSide hand, Vector3 palm)
         {
             var model = VRFPS.Range.WeaponRack.AnySlotAt(palm, RackRules.GrabReach);
-            if (!model.HasValue || _loadout.GripModel.PartOf(hand) != GripPart.None) return false;
+            if (!model.HasValue || !_loadout.HandFree(hand)) return false;
             if (!_loadout.TakeFromRack(model.Value, hand))
             {
                 Haptics.Pulse(hand, 0.1f, 0.02f); // refus : limite atteinte ou plus de place

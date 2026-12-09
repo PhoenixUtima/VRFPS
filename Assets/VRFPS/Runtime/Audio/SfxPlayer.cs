@@ -100,7 +100,7 @@ namespace VRFPS.Audio
 
         PlayerAvatar _obsAvatar;
         PlayerLoadout _obsLoadout;
-        GripNet _lastGrip;
+        HandsNet _lastGrip;
         LoadoutNet _lastLoadout;
 
         public SoundBank Bank => _bank;
@@ -396,7 +396,7 @@ namespace VRFPS.Audio
 
         // ---------- Joueur local : prise de l'arme, viseur ----------
 
-        static bool Holds(GripNet g, HandSide side) => g.Holds(side);
+        static bool Holds(HandsNet g, HandSide side) => g.Holds(side);
 
         void WatchLocalLoadout()
         {
@@ -407,14 +407,14 @@ namespace VRFPS.Audio
                 _obsLoadout = avatar ? avatar.GetComponent<PlayerLoadout>() : null;
                 if (_obsLoadout)
                 {
-                    _lastGrip = _obsLoadout.Grip.Value;
+                    _lastGrip = _obsLoadout.Hands.Value;
                     _lastLoadout = _obsLoadout.Loadout.Value;
                 }
                 return;
             }
             if (!_obsLoadout || !_obsLoadout.IsSpawned) return;
 
-            var grip = _obsLoadout.Grip.Value;
+            var grip = _obsLoadout.Hands.Value;
             if (!grip.Equals(_lastGrip))
             {
                 foreach (var side in new[] { HandSide.Left, HandSide.Right })

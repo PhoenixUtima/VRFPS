@@ -103,6 +103,25 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Bag_TakeWeapon_WithFreeHand_KeepsOther()
+        {
+            yield return Stand();
+            var rifle = EquipRifleWithHolo();
+            yield return Frames();
+            yield return ReleaseHeldWeaponOverBag(HandSide.Right);
+            var item = Bag.Contents.Items.Single(i => i.Kind == BagKind.Weapon);
+            var pistol = WeaponInventory.StarterItem(Me, WeaponId.Pistol);
+            Assert.IsTrue(Loadout.Equip(pistol, HandSide.Right));
+            yield return Frames();
+            yield return Press(HandSide.Left, Bag.SlotCenter(item.Serial).Value);
+            var left = Loadout.Inventory.InHand(HandSide.Left);
+            Assert.IsTrue(left.HasValue, "fusil sorti du sac en main gauche");
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.Get(left.Value).Model);
+            Assert.AreEqual(pistol, Loadout.Inventory.InHand(HandSide.Right), "le pistolet reste en main droite");
+            Assert.AreNotEqual(rifle, left.Value);
+        }
+
+        [UnityTest]
         public IEnumerator Creative_StoreWeapon_TakeBackWithOptic()
         {
             yield return Stand();
@@ -148,7 +167,7 @@ namespace VRFPS.Tests
             yield return Press(HandSide.Left, Bag.SlotCenter(stored.Serial).Value);
             Assert.AreEqual(count, Loadout.Inventory.CountOf(WeaponId.Rifle), "limite d'exemplaires");
             Assert.IsTrue(Bag.Contents.Items.Any(i => i.Serial == stored.Serial), "reste dans le sac");
-            Assert.IsFalse(Loadout.Grip.Value.Holds(HandSide.Left));
+            Assert.IsFalse(Loadout.Hands.Value.Holds(HandSide.Left));
         }
 
         [UnityTest]
@@ -193,7 +212,7 @@ namespace VRFPS.Tests
             yield return Frames();
             yield return ReleaseHeldWeaponOverBag(HandSide.Right);
             Assert.IsFalse(Bag.Contents.Items.Any(i => i.Kind == BagKind.Weapon), "pas d'arme dans le sac réel");
-            Assert.IsFalse(Loadout.Grip.Value.Holds(HandSide.Right), "jamais collée à la main");
+            Assert.IsFalse(Loadout.Hands.Value.Holds(HandSide.Right), "jamais collée à la main");
             yield return WaitForConditionOrTimeOut(() => DroppedWeapon.On(m_ServerNetworkManager).Any(w => w.Item == rifle));
             AssertOnTimeout("pas tombée");
         }

@@ -38,7 +38,7 @@ namespace VRFPS.Tests
         {
             var l = Player.GetComponent<PlayerLoadout>();
             l.Loadout.Value = LoadoutNet.Default.WithInHand(WeaponId.Rifle);
-            l.Grip.Value = new GripNet(grip, barrel);
+            l.SetSoleGrip(new GripNet(grip, barrel));
             yield return null; yield return null;
         }
 

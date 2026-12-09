@@ -112,7 +112,7 @@ namespace VRFPS.Tests
             Hands.GripReleased(HandSide.Left);
             yield return null;
             Assert.IsNull(PlayerObj.GetComponent<RailMount>().Carried(HandSide.Left));
-            Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand, "l'arme reste en main");
+            Assert.AreEqual(HandSide.Right, Loadout.HeldGrip().GripHand, "l'arme reste en main");
         }
 
         [UnityTest]

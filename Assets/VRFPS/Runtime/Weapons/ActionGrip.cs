@@ -100,7 +100,7 @@ namespace VRFPS.Weapons
 
         static HandSide Other(HandSide hand) => hand == HandSide.Left ? HandSide.Right : HandSide.Left;
 
-        bool HoldsWeapon(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
+        bool HoldsWeapon(HandSide hand) => _loadout && _loadout.Hands.Value.Holds(hand);
 
         /// <summary>Cette main tient la glissière.</summary>
         public bool Holds(HandSide hand) => (_stroke != null && !_spring && _hand == hand) || _boltHand == hand;
@@ -204,7 +204,7 @@ namespace VRFPS.Weapons
             {
                 _mags.RequestReleaseLock(v.Item);
                 ManeuverSounds.Play(this, SoundId.SlideRelease, v.transform.position, 0.9f);
-                var grip = _loadout.GripModel.GripHand;
+                var grip = _loadout.SoleGrip?.GripHand;
                 if (grip.HasValue) Haptics.Pulse(grip.Value, 0.4f, 0.04f);
                 return true;
             }
@@ -289,8 +289,8 @@ namespace VRFPS.Weapons
                 _pumpModel = v.Id;
                 _pumpHand = null;
             }
-            var grip = _loadout.GripModel;
-            if (grip.BarrelHand.HasValue && grip.GripHand.HasValue)
+            var grip = _loadout.SoleGrip;
+            if (grip != null && grip.BarrelHand.HasValue && grip.GripHand.HasValue)
             {
                 var barrel = grip.BarrelHand.Value;
                 float spacing = Vector3.Dot(_avatar.Hand(barrel).position - _avatar.Hand(grip.GripHand.Value).position, v.transform.forward);

@@ -108,7 +108,7 @@ namespace VRFPS.Weapons
             return _pending[i]?.Mag;
         }
 
-        bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
+        bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Hands.Value.Holds(hand);
 
         /// <summary>La main tient l'arme ou une cartouche (E8) : elle ne prend pas de chargeur.</summary>
         bool HandBusy(HandSide hand) => HandHoldsWeapon(hand) || (_shells && _shells.Holds(hand));
@@ -126,8 +126,8 @@ namespace VRFPS.Weapons
         AmmoType? PreferredType(HandSide hand)
         {
             var other = hand == HandSide.Left ? HandSide.Right : HandSide.Left;
-            if (!_loadout || !_loadout.Grip.Value.Holds(other)) return null;
-            var model = _loadout.Inventory.SoleModel;
+            var weapon = _loadout ? _loadout.ItemTouchedBy(other) : null;
+            var model = weapon.HasValue ? _loadout.Loadout.Value.ModelOf(weapon.Value) : (WeaponId?)null;
             if (!model.HasValue) return null;
             var spec = WeaponCatalog.Get(model.Value);
             return spec.Feed == FeedKind.DetachableMag ? spec.Ammo : (AmmoType?)null;
