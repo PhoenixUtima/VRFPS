@@ -1,6 +1,7 @@
 """Fabrique tools/sons/choix.html d'après sons.json et candidats.json (page locale, ouverte dans le navigateur)."""
 import html
 import json
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -56,19 +57,36 @@ def section(s, cands):
   </section>"""
 
 
-def main():
+def derived():
+    """Tirs lointains déjà fabriqués à partir d'un tir proche : à écouter seulement."""
+    rows = [f'<div class="cur">{f.stem.replace("_1", "")} : <audio controls preload="none" '
+            f'src="../../{f.relative_to(ROOT).as_posix()}"></audio></div>'
+            for f in sorted((AUDIO / "Recorded").glob("Shot*Far_1.wav"))]
+    if not rows:
+        return ""
+    return ("<h2>À écouter : tirs lointains fabriqués</h2><p class=\"dim\">Faits à partir du tir proche choisi "
+            "(étouffé, écho qui décroît). Rien à cocher : dis-moi juste s'ils ne vont pas.</p>" + "".join(rows))
+
+
+def main(only=None):
     sounds = json.loads((HERE / "sons.json").read_text(encoding="utf-8"))
     cands = json.loads((HERE / "candidats.json").read_text(encoding="utf-8"))
-    body = []
+    if only:
+        sounds = [s for s in sounds if s["id"] in only]
+    body = [derived()] if only else []
     left = list(sounds)
     for name, match in FAMILIES:
         group = [s for s in left if match(s["id"])]
         left = [s for s in left if s not in group]
         body.append(f"<h2>{esc(name)}</h2>")
         body += [section(s, cands.get(s["id"], {}).get("candidates", [])) for s in group]
-    page = TEMPLATE.replace("{{BODY}}", "\n".join(body)).replace("{{COUNT}}", str(len(sounds)))
-    (HERE / "choix.html").write_text(page, encoding="utf-8")
-    print(f"choix.html : {len(sounds)} sons, {sum(len(v['candidates']) for v in cands.values())} candidats")
+        if not group:
+            body.pop()
+    name = "choix-tour2.html" if only else "choix.html"
+    page = (TEMPLATE.replace("{{BODY}}", "\n".join(body)).replace("{{COUNT}}", str(len(sounds)))
+            .replace("vrfps-choix-sons", "vrfps-choix-sons-" + name))
+    (HERE / name).write_text(page, encoding="utf-8")
+    print(f"{name} : {len(sounds)} sons, {sum(len(cands[s['id']]['candidates']) for s in sounds)} candidats")
 
 
 TEMPLATE = """<!DOCTYPE html>
@@ -118,4 +136,4 @@ load();render();
 """
 
 if __name__ == "__main__":
-    main()
+    main(set(sys.argv[1:]) or None)

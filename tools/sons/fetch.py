@@ -1,6 +1,6 @@
 """Télécharge et traite les sons retenus dans la page de choix.
 
-Usage : python tools/sons/fetch.py "<texte copié par la page>"
+Usage : python tools/sons/fetch.py "<texte du tour 1>" ["<texte du tour 2>" ...]  (un son repris plus loin remplace le précédent)
 Écrit Assets/VRFPS/Audio/Recorded/<SoundId>_<n>.wav (PCM 16 bits, 48 kHz, mono) et CREDITS.md.
 Les sons « aucun » sont listés pour un deuxième tour ; les tirs lointains sans choix sont dérivés du tir proche.
 """
@@ -147,8 +147,20 @@ def process(sid, src):
     return normalize(a, PEAK.get(sid, 0.89))
 
 
-def main(text):
-    picks, again = parse(text)
+def merge(texts):
+    picks, again = {}, {}
+    for t in texts:
+        p, a = parse(t)
+        for sid in list(p) + list(a):
+            picks.pop(sid, None)
+            again.pop(sid, None)
+        picks.update(p)
+        again.update(a)
+    return picks, again
+
+
+def main(*texts):
+    picks, again = merge(texts)
     by_fs = candidates()
     OUT.mkdir(parents=True, exist_ok=True)
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -204,4 +216,4 @@ def main(text):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>VRFPS — choix des sons</title>
+<style>
+ body{font:15px/1.45 system-ui,sans-serif;background:#16181b;color:#e6e6e6;max-width:980px;margin:0 auto;padding:0 20px 120px}
+ h1{font-size:22px;margin:24px 0 4px} h2{margin:36px 0 8px;border-bottom:1px solid #333;padding-bottom:4px;color:#9fd3a8}
+ h3{font-size:16px;margin:22px 0 6px} section{padding:4px 0 10px;border-bottom:1px solid #24272b}
+ .cand{display:flex;gap:10px;align-items:flex-start;padding:8px;border-radius:6px;cursor:pointer}
+ .cand:hover{background:#1f2226} .cand input{margin-top:4px;transform:scale(1.3)}
+ .cand:has(input:checked){background:#1e3324} .meta{flex:1} .title{font-weight:600}
+ .wave{display:block;width:100%;max-width:520px;height:46px;object-fit:fill;filter:invert(1) opacity(.55);margin:4px 0}
+ audio{width:100%;max-width:520px;height:32px} .dim{color:#9aa0a6;font-weight:400} .small{font-size:12px}
+ .none{display:block;padding:6px 8px;color:#e0b070} .none input[type=text]{width:320px;background:#222;color:#eee;border:1px solid #444;padding:3px 6px}
+ .cur{margin:2px 8px 4px;color:#9aa0a6;font-size:13px} .cur audio{height:26px;max-width:360px;vertical-align:middle}
+ a{color:#8ab4f8} #bar{position:fixed;left:0;right:0;bottom:0;background:#0e0f11;border-top:1px solid #333;padding:10px 20px;display:flex;gap:14px;align-items:center}
+ button{font-size:15px;padding:8px 16px;background:#2f6b3d;color:#fff;border:0;border-radius:6px;cursor:pointer}
+ #out{flex:1;font:12px monospace;color:#9aa0a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style></head><body>
+<h1>Choix des sons — VRFPS</h1>
+<p class="dim">Pour chaque son du jeu : écoute les candidats (licence CC0, Freesound) et coche ceux qui te plaisent.
+Plusieurs cases = plusieurs variantes jouées en alternance. « Aucun » = je cherche autre chose (ton idée m'aide).
+Un son sans case cochée garde le son actuel. Tes cases sont gardées si tu fermes la page.
+Quand tu as fini : <b>Copier mes choix</b>, puis colle le texte dans la conversation.</p>
+<h2>À écouter : tirs lointains fabriqués</h2><p class="dim">Faits à partir du tir proche choisi (étouffé, écho qui décroît). Rien à cocher : dis-moi juste s'ils ne vont pas.</p><div class="cur">ShotPistolFar : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Recorded/ShotPistolFar_1.wav"></audio></div><div class="cur">ShotRifleFar : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Recorded/ShotRifleFar_1.wav"></audio></div>
+<h2>Tirs</h2>
+
+  <section id="ShotShotgun">
+    <h3>Tir de fusil à pompe calibre 12, proche <span class="dim small">ShotShotgun</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Shots/ShotShotgun_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotShotgun" value="159710">
+        <div class="meta">
+          <div class="title">Mossberg 500A - 1 shot and pump <span class="dim">— AnthonyChan0, 3.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/159/159710_2886479_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/159/159710_2886479-hq.ogg"></audio>
+          <div class="dim small">12, 12g, fire, firearm, firearms, firing, gauge, gun · <a href="https://freesound.org/people/AnthonyChan0/sounds/159710/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotShotgun" value="163455">
+        <div class="meta">
+          <div class="title">Shotgun Shot <span class="dim">— LeMudCrab, 0.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/163/163455_2263027_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/163/163455_2263027-hq.ogg"></audio>
+          <div class="dim small">Shotgun, flash, shot · <a href="https://freesound.org/people/LeMudCrab/sounds/163455/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotShotgun" value="266977">
+        <div class="meta">
+          <div class="title">gun shot5.mp3 <span class="dim">— coolguy244e, 1.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/266/266977_4657534_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/266/266977_4657534-hq.ogg"></audio>
+          <div class="dim small">bullet-hit, fire, firing, gun, projectile, rifle, rifle-hit, shoot · <a href="https://freesound.org/people/coolguy244e/sounds/266977/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotShotgun" value="166191">
+        <div class="meta">
+          <div class="title">Gunshot 4.wav <span class="dim">— ShawnyBoy, 2.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/166/166191_2989529_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/166/166191_2989529-hq.ogg"></audio>
+          <div class="dim small">Ammo, Automatic, Explosion, Fast, Gunshot, Layered, Loud, Machine-Gun · <a href="https://freesound.org/people/ShawnyBoy/sounds/166191/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ShotShotgun" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ShotShotgun" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="ShotSniper">
+    <h3>Tir de fusil de précision .308, proche, puissant <span class="dim small">ShotSniper</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Shots/ShotSniper_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotSniper" value="239138">
+        <div class="meta">
+          <div class="title">50 Cal MG <span class="dim">— qubodup, 3.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/239/239138_71257_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/239/239138_71257-hq.ogg"></audio>
+          <div class="dim small">50-caliber, army, attack, caliber, fire, firing, first-person-shooter, fps · <a href="https://freesound.org/people/qubodup/sounds/239138/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotSniper" value="339976">
+        <div class="meta">
+          <div class="title">Telskuf_IRAQ_Gun.aif <span class="dim">— ikbenraar, 4.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/339/339976_754558_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/339/339976_754558-hq.ogg"></audio>
+          <div class="dim small">Daesh, Iraq, army, artillery, fight, fire, gun, military · <a href="https://freesound.org/people/ikbenraar/sounds/339976/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotSniper" value="351777">
+        <div class="meta">
+          <div class="title">Sniper Rifle M24 SFX.mp3 <span class="dim">— kennysvoice, 4.0 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/351/351777_2863152_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/351/351777_2863152-hq.ogg"></audio>
+          <div class="dim small">M24, Rifle, Sniper, firing, gun, gunshot, shoot, shot · <a href="https://freesound.org/people/kennysvoice/sounds/351777/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotSniper" value="721431">
+        <div class="meta">
+          <div class="title">new Barrett <span class="dim">— the_epic1357, 5.8 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/721/721431_13207692_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/721/721431_13207692-hq.ogg"></audio>
+          <div class="dim small">army, attack, explosive, fire, firearm, firing, gun, military · <a href="https://freesound.org/people/the_epic1357/sounds/721431/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ShotSniper" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ShotSniper" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+<h2>Cibles et impacts</h2>
+
+  <section id="TargetFall">
+    <h3>Cible métallique qui bascule et tombe <span class="dim small">TargetFall</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Targets/TargetFall_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetFall" value="700705">
+        <div class="meta">
+          <div class="title">Metal Door Squeaking 8 (Medium) <span class="dim">— MathewHenry, 1.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/700/700705_5544184_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/700/700705_5544184-hq.ogg"></audio>
+          <div class="dim small">creak, creaking, door, hinges, metal, metallic, open, squeak · <a href="https://freesound.org/people/MathewHenry/sounds/700705/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetFall" value="588510">
+        <div class="meta">
+          <div class="title">metalDoorSqueak.wav <span class="dim">— TampaJoey, 1.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/588/588510_10507437_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/588/588510_10507437-hq.ogg"></audio>
+          <div class="dim small">Close, Closing, Creak, Creaking, Door, Gate, Metal, Old · <a href="https://freesound.org/people/TampaJoey/sounds/588510/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetFall" value="119465">
+        <div class="meta">
+          <div class="title">Metal Creak 1.wav <span class="dim">— ingudios, 1.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/119/119465_1819253_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/119/119465_1819253-hq.ogg"></audio>
+          <div class="dim small">creak, metal · <a href="https://freesound.org/people/ingudios/sounds/119465/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetFall" value="481788">
+        <div class="meta">
+          <div class="title">Metalic groan.wav <span class="dim">— Crinkem, 0.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/481/481788_3544425_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/481/481788_3544425-hq.ogg"></audio>
+          <div class="dim small">bend, creak, groan, metal, metallic, short, spring · <a href="https://freesound.org/people/Crinkem/sounds/481788/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="TargetFall" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="TargetFall" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="TargetRaise">
+    <h3>Cible métallique qui se relève (mécanisme) <span class="dim small">TargetRaise</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Targets/TargetRaise_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetRaise" value="700705">
+        <div class="meta">
+          <div class="title">Metal Door Squeaking 8 (Medium) <span class="dim">— MathewHenry, 1.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/700/700705_5544184_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/700/700705_5544184-hq.ogg"></audio>
+          <div class="dim small">creak, creaking, door, hinges, metal, metallic, open, squeak · <a href="https://freesound.org/people/MathewHenry/sounds/700705/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetRaise" value="588510">
+        <div class="meta">
+          <div class="title">metalDoorSqueak.wav <span class="dim">— TampaJoey, 1.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/588/588510_10507437_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/588/588510_10507437-hq.ogg"></audio>
+          <div class="dim small">Close, Closing, Creak, Creaking, Door, Gate, Metal, Old · <a href="https://freesound.org/people/TampaJoey/sounds/588510/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetRaise" value="384065">
+        <div class="meta">
+          <div class="title">door squeak <span class="dim">— SkySpeira, 1.0 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/384/384065_7155498_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/384/384065_7155498-hq.ogg"></audio>
+          <div class="dim small">door, hinge, squeak · <a href="https://freesound.org/people/SkySpeira/sounds/384065/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetRaise" value="485956">
+        <div class="meta">
+          <div class="title">Squeaky Door <span class="dim">— aunrea, 1.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/485/485956_7932944_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/485/485956_7932944-hq.ogg"></audio>
+          <div class="dim small">door, hallway, hinge, squeak · <a href="https://freesound.org/people/aunrea/sounds/485956/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetRaise" value="119465">
+        <div class="meta">
+          <div class="title">Metal Creak 1.wav <span class="dim">— ingudios, 1.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/119/119465_1819253_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/119/119465_1819253-hq.ogg"></audio>
+          <div class="dim small">creak, metal · <a href="https://freesound.org/people/ingudios/sounds/119465/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="TargetRaise" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="TargetRaise" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+<div id="bar"><button id="copy">Copier mes choix</button><span id="count"></span><span id="out"></span></div>
+<script>
+const KEY='vrfps-choix-sons-choix-tour2.html';
+const boxes=[...document.querySelectorAll('input[type=checkbox][data-sound]')];
+const ideas=[...document.querySelectorAll('input[data-idea]')];
+function save(){localStorage.setItem(KEY,JSON.stringify({b:boxes.filter(x=>x.checked).map(x=>x.dataset.sound+':'+x.value),
+  i:Object.fromEntries(ideas.map(x=>[x.dataset.idea,x.value]))}));render();}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');const set=new Set(s.b||[]);
+  boxes.forEach(x=>x.checked=set.has(x.dataset.sound+':'+x.value));ideas.forEach(x=>x.value=(s.i||{})[x.dataset.idea]||'');}catch(e){}}
+function text(){const by={};boxes.filter(x=>x.checked).forEach(x=>(by[x.dataset.sound]??=[]).push(x.value));
+  return Object.entries(by).map(([k,v])=>{if(v.includes('aucun')){const i=ideas.find(x=>x.dataset.idea==k).value.trim();
+  return k+'=aucun'+(i?':'+i.replace(/[;=]/g,' '):'');}return k+'='+v.join(',');}).join(';');}
+function render(){const t=text();document.getElementById('out').textContent=t;
+  document.getElementById('count').textContent=new Set(boxes.filter(x=>x.checked).map(x=>x.dataset.sound)).size+' / 4 sons choisis';}
+boxes.forEach(x=>x.addEventListener('change',save));ideas.forEach(x=>x.addEventListener('input',save));
+document.querySelectorAll('audio').forEach(a=>a.addEventListener('play',()=>document.querySelectorAll('audio').forEach(o=>{if(o!==a)o.pause();})));
+document.getElementById('copy').onclick=async()=>{const t=text();try{await navigator.clipboard.writeText(t);
+  document.getElementById('copy').textContent='Copié !';}catch(e){prompt('Copie ce texte :',t);}
+  setTimeout(()=>document.getElementById('copy').textContent='Copier mes choix',1500);};
+load();render();
+</script></body></html>

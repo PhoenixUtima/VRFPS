@@ -129,130 +129,179 @@
   ]
  },
  "ShotShotgun": {
-  "query": "shotgun blast",
+  "query": "12 gauge shotgun / shotgun shot / shotgun loud",
   "candidates": [
    {
-    "fs": 773873,
-    "user": "MrGungus",
-    "title": "shotgun shoot",
-    "duration": 1.1832,
-    "downloads": 1150,
-    "preview": "https://cdn.freesound.org/previews/773/773873_15468302-hq.ogg",
-    "wave": "https://cdn.freesound.org/displays/773/773873_15468302_wave_bw_M.png",
-    "page": "https://freesound.org/people/MrGungus/sounds/773873/",
+    "fs": 159710,
+    "user": "AnthonyChan0",
+    "title": "Mossberg 500A - 1 shot and pump",
+    "duration": 3.088,
+    "downloads": 1274,
+    "preview": "https://cdn.freesound.org/previews/159/159710_2886479-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/159/159710_2886479_wave_bw_M.png",
+    "page": "https://freesound.org/people/AnthonyChan0/sounds/159710/",
     "tags": [
-     "Blast",
-     "Shoot",
-     "Shotgun"
-    ],
-    "license": "CC0 1.0"
-   },
-   {
-    "fs": 418435,
-    "user": "CraftyIndividual",
-    "title": "shotgun with clink.mp3",
-    "duration": 1.04834,
-    "downloads": 795,
-    "preview": "https://cdn.freesound.org/previews/418/418435_6481539-hq.ogg",
-    "wave": "https://cdn.freesound.org/displays/418/418435_6481539_wave_bw_M.png",
-    "page": "https://freesound.org/people/CraftyIndividual/sounds/418435/",
-    "tags": [
-     "blast",
-     "clink",
+     "12",
+     "12g",
      "fire",
-     "gun",
-     "release",
-     "shoot",
-     "shot",
-     "shotgun"
+     "firearm",
+     "firearms",
+     "firing",
+     "gauge",
+     "gun"
     ],
     "license": "CC0 1.0"
    },
    {
-    "fs": 876004,
-    "user": "SignatureSoundsOrg",
-    "title": "Gun_Shot_85",
-    "duration": 3.60796,
-    "downloads": 187,
-    "preview": "https://cdn.freesound.org/previews/876/876004_19205925-hq.ogg",
-    "wave": "https://cdn.freesound.org/displays/876/876004_19205925_wave_bw_M.png",
-    "page": "https://freesound.org/people/SignatureSoundsOrg/sounds/876004/",
-    "tags": [
-     "CC0",
-     "Foley",
-     "SFX",
-     "action",
-     "bang",
-     "battle",
-     "blast",
-     "bullet"
-    ],
-    "license": "CC0 1.0"
-   }
-  ]
- },
- "ShotSniper": {
-  "query": "sniper rifle shot",
-  "candidates": [
-   {
-    "fs": 149177,
-    "user": "deathnsorrow",
-    "title": "shot and reload",
-    "duration": 1.52778,
-    "downloads": 12990,
-    "preview": "https://cdn.freesound.org/previews/149/149177_492298-hq.ogg",
-    "wave": "https://cdn.freesound.org/displays/149/149177_492298_wave_bw_M.png",
-    "page": "https://freesound.org/people/deathnsorrow/sounds/149177/",
-    "tags": [
-     "ammo",
-     "click",
-     "gun",
-     "reload",
-     "rifle",
-     "shot",
-     "sniper"
-    ],
-    "license": "CC0 1.0"
-   },
-   {
-    "fs": 163460,
+    "fs": 163455,
     "user": "LeMudCrab",
-    "title": "Sniper Shot",
-    "duration": 0.672222,
-    "downloads": 8916,
-    "preview": "https://cdn.freesound.org/previews/163/163460_2263027-hq.ogg",
-    "wave": "https://cdn.freesound.org/displays/163/163460_2263027_wave_bw_M.png",
-    "page": "https://freesound.org/people/LeMudCrab/sounds/163460/",
+    "title": "Shotgun Shot",
+    "duration": 0.691678,
+    "downloads": 9245,
+    "preview": "https://cdn.freesound.org/previews/163/163455_2263027-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/163/163455_2263027_wave_bw_M.png",
+    "page": "https://freesound.org/people/LeMudCrab/sounds/163455/",
     "tags": [
-     "Sniper",
-     "gun",
-     "rifle",
+     "Shotgun",
+     "flash",
      "shot"
     ],
     "license": "CC0 1.0"
    },
    {
-    "fs": 484036,
-    "user": "LilMati",
-    "title": "Rifle Gun Shot 02.wav",
-    "duration": 1.5,
-    "downloads": 4255,
-    "preview": "https://cdn.freesound.org/previews/484/484036_6142149-hq.ogg",
-    "wave": "https://cdn.freesound.org/displays/484/484036_6142149_wave_bw_M.png",
-    "page": "https://freesound.org/people/LilMati/sounds/484036/",
+    "fs": 266977,
+    "user": "coolguy244e",
+    "title": "gun shot5.mp3",
+    "duration": 1.13739,
+    "downloads": 6425,
+    "preview": "https://cdn.freesound.org/previews/266/266977_4657534-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/266/266977_4657534_wave_bw_M.png",
+    "page": "https://freesound.org/people/coolguy244e/sounds/266977/",
     "tags": [
-     "Attack",
-     "Fire",
-     "Firing",
-     "Game",
-     "Gun",
-     "Hunt",
-     "Rifle",
-     "Shoot"
+     "bullet-hit",
+     "fire",
+     "firing",
+     "gun",
+     "projectile",
+     "rifle",
+     "rifle-hit",
+     "shoot"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 166191,
+    "user": "ShawnyBoy",
+    "title": "Gunshot 4.wav",
+    "duration": 2.67091,
+    "downloads": 34780,
+    "preview": "https://cdn.freesound.org/previews/166/166191_2989529-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/166/166191_2989529_wave_bw_M.png",
+    "page": "https://freesound.org/people/ShawnyBoy/sounds/166191/",
+    "tags": [
+     "Ammo",
+     "Automatic",
+     "Explosion",
+     "Fast",
+     "Gunshot",
+     "Layered",
+     "Loud",
+     "Machine-Gun"
     ],
     "license": "CC0 1.0"
    }
-  ]
+  ],
+  "round": 2
+ },
+ "ShotSniper": {
+  "query": "50 cal / heavy rifle shot / large caliber gunshot",
+  "candidates": [
+   {
+    "fs": 239138,
+    "user": "qubodup",
+    "title": "50 Cal MG",
+    "duration": 3.71265,
+    "downloads": 2038,
+    "preview": "https://cdn.freesound.org/previews/239/239138_71257-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/239/239138_71257_wave_bw_M.png",
+    "page": "https://freesound.org/people/qubodup/sounds/239138/",
+    "tags": [
+     "50-caliber",
+     "army",
+     "attack",
+     "caliber",
+     "fire",
+     "firing",
+     "first-person-shooter",
+     "fps"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 339976,
+    "user": "ikbenraar",
+    "title": "Telskuf_IRAQ_Gun.aif",
+    "duration": 4.55965,
+    "downloads": 626,
+    "preview": "https://cdn.freesound.org/previews/339/339976_754558-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/339/339976_754558_wave_bw_M.png",
+    "page": "https://freesound.org/people/ikbenraar/sounds/339976/",
+    "tags": [
+     "Daesh",
+     "Iraq",
+     "army",
+     "artillery",
+     "fight",
+     "fire",
+     "gun",
+     "military"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 351777,
+    "user": "kennysvoice",
+    "title": "Sniper Rifle M24 SFX.mp3",
+    "duration": 3.95862,
+    "downloads": 5304,
+    "preview": "https://cdn.freesound.org/previews/351/351777_2863152-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/351/351777_2863152_wave_bw_M.png",
+    "page": "https://freesound.org/people/kennysvoice/sounds/351777/",
+    "tags": [
+     "M24",
+     "Rifle",
+     "Sniper",
+     "firing",
+     "gun",
+     "gunshot",
+     "shoot",
+     "shot"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 721431,
+    "user": "the_epic1357",
+    "title": "new Barrett",
+    "duration": 5.77431,
+    "downloads": 536,
+    "preview": "https://cdn.freesound.org/previews/721/721431_13207692-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/721/721431_13207692_wave_bw_M.png",
+    "page": "https://freesound.org/people/the_epic1357/sounds/721431/",
+    "tags": [
+     "army",
+     "attack",
+     "explosive",
+     "fire",
+     "firearm",
+     "firing",
+     "gun",
+     "military"
+    ],
+    "license": "CC0 1.0"
+   }
+  ],
+  "round": 2
  },
  "ShotPistolFar": {
   "query": "distant gunshot pistol",
@@ -1545,112 +1594,183 @@
   ]
  },
  "TargetFall": {
-  "query": "metal plate fall",
+  "query": "metal squeak / short creak metal / squeak",
   "candidates": [
    {
-    "fs": 530209,
-    "user": "Richard27",
-    "title": "Debris Falling on Tank 1.wav",
-    "duration": 1.6476,
-    "downloads": 333,
-    "preview": "https://cdn.freesound.org/previews/530/530209_6027544-hq.ogg",
-    "wave": "https://cdn.freesound.org/displays/530/530209_6027544_wave_bw_M.png",
-    "page": "https://freesound.org/people/Richard27/sounds/530209/",
+    "fs": 700705,
+    "user": "MathewHenry",
+    "title": "Metal Door Squeaking 8 (Medium)",
+    "duration": 1.87501,
+    "downloads": 808,
+    "preview": "https://cdn.freesound.org/previews/700/700705_5544184-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/700/700705_5544184_wave_bw_M.png",
+    "page": "https://freesound.org/people/MathewHenry/sounds/700705/",
     "tags": [
-     "Boulders",
-     "Hit",
-     "Impact",
-     "Metal",
-     "Plate",
-     "Steel",
-     "Striking"
-    ],
-    "license": "CC0 1.0"
-   },
-   {
-    "fs": 365569,
-    "user": "KadriKadri",
-    "title": "Metal_plate_falling_noise_.flac",
-    "duration": 1.49469,
-    "downloads": 169,
-    "preview": "https://cdn.freesound.org/previews/365/365569_4519078-hq.ogg",
-    "wave": "https://cdn.freesound.org/displays/365/365569_4519078_wave_bw_M.png",
-    "page": "https://freesound.org/people/KadriKadri/sounds/365569/",
-    "tags": [
-     "falling",
-     "metal",
-     "plate"
-    ],
-    "license": "CC0 1.0"
-   },
-   {
-    "fs": 840318,
-    "user": "Robo9418",
-    "title": "License Plate roll",
-    "duration": 1.05862,
-    "downloads": 71,
-    "preview": "https://cdn.freesound.org/previews/840/840318_15176424-hq.ogg",
-    "wave": "https://cdn.freesound.org/displays/840/840318_15176424_wave_bw_M.png",
-    "page": "https://freesound.org/people/Robo9418/sounds/840318/",
-    "tags": [
-     "License",
-     "Plate",
-     "fall",
-     "license",
-     "metal",
-     "plate",
-     "roll"
-    ],
-    "license": "CC0 1.0"
-   }
-  ]
- },
- "TargetRaise": {
-  "query": "metal mechanism",
-  "candidates": [
-   {
-    "fs": 693587,
-    "user": "rottako",
-    "title": "metal-mechanism-click.mp3",
-    "duration": 0.882358,
-    "downloads": 479,
-    "preview": "https://cdn.freesound.org/previews/693/693587_3975583-hq.ogg",
-    "wave": "https://cdn.freesound.org/displays/693/693587_3975583_wave_bw_M.png",
-    "page": "https://freesound.org/people/rottako/sounds/693587/",
-    "tags": [
-     "click",
-     "effect",
-     "hit",
-     "impact",
-     "mechanism",
-     "metal",
-     "metallic",
-     "trigger"
-    ],
-    "license": "CC0 1.0"
-   },
-   {
-    "fs": 832471,
-    "user": "qubodup",
-    "title": "Handcar Pump 6 (Out 3)",
-    "duration": 1.1,
-    "downloads": 238,
-    "preview": "https://cdn.freesound.org/previews/832/832471_71257-hq.ogg",
-    "wave": "https://cdn.freesound.org/displays/832/832471_71257_wave_bw_M.png",
-    "page": "https://freesound.org/people/qubodup/sounds/832471/",
-    "tags": [
-     "animation",
-     "cart",
-     "crank",
-     "cranking",
      "creak",
      "creaking",
-     "draisine",
-     "gandy"
+     "door",
+     "hinges",
+     "metal",
+     "metallic",
+     "open",
+     "squeak"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 588510,
+    "user": "TampaJoey",
+    "title": "metalDoorSqueak.wav",
+    "duration": 1.58472,
+    "downloads": 600,
+    "preview": "https://cdn.freesound.org/previews/588/588510_10507437-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/588/588510_10507437_wave_bw_M.png",
+    "page": "https://freesound.org/people/TampaJoey/sounds/588510/",
+    "tags": [
+     "Close",
+     "Closing",
+     "Creak",
+     "Creaking",
+     "Door",
+     "Gate",
+     "Metal",
+     "Old"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 119465,
+    "user": "ingudios",
+    "title": "Metal Creak 1.wav",
+    "duration": 1.12465,
+    "downloads": 1964,
+    "preview": "https://cdn.freesound.org/previews/119/119465_1819253-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/119/119465_1819253_wave_bw_M.png",
+    "page": "https://freesound.org/people/ingudios/sounds/119465/",
+    "tags": [
+     "creak",
+     "metal"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 481788,
+    "user": "Crinkem",
+    "title": "Metalic groan.wav",
+    "duration": 0.905488,
+    "downloads": 422,
+    "preview": "https://cdn.freesound.org/previews/481/481788_3544425-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/481/481788_3544425_wave_bw_M.png",
+    "page": "https://freesound.org/people/Crinkem/sounds/481788/",
+    "tags": [
+     "bend",
+     "creak",
+     "groan",
+     "metal",
+     "metallic",
+     "short",
+     "spring"
     ],
     "license": "CC0 1.0"
    }
-  ]
+  ],
+  "round": 2
+ },
+ "TargetRaise": {
+  "query": "metal squeak / hinge squeak / creak short",
+  "candidates": [
+   {
+    "fs": 700705,
+    "user": "MathewHenry",
+    "title": "Metal Door Squeaking 8 (Medium)",
+    "duration": 1.87501,
+    "downloads": 808,
+    "preview": "https://cdn.freesound.org/previews/700/700705_5544184-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/700/700705_5544184_wave_bw_M.png",
+    "page": "https://freesound.org/people/MathewHenry/sounds/700705/",
+    "tags": [
+     "creak",
+     "creaking",
+     "door",
+     "hinges",
+     "metal",
+     "metallic",
+     "open",
+     "squeak"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 588510,
+    "user": "TampaJoey",
+    "title": "metalDoorSqueak.wav",
+    "duration": 1.58472,
+    "downloads": 600,
+    "preview": "https://cdn.freesound.org/previews/588/588510_10507437-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/588/588510_10507437_wave_bw_M.png",
+    "page": "https://freesound.org/people/TampaJoey/sounds/588510/",
+    "tags": [
+     "Close",
+     "Closing",
+     "Creak",
+     "Creaking",
+     "Door",
+     "Gate",
+     "Metal",
+     "Old"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 384065,
+    "user": "SkySpeira",
+    "title": "door squeak",
+    "duration": 1.04308,
+    "downloads": 160,
+    "preview": "https://cdn.freesound.org/previews/384/384065_7155498-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/384/384065_7155498_wave_bw_M.png",
+    "page": "https://freesound.org/people/SkySpeira/sounds/384065/",
+    "tags": [
+     "door",
+     "hinge",
+     "squeak"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 485956,
+    "user": "aunrea",
+    "title": "Squeaky Door",
+    "duration": 1.89844,
+    "downloads": 159,
+    "preview": "https://cdn.freesound.org/previews/485/485956_7932944-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/485/485956_7932944_wave_bw_M.png",
+    "page": "https://freesound.org/people/aunrea/sounds/485956/",
+    "tags": [
+     "door",
+     "hallway",
+     "hinge",
+     "squeak"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 119465,
+    "user": "ingudios",
+    "title": "Metal Creak 1.wav",
+    "duration": 1.12465,
+    "downloads": 1964,
+    "preview": "https://cdn.freesound.org/previews/119/119465_1819253-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/119/119465_1819253_wave_bw_M.png",
+    "page": "https://freesound.org/people/ingudios/sounds/119465/",
+    "tags": [
+     "creak",
+     "metal"
+    ],
+    "license": "CC0 1.0"
+   }
+  ],
+  "round": 2
  },
  "ImpactDirt": {
   "query": "dirt impact",
