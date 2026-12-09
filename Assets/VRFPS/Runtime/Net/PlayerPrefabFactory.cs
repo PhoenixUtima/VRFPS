@@ -33,7 +33,7 @@ namespace VRFPS.Net
             root.AddComponent<VRFPS.Sights.OpticDrops>();
             root.AddComponent<VRFPS.Player.ScreenPointer>();
             root.AddComponent<VRFPS.UI.AimHud>();
-            root.AddComponent<VRFPS.UI.AmmoHologram>();
+            root.AddComponent<VRFPS.UI.ShellCounter>();
 
             avatar.Head = Tracked(root.transform, "Head");
             avatar.HeadVisual = Visual(avatar.Head, "HeadVisual", PrimitiveType.Cube,

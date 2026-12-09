@@ -30,7 +30,6 @@ namespace VRFPS.Core
         public bool IsHeld => GripHand.HasValue || SupportHand.HasValue;
         public bool TwoHanded => GripHand.HasValue && BarrelHand.HasValue;
         public HandSide? FiringHand => GripHand;
-        public HandSide? AmmoHoloHand => BarrelHand;
 
         public GripPart PartOf(HandSide hand) =>
             GripHand == hand ? GripPart.Grip : BarrelHand == hand ? GripPart.Barrel : FreeHand == hand ? GripPart.Free : GripPart.None;

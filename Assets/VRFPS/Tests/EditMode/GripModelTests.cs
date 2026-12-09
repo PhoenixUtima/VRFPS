@@ -60,7 +60,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(ReleaseResult.None, g.Release(HandSide.Right));
             Assert.AreEqual(GrabResult.TookBarrel, g.TryGrab(HandSide.Right, 0.30f, 0.01f));
             Assert.AreEqual(HandSide.Left, g.FiringHand);
-            Assert.AreEqual(HandSide.Right, g.AmmoHoloHand);
+            Assert.AreEqual(HandSide.Right, g.BarrelHand);
         }
 
         [Test]

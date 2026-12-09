@@ -51,15 +51,19 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void AmmoHologram_OnlyWhileBarrelHandTriggerHeld()
+        public void ShellCounter_WhileReloadingShotgun_ThenFades()
         {
-            var grip = new GripModel();
-            grip.Set(HandSide.Right, HandSide.Left);
-            Assert.IsTrue(AmmoHologram.ShouldShow(grip, h => h == HandSide.Left));
-            Assert.IsFalse(AmmoHologram.ShouldShow(grip, h => h == HandSide.Right), "la gâchette de la poignée tire");
-            Assert.IsFalse(AmmoHologram.ShouldShow(grip, h => false));
-            grip.Set(HandSide.Right, null);
-            Assert.IsFalse(AmmoHologram.ShouldShow(grip, h => true), "à une main : pas de main de canon");
+            Assert.IsTrue(ShellCounter.ShouldShow(true, true, float.PositiveInfinity), "cartouche en main");
+            Assert.IsTrue(ShellCounter.ShouldShow(true, false, ShellCounter.LingerSeconds - 0.1f), "juste après la dernière");
+            Assert.IsFalse(ShellCounter.ShouldShow(true, false, ShellCounter.LingerSeconds + 0.1f), "rechargement fini");
+            Assert.IsFalse(ShellCounter.ShouldShow(false, true, 0f), "sans fusil à pompe tenu");
+        }
+
+        [Test]
+        public void ShellCounter_Text_TubeAndChamber()
+        {
+            Assert.AreEqual("5 / 7", ShellCounter.Text(5, 7, false));
+            Assert.AreEqual("7+1 / 7", ShellCounter.Text(7, 7, true));
         }
 
         [Test]

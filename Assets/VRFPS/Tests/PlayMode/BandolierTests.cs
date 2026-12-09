@@ -141,6 +141,30 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Reloading_ShowsShellCounter_UntilStopped()
+        {
+            // Choix utilisateur 2026-12-09 : compteur du fusil à pompe pendant qu'on le recharge, qui disparaît après.
+            yield return Stand();
+            yield return HoldShotgun(5);
+            var counter = HostObj.GetComponent<VRFPS.UI.ShellCounter>();
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.IsFalse(counter.Visible, "fusil tenu sans recharger : rien");
+            yield return TakeLeft();
+            yield return null;
+            Assert.IsTrue(counter.Visible, "cartouche en main : compteur");
+            int cap = MagazineLedger.TubeCapacity(WeaponId.Shotgun);
+            Assert.AreEqual($"5+1 / {cap}", counter.Shown);
+            Assert.Less(Vector3.Distance(counter.Position, Rig.Current.LoadingPort.position), 0.15f, "près de la fenêtre");
+            yield return NearLoadingPort();
+            Assert.AreEqual($"6+1 / {cap}", counter.Shown, "la cartouche entrée compte");
+            Avatar.LeftHand.position = new Vector3(-0.4f, 1.0f, 0.1f);
+            yield return null;
+            Assert.IsTrue(counter.Visible, "juste après la dernière cartouche : encore là");
+            yield return new WaitForSeconds(VRFPS.UI.ShellCounter.LingerSeconds + VRFPS.UI.HudFade.FadeSeconds + 0.2f);
+            Assert.IsFalse(counter.Visible, "rechargement arrêté : disparu");
+        }
+
+        [UnityTest]
         public IEnumerator ShellNearLoadingPort_TubeFull_StaysInHand()
         {
             yield return Stand();

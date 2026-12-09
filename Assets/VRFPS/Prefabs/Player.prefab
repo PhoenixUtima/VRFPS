@@ -2089,7 +2089,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1e95278862208e64eadcc334dfa2eb96, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.UI.AmmoHologram
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.UI.ShellCounter
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &1664080442513128758
 MonoBehaviour:
