@@ -16,12 +16,14 @@ namespace VRFPS.Player
         public Transform RightHand;
 
         public event Action<HandSide> GripPressed, GripReleased, TriggerPressed, TriggerReleased;
-        public event Action BoltCatchPressed, FireModePressed, MenuPressed;
+        public event Action BoltCatchPressed, MenuPressed;
+        /// <summary>A (main droite) ou X (main gauche) : mode de tir de l'arme dont cette main tient la poignée.</summary>
+        public event Action<HandSide> FireModePressed;
 
         readonly InputAction[] _grip = new InputAction[2];
         readonly InputAction[] _trigger = new InputAction[2];
         readonly InputAction[] _tracked = new InputAction[2];
-        InputAction _a, _b, _menu, _move, _turn;
+        InputAction _a, _x, _b, _menu, _move, _turn;
 
         public Vector2 Move => _move?.ReadValue<Vector2>() ?? Vector2.zero;
         public Vector2 Turn => _turn?.ReadValue<Vector2>() ?? Vector2.zero;
@@ -100,8 +102,8 @@ namespace VRFPS.Player
                     () => TriggerPressed?.Invoke(hand), () => TriggerReleased?.Invoke(hand));
                 _tracked[(int)h] = new InputAction($"Tracked{h}", InputActionType.PassThrough, $"{Dev(h)}/isTracked");
             }
-            // X : libre (le menu des armes a laissé la place au râtelier).
-            _a = Button("A", $"{Dev(HandSide.Right)}/{{PrimaryButton}}", () => FireModePressed?.Invoke(), null);
+            _a = Button("A", $"{Dev(HandSide.Right)}/{{PrimaryButton}}", () => FireModePressed?.Invoke(HandSide.Right), null);
+            _x = Button("X", $"{Dev(HandSide.Left)}/{{PrimaryButton}}", () => FireModePressed?.Invoke(HandSide.Left), null);
             _b = Button("B", $"{Dev(HandSide.Right)}/{{SecondaryButton}}", () => BoltCatchPressed?.Invoke(), null);
             _menu = Button("Menu", $"{Dev(HandSide.Left)}/{{MenuButton}}", () => MenuPressed?.Invoke(), null); // ≡
             _move = new InputAction("Move", InputActionType.Value, $"{Dev(HandSide.Left)}/{{Primary2DAxis}}", expectedControlType: "Vector2");
@@ -126,7 +128,7 @@ namespace VRFPS.Player
             foreach (var a in _grip) if (a != null) f(a);
             foreach (var a in _trigger) if (a != null) f(a);
             foreach (var a in _tracked) if (a != null) f(a);
-            foreach (var a in new[] { _a, _b, _menu, _move, _turn }) if (a != null) f(a);
+            foreach (var a in new[] { _a, _x, _b, _menu, _move, _turn }) if (a != null) f(a);
             foreach (var a in _gripAxis) if (a != null) f(a);
             foreach (var a in _triggerAxis) if (a != null) f(a);
             foreach (var a in _thumbTouch) if (a != null) f(a);

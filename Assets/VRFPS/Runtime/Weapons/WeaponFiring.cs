@@ -30,7 +30,8 @@ namespace VRFPS.Weapons
         PlayerInputs _inputs;
         readonly Dictionary<ItemId, FireControl> _fire = new Dictionary<ItemId, FireControl>();
         readonly Dictionary<ItemId, (float last, float prev)> _serverShots = new Dictionary<ItemId, (float, float)>();
-        ItemId? _ownerLastInHand;
+        readonly HashSet<ItemId> _ownerLastHeld = new HashSet<ItemId>();
+        readonly bool[] _triggerWasHeld = new bool[2];
         uint _seq;
 
         /// <summary>Chez le propriétaire : un tir vient de partir.</summary>
@@ -49,7 +50,6 @@ namespace VRFPS.Weapons
 
         /// <summary>Arme actuellement affichée (pour placer les effets), ou null.</summary>
         public WeaponView View => _rig ? _rig.Current : null;
-        bool _triggerWasHeld;
 
         /// <summary>Commande de tir de cet exemplaire (créée à la demande d'après la fiche de son modèle).</summary>
         public FireControl Control(ItemId item)
@@ -104,39 +104,53 @@ namespace VRFPS.Weapons
             if (!IsSpawned) return;
             if (!IsOwner) return;
 
-            var inHand = _loadout.SoleItem;
-            if (inHand.HasValue && !_loadout.Inventory.Contains(inHand.Value)) inHand = null; // état partagé pas encore publié
-            if (inHand != _ownerLastInHand)
+            OwnerTick(h => _inputs && _inputs.TriggerHeld(h), Time.time);
+        }
+
+        /// <summary>
+        /// Propriétaire : chaque arme tenue par sa poignée suit la gâchette de cette main (contrôle de tir, clic à vide,
+        /// demande de tir depuis sa bouche, vibration sur les mains qui la tiennent). Update l'appelle avec les manettes.
+        /// </summary>
+        public void OwnerTick(Func<HandSide, bool> triggerHeld, float now)
+        {
+            if (!IsOwner || !IsSpawned || !_loadout) return;
+            var held = _loadout.Held;
+            var heldNow = new HashSet<ItemId>();
+            foreach (var item in held.Items)
             {
-                if (inHand.HasValue) Control(inHand.Value).SetMode(_loadout.Inventory.Get(inHand.Value).Mode);
-                _ownerLastInHand = inHand;
+                if (!_loadout.Inventory.Contains(item)) continue; // état partagé pas encore publié
+                heldNow.Add(item);
+                if (!_ownerLastHeld.Contains(item)) Control(item).SetMode(_loadout.Inventory.Get(item).Mode);
             }
-            if (!inHand.HasValue) return;
+            _ownerLastHeld.Clear();
+            _ownerLastHeld.UnionWith(heldNow);
 
-            var item = inHand.Value;
-            var state = _loadout.Inventory.Get(item);
-            var id = state.Model;
-            var fire = Control(item);
-            var hand = _loadout.SoleGrip?.FiringHand;
-            bool held = hand.HasValue && _inputs && _inputs.TriggerHeld(hand.Value);
-            if (_action && _action.IsOpen(item)) held = false; // glissière tirée à la main : la gâchette ne fait rien
-            if (_pointer && _pointer.ConsumeTrigger(held)) held = false; // écran visé : la gâchette clique, aucune balle
-            bool chambered = _mags.View(item).Chambered;
-            if (held && !_triggerWasHeld && !chambered && fire.Mode != FireMode.Safe)
-                AnyDryFire?.Invoke(this, id);
-            _triggerWasHeld = held;
-            int shots = fire.Tick(Time.time, held, chambered);
-
-            if (shots > 0 && _rig && _rig.Current)
+            bool sole = held.Items.Count == 1;
+            var pressed = new bool[2];
+            foreach (var (item, hand) in held.Triggers)
             {
-                var muzzle = _rig.Current.Muzzle;
+                if (!heldNow.Contains(item)) continue;
+                bool down = triggerHeld(hand);
+                if (_action && _action.IsOpen(item)) down = false; // glissière tirée à la main : la gâchette ne fait rien
+                if (sole && _pointer && _pointer.ConsumeTrigger(down)) down = false; // écran visé : clic, aucune balle
+                pressed[(int)hand] = down;
+                var model = _loadout.Inventory.Get(item).Model;
+                var fire = Control(item);
+                bool chambered = _mags.View(item).Chambered;
+                if (down && !_triggerWasHeld[(int)hand] && !chambered && fire.Mode != FireMode.Safe)
+                    AnyDryFire?.Invoke(this, model);
+                int shots = fire.Tick(now, down, chambered);
+                var view = _rig ? _rig.ViewOf(item) : null;
+                if (shots <= 0 || !view) continue;
+                var muzzle = view.Muzzle;
                 RequestFire(item, muzzle.position, muzzle.forward);
-                _rig.OnShot();
-                AnyShot?.Invoke(this, id, muzzle.position, muzzle.forward);
-                Haptics.Pulse(hand!.Value, 0.7f, 0.06f);
-                var support = _loadout.SoleGrip?.SupportHand;
-                if (support.HasValue) Haptics.Pulse(support.Value, 0.35f, 0.05f);
+                _rig.OnShot(item);
+                AnyShot?.Invoke(this, model, muzzle.position, muzzle.forward);
+                Haptics.Pulse(hand, 0.7f, 0.06f);
+                if (held.For(item).SupportHand is HandSide support) Haptics.Pulse(support, 0.35f, 0.05f);
             }
+            _triggerWasHeld[0] = pressed[0];
+            _triggerWasHeld[1] = pressed[1];
         }
 
         /// <summary>
@@ -152,18 +166,22 @@ namespace VRFPS.Weapons
             if (TryModelOf(item, out var model)) LocalShot?.Invoke(model);
         }
 
-        /// <summary>Numéro de l'arme en main chez le propriétaire, s'il est déjà dans son inventaire.</summary>
-        ItemId? OwnerInHand =>
-            _loadout.SoleItem is ItemId i && _loadout.Inventory.Contains(i) ? i : (ItemId?)null;
+        void OnFireModePressed(HandSide hand) => OwnerCycleMode(hand);
 
-        void OnFireModePressed()
+        /// <summary>
+        /// Propriétaire : A (main droite) ou X (main gauche) change le mode de l'arme dont cette main tient la poignée ;
+        /// null (rien ne change) si elle n'en tient aucune.
+        /// </summary>
+        public FireMode? OwnerCycleMode(HandSide hand)
         {
-            if (!(OwnerInHand is ItemId item)) return;
+            if (!IsOwner || !_loadout) return null;
+            if (!(_loadout.Held.GrippedBy(hand) is ItemId item) || !_loadout.Inventory.Contains(item)) return null;
             var mode = Control(item).CycleMode();
             var state = _loadout.Inventory.Get(item);
             state.Mode = mode;
             _loadout.Publish();
             AnyFireModeChanged?.Invoke(this, state.Model, mode);
+            return mode;
         }
 
         // ---------- Hôte ----------

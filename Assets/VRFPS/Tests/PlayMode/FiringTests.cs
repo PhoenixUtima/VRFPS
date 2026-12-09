@@ -21,7 +21,13 @@ namespace VRFPS.Tests
         public FiringTests() : base(HostOrServer.Host) { }
         protected override int NumberOfClients => 0;
         protected override void OnServerAndClientsCreated() => TestNetwork.UseFreePort(m_NetworkManagers);
-        protected override void OnCreatePlayerPrefab() => PlayerPrefabFactory.Populate(m_PlayerPrefab);
+        GameObject _templates;
+
+        protected override void OnCreatePlayerPrefab()
+        {
+            PlayerPrefabFactory.Populate(m_PlayerPrefab);
+            _templates = TestTemplates.Create(m_PlayerPrefab);
+        }
 
         static readonly Vector3 Origin = new Vector3(0f, 1.5f, 0f);
 
@@ -36,6 +42,7 @@ namespace VRFPS.Tests
         {
             foreach (var go in _spawned) if (go) Object.Destroy(go);
             _spawned.Clear();
+            if (_templates) Object.Destroy(_templates);
             yield return null;
         }
 
@@ -193,6 +200,93 @@ namespace VRFPS.Tests
             Firing.RequestFire(Loadout.Loadout.Value.Sole.Value, Origin, Vector3.forward);
             for (int i = 0; i < 4; i++) yield return null;
             Assert.AreEqual(28, Mags.View(Item(WeaponId.Rifle)).Magazine);
+        }
+
+        // --- Une arme dans chaque main ---
+
+        IEnumerator EquipBoth()
+        {
+            Assert.IsTrue(Loadout.Equip(WeaponId.Pistol, HandSide.Left));
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return null; yield return null;
+        }
+
+        int Rounds(WeaponId model) => Mags.View(Item(model)).Magazine;
+
+        [UnityTest]
+        public IEnumerator TwoWeapons_EachTriggerFiresItsWeapon()
+        {
+            yield return EquipBoth();
+            int pistol = Rounds(WeaponId.Pistol), rifle = Rounds(WeaponId.Rifle);
+            Firing.OwnerTick(h => h == HandSide.Left, Time.time);
+            for (int i = 0; i < 4; i++) yield return null;
+            Assert.AreEqual(pistol - 1, Rounds(WeaponId.Pistol), "gâchette gauche : le pistolet tire");
+            Assert.AreEqual(rifle, Rounds(WeaponId.Rifle), "le fusil ne bouge pas");
+            Firing.OwnerTick(_ => false, Time.time);
+            Firing.OwnerTick(h => h == HandSide.Right, Time.time + 1f);
+            for (int i = 0; i < 4; i++) yield return null;
+            Assert.AreEqual(rifle - 1, Rounds(WeaponId.Rifle), "gâchette droite : le fusil tire");
+            Assert.AreEqual(pistol - 1, Rounds(WeaponId.Pistol));
+        }
+
+        [UnityTest]
+        public IEnumerator Server_AcceptsBothHeldItems()
+        {
+            var t = Target(new Vector3(1f, 1f, 0.2f));
+            yield return EquipBoth();
+            int pistol = Rounds(WeaponId.Pistol), rifle = Rounds(WeaponId.Rifle);
+            Firing.RequestFire(Item(WeaponId.Pistol), Origin, Vector3.forward);
+            Firing.RequestFire(Item(WeaponId.Rifle), Origin, Vector3.forward);
+            for (int i = 0; i < 4; i++) yield return null;
+            Assert.AreEqual(2, t.Hits);
+            Assert.AreEqual(pistol - 1, Rounds(WeaponId.Pistol));
+            Assert.AreEqual(rifle - 1, Rounds(WeaponId.Rifle));
+        }
+
+        [UnityTest]
+        public IEnumerator Server_RefusesHolsteredItem_WithTwoHands()
+        {
+            var t = Target(new Vector3(1f, 1f, 0.2f));
+            yield return EquipBoth();
+            int sniper = Rounds(WeaponId.Sniper);
+            Firing.RequestFire(Item(WeaponId.Sniper), Origin, Vector3.forward);
+            for (int i = 0; i < 4; i++) yield return null;
+            Assert.AreEqual(0, t.Hits);
+            Assert.AreEqual(sniper, Rounds(WeaponId.Sniper), "dans le dos : refusé");
+        }
+
+        [UnityTest]
+        public IEnumerator Mode_TwoWeapons_AForRight_XForLeft()
+        {
+            yield return EquipBoth();
+            var pistol = Loadout.Inventory.Get(Item(WeaponId.Pistol));
+            var rifle = Loadout.Inventory.Get(Item(WeaponId.Rifle));
+            var p0 = pistol.Mode;
+            var r0 = rifle.Mode;
+            Assert.IsNotNull(Firing.OwnerCycleMode(HandSide.Right), "A : arme de droite");
+            Assert.AreNotEqual(r0, rifle.Mode);
+            Assert.AreEqual(p0, pistol.Mode, "le pistolet ne change pas");
+            Assert.IsNotNull(Firing.OwnerCycleMode(HandSide.Left), "X : arme de gauche");
+            Assert.AreNotEqual(p0, pistol.Mode);
+            Assert.AreEqual(rifle.Mode, Loadout.Loadout.Value.Get(rifle.Item).Mode, "publié");
+        }
+
+        [UnityTest]
+        public IEnumerator Mode_OneWeapon_OnlyGripHandButton()
+        {
+            yield return Equip(WeaponId.Rifle);
+            var rifle = Loadout.Inventory.Get(Item(WeaponId.Rifle));
+            var m = rifle.Mode;
+            Assert.IsNull(Firing.OwnerCycleMode(HandSide.Left), "poignée droite : X ne fait rien");
+            Assert.AreEqual(m, rifle.Mode);
+            Assert.IsNotNull(Firing.OwnerCycleMode(HandSide.Right));
+            Loadout.Stow(rifle.Item);
+            Assert.IsTrue(Loadout.Equip(rifle.Item, HandSide.Left));
+            yield return null;
+            m = rifle.Mode;
+            Assert.IsNull(Firing.OwnerCycleMode(HandSide.Right), "poignée gauche : A ne fait rien");
+            Assert.AreEqual(m, rifle.Mode);
+            Assert.IsNotNull(Firing.OwnerCycleMode(HandSide.Left));
         }
 
         [UnityTest]

@@ -81,6 +81,22 @@ namespace VRFPS.Tests
             yield return null; yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator Reload_TwoWeapons_NoFreeHand()
+        {
+            yield return Stand();
+            Assert.IsTrue(HostLoadout.Equip(WeaponId.Pistol, HandSide.Left));
+            Assert.IsTrue(HostLoadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return null; yield return null;
+            var belt = HostObj.GetComponent<ShellBandolier>();
+            foreach (var hand in new[] { HandSide.Left, HandSide.Right })
+            {
+                Assert.IsFalse(HostChest.TryTake(hand, Pouch(AmmoType.Rifle556)), $"plastron : main {hand} prise");
+                if (belt && belt.BeltView) Assert.IsFalse(belt.TryTake(hand, belt.BeltView.position), $"cartouchière : main {hand} prise");
+            }
+            Assert.IsFalse(HostChest.Carries(HandSide.Left) || HostChest.Carries(HandSide.Right));
+        }
+
         IEnumerator HostEquip(WeaponId model)
         {
             Assert.IsTrue(HostLoadout.EquipInstead(model, HandSide.Right));

@@ -317,6 +317,22 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator BoltCatch_TwoWeapons_DoesNothing()
+        {
+            yield return HoldPistol();
+            yield return GrabSlide();
+            yield return Pull(0.045f);
+            Assert.IsTrue(HostSlide.BoltCatch(), "une arme : B accepté glissière tirée");
+            yield return null; yield return null; yield return null;
+            yield return Release();
+            Assert.IsTrue(HostLoadout.Equip(HostLoadout.Inventory.FindModel(WeaponId.Rifle).Value, HandSide.Left));
+            yield return null; yield return null;
+            Assert.IsFalse(HostSlide.BoltCatch(), "deux armes : B ne fait rien");
+            yield return new WaitForSeconds(0.2f);
+            Assert.IsTrue(HostSlide.IsOpen(HostPistol) || HostMags.Mirror.Chamber(HostPistol).BoltLocked, "reste bloquée ouverte");
+        }
+
+        [UnityTest]
         public IEnumerator B_ClosedSlide_DoesNothing()
         {
             yield return HoldPistol();

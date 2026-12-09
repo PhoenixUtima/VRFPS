@@ -186,6 +186,11 @@ namespace VRFPS.Weapons
             if (!IsOwner || !IsSpawned || !_rig || !_mags) return false;
             // Chargeur en main droite : B fait tomber une cartouche (E11), pas d'arrêtoir.
             if (_chest && _chest.Carries(HandSide.Right)) return false;
+            if (_loadout && _loadout.Held.BothHandsArmed) // deux armes : les mains sont prises, pas d'arrêtoir
+            {
+                Haptics.Pulse(HandSide.Right, 0.15f, 0.03f);
+                return false;
+            }
             var v = _rig.Current;
             var inHand = _loadout ? _loadout.SoleItem : null;
             if (!v || !inHand.HasValue || v.Item != inHand.Value || !ActionRules.HasBoltCatch(v.Id)) return false;
