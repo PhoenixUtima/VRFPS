@@ -239,7 +239,8 @@ namespace VRFPS.UI
             }
             _hint.color = Dim(TextOn, k);
             SetColor(_back, Back);
-            _hint.text = !(Model.CanEdit || Model.Page == MenuPage.Joueur) ? "Réglages : hôte seulement"
+            bool personal = Model.Page == MenuPage.Joueur || Model.Page == MenuPage.Equipement;
+            _hint.text = !(Model.CanEdit || personal) ? "Réglages : hôte seulement"
                 : DockedOn ? "Visez + / − et tirez" : "Touchez + / − du bout du doigt";
         }
 
@@ -254,11 +255,11 @@ namespace VRFPS.UI
                 bg.sharedMaterial.renderQueue = bg.sharedMaterial.shader.renderQueue - 5;
             }
             _back = bg;
-            float tabW = 0.074f;
+            float tabW = 0.058f; // 5 onglets avant la croix
             for (int p = 0; p < TabletMenuModel.PageCount; p++)
             {
-                var c = new Vector2(-0.140f + p * 0.078f, TabY);
-                AddButton(new TabletButton(TabletButtonKind.Tab, p), c, new Vector2(tabW, 0.026f), TabletMenuModel.PageNames[p], 0.11f, transform);
+                var c = new Vector2(-0.148f + p * 0.062f, TabY);
+                AddButton(new TabletButton(TabletButtonKind.Tab, p), c, new Vector2(tabW, 0.026f), TabletMenuModel.PageNames[p], 0.085f, transform);
             }
             AddButton(new TabletButton(TabletButtonKind.Close, 0), new Vector2(0.158f, TabY), new Vector2(0.03f, 0.026f), "X", 0.13f, transform);
             for (int i = 0; i < MaxRows; i++)

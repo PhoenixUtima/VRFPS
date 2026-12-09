@@ -95,6 +95,18 @@ namespace VRFPS.Tests
             CollectionAssert.AreEqual(new[] { SettingId.Casings, SettingId.CopiesPerModel, SettingId.DetachedOptics }, TabletMenuModel.RowsOf(MenuPage.Objets));
             Assert.AreEqual(6, TabletMenuModel.RowsOf(MenuPage.Munitions).Count);
             Assert.AreEqual(SettingId.LeftHanded, TabletMenuModel.RowsOf(MenuPage.Joueur)[0]);
+            Assert.AreEqual(5, TabletMenuModel.PageCount);
+            Assert.AreEqual("Équipement", TabletMenuModel.PageNames[(int)MenuPage.Equipement]);
+        }
+
+        [Test]
+        public void EquipementPage_HolsterAndBandolier_EditableByAGuest()
+        {
+            CollectionAssert.AreEqual(new[] { SettingId.ThighHeight, SettingId.ThighSide, SettingId.ThighReach,
+                SettingId.BeltHeight, SettingId.BeltSide, SettingId.BeltReach }, TabletMenuModel.RowsOf(MenuPage.Equipement));
+            var m = new TabletMenuModel(false);
+            m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Equipement), D, out _, out _);
+            foreach (var r in m.Rows(D)) Assert.IsTrue(r.Editable, r.Label);
         }
 
         [Test]
@@ -102,8 +114,7 @@ namespace VRFPS.Tests
         {
             var m = new TabletMenuModel(false);
             var rows = TabletMenuModel.RowsOf(MenuPage.Joueur);
-            CollectionAssert.AreEqual(new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach,
-                SettingId.ThighHeight, SettingId.ThighSide, SettingId.ThighReach }, rows);
+            CollectionAssert.AreEqual(new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach }, rows);
             m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Joueur), D, out _, out _);
             foreach (var r in m.Rows(D)) Assert.IsTrue(r.Editable, r.Label);
             Assert.IsTrue(m.Press(new TabletButton(TabletButtonKind.Plus, 1), D, out var id, out var value));

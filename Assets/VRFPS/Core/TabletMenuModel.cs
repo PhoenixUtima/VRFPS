@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace VRFPS.Core
 {
-    public enum MenuPage : byte { Partie, Munitions, Objets, Joueur }
+    public enum MenuPage : byte { Partie, Munitions, Objets, Joueur, Equipement }
 
     public enum TabletButtonKind : byte { Tab, Minus, Plus, Close }
 
@@ -41,18 +41,19 @@ namespace VRFPS.Core
     /// <summary>Pages, lignes et effet des boutons du menu ≡, sans rien d'Unity : la tablette ne fait qu'afficher et toucher.</summary>
     public sealed class TabletMenuModel
     {
-        public const int PageCount = 4;
+        public const int PageCount = 5;
 
         static readonly SettingId[][] PageRows =
         {
             new[] { SettingId.Mode, SettingId.Time, SettingId.Bots, SettingId.Map },
             new[] { SettingId.PistolMags, SettingId.RifleMags, SettingId.SniperMags, SettingId.Shells, SettingId.DroppedMags, SettingId.DroppedDelay },
             new[] { SettingId.Casings, SettingId.CopiesPerModel, SettingId.DetachedOptics },
-            new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach,
-                SettingId.ThighHeight, SettingId.ThighSide, SettingId.ThighReach },
+            new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach },
+            new[] { SettingId.ThighHeight, SettingId.ThighSide, SettingId.ThighReach,
+                SettingId.BeltHeight, SettingId.BeltSide, SettingId.BeltReach },
         };
 
-        public static readonly string[] PageNames = { "Partie", "Munitions", "Objets", "Joueur" };
+        public static readonly string[] PageNames = { "Partie", "Munitions", "Objets", "Joueur", "Équipement" };
 
         /// <summary>Hôte : change les réglages de la partie. Les réglages personnels se changent toujours.</summary>
         public bool CanEdit { get; set; }

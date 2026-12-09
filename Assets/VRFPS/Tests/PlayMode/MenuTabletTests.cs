@@ -243,6 +243,8 @@ namespace VRFPS.Tests
             Assert.IsTrue(ClientObj.GetComponent<HolsterRig>().LeftHanded, "réglage personnel : l'invité le change");
             Assert.AreEqual(SessionRules.Format(SettingId.LeftHanded, 1), hands.Tablet.RowValueText(RowOf(SettingId.LeftHanded, MenuPage.Joueur)));
             StringAssert.DoesNotContain("hôte seulement", hands.Tablet.HintText);
+            yield return Poke(ClientObj, HandSide.Right, Tab(MenuPage.Equipement));
+            StringAssert.DoesNotContain("hôte seulement", hands.Tablet.HintText, "page Équipement : réglages personnels aussi");
             var onHost = m_PlayerNetworkObjects[HostId][ClientId].GetComponent<HolsterRig>();
             yield return WaitForConditionOrTimeOut(() => onHost.LeftHanded);
             Assert.IsTrue(onHost.LeftHanded, "vu par les autres joueurs");
@@ -271,10 +273,13 @@ namespace VRFPS.Tests
             yield return Poke(ClientObj, HandSide.Right, Tab(MenuPage.Joueur));
             for (int i = 0; i < 2; i++) yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.ChestHeight, MenuPage.Joueur));
             yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.ChestDistance, MenuPage.Joueur));
-            yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.ThighSide, MenuPage.Joueur));
             Assert.AreEqual("+4 cm", hands.Tablet.RowValueText(RowOf(SettingId.ChestHeight, MenuPage.Joueur)));
+            yield return Poke(ClientObj, HandSide.Right, Tab(MenuPage.Equipement));
+            yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.ThighSide, MenuPage.Equipement));
+            yield return Poke(ClientObj, HandSide.Right, Plus(SettingId.BeltSide, MenuPage.Equipement));
 
-            yield return WaitForConditionOrTimeOut(() => holsters.Fit.ThighSide > 0.205f);
+            yield return WaitForConditionOrTimeOut(() => holsters.Fit.ThighSide > 0.205f && holsters.Fit.BeltSide > 0.185f);
+            Assert.Greater(holsters.Fit.BeltSide, 0.185f, "cartouchière 1 cm plus écartée, vue par l'hôte");
             yield return null;
             var plate = Local(chest.PlateView.position);
             Assert.AreEqual(plate0.y + 0.04f, plate.y, 0.003f, "plastron 4 cm plus haut, vu par l'hôte");

@@ -9,23 +9,25 @@ namespace VRFPS.Core
     public enum SettingId : byte
     {
         Time, Casings, Mode, PistolMags, RifleMags, SniperMags, Shells, DroppedMags, DroppedDelay, CopiesPerModel,
-        DetachedOptics, Bots, Map, LeftHanded, ChestHeight, ChestDistance, ChestReach, ThighHeight, ThighSide, ThighReach
+        DetachedOptics, Bots, Map, LeftHanded, ChestHeight, ChestDistance, ChestReach, ThighHeight, ThighSide, ThighReach,
+        BeltHeight, BeltSide, BeltReach
     }
 
     /// <summary>Valeurs de tous les réglages, un octet chacun, toujours bornées.</summary>
     public readonly struct SessionValues : IEquatable<SessionValues>
     {
-        public const int Count = (int)SettingId.ThighReach + 1;
+        public const int Count = (int)SettingId.BeltReach + 1;
 
         // Pas de tableau : la structure reste une valeur copiable sans allocation (NetworkVariable).
         readonly byte _time, _casings, _mode, _pistol, _rifle, _sniper, _shells, _dropped, _delay, _copies, _optics, _bots, _map, _left,
-            _chestHeight, _chestDistance, _chestReach, _thighHeight, _thighSide, _thighReach;
+            _chestHeight, _chestDistance, _chestReach, _thighHeight, _thighSide, _thighReach, _beltHeight, _beltSide, _beltReach;
 
         SessionValues(byte[] v)
         {
             _time = v[0]; _casings = v[1]; _mode = v[2]; _pistol = v[3]; _rifle = v[4]; _sniper = v[5]; _shells = v[6];
             _dropped = v[7]; _delay = v[8]; _copies = v[9]; _optics = v[10]; _bots = v[11]; _map = v[12]; _left = v[13];
             _chestHeight = v[14]; _chestDistance = v[15]; _chestReach = v[16]; _thighHeight = v[17]; _thighSide = v[18]; _thighReach = v[19];
+            _beltHeight = v[20]; _beltSide = v[21]; _beltReach = v[22];
         }
 
         public static SessionValues Defaults
@@ -70,6 +72,9 @@ namespace VRFPS.Core
                 case SettingId.ThighHeight: return _thighHeight;
                 case SettingId.ThighSide: return _thighSide;
                 case SettingId.ThighReach: return _thighReach;
+                case SettingId.BeltHeight: return _beltHeight;
+                case SettingId.BeltSide: return _beltSide;
+                case SettingId.BeltReach: return _beltReach;
                 default: return 0;
             }
         }
@@ -143,6 +148,8 @@ namespace VRFPS.Core
                 case SettingId.ChestReach: return 3;
                 case SettingId.ThighSide: return 10;
                 case SettingId.ThighReach: return 3;
+                case SettingId.BeltSide: return 10;
+                case SettingId.BeltReach: return 3;
                 default: return 0;
             }
         }
@@ -151,14 +158,14 @@ namespace VRFPS.Core
         const int OffsetCentre = 10, OffsetStepCm = 2, OffsetMax = 20;
 
         static bool IsOffset(SettingId id) =>
-            id == SettingId.ChestHeight || id == SettingId.ChestDistance || id == SettingId.ThighHeight;
+            id == SettingId.ChestHeight || id == SettingId.ChestDistance || id == SettingId.ThighHeight || id == SettingId.BeltHeight;
 
         /// <summary>Décalage en mètres d'un réglage de hauteur ou de distance (0 = position d'origine).</summary>
         public static float OffsetMeters(SettingId id, int value) => (Clamp(id, value) - OffsetCentre) * OffsetStepCm * 0.01f;
 
         /// <summary>Distance (m) d'un réglage de portée ou d'écart.</summary>
         public static float Meters(SettingId id, int value) =>
-            Clamp(id, value) * (id == SettingId.ThighReach ? 2 : 1) * 0.01f;
+            Clamp(id, value) * (id == SettingId.ThighReach || id == SettingId.BeltReach ? 2 : 1) * 0.01f;
 
         public static int Max(SettingId id)
         {
@@ -174,10 +181,13 @@ namespace VRFPS.Core
                 case SettingId.DetachedOptics: return 8;
                 case SettingId.ChestHeight:
                 case SettingId.ChestDistance:
-                case SettingId.ThighHeight: return OffsetMax;
+                case SettingId.ThighHeight:
+                case SettingId.BeltHeight: return OffsetMax;
                 case SettingId.ChestReach: return 10;
                 case SettingId.ThighSide: return 30;
                 case SettingId.ThighReach: return 15; // ×2 cm : 30 cm
+                case SettingId.BeltSide: return 30;
+                case SettingId.BeltReach: return 15;  // ×2 cm : 30 cm
                 default: return 0;
             }
         }
@@ -199,10 +209,13 @@ namespace VRFPS.Core
                 case SettingId.DetachedOptics: return 4;
                 case SettingId.ChestHeight:
                 case SettingId.ChestDistance:
-                case SettingId.ThighHeight: return OffsetCentre;
+                case SettingId.ThighHeight:
+                case SettingId.BeltHeight: return OffsetCentre;
                 case SettingId.ChestReach: return 5;   // ChestLayout.PouchReach
                 case SettingId.ThighSide: return 20;   // écart d'origine de l'étui
                 case SettingId.ThighReach: return 10;  // 20 cm, HolsterLayout.ThighReach
+                case SettingId.BeltSide: return 18;    // cartouchière sur la hanche, côté main faible
+                case SettingId.BeltReach: return 6;    // 12 cm
                 default: return 0;
             }
         }
@@ -238,7 +251,10 @@ namespace VRFPS.Core
                 case SettingId.ChestReach:
                 case SettingId.ThighHeight:
                 case SettingId.ThighSide:
-                case SettingId.ThighReach: return true;
+                case SettingId.ThighReach:
+                case SettingId.BeltHeight:
+                case SettingId.BeltSide:
+                case SettingId.BeltReach: return true;
                 default: return false;
             }
         }
@@ -270,6 +286,9 @@ namespace VRFPS.Core
                 case SettingId.ThighHeight: return "Étui : hauteur";
                 case SettingId.ThighSide: return "Étui : écart";
                 case SettingId.ThighReach: return "Étui : sensibilité";
+                case SettingId.BeltHeight: return "Cartouchière : hauteur";
+                case SettingId.BeltSide: return "Cartouchière : écart";
+                case SettingId.BeltReach: return "Cartouchière : sensibilité";
                 default: return id.ToString();
             }
         }
@@ -283,7 +302,8 @@ namespace VRFPS.Core
                 int cm = (Clamp(id, value) - OffsetCentre) * OffsetStepCm;
                 return cm == 0 ? "0 cm" : (cm > 0 ? "+" : "−") + Math.Abs(cm) + " cm";
             }
-            if (id == SettingId.ChestReach || id == SettingId.ThighSide || id == SettingId.ThighReach)
+            if (id == SettingId.ChestReach || id == SettingId.ThighSide || id == SettingId.ThighReach
+                || id == SettingId.BeltSide || id == SettingId.BeltReach)
                 return Math.Round(Meters(id, value) * 100f) + " cm";
             return Clamp(id, value).ToString();
         }

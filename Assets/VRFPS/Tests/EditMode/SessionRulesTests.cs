@@ -73,6 +73,7 @@ namespace VRFPS.Tests
         {
             SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach,
             SettingId.ThighHeight, SettingId.ThighSide, SettingId.ThighReach,
+            SettingId.BeltHeight, SettingId.BeltSide, SettingId.BeltReach,
         };
 
         [Test]
@@ -95,6 +96,9 @@ namespace VRFPS.Tests
             Assert.AreEqual(0f, f.ThighRaise, 1e-5f);
             Assert.AreEqual(0.2f, f.ThighSide, 1e-5f);
             Assert.AreEqual(HolsterLayout.ThighReach, f.ThighReach, 1e-5f);
+            Assert.AreEqual(0f, f.BeltRaise, 1e-5f);
+            Assert.AreEqual(0.18f, f.BeltSide, 1e-5f);
+            Assert.AreEqual(0.12f, f.BeltReach, 1e-5f);
         }
 
         [Test]
@@ -108,6 +112,12 @@ namespace VRFPS.Tests
             Assert.AreEqual("20 cm", SessionRules.Format(SettingId.ThighReach, SessionRules.Default(SettingId.ThighReach)));
             Assert.AreEqual("Plastron : hauteur", SessionRules.Label(SettingId.ChestHeight));
             Assert.AreEqual("Étui : sensibilité", SessionRules.Label(SettingId.ThighReach));
+            Assert.AreEqual("Cartouchière : hauteur", SessionRules.Label(SettingId.BeltHeight));
+            Assert.AreEqual("Cartouchière : écart", SessionRules.Label(SettingId.BeltSide));
+            Assert.AreEqual("Cartouchière : sensibilité", SessionRules.Label(SettingId.BeltReach));
+            Assert.AreEqual("12 cm", SessionRules.Format(SettingId.BeltReach, 6));
+            Assert.AreEqual("18 cm", SessionRules.Format(SettingId.BeltSide, SessionRules.Default(SettingId.BeltSide)));
+            Assert.AreEqual("+2 cm", SessionRules.Format(SettingId.BeltHeight, SessionRules.Default(SettingId.BeltHeight) + 1));
         }
 
         [Test]
@@ -141,6 +151,9 @@ namespace VRFPS.Tests
             Assert.AreEqual(0.03f, lo.PouchReach, 1e-5f); Assert.AreEqual(0.10f, hi.PouchReach, 1e-5f);
             Assert.AreEqual(0.10f, lo.ThighSide, 1e-5f); Assert.AreEqual(0.30f, hi.ThighSide, 1e-5f);
             Assert.AreEqual(0.06f, lo.ThighReach, 1e-5f); Assert.AreEqual(0.30f, hi.ThighReach, 1e-5f);
+            Assert.AreEqual(-0.20f, lo.BeltRaise, 1e-5f); Assert.AreEqual(0.20f, hi.BeltRaise, 1e-5f);
+            Assert.AreEqual(0.10f, lo.BeltSide, 1e-5f); Assert.AreEqual(0.30f, hi.BeltSide, 1e-5f);
+            Assert.AreEqual(0.06f, lo.BeltReach, 1e-5f); Assert.AreEqual(0.30f, hi.BeltReach, 1e-5f);
         }
 
         [Test]

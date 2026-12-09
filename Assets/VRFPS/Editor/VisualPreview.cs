@@ -143,7 +143,7 @@ namespace VRFPS.EditorTools
             {
                 Shader.SetGlobalFloat(VRFPS.Range.TimeOfDay.DarknessId, night ? 1f : 0f);
                 if (night) cam.backgroundColor = new Color(0.02f, 0.03f, 0.05f);
-                foreach (var (page, edit) in new[] { (VRFPS.Core.MenuPage.Partie, true), (VRFPS.Core.MenuPage.Munitions, false), (VRFPS.Core.MenuPage.Joueur, false) })
+                foreach (var (page, edit) in new[] { (VRFPS.Core.MenuPage.Partie, true), (VRFPS.Core.MenuPage.Munitions, false), (VRFPS.Core.MenuPage.Joueur, false), (VRFPS.Core.MenuPage.Equipement, false) })
                 {
                     tablet.OpenAt(new Pose(Vector3.zero, Quaternion.identity));
                     tablet.Model.CanEdit = edit;
