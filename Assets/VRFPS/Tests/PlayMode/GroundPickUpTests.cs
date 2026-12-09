@@ -1,0 +1,181 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using Unity.Netcode;
+using Unity.Netcode.TestHelpers.Runtime;
+using UnityEngine;
+using UnityEngine.TestTools;
+using VRFPS.Core;
+using VRFPS.Net;
+using VRFPS.Weapons;
+
+namespace VRFPS.Tests
+{
+    /// <summary>
+    /// R2 : une arme au sol se ramasse par n'importe qui, avec son état et ses balles ; l'hôte réserve la prise
+    /// (un seul preneur) ; une arme tombée hors du monde disparaît.
+    /// </summary>
+    public class GroundPickUpTests : NetcodeIntegrationTest
+    {
+        public GroundPickUpTests() : base(HostOrServer.Host) { }
+        protected override int NumberOfClients => 1;
+
+        GameObject _templates;
+
+        protected override void OnCreatePlayerPrefab()
+        {
+            PlayerPrefabFactory.Populate(m_PlayerPrefab);
+            _templates = TestTemplates.Create(m_PlayerPrefab);
+        }
+
+        protected override void OnServerAndClientsCreated()
+        {
+            var dropped = CreateNetworkObjectPrefab("DroppedWeapon");
+            m_PlayerPrefab.GetComponent<PlayerLoadout>().DroppedPrefab = DroppedWeapon.Configure(dropped);
+            TestNetwork.UseFreePort(m_NetworkManagers);
+            base.OnServerAndClientsCreated();
+        }
+
+        protected override IEnumerator OnTearDown()
+        {
+            Object.Destroy(_templates);
+            yield return null;
+        }
+
+        ulong HostId => m_ServerNetworkManager.LocalClientId;
+        ulong ClientId => m_ClientNetworkManagers[0].LocalClientId;
+        PlayerLoadout HostLoadout => m_PlayerNetworkObjects[HostId][HostId].GetComponent<PlayerLoadout>();
+        PlayerMagazines HostMags => m_PlayerNetworkObjects[HostId][HostId].GetComponent<PlayerMagazines>();
+        PlayerLoadout ClientLoadout => m_PlayerNetworkObjects[ClientId][ClientId].GetComponent<PlayerLoadout>();
+        PlayerMagazines ClientMags => m_PlayerNetworkObjects[ClientId][ClientId].GetComponent<PlayerMagazines>();
+        PlayerMagazines HostViewOfClientMags => m_PlayerNetworkObjects[HostId][ClientId].GetComponent<PlayerMagazines>();
+        PlayerLoadout HostViewOfClientLoadout => m_PlayerNetworkObjects[HostId][ClientId].GetComponent<PlayerLoadout>();
+        ItemId HostRifle => WeaponInventory.StarterItem(HostId, WeaponId.Rifle);
+
+        DroppedWeapon On(NetworkManager nm, ItemId item) =>
+            DroppedWeapon.All.FirstOrDefault(w => w && w.IsSpawned && w.NetworkManager == nm && w.Item == item);
+
+        /// <summary>L'hôte tire <paramref name="shots"/> balles puis lâche son fusil, figé en l'air, vu du client.</summary>
+        IEnumerator HostDropsRifle(int shots, float y = 1.2f)
+        {
+            for (int i = 0; i < shots; i++) HostMags.ServerConsumeShot(HostRifle);
+            Assert.IsTrue(HostLoadout.Equip(HostRifle, HandSide.Right));
+            yield return null;
+            HostLoadout.ReleaseHeld(null, new Pose(new Vector3(0.5f, y, 0.5f), Quaternion.identity), Vector3.zero, Vector3.zero);
+            if (y <= DroppedWeapon.LostBelowY) yield break;
+            yield return WaitForConditionOrTimeOut(() => On(m_ServerNetworkManager, HostRifle));
+            AssertOnTimeout("l'hôte n'a pas fait apparaître son arme lâchée");
+            On(m_ServerNetworkManager, HostRifle).GetComponent<Rigidbody>().isKinematic = true;
+            yield return WaitForConditionOrTimeOut(() => On(m_ClientNetworkManagers[0], HostRifle));
+            AssertOnTimeout("le client ne voit pas l'arme au sol");
+        }
+
+        /// <summary>Le client repose son fusil d'assaut (deux armes longues au plus) : place libre pour celui de l'hôte.</summary>
+        void ClientFreesLongGunSlot()
+        {
+            ClientLoadout.Inventory.Remove(WeaponInventory.StarterItem(ClientId, WeaponId.Rifle));
+            ClientLoadout.Publish();
+        }
+
+        [UnityTest]
+        public IEnumerator FullCategory_PickUpRefused()
+        {
+            yield return HostDropsRifle(0);
+            Assert.IsFalse(ClientLoadout.PickUp(On(m_ClientNetworkManagers[0], HostRifle), HandSide.Right, GripPart.Grip),
+                "déjà deux armes longues");
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.IsNotNull(On(m_ServerNetworkManager, HostRifle), "reste au sol");
+        }
+
+        IEnumerator ClientHasRifleAmmo()
+        {
+            yield return WaitForConditionOrTimeOut(() => HostViewOfClientMags.Server?.Chamber(HostRifle) != null
+                && ClientMags.Mirror.Chamber(HostRifle) != null);
+            AssertOnTimeout("les balles ne sont pas passées au client");
+        }
+
+        [UnityTest]
+        public IEnumerator ClientPicksHostsDroppedWeapon_WithStateNumberAndRounds()
+        {
+            yield return HostDropsRifle(5);
+            ClientFreesLongGunSlot();
+            var w = On(m_ClientNetworkManagers[0], HostRifle);
+            Assert.AreEqual(Optic.RedDot, w.Slot.Optic);
+            Assert.IsTrue(ClientLoadout.PickUp(w, HandSide.Right, GripPart.Grip), "n'importe qui ramasse");
+            yield return ClientHasRifleAmmo();
+            Assert.AreEqual(HostRifle, ClientLoadout.Inventory.InHand, "même numéro");
+            Assert.AreEqual(Optic.RedDot, ClientLoadout.Inventory.Get(HostRifle).Optic, "même viseur");
+            Assert.AreEqual(24, ClientMags.Mirror.LoadedRounds(HostRifle));
+            Assert.IsTrue(ClientMags.Mirror.Chamber(HostRifle).Chambered);
+            Assert.IsNull(HostMags.Server.Chamber(HostRifle), "le registre de l'hôte n'a plus l'arme");
+            Assert.IsNull(On(m_ServerNetworkManager, HostRifle), "plus au sol");
+        }
+
+        [UnityTest]
+        public IEnumerator PickedUp_LoadoutFirst_NoFreshMagazine()
+        {
+            yield return HostDropsRifle(5);
+            ClientFreesLongGunSlot();
+            var w = On(m_ClientNetworkManagers[0], HostRifle);
+            // L'état partagé du client annonce l'arme avant la demande de prise.
+            Assert.IsTrue(ClientLoadout.Inventory.TryAdd(DroppedWeapon.StateFrom(w)));
+            ClientLoadout.Publish();
+            yield return WaitForConditionOrTimeOut(() => HostViewOfClientLoadout.Loadout.Value.Location(HostRifle) != null);
+            AssertOnTimeout("état partagé du client pas reçu");
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.IsNull(HostViewOfClientMags.Server.Chamber(HostRifle), "pas d'état neuf : l'arme est au sol");
+            ClientLoadout.Inventory.Remove(HostRifle);
+            ClientLoadout.GripModel.Clear();
+            ClientLoadout.Publish();
+            Assert.IsTrue(ClientLoadout.PickUp(w, HandSide.Right, GripPart.Grip));
+            yield return ClientHasRifleAmmo();
+            Assert.AreEqual(24, ClientMags.Mirror.LoadedRounds(HostRifle), "pas de chargeur neuf gratuit");
+        }
+
+        [UnityTest]
+        public IEnumerator TwoPlayers_GrabSameGroundWeapon_OnlyOneGetsIt()
+        {
+            yield return HostDropsRifle(0);
+            ClientFreesLongGunSlot();
+            Assert.IsTrue(ClientLoadout.PickUp(On(m_ClientNetworkManagers[0], HostRifle), HandSide.Right, GripPart.Grip));
+            Assert.IsTrue(HostLoadout.PickUp(On(m_ServerNetworkManager, HostRifle), HandSide.Right, GripPart.Grip));
+            yield return WaitForConditionOrTimeOut(() => !ClientLoadout.Inventory.Contains(HostRifle));
+            AssertOnTimeout("le client garde une arme fantôme");
+            Assert.AreEqual(HostRifle, HostLoadout.Inventory.InHand, "l'hôte, premier servi, l'a");
+            Assert.IsNull(ClientLoadout.Inventory.InHand);
+            Assert.IsFalse(ClientLoadout.GripModel.IsHeld, "main du client vide");
+            Assert.IsNotNull(HostMags.Server.Chamber(HostRifle));
+            Assert.IsNull(HostViewOfClientMags.Server.Chamber(HostRifle));
+        }
+
+        [UnityTest]
+        public IEnumerator PickedByOther_FormerCarrierCannotDropIt()
+        {
+            yield return HostDropsRifle(0);
+            ClientFreesLongGunSlot();
+            var w = On(m_ClientNetworkManagers[0], HostRifle);
+            var state = DroppedWeapon.StateFrom(w);
+            Assert.IsTrue(ClientLoadout.PickUp(w, HandSide.Right, GripPart.Grip));
+            yield return ClientHasRifleAmmo();
+            // L'ancien porteur forge une copie et la lâche.
+            Assert.IsTrue(HostLoadout.Inventory.TryAdd(state));
+            HostLoadout.Publish();
+            HostLoadout.ReleaseHeld(null, new Pose(new Vector3(0.5f, 1.2f, 0.5f), Quaternion.identity), Vector3.zero, Vector3.zero);
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.IsNull(On(m_ServerNetworkManager, HostRifle), "refusé : le client la porte");
+            Assert.AreEqual(HostRifle, ClientLoadout.Inventory.InHand);
+            Assert.IsNotNull(HostViewOfClientMags.Server.Chamber(HostRifle), "les balles restent au client");
+        }
+
+        [UnityTest]
+        public IEnumerator FellBelowWorld_Despawned_AndForgotten()
+        {
+            yield return HostDropsRifle(0, DroppedWeapon.LostBelowY - 5f);
+            for (int i = 0; i < 3; i++) yield return null;
+            yield return WaitForConditionOrTimeOut(() => !On(m_ServerNetworkManager, HostRifle));
+            AssertOnTimeout("arme tombée hors du monde toujours là");
+            Assert.IsFalse(HostLoadout.Inventory.Contains(HostRifle), "elle disparaît : on en reprend une au râtelier");
+            Assert.IsNull(HostMags.Server.Chamber(HostRifle), "registre oublié");
+        }
+    }
+}

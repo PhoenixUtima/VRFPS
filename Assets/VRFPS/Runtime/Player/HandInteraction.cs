@@ -131,7 +131,7 @@ namespace VRFPS.Player
             float bestD = GripModel.ContactTolerance;
             foreach (var w in DroppedWeapon.All)
             {
-                if (!w || w.Carrier != OwnerClientId) continue;
+                if (!w || !w.IsSpawned || w.NetworkManager != NetworkManager) continue; // n'importe qui ramasse
                 w.Distances(palm, out var g, out var b, out var body);
                 if (g <= bestD) { best = w; bestD = g; part = GripPart.Grip; }
                 else if (b <= bestD && b < g) { best = w; bestD = b; part = GripPart.Barrel; }

@@ -67,6 +67,36 @@ namespace VRFPS.Core
             return c;
         }
 
+        /// <summary>
+        /// Retire une arme du registre avec sa chambre et son chargeur inséré (null, null si inconnue) : elle passe
+        /// au registre d'un autre joueur.
+        /// </summary>
+        public (ChamberState chamber, MagazineState inserted) DetachWeapon(ItemId weapon)
+        {
+            var c = Chamber(weapon);
+            if (c == null) return (null, null);
+            _chambers.Remove(c);
+            var m = Mag(c.Inserted);
+            if (m != null) _mags.Remove(m);
+            return (c, m);
+        }
+
+        /// <summary>Reçoit une arme d'un autre registre ; remplace tout état déjà présent pour cette arme.</summary>
+        public void AttachWeapon(ChamberState chamber, MagazineState inserted)
+        {
+            if (chamber == null) return;
+            ForgetWeapon(chamber.Weapon);
+            _chambers.Add(chamber);
+            if (inserted == null) return;
+            inserted.Where = MagLocation.InWeapon;
+            inserted.Weapon = chamber.Weapon;
+            chamber.Inserted = inserted.Id;
+            _mags.Add(inserted);
+        }
+
+        /// <summary>Oublie une arme : sa chambre et son chargeur inséré (le reste ne bouge pas).</summary>
+        public void ForgetWeapon(ItemId weapon) => DetachWeapon(weapon);
+
         /// <summary>Arme comme neuve : chargeur plein (ou tube plein) inséré, puis armé.</summary>
         void LoadNew(ChamberState c)
         {

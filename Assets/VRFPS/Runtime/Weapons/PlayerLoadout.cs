@@ -37,10 +37,18 @@ namespace VRFPS.Weapons
 
         public event Action Changed;
 
+        /// <summary>Hôte : armes que ce joueur porte (ou vient de porter), d'après son état partagé.</summary>
+        readonly CarryTracker _carried = new CarryTracker();
+
         public override void OnNetworkSpawn()
         {
             Loadout.OnValueChanged += OnAnyChanged;
             Grip.OnValueChanged += OnAnyChanged;
+            if (IsServer)
+            {
+                Loadout.OnValueChanged += ObserveCarried;
+                ObserveCarried(default, Loadout.Value);
+            }
             if (IsOwner && Inventory.Owner != OwnerClientId)
             {
                 Inventory = new WeaponInventory(OwnerClientId);
@@ -52,12 +60,29 @@ namespace VRFPS.Weapons
         {
             Loadout.OnValueChanged -= OnAnyChanged;
             Grip.OnValueChanged -= OnAnyChanged;
+            Loadout.OnValueChanged -= ObserveCarried;
             if (!IsServer) return;
             foreach (var w in DroppedWeapon.On(NetworkManager).ToArray())
                 if (w.Carrier == OwnerClientId) w.NetworkObject.Despawn(true);
         }
 
         void OnAnyChanged<T>(T _, T __) => Changed?.Invoke();
+
+        void ObserveCarried(LoadoutNet _, LoadoutNet now)
+        {
+            var items = new List<ItemId>(now.Count);
+            for (int i = 0; i < now.Count; i++) items.Add(now.Entry(i).Item);
+            _carried.Observe(items, Time.time);
+        }
+
+        /// <summary>Hôte : un autre joueur porte cette arme d'après son état partagé.</summary>
+        bool CarriedByOther(ItemId item)
+        {
+            foreach (var l in FindObjectsByType<PlayerLoadout>(FindObjectsSortMode.None))
+                if (l != this && l.IsSpawned && l.NetworkManager == NetworkManager && l.Loadout.Value.Location(item) != null)
+                    return true;
+            return false;
+        }
 
         /// <summary>Lève <see cref="Changed"/> (munitions du miroir reprises dans l'inventaire, par PlayerMagazines).</summary>
         public void RaiseChanged() => Changed?.Invoke();
@@ -114,11 +139,13 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>
-        /// Hôte : accepte une arme au sol seulement pour un numéro de l'expéditeur, qui n'est pas déjà au sol
-        /// (numéro étranger, périmé ou double lâcher en réseau → refusé sans effet).
+        /// Hôte : accepte une arme au sol seulement si l'expéditeur la porte (ou vient de la porter), qu'aucun autre
+        /// joueur ne la porte et qu'elle n'est pas déjà au sol (numéro forgé, repris par un autre ou double lâcher en
+        /// réseau → refusé sans effet).
         /// </summary>
-        public static bool AcceptDropRequest(ItemId item, ulong sender, IEnumerable<ItemId> alreadyOnGround) =>
-            !item.IsNone && item.CreatedFor(sender) && !alreadyOnGround.Contains(item);
+        public static bool AcceptDropRequest(ItemId item, bool carriedBySender, bool carriedByOther,
+            IEnumerable<ItemId> alreadyOnGround) =>
+            !item.IsNone && carriedBySender && !carriedByOther && !alreadyOnGround.Contains(item);
 
         [Rpc(SendTo.Server)]
         void SpawnDroppedRpc(uint item, byte model, WeaponSlotNet slot, Vector3 position, Quaternion rotation, Vector3 velocity,
@@ -126,11 +153,13 @@ namespace VRFPS.Weapons
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return; // seul le propriétaire lâche ses armes
             var id = new ItemId(item);
-            if (!DroppedPrefab || !AcceptDropRequest(id, OwnerClientId, DroppedWeapon.On(NetworkManager).Select(w => w.Item)))
+            if (!DroppedPrefab || !AcceptDropRequest(id, _carried.Carried(id, Time.time), CarriedByOther(id),
+                    DroppedWeapon.On(NetworkManager).Select(w => w.Item)))
             {
                 DropRefusedRpc(item);
                 return;
             }
+            _carried.Forget(id);
             var w = Instantiate(DroppedPrefab, position, rotation);
             w.Init(id, (WeaponId)model, OwnerClientId, slot, velocity, angular);
             w.NetworkObject.Spawn(true);
@@ -159,12 +188,13 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>
-        /// Propriétaire : ramasse une de ses armes au sol — par la poignée, par le canon (elle pend depuis la main),
-        /// ou n'importe où ailleurs (<see cref="GripPart.Free"/>) : tenue là où elle a été attrapée, sans bouger.
+        /// Propriétaire : ramasse une arme au sol, la sienne ou celle d'un autre — par la poignée, par le canon (elle
+        /// pend depuis la main), ou n'importe où ailleurs (<see cref="GripPart.Free"/>) : tenue là où elle a été
+        /// attrapée, sans bouger. Prise prédite ; l'hôte la réserve au premier preneur (<see cref="ClaimDroppedRpc"/>).
         /// </summary>
         public bool PickUp(DroppedWeapon weapon, HandSide hand, GripPart part)
         {
-            if (!IsOwner || !weapon || weapon.Carrier != OwnerClientId || part == GripPart.None) return false;
+            if (!IsOwner || !weapon || !weapon.IsSpawned || part == GripPart.None) return false;
             var avatar = GetComponent<PlayerAvatar>();
             if (part == GripPart.Free && !avatar) part = GripPart.Grip;
             if (!Inventory.TryAdd(DroppedWeapon.StateFrom(weapon))) return false;
@@ -181,25 +211,47 @@ namespace VRFPS.Weapons
             }
             Publish();
             weapon.Hide();
-            DespawnDroppedRpc(weapon.NetworkObjectId);
+            ClaimDroppedRpc(weapon.NetworkObjectId, weapon.Item.Value, false);
             return true;
         }
 
-        /// <summary>Propriétaire : arme tombée hors du monde, remise dans un étui libre ; sinon elle disparaît.</summary>
-        public void RecoverDropped(DroppedWeapon weapon)
-        {
-            if (!IsOwner || !weapon) return;
-            if (Inventory.TryStore(DroppedWeapon.StateFrom(weapon))) Publish();
-            DespawnDroppedRpc(weapon.NetworkObjectId);
-        }
-
+        /// <summary>
+        /// Hôte : premier preneur servi. L'arme au sol disparaît ; ses balles passent du registre de l'ancien porteur
+        /// à celui du preneur. Arme déjà prise ou disparue → refus.
+        /// </summary>
         [Rpc(SendTo.Server)]
-        void DespawnDroppedRpc(ulong networkObjectId, RpcParams rpc = default)
+        void ClaimDroppedRpc(ulong networkObjectId, uint item, bool recall, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return;
-            if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(networkObjectId, out var no)) return;
-            var w = no.GetComponent<DroppedWeapon>();
-            if (w && w.Carrier == OwnerClientId) no.Despawn(true);
+            var id = new ItemId(item);
+            DroppedWeapon w = null;
+            if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(networkObjectId, out var no))
+                w = no.GetComponent<DroppedWeapon>();
+            if (!w || w.Item != id)
+            {
+                ClaimRefusedRpc(item);
+                return;
+            }
+            if (w.Carrier != OwnerClientId)
+            {
+                var from = FindObjectsByType<PlayerMagazines>(FindObjectsSortMode.None)
+                    .FirstOrDefault(m => m.IsSpawned && m.NetworkManager == NetworkManager && m.OwnerClientId == w.Carrier);
+                if (from) from.ServerHandOver(id, GetComponent<PlayerMagazines>());
+            }
+            no.Despawn(true);
+        }
+
+        /// <summary>Propriétaire : prise refusée (un autre l'a eue d'abord) — l'arme quitte la main, la copie réapparaît.</summary>
+        [Rpc(SendTo.Owner)]
+        void ClaimRefusedRpc(uint item)
+        {
+            var id = new ItemId(item);
+            if (!Inventory.Contains(id)) return;
+            if (Inventory.InHand == id) GripModel.Clear();
+            Inventory.Remove(id);
+            Publish();
+            var copy = DroppedWeapon.On(NetworkManager).FirstOrDefault(w => w.Item == id);
+            if (copy) copy.Show();
         }
 
         /// <summary>Propriétaire : range l'arme en main.</summary>

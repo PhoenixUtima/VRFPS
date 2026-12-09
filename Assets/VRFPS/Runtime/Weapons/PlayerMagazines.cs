@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
@@ -183,7 +184,11 @@ namespace VRFPS.Weapons
         /// <summary>Vue d'affichage d'une arme d'après le miroir.</summary>
         public AmmoState View(ItemId weapon) => Mirror.View(weapon);
 
-        /// <summary>Hôte : charge les armes du LoadoutNet que le ledger ne connaît pas encore.</summary>
+        /// <summary>
+        /// Hôte : charge les armes du LoadoutNet que le ledger ne connaît pas encore — sauf celles connues d'un autre
+        /// registre ou posées au sol : leurs balles arrivent avec la prise (<see cref="ServerHandOver"/>), pas de
+        /// chargeur neuf gratuit.
+        /// </summary>
         void EnsureWeapons()
         {
             if (Server == null || !_loadout) return;
@@ -191,8 +196,38 @@ namespace VRFPS.Weapons
             for (int i = 0; i < loadout.Count; i++)
             {
                 var e = loadout.Entry(i);
-                if (!e.Item.IsNone) Server.EnsureWeapon(e.Item, e.Model);
+                if (e.Item.IsNone || Server.Chamber(e.Item) != null || KnownElsewhere(e.Item)) continue;
+                Server.EnsureWeapon(e.Item, e.Model);
             }
+        }
+
+        bool KnownElsewhere(ItemId weapon)
+        {
+            if (DroppedWeapon.On(NetworkManager).Any(w => w.Item == weapon)) return true;
+            foreach (var m in FindObjectsByType<PlayerMagazines>(FindObjectsSortMode.None))
+                if (m != this && m.IsSpawned && m.NetworkManager == NetworkManager && m.Server?.Chamber(weapon) != null)
+                    return true;
+            return false;
+        }
+
+        /// <summary>Hôte : l'arme passe à un autre joueur avec sa chambre et son chargeur inséré.</summary>
+        public bool ServerHandOver(ItemId weapon, PlayerMagazines to)
+        {
+            if (Server == null || !to || to.Server == null || to == this) return false;
+            var (chamber, inserted) = Server.DetachWeapon(weapon);
+            if (chamber == null) return false;
+            to.Server.AttachWeapon(chamber, inserted);
+            ServerPublish();
+            to.ServerPublish();
+            return true;
+        }
+
+        /// <summary>Hôte : oublie une arme disparue (sa chambre et son chargeur inséré).</summary>
+        public void ServerForget(ItemId weapon)
+        {
+            if (Server == null) return;
+            Server.ForgetWeapon(weapon);
+            ServerPublish();
         }
 
         bool ServerApply(Func<MagazineLedger, bool> rule)

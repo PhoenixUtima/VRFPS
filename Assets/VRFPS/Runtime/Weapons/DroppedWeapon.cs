@@ -11,7 +11,7 @@ namespace VRFPS.Weapons
     /// Arme lâchée hors d'un étui : objet physique partagé (simulé par l'hôte), sortie de l'inventaire. Elle porte son
     /// état visible (viseur, rail, mode) et son porteur (le dernier joueur qui l'a tenue). Ramassée à la main par la
     /// poignée (prise par la poignée), le canon (l'arme pend depuis la main) ou ailleurs (tenue là où elle est
-    /// attrapée). Une arme tombée hors du monde revient dans un étui libre de son porteur, sinon disparaît.
+    /// attrapée). Une arme tombée hors du monde disparaît (l'hôte oublie ses balles) : on en reprend une au râtelier.
     /// </summary>
     public class DroppedWeapon : NetworkBehaviour
     {
@@ -37,7 +37,7 @@ namespace VRFPS.Weapons
         public BoxCollider[] Body { get; private set; }
 
         Vector3 _launchVelocity, _launchAngular;
-        bool _recovering;
+        bool _lost;
 
         /// <summary>Ajoute les composants nécessaires (prefab généré ou prefab de test).</summary>
         public static DroppedWeapon Configure(GameObject go)
@@ -153,10 +153,16 @@ namespace VRFPS.Weapons
             if (View.Magazine.activeSelf != inserted) View.Magazine.SetActive(inserted);
         }
 
-        /// <summary>Propriétaire, juste après l'avoir ramassée : cache la copie en attendant sa disparition.</summary>
+        /// <summary>Preneur, juste après l'avoir ramassée : cache la copie en attendant sa disparition.</summary>
         public void Hide()
         {
             if (View) View.gameObject.SetActive(false);
+        }
+
+        /// <summary>Preneur dont la prise est refusée : la copie réapparaît.</summary>
+        public void Show()
+        {
+            if (View) View.gameObject.SetActive(true);
         }
 
         /// <summary>Distances paume → poignée, canon et volume de l'arme (∞ si invisible).</summary>
@@ -171,10 +177,12 @@ namespace VRFPS.Weapons
         void Update()
         {
             ShowMagazine();
-            if (!IsSpawned || _recovering || transform.position.y > LostBelowY) return;
-            if (NetworkManager.LocalClientId != Carrier) return;
+            if (!IsServer || !IsSpawned || _lost || transform.position.y > LostBelowY) return;
+            _lost = true;
             var l = CarrierLoadout();
-            if (l && l.IsOwner) { _recovering = true; l.RecoverDropped(this); }
+            var mags = l ? l.GetComponent<PlayerMagazines>() : null;
+            if (mags) mags.ServerForget(Item);
+            NetworkObject.Despawn(true);
         }
     }
 }
