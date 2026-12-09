@@ -32,7 +32,7 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Tirer | gâchette principale de la main sur la poignée |
 | Voir les balles restantes (hologramme) | gâchette principale de la main sur le canon |
 | Recharger (chargeurs) | à la main : prendre un chargeur dans une poche du plastron (gâchette latérale, main libre), l'emboîter dans l'arme, armer ; sortir le chargeur engagé avec l'autre main ; insérer un chargeur ne chambre pas : armer ou B si la culasse est bloquée |
-| Pomper (fusil à pompe) | la main qui tient le garde-main est la pompe : la tirer vers soi (la douille sort), puis la repousser (une cartouche monte) ; lâchée à mi-course, elle reste ouverte |
+| Pomper (fusil à pompe) | la main qui tient le garde-main est la pompe : la tirer vers soi (la douille sort), puis la repousser (une cartouche monte) ; lâchée à mi-course, elle reste ouverte ; on peut tirer dès la pompe refermée (pas de délai) ; une cartouche pleine éjectée tombe et se ramasse (gâchette latérale), puis se charge comme une cartouche de la cartouchière |
 | Manœuvrer le verrou (fusil de précision) | main libre sur la boule du levier (gâchette latérale) : lever le levier (au moins 45°), tirer le verrou vers soi (la douille sort), le repousser (une balle monte), rabaisser le levier ; lâché tout en avant il retombe seul, lâché reculé il reste ouvert |
 | Armer (fusil d'assaut) | main libre sur le levier en T à l'arrière, sous le bout du rail (gâchette latérale) : le tirer vers soi (la balle sort vers 4 cm), le lâcher : il revient seul et chambre ; tiré à moitié, la balle se voit dans la fenêtre |
 | Bloquer / libérer la culasse (pistolet, fusil d'assaut) | **B** : glissière ou levier tiré au bout → culasse bloquée ouverte (la balle chambrée sort) ; culasse bloquée → B la libère, elle avance et chambre |
@@ -153,4 +153,5 @@ Ces points ne peuvent pas être testés automatiquement :
   un autre joueur voit tomber et disparaître les cartouches ; remplir les munitions efface celles au sol.
   Balle chambrée éjectée par une manœuvre (pas le fusil à pompe) : elle sort par la fenêtre, une seule (pas de doublon), ramassable.
 - **Enveloppe (E12)** : approcher l'arme tenue d'un coin de table par le dessous du canon, devant le chargeur : elle ne doit buter qu'au contact réel ; idem sous la crosse. Attraper « ailleurs » à 3 cm du vide sous le canon ne doit plus prendre l'arme. Arme lâchée : elle repose sur sa forme, pas sur des coins invisibles.
+- **Pompe, retouches** : tirer, pomper vite puis tirer : aucun délai (idem verrou du sniper) ; pomper une cartouche non tirée : elle tombe rouge et pleine, se ramasse, entre dans le tube ; douille vide grise, bout éclaté en pétales.
 - **Performance** : au moins 72 images/s en permanence, lunette ×8 comprise (Frame Timing / OVR Metrics).
