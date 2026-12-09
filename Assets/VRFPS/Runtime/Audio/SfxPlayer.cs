@@ -328,7 +328,7 @@ namespace VRFPS.Audio
                 // Arme rangée ou changée entre-temps (ou joueur parti) : la séquence s'interrompt.
                 if (!c.Owner) return;
                 var loadout = c.Owner.GetComponent<PlayerLoadout>();
-                if (loadout && loadout.SoleModel != c.Weapon) return;
+                if (loadout && !loadout.Loadout.Value.HoldsModel(c.Weapon)) return;
             }
             var pos = c.Follow ? c.Follow.position : c.Position;
             if (c.Casing)
@@ -341,11 +341,11 @@ namespace VRFPS.Audio
 
         // ---------- Événements du jeu ----------
 
-        static Transform WeaponTransform(WeaponFiring f) => f.View ? f.View.transform : f.transform;
+        static Transform WeaponTransform(WeaponFiring f, WeaponId weapon) => f.ViewFor(weapon) is WeaponView v && v ? v.transform : f.transform;
 
         void AddWeaponCue(WeaponFiring f, WeaponId weapon, float delay, SoundId id)
         {
-            var t = WeaponTransform(f);
+            var t = WeaponTransform(f, weapon);
             _cues.Add(new Cue
             {
                 Time = Time.time + delay, Id = id, Position = t.position, Follow = t, Volume = 1f,
@@ -382,10 +382,10 @@ namespace VRFPS.Audio
             PlayPropagated(id, info.Point, info.Weapon == WeaponId.Shotgun ? 0.8f : 1f);
         }
 
-        void OnDryFire(WeaponFiring f, WeaponId weapon) => PlayNow(SoundId.DryFire, WeaponTransform(f).position, 1f, true, 1f);
+        void OnDryFire(WeaponFiring f, WeaponId weapon) => PlayNow(SoundId.DryFire, WeaponTransform(f, weapon).position, 1f, true, 1f);
 
         void OnFireMode(WeaponFiring f, WeaponId weapon, FireMode mode) =>
-            PlayNow(SoundId.FireSelector, WeaponTransform(f).position, 1f, true, 1f);
+            PlayNow(SoundId.FireSelector, WeaponTransform(f, weapon).position, 1f, true, 1f);
 
         void OnTargetDown(Target target, bool down)
         {
@@ -431,21 +431,22 @@ namespace VRFPS.Audio
             var loadout = _obsLoadout.Loadout.Value;
             if (!loadout.Equals(_lastLoadout))
             {
-                var inHand = loadout.Sole;
-                if (inHand.HasValue && inHand == _lastLoadout.Sole)
+                foreach (var side in new[] { HandSide.Left, HandSide.Right })
                 {
-                    var before = _lastLoadout.Get(inHand.Value).Optic;
-                    var after = loadout.Get(inHand.Value).Optic;
-                    if (before != after) PlayNow(after == Optic.None ? SoundId.OpticDetach : SoundId.OpticAttach, RailPosition(), 1f, true, 1f);
+                    // Viseur posé ou retiré sur une arme tenue (de chaque main), déjà tenue avant.
+                    if (!(loadout.InHand(side) is ItemId item) || !_lastLoadout.IsHeld(item)) continue;
+                    var before = _lastLoadout.Get(item).Optic;
+                    var after = loadout.Get(item).Optic;
+                    if (before != after) PlayNow(after == Optic.None ? SoundId.OpticDetach : SoundId.OpticAttach, RailPosition(item), 1f, true, 1f);
                 }
                 _lastLoadout = loadout;
             }
         }
 
-        Vector3 RailPosition()
+        Vector3 RailPosition(ItemId item)
         {
-            var firing = _obsLoadout.GetComponent<WeaponFiring>();
-            var view = firing ? firing.View : null;
+            var rig = _obsLoadout.GetComponent<WeaponRig>();
+            var view = rig ? rig.ViewOf(item) : null;
             if (view && view.RailStart && view.RailEnd) return (view.RailStart.position + view.RailEnd.position) * 0.5f;
             return view ? view.transform.position : _obsLoadout.transform.position;
         }

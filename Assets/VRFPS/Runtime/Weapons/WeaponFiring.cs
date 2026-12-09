@@ -48,8 +48,28 @@ namespace VRFPS.Weapons
         /// <summary>Chez le propriétaire : mode de tir changé (A).</summary>
         public static event Action<WeaponFiring, WeaponId, FireMode> AnyFireModeChanged;
 
-        /// <summary>Arme actuellement affichée (pour placer les effets), ou null.</summary>
+        /// <summary>La seule arme tenue, ou null.</summary>
         public WeaponView View => _rig ? _rig.Current : null;
+
+        /// <summary>
+        /// Vue tenue de ce modèle pour placer un effet (éclair, douille, sons de culasse) : la plus proche de
+        /// <paramref name="near"/> si deux armes du même modèle sont tenues ; null si aucune.
+        /// </summary>
+        public WeaponView ViewFor(WeaponId model, Vector3? near = null)
+        {
+            if (!_rig) return null;
+            WeaponView best = null;
+            float bestD = float.MaxValue;
+            foreach (var v in _rig.Views)
+            {
+                if (!v || v.Id != model) continue;
+                float d = near.HasValue && v.Muzzle ? (v.Muzzle.position - near.Value).sqrMagnitude : 0f;
+                if (best && d >= bestD) continue;
+                best = v;
+                bestD = d;
+            }
+            return best;
+        }
 
         /// <summary>Commande de tir de cet exemplaire (créée à la demande d'après la fiche de son modèle).</summary>
         public FireControl Control(ItemId item)

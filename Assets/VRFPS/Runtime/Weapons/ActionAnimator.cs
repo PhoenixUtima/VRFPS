@@ -43,7 +43,7 @@ namespace VRFPS.Weapons
     }
 
     /// <summary>
-    /// Pose de la pièce mobile de l'arme en main (glissière du pistolet), chez tous : tirée à la main (propriétaire :
+    /// Pose de la pièce mobile de chaque arme tenue (glissière du pistolet), chez tous : tirée à la main (propriétaire :
     /// valeur locale, autres : <see cref="Manual"/>), sinon ouverte si la culasse est bloquée, sinon recul du dernier tir.
     /// Joue aussi chez les autres l'éjection d'une balle chambrée par une manœuvre.
     /// </summary>
@@ -165,7 +165,11 @@ namespace VRFPS.Weapons
         void LateUpdate()
         {
             if (!IsSpawned || !_rig) return;
-            var v = _rig.Current;
+            foreach (var v in _rig.Views) Animate(v);
+        }
+
+        void Animate(WeaponView v)
+        {
             if (!v || !v.ActionMoving || v.Item.IsNone) return;
             float travel = TravelOf(v);
             float handle = travel;

@@ -229,6 +229,22 @@ namespace VRFPS.Tests
             Assert.AreEqual(pistol - 1, Rounds(WeaponId.Pistol));
         }
 
+        WeaponRig Rig => m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<WeaponRig>();
+
+        [UnityTest]
+        public IEnumerator TwoWeapons_LeftShot_SlideRecoils_EffectsOnPistol()
+        {
+            yield return EquipBoth();
+            var pistol = Rig.ViewOf(Item(WeaponId.Pistol));
+            var rifle = Rig.ViewOf(Item(WeaponId.Rifle));
+            Assert.AreSame(pistol, Firing.ViewFor(WeaponId.Pistol, pistol.Muzzle.position), "effets : vue du pistolet");
+            Assert.AreSame(rifle, Firing.ViewFor(WeaponId.Rifle, rifle.Muzzle.position), "effets : vue du fusil");
+            Assert.IsNull(Firing.ViewFor(WeaponId.Sniper, rifle.Muzzle.position), "non tenue");
+            Firing.OwnerTick(h => h == HandSide.Left, Time.time);
+            yield return null;
+            Assert.Greater(pistol.ActionMoving.localPosition.magnitude, 0.005f, "glissière du pistolet en recul");
+        }
+
         [UnityTest]
         public IEnumerator Server_AcceptsBothHeldItems()
         {

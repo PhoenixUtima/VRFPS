@@ -228,6 +228,24 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator OpticChange_OnLeftWeapon_PlaysAttachSound()
+        {
+            yield return null; yield return null;
+            Assert.IsTrue(Loadout.Equip(WeaponId.Pistol, HandSide.Left));
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            for (int i = 0; i < 3; i++) yield return null;
+            var n = Loadout.Loadout.Value;
+            var slot = n.Get(WeaponId.Pistol);
+            Loadout.Loadout.Value = n.With(WeaponId.Pistol, new WeaponSlotNet(Optic.None, slot.RailPos, slot.Mode));
+            for (int i = 0; i < 3; i++) yield return null;
+            using var log = new PlayedLog();
+            n = Loadout.Loadout.Value;
+            Loadout.Loadout.Value = n.With(WeaponId.Pistol, new WeaponSlotNet(Optic.RedDot, slot.RailPos, slot.Mode));
+            yield return log.WaitFor(SoundId.OpticAttach, 0.5f);
+            Assert.IsTrue(log.FirstTime(SoundId.OpticAttach).HasValue, "optique posée sur l'arme de gauche : son");
+        }
+
+        [UnityTest]
         public IEnumerator Grabbing_TheWeapon_PlaysGrab()
         {
             yield return null; yield return null;

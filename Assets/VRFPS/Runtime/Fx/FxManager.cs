@@ -182,7 +182,7 @@ namespace VRFPS.Fx
         // ---------- Événements ----------
 
         void OnAnyShot(WeaponFiring shooter, WeaponId id, Vector3 muzzlePos, Vector3 muzzleDir) =>
-            Shot(shooter ? shooter.View : null, id, muzzlePos, muzzleDir, shooter ? shooter.transform : null);
+            Shot(shooter ? shooter.ViewFor(id, muzzlePos) : null, id, muzzlePos, muzzleDir, shooter ? shooter.transform : null);
 
         void OnAnyImpact(WeaponFiring shooter, ImpactInfo info) => Impact(info);
 
