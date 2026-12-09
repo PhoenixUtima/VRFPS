@@ -33,6 +33,7 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Voir les balles restantes (hologramme) | gâchette principale de la main sur le canon |
 | Recharger (chargeurs) | à la main : prendre un chargeur dans une poche du plastron (gâchette latérale, main libre), l'emboîter dans l'arme, armer ; sortir le chargeur engagé avec l'autre main (B ne recharge plus) |
 | Pomper (fusil à pompe) | la main qui tient le garde-main est la pompe : la tirer vers soi (la douille sort), puis la repousser (une cartouche monte) ; lâchée à mi-course, elle reste ouverte |
+| Manœuvrer le verrou (fusil de précision) | main libre sur la boule du levier (gâchette latérale) : lever le levier (au moins 45°), tirer le verrou vers soi (la douille sort), le repousser (une balle monte), rabaisser le levier ; lâché tout en avant il retombe seul, lâché reculé il reste ouvert |
 | Charger des cartouches | prendre une cartouche à la cartouchière (hanche côté main faible, gâchette latérale), l'approcher de la fenêtre sous le fusil à pompe tenu par l'autre main : elle entre seule ; lâchée près de la cartouchière elle y retourne, ailleurs elle est perdue |
 | Changer le mode de tir (coup par coup / rafale / auto) | **A** |
 | Dégainer une arme longue | main par-dessus l'épaule (droite : fusil, gauche : précision au départ), gâchette latérale |
@@ -129,4 +130,8 @@ Ces points ne peuvent pas être testés automatiquement :
   la pompe ne bouge pas en visant à deux mains ; pomper une cartouche non tirée l'éjecte. Cartouchière bien placée à la hanche
   (réglages hauteur, écart, sensibilité dans l'onglet Équipement de la tablette), à droite pour un gaucher ; une cartouche
   approchée de la fenêtre de chargement entre avec un son.
+- **Verrou du fusil de précision (E9)** : clic à vide après le tir tant qu'on n'a pas manœuvré ; le verrou ne recule pas si
+  le levier n'est pas assez levé ; la douille sort à droite vers 6 cm ; tiré à moitié, la balle se voit dans la fenêtre ;
+  gâchette sans effet levier levé ; lâché tout en avant il retombe et se ferme ; insérer un chargeur ne chambre pas ; un
+  autre joueur voit le levier et le verrou bouger.
 - **Performance** : au moins 72 images/s en permanence, lunette ×8 comprise (Frame Timing / OVR Metrics).

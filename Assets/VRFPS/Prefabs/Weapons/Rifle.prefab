@@ -196,6 +196,7 @@ MonoBehaviour:
   ActionMoving: {fileID: 0}
   ActionAxis: {x: 0, y: 0, z: -1}
   ActionZone: {fileID: 0}
+  BoltLift: {fileID: 0}
   ChamberRound: {fileID: 0}
   SupportHold: {fileID: 0}
   LoadingPort: {fileID: 0}

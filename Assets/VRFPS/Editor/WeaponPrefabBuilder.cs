@@ -73,13 +73,14 @@ namespace VRFPS.EditorTools
             var model = new MeshKit();
             var irons = new MeshKit();
             var mag = new MeshKit();
-            var slide = new MeshKit();   // pièce mobile : glissière du pistolet, pompe du fusil à pompe
+            var slide = new MeshKit();   // pièce mobile : glissière du pistolet, pompe du fusil à pompe, manchon du verrou
+            var lift = new MeshKit();    // verrou : levier et corps, tournent autour de l'axe du canon (origine sur l'axe)
             switch (spec.Id)
             {
                 case WeaponId.Pistol: Pistol(model, irons, mag, slide, d); break;
                 case WeaponId.Rifle: Rifle(model, irons, mag, d); break;
                 case WeaponId.Shotgun: Shotgun(model, irons, slide, d); break;
-                default: Sniper(model, irons, mag, d); break;
+                default: Sniper(model, irons, mag, slide, lift, d); break;
             }
             var mats = Palette(spec.Id);
             model.Build("Model", root.transform, $"{MeshDir}/{spec.Id}.asset", mats);
@@ -123,6 +124,31 @@ namespace VRFPS.EditorTools
                 var hull = new MeshKit();
                 hull.Cylinder(0, new Vector3(0.0072f, 0.071f, 0f), default, 0.0090f, EjectPortZ0 + 0.002f, EjectPortZ0 + EjectPortLength - 0.002f, 0.001f, 20);
                 v.ChamberRound = hull.Build("ChamberRound", root.transform, $"{MeshDir}/{spec.Id}_Chamber.asset", new[] { Materials.Textured("ChamberShellRed", "GunWorn", 0.05f, new Color(0.75f, 0.1f, 0.07f)) }, castShadows: false);
+                v.ChamberRound.SetActive(false);
+            }
+            if (spec.Id == WeaponId.Sniper)
+            {
+                // Verrou (E9) : le manchon recule (ActionMoving) ; levier et corps du verrou tournent en plus autour de
+                // l'axe du canon (BoltLift, origine sur l'axe). Zone large (~4 cm) sur la boule et le levier.
+                v.ActionMoving = slide.Build("Bolt", root.transform, $"{MeshDir}/{spec.Id}_Bolt.asset", mats).transform;
+                v.ActionAxis = Vector3.back;
+                v.BoltLift = lift.Build("BoltLift", v.ActionMoving, $"{MeshDir}/{spec.Id}_BoltLift.asset", mats).transform;
+                v.BoltLift.localPosition = new Vector3(0f, d.BoreY, 0f);
+                v.ActionZone = BoxZone(v.BoltLift.gameObject, "ActionZone", new Vector3(0.032f, -0.012f, -0.086f), new Vector3(0.045f, 0.040f, 0.040f));
+                // Fenêtre d'éjection : verrou poli vu dans la fenêtre, raccourci quand le verrou recule.
+                var port = new MeshKit();
+                port.Box(Steel, new Vector3(0f, 0f, SniperPortLength / 2f), new Vector3(0.0016f, 0.012f, SniperPortLength), 0.0004f);
+                port.Box(Met, new Vector3(0.0010f, 0.0035f, SniperPortLength * 0.85f), new Vector3(0.0008f, 0.004f, 0.005f), 0.0003f); // ergot d'extracteur
+                v.EjectionBolt = port.Build("EjectionBolt", root.transform, $"{MeshDir}/{spec.Id}_PortBolt.asset", mats).transform;
+                v.EjectionBolt.localPosition = new Vector3(0.0186f, d.BoreY + 0.003f, SniperPortZ0);
+                v.EjectionPortLength = SniperPortLength;
+                // Balle de chambre (étui laiton, pointe cuivrée) affleurant la fenêtre : vue au contrôle de chambre.
+                var round = new MeshKit();
+                var axis = new Vector3(0.0118f, d.BoreY + 0.003f, 0f);
+                round.Cylinder(0, axis, default, 0.0058f, SniperPortZ0 + 0.003f, SniperPortZ0 + 0.042f, 0.0008f, 20);
+                round.Cylinder(0, axis, default, 0.0040f, SniperPortZ0 + 0.042f, SniperPortZ0 + SniperPortLength - 0.002f, 0.0035f, 16);
+                var brass = Materials.Textured("ChamberBrass", "GunWorn", 0.05f, new Color(0.95f, 0.72f, 0.36f));
+                v.ChamberRound = round.Build("ChamberRound", root.transform, $"{MeshDir}/{spec.Id}_Chamber.asset", new[] { brass }, castShadows: false);
                 v.ChamberRound.SetActive(false);
             }
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
@@ -492,6 +518,8 @@ namespace VRFPS.EditorTools
 
         /// <summary>Fenêtre d'éjection du fusil à pompe : arrière (z) et longueur (m).</summary>
         const float EjectPortZ0 = 0.015f, EjectPortLength = 0.050f;
+        // Fenêtre d'éjection du fusil de précision (côté droit du boîtier).
+        const float SniperPortZ0 = -0.004f, SniperPortLength = 0.058f;
 
         static void Shotgun(MeshKit k, MeshKit ir, MeshKit pumpKit, Dims d)
         {
@@ -545,22 +573,25 @@ namespace VRFPS.EditorTools
 
         // ---------- Fusil de précision à verrou ----------
 
-        static void Sniper(MeshKit k, MeshKit ir, MeshKit mag, Dims d)
+        static void Sniper(MeshKit k, MeshKit ir, MeshKit mag, MeshKit bolt, MeshKit lift, Dims d)
         {
             float by = d.BoreY;
-            // Boîtier rond, tenon, rail, culasse polie dans la fenêtre, manchon, levier à boule.
+            // Boîtier rond, tenon, rail, fenêtre d'éjection (fond sombre ; le verrou poli y est une pièce à part).
             k.Cylinder(Met, new Vector3(0f, by, 0f), default, 0.0165f, -0.110f, 0.132f, 0.002f, 32);
             k.Cylinder(Steel, new Vector3(0f, by, 0f), default, 0.0175f, 0.130f, 0.140f, 0.001f, 32);
             Rail(k, Met, Worn, d.RailY, d.RailZ0 - 0.012f, d.RailZ1 + 0.012f, 0.0885f);
-            k.Box(Worn, new Vector3(0.0128f, 0.079f, 0.025f), new Vector3(0.008f, 0.015f, 0.058f), 0.002f);
-            k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(-0.142f, 0f), V(-0.142f, 0.009f), V(-0.134f, 0.0135f), V(-0.108f, 0.0135f), V(-0.108f, 0f) }, 28);
-            k.Cylinder(Steel, new Vector3(0f, by, 0f), default, 0.0042f, -0.150f, -0.140f, 0.0006f, 14);
-            var a = new Vector3(0.014f, 0.077f, -0.078f);
-            var b = new Vector3(0.040f, 0.054f, -0.090f);
+            k.Box(Rub, new Vector3(0.0158f, by + 0.003f, SniperPortZ0 + SniperPortLength / 2f), new Vector3(0.0016f, 0.013f, SniperPortLength + 0.002f), 0.0004f);
+            // Verrou (E9) : manchon arrière et chien (reculent), puis corps et levier à boule (tournent), repère du levier
+            // (origine sur l'axe du canon).
+            bolt.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(-0.142f, 0f), V(-0.142f, 0.009f), V(-0.134f, 0.0135f), V(-0.108f, 0.0135f), V(-0.108f, 0f) }, 28);
+            bolt.Cylinder(Steel, new Vector3(0f, by, 0f), default, 0.0042f, -0.150f, -0.140f, 0.0006f, 14);
+            lift.Cylinder(Steel, Vector3.zero, default, 0.0095f, -0.108f, 0.000f, 0.0008f, 24);
+            var a = new Vector3(0.014f, 0.077f - by, -0.078f);
+            var b = new Vector3(0.040f, 0.054f - by, -0.090f);
             var dir = b - a;
             var rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
-            k.Cylinder(Steel, a, rot, 0.0032f, 0f, dir.magnitude, 0.0005f, 12);
-            k.Lathe(Steel, b, rot, new[] { V(-0.010f, 0f), V(-0.009f, 0.005f), V(-0.006f, 0.0085f), V(0f, 0.0095f), V(0.006f, 0.0085f), V(0.009f, 0.005f), V(0.010f, 0f) }, 20, 60f);
+            lift.Cylinder(Steel, a, rot, 0.0032f, 0f, dir.magnitude, 0.0005f, 12);
+            lift.Lathe(Steel, b, rot, new[] { V(-0.010f, 0f), V(-0.009f, 0.005f), V(-0.006f, 0.0085f), V(0f, 0.0095f), V(0.006f, 0.0085f), V(0.009f, 0.005f), V(0.010f, 0f) }, 20, 60f);
 
             // Canon lourd cannelé, frein de bouche ajouré.
             k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(0.132f, 0f), V(0.132f, 0.0145f), V(0.180f, 0.0145f), V(0.240f, 0.0118f), V(0.245f, 0.0118f), V(0.245f, 0f) }, 32);

@@ -160,8 +160,7 @@ namespace VRFPS.Tests
             Assert.IsFalse(v.ChamberRound.transform.IsChildOf(v.ActionMoving), "dans le canon, fixe");
             Assert.IsNotNull(v.SupportHold, "main de soutien sous la poignée");
             Assert.Less(v.SupportHold.localPosition.y, -0.07f, "sous le talon");
-            foreach (var id in new[] { WeaponId.Rifle, WeaponId.Sniper })
-                Assert.IsNull(rig.Prefabs[(int)id].ActionMoving, id + " : pas encore");
+            Assert.IsNull(rig.Prefabs[(int)WeaponId.Rifle].ActionMoving, "Rifle : pas encore");
             foreach (var id in new[] { WeaponId.Rifle, WeaponId.Shotgun, WeaponId.Sniper })
                 Assert.IsNull(rig.Prefabs[(int)id].SupportHold, id + " : main sur le garde-main");
         }
@@ -176,6 +175,34 @@ namespace VRFPS.Tests
             Assert.AreEqual(0.05f, v.EjectionPortLength, 1e-4f);
             Assert.Greater(v.EjectionBolt.localPosition.x, 0.01f, "côté droit");
             Assert.IsNotNull(v.ChamberRound, "cartouche de chambre");
+            Assert.IsFalse(v.ChamberRound.activeSelf);
+        }
+
+        [Test]
+        public void Sniper_HasBolt_LiftOnBoreAxis_ZoneOnKnob_EjectionPort()
+        {
+            var v = Rig().Prefabs[(int)WeaponId.Sniper];
+            Assert.IsNotNull(v.ActionMoving, "verrou");
+            Assert.AreEqual(Vector3.zero, v.ActionMoving.localPosition, "repos à l'origine");
+            Assert.Less(v.ActionAxis.z, -0.99f, "recule vers l'arrière");
+            Assert.IsNotNull(v.ActionMoving.GetComponent<MeshFilter>().sharedMesh, "manchon arrière");
+            Assert.IsNotNull(v.BoltLift, "levier et corps du verrou");
+            Assert.AreEqual(v.ActionMoving, v.BoltLift.parent, "le levier recule avec le verrou");
+            Assert.AreEqual(0f, v.BoltLift.localPosition.x, 1e-4f, "pivot sur l'axe du canon");
+            Assert.AreEqual(v.Muzzle.localPosition.y, v.BoltLift.localPosition.y, 1e-4f);
+            Assert.IsNotNull(v.BoltLift.GetComponent<MeshFilter>().sharedMesh, "maillage du levier");
+            Assert.IsNotNull(v.ActionZone, "zone de la boule");
+            Assert.IsTrue(v.ActionZone.transform.IsChildOf(v.BoltLift), "la zone suit le levier");
+            var box = (BoxCollider)v.ActionZone;
+            var knob = box.transform.localPosition + box.center; // repère du levier (préfabriqué non instancié : pas de bounds)
+            Assert.Greater(knob.x, 0.02f, "boule à droite");
+            Assert.Less(knob.y, 0f, "boule sous l'axe au repos");
+            Assert.GreaterOrEqual(Mathf.Min(box.size.x, box.size.y, box.size.z), 0.039f, "zone large (~4 cm)");
+            Assert.IsNotNull(v.EjectionBolt, "verrou vu dans la fenêtre");
+            Assert.AreEqual(v.transform, v.EjectionBolt.parent);
+            Assert.Greater(v.EjectionBolt.localPosition.x, 0.01f, "fenêtre à droite");
+            Assert.Greater(v.EjectionPortLength, 0.04f);
+            Assert.IsNotNull(v.ChamberRound, "balle de chambre");
             Assert.IsFalse(v.ChamberRound.activeSelf);
         }
 
