@@ -18,6 +18,8 @@ namespace VRFPS.Weapons
         /// <summary>Zones qui épousent la poignée et le garde-main : on n'attrape que si la paume les touche.</summary>
         public Collider GripZone;
         public Collider BarrelZone;
+        /// <summary>Enveloppe (E12) : pavés qui épousent l'arme, repère de l'arme, sans marge (générés avec le prefab).</summary>
+        public Bounds[] BodyParts;
         public GameObject MuzzleFlash;
         /// <summary>Face avant de la queue de détente, là où se pose la pulpe de l'index.</summary>
         public Transform TriggerPoint;

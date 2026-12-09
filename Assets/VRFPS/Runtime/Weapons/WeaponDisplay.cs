@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using VRFPS.Core;
 using VRFPS.Net;
@@ -39,24 +40,73 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>
-        /// Boîte englobant l'arme (repère de l'arme), sur un enfant « Body ». Déclencheur pour l'arme tenue
-        /// (sert aux requêtes de collision contre les murs), solide pour l'arme au sol.
+        /// Enveloppe de l'arme (repère de l'arme) sur un enfant « Body » : un pavé par élément de
+        /// <see cref="WeaponView.BodyParts"/> (E12) plus un pour le viseur monté, sinon un pavé englobant. Déclencheurs pour
+        /// l'arme tenue (requêtes contre les murs), solides pour l'arme au sol. Rappelable : les pavés sont réutilisés.
         /// </summary>
-        public static BoxCollider EnsureBody(WeaponView view, bool trigger)
+        public static BoxCollider[] EnsureBody(WeaponView view, bool trigger)
         {
             var existing = view.transform.Find("Body");
-            var box = existing ? existing.GetComponent<BoxCollider>() : null;
-            if (!box)
+            var go = existing ? existing.gameObject : null;
+            if (!go)
             {
-                var go = new GameObject("Body");
+                go = new GameObject("Body");
                 go.transform.SetParent(view.transform, false);
-                box = go.AddComponent<BoxCollider>();
             }
-            var b = LocalBounds(view);
-            box.center = b.center;
-            box.size = b.size + Vector3.one * (BodyPadding * 2f);
-            box.isTrigger = trigger;
-            return box;
+            var parts = new List<Bounds>();
+            if (view.BodyParts != null && view.BodyParts.Length > 0)
+            {
+                parts.AddRange(view.BodyParts);
+                foreach (var o in view.GetComponentsInChildren<OpticView>(true))
+                    if (MeshBounds(view.transform, o.transform, out var ob)) parts.Add(ob);
+            }
+            else parts.Add(LocalBounds(view));
+            var boxes = new List<BoxCollider>();
+            foreach (var c in go.GetComponents<BoxCollider>()) if (c.enabled) boxes.Add(c);
+            while (boxes.Count < parts.Count) boxes.Add(go.AddComponent<BoxCollider>());
+            for (int i = parts.Count; i < boxes.Count; i++)
+            {
+                boxes[i].enabled = false; // retiré en fin d'image : plus compté d'ici là
+                Object.Destroy(boxes[i]);
+            }
+            if (boxes.Count > parts.Count) boxes.RemoveRange(parts.Count, boxes.Count - parts.Count);
+            for (int i = 0; i < parts.Count; i++)
+            {
+                boxes[i].center = parts[i].center;
+                boxes[i].size = parts[i].size + Vector3.one * (BodyPadding * 2f);
+                boxes[i].isTrigger = trigger;
+            }
+            return boxes.ToArray();
+        }
+
+        /// <summary>Distance de la paume à l'enveloppe (∞ sans pavé).</summary>
+        public static float SurfaceDistance(BoxCollider[] parts, Vector3 palm)
+        {
+            float best = float.PositiveInfinity;
+            if (parts == null) return best;
+            foreach (var p in parts)
+                if (p && p.enabled) best = Mathf.Min(best, WeaponView.SurfaceDistance(p, palm));
+            return best;
+        }
+
+        /// <summary>Volume des maillages sous <paramref name="under"/>, en repère de <paramref name="root"/>.</summary>
+        static bool MeshBounds(Transform root, Transform under, out Bounds b)
+        {
+            b = default;
+            bool any = false;
+            foreach (var mf in under.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!mf.sharedMesh) continue;
+                var mb = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var p = root.InverseTransformPoint(mf.transform.TransformPoint(c));
+                    if (!any) { b = new Bounds(p, Vector3.zero); any = true; }
+                    else b.Encapsulate(p);
+                }
+            }
+            return any;
         }
 
         /// <summary>Volume des maillages visibles de l'arme (hors flash), à défaut ses points clés.</summary>

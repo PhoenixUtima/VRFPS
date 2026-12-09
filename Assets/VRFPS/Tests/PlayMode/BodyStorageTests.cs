@@ -246,15 +246,57 @@ namespace VRFPS.Tests
             var view = Rig.Current;
             Assert.IsTrue(Rig.InWallContact, "contact détecté");
             Assert.Greater(Rig.WallPush, 0.1f, "la bouche (z = 1,1 sans mur) est repoussée");
-            var body = view.transform.Find("Body").GetComponent<BoxCollider>();
             var wallCol = _wall.GetComponent<Collider>();
-            Assert.IsFalse(Physics.ComputePenetration(body, view.transform.position, view.transform.rotation,
-                wallCol, _wall.transform.position, _wall.transform.rotation, out _, out var d) && d > 0.005f, "plus d'enfoncement");
+            foreach (var body in view.transform.Find("Body").GetComponents<BoxCollider>())
+                Assert.IsFalse(Physics.ComputePenetration(body, view.transform.position, view.transform.rotation,
+                    wallCol, _wall.transform.position, _wall.transform.rotation, out _, out var d) && d > 0.005f, "plus d'enfoncement");
 
             Object.Destroy(_wall); _wall = null;
             yield return null; yield return null;
             Assert.IsFalse(Rig.InWallContact);
             Assert.Greater(Rig.Current.Muzzle.position.z, 1f, "revient dans la main sans mur");
+        }
+
+        static Bounds Part(Vector3 min, Vector3 max) { var b = new Bounds(); b.SetMinMax(min, max); return b; }
+
+        /// <summary>E12 : l'enveloppe épouse l'arme ; un obstacle dans le vide sous le canon ne la repousse plus.</summary>
+        [UnityTest]
+        public IEnumerator HeldWeapon_Hull_IgnoresObstacleInTheEmptyCorner()
+        {
+            yield return Stand();
+            Rig.Prefabs[(int)WeaponId.Rifle].BodyParts = new[]
+            {
+                Part(new Vector3(-0.015f, 0.03f, 0f), new Vector3(0.015f, 0.08f, 0.8f)),     // canon
+                Part(new Vector3(-0.015f, -0.1f, -0.03f), new Vector3(0.015f, 0f, 0.03f)),  // poignée
+            };
+            Loadout.Equip(WeaponId.Rifle, HandSide.Right);
+            yield return null; yield return null;
+            var view = Rig.Current;
+            var body = view.transform.Find("Body").GetComponents<BoxCollider>();
+            Assert.AreEqual(2, body.Length, "un pavé par élément");
+            Assert.Greater(WeaponDisplay.SurfaceDistance(body, view.transform.TransformPoint(new Vector3(0f, -0.07f, 0.5f))),
+                GripModel.ContactTolerance, "on n'attrape pas l'arme dans le vide");
+
+            _wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _wall.name = "Block";
+            _wall.transform.SetPositionAndRotation(view.transform.TransformPoint(new Vector3(0f, -0.03f, 0.5f)), view.transform.rotation);
+            _wall.transform.localScale = Vector3.one * 0.02f;
+            Physics.SyncTransforms();
+            yield return null; yield return null;
+            Assert.IsFalse(Rig.InWallContact, "rien ne touche : le vide sous le canon ne bute pas");
+
+            _wall.transform.position = view.transform.TransformPoint(new Vector3(0f, 0.05f, 0.5f));
+            Physics.SyncTransforms();
+            yield return null; yield return null;
+            Assert.IsTrue(Rig.InWallContact, "le canon, lui, bute");
+
+            // Témoin : l'ancien pavé unique butait sur le même obstacle sous le canon.
+            _wall.transform.position = view.transform.TransformPoint(new Vector3(0f, -0.03f, 0.5f));
+            view.BodyParts = null;
+            WeaponDisplay.EnsureBody(view, true);
+            Physics.SyncTransforms();
+            yield return null; yield return null;
+            Assert.IsTrue(Rig.InWallContact, "pavé unique : contact dans le vide");
         }
 
         [UnityTest]

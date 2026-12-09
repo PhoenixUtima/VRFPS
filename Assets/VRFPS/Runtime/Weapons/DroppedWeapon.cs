@@ -29,7 +29,7 @@ namespace VRFPS.Weapons
         public WeaponId Id => (WeaponId)_weapon.Value;
         public ulong OwnerPlayer => _owner.Value;
         public WeaponView View { get; private set; }
-        public BoxCollider Body { get; private set; }
+        public BoxCollider[] Body { get; private set; }
 
         Vector3 _launchVelocity, _launchAngular;
         bool _recovering;
@@ -126,7 +126,7 @@ namespace VRFPS.Weapons
             bool visible = View && View.gameObject.activeInHierarchy;
             grip = visible ? WeaponView.SurfaceDistance(View.GripZone, palm) : float.PositiveInfinity;
             barrel = visible ? WeaponView.SurfaceDistance(View.BarrelZone, palm) : float.PositiveInfinity;
-            body = visible ? WeaponView.SurfaceDistance(Body, palm) : float.PositiveInfinity;
+            body = visible ? WeaponDisplay.SurfaceDistance(Body, palm) : float.PositiveInfinity;
         }
 
         void Update()

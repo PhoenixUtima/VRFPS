@@ -50,7 +50,7 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Palette des lunettes vision nocturne / thermique | même geste sur le bouton du milieu, sur le dessus à l'arrière : appui court = phosphore vert ↔ blanc (vision nocturne), blanc-chaud ↔ noir-chaud (thermique) |
 | Remettre le score à zéro | appuyer avec la main sur le bouton rouge de l'établi |
 
-L'arme tenue ne traverse pas les murs : elle est repoussée hors du décor et la manette vibre au contact.
+L'arme tenue ne traverse pas les murs : elle est repoussée hors du décor et la manette vibre au contact. Son volume épouse sa forme (quelques pavés le long de l'arme, pas un grand pavé englobant) : rien ne bute dans le vide sous le canon ou sous la crosse, et on ne l'attrape pas dans ce vide.
 Vibrations aussi pour : dégainer, ranger, ramasser, lâcher, survol et choix dans les menus.
 
 Pour changer de main : lâcher le canon, prendre la poignée avec cette main, lâcher la poignée avec la
@@ -149,4 +149,5 @@ Ces points ne peuvent pas être testés automatiquement :
   pas le fusil à pompe, pas une mauvaise munition) ; cartouches réalistes partout (chambre, éjectée, cartouchière) ;
   un autre joueur voit tomber et disparaître les cartouches ; remplir les munitions efface celles au sol.
   Balle chambrée éjectée par une manœuvre (pas le fusil à pompe) : elle sort par la fenêtre, une seule (pas de doublon), ramassable.
+- **Enveloppe (E12)** : approcher l'arme tenue d'un coin de table par le dessous du canon, devant le chargeur : elle ne doit buter qu'au contact réel ; idem sous la crosse. Attraper « ailleurs » à 3 cm du vide sous le canon ne doit plus prendre l'arme. Arme lâchée : elle repose sur sa forme, pas sur des coins invisibles.
 - **Performance** : au moins 72 images/s en permanence, lunette ×8 comprise (Frame Timing / OVR Metrics).

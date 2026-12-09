@@ -194,6 +194,8 @@ namespace VRFPS.EditorTools
             v.MuzzleFlash = flash;
 
             // Pose crosse calée sur cette poignée : paume contre le flanc, doigts fermés jusqu'au contact, index sur la détente.
+            v.BodyParts = HullOf(v);
+
             GripFit.SnapTriggerPoint(v);
             v.HandFit = GripFit.Solve(v, out var fitLog);
             if (v.HandFit == null) Debug.LogWarning(fitLog + " | aucun calage trouvé : pose crosse par défaut");
@@ -848,6 +850,21 @@ namespace VRFPS.EditorTools
             v.MagWellGlow = glow.Build("MagWellGlow", v.MagWell, $"{MeshDir}/{id}_MagWellGlow.asset",
                 new[] { Materials.WithShader("Holo", "VRFPS/Holo") }, castShadows: false);
             v.MagWellGlow.SetActive(false);
+        }
+
+        /// <summary>Enveloppe de l'arme (E12) : tous ses maillages sauf la flamme et la lueur du puits.</summary>
+        static Bounds[] HullOf(WeaponView v)
+        {
+            var pts = new System.Collections.Generic.List<Vector3>();
+            foreach (var mf in v.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!mf.sharedMesh) continue;
+                if (v.MuzzleFlash && mf.transform.IsChildOf(v.MuzzleFlash.transform)) continue;
+                if (v.MagWellGlow && mf.transform.IsChildOf(v.MagWellGlow.transform)) continue;
+                var m = mf.sharedMesh;
+                WeaponHull.SampleTriangles(m.vertices, m.triangles, v.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix, pts);
+            }
+            return WeaponHull.Fit(pts).ToArray();
         }
 
         static BoxCollider BoxZone(GameObject parent, string name, Vector3 pos, Vector3 size)

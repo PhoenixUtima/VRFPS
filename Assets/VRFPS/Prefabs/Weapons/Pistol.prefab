@@ -190,6 +190,19 @@ MonoBehaviour:
   IronSights: {fileID: 4878227309699461032}
   GripZone: {fileID: 4555280597647026516}
   BarrelZone: {fileID: 5205726889568838970}
+  BodyParts:
+  - m_Center: {x: 0, y: 0, z: -0.036000002}
+    m_Extent: {x: 0.0157, y: 0.077, z: 0.02}
+  - m_Center: {x: 0, y: -0.0031500012, z: 0.003999997}
+    m_Extent: {x: 0.0157, y: 0.07385, z: 0.02}
+  - m_Center: {x: 0, y: 0.037875, z: 0.043999996}
+    m_Extent: {x: 0.015, y: 0.038125, z: 0.02}
+  - m_Center: {x: 0, y: 0.041275073, z: 0.08399999}
+    m_Extent: {x: 0.013, y: 0.034724932, z: 0.02}
+  - m_Center: {x: 0, y: 0.047, z: 0.124}
+    m_Extent: {x: 0.0138, y: 0.023, z: 0.02}
+  - m_Center: {x: 0, y: 0.052225, z: 0.1523}
+    m_Extent: {x: 0.013, y: 0.024225002, z: 0.008300006}
   MuzzleFlash: {fileID: 596096484282535507}
   TriggerPoint: {fileID: 4989220513767319129}
   HandFit:

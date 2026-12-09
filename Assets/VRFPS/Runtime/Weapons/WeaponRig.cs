@@ -2,6 +2,7 @@ using System;
 using Unity.Netcode;
 using UnityEngine;
 using VRFPS.Core;
+using VRFPS.Sights;
 using VRFPS.Net;
 using VRFPS.Player;
 
@@ -27,7 +28,8 @@ namespace VRFPS.Weapons
         HolsterRig _holsters;
         ShellBandolier _shells;
         WeaponView _view;
-        BoxCollider _body;
+        BoxCollider[] _body;
+        OpticView _bodyOptic;
         readonly Collider[] _overlaps = new Collider[16];
         bool _inWall;
         float _nextWallPulse;
@@ -77,6 +79,7 @@ namespace VRFPS.Weapons
                 _view = Instantiate(prefab, transform);
                 _view.Item = item.Value;
                 _body = WeaponDisplay.EnsureBody(_view, true);
+                _bodyOptic = _view.GetComponentInChildren<OpticView>();
             }
             _viewItem = item;
             _hasLast = false;
@@ -113,7 +116,7 @@ namespace VRFPS.Weapons
             var r = _loadout.GripModel.TryGrab(hand,
                 WeaponView.SurfaceDistance(_view.GripZone, palm),
                 WeaponView.SurfaceDistance(_view.BarrelZone, palm),
-                WeaponView.SurfaceDistance(_body, palm),
+                WeaponDisplay.SurfaceDistance(_body, palm),
                 GripModel.AnchorFrom(FramePose(hand), ViewPose));
             if (r == GrabResult.None) return false;
             _loadout.Publish();
@@ -165,24 +168,34 @@ namespace VRFPS.Weapons
         Vector3 ResolveWalls(Vector3 pos, Quaternion rot)
         {
             WallPush = 0f;
-            if (!_body) return pos;
+            if (_body == null || _body.Length == 0) return pos;
+            // Viseur monté ou retiré depuis : l'enveloppe le suit (E12).
+            var optic = _view ? _view.GetComponentInChildren<OpticView>() : null;
+            if (optic != _bodyOptic)
+            {
+                _bodyOptic = optic;
+                _body = WeaponDisplay.EnsureBody(_view, true);
+            }
             var total = Vector3.zero;
-            var half = _body.size * 0.5f;
             for (int iter = 0; iter < WallIterations; iter++)
             {
-                var center = pos + rot * _body.center;
-                int n = Physics.OverlapBoxNonAlloc(center, half, _overlaps, rot, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 bool moved = false;
-                for (int i = 0; i < n; i++)
+                foreach (var part in _body)
                 {
-                    var c = _overlaps[i];
-                    if (!c || c.transform.IsChildOf(transform) || c is CharacterController) continue;
-                    var rb = c.attachedRigidbody;
-                    if (rb && !rb.isKinematic) continue;
-                    if (!Physics.ComputePenetration(_body, pos, rot, c, c.transform.position, c.transform.rotation, out var dir, out var dist)) continue;
-                    pos += dir * dist;
-                    total += dir * dist;
-                    moved = true;
+                    if (!part || !part.enabled) continue;
+                    var center = pos + rot * part.center;
+                    int n = Physics.OverlapBoxNonAlloc(center, part.size * 0.5f, _overlaps, rot, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                    for (int i = 0; i < n; i++)
+                    {
+                        var c = _overlaps[i];
+                        if (!c || c.transform.IsChildOf(transform) || c is CharacterController) continue;
+                        var rb = c.attachedRigidbody;
+                        if (rb && !rb.isKinematic) continue;
+                        if (!Physics.ComputePenetration(part, pos, rot, c, c.transform.position, c.transform.rotation, out var dir, out var dist)) continue;
+                        pos += dir * dist;
+                        total += dir * dist;
+                        moved = true;
+                    }
                 }
                 if (!moved) break;
             }
