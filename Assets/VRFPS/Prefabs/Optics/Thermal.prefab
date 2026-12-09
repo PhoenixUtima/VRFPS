@@ -51,7 +51,7 @@ MonoBehaviour:
   LensCenter: {fileID: 7816812276564954069}
   LensRadius: 0.016
   Lens: {fileID: 5634714483074272540}
-  TubeLength: 0.222
+  TubeLength: 0.208
   Button: {fileID: 6446782925856663605}
 --- !u!1 &4415223400559883093
 GameObject:
@@ -119,10 +119,12 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: f88d0eb0a9fd40446bf09ab1f8e81121, type: 2}
+  - {fileID: 2100000, guid: b728d15e48f186c4d8dfac18e20d9804, type: 2}
   - {fileID: 2100000, guid: 988bff0beef94f44d8af479fa0f57afc, type: 2}
   - {fileID: 2100000, guid: de3ae240d23ab6641835ed0e3860861d, type: 2}
+  - {fileID: 2100000, guid: a23899247d1b9094fb0f30ff333711b6, type: 2}
   - {fileID: 2100000, guid: 51103d74745166c449377f48d72b5158, type: 2}
+  - {fileID: 2100000, guid: f88d0eb0a9fd40446bf09ab1f8e81121, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -261,7 +263,7 @@ Transform:
   m_GameObject: {fileID: 6603516922789673286}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.068500005, z: -0.035}
+  m_LocalPosition: {x: 0, y: 0.078999996, z: -0.033}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

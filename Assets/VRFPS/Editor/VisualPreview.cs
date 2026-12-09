@@ -74,7 +74,7 @@ namespace VRFPS.EditorTools
                 }
                 Object.DestroyImmediate(h);
             }
-            foreach (var name in new[] { "RedDot", "Holo", "Scope4x", "Scope8x" })
+            foreach (var name in new[] { "RedDot", "Holo", "Scope4x", "Scope8x", "NightVision", "Thermal" })
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{name}.prefab");
                 if (!prefab) continue;
@@ -82,6 +82,11 @@ namespace VRFPS.EditorTools
                 var b = Bounds(go);
                 float dist = b.extents.magnitude / Mathf.Tan(15f * Mathf.Deg2Rad);
                 Shoot(cam, b.center + new Vector3(0.6f, 0.45f, -0.65f).normalized * dist, b.center, $"optic_{name}_3q", 30f);
+                if (name == "NightVision" || name == "Thermal")
+                {
+                    Shoot(cam, b.center + new Vector3(-0.6f, 0.35f, 0.7f).normalized * dist, b.center, $"optic_{name}_front", 30f);
+                    Shoot(cam, b.center + new Vector3(-1f, 0.05f, 0f) * dist, b.center, $"optic_{name}_left", 30f);
+                }
                 Object.DestroyImmediate(go);
             }
             Debug.Log("[VRFPS] captures armes OK");

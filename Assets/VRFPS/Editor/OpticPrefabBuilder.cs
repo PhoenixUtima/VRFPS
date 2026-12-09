@@ -28,8 +28,8 @@ namespace VRFPS.EditorTools
             views[(int)Optic.Holo] = BuildReflex(Optic.Holo);
             views[(int)Optic.Scope4x] = BuildScope(Optic.Scope4x);
             views[(int)Optic.Scope8x] = BuildScope(Optic.Scope8x);
-            views[(int)Optic.NightVision] = BuildDigital(Optic.NightVision);
-            views[(int)Optic.Thermal] = BuildDigital(Optic.Thermal);
+            views[(int)Optic.NightVision] = BuildNightVision();
+            views[(int)Optic.Thermal] = BuildThermal();
             return views;
         }
 
@@ -171,11 +171,20 @@ namespace VRFPS.EditorTools
             return Save(root, type);
         }
 
-        /// <summary>
-        /// Lunettes vision nocturne et thermique : boîtier épais, objectif (verre sombre au germanium pour la thermique),
-        /// bonnette, compartiment pile à droite, trois boutons sur le dessus (celui du milieu : palette / phosphore).
-        /// </summary>
-        static OpticView BuildDigital(Optic type)
+        const int Alu = 5, Ir = 6;
+        const float DigitalAxisY = 0.042f, DigitalLensR = 0.016f, DigitalLensZ = -0.092f;
+
+        /// <summary>Corps, usure, caoutchouc, verre d'objectif, acier, alu des mâchoires, lentille infrarouge.</summary>
+        static Material[] DigitalPalette(bool thermal) => new[]
+        {
+            thermal ? Materials.GunPolymer : Materials.GunPolymerOd, Materials.GunWorn, Materials.GunRubber,
+            thermal ? Materials.Get("Germanium", new Color(0.11f, 0.09f, 0.13f), smoothness: 0.98f)
+                    : Materials.Get("NvGlass", new Color(0.04f, 0.10f, 0.07f), smoothness: 0.96f),
+            Materials.GunSteel, Materials.GunMetal, Materials.Get("IrLens", new Color(0.20f, 0.02f, 0.02f), smoothness: 0.9f),
+        };
+
+        /// <summary>Vue, lentille oculaire (écran de l'appareil) et point du bouton palette / phosphore.</summary>
+        static OpticView DigitalView(GameObject root, Optic type, float front, Vector3 button)
         {
             bool thermal = type == Optic.Thermal;
             var mat = Materials.WithShader("ScopeLens_" + type, "VRFPS/ScopeLens");
@@ -187,51 +196,138 @@ namespace VRFPS.EditorTools
             mat.SetFloat("_Mode", ScopeOptics.LensMode(type));
             mat.SetFloat("_Palette", 0f);
             mat.SetColor("_IdleColor", thermal ? new Color(0.03f, 0.03f, 0.03f) : new Color(0.01f, 0.04f, 0.02f));
+            var v = root.GetComponent<OpticView>();
+            v.LensCenter = Point(root, "LensCenter", new Vector3(0f, DigitalAxisY, DigitalLensZ + 0.003f));
+            v.LensRadius = DigitalLensR;
+            v.Lens = Quad(v.LensCenter, "Lens", new Vector3(2f * DigitalLensR, 2f * DigitalLensR, 1f), mat);
+            v.TubeLength = front - DigitalLensZ;
+            v.Button = Point(root, "Button", button);
+            return Save(root, type);
+        }
 
-            var root = new GameObject(type.ToString());
-            var v = root.AddComponent<OpticView>();
-            v.Type = type;
-            const float axisY = 0.042f, lensR = 0.016f;
-            float objR = thermal ? 0.028f : 0.023f;
-            const float back = -0.06f, front = 0.10f, lensZ = -0.092f;
-            var axis = new Vector3(0f, axisY, 0f);
-
-            var k = new MeshKit();
-            // Boîtier, pied de montage, mâchoires.
-            k.Box(Met, new Vector3(0f, axisY, (back + front) / 2f), new Vector3(0.05f, 0.05f, front - back), 0.007f, default, Worn);
-            k.Box(Met, new Vector3(0f, 0.009f, 0.01f), new Vector3(0.026f, 0.012f, 0.07f), 0.002f, default, Worn);
-            Clamp(k, -0.01f, 0.018f);
-            Clamp(k, 0.035f, 0.018f);
-            // Objectif : bague, pare-soleil, verre.
-            k.Lathe(Met, axis, default, new[]
-            {
-                V(front - 0.002f, 0f), V(front - 0.002f, objR + 0.002f), V(front + 0.03f, objR + 0.002f),
-                V(front + 0.03f, objR - 0.002f), V(front + 0.024f, objR - 0.002f), V(front + 0.024f, 0f),
-            }, 40, 35f);
-            k.Lathe(thermal ? Rub : Glass, axis, default, new[] { V(front + 0.0245f, objR - 0.002f), V(front + 0.0245f, 0f) }, 40);
-            // Oculaire et bonnette en caoutchouc.
-            k.Lathe(Met, axis, default, new[] { V(back + 0.002f, 0f), V(back + 0.002f, 0.019f), V(back - 0.018f, 0.018f), V(back - 0.018f, 0f) }, 36, 35f);
+        /// <summary>Bonnette en caoutchouc évasée autour de l'écran (de z0 jusqu'à l'œil), plus ou moins enveloppante.</summary>
+        static void Eyecup(MeshKit k, Vector3 axis, float z0, float flare)
+        {
+            const float r = DigitalLensR, lz = DigitalLensZ;
             k.Lathe(Rub, axis, default, new[]
             {
-                V(back - 0.017f, lensR + 0.001f), V(lensZ - 0.004f, lensR + 0.001f), V(lensZ - 0.004f, lensR + 0.006f),
-                V(lensZ, lensR + 0.007f), V(back - 0.017f, 0.0195f), V(back - 0.017f, lensR + 0.001f),
-            }, 36, 35f);
-            // Compartiment pile (à droite) et bouchon moleté.
-            var bat = new Vector3(0.029f, 0.03f, 0f);
-            k.Lathe(Met, bat, default, new[] { V(-0.03f, 0f), V(-0.03f, 0.0085f), V(0.05f, 0.0085f), V(0.05f, 0f) }, 24, 35f);
-            k.Lathe(Rub, bat, default, new[] { V(0.05f, 0f), V(0.05f, 0.009f), V(0.06f, 0.009f), V(0.06f, 0f) }, 32, 30f, 16, 0.08f);
-            // Boutons sur le dessus, à l'arrière.
-            const float btnY = axisY + 0.025f + 0.0015f, btnZ = -0.035f;
-            for (int i = 0; i < 3; i++)
-                k.Box(Rub, new Vector3(-0.01f + i * 0.01f, btnY, btnZ), new Vector3(0.007f, 0.003f, 0.009f), 0.001f);
-            k.Build("Body", root.transform, $"{MeshDir}/{type}.asset", Palette);
+                V(z0, r + 0.001f), V(lz - 0.004f, r + 0.001f), V(lz - 0.004f, r + flare),
+                V(lz + 0.002f, r + flare + 0.0012f), V(z0, 0.0205f), V(z0, r + 0.001f),
+            }, 40, 35f);
+        }
 
-            v.LensCenter = Point(root, "LensCenter", new Vector3(0f, axisY, lensZ + 0.003f));
-            v.LensRadius = lensR;
-            v.Lens = Quad(v.LensCenter, "Lens", new Vector3(2f * lensR, 2f * lensR, 1f), mat);
-            v.TubeLength = front + 0.03f - lensZ;
-            v.Button = Point(root, "Button", new Vector3(0f, btnY, btnZ));
-            return Save(root, type);
+        /// <summary>
+        /// Vision nocturne : lunette tubulaire à tube intensificateur, polymère vert olive. Gros objectif à verre
+        /// teinté et bague de mise au point moletée, carter de tube nervuré, molette marche/arrêt à droite, bouchon de
+        /// pile sur le dessus, illuminateur infrarouge sur le flanc gauche, bonnette enveloppante, embase haute.
+        /// </summary>
+        static OpticView BuildNightVision()
+        {
+            var root = new GameObject(Optic.NightVision.ToString());
+            root.AddComponent<OpticView>().Type = Optic.NightVision;
+            const float y = DigitalAxisY, back = -0.075f, front = 0.143f, housR = 0.0245f, objR = 0.034f;
+            var axis = new Vector3(0f, y, 0f);
+            var k = new MeshKit();
+
+            // Corps : oculaire, carter du tube intensificateur, col, cloche d'objectif, verre en retrait.
+            k.Lathe(Met, axis, default, new[]
+            {
+                V(back, 0f), V(back, 0.0195f), V(-0.062f, 0.0205f), V(-0.054f, housR), V(0.036f, housR), V(0.046f, 0.021f),
+                V(0.072f, 0.021f), V(0.092f, objR), V(front - 0.003f, objR), V(front, objR - 0.003f), V(front - 0.008f, objR - 0.0045f),
+                V(front - 0.008f, 0f),
+            }, 48, 35f);
+            k.Lathe(Glass, axis, default, new[] { V(front - 0.0075f, objR - 0.0045f), V(front - 0.0075f, 0f) }, 48);
+            k.Lathe(Rub, axis, default, new[] { V(0.097f, 0f), V(0.097f, objR + 0.0014f), V(0.126f, objR + 0.0014f), V(0.126f, 0f) }, 56, 30f, 40, 0.05f); // mise au point
+            k.Lathe(Rub, axis, default, new[] { V(-0.073f, 0f), V(-0.073f, 0.0212f), V(-0.064f, 0.0212f), V(-0.064f, 0f) }, 40, 30f, 28, 0.06f);   // dioptrie
+            foreach (float z in new[] { -0.036f, -0.012f, 0.012f })
+                k.Tube(Worn, axis, default, housR + 0.0012f, housR - 0.001f, z - 0.0018f, z + 0.0018f, 0.0005f, 40);           // nervures
+            Eyecup(k, axis, back + 0.001f, 0.011f);
+
+            // Molette marche/arrêt (droite), bouchon de pile (dessus, à l'avant), bouton phosphore (dessus, à l'arrière).
+            Turret(k, axis + new Vector3(housR - 0.002f, 0f, -0.018f), Quaternion.Euler(0f, 90f, 0f), 0.0095f, 0.011f);
+            Turret(k, axis + new Vector3(0f, housR - 0.002f, 0.018f), Quaternion.Euler(-90f, 0f, 0f), 0.0085f, 0.013f);
+            var button = new Vector3(0f, y + housR + 0.003f, -0.034f);
+            k.Box(Met, button - new Vector3(0f, 0.0025f, 0f), new Vector3(0.016f, 0.004f, 0.016f), 0.0015f, default, Worn);
+            k.Lathe(Rub, button, Quaternion.Euler(-90f, 0f, 0f), new[] { V(-0.001f, 0f), V(-0.001f, 0.0052f), V(0.002f, 0.0048f), V(0.0032f, 0.003f), V(0.0036f, 0f) }, 20, 40f);
+
+            // Illuminateur infrarouge sur le flanc gauche : collier, corps, tête évasée, lentille rouge sombre.
+            var ir = new Vector3(-0.036f, y + 0.008f, 0f);
+            k.Box(Met, new Vector3(-0.027f, y + 0.006f, 0.035f), new Vector3(0.012f, 0.008f, 0.02f), 0.002f, default, Worn);
+            k.Lathe(Met, ir, default, new[]
+            {
+                V(0f, 0f), V(0f, 0.0075f), V(0.05f, 0.0075f), V(0.056f, 0.0105f), V(0.078f, 0.0105f), V(0.078f, 0.008f), V(0.074f, 0.008f), V(0.074f, 0f),
+            }, 28, 35f);
+            k.Lathe(Ir, ir, default, new[] { V(0.0745f, 0.008f), V(0.0745f, 0f) }, 28);
+            k.Lathe(Rub, ir, default, new[] { V(0.006f, 0f), V(0.006f, 0.0082f), V(0.014f, 0.0082f), V(0.014f, 0f) }, 28, 30f, 18, 0.08f);
+
+            // Embase haute sous le carter, mâchoires et levier de blocage rapide à droite.
+            k.Box(Met, new Vector3(0f, (y - housR + 0.006f) * 0.5f + 0.004f, 0.005f), new Vector3(0.024f, y - housR + 0.004f, 0.075f), 0.002f, default, Worn);
+            Clamp(k, -0.015f, 0.02f, Alu);
+            Clamp(k, 0.028f, 0.02f, Alu);
+            k.Box(Alu, new Vector3(0.0175f, 0.002f, 0.006f), new Vector3(0.004f, 0.006f, 0.036f), 0.0012f, Quaternion.Euler(0f, -8f, 0f));
+            k.Build("Body", root.transform, $"{MeshDir}/{Optic.NightVision}.asset", DigitalPalette(false));
+            return DigitalView(root, Optic.NightVision, front, button);
+        }
+
+        /// <summary>
+        /// Thermique : boîtier anguleux en polymère noir, pare-soleil carré autour d'un verre au germanium (reflets
+        /// violets), clapet de protection ouvert vers le haut, trois boutons et une molette crantée sur le dessus,
+        /// trappe de pile sur le flanc droit, cache de prise sur le gauche, embase intégrée à levier.
+        /// </summary>
+        static OpticView BuildThermal()
+        {
+            var root = new GameObject(Optic.Thermal.ToString());
+            root.AddComponent<OpticView>().Type = Optic.Thermal;
+            const float y = DigitalAxisY, back = -0.064f, body = 0.088f, front = 0.116f, w = 0.054f, h = 0.058f;
+            var axis = new Vector3(0f, y, 0f);
+            var k = new MeshKit();
+
+            // Boîtier à pans coupés, arête dorsale, oculaire rond.
+            k.Box(Met, new Vector3(0f, y, (back + body) * 0.5f), new Vector3(w, h, body - back), 0.011f);
+            k.Box(Met, new Vector3(0f, y + h * 0.5f + 0.002f, -0.012f), new Vector3(0.03f, 0.006f, 0.09f), 0.0025f);
+            k.Lathe(Met, axis, default, new[] { V(back + 0.003f, 0f), V(back + 0.003f, 0.021f), V(back - 0.012f, 0.0198f), V(back - 0.012f, 0f) }, 40, 35f);
+            k.Lathe(Rub, axis, default, new[] { V(back - 0.011f, 0f), V(back - 0.011f, 0.0208f), V(back - 0.002f, 0.0208f), V(back - 0.002f, 0f) }, 40, 30f, 30, 0.06f);
+            Eyecup(k, axis, back - 0.012f, 0.007f);
+
+            // Pare-soleil carré, bague de l'objectif, verre au germanium en retrait.
+            const float t = 0.004f, hw = 0.033f, hood = front - body;
+            float hz = body + hood * 0.5f;
+            k.Box(Met, new Vector3(0f, y + hw - t * 0.5f, hz), new Vector3(2f * hw, t, hood), 0.0015f);
+            k.Box(Met, new Vector3(0f, y - hw + t * 0.5f, hz), new Vector3(2f * hw, t, hood), 0.0015f);
+            for (int sx = -1; sx <= 1; sx += 2)
+                k.Box(Met, new Vector3(sx * (hw - t * 0.5f), y, hz), new Vector3(t, 2f * hw - 2f * t, hood), 0.0015f);
+            k.Box(Met, new Vector3(0f, y, body + 0.001f), new Vector3(2f * hw, 2f * hw, 0.004f), 0.001f);
+            k.Lathe(Alu, axis, default, new[] { V(body, 0f), V(body, 0.0285f), V(body + 0.009f, 0.0285f), V(body + 0.009f, 0.0255f), V(body + 0.006f, 0.0255f), V(body + 0.006f, 0f) }, 48, 35f);
+            k.Lathe(Glass, axis, default, new[] { V(body + 0.0065f, 0.0255f), V(body + 0.0065f, 0f) }, 48);
+
+            // Clapet de protection ouvert : charnière en haut du pare-soleil, volet relevé, légèrement penché vers l'avant.
+            var hinge = new Vector3(0f, y + hw + 0.002f, front - 0.003f);
+            k.Cylinder(Steel, hinge + new Vector3(-0.02f, 0f, 0f), Quaternion.Euler(0f, 90f, 0f), 0.0025f, 0f, 0.04f, 0.0005f, 12);
+            var flap = Quaternion.Euler(105f, 0f, 0f);
+            k.Box(Rub, hinge + flap * new Vector3(0f, 0f, -hw), new Vector3(2f * hw - 0.004f, 0.004f, 2f * hw - 0.004f), 0.002f, flap);
+
+            // Commandes sur le dessus : trois boutons (celui du milieu = palette), molette crantée devant.
+            float top = y + h * 0.5f + 0.005f;
+            for (int i = 0; i < 3; i++)
+                k.Box(Rub, new Vector3(0f, top + 0.0015f, -0.046f + i * 0.013f), new Vector3(0.011f, 0.003f, 0.009f), 0.0012f);
+            var button = new Vector3(0f, top + 0.003f, -0.033f);
+            k.Lathe(Alu, new Vector3(0f, top - 0.001f, 0.022f), Quaternion.Euler(-90f, 0f, 0f), new[]
+            {
+                V(0f, 0f), V(0f, 0.0105f), V(0.009f, 0.0105f), V(0.0105f, 0.009f), V(0.0105f, 0f),
+            }, 48, 35f, 30, 0.07f);
+
+            // Trappe de pile (droite) avec son loquet, cache de prise en caoutchouc (gauche).
+            k.Box(Met, new Vector3(w * 0.5f + 0.002f, y - 0.004f, -0.005f), new Vector3(0.004f, 0.032f, 0.07f), 0.0015f);
+            k.Box(Alu, new Vector3(w * 0.5f + 0.0045f, y - 0.004f, 0.022f), new Vector3(0.003f, 0.012f, 0.008f), 0.0008f);
+            k.Box(Rub, new Vector3(-w * 0.5f - 0.0012f, y - 0.01f, -0.04f), new Vector3(0.0025f, 0.014f, 0.02f), 0.001f);
+
+            // Embase intégrée, mâchoires et levier de blocage rapide à gauche.
+            k.Box(Met, new Vector3(0f, (y - h * 0.5f) * 0.5f + 0.004f, 0.005f), new Vector3(0.03f, y - h * 0.5f + 0.002f, 0.07f), 0.002f);
+            Clamp(k, -0.012f, 0.02f, Alu);
+            Clamp(k, 0.026f, 0.02f, Alu);
+            k.Box(Alu, new Vector3(-0.0175f, 0.002f, 0.007f), new Vector3(0.004f, 0.006f, 0.034f), 0.0012f, Quaternion.Euler(0f, 8f, 0f));
+            k.Build("Body", root.transform, $"{MeshDir}/{Optic.Thermal}.asset", DigitalPalette(true));
+            return DigitalView(root, Optic.Thermal, front, button);
         }
 
         static Vector3 P(float z, float y, float r = 0f) => new Vector3(z, y, r);
@@ -249,10 +345,10 @@ namespace VRFPS.EditorTools
         }
 
         /// <summary>Mâchoires de serrage de part et d'autre du rail (largeur 21,2 mm), vis transversale.</summary>
-        static void Clamp(MeshKit k, float z, float length)
+        static void Clamp(MeshKit k, float z, float length, int sub = Met)
         {
             for (int sx = -1; sx <= 1; sx += 2)
-                k.Box(Met, new Vector3(sx * 0.0127f, 0.0005f, z), new Vector3(0.0034f, 0.009f, length), 0.0008f, default, Worn);
+                k.Box(sub, new Vector3(sx * 0.0127f, 0.0005f, z), new Vector3(0.0034f, 0.009f, length), 0.0008f, default, Worn);
             k.Cylinder(Steel, new Vector3(0.0144f, -0.0015f, z), Quaternion.Euler(0f, 90f, 0f), 0.0032f, 0f, 0.0025f, 0.0005f, 16);
         }
 
