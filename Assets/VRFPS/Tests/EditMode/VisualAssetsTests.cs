@@ -57,6 +57,8 @@ namespace VRFPS.Tests
             {
                 if (v.MuzzleFlash && r.transform.IsChildOf(v.MuzzleFlash.transform)) continue;
                 if (v.MagWellGlow && r.transform.IsChildOf(v.MagWellGlow.transform)) continue; // surbrillance Holo
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf && mf.sharedMesh && mf.sharedMesh.name.StartsWith("Round_")) continue; // munition (E11), matériaux unis
                 foreach (var m in r.sharedMaterials)
                 {
                     Assert.IsNotNull(m, $"{v.name}/{r.name}");

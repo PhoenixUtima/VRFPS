@@ -18,6 +18,7 @@ namespace VRFPS.EditorTools
 
         public static void BuildAll()
         {
+            RoundMeshes.Reset();
             FxBuilder.BuildAll(); // effets (particules, douilles, marques) : Prefabs/Fx, Resources/VRFPS/FxLibrary
             var weapons = WeaponPrefabBuilder.BuildAll();
             var optics = OpticPrefabBuilder.BuildAll();
@@ -47,6 +48,10 @@ namespace VRFPS.EditorTools
             var belt = root.GetComponent<ShellBandolier>();
             belt.Belt = WeaponPrefabBuilder.BuildBandolier();
             belt.Shell = WeaponPrefabBuilder.BuildShell();
+            var loose = root.GetComponent<LooseRounds>();
+            loose.Rounds = new GameObject[4];
+            foreach (var t in new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308 })
+                loose.Rounds[(int)t] = WeaponPrefabBuilder.BuildLooseRound(t);
             chest.MagazinePrefabs = new MagazineView[4];
             foreach (var t in new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308 })
                 chest.MagazinePrefabs[(int)t] = WeaponPrefabBuilder.BuildMagazine(t);

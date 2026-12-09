@@ -29,6 +29,7 @@ namespace VRFPS.Player
         CasingHands _casings;
         ChestRig _chest;
         ShellBandolier _shells;
+        LooseRounds _rounds;
         MagWellHands _wells;
         ActionGrip _action;
         readonly GrabChain _grabs = new GrabChain();
@@ -54,6 +55,7 @@ namespace VRFPS.Player
             _opticWheel = GetComponent<OpticWheel>();
             _chest = GetComponent<ChestRig>();
             _shells = GetComponent<ShellBandolier>();
+            _rounds = GetComponent<LooseRounds>();
             _wells = GetComponent<MagWellHands>();
             _action = GetComponent<ActionGrip>();
             if (_action) Register(GrabOrder.Action, HandGrab.Of(_action.TryGrab, _action.Release));
@@ -66,6 +68,7 @@ namespace VRFPS.Player
             Register(GrabOrder.Holster, HandGrab.Of(TryDraw));
             if (_chest) Register(GrabOrder.DroppedMag, HandGrab.Of(_chest.TryPickUp));
             Register(GrabOrder.DroppedWeapon, HandGrab.Of(TryPickUp));
+            if (_rounds) Register(GrabOrder.LooseRound, HandGrab.Of(_rounds.TryGrab, (h, v) => _rounds.Release(h, v)));
             if (_casings) Register(GrabOrder.Casing, HandGrab.Of(_casings.TryGrab, (h, v) => _casings.Release(h)));
         }
 
@@ -109,6 +112,7 @@ namespace VRFPS.Player
         {
             if (!IsOwner) return;
             if (_shells && _shells.Holds(hand)) return; // cartouche en main (E8) : la main ne prend rien d'autre
+            if (_rounds && _rounds.Holds(hand)) return; // cartouche à l'unité en main (E11)
             _grabs.TryGrab(hand, _avatar.Hand(hand).position);
         }
 

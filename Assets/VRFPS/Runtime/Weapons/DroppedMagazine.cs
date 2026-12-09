@@ -125,9 +125,12 @@ namespace VRFPS.Weapons
             return null;
         }
 
+        PlayerMagazines _ownerMags;
+
         void BuildVisual()
         {
             var owner = OwnerMags();
+            _ownerMags = owner;
             var chest = owner ? owner.GetComponent<ChestRig>() : null;
             var prefab = chest && (int)Type < chest.MagazinePrefabs.Length ? chest.MagazinePrefabs[(int)Type] : null;
             name = "Dropped Magazine " + Type;
@@ -150,6 +153,13 @@ namespace VRFPS.Weapons
         {
             if (!Body || (View && !View.gameObject.activeInHierarchy)) return float.PositiveInfinity;
             return Vector3.Distance(Body.ClosestPoint(palm), palm);
+        }
+
+        void LateUpdate()
+        {
+            // Haut du chargeur (E11) d'après le miroir du propriétaire.
+            var m = View && _ownerMags ? _ownerMags.Mirror.Magazine(Mag) : null;
+            if (m != null) View.ShowRounds(m.Rounds);
         }
 
         void Update()

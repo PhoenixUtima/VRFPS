@@ -275,12 +275,12 @@ namespace VRFPS.Fx
             }
         }
 
-        void EjectCasing(WeaponView view, WeaponId id, Transform shooterRoot, float now)
+        void EjectCasing(WeaponView view, WeaponId id, Transform shooterRoot, float now, bool live = false)
         {
             var e = FxRules.Ejection(id);
             var c = _casings.Get();
             if (!c) return;
-            ConfigureCasing(c, e.Kind);
+            ConfigureCasing(c, e.Kind, live);
             var wt = view.transform;
             var pos = wt.TransformPoint(e.Port);
             var vel = wt.TransformDirection(FxRules.EjectVelocity(e, Random.value, Random.value, Random.value));
@@ -293,22 +293,19 @@ namespace VRFPS.Fx
             LastCasing = c;
         }
 
-        /// <summary>
-        /// Balle chambrée éjectée par une manœuvre de culasse. Provisoire : même objet qu'une douille (attrapable comme
-        /// elle), sans pointe de balle.
-        /// </summary>
+        /// <summary>Balle chambrée éjectée par une manœuvre de culasse : cartouche entière (attrapable comme une douille).</summary>
         public void EjectRound(WeaponView view, WeaponId id)
         {
-            if (view) EjectCasing(view, id, view.transform.root, Time.time);
+            if (view) EjectCasing(view, id, view.transform.root, Time.time, live: true);
         }
 
-        /// <summary>Cartouche lâchée hors de la cartouchière (E8) : tombe avec l'élan de la main. Provisoire : modèle de douille.</summary>
+        /// <summary>Cartouche lâchée hors de la cartouchière (E8) : tombe avec l'élan de la main.</summary>
         public void DropShell(Vector3 position, Vector3 velocity, Transform ownerRoot)
         {
             var c = _casings.Get();
             if (!c) return;
             float now = Time.time;
-            ConfigureCasing(c, CasingKind.Shell);
+            ConfigureCasing(c, CasingKind.Shell, live: true);
             c.gameObject.SetActive(true);
             if (ownerRoot) IgnoreShooter(c.Collider, ownerRoot, now);
             var spin = new Vector3(Random.Range(-6f, 6f), Random.Range(-6f, 6f), Random.Range(-6f, 6f));
@@ -371,14 +368,20 @@ namespace VRFPS.Fx
             ThrowCasing(c, new Pose(c.transform.position, c.transform.rotation), Vector3.zero, Vector3.zero, null);
         }
 
-        void ConfigureCasing(Casing c, CasingKind kind)
+        void ConfigureCasing(Casing c, CasingKind kind, bool live = false)
         {
             int k = (int)kind;
-            if (c.Filter && _lib) c.Filter.sharedMesh = _lib.CasingMeshes[k];
-            if (c.Renderer && _casingMats[k] != null) c.Renderer.sharedMaterials = _casingMats[k];
+            var liveMesh = live && _lib && _lib.RoundMeshes != null && k < _lib.RoundMeshes.Length ? _lib.RoundMeshes[k] : null;
+            live = liveMesh;
+            if (c.Filter && _lib) c.Filter.sharedMesh = live ? liveMesh : _lib.CasingMeshes[k];
+            if (c.Renderer)
+            {
+                if (live) c.Renderer.sharedMaterials = kind == CasingKind.Shell ? _lib.ShellRoundMats : _lib.RoundMats;
+                else if (_casingMats[k] != null) c.Renderer.sharedMaterials = _casingMats[k];
+            }
             if (c.Collider)
             {
-                var (length, radius) = FxRules.CasingSize(kind);
+                var (length, radius) = live ? FxRules.RoundSize(kind) : FxRules.CasingSize(kind);
                 c.Collider.direction = 2;
                 c.Collider.center = Vector3.zero;
                 c.Collider.radius = radius;

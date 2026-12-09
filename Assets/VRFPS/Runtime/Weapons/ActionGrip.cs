@@ -158,6 +158,8 @@ namespace VRFPS.Weapons
         public bool BoltCatch()
         {
             if (!IsOwner || !IsSpawned || !_rig || !_mags) return false;
+            // Chargeur en main droite : B fait tomber une cartouche (E11), pas d'arrêtoir.
+            if (_chest && _chest.Carries(HandSide.Right)) return false;
             var v = _rig.Current;
             var inHand = _loadout ? _loadout.InHandItem : null;
             if (!v || !inHand.HasValue || v.Item != inHand.Value || !ActionRules.HasBoltCatch(v.Id)) return false;

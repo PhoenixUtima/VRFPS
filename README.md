@@ -36,6 +36,7 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Manœuvrer le verrou (fusil de précision) | main libre sur la boule du levier (gâchette latérale) : lever le levier (au moins 45°), tirer le verrou vers soi (la douille sort), le repousser (une balle monte), rabaisser le levier ; lâché tout en avant il retombe seul, lâché reculé il reste ouvert |
 | Armer (fusil d'assaut) | main libre sur le levier en T à l'arrière, sous le bout du rail (gâchette latérale) : le tirer vers soi (la balle sort vers 4 cm), le lâcher : il revient seul et chambre ; tiré à moitié, la balle se voit dans la fenêtre |
 | Bloquer / libérer la culasse (pistolet, fusil d'assaut) | **B** : glissière ou levier tiré au bout → culasse bloquée ouverte (la balle chambrée sort) ; culasse bloquée → B la libère, elle avance et chambre |
+| Cartouches à l'unité (pistolet, fusils) | chargeur en **main droite + B** : la cartouche du dessus tombe ; la ramasser (main libre, gâchette latérale, en l'air ou au sol) ; l'approcher de la fenêtre d'éjection d'une arme tenue par l'autre main, sans chargeur et chambre vide : elle est chambrée (culasse bloquée → elle se ferme) ; l'approcher du haut d'un chargeur tenu par l'autre main : elle y retourne ; lâchée ailleurs, elle retombe ; le haut du chargeur montre ses deux dernières cartouches |
 | Charger des cartouches | prendre une cartouche à la cartouchière (hanche côté main faible, gâchette latérale), l'approcher de la fenêtre sous le fusil à pompe tenu par l'autre main : elle entre seule ; lâchée près de la cartouchière elle y retourne, ailleurs elle est perdue |
 | Changer le mode de tir (coup par coup / rafale / auto) | **A** |
 | Dégainer une arme longue | main par-dessus l'épaule (droite : fusil, gauche : précision au départ), gâchette latérale |
@@ -141,4 +142,10 @@ Ces points ne peuvent pas être testés automatiquement :
   fenêtre, le levier ne bouge pas ; dernière balle → culasse bloquée ouverte, levier en avant ; nouveau chargeur puis B → chambré ;
   levier ou glissière tiré + B → reste ouverte ; une main sur la glissière, le levier ou le verrou ne tient jamais l'arme à deux mains ;
   un autre joueur voit le levier et la culasse bouger.
+- **Cartouches (E11)** : haut de chargeur avec deux cartouches décalées (la dernière change de côté à chaque balle, rien si
+  vide), en main, en poche et au sol ; chargeur en main droite + B → une cartouche tombe (pas d'arrêtoir dans ce cas) ;
+  la rattraper en l'air ou au sol ; ramassée près du chargeur, elle n'y retourne qu'après s'en être éloignée puis
+  rapprochée ; chambrée à la main dans le pistolet, le fusil d'assaut, le fusil de précision (pas avec un chargeur engagé,
+  pas le fusil à pompe, pas une mauvaise munition) ; cartouches réalistes partout (chambre, éjectée, cartouchière) ;
+  un autre joueur voit tomber et disparaître les cartouches ; remplir les munitions efface celles au sol.
 - **Performance** : au moins 72 images/s en permanence, lunette ×8 comprise (Frame Timing / OVR Metrics).

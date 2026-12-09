@@ -31,6 +31,7 @@ namespace VRFPS.Core
         public const int DroppedOptic = 700;   // viseur au sol (étape 11)
         public const int DroppedMag = 750;     // chargeur au sol à soi (E3)
         public const int DroppedWeapon = 800;  // arme au sol
+        public const int LooseRound = 850;     // cartouche tombée d'un chargeur (E11)
         public const int Casing = 900;         // douille (en dernier)
     }
 

@@ -13,5 +13,33 @@ namespace VRFPS.Weapons
         public Transform GripPoint;
         /// <summary>Chargeur représenté (copies affichées).</summary>
         public ItemId Item;
+
+        /// <summary>Haut du chargeur (E11) : une cartouche par rang (côté 0, côté 1).</summary>
+        public GameObject[] TopRounds = new GameObject[2];
+        /// <summary>Hauteur de la cartouche du dessus, puis de celle d'en dessous (repère du chargeur).</summary>
+        public float RoundTopY, RoundSecondY;
+
+        /// <summary>Balles affichées en dernier (−1 : jamais).</summary>
+        public int ShownRounds { get; private set; } = -1;
+
+        /// <summary>Montre le haut du chargeur pour ce nombre de balles : la plus haute change de côté à chaque balle, rien s'il est vide.</summary>
+        public void ShowRounds(int rounds)
+        {
+            if (rounds == ShownRounds) return;
+            ShownRounds = rounds;
+            var (top, second) = MagazineTop.Shown(rounds);
+            int side = MagazineTop.TopSide(rounds);
+            for (int i = 0; i < TopRounds.Length && i < 2; i++)
+            {
+                var r = TopRounds[i];
+                if (!r) continue;
+                bool isTop = i == side;
+                bool on = isTop ? top : second;
+                if (r.activeSelf != on) r.SetActive(on);
+                var p = r.transform.localPosition;
+                p.y = isTop ? RoundTopY : RoundSecondY;
+                r.transform.localPosition = p;
+            }
+        }
     }
 }

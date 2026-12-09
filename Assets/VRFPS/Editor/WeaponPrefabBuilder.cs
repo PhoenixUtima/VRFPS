@@ -93,14 +93,9 @@ namespace VRFPS.EditorTools
                 // Toute la glissière se prend pour la manœuvrer (pas seulement les stries arrière).
                 v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", new Vector3(0f, 0.055f, 0.058f), new Vector3(0.032f, 0.036f, 0.212f));
                 sightsParent = v.ActionMoving;
-                // Balle chambrée (étui laiton, pointe), dans l'axe du canon ; l'étui dépasse en arrière du bloc de culasse.
-                var round = new MeshKit();
-                var axis = new Vector3(0f, d.BoreY, 0f);
-                round.Cylinder(0, axis, default, 0.0045f, -0.008f, 0.019f, 0.0006f, 20);
-                round.Cylinder(0, axis, default, 0.0036f, 0.019f, 0.029f, 0.0027f, 16);
-                var brass = Materials.Textured("ChamberBrass", "GunWorn", 0.05f, new Color(0.95f, 0.72f, 0.36f));
-                v.ChamberRound = round.Build("ChamberRound", root.transform, $"{MeshDir}/{spec.Id}_Chamber.asset", new[] { brass }, castShadows: false);
-                v.ChamberRound.SetActive(false);
+                // Balle chambrée (E11 : vraie cartouche), dans l'axe du canon ; l'étui dépasse en arrière du bloc de culasse.
+                v.ChamberRound = ChamberRoundAt(AmmoType.Pistol9, root.transform, new Vector3(0f, d.BoreY, -0.008f));
+                v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.012f, d.BoreY + 0.004f, 0.004f));
                 // Main de soutien : poing sous le talon (le talon du chargeur descend à y = −0,077).
                 v.SupportHold = Point(root, "SupportHold", new Vector3(0f, -0.081f, -0.030f));
             }
@@ -120,11 +115,9 @@ namespace VRFPS.EditorTools
                 v.EjectionBolt = bolt.Build("EjectionBolt", root.transform, $"{MeshDir}/{spec.Id}_Bolt.asset", mats).transform;
                 v.EjectionBolt.localPosition = new Vector3(0.0156f, 0.071f, EjectPortZ0);
                 v.EjectionPortLength = EjectPortLength;
-                // Cartouche de chambre vue dans la fenêtre (cartouche ou douille tirée, même aspect), sous la culasse.
-                var hull = new MeshKit();
-                hull.Cylinder(0, new Vector3(0.0072f, 0.071f, 0f), default, 0.0090f, EjectPortZ0 + 0.002f, EjectPortZ0 + EjectPortLength - 0.002f, 0.001f, 20);
-                v.ChamberRound = hull.Build("ChamberRound", root.transform, $"{MeshDir}/{spec.Id}_Chamber.asset", new[] { Materials.Textured("ChamberShellRed", "GunWorn", 0.05f, new Color(0.75f, 0.1f, 0.07f)) }, castShadows: false);
-                v.ChamberRound.SetActive(false);
+                // Cartouche de chambre vue dans la fenêtre (cartouche ou douille tirée, même aspect), sous la culasse : la
+                // vraie cartouche (E11), réduite au diamètre de la chambre affichée.
+                v.ChamberRound = ChamberRoundAt(AmmoType.Shell12, root.transform, new Vector3(0.0072f, 0.071f, EjectPortZ0 + 0.002f), 0.87f);
             }
             if (spec.Id == WeaponId.Rifle)
             {
@@ -141,13 +134,8 @@ namespace VRFPS.EditorTools
                 v.EjectionBolt.localPosition = new Vector3(0.0140f, RiflePortY, RiflePortZ0);
                 v.EjectionPortLength = RiflePortLength;
                 // Balle de 5,56 affleurant la fenêtre : vue au contrôle de chambre.
-                var round = new MeshKit();
-                var axis = new Vector3(0.0083f, RiflePortY, 0f);
-                round.Cylinder(0, axis, default, 0.0048f, RiflePortZ0 + 0.003f, RiflePortZ0 + 0.040f, 0.0007f, 20);
-                round.Cylinder(0, axis, default, 0.0030f, RiflePortZ0 + 0.040f, RiflePortZ0 + RiflePortLength - 0.002f, 0.0026f, 16);
-                var brass = Materials.Textured("ChamberBrass", "GunWorn", 0.05f, new Color(0.95f, 0.72f, 0.36f));
-                v.ChamberRound = round.Build("ChamberRound", root.transform, $"{MeshDir}/{spec.Id}_Chamber.asset", new[] { brass }, castShadows: false);
-                v.ChamberRound.SetActive(false);
+                v.ChamberRound = ChamberRoundAt(AmmoType.Rifle556, root.transform, new Vector3(0.0083f, RiflePortY, RiflePortZ0 + 0.001f));
+                v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.020f, RiflePortY, RiflePortZ0 + RiflePortLength / 2f));
             }
             if (spec.Id == WeaponId.Sniper)
             {
@@ -165,14 +153,10 @@ namespace VRFPS.EditorTools
                 v.EjectionBolt = port.Build("EjectionBolt", root.transform, $"{MeshDir}/{spec.Id}_PortBolt.asset", mats).transform;
                 v.EjectionBolt.localPosition = new Vector3(0.0186f, d.BoreY + 0.003f, SniperPortZ0);
                 v.EjectionPortLength = SniperPortLength;
-                // Balle de chambre (étui laiton, pointe cuivrée) affleurant la fenêtre : vue au contrôle de chambre.
-                var round = new MeshKit();
-                var axis = new Vector3(0.0118f, d.BoreY + 0.003f, 0f);
-                round.Cylinder(0, axis, default, 0.0058f, SniperPortZ0 + 0.003f, SniperPortZ0 + 0.042f, 0.0008f, 20);
-                round.Cylinder(0, axis, default, 0.0040f, SniperPortZ0 + 0.042f, SniperPortZ0 + SniperPortLength - 0.002f, 0.0035f, 16);
-                var brass = Materials.Textured("ChamberBrass", "GunWorn", 0.05f, new Color(0.95f, 0.72f, 0.36f));
-                v.ChamberRound = round.Build("ChamberRound", root.transform, $"{MeshDir}/{spec.Id}_Chamber.asset", new[] { brass }, castShadows: false);
-                v.ChamberRound.SetActive(false);
+                // Balle de chambre (étui laiton, pointe cuivrée) affleurant la fenêtre : vue au contrôle de chambre ; elle
+                // est raccourcie pour tenir dans la fenêtre affichée.
+                v.ChamberRound = ChamberRoundAt(AmmoType.Sniper308, root.transform, new Vector3(0.0118f, d.BoreY + 0.003f, SniperPortZ0 + 0.001f), 0.96f, 0.78f);
+                v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.026f, d.BoreY + 0.003f, SniperPortZ0 + SniperPortLength / 2f));
             }
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
             if (spec.Id != WeaponId.Shotgun)
@@ -304,28 +288,45 @@ namespace VRFPS.EditorTools
             return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/Pouch.prefab");
         }
 
-        static Material[] ShellMats() => new[]
+        /// <summary>
+        /// Cartouche de chambre (E11) : la vraie cartouche, culot à <paramref name="basePos"/> (repère de l'arme), pointe vers
+        /// l'avant, éteinte. scale : diamètre ; lengthScale : longueur (fenêtre plus courte que la cartouche).
+        /// </summary>
+        static GameObject ChamberRoundAt(AmmoType t, Transform root, Vector3 basePos, float scale = 1f, float lengthScale = 1f)
         {
-            Materials.Get("ShellRed", new Color(0.62f, 0.07f, 0.05f), smoothness: 0.55f),
-            Materials.Get("ShellBrass", new Color(0.78f, 0.58f, 0.26f), smoothness: 0.72f),
-        };
-
-        /// <summary>Maillage de la cartouche : tube rouge, culot laiton à l'arrière ; centre à l'origine, axe sur z.</summary>
-        static MeshKit ShellKit()
-        {
-            var (len, r) = VRFPS.Fx.FxRules.CasingSize(VRFPS.Fx.CasingKind.Shell);
-            var k = new MeshKit();
-            k.Cylinder(0, Vector3.zero, Quaternion.identity, r, -len / 2f + 0.012f, len / 2f, 0.001f, 16);
-            k.Cylinder(1, Vector3.zero, Quaternion.identity, r * 1.06f, -len / 2f, -len / 2f + 0.012f, 0.0008f, 16);
-            return k;
+            float half = RoundMeshes.Size(t).length / 2f * scale * lengthScale;
+            var go = RoundMeshes.Spawn(t, "ChamberRound", root, basePos + new Vector3(0f, 0f, half), Quaternion.identity);
+            go.transform.localScale = new Vector3(scale, scale, scale * lengthScale);
+            go.SetActive(false);
+            return go;
         }
 
-        /// <summary>Cartouche tenue en main (E8) : rouge, culot laiton, axe sur z.</summary>
+        /// <summary>Cartouche tenue en main (E8) : la vraie cartouche de chasse (E11), axe sur z.</summary>
         public static GameObject BuildShell()
         {
             var root = new GameObject("Shell");
-            ShellKit().Build("Model", root.transform, $"{AmmoMeshDir}/Shell.asset", ShellMats());
+            RoundMeshes.Spawn(AmmoType.Shell12, "Model", root.transform, Vector3.zero, Quaternion.identity, shadows: true);
             return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/Shell.prefab");
+        }
+
+        /// <summary>
+        /// Cartouche tombée ou tenue à l'unité (E11) : vraie cartouche, corps physique (capsule sur z, masse de quelques
+        /// grammes) ; origine au centre.
+        /// </summary>
+        public static GameObject BuildLooseRound(AmmoType t)
+        {
+            var root = new GameObject("Round_" + t);
+            RoundMeshes.Spawn(t, "Model", root.transform, Vector3.zero, Quaternion.identity, shadows: true);
+            var (len, r) = RoundMeshes.Size(t);
+            var col = root.AddComponent<CapsuleCollider>();
+            col.direction = 2;
+            col.radius = r;
+            col.height = len;
+            var body = root.AddComponent<Rigidbody>();
+            body.mass = t == AmmoType.Sniper308 ? 0.025f : 0.012f;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/Round_{t}.prefab");
         }
 
         /// <summary>
@@ -343,10 +344,8 @@ namespace VRFPS.EditorTools
                     new Vector3(0.004f, h * 0.5f, 0.016f), 0.001f);
             var root = new GameObject("Bandolier");
             k.Build("Model", root.transform, $"{AmmoMeshDir}/Bandolier.asset", new[] { leather });
-            var shellMesh = ShellKit().Build("Tmp", null, $"{AmmoMeshDir}/BandolierShell.asset", ShellMats());
-            var mesh = shellMesh.GetComponent<MeshFilter>().sharedMesh;
-            Object.DestroyImmediate(shellMesh);
-            var mats = ShellMats();
+            var mesh = RoundMeshes.Live(AmmoType.Shell12);
+            var mats = RoundMeshes.Mats(AmmoType.Shell12);
             for (int i = 0; i < ShellBandolierLoops; i++)
             {
                 var loop = new GameObject("Loop" + i);
@@ -362,6 +361,22 @@ namespace VRFPS.EditorTools
         const int ShellBandolierLoops = VRFPS.Core.BandolierLayout.Capacity;
 
         /// <summary>
+        /// Haut ouvert d'un chargeur (E11) : parois avant et arrière, flancs, lèvres repliées vers l'intérieur qui retiennent
+        /// la cartouche du dessus ; de y = −open à 0. Le fond de l'ouverture (haut du corps) fait office d'élévateur.
+        /// </summary>
+        static void FeedLips(MeshKit k, int sub, float wide, float thick, float open)
+        {
+            const float t = 0.0012f;
+            k.Box(sub, new Vector3(wide / 2f - t / 2f, -open / 2f, 0f), new Vector3(t, open, thick), 0.0004f);
+            k.Box(sub, new Vector3(-wide / 2f + t / 2f, -open / 2f, 0f), new Vector3(t, open, thick), 0.0004f);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                k.Box(sub, new Vector3(0f, -open / 2f, s * (thick / 2f - t / 2f)), new Vector3(wide, open, t), 0.0004f);
+                k.Box(sub, new Vector3(0f, -0.0006f, s * (thick / 2f - 0.0022f)), new Vector3(wide * 0.8f, 0.0012f, 0.0032f), 0.0004f);
+            }
+        }
+
+        /// <summary>
         /// Chargeur, origine au centre du haut ; corps vers le bas, face avant (balles) vers +x, épaisseur sur z, comme
         /// rangé dans une poche. <c>GripPoint</c> : la main le tient comme une poignée, balles vers l'avant.
         /// </summary>
@@ -369,35 +384,40 @@ namespace VRFPS.EditorTools
         {
             var k = new MeshKit();
             float height;
+            // Haut ouvert (E11) : le corps s'arrête à « open » sous le haut ; parois avant, arrière et lèvres jusqu'au haut, les
+            // cartouches sont dedans.
+            var (rlen, rr) = RoundMeshes.Size(type);
+            float open = rr * 2.6f;
             switch (type)
             {
                 case AmmoType.Pistol9: // droit 2,4 × 12 × 3,2 cm
                     height = 0.12f;
-                    k.Box(Met, new Vector3(0f, -0.06f, 0f), new Vector3(0.032f, 0.112f, 0.024f), 0.002f);
+                    k.Box(Met, new Vector3(0f, -0.06f - open / 2f, 0f), new Vector3(0.032f, 0.112f - open, 0.024f), 0.002f);
+                    FeedLips(k, Met, 0.032f, 0.024f, open);
                     k.Box(Poly, new Vector3(0f, -0.116f, 0f), new Vector3(0.036f, 0.008f, 0.027f), 0.002f); // talon
-                    k.Box(Steel, new Vector3(0.006f, -0.002f, 0f), new Vector3(0.012f, 0.004f, 0.009f), 0.001f); // cartouche
                     break;
                 case AmmoType.Rifle556: // courbe : 3 tronçons inclinés de 6 × 6,5 × 2,4 cm
                 {
                     height = 0.19f;
-                    var p = new Vector3(0f, 0f, 0f);
+                    FeedLips(k, Met, 0.06f, 0.024f, open);
+                    var p = new Vector3(0f, -open, 0f);
+                    float seg = (0.195f - open) / 3f;
                     for (int i = 0; i < 3; i++)
                     {
                         var rot = Quaternion.Euler(0f, 0f, 6f + i * 9f); // le bas part vers l'avant (+x)
-                        var c = p + rot * new Vector3(0f, -0.0325f, 0f);
-                        k.Box(Met, c, new Vector3(0.06f, 0.066f, 0.024f), 0.002f, rot);
-                        p += rot * new Vector3(0f, -0.065f, 0f);
+                        var c = p + rot * new Vector3(0f, -seg / 2f, 0f);
+                        k.Box(Met, c, new Vector3(0.06f, seg + 0.001f, 0.024f), 0.002f, rot);
+                        p += rot * new Vector3(0f, -seg, 0f);
                     }
                     var foot = Quaternion.Euler(0f, 0f, 24f);
                     k.Box(Poly, p + foot * new Vector3(0f, -0.004f, 0f), new Vector3(0.064f, 0.008f, 0.027f), 0.002f, foot);
-                    k.Box(Steel, new Vector3(0.012f, -0.002f, 0f), new Vector3(0.022f, 0.004f, 0.01f), 0.001f);
                     break;
                 }
                 default: // 7,62 court 2,2 × 9 × 7 cm
                     height = 0.09f;
-                    k.Box(Poly, new Vector3(0f, -0.045f, 0f), new Vector3(0.07f, 0.084f, 0.022f), 0.002f);
+                    k.Box(Poly, new Vector3(0f, -0.045f - open / 2f, 0f), new Vector3(0.07f, 0.084f - open, 0.022f), 0.002f);
+                    FeedLips(k, Poly, 0.07f, 0.022f, open);
                     k.Box(Poly, new Vector3(0f, -0.088f, 0f), new Vector3(0.074f, 0.006f, 0.025f), 0.002f);
-                    k.Box(Steel, new Vector3(0.012f, -0.002f, 0f), new Vector3(0.03f, 0.004f, 0.01f), 0.001f);
                     break;
             }
             var root = new GameObject("Magazine_" + type);
@@ -407,6 +427,18 @@ namespace VRFPS.EditorTools
                 Palette(type == AmmoType.Pistol9 ? WeaponId.Pistol : type == AmmoType.Sniper308 ? WeaponId.Sniper : WeaponId.Rifle));
             v.GripPoint = Point(root, "GripPoint", new Vector3(0f, -Mathf.Min(0.045f, height * 0.4f), 0f));
             v.GripPoint.localRotation = Quaternion.Euler(0f, 90f, 0f); // avant de la main (+z) = balles (+x)
+            // Haut du chargeur (E11) : deux cartouches couchées, pointe vers l'avant (+x), sur deux rangs décalés (±z) ;
+            // MagazineView place la plus haute selon le nombre de balles.
+            float wide = type == AmmoType.Pistol9 ? 0.032f : type == AmmoType.Rifle556 ? 0.06f : 0.07f;
+            float cx = -wide / 2f + Mathf.Min(rlen, wide - 0.003f) / 2f + 0.0015f;
+            v.RoundTopY = -rr * 0.75f;
+            v.RoundSecondY = v.RoundTopY - rr * 1.5f;
+            for (int i = 0; i < 2; i++)
+            {
+                float z = (i == 0 ? -1f : 1f) * rr * 0.86f;
+                v.TopRounds[i] = RoundMeshes.Spawn(type, "TopRound" + i, root.transform, new Vector3(cx, v.RoundTopY, z),
+                    Quaternion.Euler(0f, 90f, 0f));
+            }
             return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/Magazine_{type}.prefab").GetComponent<MagazineView>();
         }
 

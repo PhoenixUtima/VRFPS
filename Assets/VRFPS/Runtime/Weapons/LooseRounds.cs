@@ -1,0 +1,370 @@
+﻿using System.Collections.Generic;
+using Unity.Netcode;
+using UnityEngine;
+using VRFPS.Audio;
+using VRFPS.Core;
+using VRFPS.Net;
+using VRFPS.Player;
+
+namespace VRFPS.Weapons
+{
+    /// <summary>
+    /// Cartouches à l'unité (E11). Chez le propriétaire : chargeur en main droite + B, la cartouche du dessus tombe
+    /// (tout de suite, l'hôte confirme) ; la main libre ramasse une cartouche tombée (gâchette latérale) ; tenue, elle
+    /// est chambrée dès qu'elle approche la fenêtre d'éjection d'une arme sans chargeur tenue par l'autre main, ou rendue
+    /// dès qu'elle approche le haut d'un chargeur tenu par l'autre main ; lâchée ailleurs, elle retombe. Partout : les
+    /// cartouches tombées (objets locaux numérotés par le propriétaire) et celle tenue par chaque main, d'après le miroir.
+    /// Seul le propriétaire les ramasse ; elles n'expirent pas et disparaissent au remplissage des munitions.
+    /// </summary>
+    [DefaultExecutionOrder(112)]
+    public class LooseRounds : NetworkBehaviour
+    {
+        public const float PendingTimeout = 0.5f;
+        public const float ReleaseTimeout = 1f;
+        /// <summary>Portée de ramassage autour d'une cartouche tombée (m).</summary>
+        public const float PickReach = 0.07f;
+        /// <summary>Distance paume - fenêtre d'éjection où la cartouche est chambrée (m).</summary>
+        public const float ChamberReach = 0.06f;
+        /// <summary>Distance paume - haut du chargeur tenu où la cartouche y retourne (m).</summary>
+        public const float ReturnReach = 0.07f;
+
+        /// <summary>Cartouche physique par munition (index = AmmoType), axe sur z.</summary>
+        public GameObject[] Rounds = new GameObject[4];
+
+        PlayerAvatar _avatar;
+        PlayerMagazines _mags;
+        PlayerLoadout _loadout;
+        WeaponRig _rig;
+        ChestRig _chest;
+        ShellBandolier _shells;
+        PlayerInputs _inputs;
+
+        readonly Dictionary<ushort, (GameObject go, AmmoType type)> _ground = new Dictionary<ushort, (GameObject, AmmoType)>();
+        ushort _nextId = 1;
+        readonly bool[] _pending = new bool[2];
+        readonly float[] _pendingSince = new float[2];
+        readonly AmmoType[] _pendingType = new AmmoType[2];
+        readonly bool[] _released = new bool[2];
+        readonly float[] _releasedAt = new float[2];
+        readonly GameObject[] _handRounds = new GameObject[2];
+        readonly AmmoType[] _handTypes = new AmmoType[2];
+        /// <summary>Retour au chargeur permis : faux tant qu'une cartouche ramassée près du chargeur ne s'en est pas éloignée.</summary>
+        readonly bool[] _returnArmed = { true, true };
+        int _strips, _stripBase;
+        float _stripAt;
+
+        /// <summary>Nombre de cartouches tombées visibles ici.</summary>
+        public int GroundCount
+        {
+            get
+            {
+                Prune();
+                return _ground.Count;
+            }
+        }
+
+        /// <summary>Dernière cartouche tombée (tests), ou null.</summary>
+        public GameObject LastFallen { get; private set; }
+
+        /// <summary>Cartouche affichée dans cette main (tests), ou null.</summary>
+        public GameObject HandRound(HandSide hand) => _handRounds[(int)hand];
+
+        void Awake()
+        {
+            _avatar = GetComponent<PlayerAvatar>();
+            _mags = GetComponent<PlayerMagazines>();
+            _loadout = GetComponent<PlayerLoadout>();
+            _rig = GetComponent<WeaponRig>();
+            _chest = GetComponent<ChestRig>();
+            _shells = GetComponent<ShellBandolier>();
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            if (_mags)
+            {
+                _mags.RoundFell += OnRoundFell;
+                _mags.RoundPicked += OnRoundPicked;
+                _mags.RoundsCleared += ClearGround;
+            }
+            if (IsOwner)
+            {
+                _inputs = FindAnyObjectByType<PlayerInputs>();
+                if (_inputs) _inputs.BoltCatchPressed += OnBoltCatchPressed;
+            }
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (_mags)
+            {
+                _mags.RoundFell -= OnRoundFell;
+                _mags.RoundPicked -= OnRoundPicked;
+                _mags.RoundsCleared -= ClearGround;
+            }
+            if (_inputs) _inputs.BoltCatchPressed -= OnBoltCatchPressed;
+            ClearGround();
+            for (int i = 0; i < 2; i++) if (_handRounds[i]) Destroy(_handRounds[i]);
+        }
+
+        void OnBoltCatchPressed() => Strip();
+
+        static HandSide Other(HandSide hand) => hand == HandSide.Left ? HandSide.Right : HandSide.Left;
+
+        bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
+
+        AmmoType? MirrorRound(HandSide hand) => _mags ? _mags.Mirror.RoundInHand(hand) : null;
+
+        /// <summary>Cette main tient une cartouche à l'unité, telle qu'affichée (miroir, sauf relâchée récemment ; ou prise en attente).</summary>
+        public bool Holds(HandSide hand) => HeldType(hand).HasValue;
+
+        AmmoType? HeldType(HandSide hand)
+        {
+            int i = (int)hand;
+            if (_pending[i]) return _pendingType[i];
+            var t = MirrorRound(hand);
+            if (t.HasValue && _released[i] && Time.time - _releasedAt[i] < ReleaseTimeout) return null;
+            return t;
+        }
+
+        /// <summary>Propriétaire, bouton B : la cartouche du dessus du chargeur tenu en main droite tombe.</summary>
+        public bool Strip()
+        {
+            const HandSide hand = HandSide.Right;
+            if (!IsOwner || !IsSpawned || !_mags || !_chest || !_chest.Carries(hand)) return false;
+            var m = _mags.Mirror.InHand(hand);
+            if (m == null) return false;
+            if (m.Rounds != _stripBase || Time.time - _stripAt > PendingTimeout) _strips = 0;
+            if (m.Rounds - _strips <= 0) return false;
+            var view = _chest.HandMagView(hand);
+            Vector3 pos = view ? view.transform.position : _avatar.Hand(hand).position;
+            Quaternion rot = view ? view.transform.rotation * Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
+            if (view)
+            {
+                var top = view.TopRounds != null && view.TopRounds.Length == 2 ? view.TopRounds[MagazineTop.TopSide(m.Rounds)] : null;
+                if (top && top.activeInHierarchy) { pos = top.transform.position; rot = top.transform.rotation; }
+            }
+            var up = view ? view.transform.up : Vector3.up;
+            var vel = up * 0.35f;
+            _stripBase = m.Rounds;
+            _strips++;
+            _stripAt = Time.time;
+            ushort id = _nextId++;
+            Spawn(id, m.Type, pos, rot, vel);
+            _mags.RequestStripRound(hand, id, pos, vel);
+            Haptics.Pulse(hand, 0.2f, 0.02f);
+            Sfx.Play(SoundId.SlideRelease, pos, 0.25f);
+            return true;
+        }
+
+        /// <summary>Propriétaire : la main libre ramasse la cartouche tombée la plus proche (à <see cref="PickReach"/>).</summary>
+        public bool TryGrab(HandSide hand, Vector3 palm)
+        {
+            if (!IsOwner || !IsSpawned || !_mags || HandHoldsWeapon(hand) || Holds(hand)) return false;
+            if (_chest && _chest.Carries(hand)) return false;
+            if (_shells && _shells.Holds(hand)) return false;
+            Prune();
+            ushort best = 0;
+            float bestD = PickReach;
+            bool found = false;
+            foreach (var kv in _ground)
+            {
+                float d = Vector3.Distance(palm, kv.Value.go.transform.position);
+                if (d <= bestD) { bestD = d; best = kv.Key; found = true; }
+            }
+            if (!found) return false;
+            var (go, type) = _ground[best];
+            _ground.Remove(best);
+            Destroy(go);
+            int i = (int)hand;
+            _pending[i] = true;
+            _pendingSince[i] = Time.time;
+            _pendingType[i] = type;
+            _released[i] = false;
+            _returnArmed[i] = false;
+            _mags.RequestPickRound(hand, type, best);
+            ShowInHand(hand, type);
+            Haptics.Pulse(hand, 0.3f, 0.03f);
+            Sfx.Play(SoundId.WeaponGrab, palm, 0.3f);
+            return true;
+        }
+
+        /// <summary>Propriétaire : la main lâche sa cartouche, qui retombe (ramassable).</summary>
+        public bool Release(HandSide hand, Vector3 velocity)
+        {
+            if (!IsOwner || !_mags) return false;
+            var t = HeldType(hand);
+            if (!t.HasValue) return false;
+            int i = (int)hand;
+            var palm = _avatar.Hand(hand) ? _avatar.Hand(hand).position : transform.position;
+            var held = _handRounds[i] && _handRounds[i].activeSelf ? _handRounds[i].transform : null;
+            var pos = held ? held.position : palm;
+            var rot = held ? held.rotation : Quaternion.identity;
+            ushort id = _nextId++;
+            Spawn(id, t.Value, pos, rot, velocity);
+            _mags.RequestDropRound(hand, id, pos, velocity);
+            Forget(hand);
+            Haptics.Pulse(hand, 0.2f, 0.02f);
+            return true;
+        }
+
+        void Forget(HandSide hand)
+        {
+            int i = (int)hand;
+            _pending[i] = false;
+            _released[i] = true;
+            _releasedAt[i] = Time.time;
+            if (_handRounds[i]) _handRounds[i].SetActive(false);
+        }
+
+        void LateUpdate()
+        {
+            if (!IsSpawned || !_mags) return;
+            if (IsOwner) UpdateOwner();
+            foreach (HandSide hand in new[] { HandSide.Left, HandSide.Right })
+            {
+                var t = HeldType(hand);
+                if (t.HasValue) ShowInHand(hand, t.Value);
+                else if (_handRounds[(int)hand]) _handRounds[(int)hand].SetActive(false);
+            }
+        }
+
+        void UpdateOwner()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var hand = (HandSide)i;
+                bool inMirror = MirrorRound(hand).HasValue;
+                if (_pending[i] && (inMirror || Time.time - _pendingSince[i] > PendingTimeout)) _pending[i] = false;
+                if (_released[i] && (!inMirror || Time.time - _releasedAt[i] >= ReleaseTimeout)) _released[i] = false;
+                var t = HeldType(hand);
+                if (t.HasValue && !TryChamber(hand, t.Value)) TryReturn(hand, t.Value);
+            }
+        }
+
+        /// <summary>Près de la fenêtre d'éjection de l'arme de l'autre main, sans chargeur, chambre vide, bonne munition : chambrée.</summary>
+        bool TryChamber(HandSide hand, AmmoType type)
+        {
+            var v = _rig ? _rig.Current : null;
+            if (!v || !v.ChamberPort || v.Item.IsNone || !HandHoldsWeapon(Other(hand)) || HandHoldsWeapon(hand)) return false;
+            var spec = WeaponCatalog.Get(v.Id);
+            if (spec.Feed == FeedKind.TubeShells || spec.Ammo != type) return false;
+            var palm = _avatar.Hand(hand);
+            if (!palm || Vector3.Distance(palm.position, v.ChamberPort.position) > ChamberReach) return false;
+            var c = _mags.Mirror.Chamber(v.Item);
+            if (c == null || !c.Inserted.IsNone || c.Chambered) return false;
+            _mags.RequestChamberRound(v.Item, hand);
+            Forget(hand);
+            Sfx.Play(v.Id == WeaponId.Sniper ? SoundId.BoltClose : SoundId.SlideRelease, v.ChamberPort.position, 0.8f);
+            Haptics.Pulse(hand, 0.35f, 0.03f);
+            Haptics.Pulse(Other(hand), 0.3f, 0.04f);
+            return true;
+        }
+
+        /// <summary>Près du haut du chargeur tenu par l'autre main, même munition, pas plein : elle y retourne.</summary>
+        bool TryReturn(HandSide hand, AmmoType type)
+        {
+            var magHand = Other(hand);
+            if (!_chest || !_chest.Carries(magHand))
+            {
+                _returnArmed[(int)hand] = true;
+                return false;
+            }
+            var m = _mags.Mirror.InHand(magHand);
+            var view = _chest.HandMagView(magHand);
+            if (m == null || !view || m.Type != type || m.Rounds >= m.Capacity) return false;
+            var palm = _avatar.Hand(hand);
+            if (!palm) return false;
+            if (Vector3.Distance(palm.position, view.transform.position) > ReturnReach)
+            {
+                _returnArmed[(int)hand] = true;
+                return false;
+            }
+            if (!_returnArmed[(int)hand]) return false;
+            _mags.RequestReturnRound(hand, magHand);
+            Forget(hand);
+            Sfx.Play(SoundId.ShellInsert, view.transform.position, 0.5f);
+            Haptics.Pulse(hand, 0.3f, 0.03f);
+            Haptics.Pulse(magHand, 0.2f, 0.03f);
+            return true;
+        }
+
+        void ShowInHand(HandSide hand, AmmoType type)
+        {
+            int i = (int)hand;
+            if (_handRounds[i] && _handTypes[i] != type)
+            {
+                Destroy(_handRounds[i]);
+                _handRounds[i] = null;
+            }
+            if (!_handRounds[i])
+            {
+                var prefab = Prefab(type);
+                if (!prefab) return;
+                _handRounds[i] = Instantiate(prefab, transform);
+                _handRounds[i].name = "HeldRound " + hand;
+                _handTypes[i] = type;
+                foreach (var c in _handRounds[i].GetComponentsInChildren<Collider>(true)) c.enabled = false;
+                foreach (var rb in _handRounds[i].GetComponentsInChildren<Rigidbody>(true))
+                {
+                    rb.isKinematic = true;
+                    rb.detectCollisions = false;
+                }
+            }
+            var frame = _avatar.GripFrame(hand);
+            _handRounds[i].SetActive(true);
+            _handRounds[i].transform.SetPositionAndRotation(frame.position, frame.rotation);
+        }
+
+        GameObject Prefab(AmmoType type)
+        {
+            int k = (int)type;
+            return Rounds != null && k >= 0 && k < Rounds.Length ? Rounds[k] : null;
+        }
+
+        void Spawn(ushort id, AmmoType type, Vector3 position, Quaternion rotation, Vector3 velocity)
+        {
+            if (_ground.ContainsKey(id)) return; // déjà montrée chez le propriétaire
+            var prefab = Prefab(type);
+            if (!prefab) return;
+            var go = Instantiate(prefab, position, rotation);
+            go.name = "LooseRound " + type + " #" + id;
+            go.SetActive(true);
+            var rb = go.GetComponent<Rigidbody>();
+            if (rb)
+            {
+                rb.isKinematic = false;
+                rb.linearVelocity = velocity;
+                rb.angularVelocity = Random.insideUnitSphere * 6f;
+            }
+            _ground[id] = (go, type);
+            LastFallen = go;
+        }
+
+        void OnRoundFell(ushort id, AmmoType type, Vector3 position, Vector3 velocity) =>
+            Spawn(id, type, position, Quaternion.LookRotation(Random.onUnitSphere), velocity);
+
+        void OnRoundPicked(ushort id)
+        {
+            if (!_ground.TryGetValue(id, out var r)) return;
+            _ground.Remove(id);
+            if (r.go) Destroy(r.go);
+        }
+
+        void ClearGround()
+        {
+            foreach (var r in _ground.Values) if (r.go) Destroy(r.go);
+            _ground.Clear();
+            LastFallen = null;
+        }
+
+        readonly List<ushort> _dead = new List<ushort>();
+
+        void Prune()
+        {
+            _dead.Clear();
+            foreach (var kv in _ground) if (!kv.Value.go) _dead.Add(kv.Key);
+            foreach (var k in _dead) _ground.Remove(k);
+        }
+    }
+}

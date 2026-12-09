@@ -64,6 +64,7 @@ namespace VRFPS.Tests
                     v.ActionZone = az;
                     v.ChamberRound = Child(go.transform, "ChamberRound", new Vector3(0f, 0.06f, 0.02f)).gameObject;
                     v.ChamberRound.SetActive(false);
+                    v.ChamberPort = Child(go.transform, "ChamberPort", new Vector3(0.03f, 0.06f, 0.02f));
                     v.SupportHold = Child(go.transform, "SupportHold", new Vector3(0f, -0.09f, -0.03f));
                 }
                 if ((WeaponId)i == WeaponId.Shotgun)
@@ -92,6 +93,7 @@ namespace VRFPS.Tests
                     v.EjectionPortLength = 0.058f;
                     v.ChamberRound = Child(go.transform, "ChamberRound", new Vector3(0.007f, 0.075f, 0.03f)).gameObject;
                     v.ChamberRound.SetActive(false);
+                    v.ChamberPort = Child(go.transform, "ChamberPort", new Vector3(0.03f, 0.075f, 0.03f));
                 }
                 if ((WeaponId)i == WeaponId.Sniper)
                 {
@@ -116,6 +118,20 @@ namespace VRFPS.Tests
                 for (int i = 0; i < BandolierLayout.Capacity; i++) Child(belt.Belt.transform, "Loop" + i, new Vector3(-0.07f + i * 0.02f, 0f, 0.01f));
                 belt.Shell = Child(templates.transform, "Shell", Vector3.zero).gameObject;
             }
+            var loose = playerPrefab.GetComponent<LooseRounds>();
+            if (loose)
+            {
+                // Cartouches à l'unité (E11) : corps physique simple par munition.
+                loose.Rounds = new GameObject[4];
+                foreach (var t in new[] { AmmoType.Pistol9, AmmoType.Rifle556, AmmoType.Sniper308 })
+                {
+                    var r = Child(templates.transform, "Round " + t, Vector3.zero).gameObject;
+                    var cc = r.AddComponent<CapsuleCollider>();
+                    cc.direction = 2; cc.radius = 0.005f; cc.height = 0.05f;
+                    var rb = r.AddComponent<Rigidbody>(); rb.mass = 0.012f; rb.isKinematic = true;
+                    loose.Rounds[(int)t] = r;
+                }
+            }
             var chest = playerPrefab.GetComponent<ChestRig>();
             if (chest)
             {
@@ -128,6 +144,9 @@ namespace VRFPS.Tests
                     var mv = Child(templates.transform, "Magazine " + t, Vector3.zero).gameObject.AddComponent<MagazineView>();
                     mv.Type = t;
                     mv.GripPoint = Child(mv.transform, "GripPoint", new Vector3(0f, -0.04f, 0f));
+                    mv.TopRounds = new[] { Child(mv.transform, "TopRound0", new Vector3(0f, -0.003f, -0.004f)).gameObject,
+                        Child(mv.transform, "TopRound1", new Vector3(0f, -0.003f, 0.004f)).gameObject };
+                    mv.RoundTopY = -0.003f; mv.RoundSecondY = -0.01f;
                     chest.MagazinePrefabs[(int)t] = mv;
                 }
             }

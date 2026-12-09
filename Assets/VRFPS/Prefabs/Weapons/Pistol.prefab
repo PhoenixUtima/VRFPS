@@ -154,6 +154,7 @@ Transform:
   - {fileID: 341896168854360022}
   - {fileID: 2013875925621358373}
   - {fileID: 7099197745562913743}
+  - {fileID: 894294711639997115}
   - {fileID: 6181113845389678437}
   - {fileID: 4019280780630331945}
   - {fileID: 7227306382106353635}
@@ -231,6 +232,7 @@ MonoBehaviour:
   ActionZone: {fileID: 6239907847448745294}
   BoltLift: {fileID: 0}
   HandleStaysForward: 0
+  ChamberPort: {fileID: 894294711639997115}
   ChamberRound: {fileID: 6301409379322877243}
   SupportHold: {fileID: 6181113845389678437}
   LoadingPort: {fileID: 0}
@@ -1038,7 +1040,7 @@ Transform:
   m_GameObject: {fileID: 6301409379322877243}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0.05775, z: 0.0068499995}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1051,7 +1053,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6301409379322877243}
-  m_Mesh: {fileID: 4300000, guid: 77173108cdeeb5a44b94bc84bfc5aec0, type: 2}
+  m_Mesh: {fileID: 4300000, guid: 0a022d83618e28b46a26b7139e4bc2a6, type: 2}
 --- !u!23 &6948211997624084558
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1077,7 +1079,9 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 15789eacbfee79e46b80a7d70fbe8049, type: 2}
+  - {fileID: 2100000, guid: ad37a71ac6e5bce4cb72372e47a2014e, type: 2}
+  - {fileID: 2100000, guid: c4a412b1dd32bd44588a22592ad78bc3, type: 2}
+  - {fileID: 2100000, guid: a3474168d12cd7e4694f842ed58a7f51, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1218,5 +1222,36 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4421586382361065449}
+  m_Father: {fileID: 4074765497427419161}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &8033573479057165486
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 894294711639997115}
+  m_Layer: 0
+  m_Name: ChamberPort
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &894294711639997115
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8033573479057165486}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.012, y: 0.061750002, z: 0.004}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
   m_Father: {fileID: 4074765497427419161}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

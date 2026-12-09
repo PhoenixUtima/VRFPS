@@ -78,6 +78,11 @@ namespace VRFPS.EditorTools
             lib.Clods = SaveSystem(ClodsSystem(mClod));
             lib.AmbientDust = SaveSystem(AmbientDustSystem(mAmbient));
             lib.CasingMeshes = casingMeshes;
+            foreach (var (kind, ammo) in new[] { (CasingKind.Pistol, AmmoType.Pistol9), (CasingKind.Rifle, AmmoType.Rifle556),
+                (CasingKind.Shell, AmmoType.Shell12), (CasingKind.Sniper, AmmoType.Sniper308) })
+                lib.RoundMeshes[(int)kind] = RoundMeshes.Live(ammo);
+            lib.RoundMats = RoundMeshes.Mats(AmmoType.Rifle556);
+            lib.ShellRoundMats = RoundMeshes.Mats(AmmoType.Shell12);
             lib.Brass = brass;
             lib.ShellPlastic = plastic;
             lib.CasingPrefab = BuildCasing(casingMeshes[(int)CasingKind.Rifle], brass);
@@ -401,7 +406,7 @@ namespace VRFPS.EditorTools
         /// <summary>Douille par révolution, centrée (axe = Z). Cartouche de chasse : tube plastique (sous-maillage 0), culot laiton (1).</summary>
         static Mesh CasingMesh(CasingKind kind)
         {
-            const int sides = 12;
+            const int sides = 20;
             const float shellBrassTop = 0.014f;
             var profile = CasingProfile(kind);
             float length = FxRules.CasingSize(kind).length;

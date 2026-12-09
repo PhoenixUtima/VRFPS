@@ -237,6 +237,42 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] captures pompe OK");
         }
 
+        /// <summary>Cartouches (E11) : les quatre côte à côte, haut de chaque chargeur (plein, impair, vide).</summary>
+        public static void CaptureRounds()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.6f, 0.7f);
+            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.42f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.2f, 0.18f, 0.16f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.6f;
+            sun.transform.rotation = Quaternion.Euler(40f, -130f, 0f);
+            var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+            var types = new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308, VRFPS.Core.AmmoType.Shell12 };
+            var made = new System.Collections.Generic.List<GameObject>();
+            for (int i = 0; i < types.Length; i++)
+                made.Add(RoundMeshes.Spawn(types[i], "R" + i, null, new Vector3(i * 0.03f, 0f, 0f), Quaternion.Euler(-90f, 0f, 0f), true));
+            Shoot(cam, new Vector3(0.045f, 0.06f, -0.16f), new Vector3(0.045f, 0f, 0f), "rounds_lineup", 30f);
+            Shoot(cam, new Vector3(0.045f, 0.06f, -0.16f), new Vector3(0.045f, 0f, 0f), "rounds_lineup", 30f);
+            Shoot(cam, new Vector3(0.09f, 0.09f, -0.05f), new Vector3(0.09f, 0.03f, 0f), "rounds_shell_top", 30f);
+            foreach (var g in made) Object.DestroyImmediate(g);
+            foreach (var t in new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308 })
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Ammo/Magazine_{t}.prefab"));
+                var mv = go.GetComponent<VRFPS.Weapons.MagazineView>();
+                var eye = new Vector3(0.10f, 0.11f, -0.09f);
+                foreach (var (n, tag) in new[] { (30, "even"), (29, "odd"), (0, "empty") })
+                {
+                    mv.ShowRounds(n);
+                    Shoot(cam, eye, new Vector3(0f, -0.01f, 0f), $"magtop_{t}_{tag}", 30f);
+                }
+                Object.DestroyImmediate(go);
+            }
+            Debug.Log("[VRFPS] captures cartouches OK");
+        }
+
         /// <summary>Levier d'armement du fusil d'assaut (E10) : au repos, tiré, culasse bloquée (levier en avant), contrôle de chambre.</summary>
         public static void CaptureRifleHandle()
         {

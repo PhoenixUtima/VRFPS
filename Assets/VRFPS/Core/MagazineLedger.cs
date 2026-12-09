@@ -422,6 +422,9 @@ namespace VRFPS.Core
 
         // ---------- E3 : plastron, main, sol ----------
 
+        /// <summary>Chargeur de ce numéro, où qu'il soit, ou null.</summary>
+        public MagazineState Magazine(ItemId id) => Mag(id);
+
         /// <summary>Chargeur tenu par cette main, ou null.</summary>
         public MagazineState InHand(HandSide hand)
         {

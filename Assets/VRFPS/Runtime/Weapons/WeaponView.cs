@@ -54,6 +54,11 @@ namespace VRFPS.Weapons
         /// bloquée, seule la culasse vue dans la fenêtre (<see cref="EjectionBolt"/>) recule.
         /// </summary>
         public bool HandleStaysForward;
+        /// <summary>
+        /// Fenêtre où l'on glisse une cartouche à la main (E11), côté droit ; null pour le fusil à pompe (il a sa fenêtre
+        /// de chargement).
+        /// </summary>
+        public Transform ChamberPort;
         /// <summary>Balle dans la chambre (fixe, dans le canon), montrée quand on entrouvre la glissière (contrôle de chambre).</summary>
         public GameObject ChamberRound;
         /// <summary>

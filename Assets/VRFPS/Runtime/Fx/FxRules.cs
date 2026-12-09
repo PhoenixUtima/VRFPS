@@ -119,6 +119,15 @@ namespace VRFPS.Fx
             _ => (0.051f, 0.006f),
         };
 
+        /// <summary>Cartouche entière (balle comprise, E11) : longueur et rayon (m).</summary>
+        public static (float length, float radius) RoundSize(CasingKind kind) => kind switch
+        {
+            CasingKind.Pistol => (0.0297f, 0.0049f),
+            CasingKind.Rifle => (0.0574f, 0.0048f),
+            CasingKind.Shell => (0.070f, 0.0104f),
+            _ => (0.0711f, 0.006f),
+        };
+
         public static bool CountsAsBounce(int bouncesSoFar, float impactSpeed) =>
             bouncesSoFar < MaxBounceEvents && impactSpeed >= MinBounceSpeed;
 

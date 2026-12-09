@@ -25,6 +25,12 @@ namespace VRFPS.Fx
         public Mesh[] CasingMeshes = new Mesh[4];
         public Material Brass;
         public Material ShellPlastic;
+        [Header("Cartouches entières (par CasingKind, E11)")]
+        public Mesh[] RoundMeshes = new Mesh[4];
+        /// <summary>Laiton, cuivre, amorce.</summary>
+        public Material[] RoundMats = new Material[3];
+        /// <summary>Tube rouge, culot laiton, amorce.</summary>
+        public Material[] ShellRoundMats = new Material[3];
 
         [Header("Marques d'impact")]
         public ImpactMark MarkPrefab;

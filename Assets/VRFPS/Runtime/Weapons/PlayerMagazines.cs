@@ -40,6 +40,10 @@ namespace VRFPS.Weapons
         public readonly NetworkVariable<byte> ShellHands = new NetworkVariable<byte>(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        /// <summary>Cartouches tenues à l'unité (E11) : 4 bits par main, type + 1.</summary>
+        public readonly NetworkVariable<byte> RoundHands = new NetworkVariable<byte>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         /// <summary>Miroir de l'état publié, sur chaque machine.</summary>
         public MagazineLedger Mirror { get; private set; } = new MagazineLedger(new AmmoSettings(), null);
 
@@ -75,6 +79,7 @@ namespace VRFPS.Weapons
             Chambers.OnListChanged += OnChambersChanged;
             ChestShells.OnValueChanged += OnShellsChanged;
             ShellHands.OnValueChanged += OnShellsChanged;
+            RoundHands.OnValueChanged += OnShellsChanged;
             LastShotSeq.OnValueChanged += OnShotAcked;
             Mode.OnValueChanged += OnModeChanged;
             if (_loadout) _loadout.Loadout.OnValueChanged += OnLoadoutChanged;
@@ -95,6 +100,7 @@ namespace VRFPS.Weapons
             Chambers.OnListChanged -= OnChambersChanged;
             ChestShells.OnValueChanged -= OnShellsChanged;
             ShellHands.OnValueChanged -= OnShellsChanged;
+            RoundHands.OnValueChanged -= OnShellsChanged;
             LastShotSeq.OnValueChanged -= OnShotAcked;
             Mode.OnValueChanged -= OnModeChanged;
             if (_loadout) _loadout.Loadout.OnValueChanged -= OnLoadoutChanged;
@@ -134,7 +140,7 @@ namespace VRFPS.Weapons
             var settings = Server != null ? Server.Settings
                 : Mirror.Settings.Mode == mode ? Mirror.Settings : new AmmoSettings { Mode = mode };
             if (!ReferenceEquals(Mirror.Settings, settings)) Mirror = new MagazineLedger(settings, null);
-            Mirror.Restore(mags, chambers, ChestShells.Value, ShellHands.Value);
+            Mirror.Restore(mags, chambers, ChestShells.Value, ShellHands.Value, RoundHands.Value);
             _pouchesDirty = true;
             if (IsOwner)
             {
@@ -199,7 +205,11 @@ namespace VRFPS.Weapons
         }
 
         public bool ServerConsumeShot(ItemId weapon) => ServerApply(l => l.ConsumeShot(weapon));
-        public void ServerRefillAll() => ServerApply(l => { l.RefillAll(); return true; });
+        public void ServerRefillAll()
+        {
+            ServerApply(l => { l.RefillAll(); return true; });
+            if (IsSpawned) RoundsClearedRpc(); // les cartouches tombées disparaissent avec le remplissage (E11)
+        }
 
         /// <summary>Hôte : nouveaux réglages du menu. Mode et chargeurs au sol valent tout de suite, la dotation au prochain remplissage.</summary>
         public void ServerApplySettings(AmmoSettings s)
@@ -222,6 +232,8 @@ namespace VRFPS.Weapons
             if (ChestShells.Value != shells) ChestShells.Value = shells;
             byte hands = (byte)Server.ShellHands;
             if (ShellHands.Value != hands) ShellHands.Value = hands;
+            byte rounds = (byte)Server.RoundHands;
+            if (RoundHands.Value != rounds) RoundHands.Value = rounds;
         }
 
         static void Sync<TNet, TState>(NetworkList<TNet> list, IReadOnlyList<TState> states, Func<TState, TNet> convert)
@@ -399,6 +411,114 @@ namespace VRFPS.Weapons
 
         [Rpc(SendTo.NotOwner)]
         void RackFxRpc(uint weapon, bool spent) => RackEjected?.Invoke(new ItemId(weapon), spent);
+
+        // ---------- E11 : cartouches à l'unité ----------
+
+        /// <summary>Partout : une cartouche tombe (numéro du propriétaire, munition, position, vitesse).</summary>
+        public event Action<ushort, AmmoType, Vector3, Vector3> RoundFell;
+        /// <summary>Partout : cette cartouche tombée a été ramassée (déjà retirée chez le propriétaire qui l'a prise).</summary>
+        public event Action<ushort> RoundPicked;
+        /// <summary>Partout : toutes les cartouches tombées disparaissent (remplissage).</summary>
+        public event Action RoundsCleared;
+
+        public void RequestStripRound(HandSide hand, ushort id, Vector3 position, Vector3 velocity)
+        {
+            if (IsOwner) StripRoundRpc((byte)hand, id, position, velocity);
+        }
+
+        public void RequestPickRound(HandSide hand, AmmoType type, ushort id)
+        {
+            if (IsOwner) PickRoundRpc((byte)hand, (byte)type, id);
+        }
+
+        public void RequestChamberRound(ItemId weapon, HandSide hand)
+        {
+            if (IsOwner) ChamberRoundRpc(weapon.Value, (byte)hand);
+        }
+
+        public void RequestReturnRound(HandSide hand, HandSide magHand)
+        {
+            if (IsOwner) ReturnRoundRpc((byte)hand, (byte)magHand);
+        }
+
+        public void RequestDropRound(HandSide hand, ushort id, Vector3 position, Vector3 velocity)
+        {
+            if (IsOwner) DropRoundRpc((byte)hand, id, position, velocity);
+        }
+
+        [Rpc(SendTo.Server)]
+        void StripRoundRpc(byte hand, ushort id, Vector3 position, Vector3 velocity, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerStripRound((HandSide)hand, id, position, velocity);
+        }
+
+        [Rpc(SendTo.Server)]
+        void PickRoundRpc(byte hand, byte type, ushort id, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerPickRound((HandSide)hand, (AmmoType)type, id);
+        }
+
+        [Rpc(SendTo.Server)]
+        void ChamberRoundRpc(uint weapon, byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerChamberRound(new ItemId(weapon), (HandSide)hand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void ReturnRoundRpc(byte hand, byte magHand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerReturnRound((HandSide)hand, (HandSide)magHand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void DropRoundRpc(byte hand, ushort id, Vector3 position, Vector3 velocity, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerDropRound((HandSide)hand, id, position, velocity);
+        }
+
+        /// <summary>Hôte : la cartouche du dessus du chargeur de cette main tombe (montrée chez tous).</summary>
+        public bool ServerStripRound(HandSide hand, ushort id, Vector3 position, Vector3 velocity)
+        {
+            AmmoType type = default;
+            bool ok = ServerApply(l => l.StripRound(hand, out type));
+            if (ok && IsSpawned) RoundFellRpc(id, (byte)type, position, velocity);
+            return ok;
+        }
+
+        /// <summary>Hôte : la main ramasse la cartouche tombée numéro <paramref name="id"/> (retirée chez les autres).</summary>
+        public bool ServerPickRound(HandSide hand, AmmoType type, ushort id)
+        {
+            bool ok = ServerApply(l => l.PickRound(hand, type));
+            if (ok && IsSpawned) RoundPickedRpc(id);
+            return ok;
+        }
+
+        public bool ServerChamberRound(ItemId weapon, HandSide hand) => ServerApply(l => l.ChamberRound(weapon, hand));
+
+        public bool ServerReturnRound(HandSide hand, HandSide magHand) => ServerApply(l => l.ReturnRound(hand, magHand));
+
+        /// <summary>Hôte : la cartouche de cette main retombe (montrée chez tous).</summary>
+        public bool ServerDropRound(HandSide hand, ushort id, Vector3 position, Vector3 velocity)
+        {
+            AmmoType type = default;
+            bool ok = ServerApply(l => l.DropRound(hand, out type));
+            if (ok && IsSpawned) RoundFellRpc(id, (byte)type, position, velocity);
+            return ok;
+        }
+
+        [Rpc(SendTo.Everyone)]
+        void RoundFellRpc(ushort id, byte type, Vector3 position, Vector3 velocity) => RoundFell?.Invoke(id, (AmmoType)type, position, velocity);
+
+        [Rpc(SendTo.Everyone)]
+        void RoundPickedRpc(ushort id) => RoundPicked?.Invoke(id);
+
+        [Rpc(SendTo.Everyone)]
+        void RoundsClearedRpc() => RoundsCleared?.Invoke();
 
         /// <summary>Propriétaire : B, culasse tirée → bloquée ouverte (arrêtoir, E10).</summary>
         public void RequestLockOpen(ItemId weapon)

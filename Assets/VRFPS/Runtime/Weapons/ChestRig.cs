@@ -312,13 +312,13 @@ namespace VRFPS.Weapons
                 var m = Shown(p.Type);
                 if (m == null) continue;
                 var v = ViewFor(m);
-                if (v) v.transform.SetPositionAndRotation(pose.position, pose.rotation);
+                if (v) { v.transform.SetPositionAndRotation(pose.position, pose.rotation); v.ShowRounds(m.Rounds); }
             }
             foreach (HandSide hand in new[] { HandSide.Left, HandSide.Right })
             {
                 var m = Carried(hand);
                 var v = m != null ? ViewFor(m) : null;
-                if (v) HoldAt(v, _avatar.GripFrame(hand));
+                if (v) { HoldAt(v, _avatar.GripFrame(hand)); v.ShowRounds(m.Rounds); }
                 if (IsOwner) PoseHeldLabel(hand, v, m, eyes);
             }
             _gone.Clear();
