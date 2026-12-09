@@ -200,7 +200,7 @@ namespace VRFPS.Weapons
             if (v) HoldAt(v, _avatar.GripFrame(hand));
             if (!feedback) return;
             Haptics.Pulse(hand, 0.3f, 0.03f);
-            Sfx.Play(SoundId.WeaponGrab, palm, 0.5f);
+            ManeuverSounds.Play(this, SoundId.WeaponGrab, palm, 0.5f);
         }
 
         /// <summary>La main porte un chargeur (miroir ou prise en attente, propriétaire).</summary>
@@ -258,7 +258,7 @@ namespace VRFPS.Weapons
             _releasedAt[i] = Time.time;
             if (v) { Destroy(v.gameObject); _magViews.Remove(m.Id); }
             Haptics.Pulse(hand, 0.25f, 0.03f);
-            Sfx.Play(SoundId.WeaponRelease, palm, 0.5f);
+            ManeuverSounds.Play(this, SoundId.WeaponRelease, palm, 0.5f);
             return true;
         }
 

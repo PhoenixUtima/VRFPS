@@ -156,7 +156,7 @@ namespace VRFPS.Weapons
             Spawn(id, m.Type, pos, rot, vel);
             _mags.RequestStripRound(hand, id, pos, vel);
             Haptics.Pulse(hand, 0.2f, 0.02f);
-            Sfx.Play(SoundId.SlideRelease, pos, 0.25f);
+            ManeuverSounds.Play(this, SoundId.SlideRelease, pos, 0.25f);
             return true;
         }
 
@@ -188,7 +188,7 @@ namespace VRFPS.Weapons
             _mags.RequestPickRound(hand, type, best);
             ShowInHand(hand, type);
             Haptics.Pulse(hand, 0.3f, 0.03f);
-            Sfx.Play(SoundId.WeaponGrab, palm, 0.3f);
+            ManeuverSounds.Play(this, SoundId.WeaponGrab, palm, 0.3f);
             return true;
         }
 
@@ -299,7 +299,7 @@ namespace VRFPS.Weapons
             if (c == null || !c.Inserted.IsNone || c.Chambered) return false;
             _mags.RequestChamberRound(v.Item, hand);
             Forget(hand);
-            Sfx.Play(v.Id == WeaponId.Sniper ? SoundId.BoltClose : SoundId.SlideRelease, v.ChamberPort.position, 0.8f);
+            ManeuverSounds.Play(this, v.Id == WeaponId.Sniper ? SoundId.BoltClose : SoundId.SlideRelease, v.ChamberPort.position, 0.8f);
             Haptics.Pulse(hand, 0.35f, 0.03f);
             Haptics.Pulse(Other(hand), 0.3f, 0.04f);
             return true;
@@ -327,7 +327,7 @@ namespace VRFPS.Weapons
             if (!_returnArmed[(int)hand]) return false;
             _mags.RequestReturnRound(hand, magHand);
             Forget(hand);
-            Sfx.Play(SoundId.ShellInsert, view.transform.position, 0.5f);
+            ManeuverSounds.Play(this, SoundId.ShellInsert, view.transform.position, 0.5f);
             Haptics.Pulse(hand, 0.3f, 0.03f);
             Haptics.Pulse(magHand, 0.2f, 0.03f);
             return true;

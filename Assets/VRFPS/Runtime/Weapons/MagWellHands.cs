@@ -105,7 +105,7 @@ namespace VRFPS.Weapons
             _mustLeave[(int)hand] = true;
             if (view.Magazine) view.Magazine.SetActive(false);
             Haptics.Pulse(hand, 0.3f, 0.03f);
-            Sfx.Play(MagOut(view.Id), palm, 0.8f);
+            ManeuverSounds.Play(this, MagOut(view.Id), palm, 0.8f);
             return true;
         }
 
@@ -147,7 +147,7 @@ namespace VRFPS.Weapons
                     lit = false;
                     Haptics.Pulse(hand, 0.4f, 0.05f);
                     Haptics.Pulse(Other(hand), 0.4f, 0.05f);
-                    Sfx.Play(MagIn(w.Id), w.MagWell.position, 0.8f);
+                    ManeuverSounds.Play(this, MagIn(w.Id), w.MagWell.position, 0.8f);
                     break;
                 }
                 if (MagWellLayout.Glows(top, w.MagWell.position)) lit = true;

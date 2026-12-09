@@ -1658,6 +1658,7 @@ GameObject:
   - component: {fileID: 2914802713187725312}
   - component: {fileID: 2673922710531506924}
   - component: {fileID: 8122058030830757865}
+  - component: {fileID: 6645291709486909224}
   - component: {fileID: 2534421373570686587}
   - component: {fileID: 2167512740682259872}
   - component: {fileID: 545959740721509118}
@@ -1882,6 +1883,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9a28b6b65469cc84e98a0271b59d9815, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.ActionGrip
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &6645291709486909224
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a8048de914a26444bb6bae78f196bd7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.ManeuverSounds
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &2534421373570686587
 MonoBehaviour:

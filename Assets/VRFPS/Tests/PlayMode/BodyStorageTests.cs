@@ -182,6 +182,31 @@ namespace VRFPS.Tests
             Assert.IsNull(FindDropped(WeaponId.Rifle), "l'objet au sol a disparu");
         }
 
+        /// <summary>Bug mineur (2026-12-08) : une arme lâchée sans chargeur l'affichait quand même au sol.</summary>
+        [UnityTest]
+        public IEnumerator DroppedWeapon_ShowsMagazineOnlyWhenInserted()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return null; yield return null;
+            var mags = PlayerObj.GetComponent<PlayerMagazines>();
+            var rifle = Loadout.Item(WeaponId.Rifle);
+            mags.ServerForceState(rifle, 0, false);
+            Assert.IsTrue(mags.ServerTakeFromWeapon(rifle, HandSide.Left));
+            Assert.IsTrue(mags.ServerStore(HandSide.Left));
+            Hands.GripReleased(HandSide.Right);
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsTrue(Loadout.Equip(WeaponId.Pistol, HandSide.Right));
+            yield return null; yield return null;
+            Hands.GripReleased(HandSide.Right);
+            yield return new WaitForSeconds(0.5f);
+
+            var noMag = FindDropped(WeaponId.Rifle);
+            Assert.IsNotNull(noMag.View.Magazine);
+            Assert.IsFalse(noMag.View.Magazine.activeSelf, "sans chargeur : rien dans le puits");
+            Assert.IsTrue(FindDropped(WeaponId.Pistol).View.Magazine.activeSelf, "avec son chargeur : visible");
+        }
+
         [UnityTest]
         public IEnumerator ReleaseInAir_DroppedWeaponCarriesItem()
         {

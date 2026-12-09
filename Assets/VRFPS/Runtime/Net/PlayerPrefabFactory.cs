@@ -19,6 +19,7 @@ namespace VRFPS.Net
             root.AddComponent<LooseRounds>();
             root.AddComponent<MagWellHands>();
             root.AddComponent<ActionGrip>();
+            root.AddComponent<ManeuverSounds>();
             root.AddComponent<ActionAnimator>();
             root.AddComponent<WeaponFiring>();
             root.AddComponent<VRFPS.Sights.OpticMount>();

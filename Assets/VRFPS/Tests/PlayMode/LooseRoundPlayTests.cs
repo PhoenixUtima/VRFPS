@@ -51,6 +51,7 @@ namespace VRFPS.Tests
             yield return null;
         }
 
+        readonly System.Collections.Generic.List<VRFPS.Audio.SoundId> _heard = new System.Collections.Generic.List<VRFPS.Audio.SoundId>();
         ulong HostId => m_ServerNetworkManager.LocalClientId;
         ulong ClientId => m_ClientNetworkManagers[0].LocalClientId;
         GameObject HostObj => m_PlayerNetworkObjects[HostId][HostId].gameObject;
@@ -267,8 +268,11 @@ namespace VRFPS.Tests
         public IEnumerator Rack_EjectedLiveRound_IsPickable_SeenOnce()
         {
             yield return Stand();
+            _heard.Clear();
+            m_PlayerNetworkObjects[ClientId][HostId].GetComponent<ManeuverSounds>().Heard += id => _heard.Add(id);
             yield return RackRifleByHand();
             Assert.AreEqual(1, Loose.GroundCount, "balle éjectée au seuil : cartouche à l'unité");
+            Assert.Greater(_heard.Count, 0, "le client entend la manœuvre (bug mineur E9/E10 : sons chez le tireur seulement)");
             var r = Loose.LastFallen;
             Assert.Less(Vector3.Distance(r.transform.position, Rig.Current.transform.position), 0.3f, "sortie de l'arme");
             Hands.GripReleased(HandSide.Left);

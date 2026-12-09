@@ -115,7 +115,7 @@ namespace VRFPS.Weapons
             _mags.RequestTakeShell(hand);
             ShowInHand(hand);
             Haptics.Pulse(hand, 0.3f, 0.03f);
-            Sfx.Play(SoundId.WeaponGrab, palm, 0.4f);
+            ManeuverSounds.Play(this, SoundId.WeaponGrab, palm, 0.4f);
             return true;
         }
 
@@ -130,7 +130,7 @@ namespace VRFPS.Weapons
             _mags.RequestReleaseShell(hand, onBelt, from, velocity);
             Forget(hand);
             Haptics.Pulse(hand, 0.2f, 0.02f);
-            Sfx.Play(SoundId.WeaponRelease, palm, 0.4f);
+            ManeuverSounds.Play(this, SoundId.WeaponRelease, palm, 0.4f);
             return true;
         }
 
@@ -184,7 +184,7 @@ namespace VRFPS.Weapons
             if (c == null || c.TubeRounds >= MagazineLedger.TubeCapacity(v.Id)) return;
             _mags.RequestLoadShell(v.Item, hand);
             Forget(hand);
-            Sfx.Play(SoundId.ShellInsert, v.LoadingPort.position, 0.8f);
+            ManeuverSounds.Play(this, SoundId.ShellInsert, v.LoadingPort.position, 0.8f);
             Haptics.Pulse(hand, 0.35f, 0.03f);
             Haptics.Pulse(Other(hand), 0.25f, 0.03f);
         }

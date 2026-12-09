@@ -188,14 +188,14 @@ namespace VRFPS.Weapons
                 _caughtUntil = Time.time + 1f;
                 _mags.RequestLockOpen(v.Item, _ejectId);
                 _ejectId = 0;
-                Sfx.Play(SoundId.SlideRelease, v.transform.position, 0.3f);
+                ManeuverSounds.Play(this, SoundId.SlideRelease, v.transform.position, 0.3f);
                 Haptics.Pulse(_hand, 0.3f, 0.02f);
                 return true;
             }
             if (_stroke == null && c.BoltLocked)
             {
                 _mags.RequestReleaseLock(v.Item);
-                Sfx.Play(SoundId.SlideRelease, v.transform.position, 0.9f);
+                ManeuverSounds.Play(this, SoundId.SlideRelease, v.transform.position, 0.9f);
                 var grip = _loadout.GripModel.GripHand;
                 if (grip.HasValue) Haptics.Pulse(grip.Value, 0.4f, 0.04f);
                 return true;
@@ -350,7 +350,7 @@ namespace VRFPS.Weapons
             if (e == ActionEvent.Lifted || e == ActionEvent.Locked)
             {
                 // Verrou : levée du levier (il se déverrouille) ou rabattement (il se verrouille).
-                Sfx.Play(e == ActionEvent.Lifted ? SoundId.BoltOpen : SoundId.BoltClose, pos, 0.4f);
+                ManeuverSounds.Play(this, e == ActionEvent.Lifted ? SoundId.BoltOpen : SoundId.BoltClose, pos, 0.4f);
                 if (hand.HasValue) Haptics.Pulse(hand.Value, 0.3f, 0.02f);
                 return;
             }
@@ -370,13 +370,13 @@ namespace VRFPS.Weapons
                     }
                     else if (c.Spent) FxManager.Instance.EjectSpent(v, model);
                 }
-                Sfx.Play(sound, pos, 0.35f);
+                ManeuverSounds.Play(this, sound, pos, 0.35f);
                 if (hand.HasValue) Haptics.Pulse(hand.Value, 0.4f, 0.03f);
                 return;
             }
             if (_mags) _mags.RequestRack(item, _ejectId);
             _ejectId = 0;
-            Sfx.Play(sound, pos, 0.9f);
+            ManeuverSounds.Play(this, sound, pos, 0.9f);
             if (hand.HasValue)
             {
                 Haptics.Pulse(hand.Value, 0.4f, 0.04f);

@@ -114,6 +114,18 @@ namespace VRFPS.Weapons
             name = "Dropped " + prefab.name;
         }
 
+        PlayerMagazines _mags;
+
+        /// <summary>Chargeur dans le puits seulement s'il y est (miroir de son porteur), comme à l'étui ou en main.</summary>
+        void ShowMagazine()
+        {
+            if (!IsSpawned || !View || !View.Magazine) return;
+            if (!_mags) { var l = OwnerLoadout(); _mags = l ? l.GetComponent<PlayerMagazines>() : null; }
+            var chamber = _mags ? _mags.Mirror.Chamber(Item) : null;
+            bool inserted = chamber == null || !chamber.Inserted.IsNone;
+            if (View.Magazine.activeSelf != inserted) View.Magazine.SetActive(inserted);
+        }
+
         /// <summary>Propriétaire, juste après l'avoir ramassée : cache la copie en attendant sa disparition.</summary>
         public void Hide()
         {
@@ -131,6 +143,7 @@ namespace VRFPS.Weapons
 
         void Update()
         {
+            ShowMagazine();
             if (!IsSpawned || _recovering || transform.position.y > LostBelowY) return;
             if (NetworkManager.LocalClientId != OwnerPlayer) return;
             var l = OwnerLoadout();
