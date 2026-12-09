@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using VRFPS.Audio;
@@ -25,6 +26,12 @@ namespace VRFPS.EditorTools
             {
                 foreach (var def in SoundCatalog.All)
                 {
+                    var recorded = RecordedSounds.OnDisk(def.Id);
+                    if (recorded.Count > 0) // enregistrement réel : remplace la synthèse
+                    {
+                        written.Add((def, recorded.ToArray()));
+                        continue;
+                    }
                     string folder = $"{AudioRoot}/{def.Folder}";
                     Directory.CreateDirectory(folder);
                     var paths = new string[def.Variants];

@@ -221,13 +221,15 @@ namespace VRFPS.Tests
             {
                 var e = bank.Get(id);
                 Assert.IsNotNull(e, id.ToString());
-                Assert.AreEqual(SoundCatalog.Get(id).Variants, e.Clips.Length, id.ToString());
+                int recorded = RecordedSounds.OnDisk(id).Count;
+                Assert.AreEqual(recorded > 0 ? recorded : SoundCatalog.Get(id).Variants, e.Clips.Length, id.ToString());
                 foreach (var c in e.Clips)
                 {
                     Assert.IsNotNull(c, id.ToString());
                     Assert.AreEqual(48000, c.frequency, id.ToString());
                     Assert.AreEqual(1, c.channels, id.ToString());
-                    Assert.AreEqual(SoundCatalog.Get(id).Duration, c.length, 0.002f, id.ToString());
+                    if (recorded > 0) Assert.LessOrEqual(c.length, RecordedSounds.MaxSeconds + 0.01f, id.ToString());
+                    else Assert.AreEqual(SoundCatalog.Get(id).Duration, c.length, 0.002f, id.ToString());
                 }
             }
             Assert.IsTrue(bank.Get(SoundId.WindLoop).Loop);
