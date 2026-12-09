@@ -77,6 +77,33 @@ namespace VRFPS.Tests
             ClientLoadout.Publish();
         }
 
+        /// <summary>Retour casque (2026-12-10) : pistolet lâché culasse bloquée → culasse en arrière au sol, chez tous.</summary>
+        [UnityTest]
+        public IEnumerator DroppedPistol_SlideLockedBack_SeenByAll()
+        {
+            var pistol = WeaponInventory.StarterItem(HostId, WeaponId.Pistol);
+            HostMags.ServerForceState(pistol, 0, false); // vide : culasse bloquée en arrière
+            Assert.IsTrue(HostMags.Server.Chamber(pistol).BoltLocked);
+            Assert.IsTrue(HostLoadout.Equip(pistol, HandSide.Right));
+            yield return null;
+            HostLoadout.ReleaseHeld(null, new Pose(new Vector3(0.5f, 1.2f, 0.5f), Quaternion.identity), Vector3.zero, Vector3.zero);
+            yield return WaitForConditionOrTimeOut(() => On(m_ServerNetworkManager, pistol));
+            AssertOnTimeout("pistolet pas au sol chez l'hôte");
+            On(m_ServerNetworkManager, pistol).GetComponent<Rigidbody>().isKinematic = true; // pas de sol dans le test
+            yield return WaitForConditionOrTimeOut(() => On(m_ClientNetworkManagers[0], pistol));
+            AssertOnTimeout("le client ne voit pas le pistolet");
+            float back = ActionRules.For(WeaponId.Pistol).MaxTravel;
+            yield return WaitForConditionOrTimeOut(() =>
+                Mathf.Abs(On(m_ClientNetworkManagers[0], pistol).View.ActionMoving.localPosition.magnitude - back) < 1e-4f);
+            AssertOnTimeout("le client voit la culasse en avant");
+            var host = On(m_ServerNetworkManager, pistol).View;
+            Assert.AreEqual(back, host.ActionMoving.localPosition.magnitude, 1e-4f, "culasse en arrière chez l'hôte");
+
+            HostMags.ServerForceState(pistol, 5, true); // rechargé (diagnostic) : culasse revenue en avant
+            yield return WaitForConditionOrTimeOut(() => On(m_ClientNetworkManagers[0], pistol).View.ActionMoving.localPosition.magnitude < 1e-4f);
+            AssertOnTimeout("culasse restée en arrière");
+        }
+
         [UnityTest]
         public IEnumerator HandsFull_PickUpRefused_FreeHand_PicksUpDespiteFullHolsters()
         {

@@ -182,6 +182,21 @@ namespace VRFPS.Tests
             Assert.IsNull(FindDropped(WeaponId.Rifle), "l'objet au sol a disparu");
         }
 
+        /// <summary>Retour casque (2026-12-10) : pistolet rangé vide, culasse bloquée → elle reste en arrière à l'étui.</summary>
+        [UnityTest]
+        public IEnumerator HolsteredPistol_SlideLockedBack()
+        {
+            yield return Stand();
+            var mags = PlayerObj.GetComponent<PlayerMagazines>();
+            var pistol = Loadout.Item(WeaponId.Pistol);
+            yield return null;
+            Assert.AreEqual(0f, Holsters.ViewFor(WeaponId.Pistol).ActionMoving.localPosition.magnitude, 1e-4f, "chargé : en avant");
+            mags.ServerForceState(pistol, 0, false);
+            yield return null; yield return null;
+            Assert.AreEqual(ActionRules.For(WeaponId.Pistol).MaxTravel,
+                Holsters.ViewFor(WeaponId.Pistol).ActionMoving.localPosition.magnitude, 1e-4f, "vide : en arrière à l'étui");
+        }
+
         /// <summary>Bug mineur (2026-12-08) : une arme lâchée sans chargeur l'affichait quand même au sol.</summary>
         [UnityTest]
         public IEnumerator DroppedWeapon_ShowsMagazineOnlyWhenInserted()

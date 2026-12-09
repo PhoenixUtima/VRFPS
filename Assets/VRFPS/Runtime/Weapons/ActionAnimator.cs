@@ -162,6 +162,30 @@ namespace VRFPS.Weapons
             return IsOwner ? _localLift : Manual.Value.Lift;
         }
 
+        /// <summary>Pose la pièce mobile : poignée/glissière, levier du verrou, culasse vue dans la fenêtre.</summary>
+        static void Place(WeaponView v, float handle, float travel, float lift)
+        {
+            v.ActionMoving.localPosition = v.ActionAxis * handle;
+            if (v.BoltLift) v.BoltLift.localRotation = Quaternion.Euler(0f, 0f, lift);
+            if (v.EjectionBolt)
+            {
+                float cover = EjectionPort.BoltCover(travel, v.EjectionPortLength);
+                var s = v.EjectionBolt.localScale;
+                if (!Mathf.Approximately(s.z, cover)) v.EjectionBolt.localScale = new Vector3(s.x, s.y, cover);
+            }
+        }
+
+        /// <summary>
+        /// Copie immobile (au sol, à l'étui) : pièce mobile au repos, ou en arrière si la culasse est bloquée
+        /// (le levier d'armement, lui, reste en avant). Retour casque 2026-12-10.
+        /// </summary>
+        public static void ShowAtRest(WeaponView v, ChamberState c)
+        {
+            if (!v || !v.ActionMoving) return;
+            float travel = c != null && c.BoltLocked ? ActionRules.For(v.Id).MaxTravel : 0f;
+            Place(v, v.HandleStaysForward ? 0f : travel, travel, 0f);
+        }
+
         void LateUpdate()
         {
             if (!IsSpawned || !_rig) return;
@@ -180,14 +204,7 @@ namespace VRFPS.Weapons
                 var c = _mags ? _mags.Mirror.Chamber(v.Item) : null;
                 if (c != null && c.BoltLocked) travel = Mathf.Max(travel, ActionRules.For(v.Id).MaxTravel);
             }
-            v.ActionMoving.localPosition = v.ActionAxis * handle;
-            if (v.BoltLift) v.BoltLift.localRotation = Quaternion.Euler(0f, 0f, LiftOf(v));
-            if (v.EjectionBolt)
-            {
-                float cover = EjectionPort.BoltCover(travel, v.EjectionPortLength);
-                var s = v.EjectionBolt.localScale;
-                if (!Mathf.Approximately(s.z, cover)) v.EjectionBolt.localScale = new Vector3(s.x, s.y, cover);
-            }
+            Place(v, handle, travel, LiftOf(v));
             if (v.ChamberRound)
             {
                 bool show = ShowsChamberedRound(v);

@@ -169,9 +169,10 @@ namespace VRFPS.Weapons
                 var pose = HolsterLayout.WeaponPose(loc, prefab.GripPoint ? prefab.GripPoint.localPosition : Vector3.zero,
                     _avatar.Head.position, BodyYaw, EyeHeight, Fit);
                 s.View.transform.SetPositionAndRotation(pose.position, pose.rotation);
+                var chamber = _mags ? _mags.Mirror.Chamber(entry.Item) : null;
+                ActionAnimator.ShowAtRest(s.View, chamber); // culasse bloquée : en arrière, même rangée
                 if (s.View.Magazine)
                 {
-                    var chamber = _mags ? _mags.Mirror.Chamber(entry.Item) : null;
                     bool inserted = chamber == null || !chamber.Inserted.IsNone;
                     if (s.View.Magazine.activeSelf != inserted) s.View.Magazine.SetActive(inserted);
                 }

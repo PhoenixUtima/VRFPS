@@ -143,12 +143,17 @@ namespace VRFPS.Weapons
 
         PlayerMagazines _mags;
 
-        /// <summary>Chargeur dans le puits seulement s'il y est (miroir de son porteur), comme à l'étui ou en main.</summary>
+        /// <summary>
+        /// Chargeur dans le puits seulement s'il y est (miroir de son porteur), comme à l'étui ou en main ; culasse
+        /// bloquée en arrière si elle l'était.
+        /// </summary>
         void ShowMagazine()
         {
-            if (!IsSpawned || !View || !View.Magazine) return;
+            if (!IsSpawned || !View) return;
             if (!_mags) { var l = CarrierLoadout(); _mags = l ? l.GetComponent<PlayerMagazines>() : null; }
             var chamber = _mags ? _mags.Mirror.Chamber(Item) : null;
+            ActionAnimator.ShowAtRest(View, chamber);
+            if (!View.Magazine) return;
             bool inserted = chamber == null || !chamber.Inserted.IsNone;
             if (View.Magazine.activeSelf != inserted) View.Magazine.SetActive(inserted);
         }
