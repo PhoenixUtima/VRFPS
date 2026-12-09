@@ -53,6 +53,7 @@ namespace VRFPS.Weapons
             _avatar = GetComponent<PlayerAvatar>();
             _holsters = GetComponent<HolsterRig>();
             _mags = GetComponent<PlayerMagazines>();
+            _loose = GetComponent<LooseRounds>();
             _loadout = GetComponent<PlayerLoadout>();
             _rig = GetComponent<WeaponRig>();
             _chest = GetComponent<ChestRig>();
@@ -60,12 +61,10 @@ namespace VRFPS.Weapons
 
         public override void OnNetworkSpawn()
         {
-            if (_mags) _mags.ShellDropped += OnShellDropped;
         }
 
         public override void OnNetworkDespawn()
         {
-            if (_mags) _mags.ShellDropped -= OnShellDropped;
             if (_belt) Destroy(_belt.gameObject);
             _belt = null;
             for (int i = 0; i < 2; i++) if (_handShells[i]) Destroy(_handShells[i]);
@@ -83,6 +82,8 @@ namespace VRFPS.Weapons
             float eye = _holsters ? _holsters.EyeHeight : HolsterLayout.StandingEyeHeight;
             return BandolierLayout.Pose(_avatar.Head.position, yaw, eye > 0.01f ? eye : HolsterLayout.StandingEyeHeight, Fit);
         }
+
+        LooseRounds _loose;
 
         bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
 
@@ -137,15 +138,18 @@ namespace VRFPS.Weapons
         /// <summary>Prise en attente venue du sol : elle ne se compte pas dans les cartouches retirées de la bande.</summary>
         readonly bool[] _pickedPending = new bool[2];
 
-        /// <summary>Propriétaire : la main relâche sa cartouche ; près de la bande, rendue, sinon elle tombe (perdue).</summary>
+        /// <summary>Propriétaire : la main relâche sa cartouche ; près de la bande, rendue, sinon elle tombe (ramassable).</summary>
         public bool Release(HandSide hand, Vector3 velocity)
         {
             if (!IsOwner || !_mags || !Holds(hand)) return false;
             int i = (int)hand;
             var palm = _avatar.Hand(hand) ? _avatar.Hand(hand).position : transform.position;
             bool onBelt = _avatar.Head && BandolierLayout.InReach(palm, BeltPose(), Fit);
-            var from = _handShells[i] && _handShells[i].activeSelf ? _handShells[i].transform.position : palm;
-            _mags.RequestReleaseShell(hand, onBelt, from, velocity);
+            var held = _handShells[i] && _handShells[i].activeSelf ? _handShells[i].transform : null;
+            var from = held ? held.position : palm;
+            // Hors de la bande : elle tombe, ramassable (montrée tout de suite, numéro passé à l'hôte).
+            ushort id = !onBelt && _loose ? _loose.DropShown(AmmoType.Shell12, from, held ? held.rotation : Quaternion.identity, velocity) : (ushort)0;
+            _mags.RequestReleaseShell(hand, onBelt, id, from, velocity);
             Forget(hand);
             Haptics.Pulse(hand, 0.2f, 0.02f);
             ManeuverSounds.Play(this, SoundId.WeaponRelease, palm, 0.4f);
@@ -240,12 +244,6 @@ namespace VRFPS.Weapons
             var frame = _avatar.GripFrame(hand);
             _handShells[i].SetActive(true);
             _handShells[i].transform.SetPositionAndRotation(frame.position, frame.rotation);
-        }
-
-        /// <summary>Partout : une cartouche relâchée hors de la bande tombe (effet seulement, elle est perdue).</summary>
-        void OnShellDropped(Vector3 position, Vector3 velocity)
-        {
-            if (FxManager.Instance) FxManager.Instance.DropShell(position, velocity, transform);
         }
 
         static void StripColliders(GameObject go)

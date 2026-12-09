@@ -674,8 +674,6 @@ namespace VRFPS.Weapons
         // ---------- E8 : cartouches du fusil à pompe, une par main ----------
 
         /// <summary>Partout : une cartouche relâchée hors de la bande tombe (effet de chute, elle est perdue).</summary>
-        public event Action<Vector3, Vector3> ShellDropped;
-
         /// <summary>Propriétaire : cette main prend une cartouche dans la cartouchière.</summary>
         public void RequestTakeShell(HandSide hand)
         {
@@ -689,9 +687,9 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>Propriétaire : cette main relâche sa cartouche, sur la bande (<paramref name="onBelt"/>) ou ailleurs.</summary>
-        public void RequestReleaseShell(HandSide hand, bool onBelt, Vector3 position, Vector3 velocity)
+        public void RequestReleaseShell(HandSide hand, bool onBelt, ushort id, Vector3 position, Vector3 velocity)
         {
-            if (IsOwner) ReleaseShellRpc((byte)hand, onBelt, position, velocity);
+            if (IsOwner) ReleaseShellRpc((byte)hand, onBelt, id, position, velocity);
         }
 
         [Rpc(SendTo.Server)]
@@ -709,10 +707,10 @@ namespace VRFPS.Weapons
         }
 
         [Rpc(SendTo.Server)]
-        void ReleaseShellRpc(byte hand, bool onBelt, Vector3 position, Vector3 velocity, RpcParams rpc = default)
+        void ReleaseShellRpc(byte hand, bool onBelt, ushort id, Vector3 position, Vector3 velocity, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return;
-            ServerReleaseShell((HandSide)hand, onBelt, position, velocity);
+            ServerReleaseShell((HandSide)hand, onBelt, id, position, velocity);
         }
 
         /// <summary>Hôte : la main prend une cartouche. Refusé si elle tient l'arme, un chargeur, une cartouche, ou bande vide.</summary>
@@ -730,16 +728,17 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>Hôte : la main relâche sa cartouche : rendue sur la bande, ou perdue (chute vue par tous). Faux sans cartouche.</summary>
-        public bool ServerReleaseShell(HandSide hand, bool onBelt, Vector3 position, Vector3 velocity)
+        public bool ServerReleaseShell(HandSide hand, bool onBelt, ushort id, Vector3 position, Vector3 velocity)
         {
             if (Server == null || !Server.ShellInHand(hand)) return false;
             bool ok = ServerApply(l => { if (onBelt) l.ReturnShell(hand); else l.DropShell(hand); return true; });
-            if (ok && !onBelt && IsSpawned) ShellDroppedRpc(position, velocity);
+            if (ok && !onBelt && IsSpawned)
+            {
+                if (id == 0) { id = _hostEjectId++; if (_hostEjectId == 0) _hostEjectId = HostEjectIds; }
+                RoundFellRpc(id, (byte)AmmoType.Shell12, position, velocity); // au sol chez tous, ramassable
+            }
             return ok;
         }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        void ShellDroppedRpc(Vector3 position, Vector3 velocity) => ShellDropped?.Invoke(position, velocity);
 
         /// <summary>Hôte (tests, diagnostic) : range le chargeur de cette main sur la plaque, puis publie.</summary>
         public bool ServerStore(HandSide hand) => ServerApply(l => l.StoreInChest(hand));

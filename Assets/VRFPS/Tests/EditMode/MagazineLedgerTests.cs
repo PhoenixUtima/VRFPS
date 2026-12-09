@@ -253,13 +253,14 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void ReturnShell_BackToChest_DropShell_Lost()
+        public void ReturnShell_BackToChest_DropShell_FallsPickable()
         {
             var l = New(); l.TakeShell(HandSide.Left); l.TakeShell(HandSide.Right);
             Assert.IsTrue(l.ReturnShell(HandSide.Left));
             Assert.AreEqual(7, l.ChestShells);
             Assert.IsTrue(l.DropShell(HandSide.Right));
             Assert.AreEqual(7, l.ChestShells);
+            Assert.AreEqual(1, l.LooseRounds(AmmoType.Shell12), "tombée au sol, ramassable (demande utilisateur)");
             Assert.AreEqual(0, l.ShellHands);
             Assert.IsFalse(l.ReturnShell(HandSide.Left), "plus rien en main");
             Assert.IsFalse(l.DropShell(HandSide.Right));

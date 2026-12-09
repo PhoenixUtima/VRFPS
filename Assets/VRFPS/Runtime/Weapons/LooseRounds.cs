@@ -232,6 +232,15 @@ namespace VRFPS.Weapons
             return true;
         }
 
+        /// <summary>Propriétaire : une cartouche lâchée ailleurs (cartouchière) tombe tout de suite ; rend son numéro pour l'hôte.</summary>
+        public ushort DropShown(AmmoType type, Vector3 position, Quaternion rotation, Vector3 velocity)
+        {
+            if (!IsOwner || !Prefab(type)) return 0;
+            ushort id = NextId();
+            Spawn(id, type, position, rotation, velocity);
+            return id;
+        }
+
         /// <summary>Numéros du propriétaire, sous ceux de l'hôte (<see cref="PlayerMagazines.HostEjectIds"/>).</summary>
         ushort NextId()
         {

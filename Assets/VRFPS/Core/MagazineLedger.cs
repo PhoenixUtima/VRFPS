@@ -333,11 +333,12 @@ namespace VRFPS.Core
             return true;
         }
 
-        /// <summary>La cartouche de cette main tombe : elle est perdue.</summary>
+        /// <summary>La cartouche de cette main tombe au sol : ramassable, comme une cartouche éjectée.</summary>
         public bool DropShell(HandSide hand)
         {
             if (!ShellInHand(hand)) return false;
             ShellHands &= ~Bit(hand);
+            _loose[(int)AmmoType.Shell12]++;
             return true;
         }
 

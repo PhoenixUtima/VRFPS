@@ -106,24 +106,24 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator ReleaseShell_OnBelt_Returns_Elsewhere_LostAndFxForAll()
+        public IEnumerator ReleaseShell_OnBelt_Returns_Elsewhere_FallsPickableForAll()
         {
             yield return Ready();
             yield return TakeLeft();
-            ClientMags.RequestReleaseShell(HandSide.Left, true, Vector3.zero, Vector3.zero);
+            ClientMags.RequestReleaseShell(HandSide.Left, true, 0, Vector3.zero, Vector3.zero);
             yield return WaitForConditionOrTimeOut(() => !ClientMags.Mirror.ShellInHand(HandSide.Left));
             AssertOnTimeout("cartouche jamais rendue");
             Assert.AreEqual(8, ClientMags.Mirror.ChestShells, "rendue sur la bande");
 
             int seenHost = 0, seenClient = 0;
-            HostViewOfClient.ShellDropped += (p, v) => seenHost++;
-            ClientMags.ShellDropped += (p, v) => seenClient++;
+            HostViewOfClient.RoundFell += (id, t, p, v) => { if (id == 77 && t == AmmoType.Shell12) seenHost++; };
+            ClientMags.RoundFell += (id, t, p, v) => { if (id == 77 && t == AmmoType.Shell12) seenClient++; };
             yield return TakeLeft();
-            ClientMags.RequestReleaseShell(HandSide.Left, false, new Vector3(0.3f, 1f, 0.2f), Vector3.down);
+            ClientMags.RequestReleaseShell(HandSide.Left, false, 77, new Vector3(0.3f, 1f, 0.2f), Vector3.down);
             yield return WaitForConditionOrTimeOut(() => !ClientMags.Mirror.ShellInHand(HandSide.Left) && seenHost > 0 && seenClient > 0);
             AssertOnTimeout("chute jamais vue");
-            Assert.AreEqual(7, ClientMags.Mirror.ChestShells, "lâchée ailleurs : perdue");
-            Assert.AreEqual(7, HostViewOfClient.Mirror.ChestShells);
+            Assert.AreEqual(7, ClientMags.Mirror.ChestShells, "lâchée ailleurs : pas rendue");
+            Assert.AreEqual(1, HostViewOfClient.Server.LooseRounds(AmmoType.Shell12), "au sol, ramassable");
         }
     }
 }
