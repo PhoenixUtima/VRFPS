@@ -15,9 +15,7 @@ MonoBehaviour:
   Entries:
   - Id: 0
     Clips:
-    - {fileID: 8300000, guid: 19e6ad24c86fe3f44bbecadf36dfb99c, type: 3}
-    - {fileID: 8300000, guid: 49e442be66bbcf044a52eb26fde5ebba, type: 3}
-    - {fileID: 8300000, guid: fb3ab994bcbf53a4bb9b754a659f59f5, type: 3}
+    - {fileID: 8300000, guid: f12f8eb89067c464bb7ed6e423d2ee57, type: 3}
     Volume: 0.8
     Spatial: 1
     MinDistance: 6
@@ -29,8 +27,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 10
     Clips:
-    - {fileID: 8300000, guid: 325896b6443260147aef5dc4d4c21895, type: 3}
-    - {fileID: 8300000, guid: 56f8e0c0ab6975d40a379fc62a419e25, type: 3}
+    - {fileID: 8300000, guid: 1b87e36a5b3e9604e84355870f93b717, type: 3}
     Volume: 0.8
     Spatial: 1
     MinDistance: 6
@@ -42,9 +39,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 1
     Clips:
-    - {fileID: 8300000, guid: 78e4085a2a4d0754491d31c6aba84aa0, type: 3}
-    - {fileID: 8300000, guid: b7635e6758ed5744ea3c5abd37bc617a, type: 3}
-    - {fileID: 8300000, guid: 9cd9d0f2f74f2384b9e87ac2fdd8c37f, type: 3}
+    - {fileID: 8300000, guid: d3c3937789d51c34b9e590af30fcf30b, type: 3}
     Volume: 0.9
     Spatial: 1
     MinDistance: 6
@@ -56,8 +51,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 11
     Clips:
-    - {fileID: 8300000, guid: 30993e4597b1d8b468d3e8a142822048, type: 3}
-    - {fileID: 8300000, guid: d7247d9b6cc1b664685610fe68ebdf07, type: 3}
+    - {fileID: 8300000, guid: 570ebd46848b66d4ebaaaea5d686683c, type: 3}
     Volume: 0.9
     Spatial: 1
     MinDistance: 6
@@ -123,7 +117,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 20
     Clips:
-    - {fileID: 8300000, guid: eae49b71cba32b941ae48a7390dc4b37, type: 3}
+    - {fileID: 8300000, guid: 8cf38f03afcef754c9a81b3a85a26b08, type: 3}
     Volume: 0.6
     Spatial: 1
     MinDistance: 0.6
@@ -135,7 +129,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 21
     Clips:
-    - {fileID: 8300000, guid: 04e29192951117a4898615fb897b0967, type: 3}
+    - {fileID: 8300000, guid: 10aa49c972a62364a9d01089faad9747, type: 3}
     Volume: 0.6
     Spatial: 1
     MinDistance: 0.6
@@ -147,7 +141,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 22
     Clips:
-    - {fileID: 8300000, guid: 3003899403baa5d4797dcdabbe10a641, type: 3}
+    - {fileID: 8300000, guid: 6b970396c9673a9458f9484bd899dab2, type: 3}
     Volume: 0.6
     Spatial: 1
     MinDistance: 0.6
@@ -159,7 +153,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 23
     Clips:
-    - {fileID: 8300000, guid: 094b260912264f84c8d83e62eacceffb, type: 3}
+    - {fileID: 8300000, guid: 79f68683e0308f8449e06945c56498db, type: 3}
     Volume: 0.6
     Spatial: 1
     MinDistance: 0.6
@@ -171,7 +165,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 24
     Clips:
-    - {fileID: 8300000, guid: 9b35fb2e5d09d074b9a6988e38a7aa10, type: 3}
+    - {fileID: 8300000, guid: 3d5ee4aff1974424ca6986b028173bd1, type: 3}
     Volume: 0.6
     Spatial: 1
     MinDistance: 0.6
@@ -183,7 +177,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 25
     Clips:
-    - {fileID: 8300000, guid: fb1a5fdffc5e0844d86cfa62dcf12504, type: 3}
+    - {fileID: 8300000, guid: ae510dd29aa603b46945f9e74bee07d0, type: 3}
     Volume: 0.6
     Spatial: 1
     MinDistance: 0.6
@@ -195,9 +189,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 26
     Clips:
-    - {fileID: 8300000, guid: cbb541f7dfde86f45a8bce4b2672f972, type: 3}
-    - {fileID: 8300000, guid: c7bebb8fcdc4af145a90e19f2959cb1c, type: 3}
-    - {fileID: 8300000, guid: 5367ce03590947345a6bff99714c3cbb, type: 3}
+    - {fileID: 8300000, guid: 43887e21f4f1d594ba3ae2f44ce1c3fe, type: 3}
     Volume: 0.6
     Spatial: 1
     MinDistance: 0.6
@@ -209,8 +201,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 27
     Clips:
-    - {fileID: 8300000, guid: 2fa7a658132017c4bbd69408ad71a4b6, type: 3}
-    - {fileID: 8300000, guid: 7ead5242605e4954eb59e832cee800f4, type: 3}
+    - {fileID: 8300000, guid: efc213d53a6925447addca181bda3661, type: 3}
     Volume: 0.75
     Spatial: 1
     MinDistance: 0.6
@@ -222,7 +213,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 28
     Clips:
-    - {fileID: 8300000, guid: f72448b53b0a25344b3c9eca915d2889, type: 3}
+    - {fileID: 8300000, guid: d0debb9b1ca763649b526b671b7aaa83, type: 3}
     Volume: 0.6
     Spatial: 1
     MinDistance: 0.6
@@ -234,7 +225,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 29
     Clips:
-    - {fileID: 8300000, guid: 8767f26ccc08f314d81602e2bc9f3a43, type: 3}
+    - {fileID: 8300000, guid: 55a355461c4476c46a46e462000d2552, type: 3}
     Volume: 0.6
     Spatial: 1
     MinDistance: 0.6
@@ -246,7 +237,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 30
     Clips:
-    - {fileID: 8300000, guid: 1430c07c2edb42c4ea76a277e59a2b3c, type: 3}
+    - {fileID: 8300000, guid: a7b550a6828504641aa201dfbec33acd, type: 3}
     Volume: 0.7
     Spatial: 1
     MinDistance: 0.6
@@ -258,7 +249,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 31
     Clips:
-    - {fileID: 8300000, guid: 85b05393582e7a9458f1dca620783d65, type: 3}
+    - {fileID: 8300000, guid: 4f1aed4ff23d188459e233ff2c6e5d45, type: 3}
     Volume: 0.7
     Spatial: 1
     MinDistance: 0.6
@@ -270,8 +261,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 32
     Clips:
-    - {fileID: 8300000, guid: c74d450c4cad2494c897088e58f3af26, type: 3}
-    - {fileID: 8300000, guid: 7ae296399f643de4787823fca5bad4cb, type: 3}
+    - {fileID: 8300000, guid: 1050a38cec9adf740ae03bba2290fb58, type: 3}
     Volume: 0.55
     Spatial: 1
     MinDistance: 0.6
@@ -283,7 +273,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 33
     Clips:
-    - {fileID: 8300000, guid: 06d4063d2ecbcab46a752b8153fd50da, type: 3}
+    - {fileID: 8300000, guid: e1793263171329d40b663b2220dbf232, type: 3}
     Volume: 0.45
     Spatial: 1
     MinDistance: 0.6
@@ -295,10 +285,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 34
     Clips:
-    - {fileID: 8300000, guid: 0df3478a1262fea47ac51734f3accf82, type: 3}
-    - {fileID: 8300000, guid: eee2d8a26c3a9984aaf87399815e3df7, type: 3}
-    - {fileID: 8300000, guid: 8da0308f79168e244afc29042e3e6ef3, type: 3}
-    - {fileID: 8300000, guid: d90b6188ee8fe9a4a96b65865b232b04, type: 3}
+    - {fileID: 8300000, guid: 7469465103596404da3a38c5b1a1d1ac, type: 3}
     Volume: 0.35
     Spatial: 1
     MinDistance: 0.8
@@ -310,9 +297,8 @@ MonoBehaviour:
     Loop: 0
   - Id: 35
     Clips:
-    - {fileID: 8300000, guid: 004c492198a9687488f4d216e0c576c7, type: 3}
-    - {fileID: 8300000, guid: 1dfaaab855093ed4b8448a2dc721661b, type: 3}
-    - {fileID: 8300000, guid: c4c7f703d148472438c1e9af8581ac36, type: 3}
+    - {fileID: 8300000, guid: ebd013e4285870e4ab11e9195e50ed21, type: 3}
+    - {fileID: 8300000, guid: 13f03814197f7044996c01fc2a222575, type: 3}
     Volume: 0.4
     Spatial: 1
     MinDistance: 0.8
@@ -324,10 +310,9 @@ MonoBehaviour:
     Loop: 0
   - Id: 40
     Clips:
-    - {fileID: 8300000, guid: 95add89960f08344d8b525c98d073a18, type: 3}
-    - {fileID: 8300000, guid: c143f4a2b9c7db645842f5c2fe029bcb, type: 3}
-    - {fileID: 8300000, guid: 7cdd87ea5c05bf441a1e63b27ab7feda, type: 3}
-    - {fileID: 8300000, guid: 4679a80a14674784aa687028da6f55c3, type: 3}
+    - {fileID: 8300000, guid: 72b01b6443c992148a3be707cfec7258, type: 3}
+    - {fileID: 8300000, guid: dff2ac94e2bc9394b83e24356c8d00c6, type: 3}
+    - {fileID: 8300000, guid: 19df01e8f1190454f84bb7bb728446d8, type: 3}
     Volume: 1
     Spatial: 1
     MinDistance: 25
@@ -364,9 +349,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 43
     Clips:
-    - {fileID: 8300000, guid: 9ba2e014d3ab9c6418beb9ffb47cf23c, type: 3}
-    - {fileID: 8300000, guid: 4567a0e5505d7a044aace16cfd1f5ca4, type: 3}
-    - {fileID: 8300000, guid: ee73b870dce9c0b488afe511c0531a29, type: 3}
+    - {fileID: 8300000, guid: 659bae01fb2584543a7afd04359b7230, type: 3}
     Volume: 0.5
     Spatial: 1
     MinDistance: 8
@@ -378,7 +361,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 50
     Clips:
-    - {fileID: 8300000, guid: e44385e9d3b46884eacbbf04a06df784, type: 3}
+    - {fileID: 8300000, guid: 3b5d12c2036fccf4b93fbb6801887f5d, type: 3}
     Volume: 0.5
     Spatial: 0
     MinDistance: 0.5
@@ -390,7 +373,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 51
     Clips:
-    - {fileID: 8300000, guid: 890340f78ccfd2b4baeab83eee4479cb, type: 3}
+    - {fileID: 8300000, guid: ec9dad95e7e390b43b57545ebc178aaa, type: 3}
     Volume: 0.5
     Spatial: 0
     MinDistance: 0.5
@@ -402,7 +385,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 52
     Clips:
-    - {fileID: 8300000, guid: d964501cc0e1d4a46aabf6c4487fcde0, type: 3}
+    - {fileID: 8300000, guid: 5e2432c252b86f445b870cb7d8a25c75, type: 3}
     Volume: 0.3
     Spatial: 0
     MinDistance: 0.5
@@ -414,7 +397,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 53
     Clips:
-    - {fileID: 8300000, guid: 17658bd2fb71ef14faf932ccf9093da0, type: 3}
+    - {fileID: 8300000, guid: a9f9330309124104cb231e6d1f2cc591, type: 3}
     Volume: 0.35
     Spatial: 0
     MinDistance: 0.5
@@ -426,7 +409,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 54
     Clips:
-    - {fileID: 8300000, guid: b77cdee188c027f47bbfcd127cf32652, type: 3}
+    - {fileID: 8300000, guid: d72f62363fba50e42ae35ce7869bfd3e, type: 3}
     Volume: 0.25
     Spatial: 0
     MinDistance: 0.5
@@ -438,7 +421,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 55
     Clips:
-    - {fileID: 8300000, guid: 9ef86da0d0c525b499675b7a3afad101, type: 3}
+    - {fileID: 8300000, guid: e33b1c488651be0419857fb98beff399, type: 3}
     Volume: 0.8
     Spatial: 1
     MinDistance: 0.5
@@ -450,7 +433,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 56
     Clips:
-    - {fileID: 8300000, guid: 13f9ccfb390efae4ba786a0527e2b91f, type: 3}
+    - {fileID: 8300000, guid: 234972868d84e9246bf5f5deccff79b1, type: 3}
     Volume: 0.5
     Spatial: 1
     MinDistance: 0.5
@@ -462,7 +445,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 57
     Clips:
-    - {fileID: 8300000, guid: 56c185fec776a7f418f99b8fc0b7152f, type: 3}
+    - {fileID: 8300000, guid: 326ce48ede0fd9847aa38a0a001b08d9, type: 3}
     Volume: 0.45
     Spatial: 1
     MinDistance: 0.5
@@ -474,7 +457,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 58
     Clips:
-    - {fileID: 8300000, guid: e3d1b5d84d16a444a8e56e0fa106a387, type: 3}
+    - {fileID: 8300000, guid: bbb8e695ffadc464b914c988d905acb0, type: 3}
     Volume: 0.35
     Spatial: 1
     MinDistance: 0.5
@@ -486,7 +469,9 @@ MonoBehaviour:
     Loop: 0
   - Id: 60
     Clips:
-    - {fileID: 8300000, guid: 80f7149784762b446bd073b35d6a26ad, type: 3}
+    - {fileID: 8300000, guid: 8db3e9e1f144e8e429e226851751d2a7, type: 3}
+    - {fileID: 8300000, guid: ae4f6e71866179546af56d66146fe304, type: 3}
+    - {fileID: 8300000, guid: 1e02e01e3ed409547b8777fe98b2d86e, type: 3}
     Volume: 0.12
     Spatial: 0
     MinDistance: 2
@@ -498,10 +483,8 @@ MonoBehaviour:
     Loop: 1
   - Id: 61
     Clips:
-    - {fileID: 8300000, guid: effb9c506ba6cb445822d29ad8fbeb04, type: 3}
-    - {fileID: 8300000, guid: 655808c2ef2b81242ad14864ec9dfc61, type: 3}
-    - {fileID: 8300000, guid: 1baf3553c4a6af34fbc1ca0545c9257b, type: 3}
-    - {fileID: 8300000, guid: 0f1107d167f33614a9d62927133ff4e7, type: 3}
+    - {fileID: 8300000, guid: d659c7f500d9108499fbdcc46ccfd750, type: 3}
+    - {fileID: 8300000, guid: 7c8fac7231035924fa5288526f58d71d, type: 3}
     Volume: 0.35
     Spatial: 1
     MinDistance: 8
@@ -513,10 +496,9 @@ MonoBehaviour:
     Loop: 0
   - Id: 62
     Clips:
-    - {fileID: 8300000, guid: 94cf224f31386fa4cadb4660cdd06e75, type: 3}
-    - {fileID: 8300000, guid: d7592dfe4e1d63e40aea9929aa8e780c, type: 3}
-    - {fileID: 8300000, guid: 89a59630107cb1342b83a2f6e44b3aa2, type: 3}
-    - {fileID: 8300000, guid: f5411a9abc655464395fa2d66e2a0387, type: 3}
+    - {fileID: 8300000, guid: c7d31d50f6d8771418200f1926734c96, type: 3}
+    - {fileID: 8300000, guid: cddf24f10cf1b9b49bcd32ef16c63059, type: 3}
+    - {fileID: 8300000, guid: 461aaa2fe3cf3a042b5466d3ec7627c4, type: 3}
     Volume: 0.45
     Spatial: 1
     MinDistance: 1

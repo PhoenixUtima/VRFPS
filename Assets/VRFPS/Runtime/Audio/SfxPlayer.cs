@@ -463,8 +463,10 @@ namespace VRFPS.Audio
                 if (!_windStarted)
                 {
                     _windStarted = true;
-                    _wind.clip = wind.Clips[0];
-                    _wind.time = Range(0f, wind.Clips[0].length * 0.9f);
+                    var clip = wind.Clips[_rng.Next(wind.Clips.Length)]; // un des vents enregistrés, au hasard
+                    if (!clip) clip = wind.Clips[0];
+                    _wind.clip = clip;
+                    _wind.time = Range(0f, clip.length * 0.9f);
                     _wind.Play();
                     Sfx.RaisePlayed(SoundId.WindLoop, Vector3.zero);
                 }
