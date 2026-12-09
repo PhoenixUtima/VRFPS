@@ -522,6 +522,31 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] capture râtelier OK");
         }
 
+        /// <summary>Casier de viseurs du poste central (R3), copies posées comme en jeu : depuis l'apparition et de face.</summary>
+        public static void CaptureLockers()
+        {
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePath, OpenSceneMode.Single);
+            var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
+            var rig = player.GetComponent<VRFPS.Weapons.WeaponRig>();
+            var mount = player.GetComponent<VRFPS.Sights.OpticMount>();
+            foreach (var r in Object.FindObjectsByType<VRFPS.Range.WeaponRack>(FindObjectsSortMode.None))
+                r.BuildCopies(rig.Prefabs, mount ? mount.Prefabs : null, true);
+            foreach (var l in Object.FindObjectsByType<VRFPS.Range.OpticLocker>(FindObjectsSortMode.None))
+                l.BuildCopies(mount ? mount.Prefabs : null);
+            var cam = MakeCamera(Color.black);
+            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            var locker = GameObject.Find("OpticLocker").transform;
+            var eye = SceneBuilder.RigSpawn + new Vector3(0f, 1.6f, 0f);
+            var centre = locker.position + Vector3.up * 1.15f;
+            Shoot(cam, eye, centre, "warmup", 70f, 64, 64);
+            File.Delete($"{OutDir}/warmup.png");
+            Shoot(cam, eye, centre, "locker_from_spawn", 70f, 1400, 900);
+            Shoot(cam, locker.TransformPoint(new Vector3(0f, 1.35f, -0.9f)), centre, "locker_front", 60f, 1400, 900);
+            Shoot(cam, eye + new Vector3(-1.2f, 0.3f, 0.6f), locker.position + Vector3.up * 0.9f, "locker_and_rack", 80f, 1400, 900);
+            Debug.Log("[VRFPS] capture casiers OK");
+        }
+
         /// <summary>Écran des scores de près, avec son bouton « Menu » (visé au canon).</summary>
         public static void CaptureScoreboard()
         {

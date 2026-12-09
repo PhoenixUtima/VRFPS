@@ -61,6 +61,7 @@ namespace VRFPS.Player
             if (_chest) Register(GrabOrder.Chest, HandGrab.Of(_chest.TryTake, (h, v) => _chest.Release(h, v)));
             if (_shells) Register(GrabOrder.Shells, HandGrab.Of(_shells.TryTake, (h, v) => _shells.Release(h, v)));
             Register(GrabOrder.Rack, HandGrab.Of(TryTakeFromRack));
+            Register(GrabOrder.Locker, HandGrab.Of(TryTakeFromLocker));
             Register(GrabOrder.Holster, HandGrab.Of(TryDraw));
             var drops = GetComponent<OpticDrops>();
             if (drops) Register(GrabOrder.DroppedOptic, HandGrab.Of(drops.TryPickUp));
@@ -116,6 +117,15 @@ namespace VRFPS.Player
             var h = _holsters ? _holsters.HolsterAt(palm) : null;
             if (!h.HasValue || !_loadout.Draw(h.Value, hand)) return false;
             Haptics.Pulse(hand, 0.35f, 0.04f);
+            return true;
+        }
+
+        /// <summary>Main libre fermée sur une case du casier : ce viseur tenu (stock sans fin, local).</summary>
+        bool TryTakeFromLocker(HandSide hand, Vector3 palm)
+        {
+            var optic = VRFPS.Range.OpticLocker.AnySlotAt(palm, RackRules.GrabReach);
+            if (!optic.HasValue || !_rail || _rail.Busy(hand) || _loadout.GripModel.PartOf(hand) != GripPart.None) return false;
+            _rail.BeginCarry(hand, optic.Value);
             return true;
         }
 

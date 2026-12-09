@@ -97,7 +97,8 @@ namespace VRFPS.Sights
 
         /// <summary>
         /// Relâchement de la gâchette latérale ; renvoie vrai si cette main tenait une optique. Tenue : devant le rail
-        /// d'une arme compatible → montée ; ailleurs → elle tombe (avec la vitesse de la main).
+        /// libre d'une arme compatible → montée ; devant la case de son type d'un casier → rangée (disparaît) ;
+        /// ailleurs → elle tombe (avec la vitesse de la main).
         /// </summary>
         public bool Release(HandSide hand, Vector3 velocity)
         {
@@ -111,6 +112,8 @@ namespace VRFPS.Sights
                     _loadout.Publish();
                     Haptics.Pulse(hand, 0.3f, 0.04f);
                 }
+                else if (VRFPS.Range.OpticLocker.AnyNear(_avatar.Hand(hand).position, s.Optic, RackRules.ReturnReach))
+                    Haptics.Pulse(hand, 0.3f, 0.04f); // rangé dans sa case : il disparaît
                 else if (_drops)
                 {
                     _drops.Drop(s.Optic, CarriedPose(hand, s), velocity, Vector3.zero);
@@ -185,7 +188,9 @@ namespace VRFPS.Sights
                 if (!s.Visual) s.Visual = Spawn(s.Optic, false);
                 if (s.Visual) s.Visual.transform.SetPositionAndRotation(point, hand.rotation);
 
-                s.SnapValid = view && WeaponCatalog.IsCompatible(view.Id, s.Optic)
+                var held = _loadout.Inventory.InHand;
+                s.SnapValid = view && held.HasValue && _loadout.Inventory.Get(held.Value).Optic == Optic.None // rail libre
+                              && WeaponCatalog.IsCompatible(view.Id, s.Optic)
                               && RailMath.TrySnap(point, view.RailStart.position, view.RailEnd.position, out s.SnapPos);
                 if (s.SnapValid)
                 {

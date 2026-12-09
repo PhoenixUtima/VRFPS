@@ -44,11 +44,13 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Ranger l'arme | la lâcher par-dessus une épaule libre (arme longue) ou sur la cuisse (pistolet) |
 | Lâcher l'arme | la lâcher ailleurs : elle tombe au sol (avec l'élan de la main) ; la ramasser à la main, par la poignée, par le canon ou n'importe où (elle reste là où on l'attrape) |
 | Prendre une arme au râtelier | un râtelier mural par poste, juste à côté de l'apparition : main sur une arme, gâchette latérale → un exemplaire neuf en main (2 armes longues + 1 pistolet portés au plus ; limite d'exemplaires par modèle dans l'onglet Objets) ; une arme grisée ne se prend pas |
-| Reposer une arme au râtelier | la lâcher devant l'emplacement de son modèle (moins de 25 cm) : elle y retourne, son viseur ajouté revient dans vos viseurs |
+| Reposer une arme au râtelier | la lâcher devant l'emplacement de son modèle (moins de 25 cm) : elle y retourne avec son viseur |
 | Ramasser l'arme d'un autre | à la main, comme la sienne, ses balles comprises ; si deux joueurs l'attrapent ensemble, le premier vu par l'hôte l'a |
 | Rappeler une arme (créatif) | ≡ → onglet **Armes** : vos armes au sol, avec leur distance ; « Rappel » (plus de 10 m) la remet dans un étui libre |
-| Menu des viseurs (en rond) | **Y** : joystick gauche vers la case puis relâcher ; le viseur est monté sur le rail (« Mire » = sans viseur) ; tous les viseurs vont sur toutes les armes, ceux déjà montés sur une autre arme sont grisés |
-| Régler / retirer le viseur | gâchette latérale de la main libre sur le viseur monté : le faire glisser sur le rail, ou l'en éloigner pour le ranger |
+| Prendre un viseur au casier | un casier par poste, derrière l'apparition : main libre sur une case, gâchette latérale → ce viseur en main (autant qu'on veut) ; le lâcher devant sa case pour le ranger |
+| Monter un viseur | viseur en main près du rail **libre** de l'arme tenue : un fantôme montre l'accroche, lâcher pour le monter |
+| Régler / retirer le viseur | gâchette latérale de la main libre sur le viseur monté : le faire glisser sur le rail, ou l'en éloigner pour le garder en main |
+| Lâcher un viseur | ailleurs que sur le rail ou sa case : il tombe ; seul vous pouvez le ramasser ; 4 au sol au plus par joueur (réglage « Viseurs détachés »), le plus ancien posé disparaît |
 | Réticule et couleur du point rouge / holo | main libre au contact du bouton du viseur (côté droit du point rouge, arrière du holo) + gâchette principale : appui court = réticule suivant (point rouge : point, point + cercle, chevron ; holo : cercle + point, cercle + croix, triangle, fer à cheval), appui long = rouge ↔ vert |
 | Palette des lunettes vision nocturne / thermique | même geste sur le bouton du milieu, sur le dessus à l'arrière : appui court = phosphore vert ↔ blanc (vision nocturne), blanc-chaud ↔ noir-chaud (thermique) |
 | Menu ≡ (réglages) | **≡** (manette gauche) : la tablette s'ouvre devant soi ; la viser au laser (canon de l'arme tenue, sinon main forte vide) et valider à la gâchette ; le doigt n'appuie plus ; sur l'écran des scores, bouton « Menu » visé de la même façon |
@@ -103,8 +105,8 @@ l'éditeur sera écrasée à la prochaine génération : modifier plutôt les g�
 | `Assets/VRFPS/Runtime/Player` | entrées, déplacement, répartition des prises |
 | `Assets/VRFPS/Runtime/Weapons` | arme en main, recul, tir validé par l'hôte |
 | `Assets/VRFPS/Runtime/Sights` | montage des viseurs, rail, caméra de lunette |
-| `Assets/VRFPS/Runtime/Range` | cibles, cibles mobiles, score, bouton reset |
-| `Assets/VRFPS/Runtime/UI` | menu en rond Y (viseurs), tablette ≡, HUD du viseur, visière, hologramme de munitions |
+| `Assets/VRFPS/Runtime/Range` | cibles, cibles mobiles, score, bouton reset, râteliers, casiers de viseurs |
+| `Assets/VRFPS/Runtime/UI` | tablette ≡, HUD du viseur, visière, hologramme de munitions |
 | `Assets/VRFPS/Shaders` | point rouge/holo collimaté, lentille de lunette, hologramme |
 | `Assets/VRFPS/Editor` | mise en place du projet, générateurs de prefabs et de scène |
 | `Assets/VRFPS/Tests` | tests EditMode et PlayMode (réseau avec `NetcodeIntegrationTest`) |
@@ -119,11 +121,13 @@ Ces points ne peuvent pas être testés automatiquement :
   `PlayerAvatar.GripEuler` (90° par défaut).
 - **Lunette ×8** : grossissement seulement dans la lentille ; ombre qui apparaît quand on décale l'œil ; réticule qui se décale.
 - **Point rouge / holo** : le réticule reste sur la cible quand on bouge la tête.
-- **Vision nocturne ×4 / thermique ×3** (roue des viseurs, heure « nuit » dans `TimeOfDay`) : la vision nocturne est lisible la nuit,
+- **Vision nocturne ×4 / thermique ×3** (casier de viseurs, heure « nuit » dans `TimeOfDay`) : la vision nocturne est lisible la nuit,
   saturée le jour, avec du grain et un halo sur les projecteurs. En thermique, les joueurs sont blancs, les cibles tièdes et le canon
   chauffe en tirant puis refroidit ; le ciel est froid. Garder au moins 72 images/s avec l'une des deux.
-- **Menu en rond Y** (choix au joystick gauche, déplacement coupé pendant ce temps), animations d'ouverture et de fermeture ;
-  monter la lunette ×4 sur le fusil, puis la faire glisser sur le rail. Le bouton X ne fait plus rien (menu des armes retiré).
+- **Casiers de viseurs (R3)** : derrière l'apparition, six cases nommées ; prendre la lunette ×4, retirer le point rouge du
+  fusil (il reste en main), le lâcher au sol, monter la ×4 sur le rail libre puis la faire glisser ; reposer un viseur devant
+  sa case (il disparaît), devant une autre case il tombe ; un cinquième viseur au sol fait disparaître le plus ancien ; un
+  autre joueur ne ramasse pas vos viseurs. X et Y ne font plus rien.
 - **Râtelier (R2)** : apparition à côté du râtelier du poste ; prendre la pompe (grisée une fois la limite atteinte ou la
   place d'arme longue prise), la reposer devant son emplacement ; une arme lâchée garde ses balles, un autre joueur peut la
   ramasser ; en créatif, ≡ → Armes → « Rappel » ramène une arme lâchée à plus de 10 m dans son étui.

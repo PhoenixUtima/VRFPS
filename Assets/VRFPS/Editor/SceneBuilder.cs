@@ -179,6 +179,64 @@ namespace VRFPS.EditorTools
             BuildResetButton(root);
             BuildAmmoCrates(root);
             BuildRacks(root);
+            BuildLockers(root);
+        }
+
+        /// <summary>
+        /// Un casier de viseurs par poste, derrière le joueur à son apparition, ouvert vers lui (R3) : meuble bas,
+        /// six cases (deux colonnes, trois rangées) (planches, cloisons, fond), le nom du viseur sous chaque case.
+        /// </summary>
+        static void BuildLockers(Transform parent)
+        {
+            float w = OpticLocker.Width, d = OpticLocker.Depth, low = OpticLocker.LowerShelf, row = OpticLocker.RowHeight;
+            float top = low + OpticLocker.Rows * row, back = d * 0.5f - 0.01f, zc = 0.05f; // cases ouvertes vers −z local, fond en +z
+            var k = new MeshKit();
+            k.Box(0, new Vector3(0f, low * 0.5f, zc), new Vector3(w, low, d), 0.006f);                                  // meuble bas
+            k.Box(0, new Vector3(0f, (low + top) * 0.5f, zc + back), new Vector3(w, top - low, 0.02f), 0.002f);           // fond
+            for (int sx = -1; sx <= 1; sx += 2)
+                k.Box(0, new Vector3(sx * (w * 0.5f - 0.01f), (low + top) * 0.5f, zc), new Vector3(0.02f, top - low, d), 0.002f); // côtés
+            k.Box(0, new Vector3(0f, top + 0.015f, zc), new Vector3(w + 0.02f, 0.03f, d + 0.02f), 0.004f);               // dessus
+            for (int r = 1; r < OpticLocker.Rows; r++)
+                k.Box(1, new Vector3(0f, low + r * row, zc), new Vector3(w - 0.04f, 0.02f, d - 0.02f), 0.002f);            // planches
+            for (int c = 1; c < OpticLocker.Columns; c++)
+            {
+                float x = (c - OpticLocker.Columns * 0.5f) * OpticLocker.SlotSpacing;
+                k.Box(1, new Vector3(x, (low + top) * 0.5f, zc), new Vector3(0.015f, top - low, d - 0.02f), 0.002f);     // cloisons
+            }
+            var names = new[] { "POINT ROUGE", "HOLO", "LUNETTE ×4", "LUNETTE ×8", "VISION NOCT.", "THERMIQUE" };
+            for (int i = 0; i < RangeRules.Distances.Length; i++)
+            {
+                float laneX = (i - 2) * LaneWidth;
+                var player = new Vector3(laneX + RigSpawn.x, 0f, RigSpawn.z);
+                var pos = player + new Vector3(0.2f, 0f, -1.2f);
+                var go = new GameObject(i == 2 ? "OpticLocker" : $"OpticLocker {i + 1}");
+                go.transform.SetParent(parent, false);
+                go.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(pos - player));
+                k.Build("Frame", go.transform, $"{RangeDecor.MeshDir}/OpticLocker.asset", new[] { Materials.SteelGreen, Materials.GunMetal });
+                var body = go.AddComponent<BoxCollider>();
+                body.center = new Vector3(0f, low * 0.5f, zc);
+                body.size = new Vector3(w, low, d);
+                for (int r = 1; r < OpticLocker.Rows; r++)
+                {
+                    var shelf = go.AddComponent<BoxCollider>();
+                    shelf.center = new Vector3(0f, low + r * row, zc);
+                    shelf.size = new Vector3(w, 0.02f, d);
+                }
+                var rear = go.AddComponent<BoxCollider>();
+                rear.center = new Vector3(0f, (low + top) * 0.5f + 0.015f, zc + back);
+                rear.size = new Vector3(w, top - low + 0.03f, 0.03f);
+                var locker = go.AddComponent<OpticLocker>();
+                locker.CreateSlots();
+                for (int s = 0; s < locker.Slots.Length && s < names.Length; s++)
+                {
+                    var local = locker.Slots[s].localPosition;
+                    Sign(go.transform, names[s], new Vector3(local.x, local.y - 0.02f, zc - d * 0.5f - 0.003f), 0.02f, true);
+                    var sign = go.transform.Find("Sign " + names[s]);
+                    sign.localRotation = Quaternion.identity; // sur la tranche de la planche, vers le tireur
+                    sign.GetComponent<TextMeshPro>().rectTransform.sizeDelta = new Vector2(0.45f, 0.03f);
+                }
+                RangeDecor.MarkStatic(go.transform.Find("Frame").gameObject);
+            }
         }
 
         /// <summary>
