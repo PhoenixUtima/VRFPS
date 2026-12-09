@@ -13,3 +13,4 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 - Pistolet : la zone de prise de la glissière (prioritaire) recouvre le viseur monté ; l'attraper pour l'enlever risque de manœuvrer la glissière (déjà le cas avec l'ancienne zone arrière).
 - À faire avec les autres culasses mobiles : comme au pistolet, toute la pièce mobile se prend pour la manœuvrer, jamais comme prise de soutien.
 - 2026-12-09 (E8) : `FireControl.BeginReload`/`IsReloading` et `AudioLogic.ReloadSequence` ne servent plus depuis le retrait de B : à supprimer lors d'une passe de nettoyage.
+- 2026-12-09 (E9) : comme la glissière et la pompe, les sons du verrou (levée, ouverture, fermeture) ne sont joués que chez le tireur ; les autres voient bouger le levier et le verrou sans les entendre. Au contrôle de chambre du fusil de précision, seul l'étui de la balle se voit (la pointe reste sous la fenêtre).
