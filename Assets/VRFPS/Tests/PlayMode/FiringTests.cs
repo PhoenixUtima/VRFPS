@@ -51,7 +51,7 @@ namespace VRFPS.Tests
 
         IEnumerator Equip(WeaponId id)
         {
-            Loadout.Loadout.Value = LoadoutNet.Default.WithInHand(id);
+            Assert.IsTrue(Loadout.Equip(id, HandSide.Right));
             yield return null;
         }
 

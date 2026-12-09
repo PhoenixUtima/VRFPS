@@ -63,7 +63,7 @@ namespace VRFPS.Tests
         WeaponFiring HostFiring => HostObj.GetComponent<WeaponFiring>();
         VRFPS.Player.HandInteraction HostHands => HostObj.GetComponent<VRFPS.Player.HandInteraction>();
         WeaponRig ClientViewOfHostRig => m_PlayerNetworkObjects[ClientId][HostId].GetComponent<WeaponRig>();
-        ItemId Shotgun => HostLoadout.Inventory.FindModel(WeaponId.Shotgun).Value;
+        ItemId Shotgun => HostLoadout.Carry(WeaponId.Shotgun);
         ChamberState Chamber => HostMags.Mirror.Chamber(Shotgun);
         static float Travel(WeaponView v) => -v.ActionMoving.localPosition.z;
 

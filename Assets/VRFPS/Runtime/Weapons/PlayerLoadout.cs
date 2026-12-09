@@ -54,7 +54,7 @@ namespace VRFPS.Weapons
             Grip.OnValueChanged -= OnAnyChanged;
             if (!IsServer) return;
             foreach (var w in DroppedWeapon.On(NetworkManager).ToArray())
-                if (w.OwnerPlayer == OwnerClientId) w.NetworkObject.Despawn(true);
+                if (w.Carrier == OwnerClientId) w.NetworkObject.Despawn(true);
         }
 
         void OnAnyChanged<T>(T _, T __) => Changed?.Invoke();
@@ -80,9 +80,12 @@ namespace VRFPS.Weapons
             return true;
         }
 
+        /// <summary>Armes lâchées en attente de leur apparition au sol (rendues si l'hôte refuse).</summary>
+        readonly Dictionary<ItemId, WeaponState> _pendingDrops = new Dictionary<ItemId, WeaponState>();
+
         /// <summary>
         /// Propriétaire : la dernière main lâche l'arme. Dans un étui libre qui l'accepte → rangée ; ailleurs → elle
-        /// tombe au sol avec la vitesse de la main.
+        /// sort de l'inventaire et tombe au sol avec la vitesse de la main.
         /// </summary>
         public ReleaseOutcome ReleaseHeld(WeaponLocation? holsterAtPalm, Pose weaponPose, Vector3 velocity, Vector3 angularVelocity)
         {
@@ -97,10 +100,16 @@ namespace VRFPS.Weapons
                 Stow();
                 return ReleaseOutcome.Stowed;
             }
-            var item = Inventory.Drop();
+            var item = Inventory.InHand;
+            var state = item.HasValue ? Inventory.Remove(item.Value) : null;
             GripModel.Clear();
             Publish();
-            if (item.HasValue) SpawnDroppedRpc(item.Value.Value, (byte)Inventory.Get(item.Value).Model, weaponPose.position, weaponPose.rotation, velocity, angularVelocity);
+            if (state != null)
+            {
+                _pendingDrops[state.Item] = state;
+                SpawnDroppedRpc(state.Item.Value, (byte)state.Model, WeaponSlotNet.From(state), weaponPose.position,
+                    weaponPose.rotation, velocity, angularVelocity);
+            }
             return ReleaseOutcome.Dropped;
         }
 
@@ -112,8 +121,8 @@ namespace VRFPS.Weapons
             !item.IsNone && item.CreatedFor(sender) && !alreadyOnGround.Contains(item);
 
         [Rpc(SendTo.Server)]
-        void SpawnDroppedRpc(uint item, byte model, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 angular,
-            RpcParams rpc = default)
+        void SpawnDroppedRpc(uint item, byte model, WeaponSlotNet slot, Vector3 position, Quaternion rotation, Vector3 velocity,
+            Vector3 angular, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return; // seul le propriétaire lâche ses armes
             var id = new ItemId(item);
@@ -123,21 +132,30 @@ namespace VRFPS.Weapons
                 return;
             }
             var w = Instantiate(DroppedPrefab, position, rotation);
-            w.Init(id, (WeaponId)model, OwnerClientId, velocity, angular);
+            w.Init(id, (WeaponId)model, OwnerClientId, slot, velocity, angular);
             w.NetworkObject.Spawn(true);
+            DropAcceptedRpc(item);
         }
 
+        [Rpc(SendTo.Owner)]
+        void DropAcceptedRpc(uint item) => _pendingDrops.Remove(new ItemId(item));
+
         /// <summary>
-        /// Propriétaire : l'hôte a refusé le lâcher. Sans copie de ce numéro au sol, l'arme reviendrait jamais :
-        /// elle retourne dans un étui libre (sinon en réserve).
+        /// Propriétaire : l'hôte a refusé le lâcher. Sans copie de ce numéro au sol, l'arme serait perdue : elle
+        /// revient dans un étui libre, sinon en main.
         /// </summary>
         [Rpc(SendTo.Owner)]
         void DropRefusedRpc(uint item)
         {
             var id = new ItemId(item);
+            if (!_pendingDrops.Remove(id, out var state)) return;
             if (DroppedWeapon.On(NetworkManager).Any(w => w.Item == id)) return;
             Debug.LogWarning($"[VRFPS] lâcher de {id} refusé par l'hôte : arme rangée");
-            if (Inventory.Recover(id)) Publish();
+            if (Inventory.TryStore(state) || Inventory.TryAdd(state))
+            {
+                if (Inventory.InHand == id) GripModel.ForceGrip(HandSide.Right);
+                Publish();
+            }
         }
 
         /// <summary>
@@ -146,10 +164,10 @@ namespace VRFPS.Weapons
         /// </summary>
         public bool PickUp(DroppedWeapon weapon, HandSide hand, GripPart part)
         {
-            if (!IsOwner || !weapon || weapon.OwnerPlayer != OwnerClientId || part == GripPart.None) return false;
+            if (!IsOwner || !weapon || weapon.Carrier != OwnerClientId || part == GripPart.None) return false;
             var avatar = GetComponent<PlayerAvatar>();
             if (part == GripPart.Free && !avatar) part = GripPart.Grip;
-            if (!Inventory.TryPickUp(weapon.Item)) return false;
+            if (!Inventory.TryAdd(DroppedWeapon.StateFrom(weapon))) return false;
             switch (part)
             {
                 case GripPart.Barrel: GripModel.ForceBarrel(hand); break;
@@ -167,11 +185,11 @@ namespace VRFPS.Weapons
             return true;
         }
 
-        /// <summary>Propriétaire : arme tombée hors du monde, remise dans un étui libre (sinon en réserve).</summary>
+        /// <summary>Propriétaire : arme tombée hors du monde, remise dans un étui libre ; sinon elle disparaît.</summary>
         public void RecoverDropped(DroppedWeapon weapon)
         {
-            if (!IsOwner || !Inventory.Recover(weapon.Item)) return;
-            Publish();
+            if (!IsOwner || !weapon) return;
+            if (Inventory.TryStore(DroppedWeapon.StateFrom(weapon))) Publish();
             DespawnDroppedRpc(weapon.NetworkObjectId);
         }
 
@@ -181,7 +199,7 @@ namespace VRFPS.Weapons
             if (rpc.Receive.SenderClientId != OwnerClientId) return;
             if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(networkObjectId, out var no)) return;
             var w = no.GetComponent<DroppedWeapon>();
-            if (w && w.OwnerPlayer == OwnerClientId) no.Despawn(true);
+            if (w && w.Carrier == OwnerClientId) no.Despawn(true);
         }
 
         /// <summary>Propriétaire : range l'arme en main.</summary>

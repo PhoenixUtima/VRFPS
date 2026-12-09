@@ -23,9 +23,9 @@ namespace VRFPS.Tests
         {
             var inv = new WeaponInventory(3);
             var net = LoadoutNet.FromInventory(inv);
-            Assert.AreEqual(4, net.Count);
+            Assert.AreEqual(3, net.Count);
             Assert.IsNull(net.InHandItem);
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 3; i++)
             {
                 var e = net.Entry(i);
                 Assert.AreEqual(inv.All[i], e.Item);
@@ -54,9 +54,9 @@ namespace VRFPS.Tests
             var net = LoadoutNet.FromInventory(inv);
             var back = RoundTrip(net);
             Assert.AreEqual(net, back);
-            Assert.AreEqual(4, back.Count);
+            Assert.AreEqual(3, back.Count);
             Assert.AreEqual(net.InHandItem, back.InHandItem);
-            Assert.AreEqual(net.Entry(3), back.Entry(3));
+            Assert.AreEqual(net.Entry(2), back.Entry(2));
         }
 
         [Test]
@@ -70,14 +70,14 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void WithInHandItem_SendsPreviousToReserve()
+        public void WithInHandItem_SendsPreviousToVacatedHolster()
         {
             var n = LoadoutNet.Default;
             var r = n.FindModel(WeaponId.Rifle).Value;
             var p = n.FindModel(WeaponId.Pistol).Value;
             n = n.WithInHandItem(r).WithInHandItem(p);
             Assert.AreEqual(p, n.InHandItem);
-            Assert.AreEqual(WeaponLocation.Reserve, n.Location(r));
+            Assert.AreEqual(WeaponLocation.BackRight, n.Location(r), "le fusil reprend son étui");
             Assert.AreEqual(WeaponLocation.Hand, n.Location(p));
         }
 
@@ -91,13 +91,16 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Location_Unknown_IsNull() => Assert.IsNull(LoadoutNet.Default.Location(ItemId.Make(9, ItemCreator.Owner, 9)));
+
+        [Test]
         public void UnknownItem_IsSafe()
         {
             var n = LoadoutNet.Default;
             var ghost = ItemId.Make(9, ItemCreator.Owner, 9);
             Assert.IsFalse(n.TryFind(ghost, out _));
             Assert.AreEqual(default(WeaponSlotNet), n.Get(ghost));
-            Assert.AreEqual(WeaponLocation.Reserve, n.Location(ghost));
+            Assert.IsNull(n.Location(ghost));
             Assert.Throws<KeyNotFoundException>(() => n.ModelOf(ghost));
             Assert.AreEqual(n, n.WithInHandItem(ghost).WithInHandItem(null), "numéro inconnu : rien ne change");
         }

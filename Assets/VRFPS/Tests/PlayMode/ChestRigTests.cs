@@ -83,7 +83,7 @@ namespace VRFPS.Tests
 
         IEnumerator HostEquip(WeaponId model)
         {
-            Assert.IsTrue(HostLoadout.Equip(HostLoadout.Inventory.FindModel(model).Value, HandSide.Right));
+            Assert.IsTrue(HostLoadout.Equip(model, HandSide.Right));
             yield return null; yield return null;
         }
 
@@ -130,11 +130,11 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator WeaponToReserve_MagsStayVisible()
+        public IEnumerator WeaponHolstered_MagsStayVisible()
         {
             yield return Stand();
             yield return HostEquip(WeaponId.Rifle);
-            yield return HostEquip(WeaponId.Shotgun); // le fusil d'assaut part en réserve
+            yield return HostEquip(WeaponId.Shotgun); // le fusil d'assaut retourne dans le dos
             Assert.AreEqual(3, HostChest.PouchViewCount, "ses chargeurs restent visibles");
             Assert.IsNotNull(HostChest.PouchMagView(AmmoType.Rifle556));
         }
@@ -144,7 +144,8 @@ namespace VRFPS.Tests
         {
             yield return Stand();
             yield return HostEquip(WeaponId.Pistol);
-            HostLoadout.Inventory.Drop(); // pistolet au sol : plus porté (l'étui de cuisse le reprendrait sinon)
+            HostLoadout.Inventory.Remove(HostLoadout.Inventory.InHand.Value); // pistolet au sol : plus porté (l'étui de cuisse le reprendrait sinon)
+            HostLoadout.GripModel.Clear();
             HostLoadout.Publish();
             yield return null; yield return null;
             for (int i = 0; i < 2; i++)
@@ -248,7 +249,7 @@ namespace VRFPS.Tests
         {
             yield return Stand();
             yield return HostEquip(WeaponId.Sniper);
-            HostLoadout.Inventory.Drop(); // fusil de précision au sol : plus porté
+            HostLoadout.Inventory.Remove(HostLoadout.Inventory.InHand.Value); // fusil de précision au sol : plus porté
             HostLoadout.GripModel.Clear();
             HostLoadout.Publish();
             for (int i = 0; i < 3; i++) // poche 7,62 vidée au sol

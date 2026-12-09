@@ -57,7 +57,7 @@ namespace VRFPS.Tests
             ulong clientId = client.LocalClientId;
             var inv = m_PlayerNetworkObjects[clientId][clientId].GetComponent<PlayerLoadout>().Inventory;
             Assert.IsTrue(inv.All.All(i => i.CreatedFor(clientId) && i.Creator == ItemCreator.Owner), "numéros du client");
-            CollectionAssert.AreEqual(new uint[] { 1, 2, 3, 4 }, inv.All.Select(i => i.Serial).ToArray());
+            CollectionAssert.AreEqual(new uint[] { 1, 2, 4 }, inv.All.Select(i => i.Serial).ToArray());
             var hostInv = HostPlayerOnHost.GetComponent<PlayerLoadout>().Inventory;
             Assert.IsTrue(hostInv.All.All(i => i.CreatedFor(HostId)), "numéros de l'hôte");
             yield return null;
@@ -124,7 +124,7 @@ namespace VRFPS.Tests
             loadout.ReleaseHeld(null, new Pose(new Vector3(0f, 1.2f, 0.5f), Quaternion.identity), Vector3.zero, Vector3.zero);
             yield return WaitForConditionOrTimeOut(() => DroppedOnHost(rifle));
             AssertOnTimeout("l'hôte n'a pas fait apparaître l'arme lâchée par le client");
-            Assert.AreEqual(clientId, DroppedOnHost(rifle).OwnerPlayer);
+            Assert.AreEqual(clientId, DroppedOnHost(rifle).Carrier);
         }
 
         [UnityTest]
@@ -136,9 +136,9 @@ namespace VRFPS.Tests
             var rifle = WeaponInventory.StarterItem(0, WeaponId.Rifle);
             Assert.IsTrue(loadout.Equip(rifle, HandSide.Right));
             loadout.ReleaseHeld(null, new Pose(new Vector3(0f, 1.2f, 0.5f), Quaternion.identity), Vector3.zero, Vector3.zero);
-            Assert.AreEqual(WeaponLocation.Dropped, loadout.Inventory.Location(rifle));
-            yield return WaitForConditionOrTimeOut(() => loadout.Inventory.Location(rifle) == WeaponLocation.BackRight);
-            AssertOnTimeout("arme refusée par l'hôte restée perdue (Dropped sans objet au sol)");
+            Assert.IsFalse(loadout.Inventory.Contains(rifle), "lâchée : sortie de l'inventaire");
+            yield return WaitForConditionOrTimeOut(() => loadout.Inventory.Contains(rifle) && loadout.Inventory.Location(rifle) == WeaponLocation.BackRight);
+            AssertOnTimeout("arme refusée par l'hôte restée perdue (ni portée ni au sol)");
             Assert.IsNull(DroppedOnHost(rifle));
         }
 
@@ -148,7 +148,7 @@ namespace VRFPS.Tests
             ulong clientId = m_ClientNetworkManagers[0].LocalClientId;
             var rifle = WeaponInventory.StarterItem(clientId, WeaponId.Rifle);
             var ghost = Object.Instantiate(m_PlayerPrefab.GetComponent<PlayerLoadout>().DroppedPrefab, new Vector3(3f, 0.5f, 0f), Quaternion.identity);
-            ghost.Init(rifle, WeaponId.Rifle, clientId, Vector3.zero, Vector3.zero);
+            ghost.Init(rifle, WeaponId.Rifle, clientId, default, Vector3.zero, Vector3.zero);
             ghost.GetComponent<Rigidbody>().isKinematic = true;
             ghost.NetworkObject.Spawn(true);
             var loadout = ClientLoadoutOnClient;
@@ -157,7 +157,7 @@ namespace VRFPS.Tests
             Assert.IsTrue(loadout.Equip(rifle, HandSide.Right));
             loadout.ReleaseHeld(null, new Pose(new Vector3(0f, 1.2f, 0.5f), Quaternion.identity), Vector3.zero, Vector3.zero);
             for (int i = 0; i < 10; i++) yield return null;
-            Assert.AreEqual(WeaponLocation.Dropped, loadout.Inventory.Location(rifle), "une copie est au sol : elle reste ramassable");
+            Assert.IsFalse(loadout.Inventory.Contains(rifle), "une copie est au sol : elle reste ramassable, rien ne revient");
             Assert.AreEqual(1, DroppedWeapon.All.Count(w => w && w.NetworkManager == m_ServerNetworkManager && w.Item == rifle));
         }
 

@@ -11,9 +11,9 @@ namespace VRFPS.Player
     /// <summary>
     /// Répartit les appuis du propriétaire. Gâchette latérale : liste ordonnée des prises (<see cref="GrabChain"/>,
     /// priorités dans <see cref="GrabOrder"/>) ; chaque fonctionnalité y inscrit la sienne avec <see cref="Register"/>.
-    /// Ici : menu des armes, viseur monté, poche du plastron, l'arme (poignée / canon / n'importe où), étuis, chargeur
+    /// Ici : viseur monté, poche du plastron, l'arme (poignée / canon / n'importe où), étuis, chargeur
     /// au sol, arme au sol, douilles.
-    /// X / Y ouvrent ou ferment les menus en rond (armes : à la main ; viseurs : au joystick gauche).
+    /// Y ouvre ou ferme le menu en rond des viseurs (choix au joystick gauche). X n'a plus d'action (armes au râtelier).
     /// Les tests appellent ces méthodes directement (entrées simulées).
     /// </summary>
     public class HandInteraction : NetworkBehaviour
@@ -24,7 +24,6 @@ namespace VRFPS.Player
         RailMount _rail;
         PlayerLoadout _loadout;
         HolsterRig _holsters;
-        WeaponWheel _weaponWheel;
         OpticWheel _opticWheel;
         CasingHands _casings;
         ChestRig _chest;
@@ -51,7 +50,6 @@ namespace VRFPS.Player
             _holsters = GetComponent<HolsterRig>();
             _rig = GetComponent<WeaponRig>();
             _rail = GetComponent<RailMount>();
-            _weaponWheel = GetComponent<WeaponWheel>();
             _opticWheel = GetComponent<OpticWheel>();
             _chest = GetComponent<ChestRig>();
             _shells = GetComponent<ShellBandolier>();
@@ -59,7 +57,6 @@ namespace VRFPS.Player
             _wells = GetComponent<MagWellHands>();
             _action = GetComponent<ActionGrip>();
             if (_action) Register(GrabOrder.Action, HandGrab.Of(_action.TryGrab, _action.Release));
-            if (_weaponWheel) Register(GrabOrder.Wheel, HandGrab.Of(_weaponWheel.TryGrab));
             if (_rail) Register(GrabOrder.MountedOptic, HandGrab.Of(_rail.TryGrabMounted, (h, v) => _rail.Release(h)));
             if (_rig) Register(GrabOrder.WeaponGrip, HandGrab.Of((h, p) => _rig.TryGrabWeapon(h), (h, v) => _rig.ReleaseWeapon(h)));
             if (_wells) Register(GrabOrder.MagWell, HandGrab.Of(_wells.TryTakeOut)); // lâcher : ChestRig.Release
@@ -95,7 +92,6 @@ namespace VRFPS.Player
             if (!_inputs) return;
             _inputs.GripPressed += GripPressed;
             _inputs.GripReleased += GripReleased;
-            _inputs.WeaponPanelPressed += ToggleWeaponWheel;
             _inputs.OpticPanelPressed += ToggleOpticWheel;
         }
 
@@ -104,7 +100,6 @@ namespace VRFPS.Player
             if (!_inputs) return;
             _inputs.GripPressed -= GripPressed;
             _inputs.GripReleased -= GripReleased;
-            _inputs.WeaponPanelPressed -= ToggleWeaponWheel;
             _inputs.OpticPanelPressed -= ToggleOpticWheel;
         }
 
@@ -136,7 +131,7 @@ namespace VRFPS.Player
             float bestD = GripModel.ContactTolerance;
             foreach (var w in DroppedWeapon.All)
             {
-                if (!w || w.OwnerPlayer != OwnerClientId) continue;
+                if (!w || w.Carrier != OwnerClientId) continue;
                 w.Distances(palm, out var g, out var b, out var body);
                 if (g <= bestD) { best = w; bestD = g; part = GripPart.Grip; }
                 else if (b <= bestD && b < g) { best = w; bestD = b; part = GripPart.Barrel; }
@@ -153,17 +148,9 @@ namespace VRFPS.Player
             _grabs.Release(hand, PalmVelocity(hand));
         }
 
-        public void ToggleWeaponWheel()
-        {
-            if (!IsOwner) return;
-            _opticWheel.Close();
-            _weaponWheel.Toggle();
-        }
-
         public void ToggleOpticWheel()
         {
             if (!IsOwner) return;
-            _weaponWheel.Close();
             _opticWheel.Toggle();
         }
     }

@@ -46,7 +46,7 @@ namespace VRFPS.Tests
         public IEnumerator HostSpawn_LoadsEveryWeapon_AndFillsChest()
         {
             yield return null;
-            Assert.AreEqual(4, HostMags.Chambers.Count);
+            Assert.AreEqual(3, HostMags.Chambers.Count, "pistolet, fusil d'assaut, précision (pompe au râtelier)");
             Assert.AreEqual(11, HostMags.Magazines.Count);
             Assert.AreEqual(8, HostMags.ChestShells.Value);
             Assert.AreEqual(29, HostMags.Mirror.LoadedRounds(Item(WeaponId.Rifle)));

@@ -259,7 +259,7 @@ namespace VRFPS.Tests
             Hands.GripReleased(HandSide.Left);
             yield return Frames();
             Assert.IsNull(Loadout.Inventory.InHand);
-            Assert.AreEqual(WeaponLocation.Dropped, Loadout.Loadout.Value.Location(WeaponId.Rifle));
+            Assert.IsNull(Loadout.Loadout.Value.FindModel(WeaponId.Rifle), "au sol : sortie de l'état partagé");
             Assert.IsFalse(Loadout.Grip.Value.IsHeld);
         }
     }

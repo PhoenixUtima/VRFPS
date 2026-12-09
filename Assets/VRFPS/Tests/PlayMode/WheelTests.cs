@@ -92,7 +92,6 @@ namespace VRFPS.Tests
             yield return null; yield return null;
         }
 
-        WeaponWheel WWheel => PlayerObj.GetComponent<WeaponWheel>();
         OpticWheel OWheel => PlayerObj.GetComponent<OpticWheel>();
 
         /// <summary>Pousse le joystick gauche vers la case, puis le relâche.</summary>
@@ -102,126 +101,6 @@ namespace VRFPS.Tests
             yield return null;
             step(Vector2.zero);
             yield return null;
-        }
-
-        [UnityTest]
-        public IEnumerator X_GrabSlot_EquipsInGrabbingHand_AndStowsPrevious()
-        {
-            yield return Setup(WeaponId.Rifle);
-            Hands.ToggleWeaponWheel();
-            Assert.IsTrue(WWheel.IsOpen);
-            Assert.AreEqual(4, WWheel.Menu.Count);
-            Avatar.LeftHand.position = WWheel.SlotPosition(WeaponId.Pistol);
-            Hands.GripPressed(HandSide.Left);
-            yield return null;
-
-            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHandModel);
-            Assert.AreEqual(HandSide.Left, Loadout.GripModel.GripHand, "dans la main qui l'a attrapée");
-            CollectionAssert.Contains(Loadout.Inventory.Stored, Loadout.Item(WeaponId.Rifle));
-            Assert.AreEqual(WeaponId.Pistol, Loadout.Loadout.Value.InHandWeapon);
-            Assert.AreEqual(HandSide.Left, Loadout.Grip.Value.GripHand);
-            Assert.IsFalse(WWheel.IsOpen);
-        }
-
-        [UnityTest]
-        public IEnumerator Wheel_SlotsFollowInventoryOrder()
-        {
-            yield return Setup(WeaponId.Rifle);
-            WWheel.Toggle();
-            Assert.AreEqual(Loadout.Inventory.All.Count, WWheel.Count);
-            for (int i = 0; i < WWheel.Count; i++) Assert.AreEqual(i, WWheel.IndexOf(Loadout.Inventory.All[i]));
-            Assert.AreEqual(0, WWheel.IndexOf(WeaponId.Pistol), "le pistolet reste en première case");
-        }
-
-        [UnityTest]
-        public IEnumerator X_GrabSlot_FlashesTheSlot_WithoutDenial()
-        {
-            yield return Setup(WeaponId.Rifle);
-            Hands.ToggleWeaponWheel();
-            var sounds = new System.Collections.Generic.List<RadialSound>();
-            void Record(RadialMenu m, RadialSound s) => sounds.Add(s);
-            RadialMenu.AnySound += Record;
-            try
-            {
-                Avatar.LeftHand.position = WWheel.SlotPosition(WeaponId.Pistol);
-                Hands.GripPressed(HandSide.Left);
-                yield return null;
-            }
-            finally { RadialMenu.AnySound -= Record; }
-            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHandModel);
-            CollectionAssert.Contains(sounds, RadialSound.Select, "la case prise s'éclaire (son de sélection)");
-            CollectionAssert.DoesNotContain(sounds, RadialSound.Denied);
-        }
-
-        [UnityTest]
-        public IEnumerator X_GripInEmptyAir_DoesNothing()
-        {
-            yield return Setup(WeaponId.Rifle);
-            Hands.ToggleWeaponWheel();
-            Avatar.LeftHand.position = new Vector3(-1f, 0.5f, -1f);
-            Hands.GripPressed(HandSide.Left);
-            yield return null;
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
-            Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand);
-            Assert.IsNull(Loadout.GripModel.BarrelHand);
-            Assert.IsTrue(WWheel.IsOpen);
-        }
-
-        [UnityTest]
-        public IEnumerator X_GrabWeaponAlreadyInHand_ChangesNothing()
-        {
-            yield return Setup(WeaponId.Rifle);
-            Hands.ToggleWeaponWheel();
-            Avatar.LeftHand.position = WWheel.SlotPosition(WeaponId.Rifle);
-            Hands.GripPressed(HandSide.Left);
-            yield return null;
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
-            Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand);
-            Assert.IsTrue(WWheel.IsOpen);
-        }
-
-        [UnityTest]
-        public IEnumerator X_HandNearSlot_Highlights()
-        {
-            yield return Setup(WeaponId.Rifle);
-            Hands.ToggleWeaponWheel();
-            yield return null;
-            Assert.AreEqual(-1, WWheel.Menu.Highlighted);
-            Avatar.LeftHand.position = WWheel.SlotPosition(WeaponId.Sniper) + new Vector3(0.02f, 0f, 0f);
-            yield return null;
-            Assert.AreEqual(WWheel.IndexOf(WeaponId.Sniper), WWheel.Menu.Highlighted);
-        }
-
-        [UnityTest]
-        public IEnumerator X_WeaponWheel_OpensInFrontOfLeftHand_FixedInWorld_KeepsLocomotion()
-        {
-            yield return Setup(WeaponId.Rifle);
-            var expected = Avatar.LeftHand.position + Vector3.forward * WeaponWheel.Distance + Vector3.up * 0.05f;
-            Hands.ToggleWeaponWheel();
-            yield return null;
-            var menu = WWheel.Menu.transform;
-            Assert.Less(Vector3.Distance(menu.position, expected), 1e-3f);
-            Assert.IsFalse(RadialMenu.StickMenuOpen, "le joystick gauche reste au déplacement");
-            Avatar.LeftHand.position += new Vector3(0.3f, 0.1f, 0f);
-            yield return null;
-            Assert.Less(Vector3.Distance(menu.position, expected), 1e-3f, "ne suit pas la main");
-            Avatar.Head.position += new Vector3(2f, 0f, 0f);
-            yield return null;
-            Assert.IsFalse(WWheel.IsOpen, "se ferme quand on s'éloigne");
-        }
-
-        [UnityTest]
-        public IEnumerator X_Again_ClosesWithoutChange_AndAnimatesOut()
-        {
-            yield return Setup(WeaponId.Rifle);
-            Hands.ToggleWeaponWheel();
-            yield return null;
-            Hands.ToggleWeaponWheel();
-            Assert.IsFalse(WWheel.IsOpen);
-            Assert.IsTrue(WWheel.Menu.IsVisible, "animation de fermeture en cours");
-            yield return new WaitForSeconds(RadialMenu.CloseSeconds + 0.1f);
-            Assert.IsFalse(WWheel.Menu.IsVisible);
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
         }
 
         [UnityTest]
@@ -278,20 +157,6 @@ namespace VRFPS.Tests
             Assert.AreEqual(Optic.Scope8x, Loadout.Inventory.Get(WeaponId.Sniper).Optic, "reste sur le fusil de précision");
             Assert.AreNotEqual(Optic.Scope8x, Loadout.Inventory.Get(WeaponId.Pistol).Optic);
             Assert.IsTrue(OWheel.IsOpen, "un refus laisse le menu ouvert");
-        }
-
-        [UnityTest]
-        public IEnumerator OpeningOneWheel_ClosesTheOther()
-        {
-            yield return Setup(WeaponId.Rifle);
-            Hands.ToggleWeaponWheel();
-            Hands.ToggleOpticWheel();
-            Assert.IsFalse(WWheel.IsOpen);
-            Assert.IsTrue(OWheel.IsOpen);
-            Hands.ToggleOpticWheel();
-            Assert.IsFalse(RadialMenu.StickMenuOpen);
-            Assert.IsFalse(WWheel.IsOpen);
-            yield return null;
         }
 
         [UnityTest]

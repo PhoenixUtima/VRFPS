@@ -3,14 +3,15 @@ using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
 using VRFPS.Core;
+using VRFPS.Net;
 
 namespace VRFPS.Weapons
 {
     /// <summary>
-    /// Arme lâchée hors d'un étui : objet physique partagé (simulé par l'hôte), à ramasser à la main par son
-    /// propriétaire (poignée → prise par la poignée ; canon → l'arme pend depuis la main ; ailleurs → tenue là où
-    /// elle est attrapée). Une arme tombée
-    /// hors du monde revient dans un étui libre.
+    /// Arme lâchée hors d'un étui : objet physique partagé (simulé par l'hôte), sortie de l'inventaire. Elle porte son
+    /// état visible (viseur, rail, mode) et son porteur (le dernier joueur qui l'a tenue). Ramassée à la main par la
+    /// poignée (prise par la poignée), le canon (l'arme pend depuis la main) ou ailleurs (tenue là où elle est
+    /// attrapée). Une arme tombée hors du monde revient dans un étui libre de son porteur, sinon disparaît.
     /// </summary>
     public class DroppedWeapon : NetworkBehaviour
     {
@@ -21,13 +22,17 @@ namespace VRFPS.Weapons
 
         readonly NetworkVariable<uint> _item = new NetworkVariable<uint>();
         readonly NetworkVariable<byte> _weapon = new NetworkVariable<byte>();
-        readonly NetworkVariable<ulong> _owner = new NetworkVariable<ulong>();
+        readonly NetworkVariable<ulong> _carrier = new NetworkVariable<ulong>();
+        readonly NetworkVariable<WeaponSlotNet> _slot = new NetworkVariable<WeaponSlotNet>();
 
         /// <summary>Numéro de cet exemplaire.</summary>
         public ItemId Item => new ItemId(_item.Value);
         /// <summary>Modèle.</summary>
         public WeaponId Id => (WeaponId)_weapon.Value;
-        public ulong OwnerPlayer => _owner.Value;
+        /// <summary>Dernier joueur qui l'a tenue : ses munitions sont dans son registre.</summary>
+        public ulong Carrier => _carrier.Value;
+        /// <summary>Viseur monté, position sur le rail et mode de tir.</summary>
+        public WeaponSlotNet Slot => _slot.Value;
         public WeaponView View { get; private set; }
         public BoxCollider[] Body { get; private set; }
 
@@ -53,13 +58,25 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>Hôte, avant Spawn.</summary>
-        public void Init(ItemId item, WeaponId model, ulong owner, Vector3 velocity, Vector3 angular)
+        public void Init(ItemId item, WeaponId model, ulong carrier, WeaponSlotNet slot, Vector3 velocity, Vector3 angular)
         {
             _item.Value = item.Value;
             _weapon.Value = (byte)model;
-            _owner.Value = owner;
+            _carrier.Value = carrier;
+            _slot.Value = slot;
             _launchVelocity = velocity;
             _launchAngular = angular;
+        }
+
+        /// <summary>État d'arme reconstruit depuis l'arme au sol (numéro, modèle, viseur, rail, mode) ; munitions : registre.</summary>
+        public static WeaponState StateFrom(DroppedWeapon w)
+        {
+            var spec = WeaponCatalog.Get(w.Id);
+            var s = WeaponState.CreateDefault(w.Item, spec);
+            s.Optic = w.Slot.Optic;
+            s.RailPos = w.Slot.RailPos;
+            s.Mode = w.Slot.Mode;
+            return s;
         }
 
         /// <summary>Armes au sol vues par ce réseau (plusieurs réseaux coexistent dans les tests).</summary>
@@ -94,21 +111,31 @@ namespace VRFPS.Weapons
             base.OnDestroy();
         }
 
-        PlayerLoadout OwnerLoadout()
+        PlayerLoadout CarrierLoadout()
         {
             foreach (var l in FindObjectsByType<PlayerLoadout>(FindObjectsSortMode.None))
-                if (l.IsSpawned && l.OwnerClientId == OwnerPlayer) return l;
+                if (l.IsSpawned && l.NetworkManager == NetworkManager && l.OwnerClientId == Carrier) return l;
+            return null;
+        }
+
+        /// <summary>Un joueur de ce réseau, n'importe lequel : les prefabs d'armes sont les mêmes pour tous.</summary>
+        PlayerLoadout AnyLoadout()
+        {
+            var carrier = CarrierLoadout();
+            if (carrier) return carrier;
+            foreach (var l in FindObjectsByType<PlayerLoadout>(FindObjectsSortMode.None))
+                if (l.IsSpawned && l.NetworkManager == NetworkManager) return l;
             return null;
         }
 
         void BuildVisual()
         {
-            var loadout = OwnerLoadout();
+            var loadout = AnyLoadout();
             var rig = loadout ? loadout.GetComponent<WeaponRig>() : null;
             var prefab = rig && (int)Id < rig.Prefabs.Length ? rig.Prefabs[(int)Id] : null;
             if (!prefab) return;
             var mount = loadout.GetComponent<VRFPS.Sights.OpticMount>();
-            View = WeaponDisplay.BuildCopy(prefab, mount ? mount.Prefabs : null, loadout.Loadout.Value.Get(Item), transform, true);
+            View = WeaponDisplay.BuildCopy(prefab, mount ? mount.Prefabs : null, Slot, transform, true);
             View.Item = Item;
             Body = WeaponDisplay.EnsureBody(View, false);
             name = "Dropped " + prefab.name;
@@ -120,7 +147,7 @@ namespace VRFPS.Weapons
         void ShowMagazine()
         {
             if (!IsSpawned || !View || !View.Magazine) return;
-            if (!_mags) { var l = OwnerLoadout(); _mags = l ? l.GetComponent<PlayerMagazines>() : null; }
+            if (!_mags) { var l = CarrierLoadout(); _mags = l ? l.GetComponent<PlayerMagazines>() : null; }
             var chamber = _mags ? _mags.Mirror.Chamber(Item) : null;
             bool inserted = chamber == null || !chamber.Inserted.IsNone;
             if (View.Magazine.activeSelf != inserted) View.Magazine.SetActive(inserted);
@@ -145,8 +172,8 @@ namespace VRFPS.Weapons
         {
             ShowMagazine();
             if (!IsSpawned || _recovering || transform.position.y > LostBelowY) return;
-            if (NetworkManager.LocalClientId != OwnerPlayer) return;
-            var l = OwnerLoadout();
+            if (NetworkManager.LocalClientId != Carrier) return;
+            var l = CarrierLoadout();
             if (l && l.IsOwner) { _recovering = true; l.RecoverDropped(this); }
         }
     }

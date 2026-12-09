@@ -22,14 +22,13 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void PlayerWheels_AndGhost_UseHoloMaterials()
+        public void PlayerOpticWheel_AndGhost_UseHoloMaterials()
         {
             var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
-            var w = player.GetComponent<VRFPS.UI.WeaponWheel>();
             var o = player.GetComponent<VRFPS.UI.OpticWheel>();
             var r = player.GetComponent<RailMount>();
-            Assert.IsTrue(w && o && r && player.GetComponent<VRFPS.Player.HandInteraction>());
-            foreach (var m in new[] { w.DiscMaterial, o.DiscMaterial })
+            Assert.IsTrue(o && r && player.GetComponent<VRFPS.Player.HandInteraction>());
+            foreach (var m in new[] { o.DiscMaterial })
                 Assert.AreEqual("VRFPS/HoloDisc", m ? m.shader.name : null);
             Assert.AreEqual("VRFPS/Holo", r.GhostMaterial ? r.GhostMaterial.shader.name : null);
         }

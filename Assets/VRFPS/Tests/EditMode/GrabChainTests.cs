@@ -29,9 +29,9 @@ namespace VRFPS.Tests
             var log = new List<string>(); var chain = new GrabChain();
             chain.Register(GrabOrder.Casing, new Probe("douille", log, grabs: true));
             chain.Register(GrabOrder.WeaponGrip, new Probe("arme", log, grabs: true));
-            chain.Register(GrabOrder.Wheel, new Probe("menu", log));
+            chain.Register(GrabOrder.Action, new Probe("levier", log));
             Assert.IsTrue(chain.TryGrab(HandSide.Left, Vector3.zero));
-            CollectionAssert.AreEqual(new[] { "grab menu", "grab arme" }, log);
+            CollectionAssert.AreEqual(new[] { "grab levier", "grab arme" }, log);
         }
 
         [Test]
@@ -87,7 +87,7 @@ namespace VRFPS.Tests
         [Test]
         public void Orders_AreAgreedPriorities()
         {
-            var expected = new[] { GrabOrder.Wheel, GrabOrder.Action, GrabOrder.MountedOptic, GrabOrder.MagWell,
+            var expected = new[] { GrabOrder.Action, GrabOrder.MountedOptic, GrabOrder.MagWell,
                 GrabOrder.Chest, GrabOrder.Shells, GrabOrder.WeaponGrip, GrabOrder.Holster, GrabOrder.DroppedOptic,
                 GrabOrder.DroppedMag, GrabOrder.DroppedWeapon, GrabOrder.Casing };
             for (int i = 1; i < expected.Length; i++) Assert.Less(expected[i - 1], expected[i], i.ToString());

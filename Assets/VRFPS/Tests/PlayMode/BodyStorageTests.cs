@@ -81,7 +81,7 @@ namespace VRFPS.Tests
             Assert.IsNotNull(Holsters.ViewFor(WeaponId.Rifle), "fusil dans le dos");
             Assert.IsNotNull(Holsters.ViewFor(WeaponId.Sniper), "précision dans le dos");
             Assert.IsNotNull(Holsters.ViewFor(WeaponId.Pistol), "pistolet à la cuisse");
-            Assert.IsNull(Holsters.ViewFor(WeaponId.Shotgun), "pompe en réserve, invisible");
+            Assert.IsNull(Loadout.Loadout.Value.FindModel(WeaponId.Shotgun), "pompe au râtelier : pas portée");
             var gp = Holsters.GrabPoint(WeaponLocation.BackRight);
             var rifle = Holsters.ViewFor(WeaponId.Rifle);
             Assert.Less(Vector3.Distance(rifle.GripPoint.position, gp), 0.01f);
@@ -165,7 +165,7 @@ namespace VRFPS.Tests
             yield return null; yield return null;
 
             Assert.IsNull(Loadout.Inventory.InHand);
-            Assert.AreEqual(WeaponLocation.Dropped, Loadout.Loadout.Value.Location(WeaponId.Rifle));
+            Assert.IsNull(Loadout.Loadout.Value.FindModel(WeaponId.Rifle), "au sol : sortie de l'état partagé");
             var dropped = FindDropped(WeaponId.Rifle);
             Assert.IsNotNull(dropped, "objet au sol créé");
             Assert.IsNotNull(dropped.View, "avec le modèle de l'arme");
@@ -208,21 +208,43 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Drop_LeavesInventory_DroppedCarriesSlot()
+        {
+            yield return Stand();
+            var rifle = Loadout.Item(WeaponId.Rifle);
+            Loadout.Inventory.Get(rifle).Optic = Optic.Scope4x;
+            Loadout.Inventory.Get(rifle).RailPos = 0.05f;
+            Assert.IsTrue(Loadout.Equip(rifle, HandSide.Right));
+            yield return null; yield return null;
+            Hands.GripReleased(HandSide.Right);
+            yield return null; yield return null;
+            Assert.IsFalse(Loadout.Inventory.Contains(rifle), "sortie de l'inventaire");
+            var dropped = FindDropped(WeaponId.Rifle);
+            Assert.AreEqual(Loadout.OwnerClientId, dropped.Carrier);
+            Assert.AreEqual(Optic.Scope4x, dropped.Slot.Optic);
+            Assert.AreEqual(0.05f, dropped.Slot.RailPos, 1e-4f);
+            var back = DroppedWeapon.StateFrom(dropped);
+            Assert.AreEqual(rifle, back.Item);
+            Assert.AreEqual(Optic.Scope4x, back.Optic);
+        }
+
+        [UnityTest]
         public IEnumerator ReleaseInAir_DroppedWeaponCarriesItem()
         {
             yield return Stand();
             Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
             yield return null; yield return null;
+            var rifle = Loadout.Item(WeaponId.Rifle);
             Hands.GripReleased(HandSide.Right);
             yield return new WaitForSeconds(1.5f);
             var dropped = FindDropped(WeaponId.Rifle);
-            Assert.AreEqual(Loadout.Item(WeaponId.Rifle), dropped.Item);
-            Assert.AreSame(dropped, DroppedWeapon.Find(Loadout.Item(WeaponId.Rifle)));
+            Assert.AreEqual(rifle, dropped.Item);
+            Assert.AreSame(dropped, DroppedWeapon.Find(rifle));
 
             Avatar.RightHand.position = dropped.View.GripPoint.position;
             Hands.GripPressed(HandSide.Right);
             yield return null; yield return null;
-            Assert.AreEqual(Loadout.Item(WeaponId.Rifle), Loadout.Inventory.InHand);
+            Assert.AreEqual(rifle, Loadout.Inventory.InHand);
         }
 
         [UnityTest]
@@ -252,7 +274,7 @@ namespace VRFPS.Tests
             yield return null;
             Hands.GripReleased(HandSide.Right);
             yield return null; yield return null;
-            Assert.AreEqual(WeaponLocation.Dropped, Loadout.Loadout.Value.Location(WeaponId.Shotgun));
+            Assert.IsNull(Loadout.Loadout.Value.FindModel(WeaponId.Shotgun), "au sol : sortie de l'état partagé");
             Assert.IsNotNull(FindDropped(WeaponId.Shotgun));
         }
 
@@ -324,21 +346,5 @@ namespace VRFPS.Tests
             Assert.IsTrue(Rig.InWallContact, "pavé unique : contact dans le vide");
         }
 
-        [UnityTest]
-        public IEnumerator Wheel_DroppedWeaponIsGreyed()
-        {
-            yield return Stand();
-            Loadout.Equip(WeaponId.Rifle, HandSide.Right);
-            yield return null; yield return null;
-            Hands.GripReleased(HandSide.Right);
-            yield return null;
-            var wheel = PlayerObj.GetComponent<VRFPS.UI.WeaponWheel>();
-            Hands.ToggleWeaponWheel();
-            Avatar.LeftHand.position = wheel.SlotPosition(WeaponId.Rifle);
-            Hands.GripPressed(HandSide.Left);
-            yield return null;
-            Assert.AreEqual(WeaponLocation.Dropped, Loadout.Inventory.Location(WeaponId.Rifle));
-            Assert.IsNull(Loadout.Inventory.InHand);
-        }
     }
 }

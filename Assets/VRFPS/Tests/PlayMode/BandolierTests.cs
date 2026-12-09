@@ -53,7 +53,7 @@ namespace VRFPS.Tests
         PlayerLoadout Loadout => HostObj.GetComponent<PlayerLoadout>();
         WeaponRig Rig => HostObj.GetComponent<WeaponRig>();
         VRFPS.Player.HandInteraction Hands => HostObj.GetComponent<VRFPS.Player.HandInteraction>();
-        ItemId Shotgun => Loadout.Inventory.FindModel(WeaponId.Shotgun).Value;
+        ItemId Shotgun => Loadout.Carry(WeaponId.Shotgun);
 
         int ShownShells() => Belt.BeltView.Cast<Transform>().Count(t => t.name.StartsWith("Loop") && t.gameObject.activeSelf);
 

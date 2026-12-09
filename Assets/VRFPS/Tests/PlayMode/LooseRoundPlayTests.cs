@@ -319,7 +319,7 @@ namespace VRFPS.Tests
         public IEnumerator Pump_EjectedLiveShell_FallsEverywhere_PickedAsHeldShell()
         {
             yield return Stand();
-            var shotgun = Loadout.Inventory.FindModel(WeaponId.Shotgun).Value;
+            var shotgun = Loadout.Carry(WeaponId.Shotgun);
             Assert.IsTrue(Loadout.Equip(shotgun, HandSide.Right));
             yield return Frames(2);
             Mags.ServerForceState(shotgun, 3, true);

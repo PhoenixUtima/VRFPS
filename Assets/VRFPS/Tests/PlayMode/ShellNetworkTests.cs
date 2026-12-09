@@ -48,6 +48,7 @@ namespace VRFPS.Tests
 
         IEnumerator Ready()
         {
+            ClientLoadout.Carry(WeaponId.Shotgun); // la pompe est au râtelier : le client la prend
             yield return WaitForConditionOrTimeOut(() => HostViewOfClient.Server?.Chamber(Shotgun) != null && ClientMags.Mirror.Chamber(Shotgun) != null);
             AssertOnTimeout("armes du client jamais chargées");
         }

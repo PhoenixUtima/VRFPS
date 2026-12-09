@@ -19,7 +19,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(TH, inv.Location(It(WeaponId.Pistol)));
             Assert.AreEqual(BR, inv.Location(It(WeaponId.Rifle)));
             Assert.AreEqual(BL, inv.Location(It(WeaponId.Sniper)));
-            Assert.AreEqual(WeaponLocation.Reserve, inv.Location(It(WeaponId.Shotgun)));
+            Assert.IsFalse(inv.Contains(It(WeaponId.Shotgun)), "la pompe est au râtelier");
             Assert.AreEqual(It(WeaponId.Rifle), inv.At(BR));
             Assert.IsNull(inv.InHand);
         }
@@ -31,7 +31,7 @@ namespace VRFPS.Tests
             Assert.IsFalse(WeaponInventory.Accepts(TH, WeaponId.Rifle));
             Assert.IsTrue(WeaponInventory.Accepts(BL, WeaponId.Shotgun));
             Assert.IsFalse(WeaponInventory.Accepts(BR, WeaponId.Pistol));
-            Assert.IsFalse(WeaponInventory.Accepts(WeaponLocation.Reserve, WeaponId.Pistol), "la réserve n'est pas un étui");
+            Assert.IsFalse(WeaponInventory.Accepts(WeaponLocation.Hand, WeaponId.Pistol), "la main n'est pas un étui");
         }
 
         [Test]
@@ -70,64 +70,40 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Drop_ThenPickUp()
+        public void Remove_ThenTryAdd_HeldGoesToFreeHolster()
         {
             var inv = new WeaponInventory();
             inv.TryDraw(BR, out _);
-            Assert.AreEqual(It(WeaponId.Rifle), inv.Drop());
+            var rifle = inv.Remove(It(WeaponId.Rifle));
             Assert.IsNull(inv.InHand);
-            Assert.AreEqual(WeaponLocation.Dropped, inv.Location(It(WeaponId.Rifle)));
-            CollectionAssert.DoesNotContain(inv.Stored, It(WeaponId.Rifle));
+            CollectionAssert.DoesNotContain(inv.All, It(WeaponId.Rifle));
             Assert.IsFalse(inv.TryTake(It(WeaponId.Rifle), out _), "une arme au sol se ramasse à la main");
-            Assert.IsNull(inv.Drop(), "rien en main");
 
             inv.TryDraw(TH, out _);
-            Assert.IsTrue(inv.TryPickUp(It(WeaponId.Rifle)));
+            Assert.IsTrue(inv.TryAdd(rifle));
             Assert.AreEqual(It(WeaponId.Rifle), inv.InHand);
             Assert.AreEqual(TH, inv.Location(It(WeaponId.Pistol)));
-            Assert.IsFalse(inv.TryPickUp(It(WeaponId.Sniper)), "pas au sol");
-        }
-
-        [Test]
-        public void Take_FromReserve_PutsHeldWeaponInFreeHolster()
-        {
-            var inv = new WeaponInventory();
-            inv.TryDraw(BR, out _);
-            Assert.IsTrue(inv.TryTake(It(WeaponId.Shotgun), out var prev));
-            Assert.AreEqual(It(WeaponId.Rifle), prev);
-            Assert.AreEqual(It(WeaponId.Shotgun), inv.InHand);
-            Assert.AreEqual(BR, inv.Location(It(WeaponId.Rifle)));
         }
 
         [Test]
         public void Take_FromHolster_SwapsIntoThatHolster()
         {
             var inv = new WeaponInventory();
-            inv.TryTake(It(WeaponId.Shotgun), out _);          // de la réserve
+            inv.Remove(It(WeaponId.Rifle));
+            Assert.IsTrue(inv.TryAdd(WeaponState.CreateDefault(It(WeaponId.Shotgun), WeaponCatalog.Get(WeaponId.Shotgun))));
             Assert.IsTrue(inv.TryTake(It(WeaponId.Sniper), out _));
             Assert.AreEqual(BL, inv.Location(It(WeaponId.Shotgun)), "prend la place libérée");
         }
 
         [Test]
-        public void Stow_NoFreeHolster_GoesToReserve()
+        public void Stow_AlwaysFindsAHolster()
         {
             var inv = new WeaponInventory();
             inv.TryDraw(BR, out _);
-            inv.TryTake(It(WeaponId.Shotgun), out _);         // fusil remis dans le dos
-            inv.Stow();
-            Assert.AreEqual(WeaponLocation.Reserve, inv.Location(It(WeaponId.Shotgun)));
-            Assert.IsNull(inv.InHand);
-        }
-
-        [Test]
-        public void Recover_DroppedWeapon()
-        {
-            var inv = new WeaponInventory();
-            inv.TryDraw(BR, out _);
-            inv.Drop();
-            Assert.IsTrue(inv.Recover(It(WeaponId.Rifle)));
+            Assert.IsTrue(inv.Stow());
             Assert.AreEqual(BR, inv.Location(It(WeaponId.Rifle)));
-            Assert.IsFalse(inv.Recover(It(WeaponId.Rifle)));
+            Assert.IsNull(inv.InHand);
+            Assert.IsFalse(inv.Stow(), "rien en main");
         }
 
         [Test]
@@ -135,14 +111,14 @@ namespace VRFPS.Tests
         {
             var inv = new WeaponInventory();
             inv.TryDraw(BR, out _);
-            inv.Drop();
+            inv.Remove(It(WeaponId.Rifle));
             inv.TryDraw(TH, out _);
             var net = LoadoutNet.FromInventory(inv);
             Assert.AreEqual(WeaponId.Pistol, net.InHandWeapon);
-            Assert.AreEqual(WeaponLocation.Dropped, net.Location(It(WeaponId.Rifle)));
+            Assert.IsNull(net.Location(It(WeaponId.Rifle)), "au sol : plus dans l'état partagé");
             Assert.AreEqual(BL, net.Location(It(WeaponId.Sniper)));
             Assert.AreEqual(WeaponLocation.Hand, net.Location(It(WeaponId.Pistol)));
-            Assert.AreEqual(WeaponLocation.Reserve, LoadoutNet.Default.Location(It(WeaponId.Shotgun)));
+            Assert.IsNull(LoadoutNet.Default.Location(It(WeaponId.Shotgun)));
         }
 
         // --- Disposition des étuis autour du corps ---

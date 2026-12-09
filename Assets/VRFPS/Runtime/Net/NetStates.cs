@@ -126,8 +126,8 @@ namespace VRFPS.Net
             return i >= 0;
         }
 
-        /// <summary>Emplacement de cette arme (Reserve si inconnue).</summary>
-        public WeaponLocation Location(ItemId item) => TryFind(item, out var e) ? e.Location : WeaponLocation.Reserve;
+        /// <summary>Emplacement de cette arme, ou null si le joueur ne la porte pas.</summary>
+        public WeaponLocation? Location(ItemId item) => TryFind(item, out var e) ? e.Location : (WeaponLocation?)null;
         /// <summary>Viseur, rail et mode de cette arme (valeurs par défaut si inconnue).</summary>
         public WeaponSlotNet Get(ItemId item) => TryFind(item, out var e) ? e.Slot : default;
 
@@ -141,15 +141,39 @@ namespace VRFPS.Net
             return null;
         }
 
-        /// <summary>Met cette arme en main (l'arme tenue avant passe en réserve) ; un numéro inconnu ne change rien.</summary>
+        /// <summary>
+        /// Met cette arme en main ; l'arme tenue avant va dans l'étui libéré s'il l'accepte, sinon dans un étui libre
+        /// (aucun : rien ne change). Un numéro inconnu ne change rien.
+        /// </summary>
         public LoadoutNet WithInHandItem(ItemId? item)
         {
             if (item.HasValue && IndexOf(item.Value) < 0) return this;
-            var l = this;
+            var vacated = item.HasValue ? Raw(IndexOf(item.Value)).Location : (WeaponLocation?)null;
+            var l = item.HasValue ? WithLocation(item.Value, WeaponLocation.Hand) : this;
             for (int i = 0; i < l._count; i++)
-                if (l.Raw(i).Location == WeaponLocation.Hand) l.SetRaw(i, l.Raw(i).WithLocation(WeaponLocation.Reserve));
-            if (item.HasValue) l = l.WithLocation(item.Value, WeaponLocation.Hand);
+            {
+                var e = l.Raw(i);
+                if (e.Location != WeaponLocation.Hand || (item.HasValue && e.Item == item.Value)) continue;
+                var to = l.FreeHolster(e.Model, vacated);
+                if (!to.HasValue) return this;
+                l.SetRaw(i, e.WithLocation(to.Value));
+            }
             return l;
+        }
+
+        WeaponLocation? FreeHolster(WeaponId model, WeaponLocation? preferred)
+        {
+            var self = this;
+            bool Free(WeaponLocation h)
+            {
+                if (!WeaponInventory.Accepts(h, model)) return false;
+                for (int i = 0; i < self._count; i++) if (self.Raw(i).Location == h) return false;
+                return true;
+            }
+            if (preferred.HasValue && WeaponInventory.IsHolster(preferred.Value) && Free(preferred.Value)) return preferred;
+            foreach (var h in new[] { WeaponLocation.BackRight, WeaponLocation.BackLeft, WeaponLocation.Thigh })
+                if (Free(h)) return h;
+            return null;
         }
 
         public LoadoutNet WithSlot(ItemId item, WeaponSlotNet slot)
