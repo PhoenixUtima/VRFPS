@@ -206,6 +206,9 @@ namespace VRFPS.Weapons
         /// <summary>La main porte un chargeur (miroir ou prise en attente, propriétaire).</summary>
         public bool Carries(HandSide hand) => Carried(hand) != null;
 
+        /// <summary>Chargeur porté par cette main (miroir ou prise en attente, propriétaire), ou null.</summary>
+        public MagazineState CarriedMag(HandSide hand) => Carried(hand);
+
         /// <summary>
         /// Propriétaire (E4) : affiche tout de suite ce chargeur dans la main, pris ailleurs que sur la plaque (sorti de
         /// l'arme) ; l'hôte confirme comme pour une prise sur la plaque. Sans vibration ni son (l'appelant s'en charge).

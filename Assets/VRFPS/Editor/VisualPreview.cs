@@ -560,6 +560,40 @@ namespace VRFPS.EditorTools
             var eye = SceneBuilder.RigSpawn + new Vector3(0f, 1.6f, 0f);
             var pose = VRFPS.Core.BagLayout.BagPose(eye, Quaternion.identity);
             var bag = Object.Instantiate(prefab, pose.position, pose.rotation);
+            // Garni comme en jeu : copies réduites aux places choisies par InventoryBag (mode réel).
+            var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
+            var chest = player.GetComponent<VRFPS.Weapons.ChestRig>();
+            var belt = player.GetComponent<VRFPS.Weapons.ShellBandolier>();
+            var optics = player.GetComponent<VRFPS.Sights.OpticMount>().Prefabs;
+            var grid = new GameObject("Grid").transform;
+            var size = VRFPS.Player.PlayerBag.GridSize;
+            grid.SetParent(bag.transform, false);
+            grid.localPosition = new Vector3(-size.x * 0.5f, 0.004f, size.y * 0.5f);
+            var contents = new VRFPS.Core.InventoryBag(VRFPS.Core.GameMode.Real);
+            var items = new[]
+            {
+                VRFPS.Core.BagItem.OfMag(new VRFPS.Core.ItemId(1), VRFPS.Core.AmmoType.Rifle556),
+                VRFPS.Core.BagItem.OfMag(new VRFPS.Core.ItemId(2), VRFPS.Core.AmmoType.Rifle556),
+                VRFPS.Core.BagItem.OfMag(new VRFPS.Core.ItemId(3), VRFPS.Core.AmmoType.Pistol9),
+                VRFPS.Core.BagItem.OfOptic(VRFPS.Core.Optic.Thermal),
+                VRFPS.Core.BagItem.OfOptic(VRFPS.Core.Optic.RedDot),
+                VRFPS.Core.BagItem.OfOptic(VRFPS.Core.Optic.Scope4x),
+                VRFPS.Core.BagItem.OfMag(new VRFPS.Core.ItemId(4), VRFPS.Core.AmmoType.Sniper308),
+                VRFPS.Core.BagItem.OfShell(), VRFPS.Core.BagItem.OfShell(), VRFPS.Core.BagItem.OfShell(),
+            };
+            foreach (var it in items)
+            {
+                var item = it;
+                if (!contents.TryAdd(ref item)) continue;
+                var holder = new GameObject("Slot").transform;
+                holder.SetParent(grid, false);
+                var r = contents.CellOf(item.Serial).Value;
+                holder.localPosition = VRFPS.Player.PlayerBag.RectCenter(r);
+                GameObject src = item.Kind == VRFPS.Core.BagKind.Magazine ? chest.MagazinePrefabs[(int)item.Ammo].gameObject
+                    : item.Kind == VRFPS.Core.BagKind.Shell ? belt.Shell : optics[(int)item.Optic].gameObject;
+                Object.Instantiate(src, holder, false);
+                VRFPS.Player.PlayerBag.FitInto(holder, new Vector2(r.width, r.height) * VRFPS.Core.BagLayout.CellSize);
+            }
             var cam = MakeCamera(Color.black);
             cam.clearFlags = CameraClearFlags.Skybox;
             cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;

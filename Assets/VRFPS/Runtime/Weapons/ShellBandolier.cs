@@ -156,6 +156,15 @@ namespace VRFPS.Weapons
             return true;
         }
 
+        /// <summary>
+        /// Propriétaire (R4) : la main lâche sa cartouche ailleurs que par <see cref="Release"/> (rangée dans le sac) :
+        /// elle disparaît tout de suite, sans message à l'hôte (l'appelant envoie le sien).
+        /// </summary>
+        public void HandOff(HandSide hand)
+        {
+            if (IsOwner && Holds(hand)) Forget(hand);
+        }
+
         /// <summary>La cartouche de cette main n'est plus affichée en attendant que l'hôte la retire du miroir.</summary>
         void Forget(HandSide hand)
         {

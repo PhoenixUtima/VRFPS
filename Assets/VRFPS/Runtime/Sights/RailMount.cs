@@ -132,6 +132,16 @@ namespace VRFPS.Sights
             return new Pose(h.position + s.Offset, h.rotation);
         }
 
+        /// <summary>R4 : la main lâche le viseur qu'elle porte sans rien faire tomber (rangé dans le sac) ; renvoie lequel.</summary>
+        public Optic? HandOff(HandSide hand)
+        {
+            var s = _hands[(int)hand];
+            if (s.Mode != Mode.Carrying) return null;
+            var optic = s.Optic;
+            Clear(s);
+            return optic;
+        }
+
         /// <summary>Prise refusée par l'hôte : la main lâche le viseur sans rien faire tomber.</summary>
         public void CancelCarry(HandSide hand)
         {
