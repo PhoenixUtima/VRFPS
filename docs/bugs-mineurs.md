@@ -9,7 +9,7 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 | 2026-12-08 | Arme au sol (DroppedWeapon) | ~~Une arme lâchée sans chargeur l'affiche quand même~~ | corrigé : 8400b1c |
 | 2026-12-08 | Sons E4 (MagWellHands) | ~~Sons MagOut / MagIn joués chez le propriétaire seulement~~ | corrigé : 8400b1c (ManeuverSounds) |
 | 2026-12-08 | Culasse du pistolet (ActionGrip) | ~~Son de culasse joué chez le propriétaire seulement ; balle éjectée affichée comme une douille~~ | corrigé : son 8400b1c, balle = cartouche à l'unité depuis E11+ (1bf4105) |
-| 2026-12-08 | Culasse du pistolet, client | Après la manœuvre, le compteur (+1) et la culasse bloquée attendent la réponse de l'hôte (pas de prédiction) | rejouer Rack dans le miroir comme PredictShot |
+| 2026-12-08 | Culasse du pistolet, client | ~~Après la manœuvre, le compteur (+1) et la culasse bloquée attendent la réponse de l'hôte~~ | corrigé 2e981b3 (Rack, arrêtoir prédits et rejoués) |
 - ~~Pistolet : la zone de prise de la glissière (prioritaire) recouvre le viseur monté~~ corrigé 011201f : le plus proche de la paume gagne.
 - ~~À faire avec les autres culasses mobiles : jamais comme prise de soutien.~~ fait en E10 (WeaponRig refuse la prise sur la zone d'action).
 - ~~2026-12-09 (E8) : `FireControl.BeginReload`/`IsReloading` et `AudioLogic.ReloadSequence` ne servent plus~~ supprimés 011201f.
