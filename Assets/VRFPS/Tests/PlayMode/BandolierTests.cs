@@ -199,6 +199,20 @@ namespace VRFPS.Tests
             Assert.IsFalse(Belt.TryTake(HandSide.Left, Belt.BeltView.position), "une seule par main");
         }
 
+        /// <summary>Revue finale : une main qui tient une cartouche ne dégaine pas non plus (aucune autre prise).</summary>
+        [UnityTest]
+        public IEnumerator ShellInHand_CannotDrawFromHolster()
+        {
+            yield return Stand();
+            yield return TakeLeft();
+            Avatar.LeftHand.position = Holsters.GrabPoint(WeaponLocation.BackLeft);
+            yield return null;
+            Hands.GripPressed(HandSide.Left);
+            yield return null; yield return null;
+            Assert.IsFalse(Loadout.Grip.Value.Holds(HandSide.Left), "pas d'arme dans la main à la cartouche");
+            Assert.IsTrue(Belt.Holds(HandSide.Left), "cartouche gardée");
+        }
+
         [UnityTest]
         public IEnumerator Creative_BeltAlwaysFull()
         {

@@ -108,6 +108,7 @@ namespace VRFPS.Player
         public void GripPressed(HandSide hand)
         {
             if (!IsOwner) return;
+            if (_shells && _shells.Holds(hand)) return; // cartouche en main (E8) : la main ne prend rien d'autre
             _grabs.TryGrab(hand, _avatar.Hand(hand).position);
         }
 
