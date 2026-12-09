@@ -95,7 +95,7 @@ namespace VRFPS.Tests
             CollectionAssert.AreEqual(new[] { SettingId.Casings, SettingId.CopiesPerModel, SettingId.DetachedOptics }, TabletMenuModel.RowsOf(MenuPage.Objets));
             Assert.AreEqual(6, TabletMenuModel.RowsOf(MenuPage.Munitions).Count);
             Assert.AreEqual(SettingId.LeftHanded, TabletMenuModel.RowsOf(MenuPage.Joueur)[0]);
-            Assert.AreEqual(5, TabletMenuModel.PageCount);
+            Assert.AreEqual(6, TabletMenuModel.PageCount);
             Assert.AreEqual("Équipement", TabletMenuModel.PageNames[(int)MenuPage.Equipement]);
         }
 
@@ -120,6 +120,35 @@ namespace VRFPS.Tests
             Assert.IsTrue(m.Press(new TabletButton(TabletButtonKind.Plus, 1), D, out var id, out var value));
             Assert.AreEqual(SettingId.ChestHeight, id);
             Assert.AreEqual(SessionRules.Default(SettingId.ChestHeight) + 1, value);
+        }
+    
+        [Test]
+        public void ArmesPage_OnlyInCreative()
+        {
+            var m = new TabletMenuModel(true);
+            var tab = new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Armes);
+            m.Press(tab, D, out _, out _);
+            Assert.AreEqual(MenuPage.Partie, m.Page, "réel : pas de page Armes");
+            Assert.IsFalse(m.PageVisible(MenuPage.Armes));
+            m.Creative = true;
+            m.Weapons = new[] { new RecallRow(WeaponId.Shotgun, 12.4f, true), new RecallRow(WeaponId.Rifle, 8f, true),
+                new RecallRow(WeaponId.Sniper, 30f, false) };
+            m.Press(tab, D, out _, out _);
+            Assert.AreEqual(MenuPage.Armes, m.Page);
+            var rows = m.Rows(D);
+            Assert.AreEqual(3, rows.Count);
+            Assert.AreEqual("Pompe", rows[0].Label);
+            Assert.AreEqual("12 m", rows[0].Value);
+            Assert.IsTrue(rows[0].Editable);
+            Assert.IsTrue(m.RecallEnabled(0));
+            Assert.IsFalse(rows[1].Editable, "à moins de 10 m : grisée");
+            Assert.AreEqual("trop près", rows[1].Hint);
+            Assert.IsFalse(m.RecallEnabled(1));
+            Assert.AreEqual("pas d'étui libre", rows[2].Hint);
+            Assert.IsFalse(m.Press(new TabletButton(TabletButtonKind.Recall, 0), D, out _, out _), "pas un réglage");
+            m.Creative = false;
+            m.Rows(D);
+            Assert.AreEqual(MenuPage.Partie, m.Page, "repassé en réel : la page se ferme");
         }
     }
 }

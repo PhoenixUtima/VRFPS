@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
 using VRFPS.Audio;
@@ -25,6 +27,10 @@ namespace VRFPS.Player
         PlayerInputs _inputs;
         PlayerAvatar _avatar;
         HolsterRig _holsters;
+        PlayerLoadout _loadout;
+        PlayerMagazines _mags;
+        /// <summary>Ses armes au sol, dans l'ordre des lignes de la page « Armes » au dernier rafraîchissement.</summary>
+        readonly List<DroppedWeapon> _recallable = new List<DroppedWeapon>();
 
         public override void OnNetworkSpawn()
         {
@@ -39,6 +45,11 @@ namespace VRFPS.Player
                 return SessionValues.FromRaw(id => SessionRules.IsPersonal(id) && _holsters ? _holsters.Personal(id) : game.Get(id));
             };
             Tablet.PersonalChanged += OnPersonalChanged;
+            _loadout = GetComponent<PlayerLoadout>();
+            _mags = GetComponent<PlayerMagazines>();
+            Tablet.Creative = () => _mags && (GameMode)_mags.Mode.Value == GameMode.Creative;
+            Tablet.Weapons = RecallRows;
+            Tablet.RecallPressed += OnRecall;
             _inputs = FindAnyObjectByType<PlayerInputs>();
             if (_inputs) _inputs.MenuPressed += Toggle;
         }
@@ -47,6 +58,24 @@ namespace VRFPS.Player
         {
             if (_inputs) _inputs.MenuPressed -= Toggle;
             if (Tablet) Destroy(Tablet.gameObject);
+        }
+
+        /// <summary>Lignes de la page « Armes » : ses armes au sol (la plus proche d'abord), distance à la tête.</summary>
+        IReadOnlyList<RecallRow> RecallRows()
+        {
+            _recallable.Clear();
+            if (!_loadout || !_avatar) return new RecallRow[0];
+            var head = _avatar.Head.position;
+            _recallable.AddRange(DroppedWeapon.On(NetworkManager)
+                .Where(w => w.Carrier == OwnerClientId && !w.Item.IsNone && !_loadout.Inventory.Contains(w.Item)) // pas en cours de reprise
+                .OrderBy(w => Vector3.Distance(head, w.transform.position)).ThenBy(w => w.Item.Value));
+            return _recallable.Select(w => new RecallRow(w.Id, Vector3.Distance(head, w.transform.position),
+                _loadout.Inventory.CanCarry(w.Id))).ToArray();
+        }
+
+        void OnRecall(int row)
+        {
+            if (row >= 0 && row < _recallable.Count) _loadout.Recall(_recallable[row]);
         }
 
         void OnPersonalChanged(SettingId id, int value)

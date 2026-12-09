@@ -41,6 +41,14 @@ namespace VRFPS.UI
         public Func<SessionValues> Values = () => SessionSettings.CurrentValues;
         /// <summary>Réglage personnel demandé (main forte) : à appliquer au joueur local.</summary>
         public event Action<SettingId, int> PersonalChanged;
+        /// <summary>Partie en créatif (page « Armes »).</summary>
+        public Func<bool> Creative = () => false;
+        /// <summary>Ses armes au sol, lues à chaque rafraîchissement (lignes de la page « Armes »).</summary>
+        public Func<IReadOnlyList<RecallRow>> Weapons = () => Array.Empty<RecallRow>();
+        /// <summary>« Rappel » touché sur une ligne utilisable de la page « Armes » (rang de la ligne).</summary>
+        public event Action<int> RecallPressed;
+        /// <summary>Page « Armes » : distances relues à ce rythme (s).</summary>
+        const float WeaponsRefresh = 0.25f;
 
         public bool IsOpen => gameObject.activeSelf;
         public string HintText => _hint ? _hint.text : "";
@@ -61,7 +69,8 @@ namespace VRFPS.UI
         Material _material;
         SessionValues _shown;
         float _shownDarkness = -1f;
-        bool _shownCanEdit, _built;
+        bool _shownCanEdit, _shownCreative, _built;
+        float _nextWeapons;
         MenuPage _shownPage;
         int _hover = -1;
         Renderer _back;
@@ -132,7 +141,9 @@ namespace VRFPS.UI
         {
             var v = Values();
             float d = Shader.GetGlobalFloat(TimeOfDay.DarknessId);
-            if (v != _shown || Model.CanEdit != _shownCanEdit || Model.Page != _shownPage || d != _shownDarkness) Refresh();
+            bool weapons = Model.Page == MenuPage.Armes && Time.unscaledTime >= _nextWeapons;
+            if (v != _shown || Model.CanEdit != _shownCanEdit || Model.Page != _shownPage || d != _shownDarkness
+                || Creative() != _shownCreative || weapons) Refresh();
         }
 
         /// <summary>Bouton sous ce point (projeté sur l'écran) ; <paramref name="depth"/> : distance signée au plan, positive côté joueur.</summary>
@@ -171,8 +182,17 @@ namespace VRFPS.UI
         /// <summary>Appuie sur le bouton sous ce point : clic (ou refus si la ligne est grisée), demande, écran rafraîchi.</summary>
         public bool TryPressAt(Vector3 world)
         {
+            if (IsOpen) Refresh(); // armes au sol et mode à jour avant de viser un bouton
             if (!TryHit(world, out var b, out _)) return false;
             var v = Values();
+            if (b.Kind == TabletButtonKind.Recall)
+            {
+                bool ok = Model.RecallEnabled(b.Index);
+                Sfx.Play2D(ok ? SoundId.MenuSelect : SoundId.MenuDenied);
+                if (ok) RecallPressed?.Invoke(b.Index);
+                Refresh();
+                return true;
+            }
             bool request = Model.Press(b, v, out var id, out var value);
             bool row = b.Kind == TabletButtonKind.Minus || b.Kind == TabletButtonKind.Plus;
             Sfx.Play2D(row && !request ? SoundId.MenuDenied : SoundId.MenuSelect);
@@ -211,10 +231,14 @@ namespace VRFPS.UI
             var v = Values();
             _shown = v;
             _shownCanEdit = Model.CanEdit;
+            Model.Creative = _shownCreative = Creative();
+            Model.Weapons = Weapons() ?? Array.Empty<RecallRow>();
+            _nextWeapons = Time.unscaledTime + WeaponsRefresh;
+            var rows = Model.Rows(v); // revient à la première page si « Armes » a disparu
             _shownPage = Model.Page;
+            bool armes = Model.Page == MenuPage.Armes;
             _shownDarkness = Shader.GetGlobalFloat(TimeOfDay.DarknessId);
             float k = SunMath.NightTint(_shownDarkness, NightScale);
-            var rows = Model.Rows(v);
             for (int i = 0; i < MaxRows; i++)
             {
                 bool used = i < rows.Count;
@@ -227,11 +251,17 @@ namespace VRFPS.UI
             }
             foreach (var h in _hits)
             {
+                bool shown = h.Button.Kind == TabletButtonKind.Tab ? Model.PageVisible((MenuPage)h.Button.Index)
+                    : h.Button.Kind == TabletButtonKind.Recall ? armes
+                    : h.Button.Kind == TabletButtonKind.Close || !armes;
+                h.Quad.gameObject.SetActive(shown);
+                h.Text.gameObject.SetActive(shown);
                 Color c;
                 switch (h.Button.Kind)
                 {
                     case TabletButtonKind.Tab: c = h.Button.Index == (int)Model.Page ? TabSelected : ButtonOn; break;
                     case TabletButtonKind.Close: c = ButtonOn; break;
+                    case TabletButtonKind.Recall: c = Model.RecallEnabled(h.Button.Index) ? ButtonOn : ButtonOff; break;
                     default: c = h.Button.Index < rows.Count && rows[h.Button.Index].Editable ? ButtonOn : ButtonOff; break;
                 }
                 SetColor(h.Quad, Dim(c, k));
@@ -240,7 +270,9 @@ namespace VRFPS.UI
             _hint.color = Dim(TextOn, k);
             SetColor(_back, Back);
             bool personal = Model.Page == MenuPage.Joueur || Model.Page == MenuPage.Equipement;
-            _hint.text = !(Model.CanEdit || personal) ? "Réglages : hôte seulement"
+            _hint.text = armes ? (rows.Count == 0 ? "Aucune de vos armes au sol"
+                    : DockedOn ? "Plus de 10 m : visez « Rappel » et tirez" : "Plus de 10 m : touchez « Rappel »")
+                : !(Model.CanEdit || personal) ? "Réglages : hôte seulement"
                 : DockedOn ? "Visez + / − et tirez" : "Touchez + / − du bout du doigt";
         }
 
@@ -255,11 +287,11 @@ namespace VRFPS.UI
                 bg.sharedMaterial.renderQueue = bg.sharedMaterial.shader.renderQueue - 5;
             }
             _back = bg;
-            float tabW = 0.058f; // 5 onglets avant la croix
+            float tabW = 0.047f; // 6 onglets avant la croix (« Armes » en créatif seulement)
             for (int p = 0; p < TabletMenuModel.PageCount; p++)
             {
-                var c = new Vector2(-0.148f + p * 0.062f, TabY);
-                AddButton(new TabletButton(TabletButtonKind.Tab, p), c, new Vector2(tabW, 0.026f), TabletMenuModel.PageNames[p], 0.085f, transform);
+                var c = new Vector2(-0.152f + p * 0.051f, TabY);
+                AddButton(new TabletButton(TabletButtonKind.Tab, p), c, new Vector2(tabW, 0.026f), TabletMenuModel.PageNames[p], 0.07f, transform);
             }
             AddButton(new TabletButton(TabletButtonKind.Close, 0), new Vector2(0.158f, TabY), new Vector2(0.03f, 0.026f), "X", 0.13f, transform);
             for (int i = 0; i < MaxRows; i++)
@@ -272,6 +304,7 @@ namespace VRFPS.UI
                 _values[i] = Text("Value", root.transform, new Vector2(0.046f, y), new Vector2(0.10f, 0.024f), 0.11f, TextAlignmentOptions.Center);
                 AddButton(new TabletButton(TabletButtonKind.Minus, i), new Vector2(0.118f, y), new Vector2(0.032f, 0.022f), "-", 0.16f, root.transform);
                 AddButton(new TabletButton(TabletButtonKind.Plus, i), new Vector2(0.158f, y), new Vector2(0.032f, 0.022f), "+", 0.16f, root.transform);
+                AddButton(new TabletButton(TabletButtonKind.Recall, i), new Vector2(0.138f, y), new Vector2(0.072f, 0.022f), "Rappel", 0.1f, root.transform);
             }
             _hint = Text("Hint", transform, new Vector2(0f, HintY), new Vector2(Width - 0.02f, 0.022f), 0.09f, TextAlignmentOptions.Center);
         }

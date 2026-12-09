@@ -43,7 +43,10 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Dégainer le pistolet | main sur la cuisse droite, gâchette latérale |
 | Ranger l'arme | la lâcher par-dessus une épaule libre (arme longue) ou sur la cuisse (pistolet) |
 | Lâcher l'arme | la lâcher ailleurs : elle tombe au sol (avec l'élan de la main) ; la ramasser à la main, par la poignée, par le canon ou n'importe où (elle reste là où on l'attrape) |
-| Menu des armes (en rond) | **X** : il apparaît devant la main gauche et reste en place ; attraper une arme à la gâchette latérale (l'une ou l'autre main) : elle va dans cette main, celle que vous teniez prend sa place (dos, cuisse ou réserve) ; les armes au sol sont grisées ; X à nouveau ferme ; on peut se déplacer pendant ce temps |
+| Prendre une arme au râtelier | un râtelier mural par poste, juste à côté de l'apparition : main sur une arme, gâchette latérale → un exemplaire neuf en main (2 armes longues + 1 pistolet portés au plus ; limite d'exemplaires par modèle dans l'onglet Objets) ; une arme grisée ne se prend pas |
+| Reposer une arme au râtelier | la lâcher devant l'emplacement de son modèle (moins de 25 cm) : elle y retourne, son viseur ajouté revient dans vos viseurs |
+| Ramasser l'arme d'un autre | à la main, comme la sienne, ses balles comprises ; si deux joueurs l'attrapent ensemble, le premier vu par l'hôte l'a |
+| Rappeler une arme (créatif) | ≡ → onglet **Armes** : vos armes au sol, avec leur distance ; « Rappel » (plus de 10 m) la remet dans un étui libre |
 | Menu des viseurs (en rond) | **Y** : joystick gauche vers la case puis relâcher ; le viseur est monté sur le rail (« Mire » = sans viseur) ; tous les viseurs vont sur toutes les armes, ceux déjà montés sur une autre arme sont grisés |
 | Régler / retirer le viseur | gâchette latérale de la main libre sur le viseur monté : le faire glisser sur le rail, ou l'en éloigner pour le ranger |
 | Réticule et couleur du point rouge / holo | main libre au contact du bouton du viseur (côté droit du point rouge, arrière du holo) + gâchette principale : appui court = réticule suivant (point rouge : point, point + cercle, chevron ; holo : cercle + point, cercle + croix, triangle, fer à cheval), appui long = rouge ↔ vert |
@@ -101,7 +104,7 @@ l'éditeur sera écrasée à la prochaine génération : modifier plutôt les g�
 | `Assets/VRFPS/Runtime/Weapons` | arme en main, recul, tir validé par l'hôte |
 | `Assets/VRFPS/Runtime/Sights` | montage des viseurs, rail, caméra de lunette |
 | `Assets/VRFPS/Runtime/Range` | cibles, cibles mobiles, score, bouton reset |
-| `Assets/VRFPS/Runtime/UI` | menus en rond X/Y, HUD du viseur, visière, hologramme de munitions |
+| `Assets/VRFPS/Runtime/UI` | menu en rond Y (viseurs), tablette ≡, HUD du viseur, visière, hologramme de munitions |
 | `Assets/VRFPS/Shaders` | point rouge/holo collimaté, lentille de lunette, hologramme |
 | `Assets/VRFPS/Editor` | mise en place du projet, générateurs de prefabs et de scène |
 | `Assets/VRFPS/Tests` | tests EditMode et PlayMode (réseau avec `NetcodeIntegrationTest`) |
@@ -119,9 +122,11 @@ Ces points ne peuvent pas être testés automatiquement :
 - **Vision nocturne ×4 / thermique ×3** (roue des viseurs, heure « nuit » dans `TimeOfDay`) : la vision nocturne est lisible la nuit,
   saturée le jour, avec du grain et un halo sur les projecteurs. En thermique, les joueurs sont blancs, les cibles tièdes et le canon
   chauffe en tirant puis refroidit ; le ciel est froid. Garder au moins 72 images/s avec l'une des deux.
-- **Menus en rond** : X (prendre l'arme à la main, la case survolée s'éclaire) puis Y (choix au joystick gauche, déplacement coupé pendant ce temps), animations d'ouverture et de fermeture ;
-  monter la lunette ×4 sur le fusil, puis la faire glisser sur le rail ; X pour passer au fusil de précision et revenir
-  (l'arme retrouve son viseur et ses munitions).
+- **Menu en rond Y** (choix au joystick gauche, déplacement coupé pendant ce temps), animations d'ouverture et de fermeture ;
+  monter la lunette ×4 sur le fusil, puis la faire glisser sur le rail. Le bouton X ne fait plus rien (menu des armes retiré).
+- **Râtelier (R2)** : apparition à côté du râtelier du poste ; prendre la pompe (grisée une fois la limite atteinte ou la
+  place d'arme longue prise), la reposer devant son emplacement ; une arme lâchée garde ses balles, un autre joueur peut la
+  ramasser ; en créatif, ≡ → Armes → « Rappel » ramène une arme lâchée à plus de 10 m dans son étui.
 - **Dos / cuisse** : les armes rangées se voient sur le corps (dos gauche, dos droit, cuisse droite) et suivent le buste
   quand on tourne la tête au-delà de 35° ; dégainer par-dessus l'épaule, ranger au même endroit ; lâcher ailleurs → au sol,
   ramassage à la main. Les points d'accroche se règlent dans `HolsterLayout` (portée 16 cm au dos, 14 cm à la cuisse).

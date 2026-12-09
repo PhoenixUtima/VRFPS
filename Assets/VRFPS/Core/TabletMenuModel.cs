@@ -2,9 +2,9 @@ using System.Collections.Generic;
 
 namespace VRFPS.Core
 {
-    public enum MenuPage : byte { Partie, Munitions, Objets, Joueur, Equipement }
+    public enum MenuPage : byte { Partie, Munitions, Objets, Joueur, Equipement, Armes }
 
-    public enum TabletButtonKind : byte { Tab, Minus, Plus, Close }
+    public enum TabletButtonKind : byte { Tab, Minus, Plus, Close, Recall }
 
     /// <summary>Bouton de la tablette. <see cref="Index"/> : page pour un onglet, rang de la ligne pour − et +.</summary>
     public readonly struct TabletButton
@@ -16,6 +16,21 @@ namespace VRFPS.Core
         {
             Kind = kind;
             Index = index;
+        }
+    }
+
+    /// <summary>Une de ses armes au sol, vue de la page « Armes » : modèle, distance à la tête, étui libre pour elle.</summary>
+    public readonly struct RecallRow
+    {
+        public WeaponId Model { get; }
+        public float Distance { get; }
+        public bool CanStore { get; }
+
+        public RecallRow(WeaponId model, float distance, bool canStore)
+        {
+            Model = model;
+            Distance = distance;
+            CanStore = canStore;
         }
     }
 
@@ -41,7 +56,7 @@ namespace VRFPS.Core
     /// <summary>Pages, lignes et effet des boutons du menu ≡, sans rien d'Unity : la tablette ne fait qu'afficher et toucher.</summary>
     public sealed class TabletMenuModel
     {
-        public const int PageCount = 5;
+        public const int PageCount = 6;
 
         static readonly SettingId[][] PageRows =
         {
@@ -51,16 +66,39 @@ namespace VRFPS.Core
             new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach },
             new[] { SettingId.ThighHeight, SettingId.ThighSide, SettingId.ThighReach,
                 SettingId.BeltHeight, SettingId.BeltSide, SettingId.BeltReach },
+            new SettingId[0], // Armes : une ligne par arme au sol (Weapons)
         };
 
-        public static readonly string[] PageNames = { "Partie", "Munitions", "Objets", "Joueur", "Équipement" };
+        public static readonly string[] PageNames = { "Partie", "Munitions", "Objets", "Joueur", "Équipement", "Armes" };
+        static readonly string[] WeaponNames = { "Pistolet", "Fusil", "Pompe", "Précision" };
 
         /// <summary>Hôte : change les réglages de la partie. Les réglages personnels se changent toujours.</summary>
         public bool CanEdit { get; set; }
         public MenuPage Page { get; private set; }
         public bool CloseRequested { get; private set; }
 
+        /// <summary>Partie en créatif : la page « Armes » (rappel) existe.</summary>
+        public bool Creative { get; set; }
+        /// <summary>Ses armes au sol, dans l'ordre des lignes de la page « Armes ».</summary>
+        public IReadOnlyList<RecallRow> Weapons { get; set; } = new RecallRow[0];
+
         public TabletMenuModel(bool canEdit) => CanEdit = canEdit;
+
+        public bool PageVisible(MenuPage page) => page != MenuPage.Armes || Creative;
+
+        /// <summary>Page devenue invisible (repassé en réel) : retour à la première.</summary>
+        void KeepVisible()
+        {
+            if (!PageVisible(Page)) Page = MenuPage.Partie;
+        }
+
+        /// <summary>Bouton « Rappel » de cette ligne utilisable : créatif, plus de 10 m, un étui libre.</summary>
+        public bool RecallEnabled(int row) =>
+            Page == MenuPage.Armes && Creative && row >= 0 && row < Weapons.Count
+            && RecallRules.CanRecall(GameMode.Creative, 0, 0, Weapons[row].Distance, Weapons[row].CanStore);
+
+        static string RecallHint(RecallRow w) =>
+            w.Distance < RecallRules.MinDistance ? "trop près" : !w.CanStore ? "pas d'étui libre" : "";
 
         public static IReadOnlyList<SettingId> RowsOf(MenuPage page) => PageRows[(int)page];
 
@@ -71,6 +109,18 @@ namespace VRFPS.Core
 
         public IReadOnlyList<MenuRow> Rows(SessionValues v)
         {
+            KeepVisible();
+            if (Page == MenuPage.Armes)
+            {
+                var weapons = new MenuRow[Weapons.Count];
+                for (int i = 0; i < weapons.Length; i++)
+                {
+                    var w = Weapons[i];
+                    weapons[i] = new MenuRow(default, WeaponNames[(int)w.Model], $"{UnityEngine.Mathf.RoundToInt(w.Distance)} m",
+                        RecallEnabled(i), RecallHint(w));
+                }
+                return weapons;
+            }
             var ids = RowsOf(Page);
             var rows = new MenuRow[ids.Count];
             for (int i = 0; i < ids.Count; i++)
@@ -86,14 +136,17 @@ namespace VRFPS.Core
         {
             id = default;
             value = 0;
+            KeepVisible();
             switch (b.Kind)
             {
                 case TabletButtonKind.Tab:
-                    if (b.Index >= 0 && b.Index < PageCount) Page = (MenuPage)b.Index;
+                    if (b.Index >= 0 && b.Index < PageCount && PageVisible((MenuPage)b.Index)) Page = (MenuPage)b.Index;
                     return false;
                 case TabletButtonKind.Close:
                     CloseRequested = true;
                     return false;
+                case TabletButtonKind.Recall:
+                    return false; // pas un réglage : voir RecallEnabled
             }
             var ids = RowsOf(Page);
             if (b.Index < 0 || b.Index >= ids.Count || !Editable(ids[b.Index])) return false;

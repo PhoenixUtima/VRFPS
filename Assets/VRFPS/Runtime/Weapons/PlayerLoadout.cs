@@ -314,6 +314,42 @@ namespace VRFPS.Weapons
             return true;
         }
 
+        /// <summary>Mode de la partie, tel que l'hôte le publie.</summary>
+        GameMode Mode
+        {
+            get
+            {
+                var mags = GetComponent<PlayerMagazines>();
+                return mags ? (GameMode)mags.Mode.Value : GameMode.Real;
+            }
+        }
+
+        /// <summary>Tête du joueur (diffusée par son propriétaire), ou à défaut sa racine.</summary>
+        Vector3 HeadPosition
+        {
+            get
+            {
+                var avatar = GetComponent<PlayerAvatar>();
+                return avatar && avatar.Head ? avatar.Head.position : transform.position;
+            }
+        }
+
+        /// <summary>
+        /// Propriétaire, en créatif : rappelle une de ses armes au sol à plus de 10 m, dans un étui libre qui l'accepte
+        /// (<see cref="RecallRules"/>). Prédit comme une prise ; l'hôte revérifie mode, porteur et distance.
+        /// </summary>
+        public bool Recall(DroppedWeapon weapon)
+        {
+            if (!IsOwner || !weapon || !weapon.IsSpawned || Inventory.Contains(weapon.Item)) return false;
+            float distance = Vector3.Distance(HeadPosition, weapon.transform.position);
+            if (!RecallRules.CanRecall(Mode, weapon.Carrier, OwnerClientId, distance, Inventory.CanCarry(weapon.Id))) return false;
+            if (!Inventory.TryStore(DroppedWeapon.StateFrom(weapon))) return false;
+            Publish();
+            weapon.Hide();
+            ClaimDroppedRpc(weapon.NetworkObjectId, weapon.Item.Value, true);
+            return true;
+        }
+
         /// <summary>
         /// Hôte : premier preneur servi. L'arme au sol disparaît ; ses balles passent du registre de l'ancien porteur
         /// à celui du preneur. Arme déjà prise ou disparue → refus.
@@ -326,7 +362,8 @@ namespace VRFPS.Weapons
             DroppedWeapon w = null;
             if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(networkObjectId, out var no))
                 w = no.GetComponent<DroppedWeapon>();
-            if (!w || w.Item != id)
+            if (!w || w.Item != id
+                || recall && !RecallRules.ServerAccepts(Mode, w.Carrier, OwnerClientId, Vector3.Distance(HeadPosition, w.transform.position)))
             {
                 ClaimRefusedRpc(item);
                 return;
