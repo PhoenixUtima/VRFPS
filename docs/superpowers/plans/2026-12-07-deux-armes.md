@@ -1,5 +1,7 @@
 # Deux armes en main : plan de code
 
+> **Remplacé** par `2026-12-09-une-arme-par-main.md` (réserve et menus X/Y supprimés depuis, décisions du 2026-12-09).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal :** tenir une arme dans chaque main, de n'importe quel type, chacune tirant avec la gâchette de sa main. Avec une seule arme, tout reste comme aujourd'hui, y compris la tenue à deux mains quand l'autre main est libre.
