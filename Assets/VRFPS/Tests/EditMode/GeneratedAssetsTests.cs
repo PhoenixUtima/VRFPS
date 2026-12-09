@@ -36,6 +36,21 @@ namespace VRFPS.Tests
             }
             finally { UnityEngine.Object.DestroyImmediate(built); }
         }
+
+        /// <summary>Cartouchière (E8) : bande à 8 passants et modèle de cartouche branchés sur le prefab joueur.</summary>
+        [Test]
+        public void PlayerPrefab_HasBandolierModels()
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
+            var b = prefab.GetComponent<VRFPS.Weapons.ShellBandolier>();
+            Assert.IsNotNull(b, "relancer SceneBuilder.BuildAll");
+            Assert.IsNotNull(b.Belt, "bande");
+            Assert.IsNotNull(b.Shell, "cartouche");
+            int loops = 0;
+            foreach (UnityEngine.Transform t in b.Belt.transform) if (t.name.StartsWith("Loop")) loops++;
+            Assert.AreEqual(VRFPS.Core.BandolierLayout.Capacity, loops, "8 passants");
+            Assert.IsNotNull(b.Shell.GetComponentInChildren<UnityEngine.MeshFilter>().sharedMesh);
+        }
     }
 }
 

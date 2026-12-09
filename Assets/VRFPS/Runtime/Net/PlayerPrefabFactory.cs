@@ -15,6 +15,7 @@ namespace VRFPS.Net
             root.AddComponent<WeaponRig>();
             root.AddComponent<HolsterRig>();
             root.AddComponent<ChestRig>();
+            root.AddComponent<ShellBandolier>();
             root.AddComponent<MagWellHands>();
             root.AddComponent<ActionGrip>();
             root.AddComponent<ActionAnimator>();

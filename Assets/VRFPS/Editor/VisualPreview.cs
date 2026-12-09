@@ -229,6 +229,30 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] captures pompe OK");
         }
 
+        /// <summary>Cartouchière (E8) : bande pleine, puis avec trois passants vides, et la cartouche tenue en main.</summary>
+        public static void CaptureBandolier()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.6f, 0.7f);
+            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.42f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.2f, 0.18f, 0.16f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.5f;
+            sun.transform.rotation = Quaternion.Euler(35f, -120f, 0f);
+            var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+            var belt = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Ammo/Bandolier.prefab"));
+            Shoot(cam, new Vector3(0.35f, 0.12f, 0.05f), Vector3.zero, "bandolier_full", 35f);
+            for (int i = 5; i < 8; i++) belt.transform.Find("Loop" + i).gameObject.SetActive(false);
+            Shoot(cam, new Vector3(0.35f, 0.12f, 0.05f), Vector3.zero, "bandolier_5left", 35f);
+            Object.DestroyImmediate(belt);
+            var shell = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Ammo/Shell.prefab"));
+            Shoot(cam, new Vector3(0.12f, 0.05f, 0.06f), Vector3.zero, "bandolier_shell", 35f);
+            Object.DestroyImmediate(shell);
+            Debug.Log("[VRFPS] captures cartouchière OK");
+        }
+
         /// <summary>Douille tenue dans la main droite (poing serré, gâchette latérale) : vue du joueur et vue d'un autre.</summary>
         public static void CaptureHeldCasing()
         {

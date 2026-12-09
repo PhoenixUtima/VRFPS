@@ -25,6 +25,7 @@ namespace VRFPS.Weapons
         PlayerLoadout _loadout;
         PlayerInputs _inputs;
         HolsterRig _holsters;
+        ShellBandolier _shells;
         WeaponView _view;
         BoxCollider _body;
         readonly Collider[] _overlaps = new Collider[16];
@@ -50,6 +51,7 @@ namespace VRFPS.Weapons
             _avatar = GetComponent<PlayerAvatar>();
             _loadout = GetComponent<PlayerLoadout>();
             _holsters = GetComponent<HolsterRig>();
+            _shells = GetComponent<ShellBandolier>();
             _loadout.Changed += Refresh;
             Refresh();
             if (IsOwner) _inputs = FindAnyObjectByType<PlayerInputs>();
@@ -102,6 +104,7 @@ namespace VRFPS.Weapons
         public bool TryGrabWeapon(HandSide hand)
         {
             if (!IsOwner || !_view || !_view.gameObject.activeInHierarchy) return false;
+            if (_shells && _shells.Holds(hand)) return false; // cartouche en main (E8)
             Physics.SyncTransforms(); // l'arme a été posée en LateUpdate : les zones doivent être à jour
             var palm = Palm(hand);
             var r = _loadout.GripModel.TryGrab(hand,

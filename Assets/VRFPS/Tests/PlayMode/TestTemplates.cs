@@ -77,6 +77,13 @@ namespace VRFPS.Tests
                 }
                 rig.Prefabs[i] = v;
             }
+            var belt = playerPrefab.GetComponent<ShellBandolier>();
+            if (belt)
+            {
+                belt.Belt = Child(templates.transform, "Bandolier", Vector3.zero).gameObject;
+                for (int i = 0; i < BandolierLayout.Capacity; i++) Child(belt.Belt.transform, "Loop" + i, new Vector3(-0.07f + i * 0.02f, 0f, 0.01f));
+                belt.Shell = Child(templates.transform, "Shell", Vector3.zero).gameObject;
+            }
             var chest = playerPrefab.GetComponent<ChestRig>();
             if (chest)
             {

@@ -43,6 +43,9 @@ namespace VRFPS.EditorTools
             var chest = root.GetComponent<ChestRig>();
             chest.Plate = WeaponPrefabBuilder.BuildChestPlate();
             chest.Pouch = WeaponPrefabBuilder.BuildPouch();
+            var belt = root.GetComponent<ShellBandolier>();
+            belt.Belt = WeaponPrefabBuilder.BuildBandolier();
+            belt.Shell = WeaponPrefabBuilder.BuildShell();
             chest.MagazinePrefabs = new MagazineView[4];
             foreach (var t in new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308 })
                 chest.MagazinePrefabs[(int)t] = WeaponPrefabBuilder.BuildMagazine(t);

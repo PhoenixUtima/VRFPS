@@ -36,6 +36,8 @@ namespace VRFPS.Weapons
         /// <summary>Puits de l'arme en main allumé (propriétaire).</summary>
         public bool IsWellLit { get; private set; }
 
+        ShellBandolier _shells;
+
         void Awake()
         {
             _avatar = GetComponent<PlayerAvatar>();
@@ -43,6 +45,7 @@ namespace VRFPS.Weapons
             _mags = GetComponent<PlayerMagazines>();
             _loadout = GetComponent<PlayerLoadout>();
             _rig = GetComponent<WeaponRig>();
+            _shells = GetComponent<ShellBandolier>();
         }
 
         static HandSide Other(HandSide hand) => hand == HandSide.Left ? HandSide.Right : HandSide.Left;
@@ -84,6 +87,7 @@ namespace VRFPS.Weapons
         public bool TryTakeOut(HandSide hand, Vector3 palm)
         {
             if (!IsOwner || !IsSpawned || !_mags || !_chest || _chest.Carries(hand)) return false;
+            if (_shells && _shells.Holds(hand)) return false; // cartouche en main (E8)
             var view = WeaponForOtherHand(hand);
             if (!view || !view.MagZone || WeaponView.SurfaceDistance(view.MagZone, palm) > GripModel.ContactTolerance) return false;
             var item = view.Item;

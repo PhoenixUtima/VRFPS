@@ -1654,6 +1654,7 @@ GameObject:
   - component: {fileID: 2085287357763639404}
   - component: {fileID: 8569476827391736019}
   - component: {fileID: 7441742483428092173}
+  - component: {fileID: 7074841567621375839}
   - component: {fileID: 2673922710531506924}
   - component: {fileID: 8122058030830757865}
   - component: {fileID: 2534421373570686587}
@@ -1823,6 +1824,21 @@ MonoBehaviour:
   - {fileID: 3570885452813261072, guid: a2ddefa2adc38c047923f4c64f62740a, type: 3}
   - {fileID: 0}
   - {fileID: 4131372054184843388, guid: 9ad370462f13ec740a99f4e5ae195838, type: 3}
+--- !u!114 &7074841567621375839
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66e4ffbc42f4cd74d8e4bcaa3e93ef7c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.ShellBandolier
+  ShowTopMostFoldoutHeaderGroup: 1
+  Belt: {fileID: 8760784991355016836, guid: 4e84dcea2d4beb240a1223d8106d32ae, type: 3}
+  Shell: {fileID: 8135446500377871998, guid: e198f26be5c288e489dccfb2a0cdf8d1, type: 3}
 --- !u!114 &2673922710531506924
 MonoBehaviour:
   m_ObjectHideFlags: 0

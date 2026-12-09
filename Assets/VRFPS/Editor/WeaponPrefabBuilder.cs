@@ -242,6 +242,63 @@ namespace VRFPS.EditorTools
             return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/Pouch.prefab");
         }
 
+        static Material[] ShellMats() => new[]
+        {
+            Materials.Get("ShellRed", new Color(0.62f, 0.07f, 0.05f), smoothness: 0.55f),
+            Materials.Get("ShellBrass", new Color(0.78f, 0.58f, 0.26f), smoothness: 0.72f),
+        };
+
+        /// <summary>Maillage de la cartouche : tube rouge, culot laiton à l'arrière ; centre à l'origine, axe sur z.</summary>
+        static MeshKit ShellKit()
+        {
+            var (len, r) = VRFPS.Fx.FxRules.CasingSize(VRFPS.Fx.CasingKind.Shell);
+            var k = new MeshKit();
+            k.Cylinder(0, Vector3.zero, Quaternion.identity, r, -len / 2f + 0.012f, len / 2f, 0.001f, 16);
+            k.Cylinder(1, Vector3.zero, Quaternion.identity, r * 1.06f, -len / 2f, -len / 2f + 0.012f, 0.0008f, 16);
+            return k;
+        }
+
+        /// <summary>Cartouche tenue en main (E8) : rouge, culot laiton, axe sur z.</summary>
+        public static GameObject BuildShell()
+        {
+            var root = new GameObject("Shell");
+            ShellKit().Build("Model", root.transform, $"{AmmoMeshDir}/Shell.asset", ShellMats());
+            return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/Shell.prefab");
+        }
+
+        /// <summary>
+        /// Cartouchière (E8) : bande de cuir 16 × 5 cm posée sur le flanc (longueur d'avant en arrière, sur z), huit
+        /// passants ; enfants « Loop0..7 » : la cartouche debout de chaque passant, éteinte quand il est vide.
+        /// </summary>
+        public static GameObject BuildBandolier()
+        {
+            const float len = 0.16f, h = 0.05f, t = 0.008f, pitch = 0.019f;
+            var leather = Materials.Get("BandolierLeather", new Color(0.32f, 0.2f, 0.11f), smoothness: 0.3f);
+            var k = new MeshKit();
+            k.Box(0, Vector3.zero, new Vector3(t, h, len), 0.002f);
+            for (int i = 0; i < ShellBandolierLoops; i++)
+                k.Box(0, new Vector3(t * 0.5f + 0.012f, 0f, (i - (ShellBandolierLoops - 1) / 2f) * pitch),
+                    new Vector3(0.004f, h * 0.5f, 0.016f), 0.001f);
+            var root = new GameObject("Bandolier");
+            k.Build("Model", root.transform, $"{AmmoMeshDir}/Bandolier.asset", new[] { leather });
+            var shellMesh = ShellKit().Build("Tmp", null, $"{AmmoMeshDir}/BandolierShell.asset", ShellMats());
+            var mesh = shellMesh.GetComponent<MeshFilter>().sharedMesh;
+            Object.DestroyImmediate(shellMesh);
+            var mats = ShellMats();
+            for (int i = 0; i < ShellBandolierLoops; i++)
+            {
+                var loop = new GameObject("Loop" + i);
+                loop.transform.SetParent(root.transform, false);
+                loop.transform.localPosition = new Vector3(t * 0.5f + 0.010f, 0.006f, (i - (ShellBandolierLoops - 1) / 2f) * pitch);
+                loop.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                loop.AddComponent<MeshFilter>().sharedMesh = mesh;
+                loop.AddComponent<MeshRenderer>().sharedMaterials = mats;
+            }
+            return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/Bandolier.prefab");
+        }
+
+        const int ShellBandolierLoops = VRFPS.Core.BandolierLayout.Capacity;
+
         /// <summary>
         /// Chargeur, origine au centre du haut ; corps vers le bas, face avant (balles) vers +x, épaisseur sur z, comme
         /// rangé dans une poche. <c>GripPoint</c> : la main le tient comme une poignée, balles vers l'avant.

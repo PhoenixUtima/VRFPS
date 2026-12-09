@@ -302,6 +302,20 @@ namespace VRFPS.Fx
             if (view) EjectCasing(view, id, view.transform.root, Time.time);
         }
 
+        /// <summary>Cartouche lâchée hors de la cartouchière (E8) : tombe avec l'élan de la main. Provisoire : modèle de douille.</summary>
+        public void DropShell(Vector3 position, Vector3 velocity, Transform ownerRoot)
+        {
+            var c = _casings.Get();
+            if (!c) return;
+            float now = Time.time;
+            ConfigureCasing(c, CasingKind.Shell);
+            c.gameObject.SetActive(true);
+            if (ownerRoot) IgnoreShooter(c.Collider, ownerRoot, now);
+            var spin = new Vector3(Random.Range(-6f, 6f), Random.Range(-6f, 6f), Random.Range(-6f, 6f));
+            c.Launch(WeaponId.Shotgun, position, Random.rotation, velocity, spin, now);
+            LastCasing = c;
+        }
+
         /// <summary>Douille tirée éjectée par le pompage (fusil à pompe, E8).</summary>
         public void EjectSpent(WeaponView view, WeaponId id)
         {

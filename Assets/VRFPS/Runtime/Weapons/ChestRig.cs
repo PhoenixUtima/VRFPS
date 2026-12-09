@@ -39,6 +39,7 @@ namespace VRFPS.Weapons
         PlayerMagazines _mags;
         PlayerLoadout _loadout;
         VRFPS.Player.HandInteraction _hands;
+        ShellBandolier _shells;
 
         /// <summary>Prise envoyée à l'hôte, pas encore confirmée par le miroir.</summary>
         struct Pending { public MagazineState Mag; public float Since; }
@@ -109,6 +110,9 @@ namespace VRFPS.Weapons
 
         bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Grip.Value.Holds(hand);
 
+        /// <summary>La main tient l'arme ou une cartouche (E8) : elle ne prend pas de chargeur.</summary>
+        bool HandBusy(HandSide hand) => HandHoldsWeapon(hand) || (_shells && _shells.Holds(hand));
+
         bool IsPendingTake(ItemId id) =>
             (_pending[0].HasValue && _pending[0].Value.Mag.Id == id) || (_pending[1].HasValue && _pending[1].Value.Mag.Id == id);
 
@@ -143,7 +147,7 @@ namespace VRFPS.Weapons
         /// </summary>
         public bool TryTake(HandSide hand, Vector3 palm)
         {
-            if (!IsOwner || !IsSpawned || !_mags || !_avatar.Head || HandHoldsWeapon(hand) || Carried(hand) != null) return false;
+            if (!IsOwner || !IsSpawned || !_mags || !_avatar.Head || HandBusy(hand) || Carried(hand) != null) return false;
             var pouches = _mags.Pouches;
             var yaw = BodyYaw();
             int i = ChestLayout.TakeTarget(palm, ChestOrigin(_avatar.Head.position, yaw), yaw, pouches, HasMag, PreferredType(hand),
@@ -168,7 +172,7 @@ namespace VRFPS.Weapons
         /// <summary>Propriétaire : la main ramasse un de ses chargeurs au sol, au contact.</summary>
         public bool TryPickUp(HandSide hand, Vector3 palm)
         {
-            if (!IsOwner || !IsSpawned || !_mags || HandHoldsWeapon(hand) || Carried(hand) != null) return false;
+            if (!IsOwner || !IsSpawned || !_mags || HandBusy(hand) || Carried(hand) != null) return false;
             DroppedMagazine best = null;
             float bestD = GripModel.ContactTolerance;
             foreach (var d in DroppedMagazine.On(NetworkManager))
@@ -273,6 +277,7 @@ namespace VRFPS.Weapons
             _holsters = GetComponent<HolsterRig>();
             _mags = GetComponent<PlayerMagazines>();
             _loadout = GetComponent<PlayerLoadout>();
+            _shells = GetComponent<ShellBandolier>();
         }
 
         /// <summary>Chargeur de la poche que la main prendrait : le plus plein, à égalité le plus petit rang.</summary>
