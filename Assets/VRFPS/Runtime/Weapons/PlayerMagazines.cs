@@ -439,7 +439,7 @@ namespace VRFPS.Weapons
             if (!IsSpawned || !(r.EjectedLive || r.EjectedSpent)) return;
             var c = Server.Chamber(weapon);
             var spec = c != null ? WeaponCatalog.Get(c.Model) : null;
-            if (r.EjectedLive && spec != null && spec.Feed != FeedKind.TubeShells)
+            if (r.EjectedLive && spec != null)
             {
                 if (ejectId == 0) ejectId = _hostEjectId++;
                 if (_hostEjectId == 0) _hostEjectId = HostEjectIds;

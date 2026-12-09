@@ -98,8 +98,8 @@ namespace VRFPS.Weapons
             return _mags.Mirror.ShellInHand(hand) && !(_released[i] && Time.time - _releasedAt[i] < ReleaseTimeout);
         }
 
-        int PendingTakes => (_pending[0] && !_mags.Mirror.ShellInHand(HandSide.Left) ? 1 : 0)
-            + (_pending[1] && !_mags.Mirror.ShellInHand(HandSide.Right) ? 1 : 0);
+        int PendingTakes => (_pending[0] && !_pickedPending[0] && !_mags.Mirror.ShellInHand(HandSide.Left) ? 1 : 0)
+            + (_pending[1] && !_pickedPending[1] && !_mags.Mirror.ShellInHand(HandSide.Right) ? 1 : 0);
 
         /// <summary>Propriétaire : la main prend une cartouche à la bande. Refusé si elle tient l'arme, un chargeur, une cartouche.</summary>
         public bool TryTake(HandSide hand, Vector3 palm)
@@ -112,12 +112,30 @@ namespace VRFPS.Weapons
             _pending[i] = true;
             _pendingSince[i] = Time.time;
             _released[i] = false;
+            _pickedPending[i] = false;
             _mags.RequestTakeShell(hand);
             ShowInHand(hand);
             Haptics.Pulse(hand, 0.3f, 0.03f);
             ManeuverSounds.Play(this, SoundId.WeaponGrab, palm, 0.4f);
             return true;
         }
+
+        /// <summary>
+        /// Propriétaire : la main vient de ramasser au sol une cartouche (éjectée par la pompe) ; elle est montrée tenue
+        /// en attendant l'hôte, comme une prise sur la bande (sans en retirer).
+        /// </summary>
+        public void HoldPicked(HandSide hand)
+        {
+            int i = (int)hand;
+            _pending[i] = true;
+            _pendingSince[i] = Time.time;
+            _released[i] = false;
+            _pickedPending[i] = true;
+            ShowInHand(hand);
+        }
+
+        /// <summary>Prise en attente venue du sol : elle ne se compte pas dans les cartouches retirées de la bande.</summary>
+        readonly bool[] _pickedPending = new bool[2];
 
         /// <summary>Propriétaire : la main relâche sa cartouche ; près de la bande, rendue, sinon elle tombe (perdue).</summary>
         public bool Release(HandSide hand, Vector3 velocity)
@@ -138,7 +156,7 @@ namespace VRFPS.Weapons
         void Forget(HandSide hand)
         {
             int i = (int)hand;
-            _pending[i] = false;
+            _pending[i] = _pickedPending[i] = false;
             _released[i] = true;
             _releasedAt[i] = Time.time;
             if (_handShells[i]) _handShells[i].SetActive(false);
@@ -163,7 +181,7 @@ namespace VRFPS.Weapons
             {
                 var hand = (HandSide)i;
                 bool inMirror = _mags.Mirror.ShellInHand(hand);
-                if (_pending[i] && (inMirror || Time.time - _pendingSince[i] > PendingTimeout)) _pending[i] = false;
+                if (_pending[i] && (inMirror || Time.time - _pendingSince[i] > PendingTimeout)) _pending[i] = _pickedPending[i] = false;
                 if (_released[i] && (!inMirror || Time.time - _releasedAt[i] >= ReleaseTimeout)) _released[i] = false;
                 if (Holds(hand)) TryLoad(hand);
             }

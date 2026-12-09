@@ -314,6 +314,36 @@ namespace VRFPS.Tests
             Assert.AreEqual(1, ClientViewOfLoose.GroundCount, "chez l'autre");
         }
 
+        /// <summary>Demande utilisateur : la cartouche pleine éjectée par la pompe tombe, vue de tous, et se ramasse comme une cartouche de la cartouchière.</summary>
+        [UnityTest]
+        public IEnumerator Pump_EjectedLiveShell_FallsEverywhere_PickedAsHeldShell()
+        {
+            yield return Stand();
+            var shotgun = Loadout.Inventory.FindModel(WeaponId.Shotgun).Value;
+            Assert.IsTrue(Loadout.Equip(shotgun, HandSide.Right));
+            yield return Frames(2);
+            Mags.ServerForceState(shotgun, 3, true);
+            yield return Frames(2);
+            Assert.IsTrue(Mags.ServerRack(shotgun));
+            yield return Frames(2);
+            Assert.AreEqual(1, Loose.GroundCount, "chez le tireur");
+            Assert.AreEqual(1, Mags.Server.LooseRounds(AmmoType.Shell12));
+            for (float t = 0f; t < 1f && ClientViewOfLoose.GroundCount == 0; t += Time.deltaTime) yield return null;
+            Assert.AreEqual(1, ClientViewOfLoose.GroundCount, "chez l'autre");
+
+            var r = Loose.LastFallen;
+            r.GetComponent<Rigidbody>().isKinematic = true;
+            r.transform.position = Rig.Current.transform.position + new Vector3(-0.5f, -0.4f, 0f); // au sol, loin de la pompe
+            Avatar.LeftHand.position = r.transform.position;
+            Hands.GripPressed(HandSide.Left);
+            yield return Frames(3);
+            var shells = HostObj.GetComponent<ShellBandolier>();
+            Assert.IsTrue(shells.Holds(HandSide.Left), "tenue comme une cartouche de la cartouchière");
+            Assert.IsFalse(Loose.Holds(HandSide.Left));
+            Assert.IsTrue(Mags.Mirror.ShellInHand(HandSide.Left));
+            Assert.AreEqual(0, Loose.GroundCount);
+        }
+
         /// <summary>Bug mineur E11 : sur un client, le haut du chargeur baisse tout de suite (prédit), une seule fois.</summary>
         [UnityTest]
         public IEnumerator ClientB_MagTopDropsAtOnce_OnlyOnce()

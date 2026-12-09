@@ -42,6 +42,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(2, lib.CasingMeshes[(int)CasingKind.Shell].subMeshCount, "cartouche : plastique + laiton");
             Assert.IsNotNull(lib.Brass);
             Assert.IsNotNull(lib.ShellPlastic);
+            AssertSpentShellLooksSpent(lib);
             Assert.IsNotNull(lib.MarkPrefab);
             Assert.IsNotNull(lib.MarkPrefab.Renderer, "quad de la marque (nommée « Impact » en jeu)");
             Assert.IsNotNull(lib.SteelMark);
@@ -119,6 +120,30 @@ namespace VRFPS.Tests
             var shape = ps.shape;
             Assert.AreEqual(ParticleSystemShapeType.Box, shape.shapeType);
             Assert.AreEqual(new Vector3(14f, 2.2f, 3f), shape.scale);
+        }
+
+        /// <summary>
+        /// Demande utilisateur : cartouche de chasse vide et pleine de deux couleurs, la vide avec le bout éclaté (bouche
+        /// ouverte en pétales, plus large que le tube) alors que la pleine est sertie (bout fermé, plus étroit).
+        /// </summary>
+        static void AssertSpentShellLooksSpent(FxLibrary lib)
+        {
+            Color spent = lib.ShellPlastic.GetColor("_BaseColor"), live = lib.ShellRoundMats[0].GetColor("_BaseColor");
+            float d = Mathf.Abs(spent.r - live.r) + Mathf.Abs(spent.g - live.g) + Mathf.Abs(spent.b - live.b);
+            Assert.Greater(d, 0.4f, $"couleurs trop proches : vide {spent}, pleine {live}");
+            Assert.Greater(MouthRadius(lib.CasingMeshes[(int)CasingKind.Shell]), 0.0108f, "douille vide : bout éclaté, ouvert");
+            Assert.Less(MouthRadius(lib.RoundMeshes[(int)CasingKind.Shell]), 0.0100f, "cartouche pleine : bout serti");
+        }
+
+        /// <summary>Rayon le plus grand dans les 3 derniers millimètres du bout (axe z).</summary>
+        static float MouthRadius(Mesh m)
+        {
+            var v = m.vertices;
+            float top = float.MinValue;
+            foreach (var p in v) top = Mathf.Max(top, p.z);
+            float r = 0f;
+            foreach (var p in v) if (p.z > top - 0.003f) r = Mathf.Max(r, new Vector2(p.x, p.y).magnitude);
+            return r;
         }
     }
 }

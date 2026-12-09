@@ -193,10 +193,9 @@ namespace VRFPS.Core
             return new RackResult(live, spent, false);
         }
 
-        /// <summary>Balle chambrée éjectée par une manœuvre : cartouche au sol, ramassable (E11) ; pas le fusil à pompe.</summary>
+        /// <summary>Balle chambrée éjectée par une manœuvre : cartouche au sol, ramassable (E11, pompe comprise).</summary>
         void EjectLoose(ChamberState c)
         {
-            if (IsTube(c)) return;
             _loose[(int)WeaponCatalog.Get(c.Model).Ammo]++;
         }
 
@@ -373,12 +372,16 @@ namespace VRFPS.Core
             return true;
         }
 
-        /// <summary>La main ramasse une cartouche tombée de ce type. Refusé si elle tient déjà quelque chose ou s'il n'y en a pas.</summary>
+        /// <summary>
+        /// La main ramasse une cartouche tombée de ce type. Refusé si elle tient déjà quelque chose ou s'il n'y en a pas.
+        /// Une cartouche de chasse est ensuite tenue comme celle de la cartouchière (<see cref="ShellInHand"/>).
+        /// </summary>
         public bool PickRound(HandSide hand, AmmoType type)
         {
             if (InHand(hand) != null || ShellInHand(hand) || RoundInHand(hand).HasValue || _loose[(int)type] <= 0) return false;
             _loose[(int)type]--;
-            SetRound(hand, type);
+            if (type == AmmoType.Shell12) ShellHands |= Bit(hand);
+            else SetRound(hand, type);
             return true;
         }
 

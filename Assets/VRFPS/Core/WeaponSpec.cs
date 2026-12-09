@@ -25,6 +25,12 @@ namespace VRFPS.Core
 
         public float ShotInterval => 60f / RoundsPerMinute;
 
+        /// <summary>
+        /// Délai imposé entre deux tirs : la cadence, sauf pour les armes manœuvrées à la main (pompe, verrou), où la
+        /// manœuvre fait la cadence (tir possible dès la cartouche rechambrée).
+        /// </summary>
+        public float CycleInterval => ActionRules.CyclesByHand(Id) ? 0f : ShotInterval;
+
         public WeaponSpec(WeaponId id, string displayName, bool longGun, int magazineSize, AmmoType ammo, FeedKind feed, int reserveAmmo,
             float roundsPerMinute, float reloadSeconds, FireMode[] fireModes, int pellets, float damagePerPellet,
             float spreadDeg, Optic[] compatibleOptics, float railMin, float railMax, float railDefault)

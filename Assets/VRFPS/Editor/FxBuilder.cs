@@ -55,7 +55,8 @@ namespace VRFPS.EditorTools
             var mSteelMark = ParticleMat("FxMarkSteel", LitParticles, steelMark, new Color(1f, 1f, 1f, 0.95f), additive: false);
             var mDirtMark = ParticleMat("FxMarkGround", LitParticles, dirtMark, new Color(0.24f, 0.18f, 0.12f, 0.85f), additive: false);
             var brass = LitMat("FxBrass", new Color(0.78f, 0.58f, 0.26f), 1f, 0.72f);
-            var plastic = LitMat("FxShellPlastic", new Color(0.62f, 0.07f, 0.05f), 0f, 0.55f);
+            // Douille de chasse VIDE : gris anthracite roussi, bien distincte de la cartouche pleine rouge (RoundMeshes).
+            var plastic = LitMat("FxShellPlastic", new Color(0.17f, 0.16f, 0.155f), 0f, 0.35f);
 
             // Maillages.
             var casingMeshes = new Mesh[4];
@@ -391,10 +392,13 @@ namespace VRFPS.EditorTools
                 (0f, 0f), (0f, 0.0048f), (0.0011f, 0.0048f), (0.0014f, 0.0041f), (0.0026f, 0.0041f), (0.003f, 0.0048f),
                 (0.0355f, 0.0046f), (0.0385f, 0.0032f), (0.045f, 0.0032f), (0.045f, 0.0028f), (0.040f, 0.0028f), (0.040f, 0f),
             },
+            // Bout éclaté après le tir : le sertissage s'est ouvert en pétales (voir ShellPetals), on voit l'intérieur
+            // du tube jusqu'à la bourre.
             CasingKind.Shell => new[]
             {
                 (0f, 0f), (0f, 0.0112f), (0.0015f, 0.0112f), (0.0016f, 0.0104f), (0.014f, 0.0104f),
-                (0.014f, 0.0103f), (0.066f, 0.0103f), (0.0695f, 0.0085f), (0.07f, 0.004f), (0.07f, 0f),
+                (0.014f, 0.0103f), (0.064f, 0.0103f), (0.0705f, 0.0116f), (0.0705f, 0.0108f), (0.064f, 0.0095f),
+                (0.050f, 0.0095f), (0.050f, 0f),
             },
             _ => new[]
             {
@@ -402,6 +406,19 @@ namespace VRFPS.EditorTools
                 (0.039f, 0.0058f), (0.0425f, 0.0043f), (0.051f, 0.0043f), (0.051f, 0.0038f), (0.046f, 0.0038f), (0.046f, 0f),
             },
         };
+
+        /// <summary>
+        /// Douille de chasse vide : au-delà du tube (z &gt; 6,4 cm), six pétales du sertissage éclaté, plus ou moins ouverts
+        /// et longs selon l'angle autour de l'axe.
+        /// </summary>
+        static (float z, float r) ShellPetals(float z, float r, float angle)
+        {
+            const float mouth = 0.064f;
+            if (z <= mouth + 1e-5f) return (z, r);
+            float k = 0.5f + 0.5f * Mathf.Cos(6f * angle); // 1 au milieu d'un pétale, 0 entre deux
+            float t = (z - mouth) / 0.0065f;
+            return (z + 0.0025f * k * t, r * (1f + 0.10f * k * t));
+        }
 
         /// <summary>Douille par révolution, centrée (axe = Z). Cartouche de chasse : tube plastique (sous-maillage 0), culot laiton (1).</summary>
         static Mesh CasingMesh(CasingKind kind)
@@ -429,8 +446,10 @@ namespace VRFPS.EditorTools
                 for (int j = 0; j <= sides; j++)
                 {
                     float a = j * Mathf.PI * 2f / sides, c = Mathf.Cos(a), s = Mathf.Sin(a);
-                    verts.Add(new Vector3(c * r0, s * r0, z0 - length / 2f));
-                    verts.Add(new Vector3(c * r1, s * r1, z1 - length / 2f));
+                    var (pz0, pr0) = shell ? ShellPetals(z0, r0, a) : (z0, r0);
+                    var (pz1, pr1) = shell ? ShellPetals(z1, r1, a) : (z1, r1);
+                    verts.Add(new Vector3(c * pr0, s * pr0, pz0 - length / 2f));
+                    verts.Add(new Vector3(c * pr1, s * pr1, pz1 - length / 2f));
                     var n = new Vector3(c * nr, s * nr, nz);
                     normals.Add(n);
                     normals.Add(n);

@@ -188,8 +188,18 @@ namespace VRFPS.Weapons
             }
             if (!found) return false;
             var (go, type) = _ground[best];
+            if (type == AmmoType.Shell12 && !_shells) return false;
             _ground.Remove(best);
             Destroy(go);
+            if (type == AmmoType.Shell12)
+            {
+                // Cartouche de chasse : tenue comme celle de la cartouchière (entrée dans le tube, retour sur la bande).
+                _shells.HoldPicked(hand);
+                _mags.RequestPickRound(hand, type, best);
+                Haptics.Pulse(hand, 0.3f, 0.03f);
+                ManeuverSounds.Play(this, SoundId.WeaponGrab, palm, 0.3f);
+                return true;
+            }
             int i = (int)hand;
             _pending[i] = true;
             _pendingSince[i] = Time.time;
@@ -231,14 +241,14 @@ namespace VRFPS.Weapons
 
         /// <summary>
         /// Propriétaire : la balle chambrée de cette arme est éjectée par une manœuvre (E11) : elle sort par la fenêtre
-        /// et devient une cartouche tombée, tout de suite. Rend son numéro (à passer à l'hôte), 0 si ce n'en est pas une
-        /// (fusil à pompe, pas de modèle) : l'appelant montre alors l'effet habituel.
+        /// et devient une cartouche tombée, tout de suite (pompe comprise). Rend son numéro (à passer à l'hôte), 0 sans
+        /// modèle : l'appelant montre alors l'effet habituel.
         /// </summary>
         public ushort EjectLive(WeaponView view, WeaponId model)
         {
             if (!IsOwner || !view) return 0;
             var spec = WeaponCatalog.Get(model);
-            if (spec.Feed == FeedKind.TubeShells || !Prefab(spec.Ammo)) return 0;
+            if (!Prefab(spec.Ammo)) return 0;
             ushort id = NextId();
             SpawnAtPort(id, spec.Ammo, view, model);
             return id;

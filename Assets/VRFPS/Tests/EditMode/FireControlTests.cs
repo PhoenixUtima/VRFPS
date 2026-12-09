@@ -27,6 +27,27 @@ namespace VRFPS.Tests
             Assert.AreEqual(0, Make(WeaponId.Pistol).Tick(0f, true, false));
         }
 
+        /// <summary>Armes manœuvrées à la main : la manœuvre fait la cadence, aucun délai après le pompage ou le verrou.</summary>
+        [TestCase(WeaponId.Shotgun)]
+        [TestCase(WeaponId.Sniper)]
+        public void ManualAction_NoDelayOnceRechambered(WeaponId id)
+        {
+            var fc = Make(id);
+            Assert.AreEqual(1, fc.Tick(0f, true, true));
+            Assert.AreEqual(0, fc.Tick(0.05f, false, false)); // pompe ou verrou manœuvré
+            Assert.AreEqual(1, fc.Tick(0.12f, true, true), "tir dès la manœuvre finie");
+            var spec = WeaponCatalog.Get(id);
+            Assert.AreEqual(0f, spec.CycleInterval);
+            Assert.IsTrue(VRFPS.Weapons.WeaponFiring.CadenceOk(0.12f, spec.CycleInterval, (0f, float.NegativeInfinity)), "l'hôte accepte aussi");
+        }
+
+        [Test]
+        public void SelfLoading_KeepsItsCadence()
+        {
+            Assert.AreEqual(WeaponCatalog.Get(WeaponId.Pistol).ShotInterval, WeaponCatalog.Get(WeaponId.Pistol).CycleInterval);
+            Assert.AreEqual(WeaponCatalog.Get(WeaponId.Rifle).ShotInterval, WeaponCatalog.Get(WeaponId.Rifle).CycleInterval);
+        }
+
         [Test]
         public void Auto_RespectsCadence()
         {

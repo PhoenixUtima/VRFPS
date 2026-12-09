@@ -204,7 +204,7 @@ namespace VRFPS.Weapons
             if (entry.Slot.Mode == FireMode.Safe) return false; // SÉCU publiée par le propriétaire
             float now = Time.time;
             (float last, float prev)? history = _serverShots.TryGetValue(item, out var h) ? h : null;
-            if (!CadenceOk(now, WeaponCatalog.Get(id).ShotInterval, history)) return false;
+            if (!CadenceOk(now, WeaponCatalog.Get(id).CycleInterval, history)) return false;
             if (!_mags.ServerConsumeShot(item)) return false;
             _serverShots[item] = (now, history?.last ?? float.NegativeInfinity);
             return true;

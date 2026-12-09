@@ -61,7 +61,7 @@ namespace VRFPS.Core
             if (!wantShot || now < _nextShotTime) return 0;
             if (!chambered) { _burstRemaining = 0; return 0; }
 
-            _nextShotTime = now + _spec.ShotInterval;
+            _nextShotTime = now + _spec.CycleInterval;
             if (_burstRemaining > 0) _burstRemaining--;
             return 1;
         }

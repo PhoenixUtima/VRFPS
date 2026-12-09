@@ -126,7 +126,7 @@ namespace VRFPS.Tests
             {
                 // Cartouches à l'unité (E11) : corps physique simple par munition.
                 loose.Rounds = new GameObject[4];
-                foreach (var t in new[] { AmmoType.Pistol9, AmmoType.Rifle556, AmmoType.Sniper308 })
+                foreach (var t in new[] { AmmoType.Pistol9, AmmoType.Rifle556, AmmoType.Sniper308, AmmoType.Shell12 })
                 {
                     var r = Child(templates.transform, "Round " + t, Vector3.zero).gameObject;
                     var cc = r.AddComponent<CapsuleCollider>();

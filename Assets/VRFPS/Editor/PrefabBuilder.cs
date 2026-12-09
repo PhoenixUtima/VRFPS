@@ -50,7 +50,7 @@ namespace VRFPS.EditorTools
             belt.Shell = WeaponPrefabBuilder.BuildShell();
             var loose = root.GetComponent<LooseRounds>();
             loose.Rounds = new GameObject[4];
-            foreach (var t in new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308 })
+            foreach (var t in new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308, VRFPS.Core.AmmoType.Shell12 })
                 loose.Rounds[(int)t] = WeaponPrefabBuilder.BuildLooseRound(t);
             chest.MagazinePrefabs = new MagazineView[4];
             foreach (var t in new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308 })

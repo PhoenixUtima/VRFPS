@@ -332,7 +332,7 @@ namespace VRFPS.EditorTools
             col.radius = r;
             col.height = len;
             var body = root.AddComponent<Rigidbody>();
-            body.mass = t == AmmoType.Sniper308 ? 0.025f : 0.012f;
+            body.mass = t == AmmoType.Shell12 ? 0.035f : t == AmmoType.Sniper308 ? 0.025f : 0.012f;
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/Round_{t}.prefab");

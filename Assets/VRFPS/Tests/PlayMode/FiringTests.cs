@@ -88,14 +88,15 @@ namespace VRFPS.Tests
             Assert.Less(Vector3.Angle(impact.Value.Normal, Vector3.back), 1f);
         }
 
+        // Cadence contrôlée par l'hôte : armes à réarmement automatique (pistolet, 0,15 s). Les armes manœuvrées à la
+        // main n'ont plus de cadence imposée (la manœuvre la fait) : voir FireControlTests.ManualAction_NoDelayOnceRechambered.
         [UnityTest]
         public IEnumerator Server_RejectsTooFastFire()
         {
             var t = Target(new Vector3(1f, 1f, 0.2f));
-            yield return Equip(WeaponId.Sniper);
-            Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
-            Mags.ServerRack(Item(WeaponId.Sniper)); // verrou manœuvré (E9) : seule la cadence refuse le 2e tir
-            Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
+            yield return Equip(WeaponId.Pistol);
+            Firing.RequestFire(WeaponId.Pistol, Origin, Vector3.forward);
+            Firing.RequestFire(WeaponId.Pistol, Origin, Vector3.forward);
             yield return null; yield return null;
             Assert.AreEqual(1, t.Hits);
         }
@@ -105,11 +106,10 @@ namespace VRFPS.Tests
         public IEnumerator Server_AcceptsJitteredShot()
         {
             var t = Target(new Vector3(1f, 1f, 0.2f));
-            yield return Equip(WeaponId.Sniper); // intervalle 1,5 s
-            Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
-            yield return new WaitForSeconds(0.9f);
-            Mags.ServerRack(Item(WeaponId.Sniper)); // verrou manœuvré (E9)
-            Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
+            yield return Equip(WeaponId.Pistol); // intervalle 0,15 s
+            Firing.RequestFire(WeaponId.Pistol, Origin, Vector3.forward);
+            yield return new WaitForSeconds(0.09f);
+            Firing.RequestFire(WeaponId.Pistol, Origin, Vector3.forward);
             yield return null; yield return null;
             Assert.AreEqual(2, t.Hits);
         }
@@ -119,14 +119,14 @@ namespace VRFPS.Tests
         public IEnumerator Server_CapsSustainedOverRate()
         {
             var t = Target(new Vector3(1f, 1f, 0.2f));
-            yield return Equip(WeaponId.Sniper);
+            yield return Equip(WeaponId.Pistol);
             for (int i = 0; i < 3; i++)
             {
-                Firing.RequestFire(WeaponId.Sniper, Origin, Vector3.forward);
-                yield return new WaitForSeconds(0.9f);
-                Mags.ServerRack(Item(WeaponId.Sniper)); // verrou manœuvré (E9)
+                Firing.RequestFire(WeaponId.Pistol, Origin, Vector3.forward);
+                yield return new WaitForSeconds(0.08f);
             }
-            Assert.AreEqual(2, t.Hits, "le 3e tir, 1,8 s après le 1er, dépasse la cadence moyenne");
+            yield return null;
+            Assert.AreEqual(2, t.Hits, "le 3e tir, ~0,16 s après le 1er, dépasse la cadence moyenne (0,24 s pour deux)");
         }
 
         /// <summary>Tir refusé par l'hôte : le compteur prédit du tireur se recale sur la valeur de l'hôte.</summary>

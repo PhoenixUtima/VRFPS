@@ -63,6 +63,19 @@ namespace VRFPS.Tests
             Assert.AreEqual(VRFPS.Core.BandolierLayout.Capacity, loops, "8 passants");
             Assert.IsNotNull(b.Shell.GetComponentInChildren<UnityEngine.MeshFilter>().sharedMesh);
         }
+
+        /// <summary>Cartouche tombée de chaque munition (E11, pompe comprise : cartouche éjectée ramassable).</summary>
+        [Test]
+        public void PlayerPrefab_HasLooseRoundForEveryAmmo()
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
+            var l = prefab.GetComponent<VRFPS.Weapons.LooseRounds>();
+            foreach (VRFPS.Core.AmmoType t in System.Enum.GetValues(typeof(VRFPS.Core.AmmoType)))
+            {
+                Assert.IsNotNull(l.Rounds[(int)t], t.ToString());
+                Assert.IsNotNull(l.Rounds[(int)t].GetComponent<UnityEngine.Rigidbody>(), t + " : tombe");
+            }
+        }
     }
 }
 

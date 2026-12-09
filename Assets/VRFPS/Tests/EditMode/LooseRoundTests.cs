@@ -190,14 +190,23 @@ namespace VRFPS.Tests
             Assert.AreEqual(1, l.LooseRounds(AmmoType.Pistol9));
         }
 
+        /// <summary>Demande utilisateur : la cartouche pleine éjectée par la pompe est ramassable.</summary>
         [Test]
-        public void Rack_Shotgun_LiveShell_NotLoose()
+        public void Rack_Shotgun_LiveShell_IsLoose_PickedAsHeldShell_Loads()
         {
             var l = New();
             var shotgun = W(WeaponId.Shotgun);
             l.ForceState(shotgun, 3, true);
             Assert.IsTrue(l.Rack(shotgun).EjectedLive);
-            Assert.AreEqual(0, l.LooseRounds(AmmoType.Shell12), "cartouche de chasse : simple effet");
+            Assert.AreEqual(1, l.LooseRounds(AmmoType.Shell12));
+            Assert.IsTrue(l.PickRound(HandSide.Left, AmmoType.Shell12));
+            Assert.AreEqual(0, l.LooseRounds(AmmoType.Shell12));
+            Assert.IsTrue(l.ShellInHand(HandSide.Left), "tenue comme une cartouche de la cartouchière");
+            Assert.IsNull(l.RoundInHand(HandSide.Left));
+            Assert.IsFalse(l.PickRound(HandSide.Left, AmmoType.Shell12), "main déjà prise");
+            int tube = l.LoadedRounds(shotgun);
+            Assert.IsTrue(l.LoadShell(shotgun, HandSide.Left));
+            Assert.AreEqual(tube + 1, l.LoadedRounds(shotgun));
         }
 
         [Test]
