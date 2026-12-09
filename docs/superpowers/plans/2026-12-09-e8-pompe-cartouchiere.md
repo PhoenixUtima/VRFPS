@@ -65,7 +65,7 @@
 
 ---
 
-### Tâche 1 : règles du fusil à pompe dans le ledger, B retiré
+### Task 1: règles du fusil à pompe dans le ledger, B retiré
 
 **Fichiers :**
 - Modifier :
@@ -180,7 +180,7 @@
 
 ---
 
-### Tâche 2 : modèle du fusil à pompe (pompe mobile, fenêtre de chargement)
+### Task 2: modèle du fusil à pompe (pompe mobile, fenêtre de chargement)
 
 **Fichiers :**
 - Modifier : `Runtime/Weapons/WeaponView.cs`, `Editor/WeaponPrefabBuilder.cs`
@@ -217,7 +217,7 @@
 
 ---
 
-### Tâche 3 : la main du canon manœuvre la pompe
+### Task 3: la main du canon manœuvre la pompe
 
 **Fichiers :**
 - Créer : `Core/PumpTravel.cs`
@@ -288,7 +288,7 @@
 
 ---
 
-### Tâche 4 : réglages de la cartouchière et onglet « Équipement »
+### Task 4: réglages de la cartouchière et onglet « Équipement »
 
 **Fichiers :**
 - Modifier : `Core/SessionRules.cs`, `Core/BodyFit.cs`, `Core/TabletMenuModel.cs`, `Runtime/UI/MenuTablet.cs`
@@ -322,7 +322,7 @@
 
 ---
 
-### Tâche 5 : place de la cartouchière et cartouches à l'hôte
+### Task 5: place de la cartouchière et cartouches à l'hôte
 
 **Fichiers :**
 - Créer : `Core/BandolierLayout.cs`
@@ -365,7 +365,7 @@
 
 ---
 
-### Tâche 6 : la cartouchière en jeu (prise, cartouche en main, entrée auto)
+### Task 6: la cartouchière en jeu (prise, cartouche en main, entrée auto)
 
 **Fichiers :**
 - Créer : `Runtime/Weapons/ShellBandolier.cs`
@@ -429,7 +429,7 @@
 
 ---
 
-### Tâche 7 : fusion et vérification au casque
+### Task 7: fusion et vérification au casque
 
 - [ ] **Étape 1 : relancer les suites complètes**
   - `tools/run-tests.sh EditMode` puis `PlayMode` : tout vert. Noter les nombres de tests.
