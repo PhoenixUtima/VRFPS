@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>VRFPS — choix des sons</title>
+<style>
+ body{font:15px/1.45 system-ui,sans-serif;background:#16181b;color:#e6e6e6;max-width:980px;margin:0 auto;padding:0 20px 120px}
+ h1{font-size:22px;margin:24px 0 4px} h2{margin:36px 0 8px;border-bottom:1px solid #333;padding-bottom:4px;color:#9fd3a8}
+ h3{font-size:16px;margin:22px 0 6px} section{padding:4px 0 10px;border-bottom:1px solid #24272b}
+ .cand{display:flex;gap:10px;align-items:flex-start;padding:8px;border-radius:6px;cursor:pointer}
+ .cand:hover{background:#1f2226} .cand input{margin-top:4px;transform:scale(1.3)}
+ .cand:has(input:checked){background:#1e3324} .meta{flex:1} .title{font-weight:600}
+ .wave{display:block;width:100%;max-width:520px;height:46px;object-fit:fill;filter:invert(1) opacity(.55);margin:4px 0}
+ audio{width:100%;max-width:520px;height:32px} .dim{color:#9aa0a6;font-weight:400} .small{font-size:12px}
+ .none{display:block;padding:6px 8px;color:#e0b070} .none input[type=text]{width:320px;background:#222;color:#eee;border:1px solid #444;padding:3px 6px}
+ .cur{margin:2px 8px 4px;color:#9aa0a6;font-size:13px} .cur audio{height:26px;max-width:360px;vertical-align:middle}
+ a{color:#8ab4f8} #bar{position:fixed;left:0;right:0;bottom:0;background:#0e0f11;border-top:1px solid #333;padding:10px 20px;display:flex;gap:14px;align-items:center}
+ button{font-size:15px;padding:8px 16px;background:#2f6b3d;color:#fff;border:0;border-radius:6px;cursor:pointer}
+ #out{flex:1;font:12px monospace;color:#9aa0a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style></head><body>
+<h1>Choix des sons — VRFPS</h1>
+<p class="dim">Pour chaque son du jeu : écoute les candidats (licence CC0, Freesound) et coche ceux qui te plaisent.
+Plusieurs cases = plusieurs variantes jouées en alternance. « Aucun » = je cherche autre chose (ton idée m'aide).
+Un son sans case cochée garde le son actuel. Tes cases sont gardées si tu fermes la page.
+Quand tu as fini : <b>Copier mes choix</b>, puis colle le texte dans la conversation.</p>
+<h2>Tirs</h2>
+
+  <section id="ShotPistol">
+    <h3>Tir de pistolet 9 mm, proche, en extérieur <span class="dim small">ShotPistol</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Shots/ShotPistol_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotPistol" value="163456">
+        <div class="meta">
+          <div class="title">Pistol Shot <span class="dim">— LeMudCrab, 0.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/163/163456_2263027_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/163/163456_2263027-hq.ogg"></audio>
+          <div class="dim small">1911, colt, pistol, shot · <a href="https://freesound.org/people/LeMudCrab/sounds/163456/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotPistol" value="427592">
+        <div class="meta">
+          <div class="title">9mm pistol shot <span class="dim">— michorvath, 1.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/427/427592_3094998_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/427/427592_3094998-hq.ogg"></audio>
+          <div class="dim small">9mm, firing, gun, gunshot, handgun, pistol, shooting, shot · <a href="https://freesound.org/people/michorvath/sounds/427592/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotPistol" value="427598">
+        <div class="meta">
+          <div class="title">AR15 pistol shot <span class="dim">— michorvath, 0.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/427/427598_3094998_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/427/427598_3094998-hq.ogg"></audio>
+          <div class="dim small">ar15, firing, gun, gunshot, handgun, pistol, shooting, shot · <a href="https://freesound.org/people/michorvath/sounds/427598/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ShotPistol" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ShotPistol" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="ShotRifle">
+    <h3>Tir de fusil d&#x27;assaut 5,56, proche, en extérieur <span class="dim small">ShotRifle</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Shots/ShotRifle_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotRifle" value="484036">
+        <div class="meta">
+          <div class="title">Rifle Gun Shot 02.wav <span class="dim">— LilMati, 1.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/484/484036_6142149_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/484/484036_6142149-hq.ogg"></audio>
+          <div class="dim small">Attack, Fire, Firing, Game, Gun, Hunt, Rifle, Shoot · <a href="https://freesound.org/people/LilMati/sounds/484036/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotRifle" value="433858">
+        <div class="meta">
+          <div class="title">Rifle Gun Shot 01.wav <span class="dim">— LilMati, 1.2 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/433/433858_6142149_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/433/433858_6142149-hq.ogg"></audio>
+          <div class="dim small">Attack, Fire, Firing, Game, Gun, Hunt, Rifle, Shoot · <a href="https://freesound.org/people/LilMati/sounds/433858/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotRifle" value="52284">
+        <div class="meta">
+          <div class="title">gun shot.aif <span class="dim">— trip2000, 2.8 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/52/52284_626078_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/52/52284_626078-hq.ogg"></audio>
+          <div class="dim small">field-recording, gun, loud, rifle, shot · <a href="https://freesound.org/people/trip2000/sounds/52284/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ShotRifle" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ShotRifle" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="ShotShotgun">
+    <h3>Tir de fusil à pompe calibre 12, proche <span class="dim small">ShotShotgun</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Shots/ShotShotgun_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotShotgun" value="773873">
+        <div class="meta">
+          <div class="title">shotgun shoot <span class="dim">— MrGungus, 1.2 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/773/773873_15468302_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/773/773873_15468302-hq.ogg"></audio>
+          <div class="dim small">Blast, Shoot, Shotgun · <a href="https://freesound.org/people/MrGungus/sounds/773873/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotShotgun" value="418435">
+        <div class="meta">
+          <div class="title">shotgun with clink.mp3 <span class="dim">— CraftyIndividual, 1.0 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/418/418435_6481539_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/418/418435_6481539-hq.ogg"></audio>
+          <div class="dim small">blast, clink, fire, gun, release, shoot, shot, shotgun · <a href="https://freesound.org/people/CraftyIndividual/sounds/418435/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotShotgun" value="876004">
+        <div class="meta">
+          <div class="title">Gun_Shot_85 <span class="dim">— SignatureSoundsOrg, 3.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/876/876004_19205925_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/876/876004_19205925-hq.ogg"></audio>
+          <div class="dim small">CC0, Foley, SFX, action, bang, battle, blast, bullet · <a href="https://freesound.org/people/SignatureSoundsOrg/sounds/876004/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ShotShotgun" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ShotShotgun" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="ShotSniper">
+    <h3>Tir de fusil de précision .308, proche, puissant <span class="dim small">ShotSniper</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Shots/ShotSniper_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotSniper" value="149177">
+        <div class="meta">
+          <div class="title">shot and reload <span class="dim">— deathnsorrow, 1.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/149/149177_492298_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/149/149177_492298-hq.ogg"></audio>
+          <div class="dim small">ammo, click, gun, reload, rifle, shot, sniper · <a href="https://freesound.org/people/deathnsorrow/sounds/149177/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotSniper" value="163460">
+        <div class="meta">
+          <div class="title">Sniper Shot <span class="dim">— LeMudCrab, 0.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/163/163460_2263027_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/163/163460_2263027-hq.ogg"></audio>
+          <div class="dim small">Sniper, gun, rifle, shot · <a href="https://freesound.org/people/LeMudCrab/sounds/163460/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotSniper" value="484036">
+        <div class="meta">
+          <div class="title">Rifle Gun Shot 02.wav <span class="dim">— LilMati, 1.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/484/484036_6142149_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/484/484036_6142149-hq.ogg"></audio>
+          <div class="dim small">Attack, Fire, Firing, Game, Gun, Hunt, Rifle, Shoot · <a href="https://freesound.org/people/LilMati/sounds/484036/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ShotSniper" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ShotSniper" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="ShotPistolFar">
+    <h3>Tir de pistolet entendu de loin (100 m et plus) <span class="dim small">ShotPistolFar</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Shots/ShotPistolFar_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotPistolFar" value="385812">
+        <div class="meta">
+          <div class="title">Single Distant Pistol Gunshot.wav <span class="dim">— morganpurkis, 1.8 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/385/385812_5937039_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/385/385812_5937039-hq.ogg"></audio>
+          <div class="dim small">Distant, Firearm, Pistol · <a href="https://freesound.org/people/morganpurkis/sounds/385812/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotPistolFar" value="815476">
+        <div class="meta">
+          <div class="title">Sniper Shot Echoey <span class="dim">— qubodup, 1.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/815/815476_71257_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/815/815476_71257-hq.ogg"></audio>
+          <div class="dim small">army, attack, bullet, distant, dvids, dvidshub, echo, far · <a href="https://freesound.org/people/qubodup/sounds/815476/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotPistolFar" value="876004">
+        <div class="meta">
+          <div class="title">Gun_Shot_85 <span class="dim">— SignatureSoundsOrg, 3.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/876/876004_19205925_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/876/876004_19205925-hq.ogg"></audio>
+          <div class="dim small">CC0, Foley, SFX, action, bang, battle, blast, bullet · <a href="https://freesound.org/people/SignatureSoundsOrg/sounds/876004/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ShotPistolFar" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ShotPistolFar" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="ShotRifleFar">
+    <h3>Tir de fusil d&#x27;assaut entendu de loin <span class="dim small">ShotRifleFar</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Shots/ShotRifleFar_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotRifleFar" value="569847">
+        <div class="meta">
+          <div class="title">Gun Shot #1 <span class="dim">— danlucaz, 1.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/569/569847_9996727_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/569/569847_9996727-hq.ogg"></audio>
+          <div class="dim small">army, attack, bang, distant, fire, firing, gun, gun-shot · <a href="https://freesound.org/people/danlucaz/sounds/569847/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotRifleFar" value="541164">
+        <div class="meta">
+          <div class="title">Distant Gunshot <span class="dim">— Resaural, 3.3 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/541/541164_9662992_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/541/541164_9662992-hq.ogg"></audio>
+          <div class="dim small">army, bang, battle, distant, echo, explosion, explosive, fire · <a href="https://freesound.org/people/Resaural/sounds/541164/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ShotRifleFar" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ShotRifleFar" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="ShotShotgunFar">
+    <h3>Tir de fusil à pompe entendu de loin <span class="dim small">ShotShotgunFar</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Shots/ShotShotgunFar_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotShotgunFar" value="431828">
+        <div class="meta">
+          <div class="title">Very distant shot.wav <span class="dim">— moosegravy, 4.2 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/431/431828_6138164_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/431/431828_6138164-hq.ogg"></audio>
+          <div class="dim small">bang, distant, field-recording, fire, firearm, firing, gun, hunting · <a href="https://freesound.org/people/moosegravy/sounds/431828/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotShotgunFar" value="876004">
+        <div class="meta">
+          <div class="title">Gun_Shot_85 <span class="dim">— SignatureSoundsOrg, 3.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/876/876004_19205925_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/876/876004_19205925-hq.ogg"></audio>
+          <div class="dim small">CC0, Foley, SFX, action, bang, battle, blast, bullet · <a href="https://freesound.org/people/SignatureSoundsOrg/sounds/876004/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotShotgunFar" value="876006">
+        <div class="meta">
+          <div class="title">Gun_Shot_87 <span class="dim">— SignatureSoundsOrg, 5.4 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/876/876006_19205925_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/876/876006_19205925-hq.ogg"></audio>
+          <div class="dim small">CC0, Foley, SFX, action, bang, battle, blast, bullet · <a href="https://freesound.org/people/SignatureSoundsOrg/sounds/876006/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ShotShotgunFar" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ShotShotgunFar" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="ShotSniperFar">
+    <h3>Tir de fusil de précision entendu de loin (claquement + roulement) <span class="dim small">ShotSniperFar</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Shots/ShotSniperFar_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotSniperFar" value="541164">
+        <div class="meta">
+          <div class="title">Distant Gunshot <span class="dim">— Resaural, 3.3 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/541/541164_9662992_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/541/541164_9662992-hq.ogg"></audio>
+          <div class="dim small">army, bang, battle, distant, echo, explosion, explosive, fire · <a href="https://freesound.org/people/Resaural/sounds/541164/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotSniperFar" value="815476">
+        <div class="meta">
+          <div class="title">Sniper Shot Echoey <span class="dim">— qubodup, 1.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/815/815476_71257_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/815/815476_71257-hq.ogg"></audio>
+          <div class="dim small">army, attack, bullet, distant, dvids, dvidshub, echo, far · <a href="https://freesound.org/people/qubodup/sounds/815476/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShotSniperFar" value="876004">
+        <div class="meta">
+          <div class="title">Gun_Shot_85 <span class="dim">— SignatureSoundsOrg, 3.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/876/876004_19205925_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/876/876004_19205925-hq.ogg"></audio>
+          <div class="dim small">CC0, Foley, SFX, action, bang, battle, blast, bullet · <a href="https://freesound.org/people/SignatureSoundsOrg/sounds/876004/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ShotSniperFar" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ShotSniperFar" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+<h2>Mécanique des armes</h2>
+
+  <section id="MagOutPistol">
+    <h3>Chargeur de pistolet qui sort de l&#x27;arme <span class="dim small">MagOutPistol</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/MagOutPistol_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="MagOutPistol" value="432139">
+        <div class="meta">
+          <div class="title">PistolReloadSound.wav <span class="dim">— MaximBomba, 2.0 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/432/432139_7549712_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/432/432139_7549712-hq.ogg"></audio>
+          <div class="dim small">Beretta, Glock, M1911, P228, P250, Weapon, airsoft, bullet · <a href="https://freesound.org/people/MaximBomba/sounds/432139/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MagOutPistol" value="171620">
+        <div class="meta">
+          <div class="title">Mag drop:table.mp3 <span class="dim">— Pjkasinski3, 1.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/171/171620_968159_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/171/171620_968159-hq.ogg"></audio>
+          <div class="dim small">Gun, Magazine, Pistol · <a href="https://freesound.org/people/Pjkasinski3/sounds/171620/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MagOutPistol" value="812532">
+        <div class="meta">
+          <div class="title">Handgun clip change <span class="dim">— CoalescenceGames, 1.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/812/812532_15622542_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/812/812532_15622542-hq.ogg"></audio>
+          <div class="dim small">clip, gun, handgun, magazine, pistol, reload · <a href="https://freesound.org/people/CoalescenceGames/sounds/812532/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="MagOutPistol" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="MagOutPistol" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="MagInPistol">
+    <h3>Chargeur de pistolet enfoncé (clic) <span class="dim small">MagInPistol</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/MagInPistol_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="MagInPistol" value="815879">
+        <div class="meta">
+          <div class="title">Assault Rifle Reload <span class="dim">— qubodup, 1.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/815/815879_71257_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/815/815879_71257-hq.ogg"></audio>
+          <div class="dim small">ammo, ammunition, assault-rifle, bullets, change, cock, cocking, container · <a href="https://freesound.org/people/qubodup/sounds/815879/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MagInPistol" value="171614">
+        <div class="meta">
+          <div class="title">Mag Reload 1.mp3 <span class="dim">— Pjkasinski3, 1.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/171/171614_968159_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/171/171614_968159-hq.ogg"></audio>
+          <div class="dim small">Firearm, Gun, Magazine, Pistol · <a href="https://freesound.org/people/Pjkasinski3/sounds/171614/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MagInPistol" value="812532">
+        <div class="meta">
+          <div class="title">Handgun clip change <span class="dim">— CoalescenceGames, 1.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/812/812532_15622542_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/812/812532_15622542-hq.ogg"></audio>
+          <div class="dim small">clip, gun, handgun, magazine, pistol, reload · <a href="https://freesound.org/people/CoalescenceGames/sounds/812532/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="MagInPistol" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="MagInPistol" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="SlideRelease">
+    <h3>Glissière du pistolet relâchée, qui claque vers l&#x27;avant <span class="dim small">SlideRelease</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/SlideRelease_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="SlideRelease" value="233320">
+        <div class="meta">
+          <div class="title">Pistol slide release.mp3 <span class="dim">— ngphil22, 0.3 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/233/233320_4216178_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/233/233320_4216178-hq.ogg"></audio>
+          <div class="dim small">9mm, cock, gun, handgun, pistol, reload, slide · <a href="https://freesound.org/people/ngphil22/sounds/233320/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="SlideRelease" value="457461">
+        <div class="meta">
+          <div class="title">Karabiner_Click_05.wav <span class="dim">— Rudmer_Rotteveel, 0.8 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/457/457461_4921277_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/457/457461_4921277-hq.ogg"></audio>
+          <div class="dim small">carabiner, click, clicking, clicks, climb, climber, climbing, clip · <a href="https://freesound.org/people/Rudmer_Rotteveel/sounds/457461/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="SlideRelease" value="815879">
+        <div class="meta">
+          <div class="title">Assault Rifle Reload <span class="dim">— qubodup, 1.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/815/815879_71257_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/815/815879_71257-hq.ogg"></audio>
+          <div class="dim small">ammo, ammunition, assault-rifle, bullets, change, cock, cocking, container · <a href="https://freesound.org/people/qubodup/sounds/815879/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="SlideRelease" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="SlideRelease" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="MagOutRifle">
+    <h3>Chargeur de fusil d&#x27;assaut retiré <span class="dim small">MagOutRifle</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/MagOutRifle_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="MagOutRifle" value="104407">
+        <div class="meta">
+          <div class="title">Mag remove.wav <span class="dim">— Nanashi, 0.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/104/104407_61794_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/104/104407_61794-hq.ogg"></audio>
+          <div class="dim small">clip, colt-1911, gun, hand, magazine, release, remove · <a href="https://freesound.org/people/Nanashi/sounds/104407/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MagOutRifle" value="827946">
+        <div class="meta">
+          <div class="title">Springfield Armory 1911 Slide Release <span class="dim">— areniporgen, 0.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/827/827946_15072041_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/827/827946_15072041-hq.ogg"></audio>
+          <div class="dim small">clip, gun, handgun, magazine, pistol, reload, weapon · <a href="https://freesound.org/people/areniporgen/sounds/827946/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MagOutRifle" value="655763">
+        <div class="meta">
+          <div class="title">Sniper Mag Released.mp3 <span class="dim">— VIPERSTRONG, 1.4 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/655/655763_13815154_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/655/655763_13815154-hq.ogg"></audio>
+          <div class="dim small">bullets, mag, rifle · <a href="https://freesound.org/people/VIPERSTRONG/sounds/655763/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="MagOutRifle" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="MagOutRifle" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="MagInRifle">
+    <h3>Chargeur de fusil d&#x27;assaut inséré (clac) <span class="dim small">MagInRifle</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/MagInRifle_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="MagInRifle" value="815879">
+        <div class="meta">
+          <div class="title">Assault Rifle Reload <span class="dim">— qubodup, 1.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/815/815879_71257_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/815/815879_71257-hq.ogg"></audio>
+          <div class="dim small">ammo, ammunition, assault-rifle, bullets, change, cock, cocking, container · <a href="https://freesound.org/people/qubodup/sounds/815879/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MagInRifle" value="379977">
+        <div class="meta">
+          <div class="title">Inserting Magazine.wav <span class="dim">— morganpurkis, 0.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/379/379977_5937039_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/379/379977_5937039-hq.ogg"></audio>
+          <div class="dim small">Gun, Mechanism, Video-Game · <a href="https://freesound.org/people/morganpurkis/sounds/379977/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MagInRifle" value="171614">
+        <div class="meta">
+          <div class="title">Mag Reload 1.mp3 <span class="dim">— Pjkasinski3, 1.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/171/171614_968159_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/171/171614_968159-hq.ogg"></audio>
+          <div class="dim small">Firearm, Gun, Magazine, Pistol · <a href="https://freesound.org/people/Pjkasinski3/sounds/171614/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="MagInRifle" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="MagInRifle" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="ChargingHandle">
+    <h3>Levier d&#x27;armement du fusil d&#x27;assaut tiré puis relâché <span class="dim small">ChargingHandle</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/ChargingHandle_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ChargingHandle" value="688765">
+        <div class="meta">
+          <div class="title">Unholster Gun <span class="dim">— qubodup, 0.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/688/688765_71257_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/688/688765_71257-hq.ogg"></audio>
+          <div class="dim small">cinematic, cock, cocking, film, gun, holster, holstering, pistol · <a href="https://freesound.org/people/qubodup/sounds/688765/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ChargingHandle" value="523402">
+        <div class="meta">
+          <div class="title">Lever action cocking 2.wav <span class="dim">— C-V, 1.4 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/523/523402_8956746_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/523/523402_8956746-hq.ogg"></audio>
+          <div class="dim small">Lever-action, cocking, gun, guns, rifle, shooting · <a href="https://freesound.org/people/C-V/sounds/523402/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ChargingHandle" value="523401">
+        <div class="meta">
+          <div class="title">Lever action cocking.wav <span class="dim">— C-V, 1.0 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/523/523401_8956746_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/523/523401_8956746-hq.ogg"></audio>
+          <div class="dim small">Lever-action, cocking, gun, guns, rifle, shooting, weapon · <a href="https://freesound.org/people/C-V/sounds/523401/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ChargingHandle" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ChargingHandle" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="ShellInsert">
+    <h3>Cartouche glissée dans le tube du fusil à pompe <span class="dim small">ShellInsert</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/ShellInsert_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ShellInsert" value="108793">
+        <div class="meta">
+          <div class="title">shell load.ogg <span class="dim">— CeebFrack, 0.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/108/108793_1553758_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/108/108793_1553758-hq.ogg"></audio>
+          <div class="dim small">ammunition, gun, load, reload, shell, shotgun, weapon · <a href="https://freesound.org/people/CeebFrack/sounds/108793/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShellInsert" value="449614">
+        <div class="meta">
+          <div class="title">SXP_SHOTGUN_RACK_01 <span class="dim">— dasBUTCHER84, 0.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/449/449614_9348290_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/449/449614_9348290-hq.ogg"></audio>
+          <div class="dim small">20-gauge, Firearm, Gun, Hunting, Shooting, Shotgun, Weapon, Winchester · <a href="https://freesound.org/people/dasBUTCHER84/sounds/449614/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ShellInsert" value="523059">
+        <div class="meta">
+          <div class="title">Shell Bounce 1 <span class="dim">— magnuswaker, 1.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/523/523059_11537497_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/523/523059_11537497-hq.ogg"></audio>
+          <div class="dim small">ammunition, drop, gun, load, reload, shotgun, snappy, tink · <a href="https://freesound.org/people/magnuswaker/sounds/523059/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ShellInsert" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ShellInsert" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="PumpRack">
+    <h3>Pompe du fusil à pompe tirée puis repoussée <span class="dim small">PumpRack</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/PumpRack_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="PumpRack" value="449614">
+        <div class="meta">
+          <div class="title">SXP_SHOTGUN_RACK_01 <span class="dim">— dasBUTCHER84, 0.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/449/449614_9348290_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/449/449614_9348290-hq.ogg"></audio>
+          <div class="dim small">20-gauge, Firearm, Gun, Hunting, Shooting, Shotgun, Weapon, Winchester · <a href="https://freesound.org/people/dasBUTCHER84/sounds/449614/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="PumpRack" value="613801">
+        <div class="meta">
+          <div class="title">Shotgun Rack Sample.wav <span class="dim">— Krovi, 0.8 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/613/613801_2338259_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/613/613801_2338259-hq.ogg"></audio>
+          <div class="dim small">reloading, shotgun, shotgun-racking, shotgun-reloading · <a href="https://freesound.org/people/Krovi/sounds/613801/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="PumpRack" value="728613">
+        <div class="meta">
+          <div class="title">shotgun reload <span class="dim">— Siirxe, 1.8 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/728/728613_15431456_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/728/728613_15431456-hq.ogg"></audio>
+          <div class="dim small">gun, gunshot, shoot, shotgun · <a href="https://freesound.org/people/Siirxe/sounds/728613/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="PumpRack" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="PumpRack" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="MagOutSniper">
+    <h3>Chargeur du fusil de précision retiré <span class="dim small">MagOutSniper</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/MagOutSniper_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="MagOutSniper" value="104407">
+        <div class="meta">
+          <div class="title">Mag remove.wav <span class="dim">— Nanashi, 0.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/104/104407_61794_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/104/104407_61794-hq.ogg"></audio>
+          <div class="dim small">clip, colt-1911, gun, hand, magazine, release, remove · <a href="https://freesound.org/people/Nanashi/sounds/104407/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MagOutSniper" value="323373">
+        <div class="meta">
+          <div class="title">Metal Flick Reload <span class="dim">— WasabiWielder, 0.8 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/323/323373_4290188_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/323/323373_4290188-hq.ogg"></audio>
+          <div class="dim small">click, flick, gun, magazine, metal, reload · <a href="https://freesound.org/people/WasabiWielder/sounds/323373/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MagOutSniper" value="628640">
+        <div class="meta">
+          <div class="title">Bug-a-salt reload - Plastic Shotgun <span class="dim">— el_boss, 1.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/628/628640_9129912_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/628/628640_9129912-hq.ogg"></audio>
+          <div class="dim small">airsoft, ammo, clip, cock, cocking, gun, handgun, load · <a href="https://freesound.org/people/el_boss/sounds/628640/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="MagOutSniper" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="MagOutSniper" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="MagInSniper">
+    <h3>Chargeur du fusil de précision inséré <span class="dim small">MagInSniper</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/MagInSniper_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="MagInSniper" value="107804">
+        <div class="meta">
+          <div class="title">gunreload_8.wav <span class="dim">— j1987, 1.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/107/107804_367313_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/107/107804_367313-hq.ogg"></audio>
+          <div class="dim small">airsoft, aug, click, gun, load, magazine, metal, reload · <a href="https://freesound.org/people/j1987/sounds/107804/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MagInSniper" value="628640">
+        <div class="meta">
+          <div class="title">Bug-a-salt reload - Plastic Shotgun <span class="dim">— el_boss, 1.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/628/628640_9129912_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/628/628640_9129912-hq.ogg"></audio>
+          <div class="dim small">airsoft, ammo, clip, cock, cocking, gun, handgun, load · <a href="https://freesound.org/people/el_boss/sounds/628640/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MagInSniper" value="588735">
+        <div class="meta">
+          <div class="title">cocking_gun.wav <span class="dim">— TampaJoey, 0.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/588/588735_10507437_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/588/588735_10507437-hq.ogg"></audio>
+          <div class="dim small">bullet, cock, gun, handgun, load, magazine, pistol, reload · <a href="https://freesound.org/people/TampaJoey/sounds/588735/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="MagInSniper" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="MagInSniper" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="BoltOpen">
+    <h3>Verrou du fusil de précision levé et tiré en arrière <span class="dim small">BoltOpen</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/BoltOpen_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="BoltOpen" value="107795">
+        <div class="meta">
+          <div class="title">gunfiddle.wav <span class="dim">— j1987, 0.8 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/107/107795_367313_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/107/107795_367313-hq.ogg"></audio>
+          <div class="dim small">action, aug, bolt, click, cock, gun, load, rifle · <a href="https://freesound.org/people/j1987/sounds/107795/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="BoltOpen" value="204204">
+        <div class="meta">
+          <div class="title">22 Bolt.wav <span class="dim">— Danwardvs, 1.3 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/204/204204_3310361_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/204/204204_3310361-hq.ogg"></audio>
+          <div class="dim small">22, bolt-action, cock, gun, load, reload, rifle · <a href="https://freesound.org/people/Danwardvs/sounds/204204/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="BoltOpen" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="BoltOpen" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="BoltClose">
+    <h3>Verrou du fusil de précision poussé et rabattu <span class="dim small">BoltClose</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/BoltClose_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="BoltClose" value="107795">
+        <div class="meta">
+          <div class="title">gunfiddle.wav <span class="dim">— j1987, 0.8 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/107/107795_367313_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/107/107795_367313-hq.ogg"></audio>
+          <div class="dim small">action, aug, bolt, click, cock, gun, load, rifle · <a href="https://freesound.org/people/j1987/sounds/107795/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="BoltClose" value="204204">
+        <div class="meta">
+          <div class="title">22 Bolt.wav <span class="dim">— Danwardvs, 1.3 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/204/204204_3310361_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/204/204204_3310361-hq.ogg"></audio>
+          <div class="dim small">22, bolt-action, cock, gun, load, reload, rifle · <a href="https://freesound.org/people/Danwardvs/sounds/204204/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="BoltClose" value="620928">
+        <div class="meta">
+          <div class="title">22 bolt action rifle cycle <span class="dim">— Metrolynn, 1.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/620/620928_6493174_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/620/620928_6493174-hq.ogg"></audio>
+          <div class="dim small">bolt, cock, game, gun, load, polymer, reload, rifle · <a href="https://freesound.org/people/Metrolynn/sounds/620928/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="BoltClose" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="BoltClose" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="DryFire">
+    <h3>Gâchette pressée à vide (clic sec) <span class="dim small">DryFire</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/DryFire_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="DryFire" value="842748">
+        <div class="meta">
+          <div class="title">Glock 17 Trigger Pull <span class="dim">— qubodup, 0.2 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/842/842748_71257_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/842/842748_71257-hq.ogg"></audio>
+          <div class="dim small">17, click, ding, fire, firearm, foley, g17, glock · <a href="https://freesound.org/people/qubodup/sounds/842748/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="DryFire" value="667134">
+        <div class="meta">
+          <div class="title">Click.wav <span class="dim">— Pancakebees, 0.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/667/667134_13976965_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/667/667134_13976965-hq.ogg"></audio>
+          <div class="dim small">button, press, short · <a href="https://freesound.org/people/Pancakebees/sounds/667134/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="DryFire" value="881271">
+        <div class="meta">
+          <div class="title">Empty Weapon Dry Fire <span class="dim">— Qvantor, 0.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/881/881271_19512113_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/881/881271_19512113-hq.ogg"></audio>
+          <div class="dim small">buzz, charge, chisper, click, denied, dry-fire, empty, energy · <a href="https://freesound.org/people/Qvantor/sounds/881271/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="DryFire" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="DryFire" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="FireSelector">
+    <h3>Sélecteur de tir / sûreté qu&#x27;on bascule (cran) <span class="dim small">FireSelector</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/FireSelector_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="FireSelector" value="278205">
+        <div class="meta">
+          <div class="title">Switch Flip #1 <span class="dim">— IanStarGem, 1.0 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/278/278205_4965320_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/278/278205_4965320-hq.ogg"></audio>
+          <div class="dim small">Button, Click, Close, Cover, Electric, Factory, Game, Industrial · <a href="https://freesound.org/people/IanStarGem/sounds/278205/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="FireSelector" value="275630">
+        <div class="meta">
+          <div class="title">Close switch/hatch on tape machine <span class="dim">— hanneswannerberger, 0.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/275/275630_5286375_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/275/275630_5286375-hq.ogg"></audio>
+          <div class="dim small">button, click, close, hatch, machine, metal, plastic, press · <a href="https://freesound.org/people/hanneswannerberger/sounds/275630/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="FireSelector" value="628638">
+        <div class="meta">
+          <div class="title">Menu Select Tick <span class="dim">— el_boss, 0.2 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/628/628638_9129912_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/628/628638_9129912-hq.ogg"></audio>
+          <div class="dim small">button, choose, click, game, menu, option, press, select · <a href="https://freesound.org/people/el_boss/sounds/628638/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="FireSelector" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="FireSelector" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="CasingBrass">
+    <h3>Douille en laiton qui tombe et rebondit au sol <span class="dim small">CasingBrass</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/CasingBrass_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="CasingBrass" value="773860">
+        <div class="meta">
+          <div class="title">12 guage shotgun shell drop <span class="dim">— MrGungus, 1.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/773/773860_15468302_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/773/773860_15468302-hq.ogg"></audio>
+          <div class="dim small">Dropping, Shell, Shotgun · <a href="https://freesound.org/people/MrGungus/sounds/773860/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="CasingBrass" value="778028">
+        <div class="meta">
+          <div class="title">Small_Bullet_Very_Soft_Hit_07 <span class="dim">— BlondPanda, 0.3 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/778/778028_8927049_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/778/778028_8927049-hq.ogg"></audio>
+          <div class="dim small">Bullet, Casing, Foley, Gun, Hit, Impact, Metal, Metallic · <a href="https://freesound.org/people/BlondPanda/sounds/778028/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="CasingBrass" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="CasingBrass" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="CasingShell">
+    <h3>Douille de cartouche de chasse (plastique) qui tombe <span class="dim small">CasingShell</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Mechanics/CasingShell_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="CasingShell" value="564481">
+        <div class="meta">
+          <div class="title">Shotgun Shell Drop sfx <span class="dim">— lumikon, 1.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/564/564481_11870622_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/564/564481_11870622-hq.ogg"></audio>
+          <div class="dim small">effect, gamedesign, gamesounds, gauge, recording, sfx, shell, shell-drop · <a href="https://freesound.org/people/lumikon/sounds/564481/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="CasingShell" value="773860">
+        <div class="meta">
+          <div class="title">12 guage shotgun shell drop <span class="dim">— MrGungus, 1.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/773/773860_15468302_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/773/773860_15468302-hq.ogg"></audio>
+          <div class="dim small">Dropping, Shell, Shotgun · <a href="https://freesound.org/people/MrGungus/sounds/773860/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="CasingShell" value="523059">
+        <div class="meta">
+          <div class="title">Shell Bounce 1 <span class="dim">— magnuswaker, 1.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/523/523059_11537497_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/523/523059_11537497-hq.ogg"></audio>
+          <div class="dim small">ammunition, drop, gun, load, reload, shotgun, snappy, tink · <a href="https://freesound.org/people/magnuswaker/sounds/523059/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="CasingShell" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="CasingShell" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+<h2>Cibles et impacts</h2>
+
+  <section id="SteelDing">
+    <h3>Balle sur une cible en acier (gong), entendue de loin <span class="dim small">SteelDing</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Targets/SteelDing_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="SteelDing" value="219024">
+        <div class="meta">
+          <div class="title">Metal Ping 192kHz.wav <span class="dim">— JarredGibb, 3.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/219/219024_4056007_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/219/219024_4056007-hq.ogg"></audio>
+          <div class="dim small">metal, metallic, ping, pong, struck · <a href="https://freesound.org/people/JarredGibb/sounds/219024/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="SteelDing" value="351371">
+        <div class="meta">
+          <div class="title">HeavyBulletPing.mp3 <span class="dim">— wilhellboy, 0.4 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/351/351371_4603244_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/351/351371_4603244-hq.ogg"></audio>
+          <div class="dim small">bullet, metal, ping · <a href="https://freesound.org/people/wilhellboy/sounds/351371/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="SteelDing" value="452379">
+        <div class="meta">
+          <div class="title">Small Bell #2 <span class="dim">— steffcaffrey, 1.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/452/452379_1844073_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/452/452379_1844073-hq.ogg"></audio>
+          <div class="dim small">bell, chime, chiming, christmas, ding, dingalong, fairy, magic · <a href="https://freesound.org/people/steffcaffrey/sounds/452379/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="SteelDing" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="SteelDing" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="TargetFall">
+    <h3>Cible métallique qui bascule et tombe <span class="dim small">TargetFall</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Targets/TargetFall_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetFall" value="530209">
+        <div class="meta">
+          <div class="title">Debris Falling on Tank 1.wav <span class="dim">— Richard27, 1.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/530/530209_6027544_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/530/530209_6027544-hq.ogg"></audio>
+          <div class="dim small">Boulders, Hit, Impact, Metal, Plate, Steel, Striking · <a href="https://freesound.org/people/Richard27/sounds/530209/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetFall" value="365569">
+        <div class="meta">
+          <div class="title">Metal_plate_falling_noise_.flac <span class="dim">— KadriKadri, 1.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/365/365569_4519078_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/365/365569_4519078-hq.ogg"></audio>
+          <div class="dim small">falling, metal, plate · <a href="https://freesound.org/people/KadriKadri/sounds/365569/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetFall" value="840318">
+        <div class="meta">
+          <div class="title">License Plate roll <span class="dim">— Robo9418, 1.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/840/840318_15176424_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/840/840318_15176424-hq.ogg"></audio>
+          <div class="dim small">License, Plate, fall, license, metal, plate, roll · <a href="https://freesound.org/people/Robo9418/sounds/840318/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="TargetFall" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="TargetFall" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="TargetRaise">
+    <h3>Cible métallique qui se relève (mécanisme) <span class="dim small">TargetRaise</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Targets/TargetRaise_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetRaise" value="693587">
+        <div class="meta">
+          <div class="title">metal-mechanism-click.mp3 <span class="dim">— rottako, 0.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/693/693587_3975583_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/693/693587_3975583-hq.ogg"></audio>
+          <div class="dim small">click, effect, hit, impact, mechanism, metal, metallic, trigger · <a href="https://freesound.org/people/rottako/sounds/693587/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="TargetRaise" value="832471">
+        <div class="meta">
+          <div class="title">Handcar Pump 6 (Out 3) <span class="dim">— qubodup, 1.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/832/832471_71257_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/832/832471_71257-hq.ogg"></audio>
+          <div class="dim small">animation, cart, crank, cranking, creak, creaking, draisine, gandy · <a href="https://freesound.org/people/qubodup/sounds/832471/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="TargetRaise" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="TargetRaise" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="ImpactDirt">
+    <h3>Balle qui s&#x27;enfonce dans la terre de la butte <span class="dim small">ImpactDirt</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Targets/ImpactDirt_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="ImpactDirt" value="640204">
+        <div class="meta">
+          <div class="title">Heavy Metal Thud on Ground <span class="dim">— 7of9Designs, 0.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/640/640204_12131847_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/640/640204_12131847-hq.ogg"></audio>
+          <div class="dim small">dirt, drop, dropped, ground, hit, impact, impact-metal-ground, metal · <a href="https://freesound.org/people/7of9Designs/sounds/640204/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ImpactDirt" value="321478">
+        <div class="meta">
+          <div class="title">Concrete Hit 2 <span class="dim">— dslrguide, 0.8 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/321/321478_5485024_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/321/321478_5485024-hq.ogg"></audio>
+          <div class="dim small">brick, clank, clink, concrete, impact, stone, strike · <a href="https://freesound.org/people/dslrguide/sounds/321478/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="ImpactDirt" value="626405">
+        <div class="meta">
+          <div class="title">Heavy, wet impact.wav <span class="dim">— puppetmaster685719, 0.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/626/626405_1181959_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/626/626405_1181959-hq.ogg"></audio>
+          <div class="dim small">heavy-wet-impact, impact, thud · <a href="https://freesound.org/people/puppetmaster685719/sounds/626405/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="ImpactDirt" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="ImpactDirt" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+<h2>Interface, viseurs, prise de l&#x27;arme</h2>
+
+  <section id="MenuOpen">
+    <h3>Ouverture de la tablette (son d&#x27;interface) <span class="dim small">MenuOpen</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/UI/MenuOpen_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuOpen" value="108334">
+        <div class="meta">
+          <div class="title">whoosh-click01.wav <span class="dim">— Qat, 0.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/108/108334_1855536_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/108/108334_1855536-hq.ogg"></audio>
+          <div class="dim small">click, open, slide, whoosh, zwoop · <a href="https://freesound.org/people/Qat/sounds/108334/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuOpen" value="108335">
+        <div class="meta">
+          <div class="title">slide-click.wav <span class="dim">— Qat, 0.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/108/108335_1855536_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/108/108335_1855536-hq.ogg"></audio>
+          <div class="dim small">UI, click, open, roll, slide, swoosh, zwoop · <a href="https://freesound.org/people/Qat/sounds/108335/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuOpen" value="565133">
+        <div class="meta">
+          <div class="title">UI_Cancel <span class="dim">— unfa, 0.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/565/565133_1038806_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/565/565133_1038806-hq.ogg"></audio>
+          <div class="dim small">UI, abort, cancel, denied, deny, game, interface · <a href="https://freesound.org/people/unfa/sounds/565133/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="MenuOpen" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="MenuOpen" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="MenuClose">
+    <h3>Fermeture de la tablette <span class="dim small">MenuClose</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/UI/MenuClose_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuClose" value="108335">
+        <div class="meta">
+          <div class="title">slide-click.wav <span class="dim">— Qat, 0.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/108/108335_1855536_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/108/108335_1855536-hq.ogg"></audio>
+          <div class="dim small">UI, click, open, roll, slide, swoosh, zwoop · <a href="https://freesound.org/people/Qat/sounds/108335/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuClose" value="418231">
+        <div class="meta">
+          <div class="title">UI back sound <span class="dim">— KieranKeegan, 0.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/418/418231_6616210_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/418/418231_6616210-hq.ogg"></audio>
+          <div class="dim small">UI, back, backwards, record-player, reverse, reversed, transition · <a href="https://freesound.org/people/KieranKeegan/sounds/418231/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuClose" value="587834">
+        <div class="meta">
+          <div class="title">UI Close menu <span class="dim">— SamsterBirdies, 0.2 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/587/587834_5487341_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/587/587834_5487341-hq.ogg"></audio>
+          <div class="dim small">beep, button, click, close, down, exit, game, gui · <a href="https://freesound.org/people/SamsterBirdies/sounds/587834/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="MenuClose" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="MenuClose" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="MenuHover">
+    <h3>Survol d&#x27;un bouton (tic très léger) <span class="dim small">MenuHover</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/UI/MenuHover_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuHover" value="528561">
+        <div class="meta">
+          <div class="title">Soft UI Button Click <span class="dim">— Jummit, 0.2 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/528/528561_10360410_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/528/528561_10360410-hq.ogg"></audio>
+          <div class="dim small">button, click, digital, futuristic, hi-tech, sci-fi, science-fiction, scifi · <a href="https://freesound.org/people/Jummit/sounds/528561/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuHover" value="384187">
+        <div class="meta">
+          <div class="title">Click Tick.wav <span class="dim">— malle99, 0.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/384/384187_6712901_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/384/384187_6712901-hq.ogg"></audio>
+          <div class="dim small">app, button, click, gui, interface, menu, select, selection · <a href="https://freesound.org/people/malle99/sounds/384187/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuHover" value="496760">
+        <div class="meta">
+          <div class="title">Click Tick 2.wav <span class="dim">— malle99, 0.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/496/496760_6712901_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/496/496760_6712901-hq.ogg"></audio>
+          <div class="dim small">app, button, click, gui, interface, menu, select, selection · <a href="https://freesound.org/people/malle99/sounds/496760/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="MenuHover" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="MenuHover" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="MenuSelect">
+    <h3>Bouton choisi (clic d&#x27;interface) <span class="dim small">MenuSelect</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/UI/MenuSelect_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuSelect" value="657948">
+        <div class="meta">
+          <div class="title">Family Friendly Inspect Sound, UI, or In-Game Notification.wav <span class="dim">— LilMati, 0.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/657/657948_6142149_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/657/657948_6142149-hq.ogg"></audio>
+          <div class="dim small">App, Beep, Bleep, Blip, Button, Casino, Click, Film · <a href="https://freesound.org/people/LilMati/sounds/657948/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuSelect" value="677861">
+        <div class="meta">
+          <div class="title">UI Button Click <span class="dim">— el_boss, 0.0 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/677/677861_9129912_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/677/677861_9129912-hq.ogg"></audio>
+          <div class="dim small">button, click, game, interface, menu, option, press, select · <a href="https://freesound.org/people/el_boss/sounds/677861/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuSelect" value="384187">
+        <div class="meta">
+          <div class="title">Click Tick.wav <span class="dim">— malle99, 0.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/384/384187_6712901_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/384/384187_6712901-hq.ogg"></audio>
+          <div class="dim small">app, button, click, gui, interface, menu, select, selection · <a href="https://freesound.org/people/malle99/sounds/384187/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="MenuSelect" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="MenuSelect" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="MenuDenied">
+    <h3>Action refusée (petit son d&#x27;erreur) <span class="dim small">MenuDenied</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/UI/MenuDenied_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuDenied" value="423169">
+        <div class="meta">
+          <div class="title">PC Game UI Error <span class="dim">— plasterbrain, 0.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/423/423169_4284968_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/423/423169_4284968-hq.ogg"></audio>
+          <div class="dim small">back, beep, cancel, computer, error, game, interface, menu · <a href="https://freesound.org/people/plasterbrain/sounds/423169/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuDenied" value="686543">
+        <div class="meta">
+          <div class="title">pong sound effect ui button <span class="dim">— Troube, 0.3 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/686/686543_12843138_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/686/686543_12843138-hq.ogg"></audio>
+          <div class="dim small">beep, button, click, computer, disabled, error, fail, failure · <a href="https://freesound.org/people/Troube/sounds/686543/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="MenuDenied" value="542040">
+        <div class="meta">
+          <div class="title">GASP_UI_Reject.wav <span class="dim">— Rob_Marion, 1.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/542/542040_6856600_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/542/542040_6856600-hq.ogg"></audio>
+          <div class="dim small">Error, FX, Interact, UI · <a href="https://freesound.org/people/Rob_Marion/sounds/542040/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="MenuDenied" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="MenuDenied" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="OpticAttach">
+    <h3>Viseur clipsé sur le rail (clac métallique) <span class="dim small">OpticAttach</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/UI/OpticAttach_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="OpticAttach" value="478197">
+        <div class="meta">
+          <div class="title">Click_1.wav <span class="dim">— JonnyRuss01, 0.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/478/478197_10233023_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/478/478197_10233023-hq.ogg"></audio>
+          <div class="dim small">Click, Metal, Noise, Snap, Soft · <a href="https://freesound.org/people/JonnyRuss01/sounds/478197/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="OpticAttach" value="795493">
+        <div class="meta">
+          <div class="title">trigger 1x <span class="dim">— Logicogonist, 0.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/795/795493_3797507_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/795/795493_3797507-hq.ogg"></audio>
+          <div class="dim small">chink, clack, click, clink, death, electro, heavy, jazz · <a href="https://freesound.org/people/Logicogonist/sounds/795493/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="OpticAttach" value="792319">
+        <div class="meta">
+          <div class="title">Short Click <span class="dim">— The.sound.Root, 0.2 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/792/792319_16980945_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/792/792319_16980945-hq.ogg"></audio>
+          <div class="dim small">Snap, click, switch · <a href="https://freesound.org/people/The.sound.Root/sounds/792319/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="OpticAttach" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="OpticAttach" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="OpticDetach">
+    <h3>Viseur retiré du rail <span class="dim small">OpticDetach</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/UI/OpticDetach_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="OpticDetach" value="478197">
+        <div class="meta">
+          <div class="title">Click_1.wav <span class="dim">— JonnyRuss01, 0.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/478/478197_10233023_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/478/478197_10233023-hq.ogg"></audio>
+          <div class="dim small">Click, Metal, Noise, Snap, Soft · <a href="https://freesound.org/people/JonnyRuss01/sounds/478197/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="OpticDetach" value="333260">
+        <div class="meta">
+          <div class="title">Metal Click.WAV <span class="dim">— scaevola, 0.1 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/333/333260_5273348_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/333/333260_5273348-hq.ogg"></audio>
+          <div class="dim small">ammo, click, metal · <a href="https://freesound.org/people/scaevola/sounds/333260/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="OpticDetach" value="778444">
+        <div class="meta">
+          <div class="title">Metallic_Click <span class="dim">— BlondPanda, 0.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/778/778444_8927049_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/778/778444_8927049-hq.ogg"></audio>
+          <div class="dim small">Button, clack, click, electric, mechanical, mechanics, metal, switch · <a href="https://freesound.org/people/BlondPanda/sounds/778444/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="OpticDetach" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="OpticDetach" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="WeaponGrab">
+    <h3>Main qui saisit l&#x27;arme (manipulation, équipement) <span class="dim small">WeaponGrab</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/UI/WeaponGrab_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="WeaponGrab" value="396331">
+        <div class="meta">
+          <div class="title">1911 Reload <span class="dim">— nioczkus, 1.0 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/396/396331_932959_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/396/396331_932959-hq.ogg"></audio>
+          <div class="dim small">1911, Reload, clip, cock, foley, gun, handgun, magazine · <a href="https://freesound.org/people/nioczkus/sounds/396331/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="WeaponGrab" value="350349">
+        <div class="meta">
+          <div class="title">clip out <span class="dim">— nettimato, 0.2 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/350/350349_1815993_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/350/350349_1815993-hq.ogg"></audio>
+          <div class="dim small">foley, gun, reload, weapon · <a href="https://freesound.org/people/nettimato/sounds/350349/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="WeaponGrab" value="459649">
+        <div class="meta">
+          <div class="title">slide_small_4.wav <span class="dim">— blaukreuz, 1.2 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/459/459649_623488_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/459/459649_623488-hq.ogg"></audio>
+          <div class="dim small">clip, foley, gun, handling, machine, mechanical, metal, slide · <a href="https://freesound.org/people/blaukreuz/sounds/459649/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="WeaponGrab" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="WeaponGrab" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="WeaponRelease">
+    <h3>Main qui lâche l&#x27;arme (frottement léger) <span class="dim small">WeaponRelease</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/UI/WeaponRelease_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="WeaponRelease" value="494797">
+        <div class="meta">
+          <div class="title">Jacket/Cloth Rustle 9 <span class="dim">— brandondelehoy, 0.3 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/494/494797_4682121_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/494/494797_4682121-hq.ogg"></audio>
+          <div class="dim small">air, cape, cloth, clothes, coat, feathers, flap, fly · <a href="https://freesound.org/people/brandondelehoy/sounds/494797/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="WeaponRelease" value="568992">
+        <div class="meta">
+          <div class="title">Inventory Open <span class="dim">— Fission9, 1.0 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/568/568992_9395330_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/568/568992_9395330-hq.ogg"></audio>
+          <div class="dim small">backpack, bag, close, cloth, fabric, gear, inventory, open · <a href="https://freesound.org/people/Fission9/sounds/568992/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="WeaponRelease" value="568991">
+        <div class="meta">
+          <div class="title">Inventory Close <span class="dim">— Fission9, 0.8 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/568/568991_9395330_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/568/568991_9395330-hq.ogg"></audio>
+          <div class="dim small">backpack, bag, close, cloth, fabric, gear, inventory, open · <a href="https://freesound.org/people/Fission9/sounds/568991/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="WeaponRelease" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="WeaponRelease" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+<h2>Ambiance</h2>
+
+  <section id="WindLoop">
+    <h3>Vent dans un champ ouvert, en boucle <span class="dim small">WindLoop</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Ambience/WindLoop_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="WindLoop" value="620099">
+        <div class="meta">
+          <div class="title">Field ambience 01.wav <span class="dim">— szelestamas, 114.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/620/620099_13130621_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/620/620099_13130621-hq.ogg"></audio>
+          <div class="dim small">ambience, dry, field, grass, wind · <a href="https://freesound.org/people/szelestamas/sounds/620099/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="WindLoop" value="523374">
+        <div class="meta">
+          <div class="title">Open_field_winds_summer_ambience.wav <span class="dim">— nickmaysoundmusic, 27.9 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/523/523374_1287465_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/523/523374_1287465-hq.ogg"></audio>
+          <div class="dim small">UK, ambience, ambient, birds, birdsong, breeze, distant-traffic, field · <a href="https://freesound.org/people/nickmaysoundmusic/sounds/523374/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="WindLoop" value="757868">
+        <div class="meta">
+          <div class="title">Morning in swiss mountain <span class="dim">— xkeril, 117.7 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/757/757868_13504080_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/757/757868_13504080-hq.ogg"></audio>
+          <div class="dim small">ambiance, ambience, birds, europe, field, field-recording, forest, morning · <a href="https://freesound.org/people/xkeril/sounds/757868/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="WindLoop" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="WindLoop" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="BirdCall">
+    <h3>Chant d&#x27;oiseau isolé, campagne <span class="dim small">BirdCall</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Ambience/BirdCall_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="BirdCall" value="511094">
+        <div class="meta">
+          <div class="title">Happy Bird Singing <span class="dim">— se2001, 2.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/511/511094_8472935_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/511/511094_8472935-hq.ogg"></audio>
+          <div class="dim small">backyard, bird, chirp, forest, outside, singing, tweet · <a href="https://freesound.org/people/se2001/sounds/511094/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="BirdCall" value="233254">
+        <div class="meta">
+          <div class="title">Single Bird Chirp 2 <span class="dim">— alegemaate, 1.0 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/233/233254_2531187_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/233/233254_2531187-hq.ogg"></audio>
+          <div class="dim small">bird, chirp, nature, tweet · <a href="https://freesound.org/people/alegemaate/sounds/233254/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="BirdCall" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="BirdCall" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+
+  <section id="FootstepGravel">
+    <h3>Un pas sur du gravier <span class="dim small">FootstepGravel</span></h3>
+    <div class="cur">Actuel (synthèse) : <audio controls preload="none" src="../../Assets/VRFPS/Audio/Ambience/FootstepGravel_1.wav"></audio></div>
+    
+      <label class="cand">
+        <input type="checkbox" data-sound="FootstepGravel" value="384880">
+        <div class="meta">
+          <div class="title">Right Gravel Footstep 5 <span class="dim">— Ali_6868, 0.6 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/384/384880_984733_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/384/384880_984733-hq.ogg"></audio>
+          <div class="dim small">Gravel, crunch, feet, foley, foot, foot-step, foot-steps, footstep · <a href="https://freesound.org/people/Ali_6868/sounds/384880/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="FootstepGravel" value="384890">
+        <div class="meta">
+          <div class="title">Knight Right Footstep on Gravel 5 (With Chainmail) <span class="dim">— Ali_6868, 0.5 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/384/384890_984733_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/384/384890_984733-hq.ogg"></audio>
+          <div class="dim small">Gravel, Knight, chainmail, crunch, feet, foley, foot, foot-step · <a href="https://freesound.org/people/Ali_6868/sounds/384890/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+      <label class="cand">
+        <input type="checkbox" data-sound="FootstepGravel" value="390758">
+        <div class="meta">
+          <div class="title">FX_003_footstep_gravel_l.wav <span class="dim">— d00121058, 0.3 s</span></div>
+          <img class="wave" src="https://cdn.freesound.org/displays/390/390758_7350412_wave_bw_M.png" alt="" loading="lazy">
+          <audio controls preload="none" src="https://cdn.freesound.org/previews/390/390758_7350412-hq.ogg"></audio>
+          <div class="dim small">effect, footstep, fx, gravel, sfx, sound · <a href="https://freesound.org/people/d00121058/sounds/390758/" target="_blank">page Freesound</a> · CC0</div>
+        </div>
+      </label>
+    <label class="none"><input type="checkbox" data-sound="FootstepGravel" value="aucun"> Aucun ne va, cherche autre chose :
+      <input type="text" data-idea="FootstepGravel" placeholder="idée de recherche (facultatif)"></label>
+  </section>
+<div id="bar"><button id="copy">Copier mes choix</button><span id="count"></span><span id="out"></span></div>
+<script>
+const KEY='vrfps-choix-sons';
+const boxes=[...document.querySelectorAll('input[type=checkbox][data-sound]')];
+const ideas=[...document.querySelectorAll('input[data-idea]')];
+function save(){localStorage.setItem(KEY,JSON.stringify({b:boxes.filter(x=>x.checked).map(x=>x.dataset.sound+':'+x.value),
+  i:Object.fromEntries(ideas.map(x=>[x.dataset.idea,x.value]))}));render();}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');const set=new Set(s.b||[]);
+  boxes.forEach(x=>x.checked=set.has(x.dataset.sound+':'+x.value));ideas.forEach(x=>x.value=(s.i||{})[x.dataset.idea]||'');}catch(e){}}
+function text(){const by={};boxes.filter(x=>x.checked).forEach(x=>(by[x.dataset.sound]??=[]).push(x.value));
+  return Object.entries(by).map(([k,v])=>{if(v.includes('aucun')){const i=ideas.find(x=>x.dataset.idea==k).value.trim();
+  return k+'=aucun'+(i?':'+i.replace(/[;=]/g,' '):'');}return k+'='+v.join(',');}).join(';');}
+function render(){const t=text();document.getElementById('out').textContent=t;
+  document.getElementById('count').textContent=new Set(boxes.filter(x=>x.checked).map(x=>x.dataset.sound)).size+' / 40 sons choisis';}
+boxes.forEach(x=>x.addEventListener('change',save));ideas.forEach(x=>x.addEventListener('input',save));
+document.querySelectorAll('audio').forEach(a=>a.addEventListener('play',()=>document.querySelectorAll('audio').forEach(o=>{if(o!==a)o.pause();})));
+document.getElementById('copy').onclick=async()=>{const t=text();try{await navigator.clipboard.writeText(t);
+  document.getElementById('copy').textContent='Copié !';}catch(e){prompt('Copie ce texte :',t);}
+  setTimeout(()=>document.getElementById('copy').textContent='Copier mes choix',1500);};
+load();render();
+</script></body></html>

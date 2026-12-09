@@ -1,0 +1,322 @@
+[
+ {
+  "id": "ShotPistol",
+  "fr": "Tir de pistolet 9 mm, proche, en extérieur",
+  "q": "pistol gunshot outdoor",
+  "min": 0.3,
+  "max": 5,
+  "far": false
+ },
+ {
+  "id": "ShotRifle",
+  "fr": "Tir de fusil d'assaut 5,56, proche, en extérieur",
+  "q": "rifle gunshot outdoor",
+  "min": 0.3,
+  "max": 5,
+  "far": false
+ },
+ {
+  "id": "ShotShotgun",
+  "fr": "Tir de fusil à pompe calibre 12, proche",
+  "q": "shotgun blast",
+  "min": 0.3,
+  "max": 5,
+  "far": false
+ },
+ {
+  "id": "ShotSniper",
+  "fr": "Tir de fusil de précision .308, proche, puissant",
+  "q": "sniper rifle shot",
+  "min": 0.3,
+  "max": 6,
+  "far": false
+ },
+ {
+  "id": "ShotPistolFar",
+  "fr": "Tir de pistolet entendu de loin (100 m et plus)",
+  "q": "distant gunshot pistol",
+  "min": 0.3,
+  "max": 6,
+  "far": true
+ },
+ {
+  "id": "ShotRifleFar",
+  "fr": "Tir de fusil d'assaut entendu de loin",
+  "q": "distant rifle shot",
+  "min": 0.3,
+  "max": 6,
+  "far": true
+ },
+ {
+  "id": "ShotShotgunFar",
+  "fr": "Tir de fusil à pompe entendu de loin",
+  "q": "distant shotgun",
+  "min": 0.3,
+  "max": 6,
+  "far": true
+ },
+ {
+  "id": "ShotSniperFar",
+  "fr": "Tir de fusil de précision entendu de loin (claquement + roulement)",
+  "q": "distant gunshot echo",
+  "min": 0.3,
+  "max": 8,
+  "far": true
+ },
+ {
+  "id": "MagOutPistol",
+  "fr": "Chargeur de pistolet qui sort de l'arme",
+  "q": "pistol magazine release",
+  "min": 0.05,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "MagInPistol",
+  "fr": "Chargeur de pistolet enfoncé (clic)",
+  "q": "pistol magazine insert",
+  "min": 0.05,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "SlideRelease",
+  "fr": "Glissière du pistolet relâchée, qui claque vers l'avant",
+  "q": "pistol slide",
+  "min": 0.05,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "MagOutRifle",
+  "fr": "Chargeur de fusil d'assaut retiré",
+  "q": "rifle magazine release",
+  "min": 0.05,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "MagInRifle",
+  "fr": "Chargeur de fusil d'assaut inséré (clac)",
+  "q": "rifle magazine insert",
+  "min": 0.05,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "ChargingHandle",
+  "fr": "Levier d'armement du fusil d'assaut tiré puis relâché",
+  "q": "charging handle",
+  "min": 0.05,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "ShellInsert",
+  "fr": "Cartouche glissée dans le tube du fusil à pompe",
+  "q": "shotgun shell load",
+  "min": 0.05,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "PumpRack",
+  "fr": "Pompe du fusil à pompe tirée puis repoussée",
+  "q": "shotgun pump",
+  "min": 0.1,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "MagOutSniper",
+  "fr": "Chargeur du fusil de précision retiré",
+  "q": "rifle magazine out",
+  "min": 0.05,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "MagInSniper",
+  "fr": "Chargeur du fusil de précision inséré",
+  "q": "magazine insert click",
+  "min": 0.05,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "BoltOpen",
+  "fr": "Verrou du fusil de précision levé et tiré en arrière",
+  "q": "bolt action open",
+  "min": 0.05,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "BoltClose",
+  "fr": "Verrou du fusil de précision poussé et rabattu",
+  "q": "bolt action close",
+  "min": 0.05,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "DryFire",
+  "fr": "Gâchette pressée à vide (clic sec)",
+  "q": "dry fire click",
+  "min": 0.02,
+  "max": 1,
+  "far": false
+ },
+ {
+  "id": "FireSelector",
+  "fr": "Sélecteur de tir / sûreté qu'on bascule (cran)",
+  "q": "gun safety switch",
+  "min": 0.02,
+  "max": 1,
+  "far": false
+ },
+ {
+  "id": "CasingBrass",
+  "fr": "Douille en laiton qui tombe et rebondit au sol",
+  "q": "bullet casing drop",
+  "min": 0.1,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "CasingShell",
+  "fr": "Douille de cartouche de chasse (plastique) qui tombe",
+  "q": "shotgun shell drop",
+  "min": 0.1,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "SteelDing",
+  "fr": "Balle sur une cible en acier (gong), entendue de loin",
+  "q": "steel target ding",
+  "min": 0.3,
+  "max": 4,
+  "far": false
+ },
+ {
+  "id": "TargetFall",
+  "fr": "Cible métallique qui bascule et tombe",
+  "q": "metal plate fall",
+  "min": 0.2,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "TargetRaise",
+  "fr": "Cible métallique qui se relève (mécanisme)",
+  "q": "metal lever mechanism",
+  "min": 0.2,
+  "max": 2,
+  "far": false
+ },
+ {
+  "id": "ImpactDirt",
+  "fr": "Balle qui s'enfonce dans la terre de la butte",
+  "q": "bullet impact dirt",
+  "min": 0.05,
+  "max": 1.5,
+  "far": false
+ },
+ {
+  "id": "MenuOpen",
+  "fr": "Ouverture de la tablette (son d'interface)",
+  "q": "ui open",
+  "min": 0.05,
+  "max": 1.5,
+  "far": false
+ },
+ {
+  "id": "MenuClose",
+  "fr": "Fermeture de la tablette",
+  "q": "ui close",
+  "min": 0.05,
+  "max": 1.5,
+  "far": false
+ },
+ {
+  "id": "MenuHover",
+  "fr": "Survol d'un bouton (tic très léger)",
+  "q": "ui hover tick",
+  "min": 0.01,
+  "max": 0.5,
+  "far": false
+ },
+ {
+  "id": "MenuSelect",
+  "fr": "Bouton choisi (clic d'interface)",
+  "q": "ui click select",
+  "min": 0.02,
+  "max": 0.8,
+  "far": false
+ },
+ {
+  "id": "MenuDenied",
+  "fr": "Action refusée (petit son d'erreur)",
+  "q": "ui error",
+  "min": 0.05,
+  "max": 1.2,
+  "far": false
+ },
+ {
+  "id": "OpticAttach",
+  "fr": "Viseur clipsé sur le rail (clac métallique)",
+  "q": "metal click snap",
+  "min": 0.03,
+  "max": 1.2,
+  "far": false
+ },
+ {
+  "id": "OpticDetach",
+  "fr": "Viseur retiré du rail",
+  "q": "metal unclip",
+  "min": 0.03,
+  "max": 1.2,
+  "far": false
+ },
+ {
+  "id": "WeaponGrab",
+  "fr": "Main qui saisit l'arme (manipulation, équipement)",
+  "q": "gun handling",
+  "min": 0.05,
+  "max": 1.5,
+  "far": false
+ },
+ {
+  "id": "WeaponRelease",
+  "fr": "Main qui lâche l'arme (frottement léger)",
+  "q": "gear rustle",
+  "min": 0.05,
+  "max": 1.5,
+  "far": false
+ },
+ {
+  "id": "WindLoop",
+  "fr": "Vent dans un champ ouvert, en boucle",
+  "q": "wind field ambience",
+  "min": 8,
+  "max": 180,
+  "far": false
+ },
+ {
+  "id": "BirdCall",
+  "fr": "Chant d'oiseau isolé, campagne",
+  "q": "bird chirp",
+  "min": 0.3,
+  "max": 5,
+  "far": false
+ },
+ {
+  "id": "FootstepGravel",
+  "fr": "Un pas sur du gravier",
+  "q": "footstep gravel",
+  "min": 0.1,
+  "max": 1.5,
+  "far": false
+ }
+]
