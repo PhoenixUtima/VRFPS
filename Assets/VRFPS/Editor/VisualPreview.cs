@@ -225,6 +225,14 @@ namespace VRFPS.EditorTools
             marker.transform.position = port;
             Shoot(cam, port + new Vector3(0.15f, -0.25f, 0.05f), port, "pump_Shotgun_loadingport", 30f);
             Object.DestroyImmediate(marker);
+            // Fenêtre d'éjection, côté droit : fermée, puis pompe à mi-course (3 cm) avec la cartouche de chambre.
+            view.ActionMoving.localPosition = Vector3.zero;
+            var portAt = view.EjectionBolt.position + go.transform.forward * (view.EjectionPortLength / 2f);
+            Shoot(cam, portAt + new Vector3(0.22f, 0.06f, -0.05f), portAt, "port_Shotgun_closed", 30f);
+            view.ActionMoving.localPosition = view.ActionAxis * 0.03f;
+            view.EjectionBolt.localScale = new Vector3(1f, 1f, VRFPS.Core.EjectionPort.BoltCover(0.03f, view.EjectionPortLength));
+            view.ChamberRound.SetActive(true);
+            Shoot(cam, portAt + new Vector3(0.22f, 0.06f, -0.05f), portAt, "port_Shotgun_half", 30f);
             Object.DestroyImmediate(go);
             Debug.Log("[VRFPS] captures pompe OK");
         }

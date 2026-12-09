@@ -128,14 +128,15 @@ namespace VRFPS.Weapons
         bool IsManual(WeaponView v) => IsOwner ? _localItem == v.Item : Manual.Value.Weapon == v.Item;
 
         /// <summary>
-        /// Contrôle de chambre : glissière entrouverte à la main sans avoir franchi le seuil, avec une balle chambrée.
+        /// Contrôle de chambre : glissière (ou pompe) entrouverte à la main sans avoir franchi le seuil, avec une balle
+        /// chambrée ou une douille tirée (fusil à pompe : vue dans la fenêtre d'éjection).
         /// </summary>
         public bool ShowsChamberedRound(WeaponView v)
         {
             if (!IsManual(v)) return false;
             bool opened = IsOwner ? _localOpened : Manual.Value.Opened;
             var c = _mags ? _mags.Mirror.Chamber(v.Item) : null;
-            return !opened && c != null && c.Chambered && TravelOf(v) > ActionRules.HomeEpsilon;
+            return !opened && c != null && (c.Chambered || c.Spent) && TravelOf(v) > ActionRules.HomeEpsilon;
         }
 
         /// <summary>Course affichée de la pièce mobile de cette vue.</summary>
@@ -152,7 +153,14 @@ namespace VRFPS.Weapons
             if (!IsSpawned || !_rig) return;
             var v = _rig.Current;
             if (!v || !v.ActionMoving || v.Item.IsNone) return;
-            v.ActionMoving.localPosition = v.ActionAxis * TravelOf(v);
+            float travel = TravelOf(v);
+            v.ActionMoving.localPosition = v.ActionAxis * travel;
+            if (v.EjectionBolt)
+            {
+                float cover = EjectionPort.BoltCover(travel, v.EjectionPortLength);
+                var s = v.EjectionBolt.localScale;
+                if (!Mathf.Approximately(s.z, cover)) v.EjectionBolt.localScale = new Vector3(s.x, s.y, cover);
+            }
             if (v.ChamberRound)
             {
                 bool show = ShowsChamberedRound(v);

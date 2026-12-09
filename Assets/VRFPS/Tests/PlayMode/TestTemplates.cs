@@ -74,6 +74,10 @@ namespace VRFPS.Tests
                     v.BarrelPoint.SetParent(v.ActionMoving, false);
                     bz.transform.SetParent(v.ActionMoving, false);
                     v.LoadingPort = Child(go.transform, "LoadingPort", new Vector3(0f, 0.03f, 0.09f));
+                    v.EjectionBolt = Child(go.transform, "EjectionBolt", new Vector3(0.016f, 0.07f, 0.015f));
+                    v.EjectionPortLength = 0.05f;
+                    v.ChamberRound = Child(go.transform, "ChamberRound", new Vector3(0.007f, 0.07f, 0.04f)).gameObject;
+                    v.ChamberRound.SetActive(false);
                 }
                 rig.Prefabs[i] = v;
             }

@@ -179,6 +179,37 @@ namespace VRFPS.Tests
             }
         }
 
+        /// <summary>Fenêtre d'éjection : pompe à mi-course (sous le seuil), la culasse découvre la cartouche chambrée.</summary>
+        [UnityTest]
+        public IEnumerator Pump_HalfOpen_ShowsShellInPort_BoltSlidesBack()
+        {
+            yield return HoldTwoHands();
+            var v = HostRig.Current;
+            Assert.IsTrue(Chamber.Chambered);
+            Assert.IsFalse(v.ChamberRound.activeSelf, "fermée : rien");
+            Assert.AreEqual(1f, v.EjectionBolt.localScale.z, 0.001f, "culasse fermée");
+            yield return PullBack(0.04f); // course 3 cm (zone morte 1 cm), sous le seuil de 6 cm
+            Assert.IsTrue(v.ChamberRound.activeSelf, "cartouche visible dans la fenêtre");
+            Assert.AreEqual(EjectionPort.BoltCover(Travel(v), v.EjectionPortLength), v.EjectionBolt.localScale.z, 0.01f);
+            Assert.Less(v.EjectionBolt.localScale.z, 0.6f, "la culasse a reculé");
+            for (float t = 0f; t < 1f && !(ClientViewOfHostRig.Current && ClientViewOfHostRig.Current.ChamberRound.activeSelf); t += Time.deltaTime) yield return null;
+            Assert.IsTrue(ClientViewOfHostRig.Current.ChamberRound.activeSelf, "visible chez le client");
+            yield return PullBack(-0.04f);
+            yield return null;
+            Assert.IsFalse(v.ChamberRound.activeSelf, "refermée");
+            Assert.AreEqual(1f, v.EjectionBolt.localScale.z, 0.001f);
+        }
+
+        [UnityTest]
+        public IEnumerator Pump_HalfOpen_AfterShot_ShowsSpentHull()
+        {
+            yield return HoldTwoHands();
+            yield return Shoot();
+            Assert.IsTrue(Chamber.Spent, "douille tirée dans la chambre");
+            yield return PullBack(0.04f);
+            Assert.IsTrue(HostRig.Current.ChamberRound.activeSelf, "douille visible dans la fenêtre");
+        }
+
         [UnityTest]
         public IEnumerator Pump_ReleasedMidStroke_StaysOpen_TriggerBlocked()
         {

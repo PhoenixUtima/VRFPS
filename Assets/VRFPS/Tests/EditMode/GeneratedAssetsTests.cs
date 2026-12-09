@@ -166,6 +166,19 @@ namespace VRFPS.Tests
                 Assert.IsNull(rig.Prefabs[(int)id].SupportHold, id + " : main sur le garde-main");
         }
 
+        /// <summary>Fenêtre d'éjection du fusil à pompe : culasse animée (sur la carcasse, pas sur la pompe) et cartouche de chambre.</summary>
+        [Test]
+        public void Shotgun_HasEjectionPort_BoltAndChamberShell()
+        {
+            var v = Rig().Prefabs[(int)WeaponId.Shotgun];
+            Assert.IsNotNull(v.EjectionBolt, "culasse");
+            Assert.AreEqual(v.transform, v.EjectionBolt.parent, "sur la carcasse");
+            Assert.AreEqual(0.05f, v.EjectionPortLength, 1e-4f);
+            Assert.Greater(v.EjectionBolt.localPosition.x, 0.01f, "côté droit");
+            Assert.IsNotNull(v.ChamberRound, "cartouche de chambre");
+            Assert.IsFalse(v.ChamberRound.activeSelf);
+        }
+
         [Test]
         public void Shotgun_HasMovingPump_LoadingPort_NoActionZone()
         {

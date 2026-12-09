@@ -111,6 +111,19 @@ namespace VRFPS.EditorTools
                 // Fenêtre de chargement sous la boîte de culasse, devant le pontet : la cartouche y entre vers le haut.
                 v.LoadingPort = Point(root, "LoadingPort", new Vector3(0f, 0.030f, 0.090f));
                 v.LoadingPort.localRotation = Quaternion.identity;
+                // Culasse dans la fenêtre d'éjection : origine à l'arrière, couvre la fenêtre vers l'avant ; ActionAnimator
+                // la raccourcit quand la pompe recule (la fenêtre s'ouvre par l'avant).
+                var bolt = new MeshKit();
+                bolt.Box(Steel, new Vector3(0f, 0f, EjectPortLength / 2f), new Vector3(0.002f, 0.017f, EjectPortLength), 0.0004f);
+                bolt.Box(Met, new Vector3(0.0012f, 0.004f, EjectPortLength * 0.8f), new Vector3(0.0008f, 0.005f, 0.006f), 0.0003f); // ergot d'extracteur
+                v.EjectionBolt = bolt.Build("EjectionBolt", root.transform, $"{MeshDir}/{spec.Id}_Bolt.asset", mats).transform;
+                v.EjectionBolt.localPosition = new Vector3(0.0156f, 0.071f, EjectPortZ0);
+                v.EjectionPortLength = EjectPortLength;
+                // Cartouche de chambre vue dans la fenêtre (cartouche ou douille tirée, même aspect), sous la culasse.
+                var hull = new MeshKit();
+                hull.Cylinder(0, new Vector3(0.0072f, 0.071f, 0f), default, 0.0090f, EjectPortZ0 + 0.002f, EjectPortZ0 + EjectPortLength - 0.002f, 0.001f, 20);
+                v.ChamberRound = hull.Build("ChamberRound", root.transform, $"{MeshDir}/{spec.Id}_Chamber.asset", new[] { Materials.Textured("ChamberShellRed", "GunWorn", 0.05f, new Color(0.75f, 0.1f, 0.07f)) }, castShadows: false);
+                v.ChamberRound.SetActive(false);
             }
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
             if (spec.Id != WeaponId.Shotgun)
@@ -477,13 +490,17 @@ namespace VRFPS.EditorTools
 
         // ---------- Fusil à pompe ----------
 
+        /// <summary>Fenêtre d'éjection du fusil à pompe : arrière (z) et longueur (m).</summary>
+        const float EjectPortZ0 = 0.015f, EjectPortLength = 0.050f;
+
         static void Shotgun(MeshKit k, MeshKit ir, MeshKit pumpKit, Dims d)
         {
             float by = d.BoreY;
             // Boîte de culasse, culasse visible dans la fenêtre, rail.
             k.Extrude(Met, Fillet(3, P(-0.100f, 0.090f, 0.004f), P(0.140f, 0.090f, 0.004f), P(0.140f, 0.032f, 0.004f), P(0.050f, 0.030f, 0.004f),
                 P(-0.050f, 0.034f, 0.004f), P(-0.100f, 0.050f, 0.008f)), -0.0145f, 0.0145f, 0.002f, Worn);
-            k.Box(Steel, new Vector3(0.0142f, 0.071f, 0.040f), new Vector3(0.0018f, 0.018f, 0.050f), 0.0006f);
+            // Fenêtre d'éjection (côté droit) : fond sombre ; la culasse (EjectionBolt) et la cartouche de chambre sont à part.
+            k.Box(Rub, new Vector3(0.0148f, 0.071f, EjectPortZ0 + EjectPortLength / 2f), new Vector3(0.0008f, 0.018f, EjectPortLength), 0.0002f);
             Rail(k, Met, Worn, d.RailY, d.RailZ0 - 0.006f, d.RailZ1 + 0.006f, 0.0895f);
             // Sécurité transversale, arrêtoir de pompe.
             k.Cylinder(Steel, new Vector3(-0.0150f, 0.030f, 0.052f), AlongX, 0.0032f, 0f, 0.030f, 0.0005f, 14);

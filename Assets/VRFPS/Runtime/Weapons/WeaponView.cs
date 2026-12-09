@@ -56,6 +56,13 @@ namespace VRFPS.Weapons
         /// Nulle pour les armes à chargeur.
         /// </summary>
         public Transform LoadingPort;
+        /// <summary>
+        /// Fusil à pompe : culasse visible dans la fenêtre d'éjection (côté droit), origine à l'arrière de la fenêtre,
+        /// mise à l'échelle sur z selon la course de la pompe (<see cref="VRFPS.Core.EjectionPort"/>).
+        /// </summary>
+        public Transform EjectionBolt;
+        /// <summary>Longueur de la fenêtre d'éjection (m).</summary>
+        public float EjectionPortLength;
 
         /// <summary>Distance paume → surface de la zone (0 si la paume est dedans).</summary>
         public static float SurfaceDistance(Collider zone, Vector3 palm) =>
