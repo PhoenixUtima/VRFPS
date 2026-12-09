@@ -79,6 +79,20 @@ namespace VRFPS.Tests
                     v.ChamberRound = Child(go.transform, "ChamberRound", new Vector3(0.007f, 0.07f, 0.04f)).gameObject;
                     v.ChamberRound.SetActive(false);
                 }
+                if ((WeaponId)i == WeaponId.Rifle)
+                {
+                    // Levier d'armement en T (E10) : il ne suit que la main ; la culasse vue dans la fenêtre suit tout.
+                    v.ActionMoving = Child(go.transform, "ChargingHandle", Vector3.zero);
+                    v.ActionAxis = Vector3.back;
+                    v.HandleStaysForward = true;
+                    var az = Child(v.ActionMoving, "ActionZone", new Vector3(0f, 0.09f, -0.105f)).gameObject.AddComponent<BoxCollider>();
+                    az.isTrigger = true; az.size = new Vector3(0.045f, 0.025f, 0.03f);
+                    v.ActionZone = az;
+                    v.EjectionBolt = Child(go.transform, "EjectionBolt", new Vector3(0.0125f, 0.075f, 0.001f));
+                    v.EjectionPortLength = 0.058f;
+                    v.ChamberRound = Child(go.transform, "ChamberRound", new Vector3(0.007f, 0.075f, 0.03f)).gameObject;
+                    v.ChamberRound.SetActive(false);
+                }
                 if ((WeaponId)i == WeaponId.Sniper)
                 {
                     // Verrou (E9) : le verrou recule, le levier (BoltLift, pivot sur l'axe du canon) tourne ; zone sur la boule.

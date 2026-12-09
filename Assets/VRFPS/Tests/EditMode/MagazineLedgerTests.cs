@@ -313,15 +313,69 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Insert_SeatsMag_ChambersIfEmpty_Provisional()
+        public void Insert_Rifle_DoesNotChamber_BoltStaysLocked()
         {
             var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 0, false);
             l.TakeFromWeapon(r, HandSide.Right, false);
             l.TakeFromChest(AmmoType.Rifle556, HandSide.Left);
             Assert.IsTrue(l.Insert(r, HandSide.Left));
             Assert.IsNull(l.InHand(HandSide.Left));
-            Assert.AreEqual(new AmmoState(29, true, 60), l.View(r));
+            Assert.AreEqual(new AmmoState(30, false, 60), l.View(r), "levier d'armement à tirer (E10)");
+            Assert.IsTrue(l.Chamber(r).BoltLocked);
+        }
+
+        [Test]
+        public void LockOpen_EjectsChambered_LocksEmpty()
+        {
+            var l = New(); var p = W(WeaponId.Pistol);
+            var r = l.LockOpen(p);
+            Assert.IsTrue(r.EjectedLive, "la balle chambrée part");
+            Assert.IsFalse(r.Chambered);
+            Assert.IsFalse(l.Chamber(p).Chambered);
+            Assert.IsTrue(l.Chamber(p).BoltLocked);
+            Assert.AreEqual(14, l.LoadedRounds(p), "rien ne remonte du chargeur");
+        }
+
+        [Test]
+        public void LockOpen_RefusedForPumpAndBolt()
+        {
+            var l = New();
+            foreach (var id in new[] { WeaponId.Shotgun, WeaponId.Sniper })
+            {
+                var w = W(id);
+                Assert.IsFalse(l.LockOpen(w).EjectedLive, id.ToString());
+                Assert.IsTrue(l.Chamber(w).Chambered, id + " : inchangée");
+                Assert.IsFalse(l.Chamber(w).BoltLocked);
+            }
+        }
+
+        [Test]
+        public void ReleaseLock_FeedsAndUnlocks()
+        {
+            var l = New(); var r = W(WeaponId.Rifle);
+            l.LockOpen(r);
+            var res = l.ReleaseLock(r);
+            Assert.IsTrue(res.Chambered);
             Assert.IsFalse(l.Chamber(r).BoltLocked);
+            Assert.AreEqual(28, l.LoadedRounds(r));
+        }
+
+        [Test]
+        public void ReleaseLock_EmptyMag_GoesForwardEmpty()
+        {
+            var l = New(); var p = W(WeaponId.Pistol); l.ForceState(p, 0, false);
+            Assert.IsTrue(l.Chamber(p).BoltLocked);
+            Assert.IsFalse(l.ReleaseLock(p).Chambered);
+            Assert.IsFalse(l.Chamber(p).BoltLocked, "libérée, elle avance même à vide");
+        }
+
+        [Test]
+        public void ReleaseLock_NotLocked_DoesNothing()
+        {
+            var l = New(); var p = W(WeaponId.Pistol);
+            Assert.IsFalse(l.ReleaseLock(p).Chambered);
+            Assert.IsTrue(l.Chamber(p).Chambered, "balle chambrée intacte");
+            Assert.AreEqual(14, l.LoadedRounds(p));
         }
 
         [Test]

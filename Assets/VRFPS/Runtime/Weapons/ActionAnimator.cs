@@ -168,7 +168,15 @@ namespace VRFPS.Weapons
             var v = _rig.Current;
             if (!v || !v.ActionMoving || v.Item.IsNone) return;
             float travel = TravelOf(v);
-            v.ActionMoving.localPosition = v.ActionAxis * travel;
+            float handle = travel;
+            if (v.HandleStaysForward)
+            {
+                // Levier d'armement : il ne suit que la main ; la culasse (fenêtre) suit aussi le recul et le blocage.
+                handle = IsManual(v) ? (IsOwner ? _localTravel : Manual.Value.Travel) : 0f;
+                var c = _mags ? _mags.Mirror.Chamber(v.Item) : null;
+                if (c != null && c.BoltLocked) travel = Mathf.Max(travel, ActionRules.For(v.Id).MaxTravel);
+            }
+            v.ActionMoving.localPosition = v.ActionAxis * handle;
             if (v.BoltLift) v.BoltLift.localRotation = Quaternion.Euler(0f, 0f, LiftOf(v));
             if (v.EjectionBolt)
             {

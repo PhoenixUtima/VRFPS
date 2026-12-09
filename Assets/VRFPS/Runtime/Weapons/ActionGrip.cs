@@ -4,6 +4,7 @@ using VRFPS.Audio;
 using VRFPS.Core;
 using VRFPS.Fx;
 using VRFPS.Net;
+using VRFPS.Player;
 
 namespace VRFPS.Weapons
 {
@@ -57,6 +58,10 @@ namespace VRFPS.Weapons
         Vector3 _boltPalm;
         float _boltAngleRef, _boltAngleBase, _boltTravelBase;
 
+        // Arrêtoir (B) : blocage demandé à l'hôte, la pièce tenue ne revient plus sous le seuil en attendant.
+        float _caughtUntil = -1f;
+        PlayerInputs _inputs;
+
         void Awake()
         {
             _avatar = GetComponent<PlayerAvatar>();
@@ -66,6 +71,20 @@ namespace VRFPS.Weapons
             _mags = GetComponent<PlayerMagazines>();
             _anim = GetComponent<ActionAnimator>();
         }
+
+        public override void OnNetworkSpawn()
+        {
+            if (!IsOwner) return;
+            _inputs = FindAnyObjectByType<PlayerInputs>();
+            if (_inputs) _inputs.BoltCatchPressed += OnBoltCatchPressed;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (_inputs) _inputs.BoltCatchPressed -= OnBoltCatchPressed;
+        }
+
+        void OnBoltCatchPressed() => BoltCatch();
 
         static HandSide Other(HandSide hand) => hand == HandSide.Left ? HandSide.Right : HandSide.Left;
 
@@ -98,7 +117,8 @@ namespace VRFPS.Weapons
             _palmAtGrab = palm;
             _spring = false;
             var c = _mags ? _mags.Mirror.Chamber(_item) : null;
-            _base = c != null && c.BoltLocked ? rule.MaxTravel : 0f; // culasse bloquée : on la prend ouverte
+            // Culasse bloquée : on prend la glissière ouverte ; le levier d'armement, lui, est resté en avant.
+            _base = c != null && c.BoltLocked && !v.HandleStaysForward ? rule.MaxTravel : 0f;
             Handle(_stroke.Step(_base), v, _item, _model, hand);
             if (_anim) _anim.SetManual(_item, _stroke.Travel, _stroke.IsOpen && !_stroke.PressCheck);
             Haptics.Pulse(hand, 0.2f, 0.02f);
@@ -131,6 +151,37 @@ namespace VRFPS.Weapons
             return Mathf.Atan2(p.y, p.x) * Mathf.Rad2Deg;
         }
 
+        /// <summary>
+        /// Propriétaire : B (arrêtoir, pistolet et fusil d'assaut). Glissière ou levier tenu au-delà du seuil : la
+        /// culasse est bloquée ouverte ; culasse bloquée (rien en main) : elle est libérée. Vrai si l'un des deux.
+        /// </summary>
+        public bool BoltCatch()
+        {
+            if (!IsOwner || !IsSpawned || !_rig || !_mags) return false;
+            var v = _rig.Current;
+            var inHand = _loadout ? _loadout.InHandItem : null;
+            if (!v || !inHand.HasValue || v.Item != inHand.Value || !ActionRules.HasBoltCatch(v.Id)) return false;
+            var c = _mags.Mirror.Chamber(v.Item);
+            if (c == null) return false;
+            if (_stroke != null && !_spring && _item == v.Item && _stroke.Travel >= ActionRules.For(v.Id).Threshold)
+            {
+                _caughtUntil = Time.time + 1f;
+                _mags.RequestLockOpen(v.Item);
+                Sfx.Play(SoundId.SlideRelease, v.transform.position, 0.3f);
+                Haptics.Pulse(_hand, 0.3f, 0.02f);
+                return true;
+            }
+            if (_stroke == null && c.BoltLocked)
+            {
+                _mags.RequestReleaseLock(v.Item);
+                Sfx.Play(SoundId.SlideRelease, v.transform.position, 0.9f);
+                var grip = _loadout.GripModel.GripHand;
+                if (grip.HasValue) Haptics.Pulse(grip.Value, 0.4f, 0.04f);
+                return true;
+            }
+            return false;
+        }
+
         public bool Release(HandSide hand, Vector3 velocity)
         {
             if (_boltHand == hand)
@@ -154,6 +205,21 @@ namespace VRFPS.Weapons
             float travel = _spring
                 ? _stroke.Travel - ActionRules.For(_model).MaxTravel / SpringSeconds * Time.deltaTime
                 : _base + Vector3.Dot(_avatar.Hand(_hand).position - _palmAtGrab, v.transform.TransformDirection(v.ActionAxis));
+            if (_caughtUntil > Time.time)
+            {
+                var c = _mags ? _mags.Mirror.Chamber(_item) : null;
+                if (c != null && c.BoltLocked)
+                {
+                    // L'hôte a bloqué la culasse : la main lâche la pièce, rien n'est chambré.
+                    _caughtUntil = -1f;
+                    _stroke = null;
+                    _item = ItemId.None;
+                    _spring = false;
+                    if (_anim) _anim.SetManual(ItemId.None, 0f);
+                    return;
+                }
+                travel = Mathf.Max(travel, ActionRules.For(_model).Threshold);
+            }
             Handle(_stroke.Step(travel), v, _item, _model, _hand);
             if (_spring && !_stroke.IsOpen)
             {
@@ -268,7 +334,8 @@ namespace VRFPS.Weapons
                 return;
             }
             var sound = bolt ? (e == ActionEvent.Opened ? SoundId.BoltOpen : SoundId.BoltClose)
-                : ActionRules.CyclesByHand(model) ? SoundId.PumpRack : SoundId.SlideRelease;
+                : ActionRules.CyclesByHand(model) ? SoundId.PumpRack
+                : model == WeaponId.Rifle && e == ActionEvent.Opened ? SoundId.ChargingHandle : SoundId.SlideRelease;
             if (e == ActionEvent.Opened)
             {
                 var c = _mags ? _mags.Mirror.Chamber(item) : null;

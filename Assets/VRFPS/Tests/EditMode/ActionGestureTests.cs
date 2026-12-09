@@ -14,10 +14,10 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void ByHand_PistolAndShotgun()
+        public void ByHand_AllWeapons()
         {
             Assert.IsTrue(ActionRules.ByHand(WeaponId.Pistol));
-            Assert.IsFalse(ActionRules.ByHand(WeaponId.Rifle));
+            Assert.IsTrue(ActionRules.ByHand(WeaponId.Rifle), "levier d'armement (E10)");
             Assert.IsTrue(ActionRules.ByHand(WeaponId.Shotgun));
             Assert.IsTrue(ActionRules.ByHand(WeaponId.Sniper), "verrou (E9)");
         }
@@ -29,6 +29,23 @@ namespace VRFPS.Tests
             Assert.IsFalse(ActionRules.CyclesByHand(WeaponId.Pistol));
             Assert.IsFalse(ActionRules.CyclesByHand(WeaponId.Rifle));
             Assert.IsTrue(ActionRules.CyclesByHand(WeaponId.Sniper), "verrou (E9)");
+        }
+
+        [Test]
+        public void BoltCatch_PistolAndRifleOnly()
+        {
+            Assert.IsTrue(ActionRules.HasBoltCatch(WeaponId.Pistol));
+            Assert.IsTrue(ActionRules.HasBoltCatch(WeaponId.Rifle));
+            Assert.IsFalse(ActionRules.HasBoltCatch(WeaponId.Shotgun));
+            Assert.IsFalse(ActionRules.HasBoltCatch(WeaponId.Sniper));
+        }
+
+        [Test]
+        public void Rules_Rifle_Ejects4cm_Of7cm()
+        {
+            Assert.AreEqual(0.040f, ActionRules.For(WeaponId.Rifle).Threshold, 1e-6f);
+            Assert.AreEqual(0.070f, ActionRules.For(WeaponId.Rifle).MaxTravel, 1e-6f);
+            Assert.AreEqual(0f, ActionRules.For(WeaponId.Rifle).LiftDeg);
         }
 
         [Test]

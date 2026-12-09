@@ -107,6 +107,9 @@ namespace VRFPS.Weapons
             if (_shells && _shells.Holds(hand)) return false; // cartouche en main (E8)
             Physics.SyncTransforms(); // l'arme a été posée en LateUpdate : les zones doivent être à jour
             var palm = Palm(hand);
+            // Pièce mobile (glissière, levier, verrou) : elle se manœuvre, jamais prise à deux mains (choix utilisateur
+            // 2026-12-09). La pompe n'a pas de zone d'action : c'est le garde-main.
+            if (WeaponView.SurfaceDistance(_view.ActionZone, palm) <= GripModel.ContactTolerance) return false;
             var r = _loadout.GripModel.TryGrab(hand,
                 WeaponView.SurfaceDistance(_view.GripZone, palm),
                 WeaponView.SurfaceDistance(_view.BarrelZone, palm),

@@ -31,11 +31,16 @@ namespace VRFPS.Core
         public const float GrabReach = 0.03f;
 
         /// <summary>
-        /// Arme dont l'action se manœuvre à la main (culasse du pistolet, pompe du fusil à pompe, verrou du fusil de
-        /// précision) : l'insertion d'un chargeur ne chambre pas (choix utilisateur 2026-12-08) ; le fusil d'assaut garde
-        /// le chambrage provisoire d'E4.
+        /// Arme dont l'action se manœuvre à la main (glissière du pistolet, levier d'armement du fusil d'assaut, pompe,
+        /// verrou) : l'insertion d'un chargeur ne chambre pas (choix utilisateur 2026-12-08). Toutes depuis E10.
         /// </summary>
-        public static bool ByHand(WeaponId id) => id != WeaponId.Rifle;
+        public static bool ByHand(WeaponId id) => true;
+
+        /// <summary>
+        /// Arme à arrêtoir de culasse (pistolet, fusil d'assaut) : B bloque la culasse tirée, ou libère la culasse
+        /// bloquée (choix utilisateur 2026-12-09). Pompe et verrou n'en ont pas.
+        /// </summary>
+        public static bool HasBoltCatch(WeaponId id) => !CyclesByHand(id);
 
         /// <summary>
         /// Arme à manœuvrer après chaque tir (fusil à pompe, verrou du fusil de précision) : le tir laisse la douille

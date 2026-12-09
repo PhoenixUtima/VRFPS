@@ -16,7 +16,7 @@ namespace VRFPS.Player
         public Transform RightHand;
 
         public event Action<HandSide> GripPressed, GripReleased, TriggerPressed, TriggerReleased;
-        public event Action ReloadPressed, FireModePressed, WeaponPanelPressed, OpticPanelPressed, MenuPressed;
+        public event Action BoltCatchPressed, FireModePressed, WeaponPanelPressed, OpticPanelPressed, MenuPressed;
 
         readonly InputAction[] _grip = new InputAction[2];
         readonly InputAction[] _trigger = new InputAction[2];
@@ -103,7 +103,7 @@ namespace VRFPS.Player
             _x = Button("X", $"{Dev(HandSide.Left)}/{{PrimaryButton}}", () => WeaponPanelPressed?.Invoke(), null);
             _y = Button("Y", $"{Dev(HandSide.Left)}/{{SecondaryButton}}", () => OpticPanelPressed?.Invoke(), null);
             _a = Button("A", $"{Dev(HandSide.Right)}/{{PrimaryButton}}", () => FireModePressed?.Invoke(), null);
-            _b = Button("B", $"{Dev(HandSide.Right)}/{{SecondaryButton}}", () => ReloadPressed?.Invoke(), null);
+            _b = Button("B", $"{Dev(HandSide.Right)}/{{SecondaryButton}}", () => BoltCatchPressed?.Invoke(), null);
             _menu = Button("Menu", $"{Dev(HandSide.Left)}/{{MenuButton}}", () => MenuPressed?.Invoke(), null); // ≡
             _move = new InputAction("Move", InputActionType.Value, $"{Dev(HandSide.Left)}/{{Primary2DAxis}}", expectedControlType: "Vector2");
             _turn = new InputAction("Turn", InputActionType.Value, $"{Dev(HandSide.Right)}/{{Primary2DAxis}}", expectedControlType: "Vector2");

@@ -261,13 +261,49 @@ namespace VRFPS.Tests
             Assert.Less(Quaternion.Angle(before, HostRig.Current.transform.rotation), 0.5f, "pas de visée entre les mains");
         }
 
+        /// <summary>B (arrêtoir, E10) : glissière tirée + B → bloquée ouverte (balle chambrée éjectée) ; B → libérée.</summary>
         [UnityTest]
-        public IEnumerator Rifle_HasNoSlideToGrab()
+        public IEnumerator B_WhilePulled_LocksOpen_ThenB_Releases()
         {
-            yield return Stand();
-            Assert.IsTrue(HostLoadout.Equip(HostLoadout.Inventory.FindModel(WeaponId.Rifle).Value, HandSide.Right));
+            yield return HoldPistol();
+            yield return GrabSlide();
+            yield return Pull(0.045f);
+            Assert.IsTrue(HostSlide.BoltCatch(), "B accepté glissière tirée");
+            yield return null; yield return null; yield return null;
+            Assert.IsFalse(HostSlide.Holds(HandSide.Left), "bloquée : la main la lâche");
+            yield return Release();
+            Assert.AreEqual(0.045f, Travel(HostRig.Current), 0.002f, "reste ouverte");
+            Assert.AreEqual(new AmmoState(14, false, 30), HostMags.View(HostPistol), "balle chambrée éjectée, rien ne remonte");
+            Assert.IsTrue(HostSlide.IsOpen(HostPistol) || HostMags.Mirror.Chamber(HostPistol).BoltLocked);
+            Assert.IsTrue(HostSlide.BoltCatch(), "B accepté culasse bloquée");
+            yield return new WaitForSeconds(0.2f);
+            Assert.AreEqual(0f, Travel(HostRig.Current), 0.001f, "libérée");
+            Assert.AreEqual(new AmmoState(13, true, 30), HostMags.View(HostPistol), "balle suivante chambrée");
+        }
+
+        [UnityTest]
+        public IEnumerator B_ClosedSlide_DoesNothing()
+        {
+            yield return HoldPistol();
+            Assert.IsFalse(HostSlide.BoltCatch());
             yield return null; yield return null;
-            Assert.IsFalse(HostSlide.TryGrab(HandSide.Left, HostRig.Current.transform.position));
+            Assert.AreEqual(new AmmoState(14, true, 30), HostMags.View(HostPistol));
+            yield return GrabSlide();
+            yield return Pull(0.02f);
+            Assert.IsFalse(HostSlide.BoltCatch(), "sous le seuil : pas de blocage");
+            yield return Release();
+            Assert.AreEqual(0f, Travel(HostRig.Current), 0.001f);
+        }
+
+        /// <summary>Une pièce mobile ne sert jamais de prise à deux mains (choix utilisateur 2026-12-09).</summary>
+        [UnityTest]
+        public IEnumerator MovingPart_NeverSupportGrip()
+        {
+            yield return HoldPistol();
+            HostAvatar.LeftHand.position = HostRig.Current.ActionZone.bounds.center;
+            yield return null;
+            Assert.IsFalse(HostRig.TryGrabWeapon(HandSide.Left), "main sur la glissière : pas de soutien");
+            Assert.IsNull(HostLoadout.GripModel.BarrelHand);
         }
     }
 }

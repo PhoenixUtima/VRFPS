@@ -400,6 +400,56 @@ namespace VRFPS.Weapons
         [Rpc(SendTo.NotOwner)]
         void RackFxRpc(uint weapon, bool spent) => RackEjected?.Invoke(new ItemId(weapon), spent);
 
+        /// <summary>Propriétaire : B, culasse tirée → bloquée ouverte (arrêtoir, E10).</summary>
+        public void RequestLockOpen(ItemId weapon)
+        {
+            if (IsOwner) LockOpenRpc(weapon.Value);
+        }
+
+        /// <summary>Propriétaire : B, culasse bloquée → libérée (arrêtoir, E10).</summary>
+        public void RequestReleaseLock(ItemId weapon)
+        {
+            if (IsOwner) ReleaseLockRpc(weapon.Value);
+        }
+
+        [Rpc(SendTo.Server)]
+        void LockOpenRpc(uint weapon, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerLockOpen(new ItemId(weapon));
+        }
+
+        [Rpc(SendTo.Server)]
+        void ReleaseLockRpc(uint weapon, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerReleaseLock(new ItemId(weapon));
+        }
+
+        /// <summary>Hôte : bloque la culasse ouverte (la balle chambrée part, montrée aux autres). Arme sans arrêtoir : refusé.</summary>
+        public bool ServerLockOpen(ItemId weapon)
+        {
+            var r = default(RackResult);
+            bool ok = ServerApply(l =>
+            {
+                var c = l.Chamber(weapon);
+                if (c == null || !ActionRules.HasBoltCatch(c.Model)) return false;
+                r = l.LockOpen(weapon);
+                return true;
+            });
+            if (ok && (r.EjectedLive || r.EjectedSpent) && IsSpawned) RackFxRpc(weapon.Value, r.EjectedSpent && !r.EjectedLive);
+            return ok;
+        }
+
+        /// <summary>Hôte : libère la culasse bloquée (elle avance et chambre). Pas bloquée ou sans arrêtoir : refusé.</summary>
+        public bool ServerReleaseLock(ItemId weapon) => ServerApply(l =>
+        {
+            var c = l.Chamber(weapon);
+            if (c == null || !c.BoltLocked || !ActionRules.HasBoltCatch(c.Model)) return false;
+            l.ReleaseLock(weapon);
+            return true;
+        });
+
         /// <summary>Propriétaire : le chargeur de cette main s'engage dans l'arme tenue par l'autre main.</summary>
         public void RequestInsert(ItemId weapon, HandSide hand)
         {

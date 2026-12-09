@@ -172,6 +172,34 @@ namespace VRFPS.Core
             return new RackResult(live, spent, c.Chambered);
         }
 
+        /// <summary>
+        /// Arrêtoir (B, culasse tirée) : la balle chambrée (ou la douille) part, la culasse reste bloquée ouverte, rien
+        /// ne remonte. Refusé (rien) pour les armes sans arrêtoir (<see cref="ActionRules.HasBoltCatch"/>) ou inconnues.
+        /// </summary>
+        public RackResult LockOpen(ItemId weapon)
+        {
+            var c = Chamber(weapon);
+            if (c == null || !ActionRules.HasBoltCatch(c.Model)) return default;
+            bool live = c.Chambered, spent = c.Spent;
+            c.Chambered = false;
+            c.Spent = false;
+            c.BoltLocked = true;
+            return new RackResult(live, spent, false);
+        }
+
+        /// <summary>
+        /// Arrêtoir (B, culasse bloquée) : la culasse avance et reprend une balle ; chargeur vide ou absent, elle avance
+        /// à vide. Culasse pas bloquée, arme inconnue ou sans arrêtoir : rien.
+        /// </summary>
+        public RackResult ReleaseLock(ItemId weapon)
+        {
+            var c = Chamber(weapon);
+            if (c == null || !c.BoltLocked || !ActionRules.HasBoltCatch(c.Model)) return default;
+            if (!c.Chambered) Feed(c);
+            c.BoltLocked = false;
+            return new RackResult(false, false, c.Chambered);
+        }
+
         /// <summary>Tests et diagnostic : fixe les balles du chargeur inséré (ou du tube) et la chambre.</summary>
         public void ForceState(ItemId weapon, int loadedRounds, bool chambered)
         {

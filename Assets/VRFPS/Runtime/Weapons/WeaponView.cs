@@ -49,6 +49,11 @@ namespace VRFPS.Weapons
         /// l'axe du canon ; levée = rotation sur z (vers le haut, côté droit). Nul pour les autres armes.
         /// </summary>
         public Transform BoltLift;
+        /// <summary>
+        /// Levier d'armement (fusil d'assaut, E10) : <see cref="ActionMoving"/> ne suit que la main ; au tir et culasse
+        /// bloquée, seule la culasse vue dans la fenêtre (<see cref="EjectionBolt"/>) recule.
+        /// </summary>
+        public bool HandleStaysForward;
         /// <summary>Balle dans la chambre (fixe, dans le canon), montrée quand on entrouvre la glissière (contrôle de chambre).</summary>
         public GameObject ChamberRound;
         /// <summary>
