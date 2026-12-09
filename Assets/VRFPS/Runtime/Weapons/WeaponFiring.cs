@@ -29,8 +29,6 @@ namespace VRFPS.Weapons
         PlayerInputs _inputs;
         readonly Dictionary<ItemId, FireControl> _fire = new Dictionary<ItemId, FireControl>();
         readonly Dictionary<ItemId, (float last, float prev)> _serverShots = new Dictionary<ItemId, (float, float)>();
-        readonly Dictionary<ItemId, (float end, WeaponId model)> _serverReloadEnd = new Dictionary<ItemId, (float, WeaponId)>();
-        readonly List<ItemId> _done = new List<ItemId>();
         ItemId? _ownerLastInHand;
         uint _seq;
 
@@ -43,7 +41,6 @@ namespace VRFPS.Weapons
         /// <summary>Impact d'une balle ou d'un plomb (sur chaque machine).</summary>
         public static event Action<WeaponFiring, ImpactInfo> AnyImpact;
         /// <summary>Rechargement accepté par l'hôte (sur chaque machine).</summary>
-        public static event Action<WeaponFiring, WeaponId> AnyReloadStarted;
         /// <summary>Chez le propriétaire : gâchette pressée chargeur vide (clic à vide).</summary>
         public static event Action<WeaponFiring, WeaponId> AnyDryFire;
         /// <summary>Chez le propriétaire : mode de tir changé (A).</summary>
@@ -77,24 +74,14 @@ namespace VRFPS.Weapons
             _rig = GetComponent<WeaponRig>();
             _action = GetComponent<ActionGrip>();
             _pointer = GetComponent<ScreenPointer>();
-            if (IsServer) _loadout.Loadout.OnValueChanged += ServerOnLoadoutChanged;
             if (!IsOwner) return;
             _inputs = FindAnyObjectByType<PlayerInputs>();
-            if (_inputs)
-            {
-                _inputs.ReloadPressed += OnReloadPressed;
-                _inputs.FireModePressed += OnFireModePressed;
-            }
+            if (_inputs) _inputs.FireModePressed += OnFireModePressed;
         }
 
         public override void OnNetworkDespawn()
         {
-            if (IsServer) _loadout.Loadout.OnValueChanged -= ServerOnLoadoutChanged;
-            if (_inputs)
-            {
-                _inputs.ReloadPressed -= OnReloadPressed;
-                _inputs.FireModePressed -= OnFireModePressed;
-            }
+            if (_inputs) _inputs.FireModePressed -= OnFireModePressed;
         }
 
         // ---------- Propriétaire ----------
@@ -102,14 +89,12 @@ namespace VRFPS.Weapons
         void Update()
         {
             if (!IsSpawned) return;
-            if (IsServer) ServerTickReloads();
             if (!IsOwner) return;
 
             var inHand = _loadout.InHandItem;
             if (inHand.HasValue && !_loadout.Inventory.Contains(inHand.Value)) inHand = null; // état partagé pas encore publié
             if (inHand != _ownerLastInHand)
             {
-                if (_ownerLastInHand.HasValue && _fire.TryGetValue(_ownerLastInHand.Value, out var prev)) prev.CancelReload();
                 if (inHand.HasValue) Control(inHand.Value).SetMode(_loadout.Inventory.Get(inHand.Value).Mode);
                 _ownerLastInHand = inHand;
             }
@@ -124,7 +109,7 @@ namespace VRFPS.Weapons
             if (_action && _action.IsOpen(item)) held = false; // glissière tirée à la main : la gâchette ne fait rien
             if (_pointer && _pointer.ConsumeTrigger(held)) held = false; // écran visé : la gâchette clique, aucune balle
             bool chambered = _mags.View(item).Chambered;
-            if (held && !_triggerWasHeld && !chambered && !fire.IsReloading && fire.Mode != FireMode.Safe)
+            if (held && !_triggerWasHeld && !chambered && fire.Mode != FireMode.Safe)
                 AnyDryFire?.Invoke(this, id);
             _triggerWasHeld = held;
             int shots = fire.Tick(Time.time, held, chambered);
@@ -154,20 +139,9 @@ namespace VRFPS.Weapons
             if (TryModelOf(item, out var model)) LocalShot?.Invoke(model);
         }
 
-        public void RequestReload(ItemId item)
-        {
-            if (IsOwner) ReloadRpc(item.Value);
-        }
-
         /// <summary>Numéro de l'arme en main chez le propriétaire, s'il est déjà dans son inventaire.</summary>
         ItemId? OwnerInHand =>
             _loadout.InHandItem is ItemId i && _loadout.Inventory.Contains(i) ? i : (ItemId?)null;
-
-        void OnReloadPressed()
-        {
-            if (!(OwnerInHand is ItemId item)) return;
-            if (Control(item).BeginReload(Time.time, _mags.Mirror.CanQuickSwap(item))) RequestReload(item);
-        }
 
         void OnFireModePressed()
         {
@@ -186,19 +160,6 @@ namespace VRFPS.Weapons
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return; // seul le propriétaire tire avec ses armes
             ServerShot(new ItemId(item), origin, direction, seq);
-        }
-
-        [Rpc(SendTo.Server)]
-        void ReloadRpc(uint item, RpcParams rpc = default)
-        {
-            if (rpc.Receive.SenderClientId != OwnerClientId) return;
-            ServerReload(new ItemId(item));
-        }
-
-        void ServerOnLoadoutChanged(Net.LoadoutNet previous, Net.LoadoutNet now)
-        {
-            // Changer d'arme annule le rechargement en cours, sans perdre de balles.
-            if (previous.InHandItem != now.InHandItem) _serverReloadEnd.Clear();
         }
 
         /// <summary>Dernier tir à moins de MinGapFraction × intervalle, ou deux tirs en moins de 2 × CadenceTolerance × intervalle.</summary>
@@ -233,14 +194,13 @@ namespace VRFPS.Weapons
             ShotFxRpc((byte)id, origin, direction, points.ToArray(), normals.ToArray(), kinds.ToArray());
         }
 
-        /// <summary>Hôte : seulement l'exemplaire en main d'après l'état partagé, hors rechargement et SÉCU.</summary>
+        /// <summary>Hôte : seulement l'exemplaire en main d'après l'état partagé, hors SÉCU.</summary>
         bool ServerAccept(ItemId item, out WeaponId id)
         {
             var net = _loadout.Loadout.Value;
             id = default;
             if (item.IsNone || net.InHandItem != item || !net.TryFind(item, out var entry)) return false;
             id = entry.Model;
-            if (_serverReloadEnd.ContainsKey(item)) return false;
             if (entry.Slot.Mode == FireMode.Safe) return false; // SÉCU publiée par le propriétaire
             float now = Time.time;
             (float last, float prev)? history = _serverShots.TryGetValue(item, out var h) ? h : null;
@@ -248,32 +208,6 @@ namespace VRFPS.Weapons
             if (!_mags.ServerConsumeShot(item)) return false;
             _serverShots[item] = (now, history?.last ?? float.NegativeInfinity);
             return true;
-        }
-
-        void ServerReload(ItemId item)
-        {
-            var net = _loadout.Loadout.Value;
-            if (item.IsNone || net.InHandItem != item || !net.TryFind(item, out var entry) || _serverReloadEnd.ContainsKey(item)) return;
-            var id = entry.Model;
-            var spec = WeaponCatalog.Get(id);
-            if (!_mags.ServerCanQuickSwap(item)) return;
-            _serverReloadEnd[item] = (Time.time + spec.ReloadSeconds, id);
-            ReloadFxRpc((byte)id);
-        }
-
-        [Rpc(SendTo.ClientsAndHost)]
-        void ReloadFxRpc(byte weapon) => AnyReloadStarted?.Invoke(this, (WeaponId)weapon);
-
-        void ServerTickReloads()
-        {
-            if (_serverReloadEnd.Count == 0) return;
-            _done.Clear();
-            foreach (var kv in _serverReloadEnd) if (Time.time >= kv.Value.end) _done.Add(kv.Key);
-            foreach (var item in _done)
-            {
-                _serverReloadEnd.Remove(item);
-                _mags.ServerQuickSwap(item);
-            }
         }
 
         static Vector3 Spread(Vector3 dir, float spreadDeg, System.Random rng)

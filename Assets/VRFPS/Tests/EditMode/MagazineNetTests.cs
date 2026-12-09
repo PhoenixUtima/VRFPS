@@ -66,6 +66,16 @@ namespace VRFPS.Tests
             Assert.AreEqual(6, back.TubeRounds);
             Assert.IsTrue(back.Chambered);
             Assert.IsFalse(back.BoltLocked);
+            Assert.IsFalse(back.Spent);
+        }
+
+        [Test]
+        public void ChamberNet_RoundTrip_Spent()
+        {
+            var c = new ChamberState(ItemId.Make(2, ItemCreator.Owner, 3), WeaponId.Shotgun) { TubeRounds = 7, Spent = true };
+            var back = RoundTrip(ChamberNet.From(c)).ToState();
+            Assert.IsTrue(back.Spent);
+            Assert.IsFalse(back.Chambered);
         }
 
         [Test]

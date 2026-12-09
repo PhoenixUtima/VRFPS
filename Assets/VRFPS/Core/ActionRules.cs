@@ -29,10 +29,19 @@ namespace VRFPS.Core
         public const float GrabReach = 0.03f;
 
         /// <summary>
-        /// Arme dont la culasse s'arme à la main : l'insertion d'un chargeur ne chambre pas. Pistolet seul pour
-        /// l'instant (choix utilisateur 2026-12-08) ; les autres gardent le chambrage provisoire d'E4.
+        /// Arme dont l'action se manœuvre à la main (culasse du pistolet, pompe du fusil à pompe) : l'insertion d'un
+        /// chargeur ne chambre pas (choix utilisateur 2026-12-08) ; les autres gardent le chambrage provisoire d'E4.
         /// </summary>
-        public static bool ByHand(WeaponId id) => id == WeaponId.Pistol;
+        public static bool ByHand(WeaponId id) => id == WeaponId.Pistol || id == WeaponId.Shotgun;
+
+        /// <summary>
+        /// Arme à manœuvrer après chaque tir (fusil à pompe ; le verrou s'y ajoutera en E9) : le tir laisse la douille
+        /// dans la chambre, sans reprendre de cartouche.
+        /// </summary>
+        public static bool CyclesByHand(WeaponId id) => id == WeaponId.Shotgun;
+
+        /// <summary>Recul de la main du canon ignoré avant que la pompe ne bouge (visée à deux mains : pas de tremblement).</summary>
+        public const float PumpDeadZone = 0.01f;
 
         public static ActionRule For(WeaponId id) => id switch
         {

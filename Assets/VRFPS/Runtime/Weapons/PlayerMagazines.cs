@@ -36,6 +36,10 @@ namespace VRFPS.Weapons
         public readonly NetworkVariable<byte> ChestShells = new NetworkVariable<byte>(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        /// <summary>Mains qui tiennent une cartouche de fusil à pompe (bit 1 = gauche, bit 2 = droite).</summary>
+        public readonly NetworkVariable<byte> ShellHands = new NetworkVariable<byte>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         /// <summary>Miroir de l'état publié, sur chaque machine.</summary>
         public MagazineLedger Mirror { get; private set; } = new MagazineLedger(new AmmoSettings(), null);
 
@@ -70,6 +74,7 @@ namespace VRFPS.Weapons
             Magazines.OnListChanged += OnMagazinesChanged;
             Chambers.OnListChanged += OnChambersChanged;
             ChestShells.OnValueChanged += OnShellsChanged;
+            ShellHands.OnValueChanged += OnShellsChanged;
             LastShotSeq.OnValueChanged += OnShotAcked;
             Mode.OnValueChanged += OnModeChanged;
             if (_loadout) _loadout.Loadout.OnValueChanged += OnLoadoutChanged;
@@ -89,6 +94,7 @@ namespace VRFPS.Weapons
             Magazines.OnListChanged -= OnMagazinesChanged;
             Chambers.OnListChanged -= OnChambersChanged;
             ChestShells.OnValueChanged -= OnShellsChanged;
+            ShellHands.OnValueChanged -= OnShellsChanged;
             LastShotSeq.OnValueChanged -= OnShotAcked;
             Mode.OnValueChanged -= OnModeChanged;
             if (_loadout) _loadout.Loadout.OnValueChanged -= OnLoadoutChanged;
@@ -128,7 +134,7 @@ namespace VRFPS.Weapons
             var settings = Server != null ? Server.Settings
                 : Mirror.Settings.Mode == mode ? Mirror.Settings : new AmmoSettings { Mode = mode };
             if (!ReferenceEquals(Mirror.Settings, settings)) Mirror = new MagazineLedger(settings, null);
-            Mirror.Restore(mags, chambers, ChestShells.Value);
+            Mirror.Restore(mags, chambers, ChestShells.Value, ShellHands.Value);
             _pouchesDirty = true;
             if (IsOwner)
             {
@@ -193,14 +199,6 @@ namespace VRFPS.Weapons
         }
 
         public bool ServerConsumeShot(ItemId weapon) => ServerApply(l => l.ConsumeShot(weapon));
-        public bool ServerCanQuickSwap(ItemId weapon)
-        {
-            if (Server == null) return false;
-            EnsureWeapons();
-            return Server.CanQuickSwap(weapon);
-        }
-
-        public bool ServerQuickSwap(ItemId weapon) => ServerApply(l => l.QuickSwap(weapon));
         public void ServerRefillAll() => ServerApply(l => { l.RefillAll(); return true; });
 
         /// <summary>Hôte : nouveaux réglages du menu. Mode et chargeurs au sol valent tout de suite, la dotation au prochain remplissage.</summary>
@@ -222,6 +220,8 @@ namespace VRFPS.Weapons
             Sync(Chambers, Server.Chambers, ChamberNet.From);
             byte shells = (byte)Math.Clamp(Server.ChestShells, 0, 255);
             if (ChestShells.Value != shells) ChestShells.Value = shells;
+            byte hands = (byte)Server.ShellHands;
+            if (ShellHands.Value != hands) ShellHands.Value = hands;
         }
 
         static void Sync<TNet, TState>(NetworkList<TNet> list, IReadOnlyList<TState> states, Func<TState, TNet> convert)

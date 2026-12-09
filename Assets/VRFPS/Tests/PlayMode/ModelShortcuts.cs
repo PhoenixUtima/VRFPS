@@ -34,8 +34,6 @@ namespace VRFPS.Tests
         public static void RequestFire(this WeaponFiring f, WeaponId model, Vector3 origin, Vector3 direction) =>
             f.RequestFire(ItemOf(f, model), origin, direction);
 
-        public static void RequestReload(this WeaponFiring f, WeaponId model) => f.RequestReload(ItemOf(f, model));
-
         public static WeaponState Get(this WeaponInventory inv, WeaponId model) =>
             inv.Get(inv.FindModel(model) ?? throw new AssertionException($"aucun {model} dans l'inventaire"));
         public static WeaponLocation Location(this WeaponInventory inv, WeaponId model) =>

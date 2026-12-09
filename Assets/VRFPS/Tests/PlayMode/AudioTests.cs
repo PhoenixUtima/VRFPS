@@ -228,18 +228,6 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator Reload_Shotgun_PlaysShellInserts()
-        {
-            yield return Equip(WeaponId.Shotgun);
-            Firing.RequestFire(WeaponId.Shotgun, Origin, Vector3.up); // une cartouche de moins, sinon pas de rechargement
-            yield return null; yield return null;
-            using var log = new PlayedLog();
-            Firing.RequestReload(WeaponId.Shotgun);
-            yield return log.WaitFor(SoundId.ShellInsert, 2f);
-            Assert.IsTrue(log.FirstTime(SoundId.ShellInsert).HasValue, "cartouche glissée dans le tube");
-        }
-
-        [UnityTest]
         public IEnumerator Grabbing_TheWeapon_PlaysGrab()
         {
             yield return null; yield return null;

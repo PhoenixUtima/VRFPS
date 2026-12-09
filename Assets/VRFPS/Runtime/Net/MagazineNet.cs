@@ -39,10 +39,10 @@ namespace VRFPS.Net
         public override int GetHashCode() => HashCode.Combine(_id, _weapon, _type, _rounds, _where, _slot);
     }
 
-    /// <summary>État d'une arme vu par tous : chargeur inséré ou tube, chambre, culasse bloquée.</summary>
+    /// <summary>État d'une arme vu par tous : chargeur inséré ou tube, chambre, culasse bloquée, douille en chambre.</summary>
     public struct ChamberNet : INetworkSerializable, IEquatable<ChamberNet>
     {
-        const byte ChamberedBit = 1, BoltLockedBit = 2;
+        const byte ChamberedBit = 1, BoltLockedBit = 2, SpentBit = 4;
 
         ItemId _weapon, _inserted;
         byte _model, _tube, _flags;
@@ -52,13 +52,14 @@ namespace VRFPS.Net
         public static ChamberNet From(ChamberState c) => new ChamberNet
         {
             _weapon = c.Weapon, _inserted = c.Inserted, _model = (byte)c.Model, _tube = (byte)c.TubeRounds,
-            _flags = (byte)((c.Chambered ? ChamberedBit : 0) | (c.BoltLocked ? BoltLockedBit : 0)),
+            _flags = (byte)((c.Chambered ? ChamberedBit : 0) | (c.BoltLocked ? BoltLockedBit : 0) | (c.Spent ? SpentBit : 0)),
         };
 
         public ChamberState ToState() => new ChamberState(_weapon, (WeaponId)_model)
         {
             Inserted = _inserted, TubeRounds = _tube,
             Chambered = (_flags & ChamberedBit) != 0, BoltLocked = (_flags & BoltLockedBit) != 0,
+            Spent = (_flags & SpentBit) != 0,
         };
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter

@@ -15,7 +15,7 @@ namespace VRFPS.Audio
     /// à l'auditeur, recalculé chaque image ; pas d'effet Doppler (la tête bouge trop en VR).</item>
     /// <item>File de sons différés : retard de propagation (distance / 343 m/s), séquences de rechargement,
     /// pompe et verrou après le tir, douilles.</item>
-    /// <item>Branché sur les événements du jeu : WeaponFiring.AnyShot / AnyImpact / AnyReloadStarted / AnyDryFire /
+    /// <item>Branché sur les événements du jeu : WeaponFiring.AnyShot / AnyImpact / AnyDryFire /
     /// AnyFireModeChanged, Target.AnyDownChanged ; observe la prise de l'arme et le viseur du joueur local.</item>
     /// <item>Ambiance : vent en boucle (2D), oiseaux au hasard autour du stand, pas sur le gravier selon la marche de la tête.</item>
     /// </list>
@@ -175,7 +175,6 @@ namespace VRFPS.Audio
         {
             WeaponFiring.AnyShot += OnShot;
             WeaponFiring.AnyImpact += OnImpact;
-            WeaponFiring.AnyReloadStarted += OnReload;
             WeaponFiring.AnyDryFire += OnDryFire;
             WeaponFiring.AnyFireModeChanged += OnFireMode;
             Target.AnyDownChanged += OnTargetDown;
@@ -185,7 +184,6 @@ namespace VRFPS.Audio
         {
             WeaponFiring.AnyShot -= OnShot;
             WeaponFiring.AnyImpact -= OnImpact;
-            WeaponFiring.AnyReloadStarted -= OnReload;
             WeaponFiring.AnyDryFire -= OnDryFire;
             WeaponFiring.AnyFireModeChanged -= OnFireMode;
             Target.AnyDownChanged -= OnTargetDown;
@@ -382,16 +380,6 @@ namespace VRFPS.Audio
             _recentImpacts.Add((now, info.Point, info.Surface));
             var id = info.Surface == ImpactSurface.Steel ? SoundId.SteelDing : SoundId.ImpactDirt;
             PlayPropagated(id, info.Point, info.Weapon == WeaponId.Shotgun ? 0.8f : 1f);
-        }
-
-        void OnReload(WeaponFiring f, WeaponId weapon)
-        {
-            var loadout = f.GetComponent<PlayerLoadout>();
-            var mags = f.GetComponent<PlayerMagazines>();
-            var item = loadout ? loadout.InHandItem : null;
-            var ammo = mags && item.HasValue ? mags.View(item.Value) : new AmmoState(0, false, WeaponCatalog.Get(weapon).ReserveAmmo);
-            int loaded = ammo.Chambered ? ammo.Magazine + 1 : 0;
-            foreach (var c in ReloadSequence.For(weapon, loaded, ammo.Reserve)) AddWeaponCue(f, weapon, c.Time, c.Id);
         }
 
         void OnDryFire(WeaponFiring f, WeaponId weapon) => PlayNow(SoundId.DryFire, WeaponTransform(f).position, 1f, true, 1f);

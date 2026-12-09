@@ -23,6 +23,8 @@ namespace VRFPS.Core
         public IReadOnlyList<ChamberState> Chambers => _chambers;
         /// <summary>Cartouches de fusil à pompe sur la cartouchière.</summary>
         public int ChestShells { get; private set; }
+        /// <summary>Mains qui tiennent une cartouche de fusil à pompe : bit 1 = gauche, bit 2 = droite.</summary>
+        public int ShellHands { get; private set; }
 
         public MagazineLedger(AmmoSettings settings, ItemIdAllocator ids)
         {
@@ -76,6 +78,7 @@ namespace VRFPS.Core
             }
             c.Chambered = true;
             c.BoltLocked = false;
+            c.Spent = false;
         }
 
         /// <summary>Vide les poches et la cartouchière, puis applique la dotation de départ (rangs 0..n-1 par type).</summary>
@@ -134,30 +137,39 @@ namespace VRFPS.Core
 
         /// <summary>
         /// Un tir : refusé si l'arme est inconnue ou sa chambre vide. Sinon la chambre se vide, puis une balle est
-        /// reprise du chargeur ou du tube ; à vide, la culasse reste bloquée.
+        /// reprise du chargeur ou du tube ; à vide, la culasse reste bloquée. Arme à manœuvrer après chaque tir
+        /// (<see cref="ActionRules.CyclesByHand"/>) : la douille reste dans la chambre, rien n'est repris.
         /// </summary>
         public bool ConsumeShot(ItemId weapon)
         {
             var c = Chamber(weapon);
             if (c == null || !c.Chambered) return false;
             c.Chambered = false;
+            if (ActionRules.CyclesByHand(c.Model))
+            {
+                c.Spent = true;
+                c.BoltLocked = false;
+                return true;
+            }
             Feed(c);
             return true;
         }
 
         /// <summary>
-        /// Culasse tirée au-delà du seuil puis relâchée : éjecte la balle chambrée (perdue), puis reprend une balle du
-        /// chargeur ; à vide, la culasse reste bloquée ouverte, sans chargeur elle se referme. Arme inconnue : rien.
+        /// Culasse (ou pompe) tirée au-delà du seuil puis revenue : éjecte la balle chambrée (perdue) ou la douille, puis
+        /// reprend une balle du chargeur ou du tube ; à vide, la culasse reste bloquée ouverte, sans chargeur elle se
+        /// referme. Le fusil à pompe ne reste jamais bloqué. Arme inconnue : rien.
         /// </summary>
         public RackResult Rack(ItemId weapon)
         {
             var c = Chamber(weapon);
             if (c == null) return default;
-            bool live = c.Chambered;
+            bool live = c.Chambered, spent = c.Spent;
             c.Chambered = false;
+            c.Spent = false;
             Feed(c);
-            if (!IsTube(c) && c.Inserted.IsNone) c.BoltLocked = false;
-            return new RackResult(live, c.Chambered);
+            if (IsTube(c) || c.Inserted.IsNone) c.BoltLocked = false;
+            return new RackResult(live, spent, c.Chambered);
         }
 
         /// <summary>Tests et diagnostic : fixe les balles du chargeur inséré (ou du tube) et la chambre.</summary>
@@ -173,34 +185,6 @@ namespace VRFPS.Core
 
         /// <summary>Cartouches que contient le tube plein : MagazineSize − 1 (la dernière est chambrée), soit 7 + 1.</summary>
         public static int TubeCapacity(WeaponId model) => WeaponCatalog.Get(model).MagazineSize - 1;
-
-        int ShellsToLoad(ChamberState c)
-        {
-            int room = TubeCapacity(c.Model) - c.TubeRounds;
-            return System.Math.Max(0, Settings.Mode == GameMode.Creative ? room : System.Math.Min(room, ChestShells));
-        }
-
-        /// <summary>B possible : voir <see cref="QuickSwap"/>. Faux pour une arme à chargeur amovible (E4 : à la main).</summary>
-        public bool CanQuickSwap(ItemId weapon)
-        {
-            var c = Chamber(weapon);
-            return c != null && IsTube(c) && ShellsToLoad(c) > 0;
-        }
-
-        /// <summary>
-        /// B, réservé au tube jusqu'à E8 : charge les cartouches de la cartouchière (créatif : sans en retirer), puis
-        /// armement automatique si la chambre est vide. Les armes à chargeur se rechargent à la main (E4).
-        /// </summary>
-        public bool QuickSwap(ItemId weapon)
-        {
-            if (!CanQuickSwap(weapon)) return false;
-            var c = Chamber(weapon);
-            int n = ShellsToLoad(c);
-            c.TubeRounds += n;
-            if (Settings.Mode != GameMode.Creative) ChestShells -= n;
-            if (!c.Chambered) Feed(c);
-            return true;
-        }
 
         // ---------- E4 : retirer et insérer à la main ----------
 
@@ -253,13 +237,66 @@ namespace VRFPS.Core
         }
 
         /// <summary>Remplace tout l'état (miroir reconstruit depuis l'état publié par l'hôte).</summary>
-        public void Restore(IEnumerable<MagazineState> magazines, IEnumerable<ChamberState> chambers, int chestShells)
+        public void Restore(IEnumerable<MagazineState> magazines, IEnumerable<ChamberState> chambers, int chestShells,
+            int shellHands = 0)
         {
             _mags.Clear();
             _mags.AddRange(magazines);
             _chambers.Clear();
             _chambers.AddRange(chambers);
             ChestShells = chestShells;
+            ShellHands = shellHands & 3;
+        }
+
+        // ---------- E8 : cartouches de fusil à pompe tenues en main ----------
+
+        static int Bit(HandSide hand) => hand == HandSide.Left ? 1 : 2;
+
+        /// <summary>Cette main tient une cartouche de fusil à pompe.</summary>
+        public bool ShellInHand(HandSide hand) => (ShellHands & Bit(hand)) != 0;
+
+        /// <summary>
+        /// La main prend une cartouche sur la cartouchière (créatif : sans en retirer). Refusé si elle tient déjà une
+        /// cartouche ou un chargeur, ou si la cartouchière est vide.
+        /// </summary>
+        public bool TakeShell(HandSide hand)
+        {
+            if (ShellInHand(hand) || InHand(hand) != null) return false;
+            bool creative = Settings.Mode == GameMode.Creative;
+            if (!creative && ChestShells <= 0) return false;
+            if (!creative) ChestShells--;
+            ShellHands |= Bit(hand);
+            return true;
+        }
+
+        /// <summary>
+        /// La cartouche de cette main entre dans le tube de l'arme. Refusé si l'arme est inconnue ou sans tube, si le
+        /// tube est plein ou si la main n'a pas de cartouche. La pompe peut être ouverte ou fermée.
+        /// </summary>
+        public bool LoadShell(ItemId weapon, HandSide hand)
+        {
+            var c = Chamber(weapon);
+            if (c == null || !IsTube(c) || !ShellInHand(hand) || c.TubeRounds >= TubeCapacity(c.Model)) return false;
+            c.TubeRounds++;
+            ShellHands &= ~Bit(hand);
+            return true;
+        }
+
+        /// <summary>La cartouche de cette main retourne sur la cartouchière (créatif : elle disparaît).</summary>
+        public bool ReturnShell(HandSide hand)
+        {
+            if (!ShellInHand(hand)) return false;
+            ShellHands &= ~Bit(hand);
+            if (Settings.Mode != GameMode.Creative) ChestShells++;
+            return true;
+        }
+
+        /// <summary>La cartouche de cette main tombe : elle est perdue.</summary>
+        public bool DropShell(HandSide hand)
+        {
+            if (!ShellInHand(hand)) return false;
+            ShellHands &= ~Bit(hand);
+            return true;
         }
 
         /// <summary>Vue d'affichage d'une arme : balles chargées, chambre, balles en poche du même type.</summary>
@@ -303,7 +340,7 @@ namespace VRFPS.Core
         /// </summary>
         public bool TakeFromChest(AmmoType type, HandSide hand)
         {
-            if (InHand(hand) != null) return false;
+            if (InHand(hand) != null || ShellInHand(hand)) return false;
             var pouch = PouchMags(type);
             if (pouch.Count == 0) return false;
             if (Settings.Mode == GameMode.Creative)
@@ -350,7 +387,7 @@ namespace VRFPS.Core
         public bool PickUp(ItemId mag, HandSide hand)
         {
             var m = Mag(mag);
-            if (m == null || m.Where != MagLocation.Dropped || InHand(hand) != null) return false;
+            if (m == null || m.Where != MagLocation.Dropped || InHand(hand) != null || ShellInHand(hand)) return false;
             _droppedAt.Remove(m.Id);
             PutInHand(m, hand);
             return true;

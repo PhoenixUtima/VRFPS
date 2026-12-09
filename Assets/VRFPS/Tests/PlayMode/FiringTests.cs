@@ -213,55 +213,27 @@ namespace VRFPS.Tests
             Assert.AreEqual(12f, t.LastDamage);
         }
 
-        // B ne recharge plus que le fusil à pompe (E4 : les chargeurs se changent à la main).
+        // E8 : B ne recharge plus rien ; le fusil à pompe se pompe après chaque tir.
 
         [UnityTest]
-        public IEnumerator Server_ShotgunReload_LoadsShellsAfterDelay()
+        public IEnumerator Server_Shotgun_SecondShotRefusedUntilPumped()
         {
+            var t = Target(new Vector3(4f, 4f, 0.2f));
             yield return Equip(WeaponId.Shotgun);
             var s = Item(WeaponId.Shotgun);
-            Mags.ServerForceState(s, 2, true);
-            Firing.RequestReload(WeaponId.Shotgun);
+            Firing.RequestFire(WeaponId.Shotgun, Origin, Vector3.forward);
+            yield return new WaitForSeconds(1.2f); // au-delà de l'intervalle de tir
+            Assert.IsTrue(Mags.Mirror.Chamber(s).Spent, "douille gardée en chambre");
+            Firing.RequestFire(WeaponId.Shotgun, Origin, Vector3.forward);
+            yield return null; yield return null;
+            Assert.AreEqual(8, t.Hits, "second tir sans pomper refusé");
+            Assert.IsTrue(Mags.ServerRack(s));
             yield return null;
-            Assert.AreEqual(2, Mags.Mirror.Chamber(s).TubeRounds);
-            yield return new WaitForSeconds(3.2f);
-            Assert.AreEqual(7, Mags.Mirror.Chamber(s).TubeRounds);
-            Assert.AreEqual(8 - 5, Mags.Mirror.ChestShells);
-        }
-
-        [UnityTest]
-        public IEnumerator Server_EmptyShotgunReload_Rechambers()
-        {
-            yield return Equip(WeaponId.Shotgun);
-            var s = Item(WeaponId.Shotgun);
-            Mags.ServerForceState(s, 0, false);
-            Firing.RequestReload(WeaponId.Shotgun);
-            yield return new WaitForSeconds(3.2f);
             Assert.IsTrue(Mags.Mirror.Chamber(s).Chambered);
             Assert.AreEqual(6, Mags.Mirror.Chamber(s).TubeRounds);
-        }
-
-        [UnityTest]
-        public IEnumerator Server_PistolReload_DoesNothing_MagsByHand()
-        {
-            yield return Equip(WeaponId.Pistol);
-            Mags.ServerForceState(Item(WeaponId.Pistol), 2, true);
-            Firing.RequestReload(WeaponId.Pistol);
-            yield return new WaitForSeconds(1.8f);
-            Assert.AreEqual(new AmmoState(2, true, 30), Mags.View(Item(WeaponId.Pistol)));
-        }
-
-        [UnityTest]
-        public IEnumerator Server_SwitchWeapon_CancelsReload_KeepsAmmo()
-        {
-            yield return Equip(WeaponId.Shotgun);
-            var s = Item(WeaponId.Shotgun);
-            Mags.ServerForceState(s, 2, true);
-            Firing.RequestReload(WeaponId.Shotgun);
-            yield return null;
-            yield return Equip(WeaponId.Rifle);
-            yield return new WaitForSeconds(3.2f);
-            Assert.AreEqual(2, Mags.Mirror.Chamber(s).TubeRounds);
+            Firing.RequestFire(WeaponId.Shotgun, Origin, Vector3.forward);
+            yield return null; yield return null;
+            Assert.AreEqual(16, t.Hits, "tir après la pompe");
         }
     }
 }

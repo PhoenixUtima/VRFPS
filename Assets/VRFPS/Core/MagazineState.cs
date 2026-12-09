@@ -32,6 +32,8 @@ namespace VRFPS.Core
         public int TubeRounds;
         public bool Chambered;
         public bool BoltLocked;
+        /// <summary>Douille vide restée dans la chambre (arme à manœuvrer après chaque tir) : éjectée à la manœuvre.</summary>
+        public bool Spent;
 
         public ChamberState(ItemId weapon, WeaponId model)
         {
@@ -40,14 +42,15 @@ namespace VRFPS.Core
         }
     }
 
-    /// <summary>Ce qu'une manœuvre de culasse a fait : balle éjectée (perdue), nouvelle balle chambrée.</summary>
+    /// <summary>Ce qu'une manœuvre a fait : balle éjectée (perdue) ou douille éjectée, nouvelle balle chambrée.</summary>
     public readonly struct RackResult
     {
-        public readonly bool EjectedLive, Chambered;
+        public readonly bool EjectedLive, EjectedSpent, Chambered;
 
-        public RackResult(bool ejectedLive, bool chambered)
+        public RackResult(bool ejectedLive, bool ejectedSpent, bool chambered)
         {
             EjectedLive = ejectedLive;
+            EjectedSpent = ejectedSpent;
             Chambered = chambered;
         }
     }

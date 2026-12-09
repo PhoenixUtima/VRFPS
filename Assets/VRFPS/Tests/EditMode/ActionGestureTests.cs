@@ -14,12 +14,20 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void ByHand_PistolOnly()
+        public void ByHand_PistolAndShotgun()
         {
             Assert.IsTrue(ActionRules.ByHand(WeaponId.Pistol));
             Assert.IsFalse(ActionRules.ByHand(WeaponId.Rifle));
-            Assert.IsFalse(ActionRules.ByHand(WeaponId.Shotgun));
+            Assert.IsTrue(ActionRules.ByHand(WeaponId.Shotgun));
             Assert.IsFalse(ActionRules.ByHand(WeaponId.Sniper));
+        }
+
+        [Test]
+        public void CyclesByHand_ShotgunOnly()
+        {
+            Assert.IsTrue(ActionRules.CyclesByHand(WeaponId.Shotgun));
+            Assert.IsFalse(ActionRules.CyclesByHand(WeaponId.Pistol));
+            Assert.IsFalse(ActionRules.CyclesByHand(WeaponId.Rifle));
         }
 
         [Test]

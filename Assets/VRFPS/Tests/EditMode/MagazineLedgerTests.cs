@@ -112,11 +112,167 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Shotgun_FeedsFromTube()
+        public void Shotgun_FeedsFromTube_WhenPumped()
         {
             var l = New(); var s = W(WeaponId.Shotgun);
             Assert.IsTrue(l.ConsumeShot(s));
+            l.Rack(s);
             Assert.AreEqual(6, l.Chamber(s).TubeRounds);
+        }
+
+        // --- E8 : fusil à pompe manœuvré à la main, cartouches tenues en main ---
+
+        [Test]
+        public void Shotgun_Shot_LeavesSpentCase_NoFeed()
+        {
+            var l = New(); var s = W(WeaponId.Shotgun);
+            Assert.IsTrue(l.ConsumeShot(s));
+            var c = l.Chamber(s);
+            Assert.IsFalse(c.Chambered);
+            Assert.IsTrue(c.Spent);
+            Assert.IsFalse(c.BoltLocked);
+            Assert.AreEqual(7, c.TubeRounds);
+            Assert.IsFalse(l.ConsumeShot(s), "second tir sans pomper refusé");
+        }
+
+        [Test]
+        public void Rack_Shotgun_AfterShot_EjectsSpentAndFeeds()
+        {
+            var l = New(); var s = W(WeaponId.Shotgun); l.ConsumeShot(s);
+            var r = l.Rack(s);
+            Assert.IsTrue(r.EjectedSpent);
+            Assert.IsFalse(r.EjectedLive);
+            Assert.IsTrue(r.Chambered);
+            Assert.IsFalse(l.Chamber(s).Spent);
+            Assert.AreEqual(6, l.Chamber(s).TubeRounds);
+        }
+
+        [Test]
+        public void Rack_Shotgun_ChamberedLive_LosesOne()
+        {
+            var l = New(); var s = W(WeaponId.Shotgun);
+            var r = l.Rack(s);
+            Assert.IsTrue(r.EjectedLive);
+            Assert.IsFalse(r.EjectedSpent);
+            Assert.IsTrue(r.Chambered);
+            Assert.AreEqual(6, l.Chamber(s).TubeRounds);
+        }
+
+        [Test]
+        public void Rack_Shotgun_EmptyTube_NeverLocksOpen()
+        {
+            var l = New(); var s = W(WeaponId.Shotgun); l.ForceState(s, 0, true); l.ConsumeShot(s);
+            var r = l.Rack(s);
+            Assert.IsFalse(r.Chambered);
+            Assert.IsFalse(l.Chamber(s).BoltLocked);
+            Assert.IsFalse(l.Chamber(s).Spent);
+        }
+
+        [Test]
+        public void Rifle_Shot_StillAutoFeeds()
+        {
+            var l = New(); var r = W(WeaponId.Rifle); l.ConsumeShot(r);
+            Assert.IsTrue(l.Chamber(r).Chambered);
+            Assert.IsFalse(l.Chamber(r).Spent);
+        }
+
+        [Test]
+        public void RefillAll_ClearsSpentCase()
+        {
+            var l = New(); var s = W(WeaponId.Shotgun); l.ConsumeShot(s); l.RefillAll();
+            Assert.IsFalse(l.Chamber(s).Spent);
+            Assert.IsTrue(l.Chamber(s).Chambered);
+        }
+
+        [Test]
+        public void TakeShell_Real_TakesFromChest_OnePerHand()
+        {
+            var l = New(); Assert.AreEqual(8, l.ChestShells);
+            Assert.IsTrue(l.TakeShell(HandSide.Left));
+            Assert.AreEqual(7, l.ChestShells);
+            Assert.IsTrue(l.ShellInHand(HandSide.Left));
+            Assert.IsFalse(l.ShellInHand(HandSide.Right));
+            Assert.IsFalse(l.TakeShell(HandSide.Left), "une à la fois");
+            Assert.AreEqual(1, l.ShellHands);
+            Assert.IsTrue(l.TakeShell(HandSide.Right));
+            Assert.AreEqual(3, l.ShellHands);
+        }
+
+        [Test]
+        public void TakeShell_Refused_WhenChestEmpty()
+        {
+            var l = New(new AmmoSettings { StartShells = 0 });
+            Assert.IsFalse(l.TakeShell(HandSide.Left));
+            Assert.AreEqual(0, l.ShellHands);
+        }
+
+        [Test]
+        public void TakeShell_Refused_WhenHandHoldsMag_AndMagRefused_WhenHandHoldsShell()
+        {
+            var l = New();
+            Assert.IsTrue(l.TakeFromChest(AmmoType.Rifle556, HandSide.Left));
+            Assert.IsFalse(l.TakeShell(HandSide.Left), "main qui tient un chargeur");
+            Assert.IsTrue(l.TakeShell(HandSide.Right));
+            Assert.IsFalse(l.TakeFromChest(AmmoType.Rifle556, HandSide.Right), "main qui tient une cartouche");
+        }
+
+        [Test]
+        public void TakeShell_Creative_ChestUnchanged()
+        {
+            var l = New(GameMode.Creative); int n = l.ChestShells;
+            Assert.IsTrue(l.TakeShell(HandSide.Left));
+            Assert.AreEqual(n, l.ChestShells);
+        }
+
+        [Test]
+        public void LoadShell_AddsToTube_HandEmpty()
+        {
+            var l = New(); var s = W(WeaponId.Shotgun); l.ForceState(s, 5, true); l.TakeShell(HandSide.Left);
+            Assert.IsTrue(l.LoadShell(s, HandSide.Left));
+            Assert.AreEqual(6, l.Chamber(s).TubeRounds);
+            Assert.IsFalse(l.ShellInHand(HandSide.Left));
+        }
+
+        [Test]
+        public void LoadShell_TubeFull_StaysInHand()
+        {
+            var l = New(); var s = W(WeaponId.Shotgun); l.TakeShell(HandSide.Left);
+            Assert.IsFalse(l.LoadShell(s, HandSide.Left));
+            Assert.IsTrue(l.ShellInHand(HandSide.Left));
+            Assert.AreEqual(7, l.Chamber(s).TubeRounds);
+        }
+
+        [Test]
+        public void LoadShell_Refused_ForMagWeaponOrNoShell()
+        {
+            var l = New(); var s = W(WeaponId.Shotgun); l.ForceState(s, 3, true);
+            Assert.IsFalse(l.LoadShell(s, HandSide.Left), "main vide");
+            l.TakeShell(HandSide.Left);
+            Assert.IsFalse(l.LoadShell(W(WeaponId.Rifle), HandSide.Left), "arme à chargeur");
+            Assert.IsTrue(l.ShellInHand(HandSide.Left));
+        }
+
+        [Test]
+        public void ReturnShell_BackToChest_DropShell_Lost()
+        {
+            var l = New(); l.TakeShell(HandSide.Left); l.TakeShell(HandSide.Right);
+            Assert.IsTrue(l.ReturnShell(HandSide.Left));
+            Assert.AreEqual(7, l.ChestShells);
+            Assert.IsTrue(l.DropShell(HandSide.Right));
+            Assert.AreEqual(7, l.ChestShells);
+            Assert.AreEqual(0, l.ShellHands);
+            Assert.IsFalse(l.ReturnShell(HandSide.Left), "plus rien en main");
+            Assert.IsFalse(l.DropShell(HandSide.Right));
+        }
+
+        [Test]
+        public void Restore_KeepsShellHands()
+        {
+            var l = New(); l.TakeShell(HandSide.Right);
+            var m = new MagazineLedger(l.Settings, null);
+            m.Restore(l.Magazines, l.Chambers, l.ChestShells, l.ShellHands);
+            Assert.IsTrue(m.ShellInHand(HandSide.Right));
+            Assert.IsFalse(m.ShellInHand(HandSide.Left));
         }
 
         [Test]
@@ -125,7 +281,7 @@ namespace VRFPS.Tests
             Assert.IsFalse(New().ConsumeShot(ItemId.Make(1, ItemCreator.Owner, 99)));
         }
 
-        // --- E4 : retirer et insérer à la main ; B réservé au tube ---
+        // --- E4 : retirer et insérer à la main ---
 
         [Test]
         public void TakeFromWeapon_RequiresSafe_WhenRoundsLeft()
@@ -264,44 +420,6 @@ namespace VRFPS.Tests
             Assert.AreEqual(30, l.LoadedRounds(r));
             Assert.AreEqual(12, l.Magazines.Single(m => m.Id.Equals(old)).Rounds);
             Assert.AreEqual(before, l.LoadedRounds(r) + 1 + l.ChestRounds(AmmoType.Rifle556));
-        }
-
-        [Test]
-        public void QuickSwap_OnlyForTube()
-        {
-            var l = New(); var r = W(WeaponId.Rifle); var s = W(WeaponId.Shotgun);
-            l.ForceState(r, 3, true);
-            Assert.IsFalse(l.CanQuickSwap(r));
-            Assert.IsFalse(l.QuickSwap(r));
-            l.ForceState(s, 2, true);
-            Assert.IsTrue(l.CanQuickSwap(s));
-            var creative = New(GameMode.Creative); creative.ForceState(r, 3, true);
-            Assert.IsFalse(creative.CanQuickSwap(r), "créatif aussi : on recharge à la main");
-        }
-
-        [Test]
-        public void QuickSwap_Shotgun_LoadsShellsFromChest()
-        {
-            var l = New(); var s = W(WeaponId.Shotgun); l.ForceState(s, 2, true);
-            Assert.IsTrue(l.QuickSwap(s));
-            Assert.AreEqual(7, l.Chamber(s).TubeRounds, "tube de 7 (+ 1 chambrée)");
-            Assert.AreEqual(3, l.ChestShells);
-        }
-
-        /// <summary>Pompe neuve : 7 + 1, tube déjà plein (décision de utilisateur-52, relecture point 3).</summary>
-        [Test]
-        public void QuickSwap_NewShotgun_Refused()
-        {
-            Assert.IsFalse(New().CanQuickSwap(W(WeaponId.Shotgun)));
-        }
-
-        [Test]
-        public void QuickSwap_Shotgun_Refused_WhenTubeFullOrNoShells()
-        {
-            var l = New(); var s = W(WeaponId.Shotgun); l.ForceState(s, 7, true);
-            Assert.IsFalse(l.QuickSwap(s), "tube plein");
-            var empty = New(new AmmoSettings { StartShells = 0 }); empty.ForceState(s, 2, true);
-            Assert.IsFalse(empty.QuickSwap(s), "plus de cartouches");
         }
 
         [Test]
