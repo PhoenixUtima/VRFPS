@@ -159,6 +159,33 @@ namespace VRFPS.Weapons
             return true;
         }
 
+        /// <summary>
+        /// Propriétaire (R4, créatif) : l'arme entre au sac — elle quitte l'inventaire comme au râtelier (balles oubliées
+        /// chez l'hôte). Renvoie son état (modèle, viseur, position sur le rail), ou null.
+        /// </summary>
+        public WeaponState StoreInBag(ItemId item)
+        {
+            if (!IsOwner || !Inventory.Contains(item)) return null;
+            var state = Inventory.Get(item);
+            return ReturnToRack(item) ? state : null;
+        }
+
+        /// <summary>
+        /// Propriétaire (R4, créatif) : sort du sac un exemplaire neuf de cette arme, avec son viseur et sa position sur le
+        /// rail, en main par la poignée. Limite d'exemplaires du râtelier.
+        /// </summary>
+        public bool TakeFromBag(BagItem item, HandSide hand)
+        {
+            if (!IsOwner || item.Kind != BagKind.Weapon || !CanTakeFromRack(item.Model)) return false;
+            var state = WeaponState.CreateDefault(Ids.Next(), WeaponCatalog.Get(item.Model));
+            state.Optic = item.Optic;
+            state.RailPos = item.RailPos;
+            if (!Inventory.TryAdd(state)) return false;
+            GripModel.ForceGrip(hand);
+            Publish();
+            return true;
+        }
+
         /// <summary>Hôte : arme reposée — ses balles et son suivi sont oubliés (sauf si elle est au sol).</summary>
         [Rpc(SendTo.Server)]
         void ReturnedToRackRpc(uint item, RpcParams rpc = default)
@@ -332,17 +359,27 @@ namespace VRFPS.Weapons
 
         /// <summary>
         /// Propriétaire, en créatif : rappelle une de ses armes au sol à plus de 10 m, dans un étui libre qui l'accepte
-        /// (<see cref="RecallRules"/>). Prédit comme une prise ; l'hôte revérifie mode, porteur et distance.
+        /// (<see cref="RecallRules"/>), sinon dans le sac (R4 ; balles oubliées comme au râtelier). Prédit comme une
+        /// prise ; l'hôte revérifie mode, porteur et distance.
         /// </summary>
         public bool Recall(DroppedWeapon weapon)
         {
             if (!IsOwner || !weapon || !weapon.IsSpawned || Inventory.Contains(weapon.Item)) return false;
             float distance = Vector3.Distance(HeadPosition, weapon.transform.position);
-            if (!RecallRules.CanRecall(Mode, weapon.Carrier, OwnerClientId, distance, Inventory.CanCarry(weapon.Id))) return false;
-            if (!Inventory.TryStore(DroppedWeapon.StateFrom(weapon))) return false;
-            Publish();
+            bool holster = Inventory.CanCarry(weapon.Id);
+            var bag = GetComponent<VRFPS.Player.PlayerBag>();
+            bool toBag = !holster && bag && bag.AcceptsRecall;
+            if (!RecallRules.CanRecall(Mode, weapon.Carrier, OwnerClientId, distance, holster || toBag)) return false;
+            var state = DroppedWeapon.StateFrom(weapon);
+            if (toBag) bag.StoreRecalled(state);
+            else
+            {
+                if (!Inventory.TryStore(state)) return false;
+                Publish();
+            }
             weapon.Hide();
             ClaimDroppedRpc(weapon.NetworkObjectId, weapon.Item.Value, true);
+            if (toBag) ReturnedToRackRpc(weapon.Item.Value); // après la prise : ses balles sont oubliées (exemplaire neuf à la sortie)
             return true;
         }
 
@@ -378,8 +415,10 @@ namespace VRFPS.Weapons
         void ClaimRefusedRpc(uint item)
         {
             var id = new ItemId(item);
-            if (!Inventory.Contains(id)) return;
-            LoseWeapon(id);
+            var bag = GetComponent<VRFPS.Player.PlayerBag>();
+            bool inBag = bag && bag.ForgetRecalled(id);
+            if (!inBag && !Inventory.Contains(id)) return;
+            if (!inBag) LoseWeapon(id);
             var copy = DroppedWeapon.On(NetworkManager).FirstOrDefault(w => w.Item == id);
             if (copy) copy.Show();
         }

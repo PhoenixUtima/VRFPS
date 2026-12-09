@@ -26,6 +26,7 @@ namespace VRFPS.Weapons
         PlayerLoadout _loadout;
         PlayerInputs _inputs;
         HolsterRig _holsters;
+        VRFPS.Player.PlayerBag _bag;
         ShellBandolier _shells;
         WeaponView _view;
         BoxCollider[] _body;
@@ -53,6 +54,7 @@ namespace VRFPS.Weapons
             _avatar = GetComponent<PlayerAvatar>();
             _loadout = GetComponent<PlayerLoadout>();
             _holsters = GetComponent<HolsterRig>();
+            _bag = GetComponent<VRFPS.Player.PlayerBag>();
             _shells = GetComponent<ShellBandolier>();
             _loadout.Changed += Refresh;
             Refresh();
@@ -140,6 +142,9 @@ namespace VRFPS.Weapons
             // avec la vitesse de l'arme).
             var palm = Palm(hand);
             var held = _loadout.Inventory.InHand;
+            // Au-dessus du sac ouvert (R4) : rangée en créatif ; en réel, vibration de refus puis lâcher normal.
+            if (held.HasValue && _bag && _bag.TryStoreWeapon(hand, palm, _view && _view.GripPoint ? _view.GripPoint.position : (Vector3?)null, held.Value))
+                return true;
             if (held.HasValue && NearOwnSlot(palm, _loadout.Inventory.Get(held.Value).Model) && _loadout.ReturnToRack(held.Value))
             {
                 Haptics.Pulse(hand, 0.5f, 0.05f);

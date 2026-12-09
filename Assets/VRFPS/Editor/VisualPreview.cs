@@ -602,6 +602,33 @@ namespace VRFPS.EditorTools
             Shoot(cam, eye, pose.position, "bag_from_eyes", 70f, 1400, 900);
             Shoot(cam, pose.position + new Vector3(0.45f, 0.3f, -0.35f), pose.position, "bag_3q", 55f, 1400, 900);
             Object.DestroyImmediate(bag);
+
+            // Page ARMES du sac créatif : onglets, flèches, une arme par tuile avec son viseur.
+            bag = Object.Instantiate(prefab, pose.position, pose.rotation);
+            grid = new GameObject("Grid").transform;
+            grid.SetParent(bag.transform, false);
+            grid.localPosition = new Vector3(-size.x * 0.5f, 0.004f, size.y * 0.5f);
+            var panel = Shader.Find("VRFPS/Panel");
+            var plates = new Renderer[3];
+            VRFPS.Player.PlayerBag.CreateCreativeUi(grid, VRFPS.Player.PlayerBag.TabMaterial(panel, false), plates, out var pageLabel);
+            plates[0].sharedMaterial = VRFPS.Player.PlayerBag.TabMaterial(panel, true);
+            pageLabel.text = "1/2";
+            var weapons = player.GetComponent<VRFPS.Weapons.WeaponRig>().Prefabs;
+            var models = new[] { VRFPS.Core.WeaponId.Rifle, VRFPS.Core.WeaponId.Sniper, VRFPS.Core.WeaponId.Shotgun, VRFPS.Core.WeaponId.Pistol, VRFPS.Core.WeaponId.Rifle };
+            for (int k = 0; k < models.Length; k++)
+            {
+                var spec = VRFPS.Core.WeaponCatalog.Get(models[k]);
+                var tile = VRFPS.Core.CreativeBagLayout.Tile(k, VRFPS.Core.BagPage.Weapons);
+                var holder = new GameObject("Tile").transform;
+                holder.SetParent(grid, false);
+                holder.localPosition = new Vector3(tile.center.x, 0f, -tile.center.y);
+                VRFPS.Weapons.WeaponDisplay.BuildCopy(weapons[(int)models[k]], optics,
+                    new VRFPS.Net.WeaponSlotNet(k == 4 ? VRFPS.Core.Optic.Thermal : VRFPS.Core.WeaponState.DefaultOptic(models[k]), spec.RailDefault, VRFPS.Core.FireMode.Semi),
+                    holder, false);
+                VRFPS.Player.PlayerBag.FitInto(holder, tile.size, longAlongRows: false);
+            }
+            Shoot(cam, eye, pose.position, "bag_creative", 70f, 1400, 900);
+            Object.DestroyImmediate(bag);
             Debug.Log("[VRFPS] capture sac OK");
         }
 

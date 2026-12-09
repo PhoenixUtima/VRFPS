@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using TMPro;
 using Unity.Netcode;
 using UnityEngine;
 using VRFPS.Audio;
@@ -17,6 +18,8 @@ namespace VRFPS.Player
     /// Ranger : lâcher au-dessus du sac ouvert un chargeur, une cartouche de chasse ou un viseur. Prendre : gâchette
     /// latérale sur l'objet, main libre. Chargeurs et cartouches comptés par l'hôte (registre des munitions), le reste
     /// (viseurs, places) est local ; le contenu se réaligne sur le registre, prises et rangements en route compris.
+    /// En créatif : sans limite, armes comprises, en pages ARMES / CHARGEURS / VISEURS de 4 × 3 tuiles
+    /// (<see cref="CreativeBagLayout"/>), onglets et flèches pressés à la gâchette latérale.
     /// Repère de la vue : celui de <see cref="BagLayout.BagPose"/> ; quadrillage sous <see cref="Grid"/> (origine au coin
     /// du haut à gauche, x = colonnes, −z = rangées, +y vers le joueur).
     /// </summary>
@@ -44,6 +47,7 @@ namespace VRFPS.Player
         public InventoryBag Contents { get; private set; } = new InventoryBag(GameMode.Real);
 
         PlayerAvatar _avatar;
+        WeaponRig _rig;
         HolsterRig _holsters;
         PlayerLoadout _loadout;
         PlayerMagazines _mags;
@@ -68,6 +72,19 @@ namespace VRFPS.Player
         /// <summary>Copie affichée de chaque objet du sac, par numéro.</summary>
         readonly Dictionary<int, GameObject> _slotViews = new Dictionary<int, GameObject>();
 
+        /// <summary>Créatif : page affichée et rang de la page (◀ ▶).</summary>
+        public BagPage CurrentPage { get; private set; } = BagPage.Weapons;
+        public int PageIndex { get; private set; }
+        public int PageCount => CreativeBagLayout.PageCount(Contents.Page(CurrentPage).Count, CurrentPage);
+        /// <summary>Copies affichées (tests).</summary>
+        public int ShownCount => _slotViews.Values.Count(v => v);
+
+        Transform _creativeUi;
+        readonly Renderer[] _tabPlates = new Renderer[3];
+        TextMeshPro _pageLabel;
+        Material _tabIdle, _tabActive;
+        static readonly string[] TabNames = { "ARMES", "CHARGEURS", "VISEURS" };
+
         public bool IsOpen => _view && _view.gameObject.activeSelf;
         public Transform View => IsOpen ? _view : null;
         public Transform Grid => IsOpen ? _grid : null;
@@ -81,13 +98,30 @@ namespace VRFPS.Player
         /// <summary>Copie affichée de cet objet (tests), ou null.</summary>
         public GameObject SlotView(int serial) => _slotViews.TryGetValue(serial, out var v) && v ? v : null;
 
-        /// <summary>Centre du rectangle de cet objet sur le fond du sac ouvert, ou null.</summary>
+        /// <summary>Centre du rectangle (réel) ou de la tuile affichée (créatif) de cet objet, sac ouvert ; sinon null.</summary>
         public Vector3? SlotCenter(int serial)
         {
             if (!IsOpen) return null;
+            if (Contents.Mode == GameMode.Creative)
+            {
+                int k = ShownItems().FindIndex(i => i.Serial == serial);
+                return k >= 0 ? FromLayout(CreativeBagLayout.Tile(k, CurrentPage).center) : (Vector3?)null;
+            }
             var cell = Contents.CellOf(serial);
             return cell.HasValue ? _grid.TransformPoint(RectCenter(cell.Value)) : (Vector3?)null;
         }
+
+        /// <summary>Créatif : centre de l'onglet de cette page / d'une flèche, sur le fond du sac ouvert.</summary>
+        public Vector3 TabCenter(BagPage page) => FromLayout(CreativeBagLayout.Tab((int)page).center);
+        public Vector3 ArrowCenter(bool next) => FromLayout((next ? CreativeBagLayout.Next : CreativeBagLayout.Previous).center);
+
+        /// <summary>Point de la disposition créative (x à droite, y vers le bas) → monde.</summary>
+        Vector3 FromLayout(Vector2 p) => _grid.TransformPoint(new Vector3(p.x, 0f, -p.y));
+
+        /// <summary>Créatif : objets de la page affichée, au rang affiché.</summary>
+        List<BagItem> ShownItems() =>
+            Contents.Page(CurrentPage).Skip(PageIndex * CreativeBagLayout.TilesPerPageOf(CurrentPage))
+                .Take(CreativeBagLayout.TilesPerPageOf(CurrentPage)).ToList();
 
         /// <summary>Centre d'un rectangle de places, dans le repère du quadrillage.</summary>
         public static Vector3 RectCenter(RectInt r) =>
@@ -96,6 +130,7 @@ namespace VRFPS.Player
         void Awake()
         {
             _avatar = GetComponent<PlayerAvatar>();
+            _rig = GetComponent<WeaponRig>();
             _holsters = GetComponent<HolsterRig>();
             _loadout = GetComponent<PlayerLoadout>();
             _mags = GetComponent<PlayerMagazines>();
@@ -114,6 +149,7 @@ namespace VRFPS.Player
             _mags.Changed += Resync;
             _mags.BagTakeRefused += OnTakeRefused;
             _lastBagShells = _mags.Mirror.BagShells;
+            SyncMode();
             Resync();
         }
 
@@ -127,6 +163,8 @@ namespace VRFPS.Player
             if (_view) Destroy(_view.gameObject);
             foreach (var r in _rings) if (r) Destroy(r.gameObject);
             if (_ringMaterial) Destroy(_ringMaterial);
+            if (_tabIdle) Destroy(_tabIdle);
+            if (_tabActive) Destroy(_tabActive);
         }
 
         Quaternion BodyYaw() =>
@@ -155,6 +193,7 @@ namespace VRFPS.Player
                 }
                 ShowRing(hand, palm, head);
             }
+            SyncMode();
             if (HasExpired()) Resync();
         }
 
@@ -195,11 +234,50 @@ namespace VRFPS.Player
                 return true;
             }
             if (!HandEmpty(hand)) return false;
+            if (Contents.Mode == GameMode.Creative) return TryGrabCreative(hand, palm);
             var cell = CellUnder(palm, TakeReach);
             if (!cell.HasValue) return false;
             var serial = Contents.SerialAt(cell.Value.x, cell.Value.y);
-            if (!serial.HasValue) return false;
-            var item = Contents.Remove(serial.Value).Value;
+            return serial.HasValue && Take(hand, palm, serial.Value);
+        }
+
+        /// <summary>Créatif : onglet → sa page ; flèche → page voisine ; tuile → l'objet.</summary>
+        bool TryGrabCreative(HandSide hand, Vector3 palm)
+        {
+            var l = GridLocal(palm);
+            if (Mathf.Abs(l.y) > TakeReach) return false;
+            var hit = CreativeBagLayout.Hit(new Vector2(l.x, -l.z), CurrentPage);
+            switch (hit.Kind)
+            {
+                case CreativeHitKind.Tab:
+                    CurrentPage = (BagPage)hit.Index;
+                    PageIndex = 0;
+                    break;
+                case CreativeHitKind.Previous:
+                case CreativeHitKind.Next:
+                    PageIndex = Mathf.Clamp(PageIndex + (hit.Kind == CreativeHitKind.Next ? 1 : -1), 0, PageCount - 1);
+                    break;
+                case CreativeHitKind.Tile:
+                    var shown = ShownItems();
+                    return hit.Index < shown.Count && Take(hand, palm, shown[hit.Index].Serial);
+                default:
+                    return false;
+            }
+            RefreshViews();
+            Haptics.Pulse(hand, 0.15f, 0.02f);
+            return true;
+        }
+
+        /// <summary>La main prend cet objet du sac : il sort tout de suite ; l'hôte confirme chargeurs et cartouches.</summary>
+        bool Take(HandSide hand, Vector3 palm, int serial)
+        {
+            var item = Contents.Items.First(i => i.Serial == serial);
+            if (item.Kind == BagKind.Weapon && !(_loadout && _loadout.CanTakeFromRack(item.Model)))
+            {
+                Haptics.Pulse(hand, 0.1f, 0.02f); // limite d'exemplaires (ou plus de place) : l'arme reste dans le sac
+                return true;
+            }
+            Contents.Remove(serial);
             switch (item.Kind)
             {
                 case BagKind.Magazine:
@@ -216,9 +294,15 @@ namespace VRFPS.Player
                 case BagKind.Optic:
                     _rail.BeginCarry(hand, item.Optic);
                     break;
-                default:
-                    Contents.TryAdd(ref item); // armes : tâche suivante (créatif)
-                    return false;
+                case BagKind.Weapon:
+                    if (!_loadout.TakeFromBag(item, hand))
+                    {
+                        Contents.TryAdd(ref item);
+                        Haptics.Pulse(hand, 0.1f, 0.02f);
+                        RefreshViews();
+                        return true;
+                    }
+                    break;
             }
             RefreshViews();
             Haptics.Pulse(hand, 0.3f, 0.03f);
@@ -280,10 +364,85 @@ namespace VRFPS.Player
                     _rail.HandOff(hand);
                     break;
             }
+            ShowPageOf(item);
             RefreshViews();
             Haptics.Pulse(hand, 0.25f, 0.03f);
             ManeuverSounds.Play(this, SoundId.WeaponRelease, palm, 0.4f);
             return true;
+        }
+
+        /// <summary>Créatif : la page de l'objet rangé s'affiche, à son dernier rang (là où il vient d'arriver).</summary>
+        void ShowPageOf(BagItem item)
+        {
+            if (Contents.Mode != GameMode.Creative) return;
+            CurrentPage = InventoryBag.PageOf(item);
+            PageIndex = PageCount - 1;
+        }
+
+        /// <summary>
+        /// Propriétaire, arme lâchée par sa dernière main (la main ou la poignée au-dessus du sac ouvert). Créatif : elle
+        /// quitte l'inventaire comme au râtelier et entre au sac avec son viseur et sa position sur le rail (vrai). Réel :
+        /// vibration de refus, faux (elle tombe normalement).
+        /// </summary>
+        public bool TryStoreWeapon(HandSide hand, Vector3 palm, Vector3? grip, ItemId weapon)
+        {
+            if (!IsOwner || !IsOpen || !_loadout) return false;
+            if (!OverGrid(palm, StoreReach) && !(grip.HasValue && OverGrid(grip.Value, StoreReach))) return false;
+            if (Contents.Mode != GameMode.Creative)
+            {
+                Haptics.Pulse(hand, 0.1f, 0.02f);
+                return false;
+            }
+            var state = _loadout.StoreInBag(weapon);
+            if (state == null) return false;
+            var item = BagItem.OfWeapon(state.Model, state.Optic, state.RailPos, weapon);
+            Contents.TryAdd(ref item);
+            ShowPageOf(item);
+            RefreshViews();
+            Haptics.Pulse(hand, 0.5f, 0.05f);
+            return true;
+        }
+
+        /// <summary>Le rappel créatif peut passer par le sac (aucun étui libre).</summary>
+        public bool AcceptsRecall => IsOwner && Contents.Mode == GameMode.Creative;
+
+        /// <summary>Propriétaire : l'arme rappelée entre au sac (prédit ; <see cref="ForgetRecalled"/> si l'hôte refuse).</summary>
+        public void StoreRecalled(WeaponState state)
+        {
+            var item = BagItem.OfWeapon(state.Model, state.Optic, state.RailPos, state.Item);
+            Contents.TryAdd(ref item);
+            RefreshViews();
+        }
+
+        /// <summary>Rappel refusé par l'hôte : l'arme venue de cette source quitte le sac. Vrai si elle y était.</summary>
+        public bool ForgetRecalled(ItemId source)
+        {
+            var found = Contents.Items.Where(i => i.Kind == BagKind.Weapon && i.Source == source).Select(i => i.Serial).ToList();
+            foreach (var serial in found) Contents.Remove(serial);
+            if (found.Count > 0) RefreshViews();
+            return found.Count > 0;
+        }
+
+        /// <summary>
+        /// Le mode de partie vu par le propriétaire a changé : le sac passe dans ce mode. Ce qui en sort (armes ; en réel,
+        /// ce qui ne rentre plus) disparaît, l'hôte retire les chargeurs et cartouches concernés.
+        /// </summary>
+        void SyncMode()
+        {
+            if (!_mags) return;
+            var mode = (GameMode)_mags.Mode.Value;
+            if (mode == Contents.Mode) return;
+            var gone = Contents.SetMode(mode);
+            var mags = gone.Where(i => i.Kind == BagKind.Magazine).Select(i => i.Mag).ToArray();
+            int shells = gone.Count(i => i.Kind == BagKind.Shell);
+            float now = Time.time;
+            foreach (var g in gone.Where(i => i.Kind == BagKind.Magazine))
+                _pendingMags[g.Mag] = new PendingMag { Store = false, Type = g.Ammo, Since = now };
+            for (int k = 0; k < shells; k++) _pendingShells.Add(new PendingShell { Delta = -1, Since = now });
+            if (mags.Length > 0 || shells > 0) _mags.RequestDiscardFromBag(mags, shells);
+            PageIndex = 0;
+            if (_creativeUi) _creativeUi.gameObject.SetActive(mode == GameMode.Creative);
+            RefreshViews();
         }
 
         // ───────────── réalignement sur le registre ─────────────
@@ -347,27 +506,58 @@ namespace VRFPS.Player
             return new Vector2Int(col, row);
         }
 
-        /// <summary>Une copie réduite par objet rangé, centrée dans son rectangle (sac ouvert seulement).</summary>
+        /// <summary>
+        /// Une copie réduite par objet rangé, sac ouvert : centrée dans son rectangle (réel), ou dans sa tuile pour la page
+        /// affichée (créatif).
+        /// </summary>
         void RefreshViews()
         {
             if (!_grid) return;
-            var present = new HashSet<int>(Contents.Items.Select(i => i.Serial));
-            foreach (var serial in _slotViews.Keys.Where(s => !present.Contains(s)).ToList())
+            bool creative = Contents.Mode == GameMode.Creative;
+            if (creative) PageIndex = Mathf.Clamp(PageIndex, 0, PageCount - 1);
+            var shown = creative ? ShownItems() : Contents.Items.ToList();
+            var present = new HashSet<int>(shown.Select(i => i.Serial));
+            foreach (var serial in _slotViews.Keys.Where(k => !present.Contains(k)).ToList())
             {
                 if (_slotViews[serial]) Destroy(_slotViews[serial]);
                 _slotViews.Remove(serial);
             }
-            foreach (var item in Contents.Items)
+            for (int k = 0; k < shown.Count; k++)
             {
-                var cell = Contents.CellOf(item.Serial);
-                if (!cell.HasValue) continue;
+                var item = shown[k];
+                Vector3 center;
+                Vector2 rect;
+                if (creative)
+                {
+                    var tile = CreativeBagLayout.Tile(k, CurrentPage);
+                    center = new Vector3(tile.center.x, 0f, -tile.center.y);
+                    rect = tile.size;
+                }
+                else
+                {
+                    var cell = Contents.CellOf(item.Serial);
+                    if (!cell.HasValue) continue;
+                    center = RectCenter(cell.Value);
+                    rect = new Vector2(cell.Value.width, cell.Value.height) * BagLayout.CellSize;
+                }
                 if (!_slotViews.TryGetValue(item.Serial, out var view) || !view)
                     _slotViews[item.Serial] = view = BuildSlotView(item);
-                var r = cell.Value;
-                view.transform.localPosition = RectCenter(r);
+                view.transform.localPosition = center;
                 view.transform.localRotation = Quaternion.identity;
-                FitInto(view.transform, new Vector2(r.width, r.height) * BagLayout.CellSize);
+                FitInto(view.transform, rect, longAlongRows: !creative);
             }
+            RefreshCreativeUi();
+        }
+
+        void RefreshCreativeUi()
+        {
+            if (!_creativeUi) return;
+            bool creative = Contents.Mode == GameMode.Creative;
+            _creativeUi.gameObject.SetActive(creative);
+            if (!creative) return;
+            for (int i = 0; i < 3; i++)
+                if (_tabPlates[i] && _tabIdle) _tabPlates[i].sharedMaterial = i == (int)CurrentPage ? _tabActive : _tabIdle;
+            if (_pageLabel) _pageLabel.text = PageCount > 1 ? $"{PageIndex + 1}/{PageCount}" : "";
         }
 
         GameObject BuildSlotView(BagItem item)
@@ -394,6 +584,12 @@ namespace VRFPS.Player
                     var op = _optics && _optics.Prefabs != null && (int)item.Optic < _optics.Prefabs.Length ? _optics.Prefabs[(int)item.Optic] : null;
                     if (op) model = WeaponDisplay.BuildOpticCopy(op, holder.transform).gameObject;
                     break;
+                case BagKind.Weapon:
+                    var wp = _rig && _rig.Prefabs != null && (int)item.Model < _rig.Prefabs.Length ? _rig.Prefabs[(int)item.Model] : null;
+                    if (wp)
+                        model = WeaponDisplay.BuildCopy(wp, _optics ? _optics.Prefabs : null,
+                            new WeaponSlotNet(item.Optic, item.RailPos, FireMode.Semi), holder.transform, false).gameObject;
+                    break;
             }
             if (model)
             {
@@ -401,15 +597,16 @@ namespace VRFPS.Player
                 model.SetActive(true);
                 foreach (var c in model.GetComponentsInChildren<Collider>(true)) Destroy(c);
                 foreach (var rb in model.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
+                foreach (var b in model.GetComponentsInChildren<MonoBehaviour>(true)) b.enabled = false;
             }
             return holder;
         }
 
         /// <summary>
-        /// Couche la copie à plat, axe long le long des rangées (z du quadrillage), puis la réduit pour tenir dans son
-        /// rectangle, centrée, posée sur le fond.
+        /// Couche la copie à plat, axe long le long des rangées (z du quadrillage ; sinon le long des colonnes, x), puis la
+        /// réduit pour tenir dans son rectangle (x × z), centrée, posée sur le fond.
         /// </summary>
-        public static void FitInto(Transform holder, Vector2 rect)
+        public static void FitInto(Transform holder, Vector2 rect, bool longAlongRows = true)
         {
             if (holder.childCount == 0) return;
             var model = holder.GetChild(0);
@@ -421,7 +618,11 @@ namespace VRFPS.Player
             if (s.sqrMagnitude < 1e-8f) return;
             Vector3[] axes = { Vector3.right, Vector3.up, Vector3.forward };
             var order = new[] { 0, 1, 2 }.OrderByDescending(i => s[i]).ToArray();
-            model.localRotation = Quaternion.Inverse(Quaternion.LookRotation(axes[order[0]], axes[order[2]]));
+            var longest = axes[order[0]];
+            var thinnest = axes[order[2]];
+            model.localRotation = Quaternion.Inverse(longAlongRows
+                ? Quaternion.LookRotation(longest, thinnest)
+                : Quaternion.LookRotation(Vector3.Cross(longest, thinnest), thinnest));
             b = WeaponDisplay.LocalBounds(model, holder);
             float scale = Mathf.Min(1f, rect.x * SlotFill / Mathf.Max(b.size.x, 1e-4f), rect.y * SlotFill / Mathf.Max(b.size.z, 1e-4f));
             model.localScale = Vector3.one * scale;
@@ -446,7 +647,84 @@ namespace VRFPS.Player
             _handle = new GameObject("Handle").transform;
             _handle.SetParent(_view, false);
             _handle.localPosition = HandleLocal;
+            BuildCreativeUi();
             _view.gameObject.SetActive(false);
+        }
+
+        void BuildCreativeUi()
+        {
+            var shader = Shader.Find("VRFPS/Panel");
+            if (shader)
+            {
+                _tabIdle = TabMaterial(shader, false);
+                _tabActive = TabMaterial(shader, true);
+            }
+            _creativeUi = CreateCreativeUi(_grid, _tabIdle, _tabPlates, out _pageLabel);
+            _creativeUi.gameObject.SetActive(false);
+        }
+
+        /// <summary>Matériau d'une plaque d'onglet ou de flèche (page affichée : plus claire).</summary>
+        public static Material TabMaterial(Shader panel, bool active)
+        {
+            var m = new Material(panel);
+            m.SetColor("_Color", active ? new Color(0.42f, 0.5f, 0.3f, 0.95f) : new Color(0.18f, 0.21f, 0.14f, 0.95f));
+            m.SetFloat("_Edge", 0f);
+            m.SetFloat("_EdgeGlow", 0f);
+            return m;
+        }
+
+        /// <summary>
+        /// Onglets (plaques et noms), flèches et numéro de page, posés à plat sur le fond du sac créatif, sous
+        /// <paramref name="grid"/>. <paramref name="plates"/> reçoit les trois plaques d'onglet.
+        /// </summary>
+        public static Transform CreateCreativeUi(Transform grid, Material idle, Renderer[] plates, out TextMeshPro pageLabel)
+        {
+            var root = new GameObject("Creative").transform;
+            root.SetParent(grid, false);
+            for (int i = 0; i < 3; i++)
+            {
+                var r = CreativeBagLayout.Tab(i);
+                plates[i] = Plate(root, $"Tab {TabNames[i]}", r, idle);
+                Label(root, TabNames[i], r, 0.16f);
+            }
+            Plate(root, "Previous", CreativeBagLayout.Previous, idle);
+            Label(root, "<", CreativeBagLayout.Previous, 0.3f);
+            Plate(root, "Next", CreativeBagLayout.Next, idle);
+            Label(root, ">", CreativeBagLayout.Next, 0.3f);
+            var mid = new Rect(CreativeBagLayout.Previous.xMax, CreativeBagLayout.Previous.y,
+                CreativeBagLayout.Next.xMin - CreativeBagLayout.Previous.xMax, CreativeBagLayout.ArrowHeight);
+            pageLabel = Label(root, "", mid, 0.2f);
+            return root;
+        }
+
+        static Renderer Plate(Transform parent, string name, Rect r, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var col = go.GetComponent<Collider>();
+            if (Application.isPlaying) Destroy(col); else DestroyImmediate(col);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(r.center.x, 0.0015f, -r.center.y);
+            go.transform.localScale = new Vector3(r.width - 0.006f, 0.003f, r.height - 0.006f);
+            var rend = go.GetComponent<Renderer>();
+            if (mat) rend.sharedMaterial = mat;
+            rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return rend;
+        }
+
+        static TextMeshPro Label(Transform parent, string text, Rect r, float size)
+        {
+            var t = new GameObject("Label " + text).AddComponent<TextMeshPro>();
+            t.transform.SetParent(parent, false);
+            t.transform.localPosition = new Vector3(r.center.x, 0.0035f, -r.center.y);
+            t.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            t.rectTransform.sizeDelta = r.size;
+            t.fontSize = size;
+            t.alignment = TextAlignmentOptions.Center;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.color = new Color(0.92f, 0.9f, 0.82f);
+            t.text = text;
+            return t;
         }
 
         /// <summary>Poignée : au-dessus du bord du haut du sac (loin du joueur).</summary>
