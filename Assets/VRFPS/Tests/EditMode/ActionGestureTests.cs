@@ -61,5 +61,26 @@ namespace VRFPS.Tests
             s.Step(-0.1f);
             Assert.AreEqual(0f, s.Travel, 1e-6f);
         }
+
+        [Test]
+        public void PumpTravel_InsideDeadZone_IsZero() => Assert.AreEqual(0f, PumpTravel.From(0.40f, 0.392f, 0f, 0.085f));
+
+        [Test]
+        public void PumpTravel_PullBack_MinusDeadZone() => Assert.AreEqual(0.05f, PumpTravel.From(0.40f, 0.34f, 0f, 0.085f), 1e-5f);
+
+        [Test]
+        public void PumpTravel_ClampedAndKeepsBase()
+        {
+            Assert.AreEqual(0.085f, PumpTravel.From(0.40f, 0.20f, 0f, 0.085f), 1e-6f);
+            Assert.AreEqual(0.03f, PumpTravel.From(0.40f, 0.40f, 0.03f, 0.085f), 1e-5f, "reprise : la pompe reste où on l'a laissée");
+        }
+
+        [Test]
+        public void PumpTravel_ResumedOpen_PushesClosed_NoDeadZone()
+        {
+            Assert.AreEqual(0.01f, PumpTravel.From(0.40f, 0.42f, 0.03f, 0.085f), 1e-5f, "reprise ouverte : on la repousse");
+            Assert.AreEqual(0f, PumpTravel.From(0.40f, 0.45f, 0.03f, 0.085f), 1e-6f, "jusqu'en place");
+            Assert.AreEqual(0.035f, PumpTravel.From(0.40f, 0.395f, 0.03f, 0.085f), 1e-5f, "sans zone morte une fois ouverte");
+        }
     }
 }

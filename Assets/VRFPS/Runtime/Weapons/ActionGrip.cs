@@ -12,6 +12,9 @@ namespace VRFPS.Weapons
     /// <see cref="WeaponView.ActionZone"/>) et la fait reculer en tirant. Au seuil, la balle chambrée est éjectée ; au
     /// retour en place, l'hôte chambre (<see cref="PlayerMagazines.RequestRack"/>). Lâchée, ou si l'arme quitte la main,
     /// la glissière revient seule (ressort). Pistolet seul pour l'instant (<see cref="ActionRules.ByHand"/>).
+    /// Fusil à pompe (<see cref="ActionRules.CyclesByHand"/>, E8) : la main qui tient le canon est la pompe ; elle la
+    /// fait reculer en se rapprochant de la main de tir (<see cref="PumpTravel"/>). Lâchée, la pompe reste où elle est ;
+    /// si l'arme quitte la main, elle revient seule.
     /// </summary>
     [DefaultExecutionOrder(111)]
     public class ActionGrip : NetworkBehaviour
@@ -34,6 +37,13 @@ namespace VRFPS.Weapons
         float _base;
         bool _spring;
 
+        // Pompe de l'arme en main (fusil à pompe).
+        ActionStroke _pump;
+        ItemId _pumpItem = ItemId.None;
+        WeaponId _pumpModel;
+        HandSide? _pumpHand;
+        float _pumpRef, _pumpBase;
+
         void Awake()
         {
             _avatar = GetComponent<PlayerAvatar>();
@@ -52,7 +62,11 @@ namespace VRFPS.Weapons
         public bool Holds(HandSide hand) => _stroke != null && !_spring && _hand == hand;
 
         /// <summary>La glissière de cette arme est hors de sa place (tirée ou en train de revenir) : la gâchette ne fait rien.</summary>
-        public bool IsOpen(ItemId weapon) => _stroke != null && _item == weapon && _stroke.IsOpen;
+        public bool IsOpen(ItemId weapon) =>
+            (_stroke != null && _item == weapon && _stroke.IsOpen) || (_pump != null && _pumpItem == weapon && _pump.IsOpen);
+
+        /// <summary>Main qui tient la pompe (main du canon d'un fusil à pompe tenu à deux mains), null sinon.</summary>
+        public HandSide? PumpHand => _pump != null ? _pumpHand : null;
 
         public bool TryGrab(HandSide hand, Vector3 palm)
         {
@@ -70,7 +84,7 @@ namespace VRFPS.Weapons
             _spring = false;
             var c = _mags ? _mags.Mirror.Chamber(_item) : null;
             _base = c != null && c.BoltLocked ? rule.MaxTravel : 0f; // culasse bloquée : on la prend ouverte
-            Handle(_stroke.Step(_base), v);
+            Handle(_stroke.Step(_base), v, _item, _model, hand);
             if (_anim) _anim.SetManual(_item, _stroke.Travel, _stroke.IsOpen && !_stroke.PressCheck);
             Haptics.Pulse(hand, 0.2f, 0.02f);
             return true;
@@ -85,13 +99,15 @@ namespace VRFPS.Weapons
 
         void Update()
         {
-            if (!IsOwner || _stroke == null) return;
+            if (!IsOwner) return;
+            UpdatePump();
+            if (_stroke == null) return;
             var v = _rig ? _rig.Current : null;
             if (!v || v.Item != _item || HoldsWeapon(_hand) || !HoldsWeapon(Other(_hand))) _spring = true; // rangée, lâchée
             float travel = _spring
                 ? _stroke.Travel - ActionRules.For(_model).MaxTravel / SpringSeconds * Time.deltaTime
                 : _base + Vector3.Dot(_avatar.Hand(_hand).position - _palmAtGrab, v.transform.TransformDirection(v.ActionAxis));
-            Handle(_stroke.Step(travel), v);
+            Handle(_stroke.Step(travel), v, _item, _model, _hand);
             if (_spring && !_stroke.IsOpen)
             {
                 _stroke = null;
@@ -102,22 +118,76 @@ namespace VRFPS.Weapons
             if (_anim) _anim.SetManual(_item, _stroke.Travel, _stroke.IsOpen && !_stroke.PressCheck);
         }
 
-        void Handle(ActionEvent e, WeaponView v)
+        void UpdatePump()
         {
-            if (e == ActionEvent.None) return;
-            var pos = v ? v.transform.position : _avatar.Hand(_hand).position;
-            if (e == ActionEvent.Opened)
+            var v = _rig ? _rig.Current : null;
+            var inHand = _loadout ? _loadout.InHandItem : null;
+            bool held = v && v.ActionMoving && inHand.HasValue && v.Item == inHand.Value && ActionRules.CyclesByHand(v.Id);
+            if (_pump != null && (!held || v.Item != _pumpItem))
             {
-                var c = _mags ? _mags.Mirror.Chamber(_item) : null;
-                if (c != null && c.Chambered && v && v.Item == _item && FxManager.Instance) FxManager.Instance.EjectRound(v, _model);
-                Sfx.Play(SoundId.SlideRelease, pos, 0.35f);
-                Haptics.Pulse(_hand, 0.4f, 0.03f);
+                // Arme rangée, lâchée ou changée : la pompe revient seule (et chambre si elle avait été ouverte).
+                float back = _pump.Travel - ActionRules.For(_pumpModel).MaxTravel / SpringSeconds * Time.deltaTime;
+                Handle(_pump.Step(back), null, _pumpItem, _pumpModel, null);
+                if (!_pump.IsOpen)
+                {
+                    _pump = null;
+                    _pumpItem = ItemId.None;
+                    _pumpHand = null;
+                    if (_anim && _stroke == null) _anim.SetManual(ItemId.None, 0f);
+                }
                 return;
             }
-            if (_mags) _mags.RequestRack(_item);
-            Sfx.Play(SoundId.SlideRelease, pos, 0.9f);
-            Haptics.Pulse(_hand, 0.4f, 0.04f);
-            Haptics.Pulse(Other(_hand), 0.4f, 0.04f);
+            if (!held) return;
+            var rule = ActionRules.For(v.Id);
+            if (_pump == null)
+            {
+                _pump = new ActionStroke(rule);
+                _pumpItem = v.Item;
+                _pumpModel = v.Id;
+                _pumpHand = null;
+            }
+            var grip = _loadout.GripModel;
+            if (grip.BarrelHand.HasValue && grip.GripHand.HasValue)
+            {
+                var barrel = grip.BarrelHand.Value;
+                float spacing = Vector3.Dot(_avatar.Hand(barrel).position - _avatar.Hand(grip.GripHand.Value).position, v.transform.forward);
+                if (_pumpHand != barrel)
+                {
+                    // Prise (ou reprise) de la pompe : référence prise là où sont les mains, la pompe reste où elle est.
+                    _pumpHand = barrel;
+                    _pumpRef = spacing;
+                    _pumpBase = _pump.Travel;
+                }
+                Handle(_pump.Step(PumpTravel.From(_pumpRef, spacing, _pumpBase, rule.MaxTravel)), v, _pumpItem, _pumpModel, barrel);
+            }
+            else _pumpHand = null; // main du canon lâchée : la pompe garde sa course
+            if (_anim) _anim.SetManual(_pumpItem, _pump.Travel, _pump.IsOpen && !_pump.PressCheck);
+        }
+
+        void Handle(ActionEvent e, WeaponView v, ItemId item, WeaponId model, HandSide? hand)
+        {
+            if (e == ActionEvent.None) return;
+            var pos = v ? v.transform.position : transform.position;
+            var sound = ActionRules.CyclesByHand(model) ? SoundId.PumpRack : SoundId.SlideRelease;
+            if (e == ActionEvent.Opened)
+            {
+                var c = _mags ? _mags.Mirror.Chamber(item) : null;
+                if (c != null && v && v.Item == item && FxManager.Instance)
+                {
+                    if (c.Chambered) FxManager.Instance.EjectRound(v, model);
+                    else if (c.Spent) FxManager.Instance.EjectSpent(v, model);
+                }
+                Sfx.Play(sound, pos, 0.35f);
+                if (hand.HasValue) Haptics.Pulse(hand.Value, 0.4f, 0.03f);
+                return;
+            }
+            if (_mags) _mags.RequestRack(item);
+            Sfx.Play(sound, pos, 0.9f);
+            if (hand.HasValue)
+            {
+                Haptics.Pulse(hand.Value, 0.4f, 0.04f);
+                Haptics.Pulse(Other(hand.Value), 0.4f, 0.04f);
+            }
         }
     }
 }

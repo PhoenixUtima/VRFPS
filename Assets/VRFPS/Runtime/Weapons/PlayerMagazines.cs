@@ -365,7 +365,7 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>Chez les autres joueurs : une manœuvre du propriétaire a éjecté la balle chambrée de cette arme.</summary>
-        public event Action<ItemId> RackEjected;
+        public event Action<ItemId, bool> RackEjected;
 
         /// <summary>Propriétaire : la culasse de cette arme a été tirée au-delà du seuil puis est revenue en place.</summary>
         public void RequestRack(ItemId weapon)
@@ -393,12 +393,12 @@ namespace VRFPS.Weapons
                 r = l.Rack(weapon);
                 return true;
             });
-            if (ok && r.EjectedLive && IsSpawned) RackFxRpc(weapon.Value);
+            if (ok && (r.EjectedLive || r.EjectedSpent) && IsSpawned) RackFxRpc(weapon.Value, r.EjectedSpent && !r.EjectedLive);
             return ok;
         }
 
         [Rpc(SendTo.NotOwner)]
-        void RackFxRpc(uint weapon) => RackEjected?.Invoke(new ItemId(weapon));
+        void RackFxRpc(uint weapon, bool spent) => RackEjected?.Invoke(new ItemId(weapon), spent);
 
         /// <summary>Propriétaire : le chargeur de cette main s'engage dans l'arme tenue par l'autre main.</summary>
         public void RequestInsert(ItemId weapon, HandSide hand)

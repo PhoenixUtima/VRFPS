@@ -66,6 +66,15 @@ namespace VRFPS.Tests
                     v.ChamberRound.SetActive(false);
                     v.SupportHold = Child(go.transform, "SupportHold", new Vector3(0f, -0.09f, -0.03f));
                 }
+                if ((WeaponId)i == WeaponId.Shotgun)
+                {
+                    // Pompe (E8) : la zone et le repère du canon la suivent ; fenêtre de chargement sous la culasse.
+                    v.ActionMoving = Child(go.transform, "Pump", Vector3.zero);
+                    v.ActionAxis = Vector3.back;
+                    v.BarrelPoint.SetParent(v.ActionMoving, false);
+                    bz.transform.SetParent(v.ActionMoving, false);
+                    v.LoadingPort = Child(go.transform, "LoadingPort", new Vector3(0f, 0.03f, 0.09f));
+                }
                 rig.Prefabs[i] = v;
             }
             var chest = playerPrefab.GetComponent<ChestRig>();

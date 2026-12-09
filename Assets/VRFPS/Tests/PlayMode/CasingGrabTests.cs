@@ -68,7 +68,9 @@ namespace VRFPS.Tests
             go.transform.position = new Vector3(5f, 1.3f, 5f);
             var view = go.AddComponent<WeaponView>();
             view.Id = id;
-            FxManager.Ensure().Shot(view, id, Vector3.zero, Vector3.forward);
+            var fx = FxManager.Ensure();
+            fx.Shot(view, id, Vector3.zero, Vector3.forward);
+            if (!FxRules.EjectsOnShot(id)) fx.EjectSpent(view, id); // fusil à pompe : douille éjectée au pompage (E8)
             var c = FxManager.Instance.LastCasing;
             c.Body.isKinematic = true;
             c.transform.position = c.Body.position = where;

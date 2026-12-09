@@ -211,7 +211,7 @@ namespace VRFPS.Fx
             PlayFlash(id, muzzle, muzzlePos, muzzleDir, now);
             // Une volute part plus tard, au moment où l'éclair cesse de suivre l'arme (voir LateUpdate).
             EmitSmoke(profile, muzzlePos, muzzleDir, right, Mathf.Max(1, profile.SmokePuffs - 1), profile.SideJets);
-            if (view) EjectCasing(view, id, shooterRoot ? shooterRoot : view.transform.root, now);
+            if (view && FxRules.EjectsOnShot(id)) EjectCasing(view, id, shooterRoot ? shooterRoot : view.transform.root, now);
         }
 
         void PlayFlash(WeaponId id, Transform muzzle, Vector3 pos, Vector3 dir, float now)
@@ -298,6 +298,12 @@ namespace VRFPS.Fx
         /// elle), sans pointe de balle.
         /// </summary>
         public void EjectRound(WeaponView view, WeaponId id)
+        {
+            if (view) EjectCasing(view, id, view.transform.root, Time.time);
+        }
+
+        /// <summary>Douille tirée éjectée par le pompage (fusil à pompe, E8).</summary>
+        public void EjectSpent(WeaponView view, WeaponId id)
         {
             if (view) EjectCasing(view, id, view.transform.root, Time.time);
         }

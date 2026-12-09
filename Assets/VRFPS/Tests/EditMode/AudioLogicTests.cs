@@ -214,7 +214,7 @@ namespace VRFPS.Tests
             foreach (var spec in WeaponCatalog.All)
                 foreach (var c in ShotCycle.For(spec.Id))
                     Assert.Less(c.Time, spec.ShotInterval - 0.1f, $"{spec.Id} {c.Id}");
-            Assert.IsTrue(ShotCycle.For(WeaponId.Shotgun).Any(c => c.Id == SoundId.PumpRack));
+            Assert.IsEmpty(ShotCycle.For(WeaponId.Shotgun), "pompe manœuvrée à la main (E8) : son joué au geste");
             Assert.IsTrue(ShotCycle.For(WeaponId.Sniper).Any(c => c.Id == SoundId.BoltClose));
             Assert.IsEmpty(ShotCycle.For(WeaponId.Rifle));
         }

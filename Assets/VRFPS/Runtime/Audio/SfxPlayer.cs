@@ -357,7 +357,7 @@ namespace VRFPS.Audio
         {
             PlayShot(weapon, muzzle, 1f);
             foreach (var c in ShotCycle.For(weapon)) AddWeaponCue(f, weapon, c.Time, c.Id);
-            if (!Sfx.AutoCasings) return;
+            if (!Sfx.AutoCasings || !VRFPS.Fx.FxRules.EjectsOnShot(weapon)) return; // fusil à pompe : douille éjectée au pompage
 
             // Douille simulée : éjectée à droite de l'arme, elle tombe sur ce qu'il y a dessous (sol, établi).
             var dir = direction.sqrMagnitude > 1e-6f ? direction.normalized : Vector3.forward;

@@ -255,7 +255,6 @@ namespace VRFPS.Audio
     public static class ShotCycle
     {
         static readonly List<SoundCue> None = new List<SoundCue>();
-        static readonly List<SoundCue> Shotgun = new List<SoundCue> { new SoundCue(0.28f, SoundId.PumpRack) };
         static readonly List<SoundCue> Sniper = new List<SoundCue>
         {
             new SoundCue(0.42f, SoundId.BoltOpen), new SoundCue(0.78f, SoundId.BoltClose),
@@ -263,13 +262,12 @@ namespace VRFPS.Audio
 
         public static IReadOnlyList<SoundCue> For(WeaponId id) => id switch
         {
-            WeaponId.Shotgun => Shotgun, WeaponId.Sniper => Sniper, _ => None,
+            WeaponId.Sniper => Sniper, _ => None,
         };
 
         /// <summary>Instant (après le tir) où la douille éjectée touche le sol : chute d'environ 1,3 m, plus l'éjection.</summary>
         public static float CasingLandingTime(WeaponId id) => id switch
         {
-            WeaponId.Shotgun => 0.28f + 0.12f + 0.5f, // éjectée par la pompe
             WeaponId.Sniper => 0.42f + 0.15f + 0.5f,  // éjectée à l'ouverture du verrou
             _ => 0.5f,
         };

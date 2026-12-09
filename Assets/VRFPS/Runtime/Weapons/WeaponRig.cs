@@ -230,7 +230,7 @@ namespace VRFPS.Weapons
 
             var spec = WeaponCatalog.Get(_view.Id);
             var gripLocal = _view.GripPoint.localPosition;
-            var barrelLocal = _view.BarrelPoint.localPosition;
+            var barrelLocal = _view.transform.InverseTransformPoint(_view.BarrelPoint.position); // fusil à pompe : suit la pompe
             bool twoHanded = false;
             Vector3 pos;
             Quaternion rot;

@@ -93,10 +93,12 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>Autres joueurs : la manœuvre du propriétaire a éjecté une balle chambrée.</summary>
-        void OnRackEjected(ItemId weapon)
+        void OnRackEjected(ItemId weapon, bool spent)
         {
             var v = _rig ? _rig.Current : null;
-            if (!IsOwner && v && v.Item == weapon && FxManager.Instance) FxManager.Instance.EjectRound(v, v.Id);
+            if (IsOwner || !v || v.Item != weapon || !FxManager.Instance) return;
+            if (spent) FxManager.Instance.EjectSpent(v, v.Id);
+            else FxManager.Instance.EjectRound(v, v.Id);
         }
 
         /// <summary>
@@ -116,7 +118,7 @@ namespace VRFPS.Weapons
         /// <summary>Recul au tir : la glissière part en butée, y reste 0,02 s, puis revient en 0,05 s. Armes manœuvrables seulement.</summary>
         public static float RecoilTravel(WeaponId id, float sinceShot)
         {
-            if (!ActionRules.ByHand(id) || sinceShot < 0f) return 0f;
+            if (!ActionRules.ByHand(id) || ActionRules.CyclesByHand(id) || sinceShot < 0f) return 0f; // la pompe ne recule pas au tir
             float max = ActionRules.For(id).MaxTravel;
             if (sinceShot <= 0.02f) return max;
             if (sinceShot < 0.07f) return max * (1f - (sinceShot - 0.02f) / 0.05f);

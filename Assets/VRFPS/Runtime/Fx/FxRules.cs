@@ -89,8 +89,11 @@ namespace VRFPS.Fx
 
         /// <summary>
         /// Fenêtres d'éjection calées sur les maillages de WeaponPrefabBuilder (flanc droit de la carcasse, juste à
-        /// l'extérieur). Pompe et précision éjectent au tir (simplification).
+        /// l'extérieur). Le fusil de précision éjecte au tir (simplification) ; le fusil à pompe au pompage (E8).
         /// </summary>
+        /// <summary>Douille éjectée au tir : non pour une arme à manœuvrer après chaque tir (douille gardée en chambre).</summary>
+        public static bool EjectsOnShot(WeaponId id) => !ActionRules.CyclesByHand(id);
+
         public static EjectionSpec Ejection(WeaponId id) => id switch
         {
             WeaponId.Pistol => new EjectionSpec(new Vector3(0.015f, 0.061f, 0.032f), new Vector3(1.8f, 1.6f, -0.3f),

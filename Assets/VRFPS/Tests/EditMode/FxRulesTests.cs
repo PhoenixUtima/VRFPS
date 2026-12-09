@@ -50,6 +50,14 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void EjectsOnShot_NotForShotgun_DouilleAuPompage()
+        {
+            Assert.IsFalse(FxRules.EjectsOnShot(WeaponId.Shotgun));
+            Assert.IsTrue(FxRules.EjectsOnShot(WeaponId.Pistol));
+            Assert.IsTrue(FxRules.EjectsOnShot(WeaponId.Rifle));
+        }
+
+        [Test]
         public void Ejection_RandomVelocity_StaysInJitterBox_AndVaries()
         {
             var e = FxRules.Ejection(WeaponId.Rifle);

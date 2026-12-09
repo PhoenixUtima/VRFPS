@@ -122,7 +122,10 @@ namespace VRFPS.Tests
         public IEnumerator Shotgun_EjectsRedShellWithBrassBase()
         {
             var view = View(WeaponId.Shotgun, new Vector3(0f, 1.3f, 0f));
+            var before = Fx.LastCasing;
             Fx.Shot(view, WeaponId.Shotgun, Vector3.zero, Vector3.forward);
+            Assert.AreSame(before, Fx.LastCasing, "douille gardée en chambre au tir (E8)");
+            Fx.EjectSpent(view, WeaponId.Shotgun); // au pompage
             var c = Fx.LastCasing;
             Assert.AreEqual(Fx.Library.CasingMeshes[(int)CasingKind.Shell], c.Filter.sharedMesh);
             Assert.AreEqual(2, c.Renderer.sharedMaterials.Length, "tube plastique + culot laiton");
