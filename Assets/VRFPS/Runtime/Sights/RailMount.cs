@@ -106,7 +106,7 @@ namespace VRFPS.Sights
             if (s.Mode == Mode.None) return false;
             if (s.Mode == Mode.Carrying)
             {
-                if (s.SnapValid && _loadout.Inventory.InHand is ItemId id
+                if (s.SnapValid && _loadout.Inventory.Sole is ItemId id
                     && OpticRules.TryAttach(_loadout.Inventory.Get(id), s.Optic, s.SnapPos))
                 {
                     _loadout.Publish();
@@ -170,7 +170,7 @@ namespace VRFPS.Sights
 
                 if (s.Mode == Mode.Sliding)
                 {
-                    var inHand = _loadout.Inventory.InHand;
+                    var inHand = _loadout.Inventory.Sole;
                     if (!view || !inHand.HasValue || _loadout.Inventory.Get(inHand.Value).Optic != s.Optic)
                     {
                         Clear(s);
@@ -198,7 +198,7 @@ namespace VRFPS.Sights
                 if (!s.Visual) s.Visual = Spawn(s.Optic, false);
                 if (s.Visual) s.Visual.transform.SetPositionAndRotation(point, hand.rotation);
 
-                var held = _loadout.Inventory.InHand;
+                var held = _loadout.Inventory.Sole;
                 s.SnapValid = view && held.HasValue && _loadout.Inventory.Get(held.Value).Optic == Optic.None // rail libre
                               && WeaponCatalog.IsCompatible(view.Id, s.Optic)
                               && RailMath.TrySnap(point, view.RailStart.position, view.RailEnd.position, out s.SnapPos);

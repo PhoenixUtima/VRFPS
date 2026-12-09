@@ -110,7 +110,7 @@ namespace VRFPS.Tests
             var ownerMags = owner.GetComponent<PlayerMagazines>();
             Assert.IsTrue(owner.GetComponent<PlayerLoadout>().Equip(clientRifle, HandSide.Right));
             var hostView = m_PlayerNetworkObjects[HostId][ClientId];
-            yield return WaitForConditionOrTimeOut(() => hostView.GetComponent<PlayerLoadout>().InHandItem == clientRifle
+            yield return WaitForConditionOrTimeOut(() => hostView.GetComponent<PlayerLoadout>().SoleItem == clientRifle
                 && ownerMags.View(clientRifle).Chambered);
             AssertOnTimeout("arme du client pas en main chez l'hôte, ou pas chargée");
 

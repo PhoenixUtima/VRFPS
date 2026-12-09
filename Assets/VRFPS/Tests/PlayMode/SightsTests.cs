@@ -104,7 +104,7 @@ namespace VRFPS.Tests
         {
             yield return Equip(WeaponId.Rifle);
             Assert.AreEqual(WeaponInventory.StarterItem(0, WeaponId.Rifle), Rig.Current.Item);
-            Assert.AreEqual(Loadout.Loadout.Value.InHandItem, Rig.Current.Item);
+            Assert.AreEqual(Loadout.Loadout.Value.Sole, Rig.Current.Item);
         }
 
         [UnityTest]

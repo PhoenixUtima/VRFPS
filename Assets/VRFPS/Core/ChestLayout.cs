@@ -50,7 +50,7 @@ namespace VRFPS.Core
 
         /// <summary>Arme portée sur soi (en main ou dans un étui), par opposition à la réserve ou au sol.</summary>
         public static bool IsCarried(WeaponLocation l) =>
-            l == WeaponLocation.Hand || l == WeaponLocation.BackLeft || l == WeaponLocation.BackRight || l == WeaponLocation.Thigh;
+            WeaponInventory.IsHand(l) || l == WeaponLocation.BackLeft || l == WeaponLocation.BackRight || l == WeaponLocation.Thigh;
 
         static bool HasDetachableMag(AmmoType t) =>
             WeaponCatalog.All.Any(s => s.Ammo == t && s.Feed == FeedKind.DetachableMag);

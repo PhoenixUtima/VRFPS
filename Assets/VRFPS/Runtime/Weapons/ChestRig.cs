@@ -127,7 +127,7 @@ namespace VRFPS.Weapons
         {
             var other = hand == HandSide.Left ? HandSide.Right : HandSide.Left;
             if (!_loadout || !_loadout.Grip.Value.Holds(other)) return null;
-            var model = _loadout.Inventory.InHandModel;
+            var model = _loadout.Inventory.SoleModel;
             if (!model.HasValue) return null;
             var spec = WeaponCatalog.Get(model.Value);
             return spec.Feed == FeedKind.DetachableMag ? spec.Ammo : (AmmoType?)null;

@@ -81,8 +81,8 @@ namespace VRFPS.Tests
             yield return Stand();
             Assert.IsTrue(Loadout.ReturnToRack(WeaponInventory.StarterItem(Loadout.OwnerClientId, WeaponId.Sniper)));
             yield return GrabAtSlot(WeaponId.Shotgun);
-            Assert.AreEqual(WeaponId.Shotgun, Loadout.Inventory.InHandModel);
-            Assert.GreaterOrEqual(Loadout.Inventory.InHand.Value.Serial, (uint)ItemSerials.FirstFree);
+            Assert.AreEqual(WeaponId.Shotgun, Loadout.Inventory.SoleModel);
+            Assert.GreaterOrEqual(Loadout.Inventory.Sole.Value.Serial, (uint)ItemSerials.FirstFree);
             Assert.AreEqual(GripPart.Grip, Loadout.GripModel.PartOf(HandSide.Right));
         }
 
@@ -91,7 +91,7 @@ namespace VRFPS.Tests
         {
             yield return Stand();
             yield return GrabAtSlot(WeaponId.Shotgun);
-            Assert.IsNull(Loadout.Inventory.InHand, "deux armes longues déjà portées");
+            Assert.IsNull(Loadout.Inventory.Sole, "deux armes longues déjà portées");
         }
 
         [UnityTest]
@@ -100,14 +100,14 @@ namespace VRFPS.Tests
             yield return Stand();
             Assert.IsTrue(Loadout.ReturnToRack(WeaponInventory.StarterItem(Loadout.OwnerClientId, WeaponId.Sniper)));
             yield return GrabAtSlot(WeaponId.Shotgun);
-            var first = Loadout.Inventory.InHand.Value;
+            var first = Loadout.Inventory.Sole.Value;
             Hands.GripReleased(HandSide.Right);
             yield return null; yield return null;
             Assert.IsFalse(Loadout.Inventory.Contains(first), "reposée au râtelier");
             Assert.IsFalse(DroppedWeapon.All.Any(w => w && w.Item == first), "pas au sol");
 
             yield return GrabAtSlot(WeaponId.Shotgun);
-            var second = Loadout.Inventory.InHand.Value;
+            var second = Loadout.Inventory.Sole.Value;
             Avatar.RightHand.position = new Vector3(-1f, 1.2f, 0.5f);
             yield return null; yield return null;
             Hands.GripReleased(HandSide.Right);

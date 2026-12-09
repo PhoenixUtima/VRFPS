@@ -63,7 +63,7 @@ namespace VRFPS.Tests
         IEnumerator HoldShotgunRight()
         {
             Assert.IsTrue(ClientLoadout.Equip(Shotgun, HandSide.Right));
-            yield return WaitForConditionOrTimeOut(() => HostViewOfClient.GetComponent<PlayerLoadout>().Loadout.Value.InHandItem == Shotgun);
+            yield return WaitForConditionOrTimeOut(() => HostViewOfClient.GetComponent<PlayerLoadout>().Loadout.Value.Sole == Shotgun);
             AssertOnTimeout("arme en main jamais vue par l'hôte");
         }
 

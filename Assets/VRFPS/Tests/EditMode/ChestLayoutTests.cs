@@ -42,7 +42,8 @@ namespace VRFPS.Tests
         [Test]
         public void IsCarried_HandAndHolsters()
         {
-            Assert.IsTrue(ChestLayout.IsCarried(WeaponLocation.Hand));
+            Assert.IsTrue(ChestLayout.IsCarried(WeaponLocation.HandLeft));
+            Assert.IsTrue(ChestLayout.IsCarried(WeaponLocation.HandRight));
             Assert.IsTrue(ChestLayout.IsCarried(WeaponLocation.BackLeft));
             Assert.IsTrue(ChestLayout.IsCarried(WeaponLocation.BackRight));
             Assert.IsTrue(ChestLayout.IsCarried(WeaponLocation.Thigh));

@@ -94,9 +94,9 @@ namespace VRFPS.Tests
         {
             var hostLoadout = HostPlayerOnHost.GetComponent<PlayerLoadout>();
             Assert.IsTrue(hostLoadout.Equip(WeaponId.Rifle, HandSide.Right));
-            var item = hostLoadout.InHandItem.Value;
+            var item = hostLoadout.SoleItem.Value;
             var hostOnClient = HostPlayerOnClient;
-            yield return WaitForConditionOrTimeOut(() => hostOnClient.GetComponent<PlayerLoadout>().InHandItem == item);
+            yield return WaitForConditionOrTimeOut(() => hostOnClient.GetComponent<PlayerLoadout>().SoleItem == item);
             AssertOnTimeout("le client ne voit pas l'arme en main de l'hôte");
 
             // Le client appelle les demandes de tir et de rechargement sur l'objet joueur de l'hôte.
@@ -264,7 +264,7 @@ namespace VRFPS.Tests
             yield return WaitForConditionOrTimeOut(() =>
                 GameObject.FindObjectsByType<GameObject>(FindObjectsSortMode.None).Count(g => g.name == "Impact") >= impactsBefore + 2);
             AssertOnTimeout("impact non affiché chez l'hôte et le client");
-            var hostRifle = host.GetComponent<PlayerLoadout>().InHandItem.Value;
+            var hostRifle = host.GetComponent<PlayerLoadout>().SoleItem.Value;
             yield return WaitForConditionOrTimeOut(() => m_ClientNetworkManagers[0].SpawnManager.SpawnedObjects[host.GetComponent<NetworkObject>().NetworkObjectId]
                 .GetComponent<PlayerMagazines>().View(hostRifle).Magazine == 28);
             AssertOnTimeout("munitions de l'hôte vues par le client");

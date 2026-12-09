@@ -60,7 +60,7 @@ namespace VRFPS.Tests
             });
             AssertOnTimeout("Le joueur arrivé en cours de partie n'a pas reçu l'état de l'hôte");
 
-            Assert.AreEqual(WeaponId.Rifle, remote.Loadout.Value.InHandWeapon);
+            Assert.AreEqual(WeaponId.Rifle, remote.SoleModel);
             var slot = remote.Loadout.Value.Get(WeaponId.Rifle);
             Assert.AreEqual(Optic.Scope4x, slot.Optic);
             Assert.AreEqual(0.12f, slot.RailPos, 1e-4f);

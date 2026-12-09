@@ -187,7 +187,7 @@ namespace VRFPS.Weapons
             // Chargeur en main droite : B fait tomber une cartouche (E11), pas d'arrêtoir.
             if (_chest && _chest.Carries(HandSide.Right)) return false;
             var v = _rig.Current;
-            var inHand = _loadout ? _loadout.InHandItem : null;
+            var inHand = _loadout ? _loadout.SoleItem : null;
             if (!v || !inHand.HasValue || v.Item != inHand.Value || !ActionRules.HasBoltCatch(v.Id)) return false;
             var c = _mags.Mirror.Chamber(v.Item);
             if (c == null) return false;
@@ -263,7 +263,7 @@ namespace VRFPS.Weapons
         void UpdatePump()
         {
             var v = _rig ? _rig.Current : null;
-            var inHand = _loadout ? _loadout.InHandItem : null;
+            var inHand = _loadout ? _loadout.SoleItem : null;
             bool held = v && v.ActionMoving && inHand.HasValue && v.Item == inHand.Value && ActionRules.CyclesByHand(v.Id)
                 && !ActionRules.BoltAction(v.Id);
             if (_pump != null && (!held || v.Item != _pumpItem))
@@ -311,7 +311,7 @@ namespace VRFPS.Weapons
         {
             if (_bolt == null) return;
             var v = _rig ? _rig.Current : null;
-            var inHand = _loadout ? _loadout.InHandItem : null;
+            var inHand = _loadout ? _loadout.SoleItem : null;
             bool held = v && v.Item == _boltItem && inHand.HasValue && inHand.Value == _boltItem;
             var rule = ActionRules.For(_boltModel);
             if (!held)

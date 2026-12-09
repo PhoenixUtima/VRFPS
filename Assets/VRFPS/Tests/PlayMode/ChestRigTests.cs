@@ -144,7 +144,7 @@ namespace VRFPS.Tests
         {
             yield return Stand();
             yield return HostEquip(WeaponId.Pistol);
-            HostLoadout.Inventory.Remove(HostLoadout.Inventory.InHand.Value); // pistolet au sol : plus porté (l'étui de cuisse le reprendrait sinon)
+            HostLoadout.Inventory.Remove(HostLoadout.Inventory.Sole.Value); // pistolet au sol : plus porté (l'étui de cuisse le reprendrait sinon)
             HostLoadout.GripModel.Clear();
             HostLoadout.Publish();
             yield return null; yield return null;
@@ -249,7 +249,7 @@ namespace VRFPS.Tests
         {
             yield return Stand();
             yield return HostEquip(WeaponId.Sniper);
-            HostLoadout.Inventory.Remove(HostLoadout.Inventory.InHand.Value); // fusil de précision au sol : plus porté
+            HostLoadout.Inventory.Remove(HostLoadout.Inventory.Sole.Value); // fusil de précision au sol : plus porté
             HostLoadout.GripModel.Clear();
             HostLoadout.Publish();
             for (int i = 0; i < 3; i++) // poche 7,62 vidée au sol
@@ -288,7 +288,7 @@ namespace VRFPS.Tests
             HostAvatar.RightHand.position = HostHolsters.GrabPoint(WeaponLocation.BackRight);
             HostHands.GripPressed(HandSide.Right);
             yield return null;
-            Assert.AreEqual(WeaponId.Rifle, HostLoadout.Inventory.InHandModel);
+            Assert.AreEqual(WeaponId.Rifle, HostLoadout.Inventory.SoleModel);
             Assert.IsNull(HostChest.HandMagView(HandSide.Right));
         }
     }

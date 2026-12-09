@@ -170,7 +170,7 @@ namespace VRFPS.Tests
             Assert.IsNull(Loadout.GripModel.GripHand);
             Assert.IsNull(Loadout.GripModel.FiringHand, "pas de tir sans la poignée");
             Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand);
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel, "toujours en main");
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.SoleModel, "toujours en main");
             AssertSamePose(before, Rig.Current.transform, 0.002f, MaxDeg, "aucun saut");
 
             // Ensuite l'arme suit rigidement la main qui la tient.
@@ -296,7 +296,7 @@ namespace VRFPS.Tests
             Hands.GripPressed(HandSide.Left);
             yield return Frames(3);
 
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.SoleModel);
             Assert.AreEqual(HandSide.Left, Loadout.GripModel.FreeHand, "prise libre, pas forcée sur la poignée");
             Assert.IsNull(Loadout.GripModel.GripHand);
             Assert.IsNotNull(Rig.Current);
@@ -312,7 +312,7 @@ namespace VRFPS.Tests
             yield return Frames();
             Hands.GripReleased(HandSide.Left);
             yield return Frames();
-            Assert.IsNull(Loadout.Inventory.InHand);
+            Assert.IsNull(Loadout.Inventory.Sole);
             Assert.IsNull(Loadout.Loadout.Value.FindModel(WeaponId.Rifle), "au sol : sortie de l'état partagé");
             Assert.IsFalse(Loadout.Grip.Value.IsHeld);
         }

@@ -58,16 +58,44 @@ namespace VRFPS.Core
         public WeaponState Get(ItemId item) => _states[item];
         public WeaponLocation Location(ItemId item) => _loc[item];
 
-        public ItemId? InHand
+        public static bool IsHand(WeaponLocation l) => l == WeaponLocation.HandLeft || l == WeaponLocation.HandRight;
+        public static WeaponLocation HandLocation(HandSide hand) => hand == HandSide.Left ? WeaponLocation.HandLeft : WeaponLocation.HandRight;
+        public static HandSide? HandOf(WeaponLocation l) =>
+            l == WeaponLocation.HandLeft ? HandSide.Left : l == WeaponLocation.HandRight ? HandSide.Right : (HandSide?)null;
+
+        /// <summary>Arme dont cette main est la main principale (poignée, sinon la main qui la porte), ou null.</summary>
+        public ItemId? InHand(HandSide hand)
+        {
+            var at = HandLocation(hand);
+            foreach (var item in _all) if (_loc[item] == at) return item;
+            return null;
+        }
+
+        /// <summary>Armes tenues : main gauche puis main droite.</summary>
+        public IReadOnlyList<ItemId> Held
         {
             get
             {
-                foreach (var item in _all) if (_loc[item] == WeaponLocation.Hand) return item;
-                return null;
+                var held = new List<ItemId>(2);
+                if (InHand(HandSide.Left) is ItemId l) held.Add(l);
+                if (InHand(HandSide.Right) is ItemId r) held.Add(r);
+                return held;
             }
         }
 
-        public WeaponId? InHandModel => InHand is ItemId i ? _states[i].Model : (WeaponId?)null;
+        public bool IsHeld(ItemId item) => _loc.TryGetValue(item, out var l) && IsHand(l);
+
+        /// <summary>L'arme tenue s'il n'y en a qu'une, sinon null (code qui ne connaît qu'une arme en main).</summary>
+        public ItemId? Sole
+        {
+            get
+            {
+                var held = Held;
+                return held.Count == 1 ? held[0] : (ItemId?)null;
+            }
+        }
+
+        public WeaponId? SoleModel => Sole is ItemId i ? _states[i].Model : (WeaponId?)null;
 
         /// <summary>Armes rangées dans les étuis, triées par modèle puis numéro.</summary>
         public IReadOnlyList<ItemId> Stored =>
@@ -108,49 +136,52 @@ namespace VRFPS.Core
                  : IsHolster(holster) && longGun;
         }
 
-        /// <summary>Prend en main une arme rangée. L'arme tenue va dans l'étui libéré s'il l'accepte, sinon dans un étui libre.</summary>
-        public bool TryTake(ItemId item, out ItemId? previous)
+        /// <summary>Prend en main une arme rangée. Une main tient au plus une arme : main prise → refus.</summary>
+        public bool TryTake(ItemId item, HandSide hand)
         {
-            previous = InHand;
-            if (!Contains(item)) return false;
-            var from = _loc[item];
-            if (from == WeaponLocation.Hand) return false;
-            _loc[item] = WeaponLocation.Hand;
-            if (previous.HasValue) PutAway(previous.Value, from);
+            if (!Contains(item) || IsHand(_loc[item]) || InHand(hand).HasValue) return false;
+            _loc[item] = HandLocation(hand);
             return true;
         }
 
-        /// <summary>Main dans un étui : dégaine l'arme qui s'y trouve.</summary>
-        public bool TryDraw(WeaponLocation holster, out ItemId item)
+        /// <summary>Main dans un étui : dégaine l'arme qui s'y trouve (main libre).</summary>
+        public bool TryDraw(WeaponLocation holster, HandSide hand, out ItemId item)
         {
             item = default;
             var at = At(holster);
             if (!IsHolster(holster) || !at.HasValue) return false;
             item = at.Value;
-            return TryTake(item, out _);
+            return TryTake(item, hand);
         }
 
-        /// <summary>Lâchée dans un étui libre qui l'accepte : l'arme tenue y est rangée.</summary>
-        public bool TryHolster(WeaponLocation holster)
+        /// <summary>Arme tenue lâchée dans un étui libre qui l'accepte : elle y est rangée.</summary>
+        public bool TryHolster(ItemId item, WeaponLocation holster)
         {
-            var item = InHand;
-            if (!item.HasValue || !IsHolster(holster) || !Accepts(holster, _states[item.Value].Model) || At(holster).HasValue) return false;
-            _loc[item.Value] = holster;
+            if (!IsHeld(item) || !IsHolster(holster) || !Accepts(holster, _states[item].Model) || At(holster).HasValue) return false;
+            _loc[item] = holster;
             return true;
         }
 
         /// <summary>
-        /// Une arme arrive en main (ramassée au sol, prise au râtelier) : il faut une place dans sa catégorie et un
-        /// numéro pas encore porté. L'arme tenue va dans un étui libre.
+        /// Une arme arrive dans cette main (ramassée au sol, prise au râtelier ou au sac) : main libre, une place dans sa
+        /// catégorie (armes en main comprises) et un numéro pas encore porté.
         /// </summary>
-        public bool TryAdd(WeaponState state)
+        public bool TryAdd(WeaponState state, HandSide hand)
         {
-            if (state == null || Contains(state.Item) || !CanCarry(state.Model)) return false;
-            var previous = InHand;
-            if (previous.HasValue && !PutAway(previous.Value, null)) return false;
+            if (state == null || Contains(state.Item) || !CanCarry(state.Model) || InHand(hand).HasValue) return false;
             _all.Add(state.Item);
             _states[state.Item] = state;
-            _loc[state.Item] = WeaponLocation.Hand;
+            _loc[state.Item] = HandLocation(hand);
+            return true;
+        }
+
+        /// <summary>Arme tenue : sa main principale devient <paramref name="hand"/> (faux si l'autre arme l'occupe).</summary>
+        public bool SetHand(ItemId item, HandSide hand)
+        {
+            if (!IsHeld(item)) return false;
+            var other = InHand(hand);
+            if (other.HasValue && other.Value != item) return false;
+            _loc[item] = HandLocation(hand);
             return true;
         }
 
@@ -176,12 +207,11 @@ namespace VRFPS.Core
             return state;
         }
 
-        /// <summary>Range l'arme tenue sans la lâcher au sol (perte de suivi de la manette).</summary>
-        public bool Stow()
-        {
-            var item = InHand;
-            return item.HasValue && PutAway(item.Value, null);
-        }
+        /// <summary>
+        /// Range cette arme tenue sans la lâcher au sol (perte de suivi) : dans <paramref name="preferred"/> s'il est libre
+        /// et l'accepte, sinon dans un étui libre.
+        /// </summary>
+        public bool Stow(ItemId item, WeaponLocation? preferred = null) => IsHeld(item) && PutAway(item, preferred);
 
         WeaponLocation? FreeHolster(WeaponId model)
         {

@@ -95,7 +95,7 @@ namespace VRFPS.UI
             _root.SetPositionAndRotation(eye, head.rotation);
 
             var v = _rig ? _rig.Current : null;
-            bool held = v && v.gameObject.activeInHierarchy && !v.Item.IsNone && _loadout.Inventory.InHand is ItemId inHand && inHand == v.Item;
+            bool held = v && v.gameObject.activeInHierarchy && !v.Item.IsNone && _loadout.Inventory.IsHeld(v.Item);
             bool aiming = held && SightLine(v, out var p, out var f) && AimDetect.Aiming(eye, head.rotation * Vector3.forward, p, f);
             Opacity = HudFade.Step(Opacity, aiming, Time.deltaTime);
             _root.gameObject.SetActive(Opacity > 0f);

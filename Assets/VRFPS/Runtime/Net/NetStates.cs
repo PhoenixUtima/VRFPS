@@ -108,16 +108,32 @@ namespace VRFPS.Net
             return Raw(index);
         }
 
-        public ItemId? InHandItem
+        /// <summary>Arme dont cette main est la main principale, ou null.</summary>
+        public ItemId? InHand(HandSide hand)
+        {
+            var at = WeaponInventory.HandLocation(hand);
+            for (int i = 0; i < _count; i++) if (Raw(i).Location == at) return Raw(i).Item;
+            return null;
+        }
+
+        public bool IsHeld(ItemId item) => Location(item) is WeaponLocation l && WeaponInventory.IsHand(l);
+
+        public bool HoldsModel(WeaponId model)
+        {
+            for (int i = 0; i < _count; i++) if (Raw(i).Model == model && WeaponInventory.IsHand(Raw(i).Location)) return true;
+            return false;
+        }
+
+        /// <summary>L'arme tenue s'il n'y en a qu'une, sinon null (code qui ne connaît qu'une arme en main).</summary>
+        public ItemId? Sole
         {
             get
             {
-                for (int i = 0; i < _count; i++) if (Raw(i).Location == WeaponLocation.Hand) return Raw(i).Item;
-                return null;
+                var l = InHand(HandSide.Left);
+                var r = InHand(HandSide.Right);
+                return l.HasValue == r.HasValue ? null : l ?? r;
             }
         }
-        /// <summary>Modèle de l'arme en main.</summary>
-        public WeaponId? InHandWeapon => InHandItem is ItemId i && TryFind(i, out var e) ? e.Model : (WeaponId?)null;
 
         public bool TryFind(ItemId item, out WeaponEntryNet entry)
         {
@@ -142,18 +158,20 @@ namespace VRFPS.Net
         }
 
         /// <summary>
-        /// Met cette arme en main ; l'arme tenue avant va dans l'étui libéré s'il l'accepte, sinon dans un étui libre
-        /// (aucun : rien ne change). Un numéro inconnu ne change rien.
+        /// Met cette arme dans cette main (null : vide la main) ; l'arme qui occupait cette main va dans l'étui libéré
+        /// s'il l'accepte, sinon dans un étui libre (aucun : rien ne change). L'autre main garde son arme. Un numéro
+        /// inconnu ne change rien.
         /// </summary>
-        public LoadoutNet WithInHandItem(ItemId? item)
+        public LoadoutNet WithHand(ItemId? item, HandSide hand)
         {
             if (item.HasValue && IndexOf(item.Value) < 0) return this;
+            var at = WeaponInventory.HandLocation(hand);
             var vacated = item.HasValue ? Raw(IndexOf(item.Value)).Location : (WeaponLocation?)null;
-            var l = item.HasValue ? WithLocation(item.Value, WeaponLocation.Hand) : this;
+            var l = item.HasValue ? WithLocation(item.Value, at) : this;
             for (int i = 0; i < l._count; i++)
             {
                 var e = l.Raw(i);
-                if (e.Location != WeaponLocation.Hand || (item.HasValue && e.Item == item.Value)) continue;
+                if (e.Location != at || (item.HasValue && e.Item == item.Value)) continue;
                 var to = l.FreeHolster(e.Model, vacated);
                 if (!to.HasValue) return this;
                 l.SetRaw(i, e.WithLocation(to.Value));

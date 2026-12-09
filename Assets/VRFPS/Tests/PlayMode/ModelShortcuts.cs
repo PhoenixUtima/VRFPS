@@ -28,7 +28,7 @@ namespace VRFPS.Tests
             if (!inv.CanCarry(model))
             {
                 bool longGun = WeaponCatalog.Get(model).LongGun;
-                var spare = inv.All.Where(i => i != inv.InHand && WeaponCatalog.Get(inv.Get(i).Model).LongGun == longGun)
+                var spare = inv.All.Where(i => !inv.IsHeld(i) && WeaponCatalog.Get(inv.Get(i).Model).LongGun == longGun)
                     .OrderByDescending(i => inv.Get(i).Model == WeaponId.Sniper).FirstOrDefault();
                 if (!spare.IsNone) inv.Remove(spare);
             }
@@ -44,9 +44,12 @@ namespace VRFPS.Tests
         static ItemId Item(this LoadoutNet n, WeaponId model) =>
             n.FindModel(model) ?? throw new AssertionException($"aucun {model} dans l'état partagé");
 
-        /// <summary>Met en main le premier exemplaire de ce modèle (null : mains vides).</summary>
+        /// <summary>
+        /// Met en main droite le premier exemplaire de ce modèle, seule arme tenue (null : mains vides) ; l'arme de la
+        /// main gauche est rangée dans un étui libre.
+        /// </summary>
         public static LoadoutNet WithInHand(this LoadoutNet n, WeaponId? model) =>
-            n.WithInHandItem(model.HasValue ? n.Item(model.Value) : (ItemId?)null);
+            n.WithHand(null, HandSide.Left).WithHand(model.HasValue ? n.Item(model.Value) : (ItemId?)null, HandSide.Right);
 
         public static LoadoutNet With(this LoadoutNet n, WeaponId model, WeaponSlotNet slot) => n.WithSlot(n.Item(model), slot);
         public static WeaponSlotNet Get(this LoadoutNet n, WeaponId model) => n.Get(n.Item(model));
@@ -57,6 +60,17 @@ namespace VRFPS.Tests
 
         public static void RequestFire(this WeaponFiring f, WeaponId model, Vector3 origin, Vector3 direction) =>
             f.RequestFire(ItemOf(f, model), origin, direction);
+
+        /// <summary>
+        /// Une arme arrive en main droite, seule tenue (ancienne écriture) : les armes tenues vont d'abord dans un étui
+        /// libre (aucun → refus).
+        /// </summary>
+        public static bool TryAddInHand(this WeaponInventory inv, WeaponState state)
+        {
+            if (state == null || inv.Contains(state.Item) || !inv.CanCarry(state.Model)) return false;
+            foreach (var held in inv.Held.ToList()) if (!inv.Stow(held)) return false;
+            return inv.TryAdd(state, HandSide.Right);
+        }
 
         public static WeaponState Get(this WeaponInventory inv, WeaponId model) =>
             inv.Get(inv.FindModel(model) ?? throw new AssertionException($"aucun {model} dans l'inventaire"));

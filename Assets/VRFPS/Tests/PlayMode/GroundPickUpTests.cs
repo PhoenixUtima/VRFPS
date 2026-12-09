@@ -103,7 +103,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(Optic.RedDot, w.Slot.Optic);
             Assert.IsTrue(ClientLoadout.PickUp(w, HandSide.Right, GripPart.Grip), "n'importe qui ramasse");
             yield return ClientHasRifleAmmo();
-            Assert.AreEqual(HostRifle, ClientLoadout.Inventory.InHand, "même numéro");
+            Assert.AreEqual(HostRifle, ClientLoadout.Inventory.Sole, "même numéro");
             Assert.AreEqual(Optic.RedDot, ClientLoadout.Inventory.Get(HostRifle).Optic, "même viseur");
             Assert.AreEqual(24, ClientMags.Mirror.LoadedRounds(HostRifle));
             Assert.IsTrue(ClientMags.Mirror.Chamber(HostRifle).Chambered);
@@ -118,7 +118,7 @@ namespace VRFPS.Tests
             ClientFreesLongGunSlot();
             var w = On(m_ClientNetworkManagers[0], HostRifle);
             // L'état partagé du client annonce l'arme avant la demande de prise.
-            Assert.IsTrue(ClientLoadout.Inventory.TryAdd(DroppedWeapon.StateFrom(w)));
+            Assert.IsTrue(ClientLoadout.Inventory.TryAddInHand(DroppedWeapon.StateFrom(w)));
             ClientLoadout.Publish();
             yield return WaitForConditionOrTimeOut(() => HostViewOfClientLoadout.Loadout.Value.Location(HostRifle) != null);
             AssertOnTimeout("état partagé du client pas reçu");
@@ -141,8 +141,8 @@ namespace VRFPS.Tests
             Assert.IsTrue(HostLoadout.PickUp(On(m_ServerNetworkManager, HostRifle), HandSide.Right, GripPart.Grip));
             yield return WaitForConditionOrTimeOut(() => !ClientLoadout.Inventory.Contains(HostRifle));
             AssertOnTimeout("le client garde une arme fantôme");
-            Assert.AreEqual(HostRifle, HostLoadout.Inventory.InHand, "l'hôte, premier servi, l'a");
-            Assert.IsNull(ClientLoadout.Inventory.InHand);
+            Assert.AreEqual(HostRifle, HostLoadout.Inventory.Sole, "l'hôte, premier servi, l'a");
+            Assert.IsNull(ClientLoadout.Inventory.Sole);
             Assert.IsFalse(ClientLoadout.GripModel.IsHeld, "main du client vide");
             Assert.IsNotNull(HostMags.Server.Chamber(HostRifle));
             Assert.IsNull(HostViewOfClientMags.Server.Chamber(HostRifle));
@@ -158,12 +158,12 @@ namespace VRFPS.Tests
             Assert.IsTrue(ClientLoadout.PickUp(w, HandSide.Right, GripPart.Grip));
             yield return ClientHasRifleAmmo();
             // L'ancien porteur forge une copie et la lâche.
-            Assert.IsTrue(HostLoadout.Inventory.TryAdd(state));
+            Assert.IsTrue(HostLoadout.Inventory.TryAddInHand(state));
             HostLoadout.Publish();
             HostLoadout.ReleaseHeld(null, new Pose(new Vector3(0.5f, 1.2f, 0.5f), Quaternion.identity), Vector3.zero, Vector3.zero);
             for (int i = 0; i < 5; i++) yield return null;
             Assert.IsNull(On(m_ServerNetworkManager, HostRifle), "refusé : le client la porte");
-            Assert.AreEqual(HostRifle, ClientLoadout.Inventory.InHand);
+            Assert.AreEqual(HostRifle, ClientLoadout.Inventory.Sole);
             Assert.IsNotNull(HostViewOfClientMags.Server.Chamber(HostRifle), "les balles restent au client");
         }
 

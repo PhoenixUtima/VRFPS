@@ -24,7 +24,7 @@ namespace VRFPS.Tests
             var inv = new WeaponInventory(3);
             var net = LoadoutNet.FromInventory(inv);
             Assert.AreEqual(3, net.Count);
-            Assert.IsNull(net.InHandItem);
+            Assert.IsNull(net.Sole);
             for (int i = 0; i < 3; i++)
             {
                 var e = net.Entry(i);
@@ -39,23 +39,57 @@ namespace VRFPS.Tests
         {
             var inv = new WeaponInventory();
             var r = inv.FindModel(WeaponId.Rifle).Value;
-            inv.TryTake(r, out _);
+            inv.TryTake(r, HandSide.Right);
             var net = LoadoutNet.FromInventory(inv);
-            Assert.AreEqual(r, net.InHandItem);
-            Assert.AreEqual(WeaponId.Rifle, net.InHandWeapon);
+            Assert.AreEqual(r, net.InHand(HandSide.Right));
+            Assert.AreEqual(r, net.Sole);
+            Assert.IsTrue(net.IsHeld(r));
             Assert.AreEqual(WeaponId.Rifle, net.ModelOf(r));
+        }
+
+        [Test]
+        public void TwoHands_RoundTrip()
+        {
+            var inv = new WeaponInventory();
+            var p = inv.FindModel(WeaponId.Pistol).Value;
+            var r = inv.FindModel(WeaponId.Rifle).Value;
+            inv.TryTake(p, HandSide.Left);
+            inv.TryTake(r, HandSide.Right);
+            var back = RoundTrip(LoadoutNet.FromInventory(inv));
+            Assert.AreEqual(p, back.InHand(HandSide.Left));
+            Assert.AreEqual(r, back.InHand(HandSide.Right));
+            Assert.IsTrue(back.IsHeld(p));
+            Assert.IsTrue(back.HoldsModel(WeaponId.Rifle));
+            Assert.IsFalse(back.HoldsModel(WeaponId.Sniper));
+            Assert.IsNull(back.Sole);
+        }
+
+        [Test]
+        public void WithHand_ReplacesOnlyThatHand()
+        {
+            var n = LoadoutNet.Default;
+            var r = n.FindModel(WeaponId.Rifle).Value;
+            var p = n.FindModel(WeaponId.Pistol).Value;
+            var s = n.FindModel(WeaponId.Sniper).Value;
+            n = n.WithHand(p, HandSide.Left).WithHand(r, HandSide.Right).WithHand(s, HandSide.Right);
+            Assert.AreEqual(s, n.InHand(HandSide.Right));
+            Assert.AreEqual(WeaponLocation.BackLeft, n.Location(r), "le fusil prend l'étui libéré par le précision");
+            Assert.AreEqual(p, n.InHand(HandSide.Left), "l'autre main garde son arme");
+            n = n.WithHand(null, HandSide.Left);
+            Assert.IsNull(n.InHand(HandSide.Left));
+            Assert.AreEqual(WeaponLocation.Thigh, n.Location(p));
         }
 
         [Test]
         public void RoundTrip_KeepsEverything()
         {
             var inv = new WeaponInventory(5);
-            inv.TryTake(inv.FindModel(WeaponId.Sniper).Value, out _);
+            inv.TryTake(inv.FindModel(WeaponId.Sniper).Value, HandSide.Right);
             var net = LoadoutNet.FromInventory(inv);
             var back = RoundTrip(net);
             Assert.AreEqual(net, back);
             Assert.AreEqual(3, back.Count);
-            Assert.AreEqual(net.InHandItem, back.InHandItem);
+            Assert.AreEqual(net.InHand(HandSide.Right), back.InHand(HandSide.Right));
             Assert.AreEqual(net.Entry(2), back.Entry(2));
         }
 
@@ -70,15 +104,15 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void WithInHandItem_SendsPreviousToVacatedHolster()
+        public void WithHand_SameHand_SendsPreviousToVacatedHolster()
         {
             var n = LoadoutNet.Default;
             var r = n.FindModel(WeaponId.Rifle).Value;
             var p = n.FindModel(WeaponId.Pistol).Value;
-            n = n.WithInHandItem(r).WithInHandItem(p);
-            Assert.AreEqual(p, n.InHandItem);
+            n = n.WithHand(r, HandSide.Right).WithHand(p, HandSide.Right);
+            Assert.AreEqual(p, n.InHand(HandSide.Right));
             Assert.AreEqual(WeaponLocation.BackRight, n.Location(r), "le fusil reprend son étui");
-            Assert.AreEqual(WeaponLocation.Hand, n.Location(p));
+            Assert.AreEqual(WeaponLocation.HandRight, n.Location(p));
         }
 
         [Test]
@@ -86,8 +120,8 @@ namespace VRFPS.Tests
         {
             var n = LoadoutNet.Default;
             var r = n.FindModel(WeaponId.Rifle).Value;
-            Assert.AreEqual(r, n.WithLocation(r, WeaponLocation.Hand).InHandItem, "pas de champ séparé : l'emplacement fait foi");
-            Assert.IsNull(n.WithInHandItem(r).WithLocation(r, WeaponLocation.BackRight).InHandItem);
+            Assert.AreEqual(r, n.WithLocation(r, WeaponLocation.HandLeft).InHand(HandSide.Left), "pas de champ séparé : l'emplacement fait foi");
+            Assert.IsNull(n.WithHand(r, HandSide.Right).WithLocation(r, WeaponLocation.BackRight).InHand(HandSide.Right));
         }
 
         [Test]
@@ -102,7 +136,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(default(WeaponSlotNet), n.Get(ghost));
             Assert.IsNull(n.Location(ghost));
             Assert.Throws<KeyNotFoundException>(() => n.ModelOf(ghost));
-            Assert.AreEqual(n, n.WithInHandItem(ghost).WithInHandItem(null), "numéro inconnu : rien ne change");
+            Assert.AreEqual(n, n.WithHand(ghost, HandSide.Right).WithHand(null, HandSide.Right), "numéro inconnu : rien ne change");
         }
 
         [Test]

@@ -32,10 +32,30 @@ namespace VRFPS.Weapons
         public ItemIdAllocator Ids { get; private set; } = new ItemIdAllocator(0, ItemCreator.Owner, ItemSerials.FirstFree);
         public GripModel GripModel { get; } = new GripModel();
 
-        /// <summary>Arme en main d'après l'état partagé (valable chez tous les clients).</summary>
-        public WeaponId? InHand => Loadout.Value.InHandWeapon;
-        /// <summary>Numéro de l'arme en main, d'après l'état partagé (vrai chez tous les joueurs).</summary>
-        public ItemId? InHandItem => Loadout.Value.InHandItem;
+        /// <summary>Numéro de l'arme tenue s'il n'y en a qu'une, d'après l'état partagé (vrai chez tous les joueurs).</summary>
+        public ItemId? SoleItem => Loadout.Value.Sole;
+        /// <summary>Modèle de l'arme tenue s'il n'y en a qu'une, d'après l'état partagé.</summary>
+        public WeaponId? SoleModel => SoleItem is ItemId i ? Loadout.Value.ModelOf(i) : (WeaponId?)null;
+
+        static HandSide Other(HandSide hand) => hand == HandSide.Left ? HandSide.Right : HandSide.Left;
+
+        /// <summary>
+        /// Règle provisoire (jusqu'à la prise d'une arme par main) : une seule arme tenue. L'arme tenue libère la main
+        /// visée le temps de la prise, puis va dans <paramref name="vacated"/> (l'étui que la nouvelle vient de quitter)
+        /// s'il l'accepte, sinon dans un étui libre. Prise refusée → rien ne change.
+        /// </summary>
+        bool TakeOne(HandSide hand, WeaponLocation? vacated, Func<bool> take)
+        {
+            var prev = Inventory.Sole;
+            bool moved = prev.HasValue && Inventory.InHand(hand) == prev && Inventory.SetHand(prev.Value, Other(hand));
+            if (!take())
+            {
+                if (moved) Inventory.SetHand(prev.Value, hand);
+                return false;
+            }
+            if (prev.HasValue) Inventory.Stow(prev.Value, vacated);
+            return true;
+        }
 
         public event Action Changed;
 
@@ -122,7 +142,7 @@ namespace VRFPS.Weapons
         void LoseWeapon(ItemId id)
         {
             if (!Inventory.Contains(id)) return;
-            if (Inventory.InHand == id) GripModel.Clear();
+            if (Inventory.IsHeld(id)) GripModel.Clear();
             Inventory.Remove(id);
             Publish();
         }
@@ -140,7 +160,8 @@ namespace VRFPS.Weapons
         public bool TakeFromRack(WeaponId model, HandSide hand)
         {
             if (!IsOwner || !CanTakeFromRack(model)) return false;
-            if (!Inventory.TryAdd(WeaponState.CreateDefault(Ids.Next(), WeaponCatalog.Get(model)))) return false;
+            var state = WeaponState.CreateDefault(Ids.Next(), WeaponCatalog.Get(model));
+            if (!TakeOne(hand, null, () => Inventory.TryAdd(state, hand))) return false;
             GripModel.ForceGrip(hand);
             Publish();
             return true;
@@ -152,7 +173,7 @@ namespace VRFPS.Weapons
         public bool ReturnToRack(ItemId item)
         {
             if (!IsOwner || !Inventory.Contains(item)) return false;
-            if (Inventory.InHand == item) GripModel.Clear();
+            if (Inventory.IsHeld(item)) GripModel.Clear();
             Inventory.Remove(item);
             Publish();
             ReturnedToRackRpc(item.Value);
@@ -180,7 +201,7 @@ namespace VRFPS.Weapons
             var state = WeaponState.CreateDefault(Ids.Next(), WeaponCatalog.Get(item.Model));
             state.Optic = item.Optic;
             state.RailPos = item.RailPos;
-            if (!Inventory.TryAdd(state)) return false;
+            if (!TakeOne(hand, null, () => Inventory.TryAdd(state, hand))) return false;
             GripModel.ForceGrip(hand);
             Publish();
             return true;
@@ -212,7 +233,9 @@ namespace VRFPS.Weapons
         /// <summary>Propriétaire : sort une arme de l'inventaire dans cette main (par la poignée).</summary>
         public bool Equip(ItemId item, HandSide hand)
         {
-            if (!IsOwner || !Inventory.TryTake(item, out _)) return false;
+            if (!IsOwner || !Inventory.Contains(item)) return false;
+            var from = Inventory.Location(item);
+            if (!TakeOne(hand, from, () => Inventory.TryTake(item, hand))) return false;
             GripModel.ForceGrip(hand);
             Publish();
             return true;
@@ -221,7 +244,7 @@ namespace VRFPS.Weapons
         /// <summary>Propriétaire : la main tendue vers un étui dégaine l'arme qui s'y trouve.</summary>
         public bool Draw(WeaponLocation holster, HandSide hand)
         {
-            if (!IsOwner || !Inventory.TryDraw(holster, out ItemId _)) return false;
+            if (!IsOwner || !TakeOne(hand, holster, () => Inventory.TryDraw(holster, hand, out ItemId _))) return false;
             GripModel.ForceGrip(hand);
             Publish();
             return true;
@@ -236,7 +259,8 @@ namespace VRFPS.Weapons
         /// </summary>
         public ReleaseOutcome ReleaseHeld(WeaponLocation? holsterAtPalm, Pose weaponPose, Vector3 velocity, Vector3 angularVelocity)
         {
-            if (holsterAtPalm.HasValue && Inventory.TryHolster(holsterAtPalm.Value))
+            var item = Inventory.Sole;
+            if (item.HasValue && holsterAtPalm.HasValue && Inventory.TryHolster(item.Value, holsterAtPalm.Value))
             {
                 GripModel.Clear();
                 Publish();
@@ -247,7 +271,6 @@ namespace VRFPS.Weapons
                 Stow();
                 return ReleaseOutcome.Stowed;
             }
-            var item = Inventory.InHand;
             var state = item.HasValue ? Inventory.Remove(item.Value) : null;
             GripModel.Clear();
             Publish();
@@ -302,9 +325,9 @@ namespace VRFPS.Weapons
             if (!_pendingDrops.Remove(id, out var state)) return;
             if (DroppedWeapon.On(NetworkManager).Any(w => w.Item == id)) return;
             Debug.LogWarning($"[VRFPS] lâcher de {id} refusé par l'hôte : arme rangée");
-            if (Inventory.TryStore(state) || Inventory.TryAdd(state))
+            if (Inventory.TryStore(state) || Inventory.TryAdd(state, HandSide.Right) || Inventory.TryAdd(state, HandSide.Left))
             {
-                if (Inventory.InHand == id) GripModel.ForceGrip(HandSide.Right);
+                if (WeaponInventory.HandOf(Inventory.Location(id)) is HandSide h) GripModel.ForceGrip(h);
                 Publish();
             }
         }
@@ -319,7 +342,8 @@ namespace VRFPS.Weapons
             if (!IsOwner || !weapon || !weapon.IsSpawned || part == GripPart.None) return false;
             var avatar = GetComponent<PlayerAvatar>();
             if (part == GripPart.Free && !avatar) part = GripPart.Grip;
-            if (!Inventory.TryAdd(DroppedWeapon.StateFrom(weapon))) return false;
+            var picked = DroppedWeapon.StateFrom(weapon);
+            if (!TakeOne(hand, null, () => Inventory.TryAdd(picked, hand))) return false;
             switch (part)
             {
                 case GripPart.Barrel: GripModel.ForceBarrel(hand); break;
@@ -427,7 +451,7 @@ namespace VRFPS.Weapons
         public void Stow()
         {
             if (!IsOwner) return;
-            Inventory.Stow();
+            if (Inventory.Sole is ItemId held) Inventory.Stow(held);
             GripModel.Clear();
             Publish();
         }

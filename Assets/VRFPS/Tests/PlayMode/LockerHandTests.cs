@@ -135,7 +135,7 @@ namespace VRFPS.Tests
             yield return Stand();
             Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
             yield return Frames(2);
-            var item = Loadout.Inventory.InHand.Value;
+            var item = Loadout.Inventory.Sole.Value;
             OpticRules.Detach(Loadout.Inventory.Get(item));
             Loadout.Publish();
             yield return TakeAt(_locker, Optic.Scope4x, HandSide.Left);
@@ -152,7 +152,7 @@ namespace VRFPS.Tests
             yield return Stand();
             Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
             yield return Frames(2);
-            var item = Loadout.Inventory.InHand.Value;
+            var item = Loadout.Inventory.Sole.Value;
             Assert.AreEqual(Optic.RedDot, Loadout.Inventory.Get(item).Optic);
             yield return TakeAt(_locker, Optic.Scope4x, HandSide.Left);
             var view = PlayerObj.GetComponent<WeaponRig>().Current;

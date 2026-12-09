@@ -120,7 +120,7 @@ namespace VRFPS.Tests
             Assert.IsTrue(Bag.SlotView(item.Serial), "tuile affichée");
 
             yield return Press(HandSide.Left, Bag.SlotCenter(item.Serial).Value);
-            var held = Loadout.Inventory.InHand;
+            var held = Loadout.Inventory.Sole;
             Assert.IsTrue(held.HasValue, "en main");
             Assert.AreNotEqual(rifle, held.Value, "exemplaire neuf");
             var s = Loadout.Inventory.Get(held.Value);

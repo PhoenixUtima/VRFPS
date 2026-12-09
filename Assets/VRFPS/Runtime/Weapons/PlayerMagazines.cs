@@ -693,7 +693,7 @@ namespace VRFPS.Weapons
             entry = default;
             if (Server == null || !_loadout || HandHoldsWeapon(hand)) return false;
             var net = _loadout.Loadout.Value;
-            return net.InHandItem == weapon && net.TryFind(weapon, out entry);
+            return net.IsHeld(weapon) && net.TryFind(weapon, out entry);
         }
 
         /// <summary>

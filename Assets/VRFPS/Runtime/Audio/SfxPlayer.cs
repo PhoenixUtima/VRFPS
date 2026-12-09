@@ -328,7 +328,7 @@ namespace VRFPS.Audio
                 // Arme rangée ou changée entre-temps (ou joueur parti) : la séquence s'interrompt.
                 if (!c.Owner) return;
                 var loadout = c.Owner.GetComponent<PlayerLoadout>();
-                if (loadout && loadout.InHand != c.Weapon) return;
+                if (loadout && loadout.SoleModel != c.Weapon) return;
             }
             var pos = c.Follow ? c.Follow.position : c.Position;
             if (c.Casing)
@@ -431,8 +431,8 @@ namespace VRFPS.Audio
             var loadout = _obsLoadout.Loadout.Value;
             if (!loadout.Equals(_lastLoadout))
             {
-                var inHand = loadout.InHandItem;
-                if (inHand.HasValue && inHand == _lastLoadout.InHandItem)
+                var inHand = loadout.Sole;
+                if (inHand.HasValue && inHand == _lastLoadout.Sole)
                 {
                     var before = _lastLoadout.Get(inHand.Value).Optic;
                     var after = loadout.Get(inHand.Value).Optic;

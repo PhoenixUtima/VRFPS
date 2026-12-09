@@ -70,11 +70,11 @@ namespace VRFPS.Weapons
         void Refresh()
         {
             var net = _loadout.Loadout.Value;
-            var item = net.InHandItem;
+            var item = net.Sole;
             if (item == _viewItem) return;
             if (_view) Destroy(_view.gameObject);
             _view = null;
-            var model = net.InHandWeapon;
+            var model = item.HasValue ? net.ModelOf(item.Value) : (WeaponId?)null;
             var prefab = model.HasValue ? Prefabs[(int)model.Value] : null;
             if (prefab)
             {
@@ -141,7 +141,7 @@ namespace VRFPS.Weapons
             // la main du garde-main qui lâche en dernier) → reposée ; dans un étui → rangée ; ailleurs → au sol (lancée
             // avec la vitesse de l'arme).
             var palm = Palm(hand);
-            var held = _loadout.Inventory.InHand;
+            var held = _loadout.Inventory.Sole;
             // Au-dessus du sac ouvert (R4) : rangée en créatif ; en réel, vibration de refus puis lâcher normal.
             if (held.HasValue && _bag && _bag.TryStoreWeapon(hand, palm, _view && _view.GripPoint ? _view.GripPoint.position : (Vector3?)null, held.Value))
                 return true;

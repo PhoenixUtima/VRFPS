@@ -58,7 +58,7 @@ namespace VRFPS.Player
             if (IsOwner) _inputs = FindAnyObjectByType<PlayerInputs>();
         }
 
-        bool Armed => _rig && _rig.Current && _rig.Current.Muzzle && _loadout && _loadout.InHandItem.HasValue;
+        bool Armed => _rig && _rig.Current && _rig.Current.Muzzle && _loadout && _loadout.SoleItem.HasValue;
 
         /// <summary>
         /// Main du laser : la main de tir si une arme est tenue ; sinon la main forte, null si elle tient un objet

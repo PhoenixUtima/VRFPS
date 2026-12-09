@@ -190,7 +190,7 @@ namespace VRFPS.Tests
         public IEnumerator Fire_ByItem_ConsumesModelAmmo()
         {
             yield return Equip(WeaponId.Rifle);
-            Firing.RequestFire(Loadout.Loadout.Value.InHandItem.Value, Origin, Vector3.forward);
+            Firing.RequestFire(Loadout.Loadout.Value.Sole.Value, Origin, Vector3.forward);
             for (int i = 0; i < 4; i++) yield return null;
             Assert.AreEqual(28, Mags.View(Item(WeaponId.Rifle)).Magazine);
         }

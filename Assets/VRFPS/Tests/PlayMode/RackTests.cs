@@ -59,7 +59,7 @@ namespace VRFPS.Tests
         ItemId Take(PlayerLoadout l)
         {
             Assert.IsTrue(l.TakeFromRack(WeaponId.Shotgun, HandSide.Right), "prise au râtelier");
-            return l.Inventory.InHand.Value;
+            return l.Inventory.Sole.Value;
         }
 
         IEnumerator Drop(PlayerLoadout l, ItemId item)
@@ -83,7 +83,7 @@ namespace VRFPS.Tests
             Assert.IsTrue(HostLoadout.ReturnToRack(WeaponInventory.StarterItem(HostId, WeaponId.Sniper)));
             var s = Take(HostLoadout);
             Assert.GreaterOrEqual(s.Serial, (uint)ItemSerials.FirstFree);
-            Assert.AreEqual(WeaponId.Shotgun, HostLoadout.Inventory.InHandModel);
+            Assert.AreEqual(WeaponId.Shotgun, HostLoadout.Inventory.SoleModel);
             yield return Frames();
             Assert.IsTrue(HostMags.Server.Chamber(s).Chambered);
             Assert.AreEqual(MagazineLedger.TubeCapacity(WeaponId.Shotgun), HostMags.Server.LoadedRounds(s));
@@ -142,7 +142,7 @@ namespace VRFPS.Tests
             Take(ClientLoadout);
             // Troisième exemplaire forgé, sans passer par le râtelier.
             var forged = WeaponState.CreateDefault(ClientLoadout.Ids.Next(), WeaponCatalog.Get(WeaponId.Shotgun));
-            Assert.IsTrue(ClientLoadout.Inventory.TryAdd(forged));
+            Assert.IsTrue(ClientLoadout.Inventory.TryAddInHand(forged));
             ClientLoadout.Publish();
             yield return WaitForConditionOrTimeOut(() => !ClientLoadout.Inventory.Contains(forged.Item));
             AssertOnTimeout("l'hôte n'a pas refusé l'exemplaire en trop");
@@ -162,7 +162,7 @@ namespace VRFPS.Tests
             Assert.IsTrue(HostLoadout.ReturnToRack(s));
             yield return Frames();
             Assert.IsFalse(HostLoadout.Inventory.Contains(s));
-            Assert.IsNull(HostLoadout.Inventory.InHand);
+            Assert.IsNull(HostLoadout.Inventory.Sole);
             Assert.IsNull(HostMags.Server.Chamber(s), "balles oubliées");
             Assert.IsFalse(HostFiring.HasFireState(s), "état de tir purgé");
         }

@@ -104,7 +104,7 @@ namespace VRFPS.Weapons
             if (!IsSpawned) return;
             if (!IsOwner) return;
 
-            var inHand = _loadout.InHandItem;
+            var inHand = _loadout.SoleItem;
             if (inHand.HasValue && !_loadout.Inventory.Contains(inHand.Value)) inHand = null; // état partagé pas encore publié
             if (inHand != _ownerLastInHand)
             {
@@ -154,7 +154,7 @@ namespace VRFPS.Weapons
 
         /// <summary>Numéro de l'arme en main chez le propriétaire, s'il est déjà dans son inventaire.</summary>
         ItemId? OwnerInHand =>
-            _loadout.InHandItem is ItemId i && _loadout.Inventory.Contains(i) ? i : (ItemId?)null;
+            _loadout.SoleItem is ItemId i && _loadout.Inventory.Contains(i) ? i : (ItemId?)null;
 
         void OnFireModePressed()
         {
@@ -212,7 +212,7 @@ namespace VRFPS.Weapons
         {
             var net = _loadout.Loadout.Value;
             id = default;
-            if (item.IsNone || net.InHandItem != item || !net.TryFind(item, out var entry)) return false;
+            if (item.IsNone || !net.IsHeld(item) || !net.TryFind(item, out var entry)) return false;
             id = entry.Model;
             if (entry.Slot.Mode == FireMode.Safe) return false; // SÉCU publiée par le propriétaire
             float now = Time.time;

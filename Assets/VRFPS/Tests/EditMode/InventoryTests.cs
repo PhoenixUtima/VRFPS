@@ -26,18 +26,105 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void TryAdd_IntoHand_HeldGoesToHolster()
+        public void TryAdd_BusyHand_Refused_FreeHand_Ok()
         {
             var inv = new WeaponInventory();
-            var rifle = inv.Remove(It(WeaponId.Rifle));
-            inv.TryTake(It(WeaponId.Sniper), out _);
+            inv.Remove(It(WeaponId.Rifle));
+            inv.TryTake(It(WeaponId.Sniper), HandSide.Right);
             var pump = New(WeaponId.Shotgun, 64);
-            Assert.IsTrue(inv.TryAdd(pump));
-            Assert.AreEqual(pump.Item, inv.InHand);
-            Assert.AreEqual(1, inv.CountOf(WeaponId.Shotgun));
-            Assert.IsTrue(WeaponInventory.IsHolster(inv.Location(It(WeaponId.Sniper))), "l'arme tenue va dans un étui libre");
+            Assert.IsFalse(inv.TryAdd(pump, HandSide.Right), "la main tient déjà une arme");
+            Assert.IsTrue(inv.TryAdd(pump, HandSide.Left));
+            Assert.AreEqual(pump.Item, inv.InHand(HandSide.Left));
+            Assert.AreEqual(It(WeaponId.Sniper), inv.InHand(HandSide.Right), "l'autre main garde son arme");
             Assert.AreSame(pump, inv.Get(pump.Item), "l'état est gardé tel quel");
-            Assert.IsNotNull(rifle);
+        }
+
+        [Test]
+        public void TwoWeapons_OnePerHand()
+        {
+            var inv = new WeaponInventory();
+            Assert.IsTrue(inv.TryTake(It(WeaponId.Pistol), HandSide.Left));
+            Assert.IsTrue(inv.TryTake(It(WeaponId.Rifle), HandSide.Right));
+            Assert.AreEqual(It(WeaponId.Pistol), inv.InHand(HandSide.Left));
+            Assert.AreEqual(It(WeaponId.Rifle), inv.InHand(HandSide.Right));
+            CollectionAssert.AreEqual(new[] { It(WeaponId.Pistol), It(WeaponId.Rifle) }, inv.Held, "gauche puis droite");
+            Assert.AreEqual(WeaponLocation.HandLeft, inv.Location(It(WeaponId.Pistol)));
+            Assert.IsTrue(inv.IsHeld(It(WeaponId.Rifle)));
+            Assert.IsFalse(inv.IsHeld(It(WeaponId.Sniper)));
+            Assert.IsNull(inv.Sole, "deux armes : pas d'arme unique");
+        }
+
+        [Test]
+        public void TryTake_BusyHand_Refused()
+        {
+            var inv = new WeaponInventory();
+            inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
+            Assert.IsFalse(inv.TryTake(It(WeaponId.Sniper), HandSide.Right));
+            Assert.AreEqual(WeaponLocation.BackLeft, inv.Location(It(WeaponId.Sniper)), "reste rangée");
+            Assert.AreEqual(It(WeaponId.Rifle), inv.InHand(HandSide.Right));
+        }
+
+        [Test]
+        public void TryAdd_RealLimit_CountsHeldWeapons()
+        {
+            var inv = new WeaponInventory();
+            inv.TryTake(It(WeaponId.Pistol), HandSide.Left);
+            inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
+            Assert.IsFalse(inv.TryAdd(New(WeaponId.Shotgun, 64), HandSide.Left), "2 armes longues portées (une en main)");
+            Assert.IsFalse(inv.CanCarry(WeaponId.Pistol), "le pistolet en main compte");
+        }
+
+        [Test]
+        public void TryHolster_ByItem_OtherHandKeeps()
+        {
+            var inv = new WeaponInventory();
+            inv.TryTake(It(WeaponId.Pistol), HandSide.Left);
+            inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
+            Assert.IsFalse(inv.TryHolster(It(WeaponId.Rifle), WeaponLocation.Thigh), "fusil refusé à la cuisse");
+            Assert.IsTrue(inv.TryHolster(It(WeaponId.Rifle), WeaponLocation.BackRight));
+            Assert.IsNull(inv.InHand(HandSide.Right));
+            Assert.AreEqual(It(WeaponId.Pistol), inv.InHand(HandSide.Left));
+            Assert.IsFalse(inv.TryHolster(It(WeaponId.Sniper), WeaponLocation.BackRight), "arme non tenue");
+        }
+
+        [Test]
+        public void Stow_OnlyThatWeapon_PrefersGivenHolster()
+        {
+            var inv = new WeaponInventory();
+            inv.TryTake(It(WeaponId.Pistol), HandSide.Left);
+            inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
+            Assert.IsTrue(inv.Stow(It(WeaponId.Pistol)));
+            Assert.AreEqual(WeaponLocation.Thigh, inv.Location(It(WeaponId.Pistol)));
+            Assert.AreEqual(It(WeaponId.Rifle), inv.InHand(HandSide.Right));
+            inv.TryTake(It(WeaponId.Sniper), HandSide.Left);
+            Assert.IsTrue(inv.Stow(It(WeaponId.Rifle), WeaponLocation.BackLeft), "étui demandé, libre");
+            Assert.AreEqual(WeaponLocation.BackLeft, inv.Location(It(WeaponId.Rifle)));
+            Assert.IsFalse(inv.Stow(It(WeaponId.Rifle)), "déjà rangée");
+        }
+
+        [Test]
+        public void SetHand_MovesPrincipal_RefusesOccupiedHand()
+        {
+            var inv = new WeaponInventory();
+            inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
+            Assert.IsTrue(inv.SetHand(It(WeaponId.Rifle), HandSide.Left));
+            Assert.AreEqual(WeaponLocation.HandLeft, inv.Location(It(WeaponId.Rifle)));
+            inv.TryTake(It(WeaponId.Pistol), HandSide.Right);
+            Assert.IsFalse(inv.SetHand(It(WeaponId.Pistol), HandSide.Left), "main déjà prise");
+            Assert.IsFalse(inv.SetHand(It(WeaponId.Sniper), HandSide.Left), "arme non tenue");
+            Assert.IsTrue(inv.SetHand(It(WeaponId.Rifle), HandSide.Left), "déjà dans cette main");
+        }
+
+        [Test]
+        public void HandLocation_RoundTrips()
+        {
+            foreach (HandSide h in Enum.GetValues(typeof(HandSide)))
+            {
+                Assert.AreEqual(h, WeaponInventory.HandOf(WeaponInventory.HandLocation(h)));
+                Assert.IsTrue(WeaponInventory.IsHand(WeaponInventory.HandLocation(h)));
+            }
+            Assert.IsNull(WeaponInventory.HandOf(WeaponLocation.Thigh));
+            Assert.IsFalse(WeaponInventory.IsHand(WeaponLocation.BackLeft));
         }
 
         [Test]
@@ -45,24 +132,24 @@ namespace VRFPS.Tests
         {
             var inv = new WeaponInventory();
             Assert.IsFalse(inv.CanCarry(WeaponId.Shotgun), "fusil d'assaut + précision : 2 armes longues");
-            Assert.IsFalse(inv.TryAdd(New(WeaponId.Shotgun, 64)));
-            Assert.IsFalse(inv.TryAdd(New(WeaponId.Pistol, 65)), "un seul pistolet");
+            Assert.IsFalse(inv.TryAdd(New(WeaponId.Shotgun, 64), HandSide.Right));
+            Assert.IsFalse(inv.TryAdd(New(WeaponId.Pistol, 65), HandSide.Right), "un seul pistolet");
             Assert.AreEqual(3, inv.All.Count);
             inv.Remove(It(WeaponId.Pistol));
-            Assert.IsTrue(inv.TryAdd(New(WeaponId.Pistol, 65)));
-            Assert.IsFalse(inv.TryAdd(inv.Get(It(WeaponId.Rifle))), "numéro déjà porté");
+            Assert.IsTrue(inv.TryAdd(New(WeaponId.Pistol, 65), HandSide.Right));
+            Assert.IsFalse(inv.TryAdd(inv.Get(It(WeaponId.Rifle)), HandSide.Left), "numéro déjà porté");
         }
 
         [Test]
         public void Remove_ReturnsState_AndFreesSlot()
         {
             var inv = new WeaponInventory();
-            inv.TryTake(It(WeaponId.Rifle), out _);
+            inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
             inv.Get(It(WeaponId.Rifle)).Mode = FireMode.Auto;
             var s = inv.Remove(It(WeaponId.Rifle));
             Assert.AreEqual(FireMode.Auto, s.Mode);
             Assert.AreEqual(Optic.RedDot, s.Optic);
-            Assert.IsNull(inv.InHand);
+            Assert.IsNull(inv.InHand(HandSide.Right));
             Assert.IsFalse(inv.Contains(It(WeaponId.Rifle)));
             Assert.IsNull(inv.Remove(It(WeaponId.Rifle)), "absente : null");
             Assert.IsTrue(inv.CanCarry(WeaponId.Shotgun));
@@ -98,13 +185,13 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void InHandModel_FollowsInHand()
+        public void Sole_FollowsTheOnlyHeldWeapon()
         {
             var inv = new WeaponInventory();
-            Assert.IsNull(inv.InHandModel);
-            inv.TryTake(It(WeaponId.Sniper), out _);
-            Assert.AreEqual(It(WeaponId.Sniper), inv.InHand);
-            Assert.AreEqual(WeaponId.Sniper, inv.InHandModel);
+            Assert.IsNull(inv.SoleModel);
+            inv.TryTake(It(WeaponId.Sniper), HandSide.Left);
+            Assert.AreEqual(It(WeaponId.Sniper), inv.Sole);
+            Assert.AreEqual(WeaponId.Sniper, inv.SoleModel);
         }
 
         [Test]
@@ -112,10 +199,10 @@ namespace VRFPS.Tests
         {
             var inv = new WeaponInventory(); var ghost = ItemId.Make(0, ItemCreator.Owner, 99);
             Assert.IsFalse(inv.Contains(ghost));
-            Assert.IsFalse(inv.TryTake(ghost, out _));
+            Assert.IsFalse(inv.TryTake(ghost, HandSide.Right));
             Assert.IsNull(inv.Remove(ghost));
             Assert.Throws<KeyNotFoundException>(() => inv.Get(ghost));
-            Assert.IsNull(inv.InHand);
+            Assert.IsNull(inv.Sole);
         }
 
         [Test]
@@ -123,14 +210,14 @@ namespace VRFPS.Tests
         {
             var inv = new WeaponInventory(1);
             Assert.IsFalse(inv.Contains(WeaponInventory.StarterItem(2, WeaponId.Rifle)));
-            Assert.IsFalse(inv.TryTake(WeaponInventory.StarterItem(2, WeaponId.Rifle), out _));
+            Assert.IsFalse(inv.TryTake(WeaponInventory.StarterItem(2, WeaponId.Rifle), HandSide.Right));
         }
 
         [Test]
         public void Defaults()
         {
             var inv = new WeaponInventory();
-            Assert.IsNull(inv.InHand);
+            Assert.AreEqual(0, inv.Held.Count);
             Assert.AreEqual(3, inv.Stored.Count);
             Assert.AreEqual(Optic.None, inv.Get(It(WeaponId.Pistol)).Optic);
             Assert.AreEqual(Optic.RedDot, inv.Get(It(WeaponId.Rifle)).Optic);
@@ -143,40 +230,28 @@ namespace VRFPS.Tests
         public void TryTake_FromEmptyHand()
         {
             var inv = new WeaponInventory();
-            Assert.IsTrue(inv.TryTake(It(WeaponId.Rifle), out var prev));
-            Assert.IsNull(prev);
-            Assert.AreEqual(It(WeaponId.Rifle), inv.InHand);
+            Assert.IsTrue(inv.TryTake(It(WeaponId.Rifle), HandSide.Right));
+            Assert.AreEqual(It(WeaponId.Rifle), inv.InHand(HandSide.Right));
+            Assert.AreEqual(WeaponLocation.HandRight, inv.Location(It(WeaponId.Rifle)));
             CollectionAssert.DoesNotContain(inv.Stored, It(WeaponId.Rifle));
-        }
-
-        [Test]
-        public void TryTake_Swaps()
-        {
-            var inv = new WeaponInventory();
-            inv.TryTake(It(WeaponId.Rifle), out _);
-            Assert.IsTrue(inv.TryTake(It(WeaponId.Sniper), out var prev));
-            Assert.AreEqual(It(WeaponId.Rifle), prev);
-            Assert.AreEqual(It(WeaponId.Sniper), inv.InHand);
-            CollectionAssert.Contains(inv.Stored, It(WeaponId.Rifle));
-            Assert.AreEqual(2, inv.Stored.Count);
         }
 
         [Test]
         public void TryTake_NotStored_False()
         {
             var inv = new WeaponInventory();
-            inv.TryTake(It(WeaponId.Rifle), out _);
-            Assert.IsFalse(inv.TryTake(It(WeaponId.Rifle), out _));
-            Assert.AreEqual(It(WeaponId.Rifle), inv.InHand);
+            inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
+            Assert.IsFalse(inv.TryTake(It(WeaponId.Rifle), HandSide.Left), "déjà tenue");
+            Assert.AreEqual(It(WeaponId.Rifle), inv.InHand(HandSide.Right));
         }
 
         [Test]
         public void Stow_PutsWeaponBack()
         {
             var inv = new WeaponInventory();
-            inv.TryTake(It(WeaponId.Pistol), out _);
-            inv.Stow();
-            Assert.IsNull(inv.InHand);
+            inv.TryTake(It(WeaponId.Pistol), HandSide.Right);
+            Assert.IsTrue(inv.Stow(It(WeaponId.Pistol)));
+            Assert.IsNull(inv.InHand(HandSide.Right));
             Assert.AreEqual(3, inv.Stored.Count);
         }
 
@@ -193,10 +268,10 @@ namespace VRFPS.Tests
         public void SafeMode_KeptWhenStored()
         {
             var inv = new WeaponInventory();
-            inv.TryTake(It(WeaponId.Rifle), out _);
+            inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
             inv.Get(It(WeaponId.Rifle)).Mode = FireMode.Safe;
-            inv.TryTake(It(WeaponId.Pistol), out _);
-            inv.TryTake(It(WeaponId.Rifle), out _);
+            inv.Stow(It(WeaponId.Rifle));
+            inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
             Assert.AreEqual(FireMode.Safe, inv.Get(It(WeaponId.Rifle)).Mode);
         }
 
@@ -204,12 +279,12 @@ namespace VRFPS.Tests
         public void WeaponKeepsStateWhenStored()
         {
             var inv = new WeaponInventory();
-            inv.TryTake(It(WeaponId.Rifle), out _);
+            inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
             var s = inv.Get(It(WeaponId.Rifle));
             s.Ammo = new AmmoState(12, true, 50);
             s.Mode = FireMode.Auto;
-            inv.TryTake(It(WeaponId.Pistol), out _);
-            inv.TryTake(It(WeaponId.Rifle), out _);
+            inv.Stow(It(WeaponId.Rifle));
+            inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
             Assert.AreEqual(12, inv.Get(It(WeaponId.Rifle)).Ammo.Magazine);
             Assert.AreEqual(FireMode.Auto, inv.Get(It(WeaponId.Rifle)).Mode);
         }

@@ -108,7 +108,7 @@ namespace VRFPS.Tests
             Hands.GripPressed(HandSide.Right);
             Avatar.RightHand.position = new Vector3(0.2f, 1.3f, 0.4f);
             yield return null; yield return null;
-            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHandModel);
+            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.SoleModel);
             var holster = Holsters.ThighHolsterView;
             Assert.IsNotNull(holster);
             Assert.IsTrue(holster.gameObject.activeInHierarchy, "l'étui vide reste visible");
@@ -122,9 +122,9 @@ namespace VRFPS.Tests
             Avatar.RightHand.position = Holsters.GrabPoint(WeaponLocation.BackRight);
             Hands.GripPressed(HandSide.Right);
             yield return null;
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.SoleModel);
             Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand);
-            Assert.AreEqual(WeaponLocation.Hand, Loadout.Loadout.Value.Location(WeaponId.Rifle));
+            Assert.AreEqual(WeaponLocation.HandRight, Loadout.Loadout.Value.Location(WeaponId.Rifle));
             Assert.IsNull(Holsters.ViewFor(WeaponId.Rifle), "n'est plus affiché dans le dos");
             Assert.IsNotNull(Rig.Current);
         }
@@ -136,7 +136,7 @@ namespace VRFPS.Tests
             Avatar.RightHand.position = Holsters.GrabPoint(WeaponLocation.Thigh);
             Hands.GripPressed(HandSide.Right);
             yield return null;
-            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.InHandModel);
+            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.SoleModel);
         }
 
         [UnityTest]
@@ -149,7 +149,7 @@ namespace VRFPS.Tests
             yield return null;
             Hands.GripReleased(HandSide.Right);
             yield return null; yield return null;
-            Assert.IsNull(Loadout.Inventory.InHand);
+            Assert.IsNull(Loadout.Inventory.Sole);
             Assert.AreEqual(WeaponLocation.BackRight, Loadout.Loadout.Value.Location(WeaponId.Rifle));
             Assert.IsNull(FindDropped(WeaponId.Rifle), "rangée, pas lâchée");
             Assert.IsNotNull(Holsters.ViewFor(WeaponId.Rifle));
@@ -164,7 +164,7 @@ namespace VRFPS.Tests
             Hands.GripReleased(HandSide.Right);
             yield return null; yield return null;
 
-            Assert.IsNull(Loadout.Inventory.InHand);
+            Assert.IsNull(Loadout.Inventory.Sole);
             Assert.IsNull(Loadout.Loadout.Value.FindModel(WeaponId.Rifle), "au sol : sortie de l'état partagé");
             var dropped = FindDropped(WeaponId.Rifle);
             Assert.IsNotNull(dropped, "objet au sol créé");
@@ -177,7 +177,7 @@ namespace VRFPS.Tests
             Avatar.RightHand.position = dropped.View.GripPoint.position;
             Hands.GripPressed(HandSide.Right);
             yield return null; yield return null;
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.SoleModel);
             Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand);
             Assert.IsNull(FindDropped(WeaponId.Rifle), "l'objet au sol a disparu");
         }
@@ -244,7 +244,7 @@ namespace VRFPS.Tests
             Avatar.RightHand.position = dropped.View.GripPoint.position;
             Hands.GripPressed(HandSide.Right);
             yield return null; yield return null;
-            Assert.AreEqual(rifle, Loadout.Inventory.InHand);
+            Assert.AreEqual(rifle, Loadout.Inventory.Sole);
         }
 
         [UnityTest]
@@ -259,7 +259,7 @@ namespace VRFPS.Tests
             Avatar.LeftHand.position = dropped.View.BarrelZone.transform.position;
             Hands.GripPressed(HandSide.Left);
             yield return null;
-            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.InHandModel);
+            Assert.AreEqual(WeaponId.Rifle, Loadout.Inventory.SoleModel);
             Assert.AreEqual(HandSide.Left, Loadout.GripModel.BarrelHand);
             Assert.IsNull(Loadout.GripModel.GripHand);
         }
