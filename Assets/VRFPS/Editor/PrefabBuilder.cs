@@ -43,6 +43,7 @@ namespace VRFPS.EditorTools
             var chest = root.GetComponent<ChestRig>();
             chest.Plate = WeaponPrefabBuilder.BuildChestPlate();
             chest.Pouch = WeaponPrefabBuilder.BuildPouch();
+            root.GetComponent<VRFPS.Player.PlayerBag>().BagPrefab = WeaponPrefabBuilder.BuildBag();
             var belt = root.GetComponent<ShellBandolier>();
             belt.Belt = WeaponPrefabBuilder.BuildBandolier();
             belt.Shell = WeaponPrefabBuilder.BuildShell();

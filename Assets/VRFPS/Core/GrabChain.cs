@@ -21,6 +21,7 @@ namespace VRFPS.Core
     public static class GrabOrder
     {
         public const int Action = 100;         // levier, culasse, verrou de l'arme de l'autre main (E5, E9)
+        public const int Bag = 150;            // sac ouvert : poignée, objets ; lâcher au-dessus = ranger (R4)
         public const int MountedOptic = 200;   // viseur monté sur l'arme en main
         public const int MagWell = 300;        // chargeur engagé dans l'arme de l'autre main (E4)
         public const int Chest = 400;          // poche du plastron (E3)

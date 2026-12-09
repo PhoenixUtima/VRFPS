@@ -34,6 +34,10 @@ namespace VRFPS.Player
         readonly Vector3[] _lastPalm = new Vector3[2];
         readonly Vector3[] _palmVelocity = new Vector3[2];
         readonly bool[] _tracked = new bool[2];
+        readonly bool[] _gripHeld = new bool[2];
+
+        /// <summary>La gâchette latérale de cette main est pressée (propriétaire).</summary>
+        public bool GripHeld(HandSide hand) => _gripHeld[(int)hand];
 
         /// <summary>Inscrit une prise de la gâchette latérale à sa priorité (<see cref="GrabOrder"/>).</summary>
         public void Register(int order, IHandGrab grab) => _grabs.Register(order, grab);
@@ -55,6 +59,8 @@ namespace VRFPS.Player
             _wells = GetComponent<MagWellHands>();
             _action = GetComponent<ActionGrip>();
             if (_action) Register(GrabOrder.Action, HandGrab.Of(_action.TryGrab, _action.Release));
+            var bag = GetComponent<PlayerBag>();
+            if (bag) Register(GrabOrder.Bag, HandGrab.Of(bag.TryGrab, bag.Release));
             if (_rail) Register(GrabOrder.MountedOptic, HandGrab.Of(_rail.TryGrabMounted, _rail.Release));
             if (_rig) Register(GrabOrder.WeaponGrip, HandGrab.Of((h, p) => _rig.TryGrabWeapon(h), (h, v) => _rig.ReleaseWeapon(h)));
             if (_wells) Register(GrabOrder.MagWell, HandGrab.Of(_wells.TryTakeOut)); // lâcher : ChestRig.Release
@@ -106,6 +112,7 @@ namespace VRFPS.Player
         public void GripPressed(HandSide hand)
         {
             if (!IsOwner) return;
+            _gripHeld[(int)hand] = true;
             if (_shells && _shells.Holds(hand)) return; // cartouche en main (E8) : la main ne prend rien d'autre
             if (_rounds && _rounds.Holds(hand)) return; // cartouche à l'unité en main (E11)
             _grabs.TryGrab(hand, _avatar.Hand(hand).position);
@@ -168,6 +175,7 @@ namespace VRFPS.Player
         public void GripReleased(HandSide hand)
         {
             if (!IsOwner) return;
+            _gripHeld[(int)hand] = false;
             _grabs.Release(hand, PalmVelocity(hand));
         }
     }

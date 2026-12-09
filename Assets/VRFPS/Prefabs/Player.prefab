@@ -1665,6 +1665,7 @@ GameObject:
   - component: {fileID: 3649158197108676248}
   - component: {fileID: 8141841306291010672}
   - component: {fileID: 7573344044694114353}
+  - component: {fileID: 6059541323588700350}
   - component: {fileID: 1075015138926420868}
   - component: {fileID: 4848558418507812262}
   - component: {fileID: 8461921962062679625}
@@ -1981,6 +1982,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ac86e697956a01742ad59d8d195397e2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Sights.PlayerHeat
+--- !u!114 &6059541323588700350
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e936c6aced81104ba82584841cc9f75, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Player.PlayerBag
+  ShowTopMostFoldoutHeaderGroup: 1
+  BagPrefab: {fileID: 6103415407639939785, guid: b0ef7d90efeb9bc488948b4878174069, type: 3}
+  HoldSeconds: 3
 --- !u!114 &1075015138926420868
 MonoBehaviour:
   m_ObjectHideFlags: 0

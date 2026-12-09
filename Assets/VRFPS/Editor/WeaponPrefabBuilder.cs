@@ -272,6 +272,57 @@ namespace VRFPS.EditorTools
         }
 
         /// <summary>
+        /// Sac d'inventaire ouvert (R4), dans le repère de <see cref="VRFPS.Core.BagLayout.BagPose"/> : fond en toile vert
+        /// olive (plan xz, normale +y vers le joueur), parois rembourrées, rabat replié derrière le bord du haut (+z),
+        /// coutures du quadrillage 8 × 6 sur le fond, sangles à boucle sur la paroi du bas, poignée au-dessus du bord du
+        /// haut (<see cref="VRFPS.Player.PlayerBag.HandleLocal"/>).
+        /// </summary>
+        public static GameObject BuildBag()
+        {
+            const int Canvas = 0, Stitch = 1, Webbing = 2, Metal = 3;
+            var grid = VRFPS.Player.PlayerBag.GridSize;
+            float w = grid.x + 0.05f, d = grid.y + 0.05f, wall = 0.075f, t = 0.016f;
+            var k = new MeshKit();
+            k.Box(Canvas, new Vector3(0f, -0.012f, 0f), new Vector3(w, 0.024f, d), 0.008f);                       // fond
+            k.Box(Canvas, new Vector3(-w / 2f + t / 2f, wall / 2f, 0f), new Vector3(t, wall, d), 0.007f);          // parois
+            k.Box(Canvas, new Vector3(w / 2f - t / 2f, wall / 2f, 0f), new Vector3(t, wall, d), 0.007f);
+            k.Box(Canvas, new Vector3(0f, wall / 2f, -d / 2f + t / 2f), new Vector3(w, wall, t), 0.007f);
+            k.Box(Canvas, new Vector3(0f, wall / 2f, d / 2f - t / 2f), new Vector3(w, wall, t), 0.007f);
+            foreach (float sx in new[] { -1f, 1f })                                                                // passepoil des parois
+            {
+                k.Box(Webbing, new Vector3(sx * (w / 2f - t / 2f), wall + 0.003f, 0f), new Vector3(t + 0.004f, 0.006f, d + 0.004f), 0.002f);
+                k.Box(Webbing, new Vector3(0f, wall + 0.003f, sx * (d / 2f - t / 2f)), new Vector3(w + 0.004f, 0.006f, t + 0.004f), 0.002f);
+            }
+            k.Box(Canvas, new Vector3(0f, wall + 0.04f, d / 2f + 0.07f), new Vector3(w - 0.01f, 0.014f, 0.17f), 0.006f,
+                Quaternion.Euler(-35f, 0f, 0f));                                                                    // rabat replié
+            k.Box(Webbing, new Vector3(0f, wall + 0.075f, d / 2f + 0.14f), new Vector3(0.06f, 0.016f, 0.05f), 0.003f,
+                Quaternion.Euler(-35f, 0f, 0f));                                                                    // patte du rabat
+            for (int c = 0; c <= VRFPS.Core.InventoryBag.Columns; c++)                                              // coutures
+                k.Box(Stitch, new Vector3(-grid.x / 2f + c * VRFPS.Core.BagLayout.CellSize, 0.0012f, 0f), new Vector3(0.0018f, 0.0012f, grid.y), 0f);
+            for (int r = 0; r <= VRFPS.Core.InventoryBag.Rows; r++)
+                k.Box(Stitch, new Vector3(0f, 0.0012f, -grid.y / 2f + r * VRFPS.Core.BagLayout.CellSize), new Vector3(grid.x, 0.0012f, 0.0018f), 0f);
+            foreach (float x in new[] { -0.13f, 0.13f })                                                           // sangles à boucle
+            {
+                k.Box(Webbing, new Vector3(x, wall / 2f, -d / 2f - 0.002f), new Vector3(0.028f, wall + 0.01f, 0.004f), 0.001f);
+                k.Box(Metal, new Vector3(x, wall * 0.45f, -d / 2f - 0.006f), new Vector3(0.036f, 0.022f, 0.005f), 0.002f);
+            }
+            var handle = VRFPS.Player.PlayerBag.HandleLocal;                                                        // poignée
+            k.Cylinder(Webbing, handle, Quaternion.Euler(0f, 90f, 0f), 0.011f, -0.065f, 0.065f, 0.003f, 14);
+            foreach (float x in new[] { -0.07f, 0.07f })
+                k.Box(Webbing, new Vector3(x, (wall + handle.y) / 2f, d / 2f - t / 2f), new Vector3(0.026f, handle.y - wall + 0.02f, 0.006f), 0.002f);
+            var root = new GameObject("Bag");
+            var mats = new[]
+            {
+                Materials.Textured("BagCanvas", "Burlap", 0.35f, new Color(0.42f, 0.46f, 0.30f)),
+                Materials.Get("BagStitch", new Color(0.78f, 0.74f, 0.58f)),
+                Materials.Get("BagWebbing", new Color(0.16f, 0.18f, 0.12f), smoothness: 0.2f),
+                Materials.GunMetal,
+            };
+            k.Build("Model", root.transform, $"{AmmoMeshDir}/Bag.asset", mats);
+            return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/Bag.prefab");
+        }
+
+        /// <summary>
         /// Poche ouverte 7,2 × 12 × 4 cm. Origine : là où se pose le haut du chargeur, <see cref="MagAbovePouch"/> au-dessus
         /// de l'ouverture. Enfant « Glow » (Holo, inactif) allumé quand la main approche.
         /// </summary>

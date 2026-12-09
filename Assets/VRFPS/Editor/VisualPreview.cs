@@ -552,6 +552,25 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] capture casiers OK");
         }
 
+        /// <summary>Sac d'inventaire ouvert (R4), vu des yeux du joueur à l'apparition, et de trois quarts.</summary>
+        public static void CaptureBag()
+        {
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePath, OpenSceneMode.Single);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{WeaponPrefabBuilder.AmmoPrefabDir}/Bag.prefab");
+            var eye = SceneBuilder.RigSpawn + new Vector3(0f, 1.6f, 0f);
+            var pose = VRFPS.Core.BagLayout.BagPose(eye, Quaternion.identity);
+            var bag = Object.Instantiate(prefab, pose.position, pose.rotation);
+            var cam = MakeCamera(Color.black);
+            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            Shoot(cam, eye, pose.position, "warmup", 70f, 64, 64);
+            File.Delete($"{OutDir}/warmup.png");
+            Shoot(cam, eye, pose.position, "bag_from_eyes", 70f, 1400, 900);
+            Shoot(cam, pose.position + new Vector3(0.45f, 0.3f, -0.35f), pose.position, "bag_3q", 55f, 1400, 900);
+            Object.DestroyImmediate(bag);
+            Debug.Log("[VRFPS] capture sac OK");
+        }
+
         /// <summary>Écran des scores de près, avec son bouton « Menu » (visé au canon).</summary>
         public static void CaptureScoreboard()
         {
