@@ -19,7 +19,7 @@ namespace VRFPS.Tests
             Assert.IsTrue(ActionRules.ByHand(WeaponId.Pistol));
             Assert.IsFalse(ActionRules.ByHand(WeaponId.Rifle));
             Assert.IsTrue(ActionRules.ByHand(WeaponId.Shotgun));
-            Assert.IsFalse(ActionRules.ByHand(WeaponId.Sniper));
+            Assert.IsTrue(ActionRules.ByHand(WeaponId.Sniper), "verrou (E9)");
         }
 
         [Test]
@@ -28,6 +28,7 @@ namespace VRFPS.Tests
             Assert.IsTrue(ActionRules.CyclesByHand(WeaponId.Shotgun));
             Assert.IsFalse(ActionRules.CyclesByHand(WeaponId.Pistol));
             Assert.IsFalse(ActionRules.CyclesByHand(WeaponId.Rifle));
+            Assert.IsTrue(ActionRules.CyclesByHand(WeaponId.Sniper), "verrou (E9)");
         }
 
         [Test]

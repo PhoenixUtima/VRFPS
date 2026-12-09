@@ -337,6 +337,34 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Insert_Sniper_DoesNotChamber_BoltNeverLocks()
+        {
+            var l = New(); var w = W(WeaponId.Sniper); l.ForceState(w, 0, false);
+            Assert.IsFalse(l.Chamber(w).BoltLocked, "verrou : jamais bloqué ouvert");
+            l.TakeFromWeapon(w, HandSide.Right, false);
+            l.TakeFromChest(AmmoType.Sniper308, HandSide.Left);
+            Assert.IsTrue(l.Insert(w, HandSide.Left));
+            Assert.IsFalse(l.Chamber(w).Chambered, "verrou à manœuvrer (E9)");
+            Assert.IsFalse(l.Chamber(w).BoltLocked);
+        }
+
+        [Test]
+        public void Sniper_Shot_LeavesSpentCase_RackFeeds_LastNeverLocks()
+        {
+            var l = New(); var w = W(WeaponId.Sniper); l.ForceState(w, 1, true);
+            Assert.IsTrue(l.ConsumeShot(w));
+            Assert.IsTrue(l.Chamber(w).Spent);
+            Assert.IsFalse(l.ConsumeShot(w), "second tir sans manœuvrer refusé");
+            var r = l.Rack(w);
+            Assert.IsTrue(r.EjectedSpent);
+            Assert.IsTrue(r.Chambered);
+            l.ConsumeShot(w);
+            r = l.Rack(w);
+            Assert.IsFalse(r.Chambered);
+            Assert.IsFalse(l.Chamber(w).BoltLocked, "chargeur vide : le verrou se referme quand même");
+        }
+
+        [Test]
         public void Rack_Chambered_EjectsLiveRound_FeedsNext()
         {
             var l = New(); var p = W(WeaponId.Pistol);

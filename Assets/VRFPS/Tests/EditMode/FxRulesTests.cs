@@ -55,6 +55,7 @@ namespace VRFPS.Tests
             Assert.IsFalse(FxRules.EjectsOnShot(WeaponId.Shotgun));
             Assert.IsTrue(FxRules.EjectsOnShot(WeaponId.Pistol));
             Assert.IsTrue(FxRules.EjectsOnShot(WeaponId.Rifle));
+            Assert.IsFalse(FxRules.EjectsOnShot(WeaponId.Sniper), "douille éjectée au verrou (E9)");
         }
 
         [Test]

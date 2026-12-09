@@ -255,21 +255,10 @@ namespace VRFPS.Audio
     public static class ShotCycle
     {
         static readonly List<SoundCue> None = new List<SoundCue>();
-        static readonly List<SoundCue> Sniper = new List<SoundCue>
-        {
-            new SoundCue(0.42f, SoundId.BoltOpen), new SoundCue(0.78f, SoundId.BoltClose),
-        };
-
-        public static IReadOnlyList<SoundCue> For(WeaponId id) => id switch
-        {
-            WeaponId.Sniper => Sniper, _ => None,
-        };
+        /// <summary>Sons de mécanique joués après le tir : aucun (pompe et verrou se manœuvrent à la main, E8-E9).</summary>
+        public static IReadOnlyList<SoundCue> For(WeaponId id) => None;
 
         /// <summary>Instant (après le tir) où la douille éjectée touche le sol : chute d'environ 1,3 m, plus l'éjection.</summary>
-        public static float CasingLandingTime(WeaponId id) => id switch
-        {
-            WeaponId.Sniper => 0.42f + 0.15f + 0.5f,  // éjectée à l'ouverture du verrou
-            _ => 0.5f,
-        };
+        public static float CasingLandingTime(WeaponId id) => 0.5f;
     }
 }

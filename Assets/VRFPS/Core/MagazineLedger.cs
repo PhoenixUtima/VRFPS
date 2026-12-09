@@ -132,7 +132,7 @@ namespace VRFPS.Core
                 var m = Mag(c.Inserted);
                 if (m != null && m.Rounds > 0) { m.Rounds--; c.Chambered = true; }
             }
-            c.BoltLocked = !c.Chambered;
+            c.BoltLocked = !c.Chambered && !ActionRules.CyclesByHand(c.Model); // pompe, verrou : jamais bloqués
         }
 
         /// <summary>
@@ -180,7 +180,7 @@ namespace VRFPS.Core
             if (IsTube(c)) c.TubeRounds = loadedRounds;
             else if (Mag(c.Inserted) is MagazineState m) m.Rounds = loadedRounds;
             c.Chambered = chambered;
-            c.BoltLocked = !chambered && loadedRounds == 0;
+            c.BoltLocked = !chambered && loadedRounds == 0 && !ActionRules.CyclesByHand(c.Model);
         }
 
         /// <summary>Cartouches que contient le tube plein : MagazineSize − 1 (la dernière est chambrée), soit 7 + 1.</summary>
@@ -219,7 +219,7 @@ namespace VRFPS.Core
             m.Weapon = weapon;
             m.Slot = 0;
             c.Inserted = m.Id;
-            if (!c.Chambered && !ActionRules.ByHand(c.Model)) Feed(c); // pistolet : à la culasse (ActionGrip)
+            if (!c.Chambered && !ActionRules.ByHand(c.Model)) Feed(c); // pistolet, verrou : à la main (ActionGrip)
             return true;
         }
 

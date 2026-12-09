@@ -24,21 +24,27 @@ namespace VRFPS.Core
         /// <summary>Sous cette course, la pièce est revenue en place.</summary>
         public const float HomeEpsilon = 0.005f;
         /// <summary>Sous cet angle, le verrou est rabaissé (fermé).</summary>
-        public const float LockedDeg = 10f;
+        public const float LockedDeg = 15f;
+        /// <summary>Levée du levier à partir de laquelle le verrou peut reculer (tolérance : 45° sur 60°).</summary>
+        public const float BoltLiftOk = 45f;
         /// <summary>Distance paume - levier pour l'attraper.</summary>
         public const float GrabReach = 0.03f;
 
         /// <summary>
-        /// Arme dont l'action se manœuvre à la main (culasse du pistolet, pompe du fusil à pompe) : l'insertion d'un
-        /// chargeur ne chambre pas (choix utilisateur 2026-12-08) ; les autres gardent le chambrage provisoire d'E4.
+        /// Arme dont l'action se manœuvre à la main (culasse du pistolet, pompe du fusil à pompe, verrou du fusil de
+        /// précision) : l'insertion d'un chargeur ne chambre pas (choix utilisateur 2026-12-08) ; le fusil d'assaut garde
+        /// le chambrage provisoire d'E4.
         /// </summary>
-        public static bool ByHand(WeaponId id) => id == WeaponId.Pistol || id == WeaponId.Shotgun;
+        public static bool ByHand(WeaponId id) => id != WeaponId.Rifle;
 
         /// <summary>
-        /// Arme à manœuvrer après chaque tir (fusil à pompe ; le verrou s'y ajoutera en E9) : le tir laisse la douille
-        /// dans la chambre, sans reprendre de cartouche.
+        /// Arme à manœuvrer après chaque tir (fusil à pompe, verrou du fusil de précision) : le tir laisse la douille
+        /// dans la chambre, sans reprendre de cartouche ; le verrou (ou la pompe) ne reste jamais bloqué ouvert.
         /// </summary>
-        public static bool CyclesByHand(WeaponId id) => id == WeaponId.Shotgun;
+        public static bool CyclesByHand(WeaponId id) => id == WeaponId.Shotgun || id == WeaponId.Sniper;
+
+        /// <summary>Arme à verrou (levier à lever avant de tirer en arrière) : <see cref="ActionRule.LiftDeg"/> &gt; 0.</summary>
+        public static bool BoltAction(WeaponId id) => For(id).LiftDeg > 0f;
 
         /// <summary>Recul de la main du canon ignoré avant que la pompe ne bouge (visée à deux mains : pas de tremblement).</summary>
         public const float PumpDeadZone = 0.01f;
@@ -48,9 +54,9 @@ namespace VRFPS.Core
             WeaponId.Pistol => new ActionRule(0.040f, 0.045f),
             WeaponId.Rifle => new ActionRule(0.040f, 0.070f),
             WeaponId.Shotgun => new ActionRule(0.060f, 0.085f),
-            _ => new ActionRule(0.070f, 0.090f, 60f),
+            _ => new ActionRule(0.060f, 0.090f, 60f),
         };
     }
 
-    public enum ActionEvent : byte { None, Opened, Closed }
+    public enum ActionEvent : byte { None, Opened, Closed, Lifted, Locked }
 }
