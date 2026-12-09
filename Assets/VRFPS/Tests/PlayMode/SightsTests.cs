@@ -6,6 +6,7 @@ using UnityEngine.TestTools;
 using VRFPS.Core;
 using VRFPS.Net;
 using VRFPS.Sights;
+using VRFPS.UI;
 using VRFPS.Weapons;
 
 namespace VRFPS.Tests
@@ -70,6 +71,70 @@ namespace VRFPS.Tests
             o.LensCenter = Child(go.transform, "Lens", new Vector3(0f, 0.04f, -0.1f));
             o.LensRadius = 0.018f;
             return o;
+        }
+
+        // --- Deux armes ---
+
+        PlayerAvatar Avatar => m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<PlayerAvatar>();
+        OpticMount Mount => Rig.GetComponent<OpticMount>();
+        static ItemId Starter(WeaponId m) => WeaponInventory.StarterItem(0, m);
+
+        static LoadoutNet WithOptic(LoadoutNet n, WeaponId m, Optic o) =>
+            n.With(m, new WeaponSlotNet(o, WeaponCatalog.Get(m).RailDefault, FireMode.Semi));
+
+        /// <summary>Précision (lunette ×8) en main gauche, fusil d'assaut (optique donnée) en main droite, mains écartées.</summary>
+        IEnumerator HoldBoth(Optic rifleOptic)
+        {
+            yield return Equip(WeaponId.Rifle); // gabarits
+            Avatar.LeftHand.SetPositionAndRotation(new Vector3(-0.2f, 1.35f, 0.25f), Quaternion.identity);
+            Avatar.RightHand.SetPositionAndRotation(new Vector3(0.2f, 1.35f, 0.25f), Quaternion.identity);
+            Avatar.Head.SetPositionAndRotation(new Vector3(0f, 1.65f, 0f), Quaternion.Euler(-80f, 0f, 0f));
+            var n = WithOptic(WithOptic(LoadoutNet.Default, WeaponId.Sniper, Optic.Scope8x), WeaponId.Rifle, rifleOptic);
+            Loadout.Loadout.Value = n.WithHand(Starter(WeaponId.Sniper), HandSide.Left).WithHand(Starter(WeaponId.Rifle), HandSide.Right);
+            Loadout.Hands.Value = HandsNet.None.With(HandSide.Left, new GripNet(HandSide.Left, null))
+                .With(HandSide.Right, new GripNet(HandSide.Right, null));
+            for (int i = 0; i < 3; i++) yield return null;
+        }
+
+        /// <summary>Œil directeur à 0,2 m derrière le viseur de cette arme, dans son axe.</summary>
+        IEnumerator Shoulder(ItemId item)
+        {
+            Assert.IsTrue(Rig.SightLine(Rig.ViewOf(item), out var p, out var f));
+            var rot = Quaternion.LookRotation(f, Rig.ViewOf(item).transform.up);
+            Avatar.Head.SetPositionAndRotation(p - f * 0.2f - rot * Vector3.right * HudEye.HalfIpd, rot);
+            yield return null; yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TwoWeapons_EachShowsItsOptic()
+        {
+            yield return HoldBoth(Optic.RedDot);
+            Assert.AreEqual(2, Rig.Views.Count);
+            Assert.AreEqual(2, Mount.Held.Count);
+            var sniper = Mount.OpticOn(Starter(WeaponId.Sniper));
+            var rifle = Mount.OpticOn(Starter(WeaponId.Rifle));
+            Assert.AreEqual(Optic.Scope8x, sniper.Type);
+            Assert.AreEqual(Optic.RedDot, rifle.Type);
+            Assert.AreSame(Rig.ViewOf(Starter(WeaponId.Sniper)), sniper.GetComponentInParent<WeaponView>());
+            Assert.AreSame(Rig.ViewOf(Starter(WeaponId.Rifle)), rifle.GetComponentInParent<WeaponView>());
+            foreach (var v in Rig.Views) Assert.IsFalse(v.IronSights.activeSelf, $"{v.Id} : mire rabattue");
+            Assert.IsNull(Mount.OpticOn(Starter(WeaponId.Pistol)), "non tenue");
+        }
+
+        [UnityTest]
+        public IEnumerator Scope_FollowsAimedWeapon()
+        {
+            yield return HoldBoth(Optic.Scope4x);
+            yield return Shoulder(Starter(WeaponId.Sniper));
+            Assert.AreEqual(Starter(WeaponId.Sniper), Rig.Aimed);
+            Assert.AreSame(Mount.OpticOn(Starter(WeaponId.Sniper)), ScopeCamera.Local.Bound, "précision épaulé");
+            yield return Shoulder(Starter(WeaponId.Rifle));
+            Assert.AreEqual(Starter(WeaponId.Rifle), Rig.Aimed);
+            Assert.AreSame(Mount.OpticOn(Starter(WeaponId.Rifle)), ScopeCamera.Local.Bound, "fusil à lunette ×4 épaulé");
+            Avatar.Head.SetPositionAndRotation(new Vector3(0f, 1.65f, 0f), Quaternion.Euler(-80f, 0f, 0f));
+            yield return null; yield return null;
+            Assert.IsNull(Rig.Aimed);
+            Assert.AreSame(Mount.OpticOn(Starter(WeaponId.Rifle)), ScopeCamera.Local.Bound, "personne n'épaule : la dernière");
         }
 
         IEnumerator Equip(WeaponId id, LoadoutNet? loadout = null)

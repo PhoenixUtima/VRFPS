@@ -56,6 +56,36 @@ namespace VRFPS.Tests
             yield return null;
         }
 
+        static Renderer AddBlock(WeaponView v)
+        {
+            var barrel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.Destroy(barrel.GetComponent<Collider>());
+            barrel.transform.SetParent(v.transform, false);
+            barrel.transform.localScale = Vector3.one * 0.02f;
+            return barrel.GetComponent<Renderer>();
+        }
+
+        [UnityTest]
+        public IEnumerator TwoWeapons_EachViewHeats()
+        {
+            var pistol = Loadout.Inventory.FindModel(WeaponId.Pistol).Value;
+            var rifle = Loadout.Inventory.FindModel(WeaponId.Rifle).Value;
+            Assert.IsTrue(Loadout.Equip(pistol, HandSide.Left));
+            Assert.IsTrue(Loadout.Equip(rifle, HandSide.Right));
+            yield return null; yield return null;
+            var rp = AddBlock(Rig.ViewOf(pistol));
+            var rr = AddBlock(Rig.ViewOf(rifle));
+            yield return null;
+            Heat.Shot(WeaponId.Rifle);
+            Heat.Shot(WeaponId.Rifle);
+            yield return null;
+            Assert.AreEqual(2f * HeatModel.PerShot, HeatOf(rr), 0.01f, "le fusil chauffe");
+            Assert.AreEqual(0f, HeatOf(rp), 1e-4f, "le pistolet reste froid");
+            Heat.Shot(WeaponId.Pistol);
+            yield return null;
+            Assert.Greater(HeatOf(rp), 0f, "le pistolet chauffe à son tour");
+        }
+
         [UnityTest]
         public IEnumerator Body_IsHot_WeaponStartsCold()
         {

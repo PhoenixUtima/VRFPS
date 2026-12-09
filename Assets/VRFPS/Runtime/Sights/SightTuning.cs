@@ -32,9 +32,9 @@ namespace VRFPS.Sights
         PlayerLoadout _loadout;
         OpticMount _mount;
         PlayerInputs _inputs;
-        OpticView _shown;
-        SightSettings _shownSettings;
-        LensPalette _shownPalette;
+        readonly System.Collections.Generic.Dictionary<OpticView, (SightSettings settings, LensPalette palette)> _shown =
+            new System.Collections.Generic.Dictionary<OpticView, (SightSettings, LensPalette)>();
+        readonly System.Collections.Generic.List<OpticView> _goneOptics = new System.Collections.Generic.List<OpticView>();
 
         void Awake()
         {
@@ -69,9 +69,16 @@ namespace VRFPS.Sights
             var touched = _loadout.Held.ItemAt(hand);
             var part = touched.HasValue ? _loadout.Held.For(touched.Value).PartOf(hand) : GripPart.None;
             if (part == GripPart.Grip || part == GripPart.Barrel) return false;
-            var optic = _mount.Current;
-            if (!optic || !optic.Button || !SightReticles.IsTunable(optic.Type)) return false;
-            if (Vector3.Distance(_avatar.Hand(hand).position, optic.Button.position) > ButtonReach) return false;
+            // Bouton le plus proche parmi les viseurs des armes tenues.
+            OpticView optic = null;
+            float best = ButtonReach;
+            foreach (var o in _mount.Held)
+            {
+                if (!o || !o.Button || !SightReticles.IsTunable(o.Type)) continue;
+                float d = Vector3.Distance(_avatar.Hand(hand).position, o.Button.position);
+                if (d <= best) { best = d; optic = o; }
+            }
+            if (!optic) return false;
             _press[(int)hand].Down(Time.time);
             _pressed[(int)hand] = optic;
             Haptics.Pulse(hand, 0.1f, 0.015f);
@@ -88,7 +95,12 @@ namespace VRFPS.Sights
             Change(hand, _pressed[i].Type, kind == PressKind.Long);
         }
 
-        bool StillMounted(int i) => _pressed[i] && _pressed[i] == _mount.Current;
+        bool StillMounted(int i)
+        {
+            if (!_pressed[i]) return false;
+            foreach (var o in _mount.Held) if (o == _pressed[i]) return true;
+            return false;
+        }
 
         void Change(HandSide hand, Optic optic, bool color)
         {
@@ -114,22 +126,26 @@ namespace VRFPS.Sights
         void LateUpdate()
         {
             if (!IsSpawned) return;
-            var optic = _mount.Current;
-            if (!optic || !SightReticles.IsTunable(optic.Type)) { _shown = null; return; }
-            if (SightReticles.HasPalette(optic.Type))
+            _goneOptics.Clear();
+            foreach (var o in _shown.Keys) if (!o) _goneOptics.Add(o);
+            foreach (var o in _goneOptics) _shown.Remove(o);
+            foreach (var optic in _mount.Held)
             {
-                var p = Settings.Value.Palette(optic.Type);
-                if (optic == _shown && p == _shownPalette) return;
-                SightLook.ApplyPalette(optic.Lens, p);
-                _shown = optic;
-                _shownPalette = p;
-                return;
+                if (!optic || !SightReticles.IsTunable(optic.Type)) continue;
+                bool known = _shown.TryGetValue(optic, out var last);
+                if (SightReticles.HasPalette(optic.Type))
+                {
+                    var p = Settings.Value.Palette(optic.Type);
+                    if (known && p == last.palette) continue;
+                    SightLook.ApplyPalette(optic.Lens, p);
+                    _shown[optic] = (last.settings, p);
+                    continue;
+                }
+                var s = Settings.Value.Get(optic.Type);
+                if (known && s.Equals(last.settings)) continue;
+                SightLook.Apply(optic.Lens, s);
+                _shown[optic] = (s, last.palette);
             }
-            var s = Settings.Value.Get(optic.Type);
-            if (optic == _shown && s.Equals(_shownSettings)) return;
-            SightLook.Apply(optic.Lens, s);
-            _shown = optic;
-            _shownSettings = s;
         }
     }
 }

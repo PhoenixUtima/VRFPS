@@ -67,6 +67,34 @@ namespace VRFPS.Tests
             yield return new WaitForSeconds(0.3f); // fondu de 0,15 s
         }
 
+        [UnityTest]
+        public IEnumerator TwoWeapons_ShowsAimedWeaponAmmo()
+        {
+            Avatar.LeftHand.SetPositionAndRotation(new Vector3(-0.2f, 1.35f, 0.25f), Quaternion.identity);
+            Avatar.RightHand.SetPositionAndRotation(new Vector3(0.2f, 1.35f, 0.25f), Quaternion.identity);
+            Avatar.Head.SetPositionAndRotation(new Vector3(0f, 1.65f, 0f), Quaternion.Euler(-80f, 0f, 0f));
+            var pistol = Loadout.Inventory.FindModel(WeaponId.Pistol).Value;
+            var rifle = Loadout.Inventory.FindModel(WeaponId.Rifle).Value;
+            Assert.IsTrue(Loadout.Equip(pistol, HandSide.Left));
+            Assert.IsTrue(Loadout.Equip(rifle, HandSide.Right));
+            for (int i = 0; i < 3; i++) yield return null;
+            Loadout.Inventory.Get(rifle).Ammo = new AmmoState(7, true, 60);
+            foreach (var (item, other) in new[] { (pistol, rifle), (rifle, pistol) })
+            {
+                var v = Rig.ViewOf(item);
+                Assert.IsTrue(Rig.SightLine(v, out var p, out var f));
+                var rot = Quaternion.LookRotation(f, v.transform.up);
+                Avatar.Head.SetPositionAndRotation(p - f * 0.2f - rot * Vector3.right * HudEye.HalfIpd, rot);
+                yield return new WaitForSeconds(0.3f);
+                Assert.AreEqual(item, Rig.Aimed);
+                Assert.Greater(Hud.Opacity, 0.9f);
+                var state = Loadout.Inventory.Get(item);
+                StringAssert.Contains(WeaponCatalog.Get(state.Model).DisplayName, Texts());
+                StringAssert.Contains(HudText.Ammo(state.Ammo), Texts());
+                StringAssert.DoesNotContain(WeaponCatalog.Get(Loadout.Inventory.Get(other).Model).DisplayName, Texts());
+            }
+        }
+
         string Texts() => string.Join("|", System.Array.ConvertAll(Hud.Root.GetComponentsInChildren<TextMeshPro>(), t => t.text));
 
         [UnityTest]

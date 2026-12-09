@@ -12,8 +12,8 @@ namespace VRFPS.UI
     /// <summary>
     /// HUD de visée « Tony Stark » (propriétaire) : accroché à la tête, centré sur l'œil directeur, à 0,7 m ; quatre
     /// éléments en anneau à 14° du centre, hors de l'image de la lunette : arme et munitions (haut), mode de tir (gauche),
-    /// optique ou mire (droite), distance visée (bas). Apparaît dès qu'on met en joue (<see cref="AimDetect"/>), avec une
-    /// optique comme à la mire ; toujours dessiné par-dessus tout (shader Overlay).
+    /// optique ou mire (droite), distance visée (bas). Apparaît dès qu'on met en joue (<see cref="WeaponRig.Aimed"/>), avec
+    /// une optique comme à la mire, et montre l'arme épaulée ; toujours dessiné par-dessus tout (shader Overlay).
     /// </summary>
     [DefaultExecutionOrder(300)]
     public class AimHud : NetworkBehaviour
@@ -23,7 +23,7 @@ namespace VRFPS.UI
         public const float LineHeight = 0.018f;
         public const float MaxAimRange = 300f;
         /// <summary>Hauteur de la ligne de visée de la mire au-dessus du début du rail (m).</summary>
-        public const float IronSightHeight = 0.01f;
+        public const float IronSightHeight = WeaponRig.IronSightHeight;
 
         /// <summary>Haut, gauche, droite, bas (azimut, élévation en degrés).</summary>
         public static readonly IReadOnlyList<(float az, float el)> Layout = new[]
@@ -40,7 +40,6 @@ namespace VRFPS.UI
         PlayerLoadout _loadout;
         PlayerAvatar _avatar;
         WeaponRig _rig;
-        OpticMount _mount;
         Transform _root;
         TextMeshPro _ammo, _mode, _optic, _dist;
 
@@ -53,7 +52,6 @@ namespace VRFPS.UI
             _loadout = GetComponent<PlayerLoadout>();
             _avatar = GetComponent<PlayerAvatar>();
             _rig = GetComponent<WeaponRig>();
-            _mount = GetComponent<OpticMount>();
         }
 
         public override void OnNetworkSpawn()
@@ -72,21 +70,6 @@ namespace VRFPS.UI
             if (_root) Destroy(_root.gameObject);
         }
 
-        /// <summary>Ligne de visée de l'arme tenue : centre et axe de l'optique montée, sinon la mire.</summary>
-        bool SightLine(WeaponView v, out Vector3 point, out Vector3 forward)
-        {
-            var optic = _mount ? _mount.Current : null;
-            if (optic && optic.LensCenter && optic.isActiveAndEnabled)
-            {
-                point = optic.LensCenter.position;
-                forward = optic.LensCenter.forward;
-                return true;
-            }
-            point = (v.RailStart ? v.RailStart.position : v.transform.position) + v.transform.up * IronSightHeight;
-            forward = v.transform.forward;
-            return true;
-        }
-
         void LateUpdate()
         {
             if (!IsSpawned || !IsOwner || !_root) return;
@@ -94,12 +77,12 @@ namespace VRFPS.UI
             var eye = HudEye.Position(head);
             _root.SetPositionAndRotation(eye, head.rotation);
 
-            var v = _rig ? _rig.Current : null;
-            bool held = v && v.gameObject.activeInHierarchy && !v.Item.IsNone && _loadout.Inventory.IsHeld(v.Item);
-            bool aiming = held && SightLine(v, out var p, out var f) && AimDetect.Aiming(eye, head.rotation * Vector3.forward, p, f);
+            var aimed = _rig ? _rig.Aimed : null;
+            var v = aimed.HasValue ? _rig.ViewOf(aimed.Value) : null;
+            bool aiming = v && _loadout.Inventory.Contains(v.Item) && _loadout.Inventory.IsHeld(v.Item);
             Opacity = HudFade.Step(Opacity, aiming, Time.deltaTime);
             _root.gameObject.SetActive(Opacity > 0f);
-            if (Opacity <= 0f || !held) return;
+            if (Opacity <= 0f || !aiming) return; // fondu de sortie : les textes restent ceux de la dernière arme
 
             var state = _loadout.Inventory.Get(v.Item);
             float? dist = null;

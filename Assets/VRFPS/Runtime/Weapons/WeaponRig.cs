@@ -58,6 +58,50 @@ namespace VRFPS.Weapons
 
         public WeaponView ViewOf(ItemId item) => Find(item)?.View;
 
+        /// <summary>Hauteur de la ligne de visée de la mire au-dessus du début du rail (m).</summary>
+        public const float IronSightHeight = 0.01f;
+
+        /// <summary>Ligne de visée d'une arme affichée : centre et axe de l'optique montée, sinon la mire.</summary>
+        public bool SightLine(WeaponView v, out Vector3 point, out Vector3 forward)
+        {
+            point = default;
+            forward = Vector3.forward;
+            if (!v) return false;
+            var mount = GetComponent<OpticMount>();
+            var optic = mount ? mount.OpticOn(v.Item) : null;
+            if (optic && optic.LensCenter && optic.isActiveAndEnabled)
+            {
+                point = optic.LensCenter.position;
+                forward = optic.LensCenter.forward;
+                return true;
+            }
+            point = (v.RailStart ? v.RailStart.position : v.transform.position) + v.transform.up * IronSightHeight;
+            forward = v.transform.forward;
+            return true;
+        }
+
+        /// <summary>
+        /// Arme épaulée : la première arme tenue dont la ligne de visée passe par l'œil directeur
+        /// (<see cref="AimDetect.Aiming"/>) ; null si aucune.
+        /// </summary>
+        public ItemId? Aimed
+        {
+            get
+            {
+                if (!_avatar || !_avatar.Head) return null;
+                var head = new Pose(_avatar.Head.position, _avatar.Head.rotation);
+                var eye = VRFPS.UI.HudEye.Position(head);
+                var look = head.rotation * Vector3.forward;
+                foreach (var h in _held)
+                {
+                    var v = h.View;
+                    if (!v || !v.gameObject.activeInHierarchy || v.Item.IsNone) continue;
+                    if (SightLine(v, out var p, out var f) && AimDetect.Aiming(eye, look, p, f)) return v.Item;
+                }
+                return null;
+            }
+        }
+
         /// <summary>Vue de l'arme dont cette main est la main principale.</summary>
         public WeaponView ViewIn(HandSide principal) =>
             _loadout && _loadout.Loadout.Value.InHand(principal) is ItemId i ? ViewOf(i) : null;
