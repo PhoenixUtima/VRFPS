@@ -31,6 +31,8 @@ namespace VRFPS.Player
         public ScreenButton Button { get; private set; }
         /// <summary>Point visé sur l'écran (valable si <see cref="Screen"/>).</summary>
         public Vector3 Point { get; private set; }
+        /// <summary>Menu affiché sur l'écran visé (ses boutons se cliquent au tir), ou null.</summary>
+        public MenuTablet Menu { get; private set; }
         public bool LaserVisible => _line && _line.enabled;
 
         public override void OnNetworkSpawn()
@@ -53,6 +55,7 @@ namespace VRFPS.Player
         {
             Screen = null;
             Button = null;
+            Menu = null;
             var view = _rig ? _rig.Current : null;
             if (!IsSpawned || !IsOwner || !view || !view.Muzzle || !_loadout || !_loadout.InHandItem.HasValue) return false;
             var origin = view.Muzzle.position;
@@ -66,7 +69,8 @@ namespace VRFPS.Player
                 best = d;
                 Screen = s;
                 Point = p;
-                Button = s.ButtonAt(local);
+                Menu = s.Menu && s.Menu.IsOpen ? s.Menu : null;
+                Button = Menu ? null : s.ButtonAt(local);
             }
             return Screen;
         }
@@ -81,7 +85,8 @@ namespace VRFPS.Player
             bool press = held && !_triggerWas;
             _triggerWas = held;
             if (!pointing) return false;
-            if (press && Button) Click(Button);
+            if (press && Menu) Menu.TryPressAt(Point); // clic, refus ou réglage : le son vient de la tablette
+            else if (press && Button) Click(Button);
             return true;
         }
 
@@ -93,7 +98,7 @@ namespace VRFPS.Player
             switch (b.Action)
             {
                 case ScreenAction.OpenMenu:
-                    if (_menu) _menu.Open();
+                    if (_menu) _menu.OpenOn(b.GetComponentInParent<PointerScreen>());
                     break;
             }
         }
@@ -101,8 +106,11 @@ namespace VRFPS.Player
         void LateUpdate()
         {
             if (!IsSpawned || !IsOwner) return;
+            var lastMenu = Menu;
             bool on = Refresh();
             Hover(on ? Button : null);
+            if (lastMenu && lastMenu != Menu) lastMenu.LaserPoint = null;
+            if (Menu) Menu.LaserPoint = Point;
             if (!on)
             {
                 if (_line) _line.enabled = false;

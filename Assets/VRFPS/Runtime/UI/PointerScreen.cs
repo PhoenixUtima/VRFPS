@@ -11,6 +11,17 @@ namespace VRFPS.UI
     public class PointerScreen : MonoBehaviour
     {
         public Vector2 Size = new Vector2(0.7f, 0.35f);
+        /// <summary>Contenu masqué quand le menu s'affiche à la place (score, bouton « Menu »).</summary>
+        public GameObject[] HideWhenMenu = new GameObject[0];
+
+        /// <summary>Tablette du menu affichée sur cet écran, ou null.</summary>
+        public MenuTablet Menu { get; private set; }
+
+        public void ShowMenu(MenuTablet tablet)
+        {
+            Menu = tablet;
+            foreach (var g in HideWhenMenu) if (g) g.SetActive(!tablet);
+        }
 
         static readonly List<PointerScreen> _all = new List<PointerScreen>();
         public static IReadOnlyList<PointerScreen> All => _all;

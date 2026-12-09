@@ -31,6 +31,8 @@ namespace VRFPS.Tests
                 Assert.IsTrue(ScreenRay.InRect(new Vector2(c.x, c.y), Vector2.zero, screen.Size - b.Size), "bouton dans l'écran");
                 Assert.Less(c.z, 0f, "devant le panneau");
                 Assert.IsTrue(b.GetComponentsInChildren<TextMeshPro>(true).Any(t => t.text == "MENU"));
+                var hidden = screen.HideWhenMenu.Select(g => g ? g.name : "").ToArray();
+                CollectionAssert.AreEquivalent(new[] { "Label", "MenuButton" }, hidden, "le menu prend la place du score et du bouton");
             }
             finally
             {

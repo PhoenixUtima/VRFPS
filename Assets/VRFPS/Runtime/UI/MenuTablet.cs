@@ -20,6 +20,8 @@ namespace VRFPS.UI
         const int MaxRows = 6;
         const float RowTop = 0.058f, RowStep = 0.028f, TabY = 0.095f, HintY = -0.104f;
         const float HoverDistance = 0.03f;
+        /// <summary>Sur un écran : part de sa hauteur occupée, et décalage devant sa surface (m).</summary>
+        const float DockFill = 0.96f, DockOffset = 0.006f;
 
         static readonly int ColorId = Shader.PropertyToID("_Color");
         static readonly int GlowId = Shader.PropertyToID("_EdgeGlow");
@@ -79,16 +81,52 @@ namespace VRFPS.UI
             return s ? new Material(s) : null;
         }
 
+        /// <summary>Écran où la tablette est affichée à la place de son contenu (écran des scores), ou null si elle flotte.</summary>
+        public PointerScreen DockedOn { get; private set; }
+        /// <summary>Point visé au laser sur la tablette (affichée sur un écran), ou null : son bouton s'éclaire.</summary>
+        public Vector3? LaserPoint;
+
         public void OpenAt(Pose pose)
         {
             if (!_built) Build();
+            Undock();
             transform.SetPositionAndRotation(pose.position, pose.rotation);
             Model.ResetClose();
             gameObject.SetActive(true);
             Refresh();
         }
 
-        public void Close() => gameObject.SetActive(false);
+        /// <summary>Affiche la tablette sur cet écran, à sa place, agrandie à sa hauteur ; on la vise au canon.</summary>
+        public void DockOn(PointerScreen screen)
+        {
+            if (!_built) Build();
+            Undock();
+            transform.SetParent(screen.transform, false);
+            transform.localPosition = new Vector3(0f, 0f, -DockOffset);
+            transform.localRotation = Quaternion.identity;
+            transform.localScale = Vector3.one * (Mathf.Min(screen.Size.x / Width, screen.Size.y / Height) * DockFill);
+            DockedOn = screen;
+            screen.ShowMenu(this);
+            Model.ResetClose();
+            gameObject.SetActive(true);
+            Refresh();
+        }
+
+        public void Close()
+        {
+            gameObject.SetActive(false);
+            LaserPoint = null;
+            Undock();
+        }
+
+        void Undock()
+        {
+            if (!DockedOn) return;
+            DockedOn.ShowMenu(null);
+            DockedOn = null;
+            transform.SetParent(null, true);
+            transform.localScale = Vector3.one;
+        }
 
         void Update()
         {
@@ -151,11 +189,12 @@ namespace VRFPS.UI
         public void Hover(Vector3? fingerA, Vector3? fingerB)
         {
             int best = -1;
-            foreach (var f in new[] { fingerA, fingerB })
+            for (int k = 0; k < 3; k++)
             {
+                var f = k == 0 ? fingerA : k == 1 ? fingerB : LaserPoint;
                 if (!f.HasValue) continue;
                 var local = transform.InverseTransformPoint(f.Value);
-                if (Mathf.Abs(local.z) > HoverDistance) continue;
+                if (k < 2 && Mathf.Abs(local.z) > HoverDistance) continue;
                 int i = IndexAt(local);
                 if (i >= 0) best = i;
             }
@@ -200,7 +239,8 @@ namespace VRFPS.UI
             }
             _hint.color = Dim(TextOn, k);
             SetColor(_back, Back);
-            _hint.text = Model.CanEdit || Model.Page == MenuPage.Joueur ? "Touchez + / − du bout du doigt" : "Réglages : hôte seulement";
+            _hint.text = !(Model.CanEdit || Model.Page == MenuPage.Joueur) ? "Réglages : hôte seulement"
+                : DockedOn ? "Visez + / − et tirez" : "Touchez + / − du bout du doigt";
         }
 
         void Build()

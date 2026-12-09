@@ -318,13 +318,16 @@ namespace VRFPS.EditorTools
         /// </summary>
         static void BuildScreenMenuButton(Transform board)
         {
-            board.gameObject.AddComponent<VRFPS.UI.PointerScreen>().Size = new Vector2(0.7f, 0.35f);
+            var screen = board.gameObject.AddComponent<VRFPS.UI.PointerScreen>();
+            screen.Size = new Vector2(0.7f, 0.35f);
             var go = new GameObject("MenuButton");
             go.transform.SetParent(board, false);
             go.transform.localPosition = new Vector3(0.26f, -0.13f, -0.004f);
             var button = go.AddComponent<VRFPS.UI.ScreenButton>();
             button.Size = new Vector2(0.13f, 0.06f);
             button.Action = VRFPS.UI.ScreenAction.OpenMenu;
+            // Le menu s'affiche à la place du score : score et bouton s'effacent tant qu'il est ouvert.
+            screen.HideWhenMenu = new[] { board.GetComponent<Scoreboard>().Label.gameObject, go };
 
             var mat = Materials.WithShader("ScreenButton", "VRFPS/Panel");
             mat.SetColor("_Color", new Color(0.12f, 0.32f, 0.48f, 0.95f));

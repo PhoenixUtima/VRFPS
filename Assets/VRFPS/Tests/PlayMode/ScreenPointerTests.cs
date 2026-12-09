@@ -7,6 +7,7 @@ using UnityEngine.TestTools;
 using VRFPS.Core;
 using VRFPS.Net;
 using VRFPS.Player;
+using VRFPS.Session;
 using VRFPS.UI;
 using VRFPS.Weapons;
 
@@ -18,8 +19,10 @@ namespace VRFPS.Tests
         public ScreenPointerTests() : base(HostOrServer.Host) { }
         protected override int NumberOfClients => 1;
 
-        GameObject _templates, _screen;
+        GameObject _templates, _screen, _settingsPrefab;
         ScreenButton _button;
+        PointerScreen _pointerScreen;
+        SessionSettings _hostSettings;
 
         protected override void OnCreatePlayerPrefab()
         {
@@ -29,6 +32,8 @@ namespace VRFPS.Tests
 
         protected override void OnServerAndClientsCreated()
         {
+            _settingsPrefab = CreateNetworkObjectPrefab("SessionSettings");
+            _settingsPrefab.AddComponent<SessionSettings>();
             TestNetwork.UseFreePort(m_NetworkManagers);
             base.OnServerAndClientsCreated();
         }
@@ -51,13 +56,15 @@ namespace VRFPS.Tests
         {
             _screen = new GameObject("TestScreen");
             _screen.transform.SetPositionAndRotation(new Vector3(0f, 1.4f, 2f), Quaternion.identity);
-            _screen.AddComponent<PointerScreen>().Size = new Vector2(0.7f, 0.35f);
+            _pointerScreen = _screen.AddComponent<PointerScreen>();
+            _pointerScreen.Size = new Vector2(0.7f, 0.35f);
             var b = new GameObject("MenuButton");
             b.transform.SetParent(_screen.transform, false);
             b.transform.localPosition = new Vector3(0.26f, -0.125f, -0.003f);
             _button = b.AddComponent<ScreenButton>();
             _button.Size = new Vector2(0.13f, 0.06f);
             _button.Action = ScreenAction.OpenMenu;
+            _pointerScreen.HideWhenMenu = new[] { b };
             Avatar.Head.SetPositionAndRotation(new Vector3(0f, 1.6f, 0f), Quaternion.identity);
             Avatar.LeftHand.SetPositionAndRotation(new Vector3(-0.25f, 1.1f, 0.1f), Quaternion.identity);
             Avatar.RightHand.SetPositionAndRotation(new Vector3(0.2f, 1.3f, 0.3f), Quaternion.identity);
@@ -97,6 +104,11 @@ namespace VRFPS.Tests
             Assert.IsTrue(Pointer.ConsumeTrigger(true), "la gâchette clique au lieu de tirer : aucune balle");
             var menu = HostObj.GetComponent<MenuHands>();
             Assert.IsTrue(menu.Tablet.IsOpen, "le menu s'ouvre");
+            Assert.AreSame(_screen.transform, menu.Tablet.transform.parent, "à la place de l'écran des scores");
+            Assert.Less(Vector3.Distance(_screen.transform.position, menu.Tablet.transform.position), 0.01f);
+            Assert.Less(Vector3.Angle(_screen.transform.forward, menu.Tablet.transform.forward), 0.1f);
+            Assert.That(menu.Tablet.transform.lossyScale.y * MenuTablet.Height, Is.InRange(0.3f, 0.35f), "occupe la hauteur de l'écran");
+            Assert.IsFalse(_button.gameObject.activeSelf, "le score et son bouton laissent la place");
             Assert.IsTrue(Pointer.ConsumeTrigger(true), "gâchette gardée : avalée");
             Pointer.ConsumeTrigger(false);
             Pointer.ConsumeTrigger(true);
@@ -129,6 +141,38 @@ namespace VRFPS.Tests
             yield return Ready(armed: false);
             Assert.IsFalse(Pointer.LaserVisible);
             Assert.IsFalse(Pointer.ConsumeTrigger(true));
+        }
+
+        IEnumerator ShootAt(TabletButton b, MenuTablet t)
+        {
+            yield return AimAt(t.ButtonCenter(b));
+            Assert.IsTrue(Pointer.ConsumeTrigger(true), b.Kind + " visé");
+            Pointer.ConsumeTrigger(false);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator MenuOnScreen_ShotsChangeSettings_XGivesBackTheScore()
+        {
+            var obj = SpawnObject(_settingsPrefab, m_ServerNetworkManager);
+            _hostSettings = obj.GetComponent<SessionSettings>();
+            yield return Ready();
+            yield return AimAt(_button.transform.position);
+            Pointer.ConsumeTrigger(true);
+            Pointer.ConsumeTrigger(false);
+            var tablet = HostObj.GetComponent<MenuHands>().Tablet;
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.IsTrue(tablet.IsOpen, "écran à 2 m : pas de fermeture parce qu'on s'en éloigne");
+            yield return ShootAt(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Objets), tablet);
+            Assert.AreEqual(MenuPage.Objets, tablet.Model.Page);
+            int row = System.Linq.Enumerable.ToList(TabletMenuModel.RowsOf(MenuPage.Objets)).IndexOf(SettingId.Casings);
+            yield return ShootAt(new TabletButton(TabletButtonKind.Plus, row), tablet);
+            Assert.AreEqual(SessionValues.Defaults.Get(SettingId.Casings) + 1, _hostSettings.Values.Get(SettingId.Casings), "réglé au tir");
+            yield return ShootAt(new TabletButton(TabletButtonKind.Close, 0), tablet);
+            yield return null;
+            Assert.IsFalse(tablet.IsOpen, "X referme");
+            Assert.IsTrue(_button.gameObject.activeSelf, "le score revient");
+            Assert.IsNull(tablet.transform.parent, "la tablette quitte l'écran");
         }
     }
 }

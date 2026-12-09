@@ -347,6 +347,10 @@ namespace VRFPS.EditorTools
             Shoot(cam, eye, board.position, "warmup", 60f, 64, 64);
             File.Delete($"{OutDir}/warmup.png");
             Shoot(cam, eye, board.position, "scoreboard_menu", 60f, 1400, 900);
+            var tablet = VRFPS.UI.MenuTablet.Create("PreviewTablet", AssetDatabase.LoadAssetAtPath<Material>("Assets/VRFPS/Materials/MenuPanel.mat"));
+            tablet.Model.CanEdit = true;
+            tablet.DockOn(board.GetComponent<VRFPS.UI.PointerScreen>());
+            Shoot(cam, eye, board.position, "scoreboard_menu_open", 60f, 1400, 900);
             Debug.Log("[VRFPS] capture écran des scores OK");
         }
 

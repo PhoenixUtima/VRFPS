@@ -78,7 +78,17 @@ namespace VRFPS.Player
             Open();
         }
 
-        /// <summary>Ouvre la tablette devant la tête si elle est fermée (bouton « Menu » de l'écran des scores).</summary>
+        /// <summary>Bouton « Menu » d'un écran : le menu s'y affiche à la place du score, et se vise au canon.</summary>
+        public void OpenOn(PointerScreen screen)
+        {
+            if (!Tablet || !screen || (Tablet.IsOpen && Tablet.DockedOn == screen)) return;
+            Tablet.Model.CanEdit = IsServer;
+            Tablet.DockOn(screen);
+            _armed[0] = _armed[1] = false;
+            Sfx.Play2D(SoundId.MenuOpen);
+        }
+
+        /// <summary>Ouvre la tablette devant la tête si elle est fermée.</summary>
         public void Open()
         {
             if (!Tablet || Tablet.IsOpen) return;
@@ -99,7 +109,9 @@ namespace VRFPS.Player
         {
             if (!IsSpawned || !IsOwner || !Tablet || !Tablet.IsOpen) return;
             Tablet.Model.CanEdit = IsServer;
-            if (Tablet.Model.CloseRequested || Vector3.Distance(_avatar.Head.position, Tablet.transform.position) > AutoCloseDistance)
+            // Sur l'écran des scores, on la vise de loin : seule la tablette flottante se ferme quand on s'éloigne.
+            bool walkedAway = !Tablet.DockedOn && Vector3.Distance(_avatar.Head.position, Tablet.transform.position) > AutoCloseDistance;
+            if (Tablet.Model.CloseRequested || walkedAway)
             {
                 Tablet.Close();
                 Sfx.Play2D(SoundId.MenuClose);
