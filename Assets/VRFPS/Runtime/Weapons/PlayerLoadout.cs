@@ -116,6 +116,9 @@ namespace VRFPS.Weapons
         [Rpc(SendTo.Owner)]
         void RackRefusedRpc(uint item) => LoseWeapon(new ItemId(item));
 
+        /// <summary>Hôte : exemplaire refusé (au-delà de la limite) — le registre ne le charge pas.</summary>
+        public bool ServerRefused(ItemId item) => _refused.Contains(item);
+
         /// <summary>Propriétaire : l'arme quitte l'inventaire (et la main).</summary>
         void LoseWeapon(ItemId id)
         {

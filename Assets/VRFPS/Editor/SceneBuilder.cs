@@ -80,7 +80,7 @@ namespace VRFPS.EditorTools
         static void BuildRig()
         {
             var rig = new GameObject("XR Rig");
-            rig.transform.position = new Vector3(0f, 0f, -0.6f); // couloir central, derrière l'établi
+            rig.transform.position = RigSpawn; // couloir central, derrière l'établi, à côté du râtelier
             var cc = rig.AddComponent<CharacterController>();
             cc.radius = 0.25f;
             cc.height = 1.7f;
@@ -137,6 +137,8 @@ namespace VRFPS.EditorTools
         // ---------- Stand de tir ----------
 
         public const float LaneWidth = 3f;
+        /// <summary>Apparition du joueur : poste central, à côté de son râtelier (R2).</summary>
+        public static readonly Vector3 RigSpawn = new Vector3(0.4f, 0f, -1.0f);
 
         static void BuildLanes()
         {
@@ -176,6 +178,54 @@ namespace VRFPS.EditorTools
             BuildScoreboard(root);
             BuildResetButton(root);
             BuildAmmoCrates(root);
+            BuildRacks(root);
+        }
+
+        /// <summary>
+        /// Un râtelier mural par poste, debout derrière la ligne de tir à droite du poste, tourné vers le joueur (R2) :
+        /// socle, deux montants, panneau, deux crochets sous chaque arme couchée ; nom de l'arme au-dessus du canon.
+        /// </summary>
+        static void BuildRacks(Transform parent)
+        {
+            int n = System.Enum.GetValues(typeof(WeaponId)).Length;
+            float width = WeaponRack.Width, top = WeaponRack.LowestGrip + (n - 1) * WeaponRack.SlotSpacing + 0.3f;
+            const float panelZ = 0.1f, panelBottom = 0.5f;
+            var k = new MeshKit();
+            k.Box(0, new Vector3(0f, 0.03f, 0.05f), new Vector3(width, 0.06f, 0.36f), 0.006f);                   // socle
+            for (int sx = -1; sx <= 1; sx += 2)
+                k.Box(0, new Vector3(sx * (width * 0.5f - 0.025f), top * 0.5f, panelZ), new Vector3(0.05f, top, 0.05f), 0.004f); // montants
+            k.Box(0, new Vector3(0f, (top + panelBottom) * 0.5f, panelZ + 0.02f), new Vector3(width - 0.05f, top - panelBottom, 0.02f), 0.002f); // panneau
+            for (int i = 0; i < n; i++)
+            {
+                float y = WeaponRack.LowestGrip + (n - 1 - i) * WeaponRack.SlotSpacing - 0.05f;
+                foreach (float x in new[] { WeaponRack.GripX - 0.18f, WeaponRack.GripX + 0.42f })
+                    k.Box(1, new Vector3(x, y, panelZ * 0.5f), new Vector3(0.025f, 0.025f, panelZ), 0.003f);       // crochets
+            }
+            var labels = new[] { "PISTOLET", "FUSIL", "POMPE", "PRÉCISION" };
+            for (int i = 0; i < RangeRules.Distances.Length; i++)
+            {
+                float laneX = (i - 2) * LaneWidth;
+                var pos = new Vector3(laneX + 1.2f, 0f, -1.2f);
+                var player = new Vector3(laneX + RigSpawn.x, 0f, RigSpawn.z);
+                var go = new GameObject(i == 2 ? "WeaponRack" : $"WeaponRack {i + 1}");
+                go.transform.SetParent(parent, false);
+                go.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(pos - player));
+                k.Build("Frame", go.transform, $"{RangeDecor.MeshDir}/WeaponRack.asset", new[] { Materials.SteelGreen, Materials.GunMetal });
+                var col = go.AddComponent<BoxCollider>();
+                col.center = new Vector3(0f, top * 0.5f, panelZ + 0.02f);
+                col.size = new Vector3(width, top, 0.06f);
+                var rack = go.AddComponent<WeaponRack>();
+                rack.CreateSlots();
+                for (int s = 0; s < n && s < labels.Length; s++)
+                {
+                    var local = rack.Slots[s].localPosition;
+                    Sign(go.transform, labels[s], new Vector3(0.48f, local.y + 0.11f, panelZ + 0.005f), 0.035f, true);
+                    var sign = go.transform.Find("Sign " + labels[s]);
+                    sign.localRotation = Quaternion.identity; // face au tireur
+                    sign.GetComponent<TextMeshPro>().rectTransform.sizeDelta = new Vector2(0.4f, 0.05f); // une ligne
+                }
+                RangeDecor.MarkStatic(go.transform.Find("Frame").gameObject);
+            }
         }
 
         /// <summary>

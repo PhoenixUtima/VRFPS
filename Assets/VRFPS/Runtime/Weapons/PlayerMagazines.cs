@@ -196,7 +196,7 @@ namespace VRFPS.Weapons
             for (int i = 0; i < loadout.Count; i++)
             {
                 var e = loadout.Entry(i);
-                if (e.Item.IsNone || Server.Chamber(e.Item) != null || KnownElsewhere(e.Item)) continue;
+                if (e.Item.IsNone || Server.Chamber(e.Item) != null || _loadout.ServerRefused(e.Item) || KnownElsewhere(e.Item)) continue;
                 Server.EnsureWeapon(e.Item, e.Model);
             }
         }

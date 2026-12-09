@@ -497,6 +497,28 @@ namespace VRFPS.EditorTools
             ReportBudget();
         }
 
+        /// <summary>Râtelier du poste central (R2), copies des armes posées comme en jeu : depuis l'apparition et de face.</summary>
+        public static void CaptureRack()
+        {
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePath, OpenSceneMode.Single);
+            var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab");
+            var rig = player.GetComponent<VRFPS.Weapons.WeaponRig>();
+            var mount = player.GetComponent<VRFPS.Sights.OpticMount>();
+            foreach (var r in Object.FindObjectsByType<VRFPS.Range.WeaponRack>(FindObjectsSortMode.None))
+                r.BuildCopies(rig.Prefabs, mount ? mount.Prefabs : null, true);
+            var cam = MakeCamera(Color.black);
+            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            var rack = GameObject.Find("WeaponRack").transform;
+            var eye = SceneBuilder.RigSpawn + new Vector3(0f, 1.6f, 0f);
+            Shoot(cam, eye, rack.position + Vector3.up * 1.1f, "warmup", 70f, 64, 64);
+            File.Delete($"{OutDir}/warmup.png");
+            Shoot(cam, eye, rack.position + Vector3.up * 1.1f, "rack_from_spawn", 70f, 1400, 900);
+            Shoot(cam, rack.TransformPoint(new Vector3(0f, 1.3f, -1.4f)), rack.TransformPoint(new Vector3(0f, 1.1f, 0f)), "rack_front", 60f, 1400, 900);
+            Shoot(cam, eye + new Vector3(-0.6f, 0f, -0.4f), new Vector3(0f, 1.0f, 2f), "rack_spawn_view", 90f, 1400, 900);
+            Debug.Log("[VRFPS] capture râtelier OK");
+        }
+
         /// <summary>Écran des scores de près, avec son bouton « Menu » (visé au canon).</summary>
         public static void CaptureScoreboard()
         {

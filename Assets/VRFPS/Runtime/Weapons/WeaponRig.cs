@@ -135,8 +135,16 @@ namespace VRFPS.Weapons
                 if (r != ReleaseResult.None) _loadout.Publish();
                 return r != ReleaseResult.None;
             }
-            // Dernière main : dans un étui → rangée, ailleurs → au sol (lancée avec la vitesse de l'arme).
+            // Dernière main : devant l'emplacement de son modèle au râtelier → reposée ; dans un étui → rangée ;
+            // ailleurs → au sol (lancée avec la vitesse de l'arme).
             var palm = Palm(hand);
+            var held = _loadout.Inventory.InHand;
+            if (held.HasValue && VRFPS.Range.WeaponRack.AnyNear(palm, _loadout.Inventory.Get(held.Value).Model, RackRules.ReturnReach)
+                && _loadout.ReturnToRack(held.Value))
+            {
+                Haptics.Pulse(hand, 0.5f, 0.05f);
+                return true;
+            }
             var holster = _holsters ? _holsters.HolsterAt(palm) : null;
             var pose = _view ? new Pose(_view.transform.position, _view.transform.rotation) : new Pose(palm, Quaternion.identity);
             var outcome = _loadout.ReleaseHeld(holster, pose, _velocity, _angular);

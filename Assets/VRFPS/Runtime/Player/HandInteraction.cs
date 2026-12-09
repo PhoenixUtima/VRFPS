@@ -62,6 +62,7 @@ namespace VRFPS.Player
             if (_wells) Register(GrabOrder.MagWell, HandGrab.Of(_wells.TryTakeOut)); // lâcher : ChestRig.Release
             if (_chest) Register(GrabOrder.Chest, HandGrab.Of(_chest.TryTake, (h, v) => _chest.Release(h, v)));
             if (_shells) Register(GrabOrder.Shells, HandGrab.Of(_shells.TryTake, (h, v) => _shells.Release(h, v)));
+            Register(GrabOrder.Rack, HandGrab.Of(TryTakeFromRack));
             Register(GrabOrder.Holster, HandGrab.Of(TryDraw));
             if (_chest) Register(GrabOrder.DroppedMag, HandGrab.Of(_chest.TryPickUp));
             Register(GrabOrder.DroppedWeapon, HandGrab.Of(TryPickUp));
@@ -116,6 +117,20 @@ namespace VRFPS.Player
         {
             var h = _holsters ? _holsters.HolsterAt(palm) : null;
             if (!h.HasValue || !_loadout.Draw(h.Value, hand)) return false;
+            Haptics.Pulse(hand, 0.35f, 0.04f);
+            return true;
+        }
+
+        /// <summary>Main fermée sur un emplacement du râtelier : un exemplaire neuf de ce modèle en main (si permis).</summary>
+        bool TryTakeFromRack(HandSide hand, Vector3 palm)
+        {
+            var model = VRFPS.Range.WeaponRack.AnySlotAt(palm, RackRules.GrabReach);
+            if (!model.HasValue || _loadout.GripModel.PartOf(hand) != GripPart.None) return false;
+            if (!_loadout.TakeFromRack(model.Value, hand))
+            {
+                Haptics.Pulse(hand, 0.1f, 0.02f); // refus : limite atteinte ou plus de place
+                return false;
+            }
             Haptics.Pulse(hand, 0.35f, 0.04f);
             return true;
         }

@@ -88,7 +88,7 @@ namespace VRFPS.Tests
         public void Orders_AreAgreedPriorities()
         {
             var expected = new[] { GrabOrder.Action, GrabOrder.MountedOptic, GrabOrder.MagWell,
-                GrabOrder.Chest, GrabOrder.Shells, GrabOrder.WeaponGrip, GrabOrder.Holster, GrabOrder.DroppedOptic,
+                GrabOrder.Chest, GrabOrder.Shells, GrabOrder.WeaponGrip, GrabOrder.Rack, GrabOrder.Holster, GrabOrder.DroppedOptic,
                 GrabOrder.DroppedMag, GrabOrder.DroppedWeapon, GrabOrder.Casing };
             for (int i = 1; i < expected.Length; i++) Assert.Less(expected[i - 1], expected[i], i.ToString());
         }
