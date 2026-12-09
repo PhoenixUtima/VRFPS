@@ -45,6 +45,10 @@ namespace VRFPS.Weapons
         public readonly NetworkVariable<byte> RoundHands = new NetworkVariable<byte>(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        /// <summary>Cartouches de fusil à pompe rangées dans le sac (R4).</summary>
+        public readonly NetworkVariable<byte> BagShells = new NetworkVariable<byte>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         /// <summary>Miroir de l'état publié, sur chaque machine.</summary>
         public MagazineLedger Mirror { get; private set; } = new MagazineLedger(new AmmoSettings(), null);
 
@@ -81,6 +85,7 @@ namespace VRFPS.Weapons
             ChestShells.OnValueChanged += OnShellsChanged;
             ShellHands.OnValueChanged += OnShellsChanged;
             RoundHands.OnValueChanged += OnShellsChanged;
+            BagShells.OnValueChanged += OnShellsChanged;
             LastShotSeq.OnValueChanged += OnShotAcked;
             Mode.OnValueChanged += OnModeChanged;
             if (_loadout) _loadout.Loadout.OnValueChanged += OnLoadoutChanged;
@@ -102,6 +107,7 @@ namespace VRFPS.Weapons
             ChestShells.OnValueChanged -= OnShellsChanged;
             ShellHands.OnValueChanged -= OnShellsChanged;
             RoundHands.OnValueChanged -= OnShellsChanged;
+            BagShells.OnValueChanged -= OnShellsChanged;
             LastShotSeq.OnValueChanged -= OnShotAcked;
             Mode.OnValueChanged -= OnModeChanged;
             if (_loadout) _loadout.Loadout.OnValueChanged -= OnLoadoutChanged;
@@ -141,7 +147,7 @@ namespace VRFPS.Weapons
             var settings = Server != null ? Server.Settings
                 : Mirror.Settings.Mode == mode ? Mirror.Settings : new AmmoSettings { Mode = mode };
             if (!ReferenceEquals(Mirror.Settings, settings)) Mirror = new MagazineLedger(settings, null);
-            Mirror.Restore(mags, chambers, ChestShells.Value, ShellHands.Value, RoundHands.Value);
+            Mirror.Restore(mags, chambers, ChestShells.Value, ShellHands.Value, RoundHands.Value, BagShells.Value);
             _pouchesDirty = true;
             if (IsOwner)
             {
@@ -269,6 +275,8 @@ namespace VRFPS.Weapons
             if (ShellHands.Value != hands) ShellHands.Value = hands;
             byte rounds = (byte)Server.RoundHands;
             if (RoundHands.Value != rounds) RoundHands.Value = rounds;
+            byte bag = (byte)Math.Clamp(Server.BagShells, 0, 255);
+            if (BagShells.Value != bag) BagShells.Value = bag;
         }
 
         static void Sync<TNet, TState>(NetworkList<TNet> list, IReadOnlyList<TState> states, Func<TState, TNet> convert)
@@ -774,6 +782,80 @@ namespace VRFPS.Weapons
             }
             return ok;
         }
+
+        // ---------- R4 : sac d'inventaire ----------
+
+        /// <summary>Propriétaire : une prise dans le sac refusée par l'hôte (la main doit se vider).</summary>
+        public event Action<HandSide> BagTakeRefused;
+
+        public void RequestStoreInBag(HandSide hand) { if (IsOwner) StoreInBagRpc((byte)hand); }
+        public void RequestTakeFromBag(ItemId mag, HandSide hand) { if (IsOwner) TakeFromBagRpc(mag.Value, (byte)hand); }
+        public void RequestStoreShellInBag(HandSide hand) { if (IsOwner) StoreShellInBagRpc((byte)hand); }
+        public void RequestTakeShellFromBag(HandSide hand) { if (IsOwner) TakeShellFromBagRpc((byte)hand); }
+
+        public void RequestDiscardFromBag(ItemId[] mags, int shells)
+        {
+            if (!IsOwner) return;
+            var raw = new uint[mags.Length];
+            for (int i = 0; i < mags.Length; i++) raw[i] = mags[i].Value;
+            DiscardFromBagRpc(raw, shells);
+        }
+
+        [Rpc(SendTo.Server)]
+        void StoreInBagRpc(byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId == OwnerClientId) ServerStoreInBag((HandSide)hand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void TakeFromBagRpc(uint mag, byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            if (!ServerTakeFromBag(new ItemId(mag), (HandSide)hand)) BagTakeRefusedRpc(hand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void StoreShellInBagRpc(byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId == OwnerClientId) ServerStoreShellInBag((HandSide)hand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void TakeShellFromBagRpc(byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            if (!ServerTakeShellFromBag((HandSide)hand)) BagTakeRefusedRpc(hand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void DiscardFromBagRpc(uint[] mags, int shells, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            var ids = new ItemId[mags.Length];
+            for (int i = 0; i < mags.Length; i++) ids[i] = new ItemId(mags[i]);
+            ServerDiscardFromBag(ids, shells);
+        }
+
+        [Rpc(SendTo.Owner)]
+        void BagTakeRefusedRpc(byte hand) => BagTakeRefused?.Invoke((HandSide)hand);
+
+        /// <summary>Hôte : le chargeur de cette main va dans le sac.</summary>
+        public bool ServerStoreInBag(HandSide hand) => ServerApply(l => l.StoreInBag(hand));
+
+        /// <summary>Hôte : la main reprend ce chargeur du sac (refusé si elle tient l'arme ou autre chose).</summary>
+        public bool ServerTakeFromBag(ItemId mag, HandSide hand) =>
+            Server != null && !HandHoldsWeapon(hand) && ServerApply(l => l.TakeFromBag(mag, hand));
+
+        /// <summary>Hôte : la cartouche de cette main va dans le sac.</summary>
+        public bool ServerStoreShellInBag(HandSide hand) => ServerApply(l => l.StoreShellInBag(hand));
+
+        /// <summary>Hôte : la main reprend une cartouche du sac.</summary>
+        public bool ServerTakeShellFromBag(HandSide hand) =>
+            Server != null && !HandHoldsWeapon(hand) && ServerApply(l => l.TakeShellFromBag(hand));
+
+        /// <summary>Hôte : passage créatif → réel, ce qui n'entre plus dans le sac disparaît.</summary>
+        public void ServerDiscardFromBag(ItemId[] mags, int shells) =>
+            ServerApply(l => { l.DiscardFromBag(mags, shells); return true; });
 
         /// <summary>Hôte (tests, diagnostic) : range le chargeur de cette main sur la plaque, puis publie.</summary>
         public bool ServerStore(HandSide hand) => ServerApply(l => l.StoreInChest(hand));

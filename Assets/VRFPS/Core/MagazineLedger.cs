@@ -27,6 +27,8 @@ namespace VRFPS.Core
         public int ShellHands { get; private set; }
         /// <summary>Cartouches tenues à l'unité (E11) : 4 bits par main (gauche bas, droite haut), type + 1, 0 = rien.</summary>
         public int RoundHands { get; private set; }
+        /// <summary>Cartouches de fusil à pompe rangées dans le sac (R4), comptées à part de la cartouchière.</summary>
+        public int BagShells { get; private set; }
         /// <summary>Cartouches tombées au sol, par type (hôte seulement, non publié) : de quoi en ramasser.</summary>
         readonly int[] _loose = new int[4];
 
@@ -309,8 +311,9 @@ namespace VRFPS.Core
 
         /// <summary>Remplace tout l'état (miroir reconstruit depuis l'état publié par l'hôte).</summary>
         public void Restore(IEnumerable<MagazineState> magazines, IEnumerable<ChamberState> chambers, int chestShells,
-            int shellHands = 0, int roundHands = 0)
+            int shellHands = 0, int roundHands = 0, int bagShells = 0)
         {
+            BagShells = bagShells;
             RoundHands = roundHands & 0xFF;
             _mags.Clear();
             _mags.AddRange(magazines);
@@ -562,6 +565,63 @@ namespace VRFPS.Core
                 foreach (var c in _chambers) if (c.Inserted == m.Id) c.Inserted = ItemId.None;
             _droppedAt.Remove(m.Id);
             return _mags.Remove(m);
+        }
+
+        // ---------- R4 : sac d'inventaire ----------
+
+        /// <summary>Chargeurs rangés dans le sac.</summary>
+        public IReadOnlyList<MagazineState> BagMags() => _mags.Where(m => m.Where == MagLocation.Bag).ToList();
+
+        /// <summary>
+        /// Le chargeur de cette main va dans le sac, avec ses balles (créatif compris : le sac le garde). Refusé sans
+        /// chargeur. La place dans le quadrillage est l'affaire du propriétaire.
+        /// </summary>
+        public bool StoreInBag(HandSide hand)
+        {
+            var m = InHand(hand);
+            if (m == null) return false;
+            m.Where = MagLocation.Bag;
+            m.Slot = 0;
+            return true;
+        }
+
+        /// <summary>La main reprend ce chargeur du sac. Refusé si elle tient déjà quelque chose ou s'il n'y est pas.</summary>
+        public bool TakeFromBag(ItemId mag, HandSide hand)
+        {
+            var m = Mag(mag);
+            if (m == null || m.Where != MagLocation.Bag || InHand(hand) != null || ShellInHand(hand)
+                || RoundInHand(hand).HasValue) return false;
+            PutInHand(m, hand);
+            return true;
+        }
+
+        /// <summary>La cartouche de chasse de cette main va dans le sac.</summary>
+        public bool StoreShellInBag(HandSide hand)
+        {
+            if (!ShellInHand(hand)) return false;
+            ShellHands &= ~Bit(hand);
+            BagShells++;
+            return true;
+        }
+
+        /// <summary>La main reprend une cartouche de chasse du sac. Refusé si elle tient déjà quelque chose ou sac vide.</summary>
+        public bool TakeShellFromBag(HandSide hand)
+        {
+            if (BagShells <= 0 || ShellInHand(hand) || InHand(hand) != null || RoundInHand(hand).HasValue) return false;
+            BagShells--;
+            ShellHands |= Bit(hand);
+            return true;
+        }
+
+        /// <summary>Passage créatif → réel : ces chargeurs (s'ils sont dans le sac) et ce nombre de cartouches disparaissent.</summary>
+        public void DiscardFromBag(IEnumerable<ItemId> mags, int shells)
+        {
+            foreach (var id in mags)
+            {
+                var m = Mag(id);
+                if (m != null && m.Where == MagLocation.Bag) _mags.Remove(m);
+            }
+            BagShells = System.Math.Max(0, BagShells - System.Math.Max(0, shells));
         }
 
         /// <summary>Chargeurs au sol, du plus anciennement lâché au plus récent.</summary>

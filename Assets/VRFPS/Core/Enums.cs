@@ -12,7 +12,7 @@ namespace VRFPS.Core
     /// <summary>Alimentation : chargeur amovible, ou tube chargé cartouche par cartouche (fusil à pompe).</summary>
     public enum FeedKind : byte { DetachableMag, TubeShells }
     /// <summary>Où se trouve un chargeur.</summary>
-    public enum MagLocation : byte { InWeapon, Chest, Hand, Dropped }
+    public enum MagLocation : byte { InWeapon, Chest, Hand, Dropped, Bag }
     /// <summary>Réel (par défaut) : dotation limitée ; créatif : chargeurs infinis, rechargement quand même obligatoire.</summary>
     public enum GameMode : byte { Real, Creative }
     /// <summary>Sort des chargeurs lâchés au sol (réglage de l'hôte) : restent, disparaissent tout de suite, ou après un délai.</summary>
