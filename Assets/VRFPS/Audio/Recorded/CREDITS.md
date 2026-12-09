@@ -43,6 +43,15 @@ Source : Freesound (versions d'écoute HQ), licence CC0 1.0 (<https://creativeco
 | FootstepGravel_1.wav | FootstepGravel | Right Gravel Footstep 5 | Ali_6868 | <https://freesound.org/people/Ali_6868/sounds/384880/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
 | FootstepGravel_2.wav | FootstepGravel | Knight Right Footstep on Gravel 5 (With Chainmail) | Ali_6868 | <https://freesound.org/people/Ali_6868/sounds/384890/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
 | FootstepGravel_3.wav | FootstepGravel | FX_003_footstep_gravel_l.wav | d00121058 | <https://freesound.org/people/d00121058/sounds/390758/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| ShotShotgun_1.wav | ShotShotgun | Gunshot 4.wav | ShawnyBoy | <https://freesound.org/people/ShawnyBoy/sounds/166191/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| ShotSniper_1.wav | ShotSniper | new Barrett | the_epic1357 | <https://freesound.org/people/the_epic1357/sounds/721431/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| TargetFall_1.wav | TargetFall | Metal Door Squeaking 8 (Medium) | MathewHenry | <https://freesound.org/people/MathewHenry/sounds/700705/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| TargetFall_2.wav | TargetFall | Metalic groan.wav | Crinkem | <https://freesound.org/people/Crinkem/sounds/481788/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| TargetRaise_1.wav | TargetRaise | Metal Door Squeaking 8 (Medium) | MathewHenry | <https://freesound.org/people/MathewHenry/sounds/700705/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| TargetRaise_2.wav | TargetRaise | Squeaky Door | aunrea | <https://freesound.org/people/aunrea/sounds/485956/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| TargetRaise_3.wav | TargetRaise | Metal Creak 1.wav | ingudios | <https://freesound.org/people/ingudios/sounds/119465/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
 | WeaponGrab_1.wav | WeaponGrab | (silence) | — | — | — | choix utilisateur : aucun son |
-| ShotPistolFar_1.wav | ShotPistolFar | dérivé de ShotPistol_1.wav | — | — | CC0 1.0 | passe-bas, écho décroissant, fondu de sortie |
-| ShotRifleFar_1.wav | ShotRifleFar | dérivé de ShotRifle_1.wav | — | — | CC0 1.0 | passe-bas, écho décroissant, fondu de sortie |
+| ShotPistolFar_1.wav | ShotPistolFar | dérivé de ShotPistol_1.wav | — | — | CC0 1.0 | passe-bas, un écho léger, fondu de sortie |
+| ShotRifleFar_1.wav | ShotRifleFar | dérivé de ShotRifle_1.wav | — | — | CC0 1.0 | passe-bas, un écho léger, fondu de sortie |
+| ShotShotgunFar_1.wav | ShotShotgunFar | dérivé de ShotShotgun_1.wav | — | — | CC0 1.0 | passe-bas, un écho léger, fondu de sortie |
+| ShotSniperFar_1.wav | ShotSniperFar | dérivé de ShotSniper_1.wav | — | — | CC0 1.0 | passe-bas, un écho léger, fondu de sortie |

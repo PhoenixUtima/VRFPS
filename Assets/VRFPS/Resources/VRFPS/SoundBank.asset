@@ -63,9 +63,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 2
     Clips:
-    - {fileID: 8300000, guid: 1b843a7e0f7ea95498f332b00128983f, type: 3}
-    - {fileID: 8300000, guid: 60998d8bdf9880640b92fe0c7c055fc4, type: 3}
-    - {fileID: 8300000, guid: 531c191af22bc2f49b70da20981fb100, type: 3}
+    - {fileID: 8300000, guid: 9e7c00683f8f97c43a6b5cc31ffeba01, type: 3}
     Volume: 1
     Spatial: 1
     MinDistance: 6
@@ -77,8 +75,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 12
     Clips:
-    - {fileID: 8300000, guid: f1ef0fbd61742a645aeece12cc1496dd, type: 3}
-    - {fileID: 8300000, guid: 99c77a72a33b5fd408ae8445278427d6, type: 3}
+    - {fileID: 8300000, guid: c1910aa7473ae594980b8878b20645c0, type: 3}
     Volume: 1
     Spatial: 1
     MinDistance: 6
@@ -90,9 +87,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 3
     Clips:
-    - {fileID: 8300000, guid: ddc19937048ab7a4d966e25954e8b8b6, type: 3}
-    - {fileID: 8300000, guid: b4e708cc2cbda63489b03c084bd908bc, type: 3}
-    - {fileID: 8300000, guid: fe417da22b62e5042b5027e42e3c451c, type: 3}
+    - {fileID: 8300000, guid: 8eeedcf8a3f77024eace909f5fd9768c, type: 3}
     Volume: 1
     Spatial: 1
     MinDistance: 6
@@ -104,8 +99,7 @@ MonoBehaviour:
     Loop: 0
   - Id: 13
     Clips:
-    - {fileID: 8300000, guid: 31cce0cdbe8c690488796e5e022577d2, type: 3}
-    - {fileID: 8300000, guid: d5576d9431517fc48b8d272281713a92, type: 3}
+    - {fileID: 8300000, guid: a308d9d9c777a684a84c947aaa0f234d, type: 3}
     Volume: 1
     Spatial: 1
     MinDistance: 6
@@ -324,8 +318,8 @@ MonoBehaviour:
     Loop: 0
   - Id: 41
     Clips:
-    - {fileID: 8300000, guid: 10bc99ea547eb40449fb84fdd91e9922, type: 3}
-    - {fileID: 8300000, guid: 5cfafa85c1cbc4d4f94b9feee03f6766, type: 3}
+    - {fileID: 8300000, guid: 3be677f3409fe1d4db2cabe2c022402a, type: 3}
+    - {fileID: 8300000, guid: b662e8934bc746d4a9871172a60c7884, type: 3}
     Volume: 0.8
     Spatial: 1
     MinDistance: 15
@@ -337,7 +331,9 @@ MonoBehaviour:
     Loop: 0
   - Id: 42
     Clips:
-    - {fileID: 8300000, guid: eca87fa0284c4f4419054a00a4f953a0, type: 3}
+    - {fileID: 8300000, guid: aa6e110b48537da4e9e4edafd2f0e6f0, type: 3}
+    - {fileID: 8300000, guid: 7e21d3aa44667074f99e9a3d9fcd4ae4, type: 3}
+    - {fileID: 8300000, guid: e969423a5c33fbb4594470e0f56e7daa, type: 3}
     Volume: 0.6
     Spatial: 1
     MinDistance: 10

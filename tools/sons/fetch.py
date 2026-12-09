@@ -23,6 +23,7 @@ UA = "Mozilla/5.0 (sound-picker)"
 SILENCE_DB = -50.0
 MAX_SECONDS = 12.0          # RecordedSounds.MaxSeconds
 SHOT_SECONDS = 3.0
+SHORT = {"TargetFall": 1.0, "TargetRaise": 1.0}   # « grincement rapide » : coupé à 1 s, fondu de sortie 0,2 s
 FADE = 0.005
 PEAK = {"WindLoop": 0.7}    # sinon 0.89 (-1 dBFS), comme SoundCatalog
 SILENT = {"WeaponGrab"}     # choix utilisateur : « rien » = aucun son
@@ -122,9 +123,9 @@ def loop(a):
 
 
 def far(near):
-    """Tir lointain : étouffé, écho des buttes qui décroît de plus en plus, fondu de sortie."""
+    """Tir lointain : étouffé, un seul écho léger (retour utilisateur : 4 échos trop marqués), fondu de sortie."""
     a = ffmpeg_filter(near, "apad=pad_dur=3,lowpass=f=1400,lowpass=f=2200,"
-                            "aecho=0.8:0.85:260|540|880|1300:0.55|0.38|0.24|0.14,atrim=duration=3.2,"
+                            "aecho=0.8:0.9:420:0.3,atrim=duration=3.2,"
                             "afade=t=out:st=0.4:d=2.8")
     return a
 
@@ -142,6 +143,8 @@ def process(sid, src):
     if sid == "WindLoop":
         a = loop(a)
         return normalize(a, PEAK.get(sid, 0.89))
+    if sid in SHORT:
+        return normalize(fades(trim(a, SHORT[sid]), 0.2), PEAK.get(sid, 0.89))
     a = trim(a, SHOT_SECONDS if sid.startswith("Shot") else MAX_SECONDS)
     a = fades(a, 0.05 if sid.startswith("Shot") else FADE)
     return normalize(a, PEAK.get(sid, 0.89))
@@ -200,7 +203,7 @@ def main(*texts):
         a = normalize(fades(far(near[base]), FADE), 0.89)
         name = f"{sid}_1.wav"
         write(OUT / name, a)
-        credits.append(f"| {name} | {sid} | dérivé de {base}_1.wav | — | — | CC0 1.0 | passe-bas, écho décroissant, fondu de sortie |")
+        credits.append(f"| {name} | {sid} | dérivé de {base}_1.wav | — | — | CC0 1.0 | passe-bas, un écho léger, fondu de sortie |")
         report.append(f"{name:22} {len(a) / RATE:5.2f} s  dérivé de {base}")
         again.pop(sid, None)
     (OUT / "CREDITS.md").write_text(

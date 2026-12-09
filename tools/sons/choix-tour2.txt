@@ -1,0 +1,1 @@
+ShotShotgun=166191;ShotSniper=721431;TargetFall=700705,481788;TargetRaise=700705,485956,119465
