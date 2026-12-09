@@ -31,7 +31,9 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Tenir l'arme ailleurs (crosse, carcasse, bout du canon…) | gâchette latérale **au contact** de l'arme : elle reste tenue là où on l'a attrapée (sans tirer) ; avec l'autre main sur la poignée, cette main sert de soutien pour viser à deux mains |
 | Tirer | gâchette principale de la main sur la poignée |
 | Voir les balles restantes (hologramme) | gâchette principale de la main sur le canon |
-| Recharger | **B** |
+| Recharger (chargeurs) | à la main : prendre un chargeur dans une poche du plastron (gâchette latérale, main libre), l'emboîter dans l'arme, armer ; sortir le chargeur engagé avec l'autre main (B ne recharge plus) |
+| Pomper (fusil à pompe) | la main qui tient le garde-main est la pompe : la tirer vers soi (la douille sort), puis la repousser (une cartouche monte) ; lâchée à mi-course, elle reste ouverte |
+| Charger des cartouches | prendre une cartouche à la cartouchière (hanche côté main faible, gâchette latérale), l'approcher de la fenêtre sous le fusil à pompe tenu par l'autre main : elle entre seule ; lâchée près de la cartouchière elle y retourne, ailleurs elle est perdue |
 | Changer le mode de tir (coup par coup / rafale / auto) | **A** |
 | Dégainer une arme longue | main par-dessus l'épaule (droite : fusil, gauche : précision au départ), gâchette latérale |
 | Dégainer le pistolet | main sur la cuisse droite, gâchette latérale |
@@ -121,4 +123,8 @@ Ces points ne peuvent pas être testés automatiquement :
 - **Murs** : l'arme glisse le long du mur sans le traverser ; vibration au contact, plus forte quand on pousse.
 - **HUD** : le HUD du viseur apparaît quand l'œil est bien placé et la visière s'efface ; la visière ne gêne jamais le centre ;
   gâchette de la main du canon → hologramme des balles ; A change le mode de tir et l'affichage suit.
+- **Fusil à pompe et cartouchière (E8)** : clic à vide après le tir tant qu'on n'a pas pompé ; la douille sort à droite au pompage ;
+  la pompe ne bouge pas en visant à deux mains ; pomper une cartouche non tirée l'éjecte. Cartouchière bien placée à la hanche
+  (réglages hauteur, écart, sensibilité dans l'onglet Équipement de la tablette), à droite pour un gaucher ; une cartouche
+  approchée de la fenêtre de chargement entre avec un son.
 - **Performance** : au moins 72 images/s en permanence, lunette ×8 comprise (Frame Timing / OVR Metrics).
