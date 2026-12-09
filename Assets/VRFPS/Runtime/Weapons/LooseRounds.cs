@@ -51,6 +51,16 @@ namespace VRFPS.Weapons
         readonly AmmoType[] _handTypes = new AmmoType[2];
         /// <summary>Retour au chargeur permis : faux tant qu'une cartouche ramassée près du chargeur ne s'en est pas éloignée.</summary>
         readonly bool[] _returnArmed = { true, true };
+        /// <summary>
+        /// Propriétaire : cartouches sorties par B que l'hôte n'a pas encore confirmées, pour ce chargeur en main
+        /// (<paramref name="mirrorRounds"/> = ses balles au miroir) : le haut du chargeur baisse sans attendre.
+        /// </summary>
+        public int PendingStrips(HandSide hand, int mirrorRounds)
+        {
+            if (hand != HandSide.Right || _strips == 0 || Time.time - _stripAt > PendingTimeout) return 0;
+            return Mathf.Max(0, _strips - Mathf.Max(0, _stripBase - mirrorRounds));
+        }
+
         int _strips, _stripBase;
         float _stripAt;
 
@@ -137,19 +147,20 @@ namespace VRFPS.Weapons
             if (!IsOwner || !IsSpawned || !_mags || !_chest || !_chest.Carries(hand)) return false;
             var m = _mags.Mirror.InHand(hand);
             if (m == null) return false;
-            if (m.Rounds != _stripBase || Time.time - _stripAt > PendingTimeout) _strips = 0;
-            if (m.Rounds - _strips <= 0) return false;
+            int pending = PendingStrips(hand, m.Rounds);
+            int shown = m.Rounds - pending; // balles affichées : celles du miroir moins les sorties pas encore confirmées
+            if (shown <= 0) return false;
             var view = _chest.HandMagView(hand);
             Vector3 pos = view ? view.transform.position : _avatar.Hand(hand).position;
             Quaternion rot = view ? view.transform.rotation * Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
             if (view)
             {
-                var top = view.TopRounds != null && view.TopRounds.Length == 2 ? view.TopRounds[MagazineTop.TopSide(m.Rounds)] : null;
+                var top = view.TopRounds != null && view.TopRounds.Length == 2 ? view.TopRounds[MagazineTop.TopSide(shown)] : null;
                 if (top && top.activeInHierarchy) { pos = top.transform.position; rot = top.transform.rotation; }
             }
             var up = view ? view.transform.up : Vector3.up;
             var vel = up * 0.35f;
-            _stripBase = m.Rounds;
+            if (pending == 0) { _stripBase = m.Rounds; _strips = 0; }
             _strips++;
             _stripAt = Time.time;
             ushort id = NextId();

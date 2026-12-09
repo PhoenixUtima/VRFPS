@@ -517,6 +517,8 @@ namespace VRFPS.Weapons
             AmmoType type = default;
             bool ok = ServerApply(l => l.StripRound(hand, out type));
             if (ok && IsSpawned) RoundFellRpc(id, (byte)type, position, velocity);
+            // Refusée (état désynchronisé) : la cartouche déjà montrée chez le tireur disparaît (même message qu'un ramassage).
+            else if (!ok && IsSpawned && id != 0) RoundPickedRpc(id);
             return ok;
         }
 

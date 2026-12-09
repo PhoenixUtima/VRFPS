@@ -126,6 +126,18 @@ namespace VRFPS.Tests
             Assert.AreEqual(0, Loose.GroundCount);
         }
 
+        /// <summary>Bug mineur E11 : sortie refusée par l'hôte (état désynchronisé) → la cartouche montrée disparaît.</summary>
+        [UnityTest]
+        public IEnumerator B_RefusedByHost_ShownRoundRemoved()
+        {
+            yield return Stand();
+            yield return RifleMagInRight();
+            Mags.Server.InHand(HandSide.Right).Rounds = 0; // l'hôte sait le chargeur vide, le miroir pas encore
+            Assert.IsTrue(Loose.Strip(), "montrée tout de suite");
+            yield return Frames(3);
+            Assert.AreEqual(0, Loose.GroundCount, "refusée : retirée");
+        }
+
         [UnityTest]
         public IEnumerator B_MagInRight_TakesPrecedenceOverBoltCatch()
         {
@@ -300,6 +312,32 @@ namespace VRFPS.Tests
             Assert.AreEqual(1, Loose.GroundCount, "chez le tireur");
             for (float t = 0f; t < 1f && ClientViewOfLoose.GroundCount == 0; t += Time.deltaTime) yield return null;
             Assert.AreEqual(1, ClientViewOfLoose.GroundCount, "chez l'autre");
+        }
+
+        /// <summary>Bug mineur E11 : sur un client, le haut du chargeur baisse tout de suite (prédit), une seule fois.</summary>
+        [UnityTest]
+        public IEnumerator ClientB_MagTopDropsAtOnce_OnlyOnce()
+        {
+            var clientObj = m_PlayerNetworkObjects[ClientId][ClientId].gameObject;
+            var av = clientObj.GetComponent<PlayerAvatar>();
+            av.Head.SetPositionAndRotation(new Vector3(1f, 1.6f, 0f), Quaternion.identity);
+            av.RightHand.SetPositionAndRotation(new Vector3(1.2f, 1.2f, 0.3f), Quaternion.LookRotation(Vector3.up, Vector3.back));
+            Assert.IsTrue(m_PlayerNetworkObjects[HostId][ClientId].GetComponent<PlayerMagazines>().ServerTake(AmmoType.Rifle556, HandSide.Right));
+            var chest = clientObj.GetComponent<ChestRig>();
+            for (float t = 0f; t < 1f && !chest.Carries(HandSide.Right); t += Time.deltaTime) yield return null;
+            yield return Frames(2);
+            var mirror = clientObj.GetComponent<PlayerMagazines>().Mirror;
+            int before = mirror.InHand(HandSide.Right).Rounds;
+            Assert.AreEqual(before, chest.HandMagView(HandSide.Right).ShownRounds);
+
+            Assert.IsTrue(clientObj.GetComponent<LooseRounds>().Strip(), "B accepté chez le client");
+            yield return null;
+            bool replied = mirror.InHand(HandSide.Right).Rounds != before;
+            Assert.AreEqual(before - 1, chest.HandMagView(HandSide.Right).ShownRounds, $"baissé tout de suite (hôte répondu : {replied})");
+            for (float t = 0f; t < 1f && mirror.InHand(HandSide.Right).Rounds == before; t += Time.deltaTime) yield return null;
+            yield return Frames(2);
+            Assert.AreEqual(before - 1, mirror.InHand(HandSide.Right).Rounds);
+            Assert.AreEqual(before - 1, chest.HandMagView(HandSide.Right).ShownRounds, "une seule fois à la réponse");
         }
 
         [UnityTest]

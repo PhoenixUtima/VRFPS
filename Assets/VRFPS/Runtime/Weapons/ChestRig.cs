@@ -278,7 +278,10 @@ namespace VRFPS.Weapons
             _mags = GetComponent<PlayerMagazines>();
             _loadout = GetComponent<PlayerLoadout>();
             _shells = GetComponent<ShellBandolier>();
+            _loose = GetComponent<LooseRounds>();
         }
+
+        LooseRounds _loose;
 
         /// <summary>Chargeur de la poche que la main prendrait : le plus plein, à égalité le plus petit rang.</summary>
         MagazineState Shown(AmmoType t)
@@ -318,7 +321,7 @@ namespace VRFPS.Weapons
             {
                 var m = Carried(hand);
                 var v = m != null ? ViewFor(m) : null;
-                if (v) { HoldAt(v, _avatar.GripFrame(hand)); v.ShowRounds(m.Rounds); }
+                if (v) { HoldAt(v, _avatar.GripFrame(hand)); v.ShowRounds(m.Rounds - (_loose ? _loose.PendingStrips(hand, m.Rounds) : 0)); }
                 if (IsOwner) PoseHeldLabel(hand, v, m, eyes);
             }
             _gone.Clear();
