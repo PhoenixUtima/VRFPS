@@ -133,7 +133,7 @@ namespace VRFPS.Weapons
         public void RequestFire(ItemId item, Vector3 origin, Vector3 direction)
         {
             if (!IsOwner) return;
-            uint seq = ++_seq;
+            uint seq = _mags ? _mags.NextSeq() : ++_seq; // même suite que les manœuvres prédites
             if (_mags) _mags.PredictShot(item, seq);
             FireRpc(item.Value, origin, direction, seq);
             if (TryModelOf(item, out var model)) LocalShot?.Invoke(model);

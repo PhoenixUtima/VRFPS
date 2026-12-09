@@ -383,14 +383,34 @@ namespace VRFPS.Weapons
         /// <param name="ejectId">Numéro de la balle éjectée déjà montrée chez le propriétaire (0 : aucune).</param>
         public void RequestRack(ItemId weapon, ushort ejectId = 0)
         {
-            if (IsOwner) RackRpc(weapon.Value, ejectId);
+            if (IsOwner) RackRpc(weapon.Value, ejectId, PredictManeuver(weapon, PendingOp.Rack));
         }
 
         [Rpc(SendTo.Server)]
-        void RackRpc(uint weapon, ushort ejectId, RpcParams rpc = default)
+        void RackRpc(uint weapon, ushort ejectId, uint seq, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return;
             ServerRack(new ItemId(weapon), ejectId);
+            ServerAckShot(seq);
+        }
+
+        /// <summary>Numéro croissant des tirs et manœuvres prédits par ce propriétaire (acquittés par l'hôte).</summary>
+        public uint NextSeq() => ++_seq;
+        uint _seq;
+
+        /// <summary>
+        /// Propriétaire : joue la manœuvre dans le miroir sans attendre l'hôte (compteur, culasse bloquée), et la garde
+        /// à rejouer jusqu'à l'acquittement. Renvoie son numéro, à envoyer avec la demande.
+        /// </summary>
+        uint PredictManeuver(ItemId weapon, PendingOp op)
+        {
+            uint seq = NextSeq();
+            if (Mirror.Chamber(weapon) == null) return seq;
+            PendingShots.Apply(Mirror, weapon, op);
+            _pending.Add(seq, weapon, op);
+            if (_loadout && _loadout.Inventory.Contains(weapon)) _loadout.Inventory.Get(weapon).Ammo = Mirror.View(weapon);
+            Changed?.Invoke();
+            return seq;
         }
 
         /// <summary>
@@ -555,27 +575,29 @@ namespace VRFPS.Weapons
         /// <summary>Propriétaire : B, culasse tirée → bloquée ouverte (arrêtoir, E10).</summary>
         public void RequestLockOpen(ItemId weapon, ushort ejectId = 0)
         {
-            if (IsOwner) LockOpenRpc(weapon.Value, ejectId);
+            if (IsOwner) LockOpenRpc(weapon.Value, ejectId, PredictManeuver(weapon, PendingOp.LockOpen));
         }
 
         /// <summary>Propriétaire : B, culasse bloquée → libérée (arrêtoir, E10).</summary>
         public void RequestReleaseLock(ItemId weapon)
         {
-            if (IsOwner) ReleaseLockRpc(weapon.Value);
+            if (IsOwner) ReleaseLockRpc(weapon.Value, PredictManeuver(weapon, PendingOp.ReleaseLock));
         }
 
         [Rpc(SendTo.Server)]
-        void LockOpenRpc(uint weapon, ushort ejectId, RpcParams rpc = default)
+        void LockOpenRpc(uint weapon, ushort ejectId, uint seq, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return;
             ServerLockOpen(new ItemId(weapon), ejectId);
+            ServerAckShot(seq);
         }
 
         [Rpc(SendTo.Server)]
-        void ReleaseLockRpc(uint weapon, RpcParams rpc = default)
+        void ReleaseLockRpc(uint weapon, uint seq, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return;
             ServerReleaseLock(new ItemId(weapon));
+            ServerAckShot(seq);
         }
 
         /// <summary>Hôte : bloque la culasse ouverte (la balle chambrée part, montrée aux autres). Arme sans arrêtoir : refusé.</summary>

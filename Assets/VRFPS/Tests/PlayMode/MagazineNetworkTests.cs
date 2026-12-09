@@ -201,6 +201,30 @@ namespace VRFPS.Tests
             AssertOnTimeout("mode du client jamais vu par l'hôte");
         }
 
+        /// <summary>Bug mineur : arrêtoir et culasse manœuvrés par un client = prédits, sans attendre l'hôte, puis confirmés.</summary>
+        [UnityTest]
+        public IEnumerator Client_LockOpenAndRack_PredictedAtOnce_ThenConfirmed()
+        {
+            yield return ClientReady();
+            yield return ClientEquip(WeaponId.Rifle, HandSide.Right);
+            int loaded = ClientMags.Mirror.LoadedRounds(ClientRifle);
+            Assert.IsTrue(ClientMags.Mirror.Chamber(ClientRifle).Chambered);
+
+            ClientMags.RequestLockOpen(ClientRifle);
+            Assert.IsTrue(ClientMags.Mirror.Chamber(ClientRifle).BoltLocked, "bloquée tout de suite");
+            Assert.IsFalse(ClientMags.Mirror.Chamber(ClientRifle).Chambered, "balle partie tout de suite");
+            ClientMags.RequestRack(ClientRifle);
+            Assert.IsTrue(ClientMags.Mirror.Chamber(ClientRifle).Chambered, "rechambrée tout de suite");
+            Assert.AreEqual(loaded - 1, ClientMags.Mirror.LoadedRounds(ClientRifle));
+
+            yield return WaitForConditionOrTimeOut(() => ServerViewOfClientMags.Server.LoadedRounds(ClientRifle) == loaded - 1);
+            AssertOnTimeout("l'hôte n'a jamais traité les manœuvres");
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.AreEqual(loaded - 1, ClientMags.Mirror.LoadedRounds(ClientRifle), "pas rejouées deux fois");
+            Assert.IsTrue(ClientMags.Mirror.Chamber(ClientRifle).Chambered);
+            Assert.IsFalse(ClientMags.Mirror.Chamber(ClientRifle).BoltLocked);
+        }
+
         [UnityTest]
         public IEnumerator Client_TakesMagOutInSafe_ThenInsertsFromChest()
         {

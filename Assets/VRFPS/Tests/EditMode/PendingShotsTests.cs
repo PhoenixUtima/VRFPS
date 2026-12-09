@@ -25,6 +25,23 @@ namespace VRFPS.Tests
             Assert.IsTrue(rebuilt.Chamber(Rifle).Chambered);
         }
 
+        /// <summary>Manœuvres prédites (bug mineur : culasse et arrêtoir attendaient l'hôte) : rejouées dans l'ordre avec les tirs.</summary>
+        [Test]
+        public void Replay_ManeuversInOrder_WithShots()
+        {
+            var pending = new PendingShots();
+            pending.Add(1, Rifle, PendingOp.LockOpen);   // balle chambrée éjectée, culasse bloquée
+            pending.Add(2, Rifle, PendingOp.ReleaseLock); // reprend une balle
+            pending.Add(3, Rifle);                        // tir
+            pending.Add(4, Rifle, PendingOp.Rack);        // balle rechambrée par le tir éjectée, balle suivante
+            var rebuilt = MagazineLedgerTests.New();
+            pending.Replay(rebuilt);
+            Assert.AreEqual(26, rebuilt.LoadedRounds(Rifle), "29 − reprise − tir − rack");
+            Assert.IsTrue(rebuilt.Chamber(Rifle).Chambered);
+            Assert.IsFalse(rebuilt.Chamber(Rifle).Spent);
+            Assert.IsFalse(rebuilt.Chamber(Rifle).BoltLocked);
+        }
+
         [Test]
         public void Ack_ForgetsEveryShotUpToTheNumber_AcceptedOrRefused()
         {
