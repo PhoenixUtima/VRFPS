@@ -169,46 +169,6 @@ namespace VRFPS.Tests
         // ---------- Séquences mécaniques ----------
 
         [Test]
-        public void ReloadSequence_FitsInsideReloadTime_ForEveryWeapon()
-        {
-            foreach (var spec in WeaponCatalog.All)
-            foreach (var mag in new[] { 0, spec.MagazineSize / 2 })
-            {
-                var cues = ReloadSequence.For(spec.Id, mag, spec.ReserveAmmo);
-                Assert.IsNotEmpty(cues, spec.Id.ToString());
-                float prev = -1f;
-                foreach (var c in cues)
-                {
-                    Assert.GreaterOrEqual(c.Time, prev, "ordre chronologique");
-                    Assert.That(c.Time, Is.InRange(0f, spec.ReloadSeconds - ReloadSequence.EndMargin), $"{spec.Id} {c.Id}");
-                    prev = c.Time;
-                }
-            }
-        }
-
-        [Test]
-        public void ReloadSequence_EmptyReloadReleasesTheAction_TacticalDoesNot()
-        {
-            Assert.IsTrue(ReloadSequence.For(WeaponId.Pistol, 0, 30).Any(c => c.Id == SoundId.SlideRelease));
-            Assert.IsFalse(ReloadSequence.For(WeaponId.Pistol, 5, 30).Any(c => c.Id == SoundId.SlideRelease));
-            Assert.IsTrue(ReloadSequence.For(WeaponId.Rifle, 0, 30).Any(c => c.Id == SoundId.ChargingHandle));
-            Assert.IsTrue(ReloadSequence.For(WeaponId.Shotgun, 0, 30).Any(c => c.Id == SoundId.PumpRack));
-            Assert.IsFalse(ReloadSequence.For(WeaponId.Shotgun, 3, 30).Any(c => c.Id == SoundId.PumpRack));
-            var sniper = ReloadSequence.For(WeaponId.Sniper, 2, 10).Select(c => c.Id).ToList();
-            CollectionAssert.AreEqual(new[] { SoundId.BoltOpen, SoundId.MagOutSniper, SoundId.MagInSniper, SoundId.BoltClose }, sniper);
-        }
-
-        [Test]
-        public void ReloadSequence_Shotgun_OneInsertPerMissingShell_LimitedByReserve()
-        {
-            int Inserts(int mag, int reserve) => ReloadSequence.For(WeaponId.Shotgun, mag, reserve).Count(c => c.Id == SoundId.ShellInsert);
-            Assert.AreEqual(3, Inserts(5, 24));
-            Assert.AreEqual(8, Inserts(0, 24));
-            Assert.AreEqual(2, Inserts(0, 2));
-            Assert.AreEqual(1, Inserts(7, 24));
-        }
-
-        [Test]
         public void ShotCycle_PumpAndBoltFitBetweenShots()
         {
             foreach (var spec in WeaponCatalog.All)

@@ -195,62 +195,6 @@ namespace VRFPS.Audio
         public override string ToString() => $"{Time:0.00}s {Id}";
     }
 
-    /// <summary>
-    /// Séquences de rechargement calées sur WeaponSpec.ReloadSeconds (instants en fraction de la durée).
-    /// Rechargement à vide : on relâche aussi la culasse ou la glissière (ou on pompe) ; rechargement tactique : non.
-    /// </summary>
-    public static class ReloadSequence
-    {
-        /// <summary>Le dernier son démarre au moins EndMargin avant la fin du rechargement.</summary>
-        public const float EndMargin = 0.25f;
-        const float InsertSpacingMin = 0.18f;
-
-        public static List<SoundCue> For(WeaponId id, int magazine, int reserve)
-        {
-            var spec = WeaponCatalog.Get(id);
-            float r = spec.ReloadSeconds;
-            bool empty = magazine <= 0;
-            var cues = new List<SoundCue>();
-            switch (id)
-            {
-                case WeaponId.Pistol:
-                    cues.Add(new SoundCue(0.08f * r, SoundId.MagOutPistol));
-                    cues.Add(new SoundCue(0.50f * r, SoundId.MagInPistol));
-                    if (empty) cues.Add(new SoundCue(0.78f * r, SoundId.SlideRelease));
-                    break;
-                case WeaponId.Rifle:
-                    cues.Add(new SoundCue(0.08f * r, SoundId.MagOutRifle));
-                    cues.Add(new SoundCue(0.48f * r, SoundId.MagInRifle));
-                    if (empty) cues.Add(new SoundCue(0.72f * r, SoundId.ChargingHandle));
-                    break;
-                case WeaponId.Sniper:
-                    cues.Add(new SoundCue(0.05f * r, SoundId.BoltOpen));
-                    cues.Add(new SoundCue(0.22f * r, SoundId.MagOutSniper));
-                    cues.Add(new SoundCue(0.52f * r, SoundId.MagInSniper));
-                    cues.Add(new SoundCue(0.76f * r, SoundId.BoltClose));
-                    break;
-                case WeaponId.Shotgun:
-                {
-                    // Une cartouche glissée dans le magasin tubulaire par cartouche manquante (dans la limite de la réserve).
-                    int shells = Mathf.Max(1, Mathf.Min(spec.MagazineSize - Mathf.Max(0, magazine), Mathf.Max(1, reserve)));
-                    float start = 0.1f * r;
-                    float end = (empty ? 0.72f : 0.86f) * r - EndMargin * 0.5f;
-                    float spacing = shells > 1 ? (end - start) / (shells - 1) : 0f;
-                    if (shells > 1 && spacing < InsertSpacingMin)
-                    {
-                        shells = 1 + (int)((end - start) / InsertSpacingMin);
-                        spacing = (end - start) / (shells - 1);
-                    }
-                    spacing = Mathf.Min(spacing, 0.3f);
-                    for (int i = 0; i < shells; i++) cues.Add(new SoundCue(start + i * spacing, SoundId.ShellInsert));
-                    if (empty) cues.Add(new SoundCue(0.78f * r, SoundId.PumpRack));
-                    break;
-                }
-            }
-            return cues;
-        }
-    }
-
     /// <summary>Sons de mécanique qui suivent chaque tir : pompe du fusil à pompe, verrou du fusil de précision.</summary>
     public static class ShotCycle
     {

@@ -5,6 +5,7 @@ using VRFPS.Core;
 using VRFPS.Fx;
 using VRFPS.Net;
 using VRFPS.Player;
+using VRFPS.Sights;
 
 namespace VRFPS.Weapons
 {
@@ -69,6 +70,8 @@ namespace VRFPS.Weapons
         ushort _ejectId;
         PlayerInputs _inputs;
 
+        OpticMount _optics;
+
         void Awake()
         {
             _avatar = GetComponent<PlayerAvatar>();
@@ -78,6 +81,7 @@ namespace VRFPS.Weapons
             _mags = GetComponent<PlayerMagazines>();
             _anim = GetComponent<ActionAnimator>();
             _loose = GetComponent<LooseRounds>();
+            _optics = GetComponent<OpticMount>();
         }
 
         public override void OnNetworkSpawn()
@@ -115,7 +119,11 @@ namespace VRFPS.Weapons
             if (_chest && _chest.Carries(hand)) return false;
             var v = _rig.Current;
             if (!v || v.Item.IsNone || !v.ActionMoving || !v.ActionZone || !ActionRules.ByHand(v.Id)) return false;
-            if (v.ActionDistance(palm) > GripModel.ContactTolerance) return false;
+            float d = v.ActionDistance(palm);
+            if (d > GripModel.ContactTolerance) return false;
+            // Viseur monté plus près de la paume que la pièce mobile : c'est lui qu'on attrape (RailMount, ensuite).
+            var optic = _optics ? _optics.Current : null;
+            if (optic && RailMount.Distance(optic, palm) < d) return false;
             if (ActionRules.BoltAction(v.Id)) return GrabBolt(hand, palm, v);
             var rule = ActionRules.For(v.Id);
             _hand = hand;

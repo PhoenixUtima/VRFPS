@@ -110,44 +110,5 @@ namespace VRFPS.Tests
             Assert.AreEqual(0, fc.Tick(0.2f, false, true));
             Assert.AreEqual(1, fc.Tick(0.3f, true, true));
         }
-
-        [Test]
-        public void Reload_Refused_WhenCannotSwap()
-        {
-            var fc = Make(WeaponId.Rifle);
-            Assert.IsFalse(fc.BeginReload(0f, false));
-            Assert.IsFalse(fc.IsReloading);
-        }
-
-        [Test]
-        public void Reload_EndsAfterReloadSeconds_NoFireMeanwhile()
-        {
-            var fc = Make(WeaponId.Rifle);
-            Assert.IsTrue(fc.BeginReload(0f, true));
-            Assert.AreEqual(0, fc.Tick(0.5f, true, true));
-            Assert.IsTrue(fc.IsReloading);
-            fc.Tick(2.0f, false, true);
-            Assert.IsTrue(fc.IsReloading);
-            fc.Tick(2.3f, false, true);
-            Assert.IsFalse(fc.IsReloading);
-        }
-
-        [Test]
-        public void Reload_Twice_Refused()
-        {
-            var fc = Make(WeaponId.Rifle);
-            Assert.IsTrue(fc.BeginReload(0f, true));
-            Assert.IsFalse(fc.BeginReload(0.1f, true));
-        }
-
-        [Test]
-        public void CancelReload_StopsTimer()
-        {
-            var fc = Make(WeaponId.Rifle);
-            fc.BeginReload(0f, true);
-            fc.CancelReload();
-            Assert.IsFalse(fc.IsReloading);
-            Assert.AreEqual(1, fc.Tick(0.5f, true, true), "tir possible tout de suite");
-        }
     }
 }

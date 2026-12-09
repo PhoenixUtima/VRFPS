@@ -88,6 +88,41 @@ namespace VRFPS.Tests
             Assert.IsTrue(HostSlide.Holds(HandSide.Left), "glissière attrapée");
         }
 
+        void MountRedDot(float railPos)
+        {
+            var st = HostLoadout.Inventory.Get(HostPistol);
+            st.Optic = Optic.RedDot;
+            st.RailPos = railPos;
+            HostLoadout.Publish();
+        }
+
+        /// <summary>Bug mineur (2026-12-08) : la zone de la glissière recouvre le viseur monté ; la pièce la plus proche gagne.</summary>
+        [UnityTest]
+        public IEnumerator MountedOptic_CloserThanSlide_GrabsTheOptic()
+        {
+            yield return HoldPistol();
+            MountRedDot(WeaponCatalog.Get(WeaponId.Pistol).RailMin);
+            yield return null; yield return null;
+            var optic = HostObj.GetComponent<VRFPS.Sights.OpticMount>().Current;
+            Assert.IsNotNull(optic, "point rouge monté");
+            HostAvatar.LeftHand.position = optic.LensCenter.position;
+            Physics.SyncTransforms();
+            Assert.LessOrEqual(HostRig.Current.ActionDistance(HostAvatar.LeftHand.position), GripModel.ContactTolerance, "à portée de la glissière aussi");
+            HostHands.GripPressed(HandSide.Left);
+            yield return null;
+            Assert.IsFalse(HostSlide.Holds(HandSide.Left), "pas la glissière");
+            Assert.IsTrue(HostObj.GetComponent<VRFPS.Sights.RailMount>().Busy(HandSide.Left), "le viseur");
+        }
+
+        [UnityTest]
+        public IEnumerator MountedOptic_HandOnSlide_StillGrabsTheSlide()
+        {
+            yield return HoldPistol();
+            MountRedDot(WeaponCatalog.Get(WeaponId.Pistol).RailMax);
+            yield return null; yield return null;
+            yield return GrabSlide();
+        }
+
         /// <summary>La main gauche recule de <paramref name="d"/> le long de l'axe de la glissière, en 5 images (+1).</summary>
         IEnumerator Pull(float d)
         {
