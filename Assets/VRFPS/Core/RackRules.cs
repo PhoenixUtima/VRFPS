@@ -8,7 +8,7 @@ namespace VRFPS.Core
         /// <summary>Arme lâchée à moins de 25 cm de l'emplacement de son modèle : elle y retourne.</summary>
         public const float ReturnReach = 0.25f;
 
-        /// <summary>Exemplaires de ce modèle (portés + au sol) sous la limite, et une place libre dans sa catégorie.</summary>
-        public static bool CanTake(int copiesOfModel, int limit, bool canCarry) => canCarry && copiesOfModel < limit;
+        /// <summary>Exemplaires de ce modèle (portés + au sol) sous la limite, et une main libre pour la prendre.</summary>
+        public static bool CanTake(int copiesOfModel, int limit, bool handFree) => handFree && copiesOfModel < limit;
     }
 }

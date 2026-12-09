@@ -158,7 +158,9 @@ namespace VRFPS.Weapons
         public int CopiesOf(WeaponId model) => Inventory.CountOf(model)
             + (IsSpawned ? DroppedWeapon.On(NetworkManager).Count(w => w.Carrier == OwnerClientId && w.Id == model) : 0);
 
-        public bool CanTakeFromRack(WeaponId model) => RackRules.CanTake(CopiesOf(model), CopyLimit, Inventory.CanCarry(model));
+        /// <summary>Limite d'exemplaires pas atteinte et une main libre (les étuis pleins n'empêchent pas de tenir).</summary>
+        public bool CanTakeFromRack(WeaponId model) =>
+            RackRules.CanTake(CopiesOf(model), CopyLimit, HandFree(HandSide.Left) || HandFree(HandSide.Right));
 
         /// <summary>Propriétaire : prend un exemplaire neuf au râtelier, en main par la poignée.</summary>
         public bool TakeFromRack(WeaponId model, HandSide hand)
@@ -385,7 +387,7 @@ namespace VRFPS.Weapons
         {
             if (!IsOwner || !weapon || !weapon.IsSpawned || Inventory.Contains(weapon.Item)) return false;
             float distance = Vector3.Distance(HeadPosition, weapon.transform.position);
-            bool holster = Inventory.CanCarry(weapon.Id);
+            bool holster = Inventory.HasFreeHolster(weapon.Id);
             var bag = GetComponent<VRFPS.Player.PlayerBag>();
             bool toBag = !holster && bag && bag.AcceptsRecall;
             if (!RecallRules.CanRecall(Mode, weapon.Carrier, OwnerClientId, distance, holster || toBag)) return false;

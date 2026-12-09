@@ -70,7 +70,7 @@ namespace VRFPS.Player
                 .Where(w => w.Carrier == OwnerClientId && !w.Item.IsNone && !_loadout.Inventory.Contains(w.Item)) // pas en cours de reprise
                 .OrderBy(w => Vector3.Distance(head, w.transform.position)).ThenBy(w => w.Item.Value));
             return _recallable.Select(w => new RecallRow(w.Id, Vector3.Distance(head, w.transform.position),
-                _loadout.Inventory.CanCarry(w.Id))).ToArray();
+                _loadout.Inventory.HasFreeHolster(w.Id))).ToArray();
         }
 
         void OnRecall(int row)

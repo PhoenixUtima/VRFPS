@@ -78,13 +78,22 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator FullCategory_PickUpRefused()
+        public IEnumerator HandsFull_PickUpRefused_FreeHand_PicksUpDespiteFullHolsters()
         {
             yield return HostDropsRifle(0);
+            var pistol = WeaponInventory.StarterItem(ClientId, WeaponId.Pistol);
+            var rifle = WeaponInventory.StarterItem(ClientId, WeaponId.Rifle);
+            Assert.IsTrue(ClientLoadout.Equip(pistol, HandSide.Left));
+            Assert.IsTrue(ClientLoadout.Equip(rifle, HandSide.Right));
             Assert.IsFalse(ClientLoadout.PickUp(On(m_ClientNetworkManagers[0], HostRifle), HandSide.Right, GripPart.Grip),
-                "déjà deux armes longues");
+                "deux mains prises");
             for (int i = 0; i < 3; i++) yield return null;
             Assert.IsNotNull(On(m_ServerNetworkManager, HostRifle), "reste au sol");
+            ClientLoadout.Stow(rifle);
+            Assert.IsTrue(ClientLoadout.PickUp(On(m_ClientNetworkManagers[0], HostRifle), HandSide.Right, GripPart.Grip),
+                "étuis pleins, main libre : ramassée");
+            yield return WaitForConditionOrTimeOut(() => On(m_ServerNetworkManager, HostRifle) == null);
+            AssertOnTimeout("toujours au sol chez l'hôte");
         }
 
         IEnumerator ClientHasRifleAmmo()

@@ -65,13 +65,36 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void TryAdd_RealLimit_CountsHeldWeapons()
+        public void TryAdd_FreeHand_SecondPistol_Accepted()
         {
             var inv = new WeaponInventory();
             inv.TryTake(It(WeaponId.Pistol), HandSide.Left);
+            Assert.IsTrue(inv.TryAdd(New(WeaponId.Pistol, 64), HandSide.Right), "deux pistolets, un par main");
+            Assert.AreEqual(2, inv.CountOf(WeaponId.Pistol));
+            Assert.IsFalse(inv.TryAdd(New(WeaponId.Pistol, 65), HandSide.Right), "main prise");
+        }
+
+        [Test]
+        public void TryAdd_HoldingLongGun_OtherHandTakesAnother()
+        {
+            var inv = new WeaponInventory();
             inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
-            Assert.IsFalse(inv.TryAdd(New(WeaponId.Shotgun, 64), HandSide.Left), "2 armes longues portées (une en main)");
-            Assert.IsFalse(inv.CanCarry(WeaponId.Pistol), "le pistolet en main compte");
+            Assert.IsTrue(inv.TryAdd(New(WeaponId.Shotgun, 64), HandSide.Left), "main gauche libre : prise acceptée");
+            Assert.AreEqual(4, inv.All.Count);
+        }
+
+        [Test]
+        public void HasFreeHolster_FullHolsters_HeldWeaponStaysInHand()
+        {
+            var inv = new WeaponInventory();
+            Assert.IsFalse(inv.HasFreeHolster(WeaponId.Shotgun), "dos occupé");
+            Assert.IsFalse(inv.HasFreeHolster(WeaponId.Pistol), "cuisse occupée");
+            inv.TryTake(It(WeaponId.Rifle), HandSide.Right);
+            Assert.IsTrue(inv.HasFreeHolster(WeaponId.Shotgun), "le fusil en main libère son étui");
+            inv.TryAdd(New(WeaponId.Shotgun, 64), HandSide.Left);
+            Assert.IsTrue(inv.Stow(New(WeaponId.Shotgun, 64).Item));
+            Assert.IsFalse(inv.Stow(It(WeaponId.Rifle)), "plus d'étui libre");
+            Assert.AreEqual(WeaponLocation.HandRight, inv.Location(It(WeaponId.Rifle)), "reste en main");
         }
 
         [Test]
@@ -128,15 +151,13 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void TryAdd_ThirdLongGun_OrSecondPistol_Refused()
+        public void TryAdd_FullHolsters_FreeHand_Accepted_NumberOnce()
         {
             var inv = new WeaponInventory();
-            Assert.IsFalse(inv.CanCarry(WeaponId.Shotgun), "fusil d'assaut + précision : 2 armes longues");
-            Assert.IsFalse(inv.TryAdd(New(WeaponId.Shotgun, 64), HandSide.Right));
-            Assert.IsFalse(inv.TryAdd(New(WeaponId.Pistol, 65), HandSide.Right), "un seul pistolet");
-            Assert.AreEqual(3, inv.All.Count);
-            inv.Remove(It(WeaponId.Pistol));
-            Assert.IsTrue(inv.TryAdd(New(WeaponId.Pistol, 65), HandSide.Right));
+            Assert.IsTrue(inv.TryAdd(New(WeaponId.Shotgun, 64), HandSide.Right), "étuis pleins mais main libre");
+            Assert.IsTrue(inv.TryAdd(New(WeaponId.Pistol, 65), HandSide.Left), "second pistolet, autre main");
+            Assert.AreEqual(5, inv.All.Count, "3 étuis + 2 mains");
+            inv.Remove(New(WeaponId.Pistol, 65).Item);
             Assert.IsFalse(inv.TryAdd(inv.Get(It(WeaponId.Rifle)), HandSide.Left), "numéro déjà porté");
         }
 
@@ -152,7 +173,7 @@ namespace VRFPS.Tests
             Assert.IsNull(inv.InHand(HandSide.Right));
             Assert.IsFalse(inv.Contains(It(WeaponId.Rifle)));
             Assert.IsNull(inv.Remove(It(WeaponId.Rifle)), "absente : null");
-            Assert.IsTrue(inv.CanCarry(WeaponId.Shotgun));
+            Assert.IsTrue(inv.HasFreeHolster(WeaponId.Shotgun), "son étui est libre");
         }
 
         [Test]

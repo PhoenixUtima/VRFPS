@@ -25,7 +25,7 @@ namespace VRFPS.Tests
         {
             var inv = l.Inventory;
             if (inv.FindModel(model) is ItemId carried) return carried;
-            if (!inv.CanCarry(model))
+            if (!inv.HasFreeHolster(model))
             {
                 bool longGun = WeaponCatalog.Get(model).LongGun;
                 var spare = inv.All.Where(i => !inv.IsHeld(i) && WeaponCatalog.Get(inv.Get(i).Model).LongGun == longGun)
@@ -77,7 +77,7 @@ namespace VRFPS.Tests
         /// </summary>
         public static bool TryAddInHand(this WeaponInventory inv, WeaponState state)
         {
-            if (state == null || inv.Contains(state.Item) || !inv.CanCarry(state.Model)) return false;
+            if (state == null || inv.Contains(state.Item)) return false;
             foreach (var held in inv.Held.ToList()) if (!inv.Stow(held)) return false;
             return inv.TryAdd(state, HandSide.Right);
         }

@@ -80,7 +80,7 @@ namespace VRFPS.Tests
         public IEnumerator TakeShotgun_NewNumber_LoadedByHost()
         {
             yield return Frames();
-            Assert.IsFalse(HostLoadout.CanTakeFromRack(WeaponId.Shotgun), "deux armes longues déjà portées");
+            Assert.IsTrue(HostLoadout.CanTakeFromRack(WeaponId.Shotgun), "étuis pleins mais mains libres");
             Assert.IsTrue(HostLoadout.ReturnToRack(WeaponInventory.StarterItem(HostId, WeaponId.Sniper)));
             var s = Take(HostLoadout);
             Assert.GreaterOrEqual(s.Serial, (uint)ItemSerials.FirstFree);
@@ -105,6 +105,31 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator WeaponInHand_OtherHandTakesFromRack()
+        {
+            yield return Frames();
+            var rifle = WeaponInventory.StarterItem(HostId, WeaponId.Rifle);
+            Assert.IsTrue(HostLoadout.Equip(rifle, HandSide.Right));
+            Assert.IsTrue(HostLoadout.CanTakeFromRack(WeaponId.Shotgun), "une main libre suffit");
+            Assert.IsTrue(HostLoadout.TakeFromRack(WeaponId.Shotgun, HandSide.Left), "prise main gauche, fusil en main droite");
+            Assert.AreEqual(2, HostLoadout.Inventory.Held.Count);
+            Assert.IsFalse(HostLoadout.CanTakeFromRack(WeaponId.Pistol), "deux mains prises");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator PistolInHand_SecondPistolFromRack()
+        {
+            yield return Frames();
+            var pistol = WeaponInventory.StarterItem(HostId, WeaponId.Pistol);
+            Assert.IsTrue(HostLoadout.Equip(pistol, HandSide.Left));
+            Assert.IsTrue(HostLoadout.TakeFromRack(WeaponId.Pistol, HandSide.Right), "deuxième pistolet, autre main");
+            Assert.AreEqual(2, HostLoadout.Inventory.CountOf(WeaponId.Pistol));
+            yield return Frames(5);
+            Assert.AreEqual(2, HostLoadout.Inventory.CountOf(WeaponId.Pistol), "pas refusé par l'hôte (limite 2)");
+        }
+
+        [UnityTest]
         public IEnumerator CopiesOnGroundCount()
         {
             yield return Frames();
@@ -113,7 +138,7 @@ namespace VRFPS.Tests
             yield return Drop(HostLoadout, a);
             Take(HostLoadout);
             Assert.AreEqual(2, HostLoadout.CopiesOf(WeaponId.Shotgun), "une portée + une au sol");
-            Assert.IsTrue(HostLoadout.Inventory.CanCarry(WeaponId.Shotgun), "place libre dans le dos");
+            Assert.IsTrue(HostLoadout.Inventory.HasFreeHolster(WeaponId.Shotgun), "place libre dans le dos");
             Assert.IsFalse(HostLoadout.CanTakeFromRack(WeaponId.Shotgun), "mais limite atteinte");
         }
 

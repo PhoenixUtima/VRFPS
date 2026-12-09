@@ -7,8 +7,10 @@ namespace VRFPS.Core
     /// <summary>
     /// Armes que porte le joueur (main, étuis du dos et de la cuisse) et leur état. Chaque arme est un exemplaire
     /// désigné par son numéro (<see cref="ItemId"/>) ; son modèle (<see cref="WeaponId"/>) dit ce que c'est.
-    /// On porte au plus <see cref="MaxLongGuns"/> armes longues (dos ou main) et <see cref="MaxPistols"/> pistolet
-    /// (cuisse ou main) : autant que d'étuis, donc l'arme tenue trouve toujours un étui libre. Une arme lâchée au sol
+    /// Une main libre prend toujours une arme (même modèle dans les deux mains possible) ; les étuis
+    /// (<see cref="MaxLongGuns"/> dans le dos, <see cref="MaxPistols"/> à la cuisse) servent seulement à ranger : sans
+    /// étui libre, l'arme tenue reste en main (au plus 3 rangées + 2 tenues). La limite d'exemplaires par modèle est
+    /// celle du réglage de partie (<c>PlayerLoadout.CopyLimit</c>). Une arme lâchée au sol
     /// ou reposée au râtelier sort de l'inventaire (<see cref="Remove"/>) ; ramassée ou prise, elle y entre
     /// (<see cref="TryAdd"/>).
     /// </summary>
@@ -118,13 +120,8 @@ namespace VRFPS.Core
         /// <summary>Exemplaires de ce modèle portés.</summary>
         public int CountOf(WeaponId model) => _all.Count(i => _states[i].Model == model);
 
-        /// <summary>Reste-t-il une place pour une arme de ce modèle (armes longues ou pistolet) ?</summary>
-        public bool CanCarry(WeaponId model)
-        {
-            bool longGun = WeaponCatalog.Get(model).LongGun;
-            int n = _all.Count(i => WeaponCatalog.Get(_states[i].Model).LongGun == longGun);
-            return n < (longGun ? MaxLongGuns : MaxPistols);
-        }
+        /// <summary>Un étui libre accepte-t-il ce modèle (dos pour les armes longues, cuisse pour le pistolet) ?</summary>
+        public bool HasFreeHolster(WeaponId model) => FreeHolster(model).HasValue;
 
         public static bool IsHolster(WeaponLocation l) =>
             l == WeaponLocation.BackLeft || l == WeaponLocation.BackRight || l == WeaponLocation.Thigh;
@@ -163,12 +160,12 @@ namespace VRFPS.Core
         }
 
         /// <summary>
-        /// Une arme arrive dans cette main (ramassée au sol, prise au râtelier ou au sac) : main libre, une place dans sa
-        /// catégorie (armes en main comprises) et un numéro pas encore porté.
+        /// Une arme arrive dans cette main (ramassée au sol, prise au râtelier ou au sac) : main libre et numéro pas
+        /// encore porté (les étuis pleins n'empêchent pas de tenir).
         /// </summary>
         public bool TryAdd(WeaponState state, HandSide hand)
         {
-            if (state == null || Contains(state.Item) || !CanCarry(state.Model) || InHand(hand).HasValue) return false;
+            if (state == null || Contains(state.Item) || InHand(hand).HasValue) return false;
             _all.Add(state.Item);
             _states[state.Item] = state;
             _loc[state.Item] = HandLocation(hand);
@@ -188,7 +185,7 @@ namespace VRFPS.Core
         /// <summary>Une arme arrive rangée (rappel) : dans un étui libre qui l'accepte, sinon refus.</summary>
         public bool TryStore(WeaponState state)
         {
-            if (state == null || Contains(state.Item) || !CanCarry(state.Model)) return false;
+            if (state == null || Contains(state.Item)) return false;
             var h = FreeHolster(state.Model);
             if (!h.HasValue) return false;
             _all.Add(state.Item);

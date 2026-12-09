@@ -102,21 +102,23 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator Rack_Real_LimitCountsHeld()
+        public IEnumerator Rack_PistolInLeft_RightHandTakesShotgun()
         {
             yield return Stand();
             Assert.IsTrue(Loadout.Equip(WeaponInventory.StarterItem(Loadout.OwnerClientId, WeaponId.Pistol), HandSide.Left));
             yield return GrabAtSlot(WeaponId.Shotgun);
-            Assert.IsNull(Loadout.Inventory.InHand(HandSide.Right), "2 longues + le pistolet en main : rien de plus");
-            Assert.AreEqual(3, Loadout.Inventory.All.Count);
+            var right = Loadout.Inventory.InHand(HandSide.Right);
+            Assert.IsTrue(right.HasValue, "pistolet en main gauche : la main droite prend la pompe");
+            Assert.AreEqual(WeaponId.Shotgun, Loadout.Inventory.Get(right.Value).Model);
+            Assert.AreEqual(4, Loadout.Inventory.All.Count);
         }
 
         [UnityTest]
-        public IEnumerator GripAtSlot_CategoryFull_TakesNothing()
+        public IEnumerator GripAtSlot_HolstersFull_TakesShotgun()
         {
             yield return Stand();
             yield return GrabAtSlot(WeaponId.Shotgun);
-            Assert.IsNull(Loadout.Inventory.Sole, "deux armes longues déjà portées");
+            Assert.AreEqual(WeaponId.Shotgun, Loadout.Inventory.SoleModel, "étuis pleins : la main libre prend quand même");
         }
 
         [UnityTest]
@@ -189,8 +191,13 @@ namespace VRFPS.Tests
         {
             yield return Stand();
             _rack.Refresh(Loadout);
-            Assert.IsTrue(_rack.IsGreyed(WeaponId.Shotgun), "pas de place dans le dos");
-            Assert.IsTrue(Loadout.ReturnToRack(WeaponInventory.StarterItem(Loadout.OwnerClientId, WeaponId.Sniper)));
+            Assert.IsFalse(_rack.IsGreyed(WeaponId.Shotgun), "étuis pleins mais mains libres");
+            var rifle = WeaponInventory.StarterItem(Loadout.OwnerClientId, WeaponId.Rifle);
+            Assert.IsTrue(Loadout.Equip(WeaponInventory.StarterItem(Loadout.OwnerClientId, WeaponId.Pistol), HandSide.Left));
+            Assert.IsTrue(Loadout.Equip(rifle, HandSide.Right));
+            _rack.Refresh(Loadout);
+            Assert.IsTrue(_rack.IsGreyed(WeaponId.Shotgun), "deux mains prises");
+            Loadout.Stow(rifle);
             _rack.Refresh(Loadout);
             Assert.IsFalse(_rack.IsGreyed(WeaponId.Shotgun));
             Assert.IsNotNull(_rack.CopyOf(WeaponId.Shotgun), "copie exposée");

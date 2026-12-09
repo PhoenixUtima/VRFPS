@@ -229,12 +229,12 @@ namespace VRFPS.Tests
             AssertOnTimeout("fusil pas au sol");
             var copy = DroppedWeapon.On(m_ServerNetworkManager).First(w => w.Item == rifle);
             copy.GetComponent<Rigidbody>().isKinematic = true;
-            for (int i = 0; i < 10 && Loadout.Inventory.CanCarry(WeaponId.Rifle); i++) // étuis du dos occupés
+            for (int i = 0; i < 10 && Loadout.Inventory.HasFreeHolster(WeaponId.Rifle); i++) // étuis du dos occupés
             {
                 Assert.IsTrue(Loadout.TakeFromRack(WeaponId.Rifle, HandSide.Right));
                 Loadout.Stow();
             }
-            Assert.IsFalse(Loadout.Inventory.CanCarry(WeaponId.Rifle), "aucun étui libre");
+            Assert.IsFalse(Loadout.Inventory.HasFreeHolster(WeaponId.Rifle), "aucun étui libre");
             yield return Frames();
 
             Assert.IsTrue(Loadout.Recall(copy));
