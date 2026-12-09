@@ -7,9 +7,8 @@ namespace VRFPS.Sights
 {
     /// <summary>
     /// Viseurs à la main (propriétaire). Une main libre attrape l'optique montée : près du rail elle glisse
-    /// (RailPos), éloignée de plus de SnapDistance elle se détache (retour à l'inventaire, portée en main).
-    /// Une optique portée près du rail d'une arme compatible affiche un fantôme à la position d'accroche ;
-    /// lâchée là, elle se monte ; lâchée ailleurs, elle reste dans l'inventaire. Tout passe par LoadoutNet.
+    /// (RailPos), éloignée du rail elle se détache et reste tenue. Une optique tenue près du rail d'une arme
+    /// compatible affiche un fantôme à la position d'accroche ; lâchée là, elle se monte. Tout passe par LoadoutNet.
     /// </summary>
     public class RailMount : MonoBehaviour
     {
@@ -95,13 +94,13 @@ namespace VRFPS.Sights
         }
 
         /// <summary>Relâchement de la gâchette latérale ; renvoie vrai si cette main tenait une optique.</summary>
-        public bool Release(HandSide hand)
+        public bool Release(HandSide hand, Vector3 velocity)
         {
             var s = _hands[(int)hand];
             if (s.Mode == Mode.None) return false;
             if (s.Mode == Mode.Carrying && s.SnapValid && _loadout.Inventory.InHand is ItemId id)
             {
-                if (_loadout.Optics.TryAttach(_loadout.Inventory.Get(id), s.Optic, s.SnapPos))
+                if (OpticRules.TryAttach(_loadout.Inventory.Get(id), s.Optic, s.SnapPos))
                 {
                     _loadout.Publish();
                     Haptics.Pulse(hand, 0.3f, 0.04f);
@@ -150,7 +149,7 @@ namespace VRFPS.Sights
                         }
                         continue;
                     }
-                    _loadout.Optics.Detach(state);
+                    OpticRules.Detach(state);
                     _loadout.Publish();
                     s.Mode = Mode.Carrying;
                     Haptics.Pulse((HandSide)i, 0.25f, 0.03f);

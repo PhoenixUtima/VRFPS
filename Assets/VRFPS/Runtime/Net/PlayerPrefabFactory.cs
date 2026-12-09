@@ -26,7 +26,6 @@ namespace VRFPS.Net
             root.AddComponent<VRFPS.Sights.RailMount>();
             root.AddComponent<VRFPS.Sights.SightTuning>();
             root.AddComponent<VRFPS.Sights.PlayerHeat>();
-            root.AddComponent<VRFPS.UI.OpticWheel>();
             root.AddComponent<VRFPS.Player.HandInteraction>();
             root.AddComponent<VRFPS.Player.CasingHands>();
             root.AddComponent<VRFPS.Player.MenuHands>();

@@ -58,27 +58,22 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void NewOptics_FitEveryWeapon_AndStartInTheInventory()
+        public void NewOptics_FitEveryWeapon()
         {
             foreach (var spec in WeaponCatalog.All)
             {
                 Assert.IsTrue(WeaponCatalog.IsCompatible(spec.Id, Optic.NightVision), spec.DisplayName);
                 Assert.IsTrue(WeaponCatalog.IsCompatible(spec.Id, Optic.Thermal), spec.DisplayName);
             }
-            var inv = new OpticInventory();
-            Assert.IsTrue(inv.Contains(Optic.NightVision));
-            Assert.IsTrue(inv.Contains(Optic.Thermal));
         }
 
         [Test]
-        public void Names_InHudAndWheel()
+        public void Names_InHudAndCatalog()
         {
             Assert.AreEqual("Vision nocturne ×4", HudText.Optic(Optic.NightVision));
             Assert.AreEqual("Thermique ×3", HudText.Optic(Optic.Thermal));
-            Assert.AreEqual("Vision nocturne", OpticWheel.Name(Optic.NightVision));
-            Assert.AreEqual("Thermique", OpticWheel.Name(Optic.Thermal));
-            Assert.GreaterOrEqual(OpticWheel.IndexOf(Optic.NightVision), 0);
-            Assert.GreaterOrEqual(OpticWheel.IndexOf(Optic.Thermal), 0);
+            Assert.AreEqual("Vision nocturne", WeaponCatalog.OpticName(Optic.NightVision));
+            Assert.AreEqual("Thermique", WeaponCatalog.OpticName(Optic.Thermal));
         }
 
         [Test]

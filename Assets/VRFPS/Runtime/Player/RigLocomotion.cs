@@ -40,7 +40,7 @@ namespace VRFPS.Player
             _cc.center = new Vector3(_body.x, h * 0.5f + _cc.skinWidth, _body.y);
 
             var stick = Inputs.Move;
-            if (stick.magnitude < Deadzone || VRFPS.UI.RadialMenu.StickMenuOpen) stick = Vector2.zero; // menu ouvert : le joystick gauche choisit
+            if (stick.magnitude < Deadzone) stick = Vector2.zero;
             var fwd = Vector3.ProjectOnPlane(Head.forward, Vector3.up).normalized;
             var right = Vector3.Cross(Vector3.up, fwd);
             var velocity = (fwd * stick.y + right * stick.x) * Speed;

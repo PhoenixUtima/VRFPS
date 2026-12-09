@@ -38,6 +38,17 @@ namespace VRFPS.Core
             (Specs.FirstOrDefault(s => s.Ammo == type) ?? throw new ArgumentOutOfRangeException(nameof(type))).MagazineSize;
 
         /// <summary>Les mires (Optic.None) sont toujours compatibles.</summary>
+        public static string OpticName(Optic o) => o switch
+        {
+            Optic.RedDot => "Point rouge",
+            Optic.Holo => "Holo",
+            Optic.Scope4x => "Lunette ×4",
+            Optic.Scope8x => "Lunette ×8",
+            Optic.NightVision => "Vision nocturne",
+            Optic.Thermal => "Thermique",
+            _ => "Mire",
+        };
+
         public static bool IsCompatible(WeaponId id, Optic optic) =>
             optic == Optic.None || Get(id).CompatibleOptics.Contains(optic);
     }

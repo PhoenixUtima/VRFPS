@@ -7,12 +7,11 @@ using VRFPS.Core;
 using VRFPS.Net;
 using VRFPS.Player;
 using VRFPS.Sights;
-using VRFPS.UI;
 using VRFPS.Weapons;
 
 namespace VRFPS.Tests
 {
-    /// <summary>Entrées simulées : on place les mains de l'avatar et on appelle HandInteraction comme le ferait PlayerInputs.</summary>
+    /// <summary>Viseur monté pris à la main (glisser, retirer, remettre). Entrées simulées : on place les mains de l'avatar et on appelle HandInteraction comme le ferait PlayerInputs.</summary>
     public class WheelTests : NetcodeIntegrationTest
     {
         public WheelTests() : base(HostOrServer.Host) { }
@@ -92,75 +91,8 @@ namespace VRFPS.Tests
             yield return null; yield return null;
         }
 
-        OpticWheel OWheel => PlayerObj.GetComponent<OpticWheel>();
-
-        /// <summary>Pousse le joystick gauche vers la case, puis le relâche.</summary>
-        static IEnumerator Choose(System.Action<Vector2> step, int index, int count)
-        {
-            step(RadialMenu.StickToward(index, count));
-            yield return null;
-            step(Vector2.zero);
-            yield return null;
-        }
-
         [UnityTest]
-        public IEnumerator Y_OpticWheel_OpensAboveLeftHand_FacingHead_StopsLocomotion()
-        {
-            yield return Setup(WeaponId.Rifle);
-            Hands.ToggleOpticWheel();
-            yield return new WaitForSeconds(RadialMenu.OpenSeconds + 0.05f);
-            var menu = OWheel.Menu.transform;
-            Assert.AreEqual(1f, OWheel.Menu.Openness, 1e-3f);
-            Assert.IsTrue(RadialMenu.StickMenuOpen);
-            Assert.Less(Vector3.Distance(menu.position, Avatar.LeftHand.position + Vector3.up * RadialMenu.HeightAboveHand), 0.03f);
-            Assert.Greater(Vector3.Dot(menu.forward, (menu.position - Avatar.Head.position).normalized), 0.99f);
-        }
-
-        [UnityTest]
-        public IEnumerator Y_ChooseOptic_MountsAtDefault_AndStowsPrevious()
-        {
-            yield return Setup(WeaponId.Rifle); // point rouge monté, lunette ×4 rangée
-            Hands.ToggleOpticWheel();
-            Assert.IsTrue(OWheel.IsOpen);
-            Assert.IsTrue(OWheel.IsSelectable(Optic.Scope4x));
-            yield return Choose(OWheel.Step, OpticWheel.IndexOf(Optic.Scope4x), OWheel.Count);
-
-            var slot = Loadout.Loadout.Value.Get(WeaponId.Rifle);
-            Assert.AreEqual(Optic.Scope4x, slot.Optic);
-            Assert.AreEqual(WeaponCatalog.Get(WeaponId.Rifle).RailDefault, slot.RailPos, 1e-3f);
-            Assert.IsTrue(Loadout.Optics.Contains(Optic.RedDot));
-            Assert.IsFalse(OWheel.IsOpen);
-            yield return null;
-            Assert.AreEqual(Optic.Scope4x, Mount.Current ? Mount.Current.Type : Optic.None);
-        }
-
-        [UnityTest]
-        public IEnumerator Y_ChooseMire_RemovesOptic()
-        {
-            yield return Setup(WeaponId.Rifle);
-            Hands.ToggleOpticWheel();
-            yield return Choose(OWheel.Step, OpticWheel.IndexOf(Optic.None), OWheel.Count);
-            Assert.AreEqual(Optic.None, Loadout.Loadout.Value.Get(WeaponId.Rifle).Optic);
-            Assert.IsTrue(Loadout.Optics.Contains(Optic.RedDot));
-        }
-
-        [UnityTest]
-        public IEnumerator Y_OpticMountedOnAnotherWeapon_IsDenied()
-        {
-            yield return Setup(WeaponId.Pistol); // la lunette ×8 est sur le fusil de précision
-            Hands.ToggleOpticWheel();
-            Assert.IsFalse(OWheel.IsSelectable(Optic.Scope8x));
-            OWheel.Step(RadialMenu.StickToward(OpticWheel.IndexOf(Optic.Scope8x), OWheel.Count));
-            yield return null;
-            OWheel.Step(Vector2.zero);
-            yield return null;
-            Assert.AreEqual(Optic.Scope8x, Loadout.Inventory.Get(WeaponId.Sniper).Optic, "reste sur le fusil de précision");
-            Assert.AreNotEqual(Optic.Scope8x, Loadout.Inventory.Get(WeaponId.Pistol).Optic);
-            Assert.IsTrue(OWheel.IsOpen, "un refus laisse le menu ouvert");
-        }
-
-        [UnityTest]
-        public IEnumerator DetachThenDropInAir_ReturnsToInventory()
+        public IEnumerator DetachThenReleaseInAir_HandEmpties()
         {
             yield return Setup(WeaponId.Rifle);
             var optic = Mount.Current;
@@ -173,7 +105,6 @@ namespace VRFPS.Tests
             Avatar.LeftHand.position += Vector3.up * 0.25f;   // > SnapDistance du rail
             yield return null; yield return null;
 
-            Assert.IsTrue(Loadout.Optics.Contains(Optic.RedDot));
             Assert.AreEqual(Optic.None, Loadout.Inventory.Get(WeaponId.Rifle).Optic);
             Assert.AreEqual(Optic.None, Loadout.Loadout.Value.Get(WeaponId.Rifle).Optic);
             Assert.AreEqual(Optic.RedDot, PlayerObj.GetComponent<RailMount>().Carried(HandSide.Left));
@@ -181,7 +112,6 @@ namespace VRFPS.Tests
             Hands.GripReleased(HandSide.Left);
             yield return null;
             Assert.IsNull(PlayerObj.GetComponent<RailMount>().Carried(HandSide.Left));
-            Assert.IsTrue(Loadout.Optics.Contains(Optic.RedDot));
             Assert.AreEqual(HandSide.Right, Loadout.GripModel.GripHand, "l'arme reste en main");
         }
 
@@ -226,7 +156,6 @@ namespace VRFPS.Tests
             var slot = Loadout.Loadout.Value.Get(WeaponId.Rifle);
             Assert.AreEqual(Optic.RedDot, slot.Optic);
             Assert.AreEqual(0.12f, slot.RailPos, 0.01f);
-            Assert.IsFalse(Loadout.Optics.Contains(Optic.RedDot));
         }
     }
 }

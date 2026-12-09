@@ -30,7 +30,6 @@ namespace VRFPS.Weapons
         public WeaponInventory Inventory { get; private set; } = new WeaponInventory();
         /// <summary>Numéros des exemplaires pris au râtelier (propriétaire), à partir de <see cref="ItemSerials.FirstFree"/>.</summary>
         public ItemIdAllocator Ids { get; private set; } = new ItemIdAllocator(0, ItemCreator.Owner, ItemSerials.FirstFree);
-        public OpticInventory Optics { get; } = new OpticInventory();
         public GripModel GripModel { get; } = new GripModel();
 
         /// <summary>Arme en main d'après l'état partagé (valable chez tous les clients).</summary>
@@ -148,14 +147,11 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>
-        /// Propriétaire : repose une arme au râtelier. Un viseur autre que celui d'origine du modèle retourne dans
-        /// la réserve de viseurs (sinon il serait perdu).
+        /// Propriétaire : repose une arme au râtelier ; elle disparaît avec son viseur (les casiers en redonnent).
         /// </summary>
         public bool ReturnToRack(ItemId item)
         {
             if (!IsOwner || !Inventory.Contains(item)) return false;
-            var state = Inventory.Get(item);
-            if (state.Optic != WeaponState.DefaultOptic(state.Model)) Optics.Detach(state);
             if (Inventory.InHand == item) GripModel.Clear();
             Inventory.Remove(item);
             Publish();

@@ -24,7 +24,6 @@ namespace VRFPS.Player
         RailMount _rail;
         PlayerLoadout _loadout;
         HolsterRig _holsters;
-        OpticWheel _opticWheel;
         CasingHands _casings;
         ChestRig _chest;
         ShellBandolier _shells;
@@ -50,14 +49,13 @@ namespace VRFPS.Player
             _holsters = GetComponent<HolsterRig>();
             _rig = GetComponent<WeaponRig>();
             _rail = GetComponent<RailMount>();
-            _opticWheel = GetComponent<OpticWheel>();
             _chest = GetComponent<ChestRig>();
             _shells = GetComponent<ShellBandolier>();
             _rounds = GetComponent<LooseRounds>();
             _wells = GetComponent<MagWellHands>();
             _action = GetComponent<ActionGrip>();
             if (_action) Register(GrabOrder.Action, HandGrab.Of(_action.TryGrab, _action.Release));
-            if (_rail) Register(GrabOrder.MountedOptic, HandGrab.Of(_rail.TryGrabMounted, (h, v) => _rail.Release(h)));
+            if (_rail) Register(GrabOrder.MountedOptic, HandGrab.Of(_rail.TryGrabMounted, _rail.Release));
             if (_rig) Register(GrabOrder.WeaponGrip, HandGrab.Of((h, p) => _rig.TryGrabWeapon(h), (h, v) => _rig.ReleaseWeapon(h)));
             if (_wells) Register(GrabOrder.MagWell, HandGrab.Of(_wells.TryTakeOut)); // lâcher : ChestRig.Release
             if (_chest) Register(GrabOrder.Chest, HandGrab.Of(_chest.TryTake, (h, v) => _chest.Release(h, v)));
@@ -93,7 +91,6 @@ namespace VRFPS.Player
             if (!_inputs) return;
             _inputs.GripPressed += GripPressed;
             _inputs.GripReleased += GripReleased;
-            _inputs.OpticPanelPressed += ToggleOpticWheel;
         }
 
         public override void OnNetworkDespawn()
@@ -101,7 +98,6 @@ namespace VRFPS.Player
             if (!_inputs) return;
             _inputs.GripPressed -= GripPressed;
             _inputs.GripReleased -= GripReleased;
-            _inputs.OpticPanelPressed -= ToggleOpticWheel;
         }
 
         public void GripPressed(HandSide hand)
@@ -161,12 +157,6 @@ namespace VRFPS.Player
         {
             if (!IsOwner) return;
             _grabs.Release(hand, PalmVelocity(hand));
-        }
-
-        public void ToggleOpticWheel()
-        {
-            if (!IsOwner) return;
-            _opticWheel.Toggle();
         }
     }
 }
