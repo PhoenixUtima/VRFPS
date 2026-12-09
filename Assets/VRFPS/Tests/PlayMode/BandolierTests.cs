@@ -153,15 +153,26 @@ namespace VRFPS.Tests
             yield return null;
             Assert.IsTrue(counter.Visible, "cartouche en main : compteur");
             int cap = MagazineLedger.TubeCapacity(WeaponId.Shotgun);
-            Assert.AreEqual($"5+1 / {cap}", counter.Shown);
-            Assert.Less(Vector3.Distance(counter.Position, Rig.Current.LoadingPort.position), 0.15f, "près de la fenêtre");
+            Assert.AreEqual($"5/{cap} +1", counter.Shown);
+            // Retour casque 2026-12-10 : petit écran fixé sur le flanc du fusil (côté tête), pas dans l'arme.
+            var gun = Rig.Current.transform;
+            Assert.IsTrue(counter.Screen && counter.Screen.IsChildOf(gun), "écran fixé sur le fusil");
+            Assert.IsNotNull(counter.Screen.GetComponentInChildren<Renderer>(), "fond d'écran");
+            var local = gun.InverseTransformPoint(counter.Screen.position);
+            Assert.GreaterOrEqual(Mathf.Abs(local.x), VRFPS.UI.ShellCounter.SideOffset - 1e-4f, "hors de la boîte de culasse");
+            float headSide = Vector3.Dot(Avatar.Head.position - counter.Screen.position, gun.right);
+            Assert.AreEqual(Mathf.Sign(headSide), Mathf.Sign(local.x), "sur le flanc tourné vers la tête");
+            Assert.Greater(Vector3.Dot(-counter.Screen.forward, Avatar.Head.position - counter.Screen.position), 0f, "face lisible");
             yield return NearLoadingPort();
-            Assert.AreEqual($"6+1 / {cap}", counter.Shown, "la cartouche entrée compte");
+            Assert.AreEqual($"6/{cap} +1", counter.Shown, "la cartouche entrée compte");
             Avatar.LeftHand.position = new Vector3(-0.4f, 1.0f, 0.1f);
             yield return null;
             Assert.IsTrue(counter.Visible, "juste après la dernière cartouche : encore là");
             yield return new WaitForSeconds(VRFPS.UI.ShellCounter.LingerSeconds + VRFPS.UI.HudFade.FadeSeconds + 0.2f);
             Assert.IsFalse(counter.Visible, "rechargement arrêté : disparu");
+            Object.Destroy(counter.Screen.gameObject); // arme détruite avec l'écran dessus
+            yield return null; yield return null;
+            Assert.IsNotNull(counter.Screen, "écran refait");
         }
 
         [UnityTest]

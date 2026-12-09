@@ -62,8 +62,8 @@ namespace VRFPS.Tests
         [Test]
         public void ShellCounter_Text_TubeAndChamber()
         {
-            Assert.AreEqual("5 / 7", ShellCounter.Text(5, 7, false));
-            Assert.AreEqual("7+1 / 7", ShellCounter.Text(7, 7, true));
+            Assert.AreEqual("5/7", ShellCounter.Text(5, 7, false), "petit écran : « 5 sur 7 »");
+            Assert.AreEqual("7/7 +1", ShellCounter.Text(7, 7, true), "cartouche chambrée en plus");
         }
 
         [Test]
