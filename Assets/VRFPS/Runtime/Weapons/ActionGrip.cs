@@ -60,6 +60,9 @@ namespace VRFPS.Weapons
 
         // Arrêtoir (B) : blocage demandé à l'hôte, la pièce tenue ne revient plus sous le seuil en attendant.
         float _caughtUntil = -1f;
+        LooseRounds _loose;
+        /// <summary>Balle éjectée à l'ouverture, déjà montrée ici : son numéro part avec la manœuvre (E11).</summary>
+        ushort _ejectId;
         PlayerInputs _inputs;
 
         void Awake()
@@ -70,6 +73,7 @@ namespace VRFPS.Weapons
             _chest = GetComponent<ChestRig>();
             _mags = GetComponent<PlayerMagazines>();
             _anim = GetComponent<ActionAnimator>();
+            _loose = GetComponent<LooseRounds>();
         }
 
         public override void OnNetworkSpawn()
@@ -168,7 +172,8 @@ namespace VRFPS.Weapons
             if (_stroke != null && !_spring && _item == v.Item && _stroke.Travel >= ActionRules.For(v.Id).Threshold)
             {
                 _caughtUntil = Time.time + 1f;
-                _mags.RequestLockOpen(v.Item);
+                _mags.RequestLockOpen(v.Item, _ejectId);
+                _ejectId = 0;
                 Sfx.Play(SoundId.SlideRelease, v.transform.position, 0.3f);
                 Haptics.Pulse(_hand, 0.3f, 0.02f);
                 return true;
@@ -343,14 +348,20 @@ namespace VRFPS.Weapons
                 var c = _mags ? _mags.Mirror.Chamber(item) : null;
                 if (c != null && v && v.Item == item && FxManager.Instance)
                 {
-                    if (c.Chambered) FxManager.Instance.EjectRound(v, model);
+                    if (c.Chambered)
+                    {
+                        ushort id = _loose ? _loose.EjectLive(v, model) : (ushort)0;
+                        if (id != 0) _ejectId = id;
+                        else FxManager.Instance.EjectRound(v, model);
+                    }
                     else if (c.Spent) FxManager.Instance.EjectSpent(v, model);
                 }
                 Sfx.Play(sound, pos, 0.35f);
                 if (hand.HasValue) Haptics.Pulse(hand.Value, 0.4f, 0.03f);
                 return;
             }
-            if (_mags) _mags.RequestRack(item);
+            if (_mags) _mags.RequestRack(item, _ejectId);
+            _ejectId = 0;
             Sfx.Play(sound, pos, 0.9f);
             if (hand.HasValue)
             {

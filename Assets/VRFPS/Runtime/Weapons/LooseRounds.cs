@@ -3,6 +3,7 @@ using Unity.Netcode;
 using UnityEngine;
 using VRFPS.Audio;
 using VRFPS.Core;
+using VRFPS.Fx;
 using VRFPS.Net;
 using VRFPS.Player;
 
@@ -86,6 +87,7 @@ namespace VRFPS.Weapons
                 _mags.RoundFell += OnRoundFell;
                 _mags.RoundPicked += OnRoundPicked;
                 _mags.RoundsCleared += ClearGround;
+                _mags.RoundEjected += OnRoundEjected;
             }
             if (IsOwner)
             {
@@ -101,6 +103,7 @@ namespace VRFPS.Weapons
                 _mags.RoundFell -= OnRoundFell;
                 _mags.RoundPicked -= OnRoundPicked;
                 _mags.RoundsCleared -= ClearGround;
+                _mags.RoundEjected -= OnRoundEjected;
             }
             if (_inputs) _inputs.BoltCatchPressed -= OnBoltCatchPressed;
             ClearGround();
@@ -149,7 +152,7 @@ namespace VRFPS.Weapons
             _stripBase = m.Rounds;
             _strips++;
             _stripAt = Time.time;
-            ushort id = _nextId++;
+            ushort id = NextId();
             Spawn(id, m.Type, pos, rot, vel);
             _mags.RequestStripRound(hand, id, pos, vel);
             Haptics.Pulse(hand, 0.2f, 0.02f);
@@ -200,12 +203,53 @@ namespace VRFPS.Weapons
             var held = _handRounds[i] && _handRounds[i].activeSelf ? _handRounds[i].transform : null;
             var pos = held ? held.position : palm;
             var rot = held ? held.rotation : Quaternion.identity;
-            ushort id = _nextId++;
+            ushort id = NextId();
             Spawn(id, t.Value, pos, rot, velocity);
             _mags.RequestDropRound(hand, id, pos, velocity);
             Forget(hand);
             Haptics.Pulse(hand, 0.2f, 0.02f);
             return true;
+        }
+
+        /// <summary>Numéros du propriétaire, sous ceux de l'hôte (<see cref="PlayerMagazines.HostEjectIds"/>).</summary>
+        ushort NextId()
+        {
+            if (_nextId == 0 || _nextId >= PlayerMagazines.HostEjectIds) _nextId = 1;
+            return _nextId++;
+        }
+
+        /// <summary>
+        /// Propriétaire : la balle chambrée de cette arme est éjectée par une manœuvre (E11) : elle sort par la fenêtre
+        /// et devient une cartouche tombée, tout de suite. Rend son numéro (à passer à l'hôte), 0 si ce n'en est pas une
+        /// (fusil à pompe, pas de modèle) : l'appelant montre alors l'effet habituel.
+        /// </summary>
+        public ushort EjectLive(WeaponView view, WeaponId model)
+        {
+            if (!IsOwner || !view) return 0;
+            var spec = WeaponCatalog.Get(model);
+            if (spec.Feed == FeedKind.TubeShells || !Prefab(spec.Ammo)) return 0;
+            ushort id = NextId();
+            SpawnAtPort(id, spec.Ammo, view, model);
+            return id;
+        }
+
+        void SpawnAtPort(ushort id, AmmoType type, WeaponView view, WeaponId model)
+        {
+            var e = FxRules.Ejection(model);
+            var wt = view.transform;
+            var pos = wt.TransformPoint(e.Port);
+            var vel = wt.TransformDirection(FxRules.EjectVelocity(e, Random.value, Random.value, Random.value));
+            var rot = wt.rotation * Quaternion.Euler(Random.Range(-8f, 8f), Random.Range(-8f, 8f), Random.Range(0f, 360f));
+            Spawn(id, type, pos, rot, vel);
+        }
+
+        /// <summary>Partout : l'hôte annonce une balle éjectée ; montrée à la fenêtre de l'arme si elle ne l'est pas déjà.</summary>
+        void OnRoundEjected(ItemId weapon, ushort id, AmmoType type)
+        {
+            if (_ground.ContainsKey(id)) return;
+            var v = _rig ? _rig.Current : null;
+            if (v && v.Item == weapon) SpawnAtPort(id, type, v, v.Id);
+            else if (_avatar && _avatar.RightHand) Spawn(id, type, _avatar.RightHand.position, Random.rotation, Vector3.zero);
         }
 
         void Forget(HandSide hand)
@@ -337,8 +381,21 @@ namespace VRFPS.Weapons
                 rb.linearVelocity = velocity;
                 rb.angularVelocity = Random.insideUnitSphere * 6f;
             }
+            IgnoreShooter(go);
             _ground[id] = (go, type);
             LastFallen = go;
+        }
+
+        CharacterController _body;
+
+        /// <summary>Comme les douilles : la cartouche ne heurte ni le corps du joueur local ni l'avatar de son propriétaire.</summary>
+        void IgnoreShooter(GameObject round)
+        {
+            var mine = round.GetComponent<Collider>();
+            if (!mine) return;
+            if (!_body) _body = FindAnyObjectByType<CharacterController>();
+            if (_body) Physics.IgnoreCollision(mine, _body);
+            foreach (var c in GetComponentsInChildren<Collider>()) if (!c.isTrigger) Physics.IgnoreCollision(mine, c);
         }
 
         void OnRoundFell(ushort id, AmmoType type, Vector3 position, Vector3 velocity) =>

@@ -243,6 +243,61 @@ namespace VRFPS.Tests
             Assert.IsFalse(v.TopRounds[0].activeSelf || v.TopRounds[1].activeSelf, "vide : rien");
         }
 
+        /// <summary>Fusil d'assaut chambré en main droite, main gauche sur le levier, tiré de 6 cm puis lâché.</summary>
+        IEnumerator RackRifleByHand()
+        {
+            Assert.IsTrue(Loadout.Equip(Rifle, HandSide.Right));
+            yield return Frames(2);
+            Assert.IsTrue(Mags.Mirror.Chamber(Rifle).Chambered);
+            Avatar.LeftHand.position = Rig.Current.ActionZone.bounds.center;
+            Hands.GripPressed(HandSide.Left);
+            yield return Frames(2);
+            Assert.IsTrue(Action.Holds(HandSide.Left), "levier attrapé");
+            var start = Avatar.LeftHand.position;
+            var back = -Rig.Current.transform.forward;
+            for (int i = 1; i <= 5; i++)
+            {
+                Avatar.LeftHand.position = start + back * (0.06f * i / 5f);
+                yield return null;
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Rack_EjectedLiveRound_IsPickable_SeenOnce()
+        {
+            yield return Stand();
+            yield return RackRifleByHand();
+            Assert.AreEqual(1, Loose.GroundCount, "balle éjectée au seuil : cartouche à l'unité");
+            var r = Loose.LastFallen;
+            Assert.Less(Vector3.Distance(r.transform.position, Rig.Current.transform.position), 0.3f, "sortie de l'arme");
+            Hands.GripReleased(HandSide.Left);
+            yield return new WaitForSeconds(0.2f);
+            Assert.AreEqual(1, Loose.GroundCount, "pas de doublon quand l'hôte confirme");
+            Assert.AreEqual(1, Mags.Server.LooseRounds(AmmoType.Rifle556));
+            for (float t = 0f; t < 1f && ClientViewOfLoose.GroundCount == 0; t += Time.deltaTime) yield return null;
+            Assert.AreEqual(1, ClientViewOfLoose.GroundCount, "le client la voit");
+            r = Loose.LastFallen;
+            r.GetComponent<Rigidbody>().isKinematic = true;
+            Avatar.LeftHand.position = r.transform.position;
+            Hands.GripPressed(HandSide.Left);
+            yield return Frames(3);
+            Assert.IsTrue(Loose.Holds(HandSide.Left), "ramassée");
+        }
+
+        [UnityTest]
+        public IEnumerator HostRack_WithoutOwnerId_ShownEverywhere()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(Rifle, HandSide.Right));
+            yield return Frames(2);
+            Assert.IsTrue(Mags.ServerRack(Rifle));
+            yield return Frames(2);
+            Assert.AreEqual(1, Loose.GroundCount, "chez le tireur");
+            for (float t = 0f; t < 1f && ClientViewOfLoose.GroundCount == 0; t += Time.deltaTime) yield return null;
+            Assert.AreEqual(1, ClientViewOfLoose.GroundCount, "chez l'autre");
+        }
+
         [UnityTest]
         public IEnumerator SeenByClient_FallsThenPicked()
         {

@@ -380,23 +380,24 @@ namespace VRFPS.Weapons
         public event Action<ItemId, bool> RackEjected;
 
         /// <summary>Propriétaire : la culasse de cette arme a été tirée au-delà du seuil puis est revenue en place.</summary>
-        public void RequestRack(ItemId weapon)
+        /// <param name="ejectId">Numéro de la balle éjectée déjà montrée chez le propriétaire (0 : aucune).</param>
+        public void RequestRack(ItemId weapon, ushort ejectId = 0)
         {
-            if (IsOwner) RackRpc(weapon.Value);
+            if (IsOwner) RackRpc(weapon.Value, ejectId);
         }
 
         [Rpc(SendTo.Server)]
-        void RackRpc(uint weapon, RpcParams rpc = default)
+        void RackRpc(uint weapon, ushort ejectId, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return;
-            ServerRack(new ItemId(weapon));
+            ServerRack(new ItemId(weapon), ejectId);
         }
 
         /// <summary>
         /// Hôte : manœuvre de la culasse d'une arme du joueur (en main ou rangée en pleine manœuvre : le ressort la
         /// ramène). Arme inconnue : refusé. Une balle éjectée est montrée aux autres.
         /// </summary>
-        public bool ServerRack(ItemId weapon)
+        public bool ServerRack(ItemId weapon, ushort ejectId = 0)
         {
             var r = default(RackResult);
             bool ok = ServerApply(l =>
@@ -405,9 +406,38 @@ namespace VRFPS.Weapons
                 r = l.Rack(weapon);
                 return true;
             });
-            if (ok && (r.EjectedLive || r.EjectedSpent) && IsSpawned) RackFxRpc(weapon.Value, r.EjectedSpent && !r.EjectedLive);
+            if (ok) AnnounceEjection(weapon, r, ejectId);
             return ok;
         }
+
+        /// <summary>
+        /// Hôte : montre une éjection. Balle chambrée (sauf pompe) : cartouche à l'unité, partout (E11), sous le numéro
+        /// du propriétaire s'il l'a déjà montrée, sinon un numéro de l'hôte ; douille ou cartouche de chasse : effet seul.
+        /// </summary>
+        void AnnounceEjection(ItemId weapon, RackResult r, ushort ejectId)
+        {
+            if (!IsSpawned || !(r.EjectedLive || r.EjectedSpent)) return;
+            var c = Server.Chamber(weapon);
+            var spec = c != null ? WeaponCatalog.Get(c.Model) : null;
+            if (r.EjectedLive && spec != null && spec.Feed != FeedKind.TubeShells)
+            {
+                if (ejectId == 0) ejectId = _hostEjectId++;
+                if (_hostEjectId == 0) _hostEjectId = HostEjectIds;
+                RoundEjectedRpc(weapon.Value, ejectId, (byte)spec.Ammo);
+                return;
+            }
+            RackFxRpc(weapon.Value, r.EjectedSpent && !r.EjectedLive);
+        }
+
+        /// <summary>Numéros des cartouches éjectées décidées par l'hôte : plage à part de ceux du propriétaire.</summary>
+        public const ushort HostEjectIds = 0x8000;
+        ushort _hostEjectId = HostEjectIds;
+
+        /// <summary>Partout : une balle chambrée éjectée de cette arme devient la cartouche tombée numéro id (E11).</summary>
+        public event Action<ItemId, ushort, AmmoType> RoundEjected;
+
+        [Rpc(SendTo.Everyone)]
+        void RoundEjectedRpc(uint weapon, ushort id, byte type) => RoundEjected?.Invoke(new ItemId(weapon), id, (AmmoType)type);
 
         [Rpc(SendTo.NotOwner)]
         void RackFxRpc(uint weapon, bool spent) => RackEjected?.Invoke(new ItemId(weapon), spent);
@@ -521,9 +551,9 @@ namespace VRFPS.Weapons
         void RoundsClearedRpc() => RoundsCleared?.Invoke();
 
         /// <summary>Propriétaire : B, culasse tirée → bloquée ouverte (arrêtoir, E10).</summary>
-        public void RequestLockOpen(ItemId weapon)
+        public void RequestLockOpen(ItemId weapon, ushort ejectId = 0)
         {
-            if (IsOwner) LockOpenRpc(weapon.Value);
+            if (IsOwner) LockOpenRpc(weapon.Value, ejectId);
         }
 
         /// <summary>Propriétaire : B, culasse bloquée → libérée (arrêtoir, E10).</summary>
@@ -533,10 +563,10 @@ namespace VRFPS.Weapons
         }
 
         [Rpc(SendTo.Server)]
-        void LockOpenRpc(uint weapon, RpcParams rpc = default)
+        void LockOpenRpc(uint weapon, ushort ejectId, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return;
-            ServerLockOpen(new ItemId(weapon));
+            ServerLockOpen(new ItemId(weapon), ejectId);
         }
 
         [Rpc(SendTo.Server)]
@@ -547,7 +577,7 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>Hôte : bloque la culasse ouverte (la balle chambrée part, montrée aux autres). Arme sans arrêtoir : refusé.</summary>
-        public bool ServerLockOpen(ItemId weapon)
+        public bool ServerLockOpen(ItemId weapon, ushort ejectId = 0)
         {
             var r = default(RackResult);
             bool ok = ServerApply(l =>
@@ -557,7 +587,7 @@ namespace VRFPS.Weapons
                 r = l.LockOpen(weapon);
                 return true;
             });
-            if (ok && (r.EjectedLive || r.EjectedSpent) && IsSpawned) RackFxRpc(weapon.Value, r.EjectedSpent && !r.EjectedLive);
+            if (ok) AnnounceEjection(weapon, r, ejectId);
             return ok;
         }
 

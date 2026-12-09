@@ -117,12 +117,12 @@ namespace VRFPS.Tests
         {
             yield return Hold();
             int loaded = HostMags.Mirror.LoadedRounds(Rifle);
-            var casing = FxManager.Instance.LastCasing;
+            var loose = HostObj.GetComponent<LooseRounds>();
             yield return Grab();
             yield return Pull(0.06f);
             Assert.AreEqual(0.06f, Handle(HostRig.Current), 0.005f, "le levier suit la main");
             Assert.Less(Cover(HostRig.Current), 0.1f, "la culasse recule avec lui");
-            Assert.AreNotSame(casing, FxManager.Instance.LastCasing, "balle éjectée au seuil");
+            Assert.AreEqual(1, loose.GroundCount, "balle éjectée au seuil : cartouche à l'unité (E11)");
             Assert.IsTrue(HostAction.IsOpen(Rifle), "gâchette bloquée");
             yield return Release();
             Assert.AreEqual(0f, Handle(HostRig.Current), 0.001f, "revenu seul");
