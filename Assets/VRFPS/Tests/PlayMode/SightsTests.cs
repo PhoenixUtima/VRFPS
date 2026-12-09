@@ -137,6 +137,31 @@ namespace VRFPS.Tests
             Assert.AreSame(Mount.OpticOn(Starter(WeaponId.Rifle)), ScopeCamera.Local.Bound, "personne n'épaule : la dernière");
         }
 
+        /// <summary>Retour casque (2026-12-10) : deux armes épaulées à la fois → la main forte l'emporte.</summary>
+        [UnityTest]
+        public IEnumerator BothAimed_StrongHandWins()
+        {
+            yield return HoldBoth(Optic.RedDot);
+            var holsters = Rig.GetComponent<HolsterRig>();
+            holsters.SetLeftHanded(false);
+            var pose = new Pose(new Vector3(0.1f, 1.35f, 0.25f), Quaternion.identity);
+            Avatar.LeftHand.SetPositionAndRotation(pose.position, pose.rotation); // armes superposées
+            Avatar.RightHand.SetPositionAndRotation(pose.position, pose.rotation);
+            yield return null; yield return null;
+            yield return Shoulder(Starter(WeaponId.Rifle));
+            var head = new Pose(Avatar.Head.position, Avatar.Head.rotation);
+            var eye = HudEye.Position(head);
+            foreach (var v in Rig.Views)
+            {
+                Assert.IsTrue(Rig.SightLine(v, out var p, out var f));
+                Assert.IsTrue(AimDetect.Aiming(eye, head.rotation * Vector3.forward, p, f), $"{v.Id} épaulée aussi");
+            }
+            Assert.AreEqual(Starter(WeaponId.Rifle), Rig.Aimed, "droitier : l'arme de la main droite");
+            holsters.SetLeftHanded(true);
+            Assert.AreEqual(Starter(WeaponId.Sniper), Rig.Aimed, "gaucher : l'arme de la main gauche");
+            holsters.SetLeftHanded(false);
+        }
+
         IEnumerator Equip(WeaponId id, LoadoutNet? loadout = null)
         {
             var rig = Rig;

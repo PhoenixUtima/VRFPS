@@ -92,15 +92,19 @@ namespace VRFPS.Weapons
                 var head = new Pose(_avatar.Head.position, _avatar.Head.rotation);
                 var eye = VRFPS.UI.HudEye.Position(head);
                 var look = head.rotation * Vector3.forward;
+                // Deux armes épaulées : celle de la main forte l'emporte (retour casque 2026-12-10).
+                var holsters = GetComponent<HolsterRig>();
+                var strong = ViewIn(holsters && holsters.LeftHanded ? HandSide.Left : HandSide.Right);
+                if (AimedAt(strong, eye, look)) return strong.Item;
                 foreach (var h in _held)
-                {
-                    var v = h.View;
-                    if (!v || !v.gameObject.activeInHierarchy || v.Item.IsNone) continue;
-                    if (SightLine(v, out var p, out var f) && AimDetect.Aiming(eye, look, p, f)) return v.Item;
-                }
+                    if (h.View != strong && AimedAt(h.View, eye, look)) return h.View.Item;
                 return null;
             }
         }
+
+        bool AimedAt(WeaponView v, Vector3 eye, Vector3 look) =>
+            v && v.gameObject.activeInHierarchy && !v.Item.IsNone
+            && SightLine(v, out var p, out var f) && AimDetect.Aiming(eye, look, p, f);
 
         /// <summary>Vue de l'arme dont cette main est la main principale.</summary>
         public WeaponView ViewIn(HandSide principal) =>
