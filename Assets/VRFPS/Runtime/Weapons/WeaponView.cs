@@ -51,6 +51,11 @@ namespace VRFPS.Weapons
         /// <see cref="VRFPS.Core.HandPoseSnap.UnderGrip"/>). Nul : la main de soutien se colle au garde-main.
         /// </summary>
         public Transform SupportHold;
+        /// <summary>
+        /// Fenêtre de chargement du tube (fusil à pompe), sous la boîte de culasse : up = sens d'entrée de la cartouche.
+        /// Nulle pour les armes à chargeur.
+        /// </summary>
+        public Transform LoadingPort;
 
         /// <summary>Distance paume → surface de la zone (0 si la paume est dedans).</summary>
         public static float SurfaceDistance(Collider zone, Vector3 palm) =>

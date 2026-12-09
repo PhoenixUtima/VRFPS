@@ -73,12 +73,12 @@ namespace VRFPS.EditorTools
             var model = new MeshKit();
             var irons = new MeshKit();
             var mag = new MeshKit();
-            var slide = new MeshKit();   // glissière du pistolet (pièce mobile)
+            var slide = new MeshKit();   // pièce mobile : glissière du pistolet, pompe du fusil à pompe
             switch (spec.Id)
             {
                 case WeaponId.Pistol: Pistol(model, irons, mag, slide, d); break;
                 case WeaponId.Rifle: Rifle(model, irons, mag, d); break;
-                case WeaponId.Shotgun: Shotgun(model, irons, d); break;
+                case WeaponId.Shotgun: Shotgun(model, irons, slide, d); break;
                 default: Sniper(model, irons, mag, d); break;
             }
             var mats = Palette(spec.Id);
@@ -103,6 +103,15 @@ namespace VRFPS.EditorTools
                 // Main de soutien : poing sous le talon (le talon du chargeur descend à y = −0,077).
                 v.SupportHold = Point(root, "SupportHold", new Vector3(0f, -0.081f, -0.030f));
             }
+            if (spec.Id == WeaponId.Shotgun)
+            {
+                // Pompe : pièce mobile au repos à l'origine ; la zone du canon et son repère reculent avec elle (E8).
+                v.ActionMoving = slide.Build("Pump", root.transform, $"{MeshDir}/{spec.Id}_Pump.asset", mats).transform;
+                v.ActionAxis = Vector3.back;
+                // Fenêtre de chargement sous la boîte de culasse, devant le pontet : la cartouche y entre vers le haut.
+                v.LoadingPort = Point(root, "LoadingPort", new Vector3(0f, 0.030f, 0.090f));
+                v.LoadingPort.localRotation = Quaternion.identity;
+            }
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
             if (spec.Id != WeaponId.Shotgun)
             {
@@ -112,7 +121,8 @@ namespace VRFPS.EditorTools
 
             // Repères (inchangés : les mains, le recul et les viseurs s'y fient).
             v.GripPoint = Point(root, "GripPoint", Vector3.zero);
-            v.BarrelPoint = Point(root, "BarrelPoint", new Vector3(0f, spec.Id == WeaponId.Pistol ? -0.02f : bodyY - 0.01f, s.BarrelZ));
+            var barrelParent = spec.Id == WeaponId.Shotgun ? v.ActionMoving.gameObject : root;
+            v.BarrelPoint = Point(barrelParent, "BarrelPoint", new Vector3(0f, spec.Id == WeaponId.Pistol ? -0.02f : bodyY - 0.01f, s.BarrelZ));
             v.Muzzle = Point(root, "Muzzle", new Vector3(0f, boreY, s.MuzzleZ));
             v.RailStart = Point(root, "RailStart", new Vector3(0f, railY, d.RailZ0));
             v.RailEnd = Point(root, "RailEnd", new Vector3(0f, railY, d.RailZ1));
@@ -123,7 +133,7 @@ namespace VRFPS.EditorTools
             v.GripZone.transform.localRotation = Quaternion.Euler(s.Rake, 0f, 0f);
             v.BarrelZone = spec.Id == WeaponId.Pistol
                 ? Zone(root, "BarrelZone", new Vector3(0f, -0.03f, 0.035f), 0.035f, 0.11f, 1) // main qui soutient sous la poignée
-                : Zone(root, "BarrelZone", new Vector3(0f, bodyY - 0.01f, s.BarrelZ), s.BarrelR, s.BarrelLen + 0.04f, 2);
+                : Zone(barrelParent, "BarrelZone", new Vector3(0f, bodyY - 0.01f, s.BarrelZ), s.BarrelR, s.BarrelLen + 0.04f, 2);
 
             // Flash de bouche (l'agent particules ajoute ses effets à part).
             var flash = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -410,7 +420,7 @@ namespace VRFPS.EditorTools
 
         // ---------- Fusil à pompe ----------
 
-        static void Shotgun(MeshKit k, MeshKit ir, Dims d)
+        static void Shotgun(MeshKit k, MeshKit ir, MeshKit pumpKit, Dims d)
         {
             float by = d.BoreY;
             // Boîte de culasse, culasse visible dans la fenêtre, rail.
@@ -444,7 +454,7 @@ namespace VRFPS.EditorTools
                 pump.Add(V(z, 0.0225f)); pump.Add(V(z + 0.002f, 0.0205f)); pump.Add(V(z + 0.011f, 0.0205f)); pump.Add(V(z + 0.013f, 0.0225f));
             }
             pump.Add(V(0.414f, 0.0225f)); pump.Add(V(0.420f, 0.0195f)); pump.Add(V(0.420f, 0f));
-            k.At(new Vector3(0f, 0.049f, 0f), Quaternion.identity, new Vector3(1f, 1.12f, 1f), () => k.Lathe(Poly, Vector3.zero, default, pump, 32, 30f));
+            pumpKit.At(new Vector3(0f, 0.049f, 0f), Quaternion.identity, new Vector3(1f, 1.12f, 1f), () => pumpKit.Lathe(Poly, Vector3.zero, default, pump, 32, 30f));
             for (int sx = -1; sx <= 1; sx += 2)
                 k.Box(Steel, new Vector3(sx * 0.0095f, 0.046f, 0.19f), new Vector3(0.0018f, 0.004f, 0.10f), 0.0005f);
 

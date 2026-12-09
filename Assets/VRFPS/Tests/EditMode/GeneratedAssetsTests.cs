@@ -133,11 +133,31 @@ namespace VRFPS.Tests
             Assert.IsFalse(v.ChamberRound.transform.IsChildOf(v.ActionMoving), "dans le canon, fixe");
             Assert.IsNotNull(v.SupportHold, "main de soutien sous la poignée");
             Assert.Less(v.SupportHold.localPosition.y, -0.07f, "sous le talon");
-            foreach (var id in new[] { WeaponId.Rifle, WeaponId.Shotgun, WeaponId.Sniper })
-            {
+            foreach (var id in new[] { WeaponId.Rifle, WeaponId.Sniper })
                 Assert.IsNull(rig.Prefabs[(int)id].ActionMoving, id + " : pas encore");
+            foreach (var id in new[] { WeaponId.Rifle, WeaponId.Shotgun, WeaponId.Sniper })
                 Assert.IsNull(rig.Prefabs[(int)id].SupportHold, id + " : main sur le garde-main");
-            }
+        }
+
+        [Test]
+        public void Shotgun_HasMovingPump_LoadingPort_NoActionZone()
+        {
+            var rig = Rig();
+            var v = rig.Prefabs[(int)WeaponId.Shotgun];
+            Assert.IsNotNull(v.ActionMoving, "pompe");
+            Assert.AreEqual(Vector3.zero, v.ActionMoving.localPosition, "repos à l'origine");
+            Assert.IsNotNull(v.ActionMoving.GetComponent<MeshFilter>().sharedMesh, "maillage de la pompe");
+            Assert.Less(v.ActionAxis.z, -0.99f, "recule vers l'arrière");
+            Assert.IsTrue(v.BarrelZone.transform.IsChildOf(v.ActionMoving), "la main du canon suit la pompe");
+            Assert.IsTrue(v.BarrelPoint.IsChildOf(v.ActionMoving), "repère du canon sur la pompe");
+            Assert.IsNull(v.ActionZone, "la pompe se prend comme le canon");
+            Assert.IsNotNull(v.LoadingPort, "fenêtre de chargement");
+            var p = v.LoadingPort.localPosition;
+            Assert.Less(p.y, 0.035f, "sous la boîte de culasse");
+            Assert.Greater(p.z, 0f); Assert.Less(p.z, 0.14f);
+            Assert.Greater(Vector3.Dot(v.LoadingPort.up, Vector3.up), 0.9f, "la cartouche entre par-dessous, vers le haut");
+            foreach (var id in new[] { WeaponId.Pistol, WeaponId.Rifle, WeaponId.Sniper })
+                Assert.IsNull(rig.Prefabs[(int)id].LoadingPort, id + " : pas de tube");
         }
 
         [Test]

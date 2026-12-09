@@ -439,6 +439,7 @@ MonoBehaviour:
   ActionZone: {fileID: 0}
   ChamberRound: {fileID: 0}
   SupportHold: {fileID: 0}
+  LoadingPort: {fileID: 0}
 --- !u!1 &1586922258067246760
 GameObject:
   m_ObjectHideFlags: 0

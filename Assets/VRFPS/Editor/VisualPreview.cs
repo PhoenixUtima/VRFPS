@@ -200,6 +200,35 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] captures prises OK");
         }
 
+        /// <summary>Fusil à pompe (E8) : pompe au repos puis tirée de 8,5 cm, fenêtre de chargement vue de dessous.</summary>
+        public static void CaptureShotgunPump()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.6f, 0.7f);
+            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.42f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.2f, 0.18f, 0.16f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.5f;
+            sun.transform.rotation = Quaternion.Euler(35f, -120f, 0f);
+            var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Weapons/Shotgun.prefab"));
+            var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
+            var c = go.transform.TransformPoint(new Vector3(0f, 0.05f, 0.2f));
+            Shoot(cam, c + new Vector3(0.75f, 0.10f, 0f), c, "pump_Shotgun_closed", 40f);
+            view.ActionMoving.localPosition = view.ActionAxis * VRFPS.Core.ActionRules.For(VRFPS.Core.WeaponId.Shotgun).MaxTravel;
+            Shoot(cam, c + new Vector3(0.75f, 0.10f, 0f), c, "pump_Shotgun_open", 40f);
+            var port = view.LoadingPort.position;
+            var marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            marker.transform.localScale = Vector3.one * 0.01f;
+            marker.transform.position = port;
+            Shoot(cam, port + new Vector3(0.15f, -0.25f, 0.05f), port, "pump_Shotgun_loadingport", 30f);
+            Object.DestroyImmediate(marker);
+            Object.DestroyImmediate(go);
+            Debug.Log("[VRFPS] captures pompe OK");
+        }
+
         /// <summary>Douille tenue dans la main droite (poing serré, gâchette latérale) : vue du joueur et vue d'un autre.</summary>
         public static void CaptureHeldCasing()
         {
