@@ -11,7 +11,7 @@ namespace VRFPS.Core
         /// <summary>Tag Multiplayer Play Mode : ce joueur virtuel garde le casque au lieu du clavier.</summary>
         public const string VrTag = "VR";
         public const string KeyboardArg = "-clavier", HostArg = "-heberger", JoinArg = "-rejoindre", PortArg = "-port", BotsArg = "-bots",
-            BridgeArg = "-pont", MeasureArg = "-mesure", MenuArg = "-menu", CodeArg = "-code", DirectoryArg = "-annuaire";
+            BridgeArg = "-pont", MeasureArg = "-mesure", MenuArg = "-menu", CodeArg = "-code", DirectoryArg = "-annuaire", OpenArg = "-ouvrir";
 
         public bool Keyboard { get; }
         public bool Client { get; }
@@ -27,14 +27,18 @@ namespace VRFPS.Core
 
         /// <summary>Passer par le menu de démarrage : rien n'est demandé, ou « -menu » (au clavier avec « -clavier »).</summary>
         public bool Menu { get; }
-        /// <summary>Code exigé des invités (hôte) ou présenté à l'hôte (invité) ; null : sans code.</summary>
+        /// <summary>Hôte : à qui ouvrir la partie (« -ouvrir local » ou « -ouvrir internet ») ; sinon ce PC seulement.</summary>
+        public MatchAccess Access { get; }
+        /// <summary>Code exigé des invités (hôte) ou présenté à l'hôte (invité) ; avec « -menu » : rejoindre cette partie. Null : sans code.</summary>
         public string Code { get; }
         /// <summary>Autre annuaire des codes que celui du jeu (essais) ; null d'ordinaire.</summary>
         public string Directory { get; }
 
         public LaunchOptions(bool keyboard, bool client, string address = null, ushort? port = null, int bots = 0,
-            bool bridge = false, int measureSeconds = 0, bool menu = false, string code = null, string directory = null)
+            bool bridge = false, int measureSeconds = 0, bool menu = false, string code = null, string directory = null,
+            MatchAccess access = MatchAccess.Solo)
         {
+            Access = access;
             Menu = menu;
             Code = code;
             Directory = directory;
@@ -70,10 +74,13 @@ namespace VRFPS.Core
             int.TryParse(After(BotsArg), NumberStyles.None, CultureInfo.InvariantCulture, out int bots);
             int.TryParse(After(MeasureArg), NumberStyles.None, CultureInfo.InvariantCulture, out int measure);
             var code = JoinCode.Clean(After(CodeArg));
+            var open = After(OpenArg);
+            var access = string.Equals(open, "internet", StringComparison.OrdinalIgnoreCase) ? MatchAccess.Internet
+                : string.Equals(open, "local", StringComparison.OrdinalIgnoreCase) ? MatchAccess.Lan : MatchAccess.Solo;
             var bridge = client ? BridgeRules.HostName(address) : null;
             return new LaunchOptions(keyboard, client, bridge ?? address, port, SessionRules.Clamp(SettingId.Bots, bots),
                 bridge != null || (!client && Has(BridgeArg)), measure,
-                menu, JoinCode.IsComplete(code) ? code : null, After(DirectoryArg));
+                menu, JoinCode.IsComplete(code) ? code : null, After(DirectoryArg), access);
         }
     }
 

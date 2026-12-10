@@ -113,7 +113,7 @@ namespace VRFPS.Net
                 {
                     Code = answer.Code;
                     _key = answer.Key;
-                    Debug.Log("[VRFPS] partie ouverte sur Internet");
+                    Debug.Log("[VRFPS] partie ouverte sur Internet, code " + Code);
                     MatchStatus.Show(Code);
                 }
                 else if (_key == null)

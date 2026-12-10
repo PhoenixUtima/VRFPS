@@ -1,6 +1,6 @@
 @echo off
-rem Joueur clavier-souris, dans une fenetre. Rejoint la partie VR de ce PC ; autres choix :
-rem   clavier.cmd -rejoindre 192.168.1.20     partie d un autre PC
+rem Joueur clavier-souris, dans une fenetre. Rejoint la partie VR de ce PC. Autre PC ou Internet : jouer.cmd, puis Rejoindre.
+rem Autres choix :
 rem   clavier.cmd -heberger                   partie sans casque (une 2e fenetre peut la rejoindre)
 rem   clavier.cmd -heberger -bots 3           pareil, avec 3 bots
 set "JEU=%~dp0..\Builds\Clavier\VRFPS.exe"

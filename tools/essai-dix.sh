@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 N=${1:-9}; BOTS=${2:-0}; S=${3:-20}; PORT=7811; CODE=ABC234
 GAME="$(pwd -W)/Builds/Clavier/VRFPS.exe"; LOGS="$(pwd -W)/.superpowers/logs"
 PIDS=()
-trap 'kill "${PIDS[@]}" 2>/dev/null' EXIT
+trap 'kill "${PIDS[@]}" 2>/dev/null; wait 2>/dev/null' EXIT # attendre : l'essai suivant reprend les mêmes journaux
 rm -f "$LOGS"/dix-*.log
 "$GAME" -clavier -heberger -port $PORT -code $CODE -bots "$BOTS" -mesure "$S" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 \
   -logFile "$LOGS/dix-hote.log" >/dev/null 2>&1 & PIDS+=($!)

@@ -25,6 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Aspect: 1
     - _Edge: 0.06
     - _EdgeGlow: 0.35
     m_Colors:

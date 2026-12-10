@@ -178,7 +178,7 @@ namespace VRFPS.Core
             Words(MatchRules.FillsWithBots(Setup.Opposition) ? "les places vides sont des bots" : "sans bots", 0.35f, 0f, 0.9f, 0.4f);
             Words("Ouverte à", LabelX, -0.14f, 0.3f, 0.45f);
             for (int i = 0; i < 3; i++)
-                Button(StartAction.Access, MatchRules.Name((MatchAccess)i), -0.27f + i * 0.45f, -0.14f, 0.43f, font: 0.45f, index: i, selected: (int)Setup.Access == i);
+                Button(StartAction.Access, MatchRules.Name((MatchAccess)i), -0.28f + i * 0.43f, -0.14f, 0.41f, font: 0.45f, index: i, selected: (int)Setup.Access == i);
             if (Setup.Access != MatchAccess.Solo)
                 Words("Le code à donner s'affiche dans la partie (menu, page Partie)", 0f, -0.25f, 1.6f, 0.38f);
             Button(StartAction.Back, "Retour", -0.45f, -0.41f, 0.5f);

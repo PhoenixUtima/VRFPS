@@ -111,7 +111,7 @@ namespace VRFPS.Net
             var launch = DesktopMode.Launch;
             var request = Request ?? new MatchRequest
             {
-                Setup = new MatchSetup(Opposition.Range, MatchRules.MaxPlaces, MatchAccess.Solo),
+                Setup = new MatchSetup(Opposition.Range, MatchRules.MaxPlaces, launch.Access),
                 Client = launch.Client, Address = launch.Address, Port = launch.Port, Bridge = launch.Bridge, Code = launch.Code,
             };
             if (request.Client) yield return Join(nm, request, launch, keyboard);

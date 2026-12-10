@@ -7,6 +7,7 @@ Shader "VRFPS/Panel"
         _EdgeColor ("Edge Color", Color) = (0.3, 0.8, 1, 1)
         _Edge ("Edge Width (uv)", Range(0, 0.5)) = 0.06
         _EdgeGlow ("Edge Glow", Range(0, 1)) = 0.35
+        _Aspect ("Width / Height (bord aussi fin sur les quatre côtés)", Float) = 1
     }
     SubShader
     {
@@ -30,6 +31,7 @@ Shader "VRFPS/Panel"
                 half4 _EdgeColor;
                 half _Edge;
                 half _EdgeGlow;
+                half _Aspect;
             CBUFFER_END
 
             struct Attributes
@@ -59,7 +61,7 @@ Shader "VRFPS/Panel"
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                float d = min(min(i.uv.x, 1 - i.uv.x), min(i.uv.y, 1 - i.uv.y));
+                float d = min(min(i.uv.x, 1 - i.uv.x) * _Aspect, min(i.uv.y, 1 - i.uv.y));
                 float aa = fwidth(d) * 1.5;
                 float edge = (1 - smoothstep(_Edge - aa, _Edge, d)) * _EdgeGlow;
                 half3 rgb = lerp(_Color.rgb, _EdgeColor.rgb, edge);

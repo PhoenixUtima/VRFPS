@@ -76,7 +76,7 @@ namespace VRFPS.EditorTools
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
             floor.name = "Sol";
             floor.transform.localScale = Vector3.one * 3f;
-            floor.GetComponent<Renderer>().sharedMaterial = Materials.Concrete;
+            floor.GetComponent<Renderer>().sharedMaterial = Materials.Get("MenuFloor", new Color(0.09f, 0.10f, 0.12f), smoothness: 0.6f);
 
             var lamp = new GameObject("Lampe").AddComponent<Light>();
             lamp.type = LightType.Spot;

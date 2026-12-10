@@ -6,7 +6,8 @@ namespace VRFPS.UI
     /// <summary>Pièces des écrans construits par code (tablette, menu de démarrage) : panneaux et textes, joueur du côté −z.</summary>
     public static class PanelKit
     {
-        public static readonly int ColorId = Shader.PropertyToID("_Color"), GlowId = Shader.PropertyToID("_EdgeGlow"), EdgeId = Shader.PropertyToID("_Edge");
+        public static readonly int ColorId = Shader.PropertyToID("_Color"), GlowId = Shader.PropertyToID("_EdgeGlow"), EdgeId = Shader.PropertyToID("_Edge"),
+            AspectId = Shader.PropertyToID("_Aspect");
 
         public static readonly Color Back = new Color(0.05f, 0.09f, 0.13f, 0.88f);
         public static readonly Color ButtonOn = new Color(0.12f, 0.32f, 0.45f, 0.95f);

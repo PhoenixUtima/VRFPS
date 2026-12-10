@@ -10,6 +10,12 @@ namespace VRFPS.Tests
         static LaunchOptions Parse(string line, bool virtualPlayer = false, params string[] tags) =>
             LaunchOptions.Parse(line.Split(' '), virtualPlayer, tags);
 
+        [TestCase("jeu.exe -heberger -ouvrir internet", MatchAccess.Internet)]
+        [TestCase("jeu.exe -heberger -ouvrir local", MatchAccess.Lan)]
+        [TestCase("jeu.exe -heberger", MatchAccess.Solo)]
+        public void Launch_OpenTo(string line, MatchAccess access) =>
+            Assert.AreEqual(access, LaunchOptions.Parse(line.Split(' '), false, null).Access);
+
         [Test]
         public void EditorMenu_ChoosesHeadsetOrKeyboard()
         {

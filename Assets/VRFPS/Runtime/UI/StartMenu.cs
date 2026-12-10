@@ -20,6 +20,8 @@ namespace VRFPS.UI
     {
         /// <summary>Distance du panneau au joueur, et hauteur de son centre par rapport aux yeux (m).</summary>
         const float Distance = 1.9f, BelowEyes = 0.1f;
+        /// <summary>Plus près au clavier : le panneau remplit la fenêtre.</summary>
+        const float DesktopDistance = 1.08f;
         const float DesktopEyes = 1.65f, LaserLength = 3f;
         static readonly Color LaserColor = new Color(0.35f, 0.8f, 1f, 0.8f);
 
@@ -69,6 +71,7 @@ namespace VRFPS.UI
             }
             Place();
             Ready = true;
+            if (!back && launch.Code != null) _search = StartCoroutine(Search(launch.Code)); // « -menu -code » : tout de suite dans la partie
         }
 
         void OnEnable()
@@ -98,7 +101,7 @@ namespace VRFPS.UI
             var ahead = Vector3.ProjectOnPlane(head.forward, Vector3.up);
             if (ahead.sqrMagnitude < 1e-4f) ahead = Vector3.forward;
             ahead.Normalize();
-            transform.SetPositionAndRotation(head.position + ahead * Distance + Vector3.down * BelowEyes, Quaternion.LookRotation(ahead, Vector3.up));
+            transform.SetPositionAndRotation(head.position + (_keyboard ? ahead * DesktopDistance : ahead * Distance + Vector3.down * BelowEyes), Quaternion.LookRotation(ahead, Vector3.up));
             _placed = true;
         }
 
@@ -273,6 +276,7 @@ namespace VRFPS.UI
                 if (!it.Button) continue;
                 _quads[i].transform.localPosition = new Vector3(it.Center.x, it.Center.y, 0f);
                 _quads[i].transform.localScale = new Vector3(it.Size.x, it.Size.y, 1f);
+                _quads[i].sharedMaterial.SetFloat(PanelKit.AspectId, it.Size.x / it.Size.y);
                 _quads[i].sharedMaterial.SetColor(PanelKit.ColorId,
                     !it.Enabled ? PanelKit.ButtonOff : it.Selected ? PanelKit.Selected : PanelKit.ButtonOn);
                 _quads[i].sharedMaterial.SetFloat(PanelKit.GlowId, 0.35f);
