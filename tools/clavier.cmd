@@ -5,7 +5,7 @@ rem   clavier.cmd -heberger                   partie sans casque (une 2e fenetre
 rem   clavier.cmd -heberger -bots 3           pareil, avec 3 bots
 set "JEU=%~dp0..\Builds\Clavier\VRFPS.exe"
 if not exist "%JEU%" (
-  echo Pas encore construit : dans Unity, menu VRFPS puis Construire la version clavier-souris.
+  echo Pas encore construit : dans Unity, menu VRFPS puis Construire le jeu.
   pause
   exit /b 1
 )

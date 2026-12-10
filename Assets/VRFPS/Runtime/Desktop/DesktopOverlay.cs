@@ -19,6 +19,8 @@ namespace VRFPS.Desktop
         static bool _help = true; // gardé d'une reconnexion à l'autre
         GUIStyle _text, _center;
 
+        void Awake() => useGUILayout = false; // tout est placé à la main : pas de passe de mise en page
+
         void Update()
         {
             if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame) _help = !_help;

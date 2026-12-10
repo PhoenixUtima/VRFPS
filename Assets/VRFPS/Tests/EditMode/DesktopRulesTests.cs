@@ -11,6 +11,42 @@ namespace VRFPS.Tests
             LaunchOptions.Parse(line.Split(' '), virtualPlayer, tags);
 
         [Test]
+        public void EditorMenu_ChoosesHeadsetOrKeyboard()
+        {
+            bool before = VRFPS.Desktop.DesktopMode.EditorKeyboard;
+            try
+            {
+                VRFPS.Desktop.DesktopMode.EditorKeyboard = true;
+                var keyboard = VRFPS.Desktop.DesktopMode.ReadLaunch();
+                Assert.IsTrue(keyboard.Keyboard);
+                Assert.IsFalse(keyboard.Client, "elle héberge : Player 2 peut la rejoindre");
+                VRFPS.Desktop.DesktopMode.EditorKeyboard = false;
+                Assert.IsFalse(VRFPS.Desktop.DesktopMode.ReadLaunch().Keyboard);
+            }
+            finally { VRFPS.Desktop.DesktopMode.EditorKeyboard = before; }
+        }
+
+        [Test]
+        public void HeadsetWait_SlowHeadsetIsNotIgnored()
+        {
+            Assert.AreEqual(HeadsetState.Waiting, HeadsetWait.Decide(available: true, running: false, waited: 30f, keyboardAsked: false));
+            Assert.AreEqual(HeadsetState.Headset, HeadsetWait.Decide(true, true, 30f, false));
+        }
+
+        [Test]
+        public void HeadsetWait_PlayerCanChooseKeyboard()
+        {
+            Assert.AreEqual(HeadsetState.Keyboard, HeadsetWait.Decide(true, false, 1f, true));
+        }
+
+        [Test]
+        public void HeadsetWait_NoHeadsetSoftware_KeyboardAfterAMoment()
+        {
+            Assert.AreEqual(HeadsetState.Waiting, HeadsetWait.Decide(false, false, 0.1f, false));
+            Assert.AreEqual(HeadsetState.Keyboard, HeadsetWait.Decide(false, false, HeadsetWait.StartSeconds, false));
+        }
+
+        [Test]
         public void Launch_BotsOnCommandLine()
         {
             Assert.AreEqual(3, Parse("jeu.exe -clavier -heberger -bots 3").Bots);

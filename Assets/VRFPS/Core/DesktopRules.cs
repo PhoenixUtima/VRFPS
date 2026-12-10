@@ -53,6 +53,24 @@ namespace VRFPS.Core
         }
     }
 
+    public enum HeadsetState { Waiting, Headset, Keyboard }
+
+    /// <summary>
+    /// Partie lancée pour le casque : l'attendre tant qu'il peut encore démarrer (Link, SteamVR, casque pas encore mis),
+    /// sauf si le joueur demande le clavier. Aucun logiciel de casque : le clavier, tout de suite.
+    /// </summary>
+    public static class HeadsetWait
+    {
+        /// <summary>Temps laissé à OpenXR pour se charger (s).</summary>
+        public const float StartSeconds = 0.5f;
+
+        public static HeadsetState Decide(bool available, bool running, float waited, bool keyboardAsked) =>
+            running ? HeadsetState.Headset
+            : keyboardAsked ? HeadsetState.Keyboard
+            : available || waited < StartSeconds ? HeadsetState.Waiting
+            : HeadsetState.Keyboard;
+    }
+
     /// <summary>Joueur clavier-souris : où tenir l'arme et les mains d'après le regard (calculs purs).</summary>
     public static class DesktopAim
     {

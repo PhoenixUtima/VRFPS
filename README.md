@@ -79,6 +79,15 @@ Essai rapide sans casque : `tools\clavier.cmd -heberger -bots 3`.
 Adresse des bots (réaction, précision, rafales) : `BotSkill` dans `Core/BotBrain.cs` ; santé et dégâts : `Vitality` dans
 `Core/BodyHit.cs`.
 
+## Lancer le jeu : casque ou clavier-souris
+
+- **Dans l'éditeur** : menu *VRFPS > Play avec le casque* ou *VRFPS > Play au clavier-souris* (coché, gardé d'une fois à
+  l'autre), puis Play.
+- **Sans l'éditeur** : double-clic sur `tools/jouer.cmd`, qui demande casque ou clavier-souris et le nombre de bots.
+
+En mode casque, le jeu attend que le casque soit prêt ; Entrée permet de jouer au clavier-souris à la place. Sans aucun
+logiciel de casque sur le PC, il passe de lui-même au clavier.
+
 ## Clavier et souris
 
 Le joueur clavier-souris tient le rôle du casque et des manettes : les prises, les étuis, les chargeurs et le réseau
@@ -106,7 +115,7 @@ principal héberge avec le casque, Player 2 rejoint au clavier dans sa fenêtre.
 joueur VR.
 
 **Avec l'exécutable** (plus léger, peut rester ouvert d'une partie à l'autre : il se reconnecte seul) : menu
-*VRFPS > Construire la version clavier-souris*, à refaire quand le jeu change, puis double-clic sur `tools/clavier.cmd`.
+*VRFPS > Construire le jeu*, à refaire quand le jeu change, puis double-clic sur `tools/clavier.cmd`.
 `clavier.cmd -rejoindre <ip>` rejoint un autre PC ; `clavier.cmd -heberger` ouvre une partie sans casque.
 
 Chaque invité apparaît à un poste voisin de celui de l'hôte.

@@ -7,14 +7,14 @@ using UnityEngine;
 namespace VRFPS.EditorTools
 {
     /// <summary>
-    /// Exécutable du joueur clavier-souris (lancé par tools/clavier.cmd). À refaire quand le jeu change : les deux joueurs
+    /// Exécutable du jeu, casque ou clavier-souris au choix (tools/jouer.cmd, tools/clavier.cmd). À refaire quand le jeu change : les deux joueurs
     /// doivent avoir la même version. Batch : -executeMethod VRFPS.EditorTools.KeyboardBuild.Build
     /// </summary>
     public static class KeyboardBuild
     {
         public const string Output = "Builds/Clavier/VRFPS.exe";
 
-        [MenuItem("VRFPS/Construire la version clavier-souris")]
+        [MenuItem("VRFPS/Construire le jeu")]
         public static void Build()
         {
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -25,8 +25,8 @@ namespace VRFPS.EditorTools
                 options = BuildOptions.None,
             });
             if (report.summary.result != BuildResult.Succeeded)
-                throw new Exception("[VRFPS] version clavier-souris : " + report.SummarizeErrors());
-            Debug.Log("[VRFPS] version clavier-souris prête : " + Output);
+                throw new Exception("[VRFPS] construction du jeu : " + report.SummarizeErrors());
+            Debug.Log("[VRFPS] jeu prêt : " + Output);
         }
     }
 }

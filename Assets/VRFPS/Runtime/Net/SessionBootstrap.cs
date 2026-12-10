@@ -34,11 +34,25 @@ namespace VRFPS.Net
             var start = FindAnyObjectByType<PlayerInputs>();
             Home = start ? start.transform.position : (Vector3?)null;
             if (!AutoStart) yield break;
-            yield return new WaitForSeconds(0.5f); // laisse OpenXR démarrer
+            yield return new WaitForSeconds(HeadsetWait.StartSeconds); // laisse OpenXR démarrer
 
             var launch = DesktopMode.Launch;
-            if (launch.Keyboard) DesktopMode.StopXr();
-            bool keyboard = launch.Keyboard || !XrDisplayRunning();
+            bool keyboard = launch.Keyboard;
+            if (!keyboard)
+            {
+                var state = HeadsetState.Waiting;
+                HeadsetPrompt prompt = null;
+                for (float waited = HeadsetWait.StartSeconds; ; waited += Time.unscaledDeltaTime)
+                {
+                    state = HeadsetWait.Decide(DesktopMode.HeadsetAvailable, XrDisplayRunning(), waited, prompt && prompt.KeyboardAsked);
+                    if (state != HeadsetState.Waiting) break;
+                    if (!prompt) prompt = gameObject.AddComponent<HeadsetPrompt>();
+                    yield return null;
+                }
+                if (prompt) Destroy(prompt);
+                keyboard = state == HeadsetState.Keyboard;
+            }
+            if (keyboard) DesktopMode.StopXr(); // un casque mis plus tard ne reprend pas la vue
             if (keyboard) DesktopPlayer.Attach(FindAnyObjectByType<PlayerInputs>());
 
             var nm = NetworkManager.Singleton;
