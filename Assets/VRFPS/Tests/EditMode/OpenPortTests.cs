@@ -7,17 +7,17 @@ using VRFPS.Weapons;
 namespace VRFPS.Tests
 {
     /// <summary>
-    /// Réalisme plus, armes longues (étape 15.5, 2026-12-10) : la fenêtre d'éjection du fusil d'assaut et du précision est
-    /// un vrai trou dans la carcasse ; la balle de chambre se voit dedans au contrôle de chambre ; culasse fermée, on voit
-    /// la culasse par la fenêtre. Rayons tirés de la droite (x +0,10) vers l'axe, dans le repère de l'arme, contre les
+    /// Réalisme plus, armes longues (étape 15.5, 2026-12-10) : la fenêtre d'éjection du fusil d'assaut, du précision et du
+    /// fusil à pompe (même défaut vu en photo) est un vrai trou dans la carcasse ; la balle de chambre se voit dedans au
+    /// contrôle de chambre ; culasse fermée, on voit la culasse par la fenêtre. Rayons tirés de la droite (x +0,10) vers l'axe, dans le repère de l'arme, contre les
     /// maillages visibles (test rayon/triangle, deux faces).
     /// </summary>
     public class OpenPortTests
     {
-        static readonly WeaponId[] Longs = { WeaponId.Rifle, WeaponId.Sniper };
+        static readonly WeaponId[] Longs = { WeaponId.Rifle, WeaponId.Sniper, WeaponId.Shotgun };
 
         /// <summary>Flanc extérieur de la carcasse à hauteur de la fenêtre (x, repère de l'arme).</summary>
-        static float OuterWall(WeaponId id) => id == WeaponId.Rifle ? 0.0115f : 0.016f;
+        static float OuterWall(WeaponId id) => id == WeaponId.Rifle ? 0.0115f : id == WeaponId.Shotgun ? 0.0145f : 0.016f;
 
         static WeaponView Load(WeaponId id) =>
             Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{id}.prefab")).GetComponent<WeaponView>();
@@ -78,11 +78,11 @@ namespace VRFPS.Tests
 
         static string Name(Transform t) => t ? t.name : "rien";
 
-        /// <summary>Centre de la fenêtre (y, z), d'après le repère ChamberPort (posé au milieu de la fenêtre).</summary>
+        /// <summary>Centre de la fenêtre (y, z), d'après la culasse vue dans la fenêtre (origine à l'arrière de la fenêtre).</summary>
         static Vector3 PortCenter(WeaponView v)
         {
-            var p = v.ChamberPort.localPosition;
-            return new Vector3(0f, p.y, p.z);
+            var p = v.EjectionBolt.localPosition;
+            return new Vector3(0f, p.y, p.z + v.EjectionPortLength / 2f);
         }
 
         [Test]

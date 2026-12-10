@@ -209,7 +209,7 @@ namespace VRFPS.EditorTools
         }
 
         /// <summary>
-        /// Réalisme plus, armes longues (étape 15.5) : fusil d'assaut et précision, culasse fermée, contrôle de chambre
+        /// Réalisme plus, armes longues (étape 15.5) : fusil d'assaut, précision et pompe, culasse fermée, contrôle de chambre
         /// (balle visible dans la carcasse) et culasse reculée, vus de droite et de la fenêtre (de près, un peu au-dessus).
         /// </summary>
         public static void CaptureLongPorts()
@@ -225,12 +225,12 @@ namespace VRFPS.EditorTools
             sun.transform.rotation = Quaternion.Euler(35f, -120f, 0f);
             var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
             bool warm = false;
-            foreach (var id in new[] { VRFPS.Core.WeaponId.Rifle, VRFPS.Core.WeaponId.Sniper })
+            foreach (var id in new[] { VRFPS.Core.WeaponId.Rifle, VRFPS.Core.WeaponId.Sniper, VRFPS.Core.WeaponId.Shotgun })
             {
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{id}.prefab"));
                 var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
                 float max = VRFPS.Core.ActionRules.For(id).MaxTravel;
-                var p = view.ChamberPort.localPosition;
+                var p = view.EjectionBolt.localPosition + new Vector3(0f, 0f, view.EjectionPortLength / 2f); // milieu de la fenêtre
                 var port = go.transform.TransformPoint(new Vector3(0.006f, p.y, p.z));
                 var side = go.transform.TransformPoint(new Vector3(0f, p.y - 0.01f, p.z - 0.03f));
                 if (!warm)

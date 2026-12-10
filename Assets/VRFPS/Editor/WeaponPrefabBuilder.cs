@@ -120,14 +120,14 @@ namespace VRFPS.EditorTools
                 // Culasse dans la fenêtre d'éjection : origine à l'arrière, couvre la fenêtre vers l'avant ; ActionAnimator
                 // la raccourcit quand la pompe recule (la fenêtre s'ouvre par l'avant).
                 var bolt = new MeshKit();
-                bolt.Box(Steel, new Vector3(0f, 0f, EjectPortLength / 2f), new Vector3(0.002f, 0.017f, EjectPortLength), 0.0004f);
-                bolt.Box(Met, new Vector3(0.0012f, 0.004f, EjectPortLength * 0.8f), new Vector3(0.0008f, 0.005f, 0.006f), 0.0003f); // ergot d'extracteur
+                ShotgunBolt(bolt, d);
                 v.EjectionBolt = bolt.Build("EjectionBolt", root.transform, $"{MeshDir}/{spec.Id}_Bolt.asset", mats).transform;
                 v.EjectionBolt.localPosition = new Vector3(0.0156f, 0.071f, EjectPortZ0);
                 v.EjectionPortLength = EjectPortLength;
-                // Cartouche de chambre vue dans la fenêtre (cartouche ou douille tirée, même aspect), sous la culasse : la
-                // vraie cartouche (E11), réduite au diamètre de la chambre affichée.
-                v.ChamberRound = ChamberRoundAt(AmmoType.Shell12, root.transform, new Vector3(0.0072f, 0.071f, EjectPortZ0 + 0.002f), 0.87f);
+                // Cartouche de chambre vue dans la fenêtre (cartouche ou douille tirée, même aspect) : la vraie cartouche
+                // (E11), réduite au diamètre de la chambre, dans l'axe du canon et dans la boîte de culasse creuse (étape
+                // 15.5 : avant, elle passait devant la carcasse), raccourcie pour tenir dans la fenêtre.
+                v.ChamberRound = ChamberRoundAt(AmmoType.Shell12, root.transform, new Vector3(0f, d.BoreY, EjectPortZ0 + 0.001f), 0.87f, 0.77f);
             }
             if (spec.Id == WeaponId.Rifle)
             {
@@ -769,11 +769,9 @@ namespace VRFPS.EditorTools
         static void Shotgun(MeshKit k, MeshKit ir, MeshKit pumpKit, Dims d)
         {
             float by = d.BoreY;
-            // Boîte de culasse, culasse visible dans la fenêtre, rail.
-            k.Extrude(Met, Fillet(3, P(-0.100f, 0.090f, 0.004f), P(0.140f, 0.090f, 0.004f), P(0.140f, 0.032f, 0.004f), P(0.050f, 0.030f, 0.004f),
-                P(-0.050f, 0.034f, 0.004f), P(-0.100f, 0.050f, 0.008f)), -0.0145f, 0.0145f, 0.002f, Worn);
-            // Fenêtre d'éjection (côté droit) : fond sombre ; la culasse (EjectionBolt) et la cartouche de chambre sont à part.
-            k.Box(Rub, new Vector3(0.0148f, 0.071f, EjectPortZ0 + EjectPortLength / 2f), new Vector3(0.0008f, 0.018f, EjectPortLength), 0.0002f);
+            // Boîte de culasse (étape 15.5) : même tracé extérieur, creusée en haut autour de la fenêtre d'éjection (côté
+            // droit, vrai trou ; la culasse EjectionBolt et la cartouche de chambre, à part, s'y voient), rail.
+            ShotgunReceiver(k);
             Rail(k, Met, Worn, d.RailY, d.RailZ0 - 0.006f, d.RailZ1 + 0.006f, 0.0895f);
             // Sécurité transversale, arrêtoir de pompe.
             k.Cylinder(Steel, new Vector3(-0.0150f, 0.030f, 0.052f), AlongX, 0.0032f, 0f, 0.030f, 0.0005f, 14);
@@ -814,6 +812,55 @@ namespace VRFPS.EditorTools
             // Mire : œilleton sur le rail, guidon sur le canon.
             RearAperture(ir, d.RailZ0, d.RailY);
             FrontPost(ir, 0.675f, by + 0.0125f, d.RailY + 0.010f);
+        }
+
+        // Fenêtre découpée dans la boîte de culasse du fusil à pompe (y) : la cartouche de chambre (axe y 0,0708) s'y voit entière.
+        const float ShotgunWinY0 = 0.0605f, ShotgunWinY1 = 0.0815f;
+
+        /// <summary>
+        /// Boîte de culasse du fusil à pompe : même tracé extérieur que l'ancien bloc plein (x ±0,0145, arêtes chanfreinées),
+        /// mais entaillée en haut autour de la fenêtre (fond plein à y 0,052) ; l'entaille est refermée par des parois de
+        /// 2 mm (flanc gauche, dessus de 4 mm, flanc droit percé de la fenêtre) qui s'enfoncent de 2,5 mm dans la partie
+        /// pleine. Fond sombre contre la paroi gauche.
+        /// </summary>
+        static void ShotgunReceiver(MeshKit k)
+        {
+            const float W = 0.0145f, w = 0.0125f, yb = 0.0495f, floorY = 0.052f, yt = 0.090f, yi = 0.086f, c = 0.002f;
+            const float pz0 = EjectPortZ0, pz1 = EjectPortZ0 + EjectPortLength;
+            const float wz0 = pz0 - 0.010f, wz1 = pz1 + 0.010f;
+            k.Extrude(Met, Fillet(3, P(-0.100f, yt, 0.004f), P(wz0 + 0.0025f, yt), P(wz0 + 0.0025f, floorY), P(wz1 - 0.0025f, floorY), P(wz1 - 0.0025f, yt),
+                P(0.140f, yt, 0.004f), P(0.140f, 0.032f, 0.004f), P(0.050f, 0.030f, 0.004f), P(-0.050f, 0.034f, 0.004f), P(-0.100f, 0.050f, 0.008f)),
+                -W, W, c, Worn);
+            // Flanc gauche + dessus (arête du dessus chanfreinée en métal usé).
+            ExtrudeZ(k, Met, new[] { V(-w, yb), V(-W, yb), V(-W, yt - c), V(-W + c, yt - c), V(-W + c, yt), V(w, yt), V(w, yi), V(-w, yi) }, wz0, wz1);
+            ExtrudeZ(k, Worn, new[] { V(-W, yt - c), V(-W + c, yt), V(-W + c, yt - c) }, wz0, wz1);
+            // Flanc droit : sous la fenêtre, au-dessus (avec l'arête), derrière et devant.
+            ExtrudeZ(k, Met, new[] { V(w, yb), V(W, yb), V(W, ShotgunWinY0), V(w, ShotgunWinY0) }, wz0, wz1);
+            ExtrudeZ(k, Met, new[] { V(w, ShotgunWinY1), V(W, ShotgunWinY1), V(W, yt - c), V(W - c, yt - c), V(W - c, yt), V(w, yt) }, wz0, wz1);
+            ExtrudeZ(k, Worn, new[] { V(W, yt - c), V(W - c, yt), V(W - c, yt - c) }, wz0, wz1);
+            var mid = new[] { V(w, ShotgunWinY0 - 0.0005f), V(W, ShotgunWinY0 - 0.0005f), V(W, ShotgunWinY1 + 0.0005f), V(w, ShotgunWinY1 + 0.0005f) };
+            ExtrudeZ(k, Met, mid, wz0, pz0);
+            ExtrudeZ(k, Met, mid, pz1, wz1);
+            // Bords de la fenêtre en métal usé.
+            ExtrudeZ(k, Worn, new[] { V(w, ShotgunWinY0 - 0.0004f), V(W + 0.0001f, ShotgunWinY0 - 0.0004f), V(W + 0.0001f, ShotgunWinY0 + 0.0001f), V(w, ShotgunWinY0 + 0.0001f) }, pz0, pz1);
+            ExtrudeZ(k, Worn, new[] { V(w, ShotgunWinY1 - 0.0001f), V(W + 0.0001f, ShotgunWinY1 - 0.0001f), V(W + 0.0001f, ShotgunWinY1 + 0.0004f), V(w, ShotgunWinY1 + 0.0004f) }, pz0, pz1);
+            // Fond sombre contre la paroi gauche (intérieur), en face de la fenêtre.
+            k.Box(Rub, new Vector3(-w + 0.0002f, (floorY + yi) / 2f, (pz0 + pz1) / 2f), new Vector3(0.0004f, yi - floorY - 0.001f, EjectPortLength + 0.012f), 0f);
+        }
+
+        /// <summary>
+        /// Culasse du fusil à pompe vue par la fenêtre (EjectionBolt, origine à l'arrière de la fenêtre, à droite) : bloc
+        /// cylindrique dans l'axe du canon, face avant un peu plus fine, extracteur. Mise à l'échelle sur z selon la course
+        /// de la pompe : sa face avant recule dans la boîte de culasse.
+        /// </summary>
+        static void ShotgunBolt(MeshKit m, Dims d)
+        {
+            const float L = EjectPortLength;
+            var o = new Vector3(-0.0156f, d.BoreY - 0.071f, 0f); // axe du canon, dans le repère de la pièce
+            m.Cylinder(Steel, o, default, 0.0115f, 0f, L - 0.005f, 0.0006f, 28);
+            m.Cylinder(Steel, o, default, 0.0108f, L - 0.0055f, L, 0.0007f, 28);
+            m.Box(Met, o + new Vector3(0.0108f, 0.0020f, L - 0.006f), new Vector3(0.0014f, 0.0040f, 0.011f), 0.0003f); // extracteur
+            m.Box(Met, o + new Vector3(0.0112f, -0.0030f, L * 0.4f), new Vector3(0.0008f, 0.0016f, L * 0.55f), 0.0003f); // rainure de barre d'action
         }
 
         // ---------- Fusil de précision à verrou ----------
