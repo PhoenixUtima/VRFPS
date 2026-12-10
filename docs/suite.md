@@ -2,7 +2,8 @@
 
 Ce fichier remplace la mémoire de la conversation. **Une conversation = une étape.** À la fin d'une étape, mets-le à jour.
 
-**Prochaine étape : 3 (ville de 300 m générée, formes simples, jouable).**
+**Prochaine étape : corriger `docs/corrections-2026-12-10.md` (4 problèmes graves signalés par l'utilisateur), avec opus. Puis l'étape 3 (ville).**
+**Ne pas fusionner dans `feat/proto-vr` ni `master` avant sa validation : il est revenu à 2172594.**
 
 ## Pour l'utilisateur : la commande à chaque étape
 1. `/clear`
@@ -13,7 +14,8 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 | N° | Étape | Modèle | État |
 |---|---|---|---|
 | 1 | Essai réel du pont Cloudflare | opus | fait : on le garde |
-| 2 | Menu de démarrage et parties à 10 avec bots | opus | fait |
+| 2 | Menu de démarrage et parties à 10 avec bots | opus | codé, refusé à l'essai (voir 2 bis) |
+| 2 bis | Corrections de `docs/corrections-2026-12-10.md` | opus | **à faire d'abord** |
 | 3 | Ville de 300 m générée, formes simples, jouable | sonnet | à faire |
 | 4 | Modes : mêlée, équipes, drapeau, survie, zone à tenir, battle royale | opus | à faire |
 | 5 | Armes à l'intérieur, autres objets partout, départ pistolet + 1 chargeur | sonnet | à faire |
@@ -76,7 +78,7 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
 - Finis : armes, rechargements, sac, avatar, bots et santé, joueur clavier-souris, choix casque ou clavier, optimisation.
 - Essais au casque commencés (deux armes, sons et sac validés) : liste dans `docs/essais-casque.md`, remplie par l'utilisateur. Ses retours passent avant
   une nouvelle étape s'ils signalent un bug majeur. Bugs mineurs : `docs/bugs-mineurs.md`.
-- GitHub public en retard : il s'arrête aux bots (889fd4a).
+- GitHub : dépôt **privé** depuis le 2026-12-10 au soir, à sa demande ; source en retard, arrêté aux bots (889fd4a).
 
 ## Règles de travail
 - Répondre en français, simplement. Test d'abord, puis le code. Bug mineur : le noter, ne pas s'interrompre.
