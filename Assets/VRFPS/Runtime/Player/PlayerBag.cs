@@ -63,11 +63,14 @@ namespace VRFPS.Player
         Material _ringMaterial;
         Transform _view, _grid, _handle;
 
-        struct PendingMag { public bool Store; public AmmoType Type; public float Since; public HandSide Hand; }
+        /// <summary>Chargeur rangé ou pris, prédit, en attente du registre de l'hôte.</summary>
+        public struct PendingMag { public bool Store; public AmmoType Type; public float Since; public HandSide Hand; }
         readonly Dictionary<ItemId, PendingMag> _pendingMags = new Dictionary<ItemId, PendingMag>();
         struct PendingShell { public int Delta; public float Since; public HandSide Hand; }
         readonly List<PendingShell> _pendingShells = new List<PendingShell>();
         int _lastBagShells;
+        /// <summary>Numéros des chargeurs du sac au dernier réalignement (pour reconnaître un vrai numéro qui arrive).</summary>
+        readonly HashSet<ItemId> _knownBag = new HashSet<ItemId>();
 
         /// <summary>Copie affichée de chaque objet du sac, par numéro.</summary>
         readonly Dictionary<int, GameObject> _slotViews = new Dictionary<int, GameObject>();
@@ -465,14 +468,9 @@ namespace VRFPS.Player
             var mirror = _mags.Mirror;
             var inBag = mirror.BagMags().Select(m => (m.Id, m.Type)).ToList();
             float now = Time.time;
-            foreach (var kv in _pendingMags.ToList())
-            {
-                bool seen = kv.Value.Store == inBag.Any(m => m.Id == kv.Key);
-                if (seen || now - kv.Value.Since > PendingTimeout) _pendingMags.Remove(kv.Key);
-            }
-            var wanted = inBag.Where(m => !(_pendingMags.TryGetValue(m.Id, out var p) && !p.Store)).ToList();
-            foreach (var kv in _pendingMags)
-                if (kv.Value.Store && !wanted.Any(m => m.Id == kv.Key)) wanted.Add((kv.Key, kv.Value.Type));
+            var wanted = ShownMags(inBag, _pendingMags, _knownBag, now);
+            _knownBag.Clear();
+            foreach (var m in inBag) _knownBag.Add(m.Item1);
 
             int diff = mirror.BagShells - _lastBagShells;
             _lastBagShells = mirror.BagShells;
@@ -483,6 +481,35 @@ namespace VRFPS.Player
 
             Contents.SyncAmmo(wanted, shells);
             RefreshViews();
+        }
+
+        /// <summary>Numéro provisoire d'un chargeur pris au plastron en créatif (avant celui de l'hôte).</summary>
+        public static bool IsProvisional(ItemId id) => id.Value >= uint.MaxValue - 1u;
+
+        /// <summary>
+        /// Chargeurs à montrer : ceux du registre (<paramref name="inBag"/>), moins les prises en route, plus les
+        /// rangements en route. Un rangement en route est fini quand le registre le montre, ou trop ancien ; un rangement
+        /// sous numéro provisoire est fini dès qu'un chargeur du même type arrive sous un numéro nouveau (pas dans
+        /// <paramref name="known"/>) : sinon il s'affichait en double jusqu'à <see cref="PendingTimeout"/>.
+        /// </summary>
+        public static List<(ItemId, AmmoType)> ShownMags(List<(ItemId, AmmoType)> inBag, Dictionary<ItemId, PendingMag> pending,
+            HashSet<ItemId> known, float now)
+        {
+            var fresh = inBag.Where(m => !known.Contains(m.Item1) && !pending.ContainsKey(m.Item1)).ToList();
+            foreach (var kv in pending.ToList())
+            {
+                bool seen = kv.Value.Store == inBag.Any(m => m.Item1 == kv.Key);
+                if (!seen && kv.Value.Store && IsProvisional(kv.Key))
+                {
+                    int i = fresh.FindIndex(m => m.Item2 == kv.Value.Type);
+                    if (i >= 0) { fresh.RemoveAt(i); seen = true; }
+                }
+                if (seen || now - kv.Value.Since > PendingTimeout) pending.Remove(kv.Key);
+            }
+            var wanted = inBag.Where(m => !(pending.TryGetValue(m.Item1, out var p) && !p.Store)).ToList();
+            foreach (var kv in pending)
+                if (kv.Value.Store && !wanted.Any(m => m.Item1 == kv.Key)) wanted.Add((kv.Key, kv.Value.Type));
+            return wanted;
         }
 
         // ───────────── vue ─────────────
