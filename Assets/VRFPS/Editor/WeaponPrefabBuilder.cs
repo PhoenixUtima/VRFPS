@@ -14,7 +14,7 @@ namespace VRFPS.EditorTools
     /// (mire, masquée quand un viseur est monté). Aucun collider solide : seules les zones de prise
     /// (déclencheurs) en ont, pour ne jamais bloquer les tirs.
     /// </summary>
-    public static class WeaponPrefabBuilder
+    public static partial class WeaponPrefabBuilder
     {
         public const string MeshDir = "Assets/VRFPS/Meshes/Weapons";
 

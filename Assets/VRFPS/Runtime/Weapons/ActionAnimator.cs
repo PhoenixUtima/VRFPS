@@ -168,6 +168,12 @@ namespace VRFPS.Weapons
         static void Place(WeaponView v, float handle, float travel, float lift)
         {
             v.ActionMoving.localPosition = v.ActionAxis * handle;
+            if (v.TiltingBarrel)
+            {
+                var (back, deg) = BarrelTilt.Pose(travel);
+                v.TiltingBarrel.localPosition = v.BarrelRest + v.ActionAxis * back;
+                v.TiltingBarrel.localRotation = Quaternion.Euler(-deg, 0f, 0f); // arrière vers le bas, bouche un peu relevée
+            }
             if (v.BoltLift) v.BoltLift.localRotation = Quaternion.Euler(0f, 0f, lift);
             if (v.EjectionBolt)
             {

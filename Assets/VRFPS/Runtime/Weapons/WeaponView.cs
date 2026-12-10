@@ -42,6 +42,14 @@ namespace VRFPS.Weapons
         /// pose = <see cref="ActionAxis"/> × course.
         /// </summary>
         public Transform ActionMoving;
+
+        /// <summary>
+        /// Canon basculant du pistolet (étape 2) : enfant de l'arme (pas de la glissière), pivot près de la bouche ;
+        /// posé d'après la course par <see cref="VRFPS.Core.BarrelTilt"/>. Nul pour les autres armes.
+        /// </summary>
+        public Transform TiltingBarrel;
+        /// <summary>Position locale de repos de <see cref="TiltingBarrel"/> (son pivot).</summary>
+        public Vector3 BarrelRest;
         /// <summary>Direction du recul de la pièce, dans le repère de l'arme (normalisée).</summary>
         public Vector3 ActionAxis = Vector3.back;
         /// <summary>

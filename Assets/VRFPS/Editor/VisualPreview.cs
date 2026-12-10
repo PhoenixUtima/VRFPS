@@ -166,6 +166,37 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] captures prises OK");
         }
 
+        /// <summary>Pistolet (étape 2, 2026-12-10) : au repos, glissière à mi-course, glissière bloquée, sous plusieurs angles.</summary>
+        public static void CapturePistolDetail()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.6f, 0.7f);
+            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.42f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.2f, 0.18f, 0.16f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.5f;
+            sun.transform.rotation = Quaternion.Euler(35f, -120f, 0f);
+            var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Weapons/Pistol.prefab"));
+            var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
+            float max = VRFPS.Core.ActionRules.For(VRFPS.Core.WeaponId.Pistol).MaxTravel;
+            var c = go.transform.TransformPoint(new Vector3(0f, 0.03f, 0.05f));
+            var port = go.transform.TransformPoint(new Vector3(0f, 0.055f, 0.03f));
+            foreach (var (t, tag) in new[] { (0f, "rest"), (max * 0.5f, "half"), (max, "back") })
+            {
+                view.ActionMoving.localPosition = view.ActionAxis * t;
+                view.ChamberRound.SetActive(t > 0f);
+                Shoot(cam, c + new Vector3(0.32f, 0.05f, 0.02f), c, $"pistol_{tag}_right", 32f);
+                Shoot(cam, c + new Vector3(-0.32f, 0.05f, 0.02f), c, $"pistol_{tag}_left", 32f);
+                Shoot(cam, port + new Vector3(0.14f, 0.10f, -0.03f), port, $"pistol_{tag}_port", 26f);
+                Shoot(cam, port + new Vector3(0.02f, 0.05f, -0.16f), port, $"pistol_{tag}_rear", 26f);
+            }
+            Object.DestroyImmediate(go);
+            Debug.Log("[VRFPS] captures pistolet OK");
+        }
+
         /// <summary>Balle posée à la main, culasse bloquée en arrière (2026-12-10) : pistolet, fusil d'assaut, précision.</summary>
         public static void CaptureOpenChamber()
         {
