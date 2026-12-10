@@ -1,11 +1,12 @@
 @echo off
 rem Essai au casque qui note chaque appui de la gachette laterale, pour trouver pourquoi une arme ne se prend pas.
-rem Le journal va dans Builds\Diagnostic\prises.log (celui de l'essai d'avant : prises-avant.log).
+rem Un journal par lancement : Builds\Diagnostic\journaux\AAAA-MM-JJ_HH-MM-SS.log
 set "DOSSIER=%~dp0..\Builds\Diagnostic"
 if not exist "%DOSSIER%\VRFPS.exe" (
   echo Version de diagnostic absente : Builds\Diagnostic
   pause
   exit /b 1
 )
-if exist "%DOSSIER%\prises.log" move /y "%DOSSIER%\prises.log" "%DOSSIER%\prises-avant.log" >nul
-start "" "%DOSSIER%\VRFPS.exe" -heberger -journal-prises -logFile "%DOSSIER%\prises.log" -screen-fullscreen 0 -screen-width 1280 -screen-height 720
+if not exist "%DOSSIER%\journaux" mkdir "%DOSSIER%\journaux"
+for /f %%d in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH-mm-ss"') do set "QUAND=%%d"
+start "" "%DOSSIER%\VRFPS.exe" -heberger -journal-prises -logFile "%DOSSIER%\journaux\%QUAND%.log" -screen-fullscreen 0 -screen-width 1280 -screen-height 720
