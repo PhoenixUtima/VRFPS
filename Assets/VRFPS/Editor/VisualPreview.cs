@@ -371,13 +371,15 @@ namespace VRFPS.EditorTools
             var pistolGrip = pistolPrefab && pistolPrefab.GripPoint ? pistolPrefab.GripPoint.localPosition : Vector3.zero;
 
             void Pose(Quaternion head, bool owner, Vector3? at = null, float eyeHeight = VRFPS.Core.BodyDims.ReferenceEye,
-                VRFPS.Core.FeetInput? feet = null)
+                VRFPS.Core.FeetInput? feet = null, VRFPS.Weapons.WeaponView shouldered = null)
             {
                 var e = at ?? eyes;
                 var yaw = Quaternion.identity;
                 var fit = VRFPS.Core.BodyFit.Default;
+                float turn = VRFPS.Net.PlayerBody.Stock(shouldered, VRFPS.Core.HandSide.Right) is VRFPS.Core.StockInput stock
+                    ? VRFPS.Core.BodySolver.ShoulderTurn(new Pose(e, head), yaw, eyeHeight, dims, fit.ChestOffset, stock) : 0f;
                 var pose = VRFPS.Core.BodySolver.Solve(new Pose(e, head), yaw, eyeHeight, dims,
-                    VRFPS.Net.PlayerBody.GloveWrist(left), VRFPS.Net.PlayerBody.GloveWrist(right), fit.ChestOffset, feet);
+                    VRFPS.Net.PlayerBody.GloveWrist(left), VRFPS.Net.PlayerBody.GloveWrist(right), fit.ChestOffset, feet, turn);
                 body.Apply(pose, dims, owner, false);
                 if (plate)
                 {
@@ -451,26 +453,45 @@ namespace VRFPS.EditorTools
                 var rifle = (GameObject)PrefabUtility.InstantiatePrefab(riflePrefab);
                 var view = rifle.GetComponent<VRFPS.Weapons.WeaponView>();
                 var gripLocal = rifle.transform.InverseTransformPoint(view.GripPoint.position);
-                rifle.transform.SetPositionAndRotation(eyes + new Vector3(0.07f, -0.22f, 0.10f) - gripLocal, Quaternion.identity);
-                var rp = VRFPS.Player.Hands.HandVisual.CrossePose(view, VRFPS.Core.HandSide.Right);
-                right.transform.SetPositionAndRotation(rp.position, rp.rotation);
-                VRFPS.Core.HandPoses.Crosse(0f, 0f, angles, view.HandFit);
-                right.ApplyAngles(angles);
-                if (view.BarrelZone is CapsuleCollider zone)
+                void Hold(Vector3 grip)
                 {
-                    var frame = left.transform.parent;
-                    frame.SetPositionAndRotation(zone.transform.TransformPoint(zone.center) + new Vector3(-0.03f, -0.04f, 0f),
-                        Quaternion.LookRotation(Vector3.forward, Vector3.up));
-                    var sp = left.SupportPose(zone, frame);
-                    left.transform.SetPositionAndRotation(sp.position, sp.rotation);
+                    rifle.transform.SetPositionAndRotation(eyes + grip - gripLocal, Quaternion.identity);
+                    var rp = VRFPS.Player.Hands.HandVisual.CrossePose(view, VRFPS.Core.HandSide.Right);
+                    right.transform.SetPositionAndRotation(rp.position, rp.rotation);
+                    VRFPS.Core.HandPoses.Crosse(0f, 0f, angles, view.HandFit);
+                    right.ApplyAngles(angles);
+                    if (view.BarrelZone is CapsuleCollider zone)
+                    {
+                        var frame = left.transform.parent;
+                        frame.SetPositionAndRotation(zone.transform.TransformPoint(zone.center) + new Vector3(-0.03f, -0.04f, 0f),
+                            Quaternion.LookRotation(Vector3.forward, Vector3.up));
+                        var sp = left.SupportPose(zone, frame);
+                        left.transform.SetPositionAndRotation(sp.position, sp.rotation);
+                    }
+                    VRFPS.Core.HandPoses.Solve(VRFPS.Core.HandPoseMode.Support, new VRFPS.Core.HandFlex(1f, 1f, 1f), angles);
+                    left.ApplyAngles(angles);
                 }
-                VRFPS.Core.HandPoses.Solve(VRFPS.Core.HandPoseMode.Support, new VRFPS.Core.HandFlex(1f, 1f, 1f), angles);
-                left.ApplyAngles(angles);
-                Pose(Quaternion.identity, false);
+
+                // Épaulé, crosse à hauteur d'épaule : « before » = corps qui ignore l'arme, « after » = buste effacé.
+                Hold(new Vector3(0.12f, -0.30f, 0.19f));
+                var shoulder = eyes + new Vector3(0.05f, -0.28f, -0.02f);
+                foreach (bool clears in new[] { false, true })
+                {
+                    string name = "body_shouldered_" + (clears ? "after" : "before");
+                    Pose(Quaternion.identity, false, shouldered: clears ? view : null);
+                    Shoot(cam, shoulder + new Vector3(0.9f, 0.45f, 0.75f), shoulder, name + "_front", 40f);
+                    Shoot(cam, shoulder + new Vector3(1.4f, 0.1f, 0f), shoulder, name + "_side", 40f);
+                    Shoot(cam, shoulder + new Vector3(0f, 1.3f, 0.01f), shoulder, name + "_top", 40f);
+                    Shoot(cam, shoulder + new Vector3(-0.5f, 0.3f, 2.2f), shoulder + new Vector3(0f, -0.35f, 0f), name + "_whole", 45f);
+                    Pose(Quaternion.Euler(35f, 25f, 0f), true, shouldered: clears ? view : null);
+                    Shoot(cam, eyes, eyes + Quaternion.Euler(35f, 25f, 0f) * Vector3.forward, name + "_pov", 90f);
+                }
+                Hold(new Vector3(0.07f, -0.22f, 0.10f));
+                Pose(Quaternion.identity, false, shouldered: view);
                 var at = eyes + new Vector3(0f, -0.3f, 0.15f);
                 Shoot(cam, at + new Vector3(-1.3f, 0.25f, 1.4f), at, "body_twohands", 40f);
                 Shoot(cam, at + new Vector3(1.8f, 0.1f, 0.2f), at, "body_twohands_side", 40f);
-                Pose(Quaternion.Euler(15f, 0f, 0f), true);
+                Pose(Quaternion.Euler(15f, 0f, 0f), true, shouldered: view);
                 Shoot(cam, eyes, eyes + Quaternion.Euler(15f, 0f, 0f) * Vector3.forward, "body_twohands_pov", 90f);
                 Object.DestroyImmediate(rifle);
             }

@@ -269,6 +269,117 @@ namespace VRFPS.Tests
             Assert.Greater(local.y, 0.08f, "base du cou nettement sous les yeux");
         }
 
+        // ---------- Crosse épaulée ----------
+
+        const float ButtHalf = 0.065f; // plaque de couche du fusil et de la pompe
+
+        static StockInput Stock(Quaternion yaw, BodyDims dims, Vector3 butt, HandSide side = HandSide.Right, Vector3? forward = null) =>
+            new StockInput(Eyes + yaw * butt * dims.Factor, yaw * (forward ?? Vector3.forward), ButtHalf, side);
+
+        static BodyPose Shouldered(Quaternion yaw, BodyDims dims, StockInput stock, out float turn)
+        {
+            var head = new Pose(Eyes, yaw);
+            var chest = BodyFit.Default.ChestOffset;
+            turn = BodySolver.ShoulderTurn(head, yaw, Standing, dims, chest, stock);
+            float s = stock.Side == HandSide.Left ? -1f : 1f;
+            var support = Eyes + yaw * new Vector3(-0.05f * s, -0.30f, 0.45f) * dims.Factor;
+            var strong = Eyes + yaw * new Vector3(0.10f * s, -0.36f, 0.12f) * dims.Factor;
+            return BodySolver.Solve(head, yaw, Standing, dims, s > 0f ? support : strong, s > 0f ? strong : support, chest, null, turn);
+        }
+
+        /// <summary>De combien la plaque de couche entre dans le haut du torse ou l'épaule (m, 0 si elle reste devant).</summary>
+        static float StockDepth(BodyPose p, BodyDims dims, StockInput stock)
+        {
+            var q = Quaternion.Inverse(p.Torso.rotation) * (stock.Butt - p.Torso.position);
+            float depth = Mathf.Max(0f, dims.TorsoDepth * 0.5f - q.z);
+            // Calotte de l'épaule (rayon 5 cm) : même règle, le long de l'arme.
+            var toButt = p.Arm(stock.Side).Shoulder - stock.Butt;
+            float ahead = Vector3.Dot(toButt, stock.Forward);
+            float aside = (toButt - stock.Forward * ahead).magnitude;
+            float r = 0.05f * dims.Factor;
+            return Mathf.Max(depth, aside < r ? ahead + Mathf.Sqrt(r * r - aside * aside) : 0f);
+        }
+
+        [Test]
+        public void ShoulderedStock_ShoulderAndChestMakeRoom([Values(0.08f, 0.12f, 0.16f)] float x,
+            [Values(HandSide.Left, HandSide.Right)] HandSide side, [Values(1.50f, 1.65f, 1.80f)] float standing)
+        {
+            var dims = BodyDims.Scale(standing);
+            var yaw = Yaw(35f);
+            float s = side == HandSide.Left ? -1f : 1f;
+            var stock = Stock(yaw, dims, new Vector3(s * x, -0.26f, -0.11f), side);
+            var without = BodySolver.Solve(new Pose(Eyes, yaw), yaw, Standing, dims, Eyes, Eyes, BodyFit.Default.ChestOffset);
+            Assert.Greater(StockDepth(without, dims, stock), 0.03f, "sans s'effacer, la crosse entrerait dans le torse");
+            var p = Shouldered(yaw, dims, stock, out float turn);
+            // Au plus l'épaisseur de l'épaulette rembourrée (1,4 cm) : la crosse s'y cale, elle n'entre plus dans le corps.
+            Assert.Less(StockDepth(p, dims, stock), 0.014f, $"la crosse reste devant (buste tourné de {turn:0}°)");
+            Assert.Greater(turn * s, 0f, "l'épaule forte recule");
+            Assert.LessOrEqual(Mathf.Abs(turn), BodySolver.MaxShoulderTurn + 1e-3f, "légèrement");
+        }
+
+        /// <summary>Buste tourné : aucun coin du devant du torse ne passe devant le dos du plastron, et les bras tiennent toujours l'arme.</summary>
+        [Test]
+        public void ShoulderedStock_TorsoStaysBehindChestPlate_WristsReached()
+        {
+            const float yawDeg = 35f;
+            var dims = BodyDims.Reference;
+            var yaw = Yaw(yawDeg);
+            var plate = BodyFit.Default.ChestOffset + ChestLayout.PlateCenter;
+            float back = plate.z - ChestLayout.PlateThickness * 0.5f;
+            float yt = plate.y + ChestLayout.PlateHeight * 0.5f, yb = plate.y - ChestLayout.PlateHeight * 0.5f;
+            var p = Shouldered(yaw, dims, Stock(yaw, dims, new Vector3(0.10f, -0.26f, -0.20f)), out float turn);
+            Assert.Greater(turn, 10f, "buste nettement tourné");
+            foreach (float side in new[] { -0.15f, 0f, 0.15f })
+            {
+                var edge = new Pose(p.Torso.position + p.Torso.rotation * new Vector3(side, 0f, 0f), p.Torso.rotation);
+                if (FrontInPlateBand(edge, dims.TorsoLength, dims.TorsoDepth * 0.5f, yawDeg, yb, yt) is float z)
+                    Assert.LessOrEqual(z, back + 1e-4f, $"torse derrière la plaque (bord {side})");
+            }
+            Assert.Less(Vector3.Distance(p.Right.Wrist, Eyes + yaw * new Vector3(0.10f, -0.36f, 0.12f)), 0.001f, "main forte");
+            Assert.Less(Vector3.Distance(p.Left.Wrist, Eyes + yaw * new Vector3(-0.05f, -0.30f, 0.45f)), 0.001f, "main de soutien");
+        }
+
+        [Test]
+        public void Stock_NotAtShoulder_BodyDoesNotTurn()
+        {
+            var dims = BodyDims.Reference;
+            var yaw = Yaw(35f);
+            float Turn(Vector3 butt, Vector3? forward = null) => BodySolver.ShoulderTurn(new Pose(Eyes, yaw), yaw, Standing, dims,
+                BodyFit.Default.ChestOffset, Stock(yaw, dims, butt, HandSide.Right, forward));
+            Assert.AreEqual(0f, Turn(new Vector3(0.10f, -0.26f, 0.15f)), 1e-3f, "arme tendue devant");
+            Assert.AreEqual(0f, Turn(new Vector3(0.03f, -0.08f, -0.15f)), 1e-3f, "crosse au-dessus de l'épaule");
+            Assert.AreEqual(0f, Turn(new Vector3(0.40f, -0.26f, -0.15f)), 1e-3f, "crosse à côté du corps");
+            Assert.AreEqual(0f, Turn(new Vector3(0.15f, -0.70f, -0.25f)), 1e-3f, "arme à la hanche");
+            Assert.AreEqual(0f, Turn(new Vector3(0.10f, -0.26f, -0.15f), Vector3.down), 1e-3f, "canon vers le bas");
+        }
+
+        /// <summary>Le buste suit la crosse sans à-coup : 5 mm de crosse ne le tournent jamais de plus de 4°.</summary>
+        [Test]
+        public void ShoulderTurn_IsContinuous()
+        {
+            var dims = BodyDims.Reference;
+            var yaw = Yaw(0f);
+            float At(Vector3 b) => BodySolver.ShoulderTurn(new Pose(Eyes, yaw), yaw, Standing, dims, BodyFit.Default.ChestOffset, Stock(yaw, dims, b));
+            foreach (var (from, to) in new[]
+            {
+                (new Vector3(0.10f, -0.26f, 0.20f), new Vector3(0.10f, -0.26f, -0.30f)),
+                (new Vector3(0.10f, -0.05f, -0.12f), new Vector3(0.10f, -0.80f, -0.12f)),
+                (new Vector3(-0.30f, -0.26f, -0.12f), new Vector3(0.50f, -0.26f, -0.12f)),
+            })
+            {
+                int n = Mathf.CeilToInt(Vector3.Distance(from, to) / 0.005f);
+                float prev = At(from), max = 0f;
+                for (int i = 1; i <= n; i++)
+                {
+                    float turn = At(Vector3.Lerp(from, to, (float)i / n));
+                    Assert.Less(Mathf.Abs(turn - prev), 4f, $"à-coup de {from} à {to}, pas {i}");
+                    max = Mathf.Max(max, turn);
+                    prev = turn;
+                }
+                Assert.Greater(max, 1f, "le buste tourne sur ce trajet");
+            }
+        }
+
         [Test]
         public void Backpack_OnLowerBack()
         {

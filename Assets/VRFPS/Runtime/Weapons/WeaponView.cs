@@ -102,6 +102,26 @@ namespace VRFPS.Weapons
         /// <summary>Longueur de la fenêtre d'éjection (m).</summary>
         public float EjectionPortLength;
 
+        /// <summary>Crosse d'épaule : l'arme dépasse d'au moins cette longueur derrière sa poignée (m) ; le pistolet, non.</summary>
+        const float StockLength = 0.15f;
+
+        /// <summary>
+        /// Plaque de couche d'une arme longue, tirée de son enveloppe (<see cref="BodyParts"/>) : centre de la face arrière
+        /// (monde) et demi-hauteur. Faux pour une arme sans crosse d'épaule.
+        /// </summary>
+        public bool TryGetButt(out Vector3 butt, out float halfHeight)
+        {
+            butt = default;
+            halfHeight = 0f;
+            if (BodyParts == null || BodyParts.Length == 0 || !GripPoint) return false;
+            var rear = BodyParts[0];
+            foreach (var b in BodyParts) if (b.min.z < rear.min.z) rear = b;
+            if (transform.InverseTransformPoint(GripPoint.position).z - rear.min.z < StockLength) return false;
+            butt = transform.TransformPoint(new Vector3(rear.center.x, rear.center.y, rear.min.z));
+            halfHeight = rear.extents.y;
+            return true;
+        }
+
         /// <summary>Distance paume → la plus proche des zones de la pièce mobile (∞ sans zone).</summary>
         public float ActionDistance(Vector3 palm)
         {

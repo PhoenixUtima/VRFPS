@@ -2134,6 +2134,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Net.PlayerBody
   Helmet: {fileID: 4300000, guid: fd7b9b32ca8201442b57d5ec74fc9925, type: 2}
   Head: {fileID: 4300000, guid: a661aef4f0fdf6748ac16bf67c0a413a, type: 2}
+  Neck: {fileID: 4300000, guid: d51785fe4c7c86144a8eb7191e56812f, type: 2}
   Torso: {fileID: 4300000, guid: 18532f1fde0fb384cbbc19a574f7daf2, type: 2}
   Pelvis: {fileID: 4300000, guid: 3fa6ea4aea1fd1446bd839a3442c6c82, type: 2}
   UpperArm: {fileID: 4300000, guid: 6d7544ef1d3e79549b79b9ec7477c023, type: 2}

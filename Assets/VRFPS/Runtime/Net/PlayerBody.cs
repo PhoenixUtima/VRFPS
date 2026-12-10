@@ -22,8 +22,8 @@ namespace VRFPS.Net
     [DefaultExecutionOrder(210)] // après HandVisual (200) : les gants de cette image sont posés
     public class PlayerBody : MonoBehaviour
     {
-        public enum Part { Helmet, Torso, Pelvis, UpperArmL, UpperArmR, ForearmL, ForearmR, ThighL, ThighR, ShinL, ShinR, BootL, BootR, Backpack, Head }
-        public const int PartCount = 15;
+        public enum Part { Helmet, Torso, Pelvis, UpperArmL, UpperArmR, ForearmL, ForearmR, ThighL, ThighR, ShinL, ShinR, BootL, BootR, Backpack, Head, Neck }
+        public const int PartCount = 16;
         public const string MeshDir = "Assets/VRFPS/Meshes/Body";
         /// <summary>
         /// Poignet du gant derrière le centre de la paume (os racine de la main), le long de −z : environ 7 cm derrière le
@@ -34,8 +34,10 @@ namespace VRFPS.Net
 
         [Header("Maillages (Assets/VRFPS/Meshes/Body)")]
         public Mesh Helmet;
-        [Tooltip("Tête en cagoule, cou et lunettes (sous le casque, qui peut s'ôter).")]
+        [Tooltip("Tête en cagoule et lunettes (sous le casque, qui peut s'ôter).")]
         public Mesh Head;
+        [Tooltip("Cou, de la tête au col : il suit le buste qui recule.")]
+        public Mesh Neck;
         public Mesh Torso, Pelvis, UpperArm, Forearm, Thigh, Shin, Boot, Backpack;
         [Header("Matériaux")]
         [Tooltip("Tenue (sous-maillage 0), teintée par MaterialPropertyBlock.")]
@@ -86,6 +88,7 @@ namespace VRFPS.Net
             _holsters = GetComponent<HolsterRig>();
             _height = GetComponent<BodyHeight>();
             _bag = GetComponent<VRFPS.Player.PlayerBag>();
+            _rig = GetComponent<VRFPS.Weapons.WeaponRig>();
         }
 
         void LateUpdate()
@@ -109,10 +112,29 @@ namespace VRFPS.Net
             var head = new UnityEngine.Pose(_avatar.Head.position, _avatar.Head.rotation);
             var (idealL, idealR) = BodySolver.IdealAnkles(head, yaw, eye, dims, chest);
             _feet = FootPlanter.Update(_feet, idealL, idealR, yaw.eulerAngles.y, Time.deltaTime, dims.Factor);
+            // Lissé : une arme dégainée, épaulée ou lâchée ne fait pas sauter le buste.
+            float turn = StockAtShoulder() is StockInput stock ? BodySolver.ShoulderTurn(head, yaw, eye, dims, chest, stock) : 0f;
+            _shoulderTurn = Mathf.Lerp(_shoulderTurn, turn, 1f - Mathf.Exp(-ShoulderTurnSmoothing * Time.deltaTime));
             var pose = BodySolver.Solve(head, yaw, eye, dims, GloveWrist(left), GloveWrist(right), chest,
-                FeetInput.From(_feet, dims.Factor));
+                FeetInput.From(_feet, dims.Factor), _shoulderTurn);
             Apply(pose, dims, owner, _bag && _bag.SeenOpen);
         }
+
+        /// <summary>Rapidité du buste qui s'efface devant la crosse (1/s).</summary>
+        const float ShoulderTurnSmoothing = 15f;
+        float _shoulderTurn;
+        VRFPS.Weapons.WeaponRig _rig;
+
+        /// <summary>Crosse de l'arme longue tenue (la main forte d'abord s'il y en a deux), vraie chez tous les joueurs.</summary>
+        StockInput? StockAtShoulder()
+        {
+            if (!_rig) return null;
+            return Stock(_rig.ViewIn(HandSide.Right), HandSide.Right) ?? Stock(_rig.ViewIn(HandSide.Left), HandSide.Left);
+        }
+
+        /// <summary>Crosse de cette arme dans cette main, ou null (pas d'arme, arme sans crosse d'épaule).</summary>
+        public static StockInput? Stock(VRFPS.Weapons.WeaponView view, HandSide side) =>
+            view && view.TryGetButt(out var butt, out float half) ? new StockInput(butt, view.transform.forward, half, side) : (StockInput?)null;
 
         HandVisual Glove(HandSide side)
         {
@@ -144,6 +166,7 @@ namespace VRFPS.Net
             var uniform = Vector3.one * s;
             Place(Part.Helmet, pose.Head.position, pose.Head.rotation, uniform);
             Place(Part.Head, pose.Head.position, pose.Head.rotation, uniform);
+            Place(Part.Neck, pose.Neck.position, pose.Neck.rotation, new Vector3(s, pose.NeckLength / BodyDims.RefNeckLength, s));
             Place(Part.Torso, pose.Torso.position, pose.Torso.rotation, uniform);
             Place(Part.Pelvis, pose.Pelvis.position, pose.Pelvis.rotation, uniform);
             var backpack = _segments[(int)Part.Backpack].gameObject;
@@ -156,7 +179,7 @@ namespace VRFPS.Net
         }
 
         /// <summary>
-        /// Pièces rendues : chez soi, tête et casque en ombre seule ; casque ôté (partout) ; « mains seules » chez soi :
+        /// Pièces rendues : chez soi, tête, cou et casque en ombre seule ; casque ôté (partout) ; « mains seules » chez soi :
         /// toutes les pièces éteintes, ombres comprises.
         /// </summary>
         void Look(bool owner)
@@ -167,6 +190,7 @@ namespace VRFPS.Net
             var self = owner ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
             _renderers[(int)Part.Helmet].shadowCastingMode = self;
             _renderers[(int)Part.Head].shadowCastingMode = self;
+            _renderers[(int)Part.Neck].shadowCastingMode = self;
             for (int i = 0; i < PartCount; i++) _renderers[i].enabled = !look.Item3;
             _renderers[(int)Part.Helmet].enabled = !look.Item3 && HelmetOn;
         }
@@ -202,6 +226,7 @@ namespace VRFPS.Net
             {
                 case Part.Helmet: return Helmet;
                 case Part.Head: return Head;
+                case Part.Neck: return Neck;
                 case Part.Torso: return Torso;
                 case Part.Pelvis: return Pelvis;
                 case Part.UpperArmL: case Part.UpperArmR: return UpperArm;
@@ -221,6 +246,7 @@ namespace VRFPS.Net
             {
                 case Part.Helmet: return (new Vector3(0f, 0.075f, -0.05f), new Vector3(0.25f, 0.15f, 0.29f)); // calotte au-dessus des yeux
                 case Part.Head: return (new Vector3(0f, -0.01f, -0.07f), new Vector3(0.18f, 0.22f, 0.22f));    // tête sous la calotte
+                case Part.Neck: return (new Vector3(0f, -BodyDims.RefNeckLength / 2f, 0f), new Vector3(0.10f, BodyDims.RefNeckLength, 0.10f));
                 case Part.Torso: return (new Vector3(0f, -BodyDims.RefTorsoLength / 2f, 0f), new Vector3(BodyDims.RefTorsoWidth, BodyDims.RefTorsoLength, BodyDims.RefTorsoDepth));
                 case Part.Pelvis: return (new Vector3(0f, -BodyDims.RefPelvisHeight / 2f, 0f), new Vector3(BodyDims.RefPelvisWidth, BodyDims.RefPelvisHeight, BodyDims.RefPelvisDepth));
                 case Part.UpperArmL: case Part.UpperArmR: return (new Vector3(0f, -BodyDims.RefUpperArm / 2f, 0f), new Vector3(0.10f, BodyDims.RefUpperArm, 0.10f));
@@ -322,6 +348,7 @@ namespace VRFPS.Net
             Mesh Load(string name) => UnityEditor.AssetDatabase.LoadAssetAtPath<Mesh>($"{MeshDir}/{name}.asset");
             Helmet = Load("Helmet");
             Head = Load("Head");
+            Neck = Load("Neck");
             Torso = Load("Torso");
             Pelvis = Load("Pelvis");
             UpperArm = Load("UpperArm");

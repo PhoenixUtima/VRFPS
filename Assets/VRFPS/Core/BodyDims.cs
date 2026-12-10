@@ -39,6 +39,9 @@ namespace VRFPS.Core
         /// <summary>Bas de la tête (sous le casque) dans le repère de la tête, origine aux yeux : haut du cou.</summary>
         public static readonly Vector3 RefNeckTopFromEyes = new Vector3(0f, -0.10f, -0.07f);
 
+        /// <summary>Longueur du cou du maillage (bas de la tête → base du cou) ; il s'étire jusqu'au col.</summary>
+        public const float RefNeckLength = 0.10f;
+
         // ---- Cotes mises à l'échelle ----
         public Vector3 NeckFromEyes => RefNeckFromEyes * Factor;
         public Vector3 NeckTopFromEyes => RefNeckTopFromEyes * Factor;

@@ -148,6 +148,40 @@ namespace VRFPS.Tests
             Assert.Less(BodyTestTools.WristGap(Player, HandSide.Right), 0.01f, "bras droit au gant, main tendue");
         }
 
+        /// <summary>Fusil épaulé : l'épaule forte s'efface devant la crosse, le cou et les bras suivent. Pas au pistolet.</summary>
+        [UnityTest]
+        public IEnumerator ShoulderedRifle_TurnsTorso_NeckAndArmsFollow_NotWithPistol()
+        {
+            // Arrière d'arme comme sur les vraies : crosse à 32 cm de la poignée au fusil, 6 cm au pistolet.
+            var prefabs = Player.GetComponent<WeaponRig>().Prefabs;
+            prefabs[(int)WeaponId.Rifle].BodyParts = new[] { new Bounds(new Vector3(0f, 0.035f, -0.21f), new Vector3(0.04f, 0.13f, 0.22f)) };
+            prefabs[(int)WeaponId.Pistol].BodyParts = new[] { new Bounds(new Vector3(0f, 0.035f, 0.04f), new Vector3(0.03f, 0.13f, 0.20f)) };
+            Pose(new Vector3(-0.22f, -0.7f, 0f), new Vector3(0.10f, -0.30f, 0.20f));
+            Loadout.Loadout.Value = LoadoutNet.Default.WithInHand(WeaponId.Pistol);
+            Loadout.SetSoleGrip(new GripNet(HandSide.Right, null));
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(WeaponId.Pistol, Player.GetComponent<WeaponRig>().ViewIn(HandSide.Right).Id);
+            Assert.AreEqual(0f, ShoulderBack(), 0.001f, "pistolet : buste droit");
+            Loadout.Loadout.Value = LoadoutNet.Default.WithInHand(WeaponId.Rifle);
+            Loadout.SetSoleGrip(new GripNet(HandSide.Right, null));
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(WeaponId.Rifle, Player.GetComponent<WeaponRig>().ViewIn(HandSide.Right).Id);
+            Assert.Greater(ShoulderBack(), 0.03f, "fusil épaulé : l'épaule droite recule");
+            Assert.Less(BodyTestTools.WristGap(Player, HandSide.Right), 0.01f, "bras droit au fusil");
+            Assert.Less(BodyTestTools.WristGap(Player, HandSide.Left), 0.01f, "bras gauche au gant");
+            var neck = Body.Segment(PlayerBody.Part.Neck);
+            Assert.Less(Vector3.Distance(neck.position, Avatar.Head.TransformPoint(Body.Dims.NeckTopFromEyes)), 0.005f, "cou sous la tête");
+            Assert.Less(Vector3.Distance(neck.TransformPoint(new Vector3(0f, -BodyDims.RefNeckLength, 0f)),
+                Body.Segment(PlayerBody.Part.Torso).position), 0.005f, "cou jusqu'au col");
+        }
+
+        /// <summary>De combien l'épaule droite est en arrière du cou (m), tête droite devant.</summary>
+        float ShoulderBack()
+        {
+            var torso = Body.Pose.Torso;
+            return -(torso.rotation * new Vector3(BodyDims.RefShoulderFromNeck.x, 0f, 0f)).z;
+        }
+
         [UnityTest]
         public IEnumerator Owner_CameraInNoPart_HeadStraightBentOrTurned()
         {
