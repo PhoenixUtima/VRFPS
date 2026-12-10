@@ -3,6 +3,14 @@
 Coché : essayé par l'utilisateur. Le reste n'a pas encore été essayé au casque. Note « ok » ou ce qui cloche, une ligne suffit.
 Lancer : `tools\jouer.cmd`, choix casque.
 
+## Menu et parties (nouveau)
+- [ ] Panneau du menu : bonne distance, textes lisibles, laser des deux mains, gâchette. Bouton ≡ : le ramène devant toi.
+- [ ] Créer une partie, J vs J/Bots, 10 places : 9 bots, image fluide ?
+- [ ] J vs Bots : les bots ne se tirent pas dessus, tes balles passent à travers un ami.
+- [ ] Rejoindre avec un code, au clavier du panneau (2e fenêtre ou autre PC, réseau local puis Internet).
+- [ ] Le code se lit sur la tablette, page Partie. « Retour au menu » : deux appuis.
+- [ ] On entend les pas des autres joueurs et des bots, au bon endroit.
+
 ## Démarrage
 - [ ] Casque pas encore mis : le jeu attend, puis démarre quand tu le mets. Entrée = clavier.
 - [ ] Image fluide, seul puis avec 4 bots.
@@ -21,4 +29,4 @@ Lancer : `tools\jouer.cmd`, choix casque.
 
 ## Bots et à deux
 - [ ] 4 bots : difficulté, voile rouge quand tu es touché, retour au poste.
-- [ ] Toi au casque qui héberges, une deuxième fenêtre au clavier (`tools\jouer.cmd`, rejoindre) : chacun voit l'autre bouger et tirer.
+- [ ] Toi au casque qui héberges, une deuxième fenêtre au clavier (`tools\clavier.cmd`) : chacun voit l'autre bouger et tirer.

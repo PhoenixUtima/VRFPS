@@ -1,7 +1,7 @@
 # Étape 2 : menu de démarrage et parties à 10 (conception et plan)
 
 Validé par l'utilisateur le 2026-12-10 : le menu, et le choix B (vrai code à 6 caractères, avec un annuaire en ligne).
-Ni la mise en ligne de l'annuaire sur son compte, ni l'ouverture d'un pont ne sont encore autorisées : demander.
+Mise en ligne de l'annuaire et essai réel par un pont : accord donné et faits le 2026-12-10. Étape finie.
 
 ## But
 Arriver sur un menu, pas dans le stand. Créer une partie (adversaires, places, ouverture) ou en rejoindre une par un code, à 10

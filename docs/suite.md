@@ -2,7 +2,7 @@
 
 Ce fichier remplace la mémoire de la conversation. **Une conversation = une étape.** À la fin d'une étape, mets-le à jour.
 
-**Prochaine étape : 2 (menu de démarrage et parties à 10 avec bots).**
+**Prochaine étape : 3 (ville de 300 m générée, formes simples, jouable).**
 
 ## Pour l'utilisateur : la commande à chaque étape
 1. `/clear`
@@ -13,7 +13,7 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 | N° | Étape | Modèle | État |
 |---|---|---|---|
 | 1 | Essai réel du pont Cloudflare | opus | fait : on le garde |
-| 2 | Menu de démarrage et parties à 10 avec bots | opus | à faire |
+| 2 | Menu de démarrage et parties à 10 avec bots | opus | fait |
 | 3 | Ville de 300 m générée, formes simples, jouable | sonnet | à faire |
 | 4 | Modes : mêlée, équipes, drapeau, survie, zone à tenir, battle royale | opus | à faire |
 | 5 | Armes à l'intérieur, autres objets partout, départ pistolet + 1 chargeur | sonnet | à faire |
@@ -40,25 +40,39 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 - Côté hôte : `-pont` écoute en WebSocket sur 127.0.0.1 seulement. Une partie est soit directe, soit par le pont, pas les deux.
 - Mesurer une liaison : `-mesure <s>` des deux côtés (`NetworkProbe`), résumé dans le journal de l'invité.
 
-### Pour l'étape 2
-- L'adresse du pont change à chaque ouverture, et rien n'y filtre les joueurs : qui a l'adresse entre. Prévoir un contrôle à
-  l'entrée (code) et la limite de 10.
-- Le jeu devra lancer et fermer lui-même `cloudflared`, y compris s'il plante ; ne jamais fermer les autres `cloudflared` du PC.
-- Ces ponts sans compte sont faits par Cloudflare pour des essais, sans garantie de service : prévoir un message clair si le pont
-  ne s'ouvre pas.
-- Réseau local : l'hôte n'écoute que sur 127.0.0.1, un autre PC ne peut pas le rejoindre (voir `bugs-mineurs.md`).
-- Retour casque de l'utilisateur : on n'entend pas les pas des autres joueurs (cause et piste dans `bugs-mineurs.md`).
+### Étape 2 : résultat (2026-12-10)
+Conception : `docs/superpowers/plans/2026-12-10-menu-parties-a-10.md`. Menu et code à 6 caractères (choix B) validés par l'utilisateur.
+- Le jeu s'ouvre sur la scène `Menu` (`Runtime/UI/StartMenu.cs`, pages dans `Core/StartMenuModel.cs`), qui passe la main à `Range`
+  par `SessionBootstrap.Request`. Règles des parties : `Core/MatchRules.cs`. Hôte : `Runtime/Net/MatchHost.cs` (entrée, bots aux
+  places vides, réseau local `LanBeacon`, pont `BridgeHost`, annuaire `CodeBook`).
+- **Pour les modes (étape 4)** : l'adversaire choisi est dans `SessionSettings.Match`, **connu de l'hôte seul** ; un invité croit être
+  au stand. Suffisant aujourd'hui (tout le combat se calcule chez l'hôte), à partager si un mode doit s'afficher chez l'invité.
+- **Annuaire en ligne** (accord de l'utilisateur) : service `vrfps-codes` de son compte Cloudflare, code dans `annuaire/`,
+  adresse dans `CodeBook.DefaultUrl`. Le remettre à jour : `npx wrangler deploy` dans `annuaire/`, **après son accord**. Essai :
+  `node annuaire/test/essai.mjs <adresse>`, en local avec `npx wrangler dev --port 8787` et `-annuaire http://127.0.0.1:8787`.
+- Son freinage par adresse IP agit avec environ 3 s de retard (55 à 62 demandes passent au lieu de 30).
 
-### Étapes 2 à 6
+| Mesures (tout sur ce PC) | |
+|---|---|
+| Image de l'hôte, 10 joueurs (9 sans affichage) | 2,6 ms, 99 % sous 3,6 |
+| Image de l'hôte, 2 joueurs + 8 bots | 3,0 ms, 99 % sous 4,6 |
+| Entrée par code, réseau local | 0,6 s |
+| Entrée par code, Internet (annuaire puis pont) | 1,1 s de connexion, aller-retour 57 ms, 99 % sous 69, aucune perte |
+| Hôte fermé brutalement | son `cloudflared` disparaît aussi |
+
+Pas essayé : deux PC différents, au casque, 10 joueurs par le pont (débit de l'hôte toujours estimé à 3 Mbit/s).
+
+### Étapes 3 à 6
 Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/2026-12-10-modes-de-jeu-demande.md`.
 - Validés par lui : modes survie, zone à tenir, battle royale. Le reste de la proposition (retour en équipe, drapeau en solo,
   bâtiments par modules, code court) n'a reçu ni objection ni accord net : le rappeler en une question au début de l'étape concernée.
 - Déjà écrit, pas branché : `Core/BattleRules.cs` (cercle et manches), prévu pour 150 m et 5 combattants, à adapter à 300 m et 10.
-- Jamais essayé à plus de 2 joueurs et 4 bots : mesurer dès l'étape 2.
+- La ville remplacera ou complétera `Range` : `SessionBootstrap.GameScene`, `SpawnSpots` (10 places autour du stand) et le NavMesh des
+  bots sont à reprendre. Refaire `tools/essai-dix.sh` dans la ville.
 - Chaque étape a trop de travail pour être improvisée : court plan dans `docs/superpowers/plans/`, puis exécution.
 
 ## État du code (2026-12-10)
-- Tests : EditMode 1073, PlayMode 428, tous réussis.
+- Tests : EditMode 1094, PlayMode 436, tous réussis.
 - Finis : armes, rechargements, sac, avatar, bots et santé, joueur clavier-souris, choix casque ou clavier, optimisation.
 - Essais au casque commencés (deux armes, sons et sac validés) : liste dans `docs/essais-casque.md`, remplie par l'utilisateur. Ses retours passent avant
   une nouvelle étape s'ils signalent un bug majeur. Bugs mineurs : `docs/bugs-mineurs.md`.
@@ -83,14 +97,18 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
 - Après une construction ou des tests, annuler par `git checkout --` ce qui a été sali sans raison : `DefaultVolumeProfile`,
   `UniversalRenderPipelineGlobalSettings`, `Settings/URP`, `ProjectSettings`, `Materials/MuzzleFlash`, `ButtonRed`, `LampLensOn`,
   `RangeVolume` ; supprimer `Assets/XR/Settings/OpenXR Editor Settings.asset*`.
-- Lancer à deux : `VRFPS.exe -clavier -heberger -port <n> -bots <n>` et `-clavier -rejoindre <ip> -port <n>`.
+- Jouer : `tools/jouer.cmd` (menu). Essais : `tools/essai-dix.sh [invités] [bots] [secondes]` (partie pleine),
+  `tools/essai-code.sh local|internet` (entrée par le menu avec le code ; « internet » ouvre un pont).
+- Lancer à deux sans menu : `VRFPS.exe -clavier -heberger -port <n> -bots <n>` et `-clavier -rejoindre <ip> -port <n>`.
 - Par un pont : hôte avec `-pont`, `cloudflared tunnel --url http://127.0.0.1:<port>`, invité `-rejoindre https://….trycloudflare.com`.
   Essai complet, ouverture et fermeture comprises : `tools/essai-pont.sh [secondes] [bots] [direct|pont|tout]`. **Le oui de
-  l'utilisateur ne valait que pour l'étape 1 : le redemander avant d'ouvrir un pont.**
+  l'utilisateur ne valait que pour les essais des étapes 1 et 2 : le redemander avant d'ouvrir un pont.**
 - Fusion locale, depuis le dossier principal : `git merge --ff-only feat/ratelier`, puis `git branch -f master feat/proto-vr`.
   N'y toucher ni à `MuzzleFlash.mat`, ni à `VirtualProjectsConfig.json`, ni à `.claude/`.
 
 ## Pièges connus
+- Un test à l'écran qui charge une scène en remplacement doit laisser une scène nommée « InitTestScene… », sinon les tests réseau
+  suivants n'arrivent plus à connecter leurs invités (voir `StartMenuTests.Close`).
 - Zones de prise et repères des armes : ne pas les bouger, `GripFitTests` en dépend.
 - `Mathf.Max`/`Min` à trois valeurs ou plus crée de la mémoire à chaque appel : imbriquer. `FrameMemoryTests` surveille.
 - Windows refuse qu'un script mette la fenêtre du jeu devant : ne pas envoyer de touches simulées, elles partent ailleurs.

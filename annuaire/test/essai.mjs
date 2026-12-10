@@ -24,6 +24,8 @@ assert.equal((await demande("DELETE", "/parties/" + code, null, "fausse")).statu
 assert.equal((await demande("DELETE", "/parties/" + code, null, cle)).status, 200);
 assert.equal((await demande("GET", "/parties/" + code)).status, 404);
 assert.equal((await demande("GET", "/autre")).status, 404);
-let refus = 0;
-for (let i = 0; i < 40; i++) if ((await demande("GET", "/parties/ZZZZZZ")).status === 429) refus++;
-console.log("annuaire : tout est bon" + (refus ? `, ${refus} demandes freinées sur 40` : ", MAIS aucune demande freinée"));
+// En ligne, le frein arrive avec quelques secondes de retard (compteurs de Cloudflare).
+let demandes = 0, frein = false;
+while (!frein && demandes < 300) { demandes++; frein = (await demande("GET", "/parties/ZZZZZZ")).status === 429; }
+assert(frein, "aucune demande freinée sur " + demandes);
+console.log(`annuaire : tout est bon, freiné à la demande ${demandes}`);
