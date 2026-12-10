@@ -77,6 +77,8 @@ namespace VRFPS.Core
             _sorted = false;
         }
 
+        public void Clear() => _values.Clear();
+
         /// <summary>Valeur sous laquelle se trouvent <paramref name="percent"/> % des mesures ; 0 sans mesure.</summary>
         public float Percentile(int percent)
         {

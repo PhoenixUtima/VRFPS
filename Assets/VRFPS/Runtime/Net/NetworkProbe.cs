@@ -10,7 +10,7 @@ namespace VRFPS.Net
 {
     /// <summary>
     /// Mesure d'une liaison (« -mesure », des deux côtés) : l'hôte renvoie les demandes et envoie un flux à chaque pas réseau ;
-    /// l'invité mesure l'aller-retour et les trous du flux, écrit un résumé au journal et quitte.
+    /// l'invité mesure l'aller-retour et les trous du flux, écrit un résumé au journal et quitte. Les deux mesurent leurs images.
     /// </summary>
     public class NetworkProbe : MonoBehaviour
     {
@@ -20,6 +20,8 @@ namespace VRFPS.Net
 
         /// <summary>Aller-retour des messages pressés (position, tir) et sûrs (chargeur, ramassage) ; trous du flux (ms).</summary>
         public readonly LinkStats Fast = new LinkStats(), Safe = new LinkStats(), Gaps = new LinkStats();
+        /// <summary>Durée des images (ms), écran non attendu.</summary>
+        public readonly LinkStats Frames = new LinkStats();
 
         NetworkManager _nm;
         BridgeLink _bridge;
@@ -44,6 +46,8 @@ namespace VRFPS.Net
             p._bridge = bridge;
             p._quit = quit;
             p._start = Now + Settle;
+            QualitySettings.vSyncCount = 0; // la vraie durée d'une image, pas celle de l'écran
+            if (Application.isBatchMode) Application.targetFrameRate = 60; // invité sans affichage : ne pas prendre tout un cœur
             var m = nm.CustomMessagingManager;
             if (nm.IsServer)
             {
@@ -69,7 +73,11 @@ namespace VRFPS.Net
         {
             reader.ReadValueSafe(out bool safe);
             reader.ReadValueSafe(out double sent);
-            _guests.Add(from);
+            if (_guests.Add(from)) // un de plus : les images de l'hôte se mesurent une fois tout le monde là
+            {
+                _start = Now + Settle;
+                Frames.Clear();
+            }
             Send(Answer, from, safe, sent);
         }
 
@@ -117,8 +125,17 @@ namespace VRFPS.Net
 
         void Update()
         {
-            if (!_nm || _nm.IsServer || Done || !_nm.IsConnectedClient) return;
+            if (!_nm || Done) return;
             double now = Now;
+            if (now >= _start) Frames.Add(Time.unscaledDeltaTime * 1000f);
+            if (_nm.IsServer)
+            {
+                if (_guests.Count == 0 || now < _start + _seconds) return;
+                Done = true;
+                Debug.Log($"[VRFPS] mesure hôte : {_nm.ConnectedClientsIds.Count} joueurs, " + FrameSummary());
+                return;
+            }
+            if (!_nm.IsConnectedClient) return;
             if (now >= _next)
             {
                 _next = now + AskEvery;
@@ -143,6 +160,9 @@ namespace VRFPS.Net
             if (_quit) Application.Quit();
         }
 
+        string FrameSummary() => string.Format(CultureInfo.InvariantCulture, "images {0}, médiane {1:0.0} ms, 99 % sous {2:0.0}, pire {3:0.0}",
+            Frames.Count, Frames.Percentile(50), Frames.Percentile(99), Frames.Percentile(100));
+
         public string Summary()
         {
             var c = CultureInfo.InvariantCulture;
@@ -156,7 +176,7 @@ namespace VRFPS.Net
             if (_bridge != null)
                 text += string.Format(c, " ; débit reçu {0:0.0} Ko/s, envoyé {1:0.0} Ko/s", (_bridge.BytesIn - _in) / 1024.0 / _seconds,
                     (_bridge.BytesOut - _out) / 1024.0 / _seconds);
-            return text;
+            return text + " ; " + FrameSummary();
         }
     }
 }
