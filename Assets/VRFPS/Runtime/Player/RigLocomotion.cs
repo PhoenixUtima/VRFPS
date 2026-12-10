@@ -19,6 +19,10 @@ namespace VRFPS.Player
         CharacterController _cc;
         float _vy;
         bool _turnArmed = true;
+        readonly VRFPS.Core.HeadHeading _heading = new VRFPS.Core.HeadHeading();
+
+        /// <summary>Direction de marche, joystick vers l'avant : cap de la tête, juste même tête baissée de plus de 90°.</summary>
+        public Vector3 Forward => Quaternion.Euler(0f, _heading.Yaw, 0f) * Vector3.forward;
         Vector2 _body; // point du corps au sol (repère du rig), voir BodyAnchor
         bool _bodyKnown;
 
@@ -41,7 +45,8 @@ namespace VRFPS.Player
 
             var stick = Inputs.Move;
             if (stick.magnitude < Deadzone) stick = Vector2.zero;
-            var fwd = Vector3.ProjectOnPlane(Head.forward, Vector3.up).normalized;
+            _heading.Update(Head.rotation, dt);
+            var fwd = Forward;
             var right = Vector3.Cross(Vector3.up, fwd);
             var velocity = (fwd * stick.y + right * stick.x) * Speed;
             _vy = _cc.isGrounded ? -1f : _vy - Gravity * dt;

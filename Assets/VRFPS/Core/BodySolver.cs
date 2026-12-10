@@ -226,7 +226,7 @@ namespace VRFPS.Core
         {
             // Inclinaison du torse d'après la tête baissée (dans le repère du corps) et l'accroupissement.
             var f = Quaternion.Inverse(bodyYaw) * (head.rotation * Vector3.forward);
-            float pitchDown = Mathf.Asin(Mathf.Clamp(-f.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float pitchDown = (head.rotation * Vector3.up).y < 0f ? 90f : Mathf.Asin(Mathf.Clamp(-f.y, -1f, 1f)) * Mathf.Rad2Deg; // au-delà de 90° : plié à fond
             float ratio = StandRatio(eyeHeight);
             float lean = BaseLean + ExtraLean * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LeanPitchStart, LeanPitchFull, pitchDown))
                 + CrouchLean * Mathf.InverseLerp(1f, CrouchFullRatio, ratio);

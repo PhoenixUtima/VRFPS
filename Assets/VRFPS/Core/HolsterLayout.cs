@@ -43,13 +43,15 @@ namespace VRFPS.Core
             return Mathf.Repeat(bodyYaw + d - Mathf.Sign(d) * deadzone, 360f);
         }
 
-        /// <summary>Cap (degrés) d'une rotation de tête, même tête baissée.</summary>
+        /// <summary>
+        /// Cap (degrés) d'une rotation de tête : ce qu'il en reste une fois la tête redressée par le plus court chemin.
+        /// Juste même baissée de plus de 90° (l'avant du casque pointe alors derrière le joueur). Tête exactement à l'envers,
+        /// il n'est plus défini : pour un cap suivi dans le temps, <see cref="HeadHeading"/>.
+        /// </summary>
         public static float HeadYaw(Quaternion head)
         {
-            var f = Vector3.ProjectOnPlane(head * Vector3.forward, Vector3.up);
-            if (f.sqrMagnitude < 1e-4f) f = Vector3.ProjectOnPlane(head * Vector3.up, Vector3.up) * -1f;
-            if (f.sqrMagnitude < 1e-6f) return 0f;
-            return Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+            if (head.y * head.y + head.w * head.w < 1e-10f) return 0f;
+            return Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(head.y, head.w) * Mathf.Rad2Deg);
         }
 
         public static float Reach(WeaponLocation holster) => holster == WeaponLocation.Thigh ? ThighReach : BackReach;

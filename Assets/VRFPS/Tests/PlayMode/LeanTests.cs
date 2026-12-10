@@ -73,6 +73,18 @@ namespace VRFPS.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator WalkDirection_DoesNotReverse_WhenHeadGoesPast90()
+        {
+            var loco = _rig.GetComponent<RigLocomotion>();
+            for (int p = 0; p <= 130; p += 5)
+            {
+                _head.localRotation = Quaternion.Euler(p, 0f, 0f);
+                yield return null;
+                Assert.Greater(loco.Forward.z, 0.99f, $"avancer = devant soi, tête baissée de {p}°");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SmallLean_CapsuleStays()
         {
             _head.localPosition = new Vector3(0.1f, 1.7f, 0.2f);

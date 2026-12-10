@@ -222,6 +222,16 @@ namespace VRFPS.Tests
             Assert.Greater(Vector3.Dot(down.Torso.rotation * Vector3.up, Vector3.forward), 0f, "vers l'avant");
         }
 
+        [Test]
+        public void Torso_DoesNotStraightenUp_WhenHeadGoesPast90()
+        {
+            float at85 = Rest(Head(85f), Yaw(0f), BodyDims.Reference).Lean;
+            foreach (float pitch in new[] { 95f, 120f, 150f, 180f })
+                Assert.AreEqual(at85, Rest(Head(pitch), Yaw(0f), BodyDims.Reference).Lean, 0.01f, $"tête baissée de {pitch}°");
+            float level = Rest(Head(0f), Yaw(0f), BodyDims.Reference).Lean;
+            Assert.AreEqual(level, Rest(Head(-60f), Yaw(0f), BodyDims.Reference).Lean, 0.01f, "tête levée : pas penché");
+        }
+
         /// <summary>Plus grand z (repère du corps, origine aux yeux) d'une face avant dans la bande de hauteur de la plaque.</summary>
         static float? FrontInPlateBand(Pose seg, float length, float halfDepth, float yaw, float yb, float yt)
         {

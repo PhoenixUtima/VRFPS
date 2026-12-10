@@ -29,6 +29,8 @@ namespace VRFPS.Weapons
         OpticMount _mount;
         float _bodyYaw;
         bool _yawReady;
+        readonly HeadHeading _heading = new HeadHeading();
+        float _yawTime;
         VRFPS.Player.BodyHeight _height;
 
         /// <summary>
@@ -130,7 +132,9 @@ namespace VRFPS.Weapons
 
         void UpdateYaw()
         {
-            float head = HolsterLayout.HeadYaw(_avatar.Head.rotation);
+            // Appelé plusieurs fois par image : le recalage du cap n'avance que du temps vraiment écoulé.
+            float head = _heading.Update(_avatar.Head.rotation, Time.time - _yawTime);
+            _yawTime = Time.time;
             _bodyYaw = _yawReady ? HolsterLayout.FollowYaw(_bodyYaw, head) : head;
             _yawReady = true;
         }
