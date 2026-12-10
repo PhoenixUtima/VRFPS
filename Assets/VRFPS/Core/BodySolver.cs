@@ -18,6 +18,26 @@ namespace VRFPS.Core
         public Quaternion Upper, Lower, Foot;
     }
 
+    /// <summary>Pieds plantés donnés au solveur (<see cref="FootPlanter"/>) : chevilles (monde) et cap des bottes (degrés).</summary>
+    public readonly struct FeetInput
+    {
+        public Vector3 LeftAnkle { get; }
+        public Vector3 RightAnkle { get; }
+        public float LeftYaw { get; }
+        public float RightYaw { get; }
+
+        public FeetInput(Vector3 leftAnkle, Vector3 rightAnkle, float leftYaw, float rightYaw)
+        {
+            LeftAnkle = leftAnkle;
+            RightAnkle = rightAnkle;
+            LeftYaw = leftYaw;
+            RightYaw = rightYaw;
+        }
+
+        public static FeetInput From(in FeetState s, float scale) => new FeetInput(
+            FootPlanter.Ankle(s.Left, scale), FootPlanter.Ankle(s.Right, scale), FootPlanter.FootYaw(s.Left), FootPlanter.FootYaw(s.Right));
+    }
+
     /// <summary>Pose complète du corps (monde). Chaque pose a son origine à l'articulation du haut de la pièce.</summary>
     public struct BodyPose
     {
@@ -47,8 +67,13 @@ namespace VRFPS.Core
     /// Corps de l'avatar déduit de la tête (fonction pure, sans état ; plan 2026-12-10-avatar.md, tâche B).
     /// <list type="bullet">
     /// <item>Repère du corps : origine aux yeux, tourné du lacet des étuis (<c>HolsterRig.BodyYaw</c>).</item>
-    /// <item>Bassin : jambes tendues au-dessus du sol (yeux − hauteur des yeux × échelle) ; plus bas en s'accroupissant
-    /// (genoux pliés vers l'avant, pieds au sol, sous les hanches en attendant les pas de l'étape 3b).</item>
+    /// <item>Bassin : debout, jambes presque tendues au-dessus du sol (yeux − hauteur des yeux × échelle). En
+    /// s'accroupissant, sa hauteur au-dessus du sol suit le même rapport que les yeux (<c>HolsterRig.StandRatio</c>), comme
+    /// l'étui de cuisse (<see cref="HolsterLayout.ThighDropAt"/>) ; le torse se penche alors davantage pour tenir sous la
+    /// tête (<see cref="CrouchLean"/>).</item>
+    /// <item>Jambes : IK à deux os de la hanche aux chevilles, plantées au sol par <see cref="FootPlanter"/> (sinon à leur
+    /// place idéale, <see cref="IdealAnkles"/>), genoux vers l'avant (entre le cap du corps et celui de la botte), jamais
+    /// retournés.</item>
     /// <item>Torse : du haut du bassin vers la base du cou, penché vers l'avant (posture de tir), un peu plus quand la
     /// tête se baisse fort. Il est reculé pour que son devant soit juste derrière le plastron (<see cref="ChestLayout"/>,
     /// réglage du joueur compris), à <see cref="PlateGap"/> près : le plastron, ancré aux yeux comme les étuis, ne le
@@ -67,8 +92,10 @@ namespace VRFPS.Core
         public const float PelvisLeanShare = 0.4f;
         /// <summary>Jeu entre le devant du torse et le dos du plastron (m).</summary>
         public const float PlateGap = 0.01f;
-        /// <summary>Haut du bassin au plus près des yeux en s'accroupissant (m, × échelle).</summary>
-        public const float CrouchTorsoRoom = 0.50f;
+        /// <summary>Base du cou au plus près des yeux (m, × échelle) : en s'accroupissant très bas, le bassin s'arrête là.</summary>
+        public const float CrouchNeckRoom = 0.14f;
+        /// <summary>Inclinaison du torse en plus, tout à fait accroupi (degrés), et rapport des yeux où il l'est tout à fait.</summary>
+        public const float CrouchLean = 34f, CrouchFullRatio = 0.65f;
         /// <summary>
         /// Avancée de l'épaule vers un poignet lointain (m, × échelle) : elle commence quand le poignet dépasse
         /// <see cref="ShoulderReachStart"/> de la portée du bras, pour garder le coude un peu plié.
@@ -82,24 +109,26 @@ namespace VRFPS.Core
         public static readonly Vector3 RightKneePole = new Vector3(0.1f, 0f, 1f);
 
         public static BodyPose Solve(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims,
-            Vector3 leftWrist, Vector3 rightWrist, Vector3 chestOffset = default)
+            Vector3 leftWrist, Vector3 rightWrist, Vector3 chestOffset = default, FeetInput? feet = null)
         {
             float s = dims.Factor;
             var eyes = head.position;
             Vector3 W(Vector3 local) => eyes + bodyYaw * local;
 
-            // Inclinaison du torse d'après la tête baissée (dans le repère du corps).
+            // Inclinaison du torse d'après la tête baissée (dans le repère du corps) et l'accroupissement.
             var f = Quaternion.Inverse(bodyYaw) * (head.rotation * Vector3.forward);
             float pitchDown = Mathf.Asin(Mathf.Clamp(-f.y, -1f, 1f)) * Mathf.Rad2Deg;
-            float lean = BaseLean + ExtraLean * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LeanPitchStart, LeanPitchFull, pitchDown));
+            float ratio = StandRatio(eyeHeight);
+            float lean = BaseLean + ExtraLean * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LeanPitchStart, LeanPitchFull, pitchDown))
+                + CrouchLean * Mathf.InverseLerp(1f, CrouchFullRatio, ratio);
             var rt = Quaternion.Euler(lean, 0f, 0f);
             var rp = Quaternion.Euler(lean * PelvisLeanShare, 0f, 0f);
 
             // Bassin et torse (repère du corps), d'abord à l'aplomb des yeux, puis reculés derrière le plastron.
             float floorLocal = -eyeHeight * s;
-            var pelvis = new Vector3(0f, Mathf.Min(floorLocal + dims.PelvisTopStanding - StandKneeBend * s, -CrouchTorsoRoom * s), 0f);
+            var pelvis = new Vector3(0f, PelvisDrop(ratio, lean, dims), 0f);
             var neck = pelvis + rt * new Vector3(0f, dims.TorsoLength, 0f);
-            pelvis.z += PlateShift(neck, pelvis, rt, rp, dims, chestOffset);
+            pelvis.z += TrunkShift(neck, pelvis, rt, rp, dims, chestOffset);
             neck.z = pelvis.z + (rt * new Vector3(0f, dims.TorsoLength, 0f)).z;
 
             var pose = new BodyPose { Head = head, Lean = lean, FloorY = eyes.y + floorLocal };
@@ -117,10 +146,58 @@ namespace VRFPS.Core
             var forward = bodyYaw * Vector3.forward;
             pose.Left = Arm(-1f, pose.Torso, leftWrist, bodyYaw, dims, forward);
             pose.Right = Arm(1f, pose.Torso, rightWrist, bodyYaw, dims, forward);
-            pose.LeftLeg = Leg(-1f, pose.Pelvis, pose.FloorY, bodyYaw, dims);
-            pose.RightLeg = Leg(1f, pose.Pelvis, pose.FloorY, bodyYaw, dims);
+            float yawDeg = bodyYaw.eulerAngles.y;
+            var ideal = feet.HasValue ? default : IdealAnkles(head, bodyYaw, eyeHeight, dims, chestOffset);
+            var input = feet ?? new FeetInput(ideal.left, ideal.right, yawDeg, yawDeg);
+            pose.LeftLeg = Leg(-1f, pose.Pelvis, input.LeftAnkle, yawDeg, input.LeftYaw, dims);
+            pose.RightLeg = Leg(1f, pose.Pelvis, input.RightAnkle, yawDeg, input.RightYaw, dims);
             return pose;
         }
+
+        /// <summary>Rapport de la hauteur des yeux (ramenée au joueur de référence) à la hauteur debout : 1 debout.</summary>
+        public static float StandRatio(float eyeHeight) => Mathf.Clamp01(eyeHeight / BodyDims.ReferenceEye);
+
+        /// <summary>
+        /// Haut du bassin sous les yeux (y, repère du corps) : sa hauteur au-dessus du sol suit le rapport des yeux, jusqu'à
+        /// ce que le torse (penché de <paramref name="lean"/>) ne tienne plus sous la tête.
+        /// </summary>
+        static float PelvisDrop(float ratio, float lean, BodyDims dims)
+        {
+            float s = dims.Factor;
+            float standDrop = BodyDims.ReferenceEye * s - (dims.PelvisTopStanding - StandKneeBend * s);
+            float room = -CrouchNeckRoom * s - dims.TorsoLength * Mathf.Cos(lean * Mathf.Deg2Rad);
+            return Mathf.Min(-standDrop * ratio, room);
+        }
+
+        /// <summary>
+        /// Places idéales des chevilles (monde) : au sol, sous les hanches du corps debout (torse au repos, calé derrière le
+        /// plastron), <see cref="FootForward"/> devant. Elles ne bougent ni quand la tête se baisse ni en s'accroupissant
+        /// (le bassin recule, les pieds restent) ; <see cref="FootPlanter"/> y ramène les pieds plantés.
+        /// </summary>
+        public static (Vector3 left, Vector3 right) IdealAnkles(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, Vector3 chestOffset)
+        {
+            float s = dims.Factor;
+            var rt = Quaternion.Euler(BaseLean, 0f, 0f);
+            var rp = Quaternion.Euler(BaseLean * PelvisLeanShare, 0f, 0f);
+            var pelvis = new Vector3(0f, PelvisDrop(1f, BaseLean, dims), 0f);
+            var neck = pelvis + rt * new Vector3(0f, dims.TorsoLength, 0f);
+            pelvis.z += TrunkShift(neck, pelvis, rt, rp, dims, chestOffset);
+            float y = -eyeHeight * s + dims.AnkleHeight;
+            Vector3 Ankle(float side)
+            {
+                var hip = pelvis + rp * Vector3.Scale(dims.HipFromPelvisTop, new Vector3(side, 1f, 1f));
+                return head.position + bodyYaw * new Vector3(hip.x, y, hip.z + FootForward * s);
+            }
+            return (Ankle(-1f), Ankle(1f));
+        }
+
+        /// <summary>
+        /// Recul du tronc (z, repère du corps) : derrière le plastron (<see cref="PlateShift"/>), et jamais la base du cou
+        /// devant sa place sous la tête (<see cref="BodyDims.NeckFromEyes"/>) : accroupi, le plastron (ancré aux yeux)
+        /// descend sous le bassin, et le torse très penché passerait sinon devant le visage.
+        /// </summary>
+        static float TrunkShift(Vector3 neck, Vector3 pelvis, Quaternion rt, Quaternion rp, BodyDims dims, Vector3 chestOffset) =>
+            Mathf.Min(PlateShift(neck, pelvis, rt, rp, dims, chestOffset), dims.NeckFromEyes.z - neck.z);
 
         /// <summary>
         /// Recul (z, repère du corps) qui met le devant du tronc (torse puis bassin), dans la bande de hauteur de la plaque,
@@ -181,20 +258,21 @@ namespace VRFPS.Core
             };
         }
 
-        static LegPose Leg(float side, Pose pelvis, float floorY, Quaternion bodyYaw, BodyDims dims)
+        static LegPose Leg(float side, Pose pelvis, Vector3 ankle, float bodyYaw, float footYaw, BodyDims dims)
         {
             var mirror = new Vector3(side, 1f, 1f);
             var hip = pelvis.position + pelvis.rotation * Vector3.Scale(dims.HipFromPelvisTop, mirror);
-            var ankle = new Vector3(hip.x, floorY + dims.AnkleHeight, hip.z) + bodyYaw * new Vector3(0f, 0f, FootForward * dims.Factor);
-            var pole = bodyYaw * Vector3.Scale(RightKneePole, mirror);
+            // Genou vers l'avant, entre le cap du corps et celui de la botte (au plus 40° d'écart : au-delà, le pied fait un pas).
+            var kneeYaw = Quaternion.Euler(0f, Mathf.LerpAngle(bodyYaw, footYaw, 0.5f), 0f);
+            var pole = kneeYaw * Vector3.Scale(RightKneePole, mirror);
             var ik = TwoBoneIK.Solve(hip, ankle, dims.Thigh, dims.Shin, pole);
-            var forward = bodyYaw * Vector3.forward;
+            var forward = kneeYaw * Vector3.forward;
             return new LegPose
             {
                 Hip = hip, Knee = ik.Joint, Ankle = ik.End,
                 Upper = Segment(hip, ik.Joint, pole, forward),
                 Lower = Segment(ik.Joint, ik.End, pole, forward),
-                Foot = bodyYaw,
+                Foot = Quaternion.Euler(0f, footYaw, 0f),
             };
         }
 

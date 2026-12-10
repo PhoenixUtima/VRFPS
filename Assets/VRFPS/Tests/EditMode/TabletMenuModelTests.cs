@@ -121,6 +121,20 @@ namespace VRFPS.Tests
             Assert.AreEqual(SettingId.ChestHeight, id);
             Assert.AreEqual(SessionRules.Default(SettingId.ChestHeight) + 1, value);
         }
+
+        [Test]
+        public void RecalibrateButton_OnTheJoueurPageOnly_NotASetting()
+        {
+            var m = new TabletMenuModel(false);
+            Assert.IsFalse(m.RecalibrateShown, "pas sur la première page");
+            m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Joueur), D, out _, out _);
+            Assert.IsTrue(m.RecalibrateShown, "page Joueur, avec les réglages du corps");
+            Assert.IsFalse(m.Press(new TabletButton(TabletButtonKind.Recalibrate, 0), D, out _, out _), "pas un réglage");
+            Assert.AreEqual(MenuPage.Joueur, m.Page);
+            m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Equipement), D, out _, out _);
+            Assert.IsFalse(m.RecalibrateShown);
+            Assert.AreEqual("Recalibrer la taille", TabletMenuModel.RecalibrateLabel);
+        }
     
         [Test]
         public void ArmesPage_OnlyInCreative()

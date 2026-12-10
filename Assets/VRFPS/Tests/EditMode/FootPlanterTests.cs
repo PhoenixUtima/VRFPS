@@ -1,0 +1,159 @@
+using NUnit.Framework;
+using UnityEngine;
+using VRFPS.Core;
+
+namespace VRFPS.Tests
+{
+    /// <summary>
+    /// Pieds plantés (plan avatar, étape 3b, tâche C) : un pied reste au sol tant que sa place idéale s'en éloigne de
+    /// moins de 25 cm et que le corps a tourné de moins de 40° ; au-delà, un pas en arc, un seul pied à la fois.
+    /// </summary>
+    public class FootPlanterTests
+    {
+        const float Dt = 1f / 72f;
+        const float Ankle = 0.08f;
+        static readonly Vector3 HipL = new Vector3(-0.10f, 0f, 0f), HipR = new Vector3(0.10f, 0f, 0f);
+
+        /// <summary>Places idéales des chevilles pour un bassin en <paramref name="at"/> (au sol), corps tourné de <paramref name="yaw"/>.</summary>
+        static (Vector3 l, Vector3 r) Ideal(Vector3 at, float yaw)
+        {
+            var q = Quaternion.Euler(0f, yaw, 0f);
+            var fwd = new Vector3(0f, Ankle, BodySolver.FootForward);
+            return (at + q * (HipL + fwd), at + q * (HipR + fwd));
+        }
+
+        static FeetState Run(FeetState s, Vector3 at, float yaw, float seconds = Dt)
+        {
+            for (float t = 0f; t < seconds - 1e-5f; t += Dt)
+            {
+                var (l, r) = Ideal(at, yaw);
+                s = FootPlanter.Update(s, l, r, yaw, Dt, 1f);
+            }
+            return s;
+        }
+
+        [Test]
+        public void FirstUpdate_PlantsBothFeet_AtTheirIdealPlace()
+        {
+            var s = Run(default, Vector3.zero, 0f);
+            var (l, r) = Ideal(Vector3.zero, 0f);
+            Assert.Less(Vector3.Distance(FootPlanter.Ankle(s.Left, 1f), l), 1e-4f);
+            Assert.Less(Vector3.Distance(FootPlanter.Ankle(s.Right, 1f), r), 1e-4f);
+            Assert.IsFalse(s.Left.Stepping || s.Right.Stepping);
+        }
+
+        [Test]
+        public void Foot_StaysPlanted_WhilePelvisMovesLittle_StepsBeyond()
+        {
+            var s = Run(default, Vector3.zero, 0f);
+            var start = FootPlanter.Ankle(s.Left, 1f);
+            // 20 cm de côté puis 15° de rotation : rien ne bouge.
+            s = Run(s, new Vector3(0.20f, 0f, 0f), 0f, 0.5f);
+            s = Run(s, new Vector3(0.20f, 0f, 0f), 15f, 0.5f);
+            Assert.IsFalse(s.Left.Stepping || s.Right.Stepping, "pas de pas en dessous de 25 cm et 40°");
+            Assert.Less(Vector3.Distance(FootPlanter.Ankle(s.Left, 1f), start), 1e-5f, "pied gauche planté, sans glisser");
+            // 30 cm : un pas, puis les deux pieds reviennent sous les hanches.
+            s = Run(s, new Vector3(0.30f, 0f, 0f), 0f, Dt);
+            Assert.IsTrue(s.Left.Stepping || s.Right.Stepping, "au-delà de 25 cm : un pas");
+            s = Run(s, new Vector3(0.30f, 0f, 0f), 0f, 1.5f);
+            var (l, r) = Ideal(new Vector3(0.30f, 0f, 0f), 0f);
+            Assert.Less(Vector3.Distance(FootPlanter.Ankle(s.Left, 1f), l), 0.01f, "pied gauche reposé");
+            Assert.Less(Vector3.Distance(FootPlanter.Ankle(s.Right, 1f), r), 0.01f, "pied droit reposé");
+            Assert.IsFalse(s.Left.Stepping || s.Right.Stepping);
+        }
+
+        [Test]
+        public void TurningBeyond40Degrees_Steps_AndTheFootTakesTheNewHeading()
+        {
+            var s = Run(default, Vector3.zero, 0f);
+            s = Run(s, Vector3.zero, 38f, 0.3f);
+            Assert.IsFalse(s.Left.Stepping || s.Right.Stepping, "38° : planté");
+            Assert.AreEqual(0f, s.Left.Yaw, 1e-4f);
+            s = Run(s, Vector3.zero, 45f, 1.5f);
+            Assert.AreEqual(45f, Mathf.Repeat(s.Left.Yaw, 360f), 0.5f, "pied gauche tourné");
+            Assert.AreEqual(45f, Mathf.Repeat(s.Right.Yaw, 360f), 0.5f, "pied droit tourné");
+        }
+
+        [Test]
+        public void Step_IsAnArc_Of6cm_Lasting025s()
+        {
+            var s = Run(default, Vector3.zero, 0f);
+            var to = new Vector3(0.40f, 0f, 0f);
+            float maxLift = 0f, airTime = 0f;
+            for (int i = 0; i < 40; i++)
+            {
+                s = Run(s, to, 0f);
+                foreach (var f in new[] { s.Left, s.Right })
+                    if (f.Stepping) maxLift = Mathf.Max(maxLift, FootPlanter.Ankle(f, 1f).y - Ankle);
+                if (s.Left.Stepping) airTime += Dt;
+            }
+            Assert.AreEqual(FootPlanter.StepLift, maxLift, 0.005f, "levée de 6 cm");
+            Assert.AreEqual(FootPlanter.StepTime, airTime, 2f * Dt, "un pas dure 0,25 s");
+        }
+
+        [Test]
+        public void OnlyOneFootInTheAir_AtATime_EvenWalkingFast()
+        {
+            var s = Run(default, Vector3.zero, 0f);
+            int steps = 0;
+            bool wasStepping = false;
+            for (float t = 0f; t < 3f; t += Dt)
+            {
+                var at = new Vector3(0f, 0f, 2f * t); // locomotion au stick, 2 m/s
+                s = Run(s, at, 0f);
+                Assert.IsFalse(s.Left.Stepping && s.Right.Stepping, $"deux pieds en l'air à {t:0.00} s");
+                bool stepping = s.Left.Stepping || s.Right.Stepping;
+                if (stepping && !wasStepping) steps++;
+                wasStepping = stepping;
+            }
+            Assert.Greater(steps, 0);
+        }
+
+        [Test]
+        public void WalkingFast_PlantedFeet_NeverSlide_AndStayWithinLegReach()
+        {
+            var s = Run(default, Vector3.zero, 0f);
+            Vector3? plantedL = null;
+            for (float t = 0f; t < 3f; t += Dt)
+            {
+                var at = new Vector3(0f, 0f, 2f * t);
+                s = Run(s, at, 0f);
+                var (l, r) = Ideal(at, 0f);
+                // En marche établie (après le démarrage), chaque pied posé reste à portée de jambe (±33 cm sous la hanche).
+                if (t < 0.6f) { plantedL = s.Left.Stepping ? (Vector3?)null : FootPlanter.Ankle(s.Left, 1f); continue; }
+                if (!s.Left.Stepping) Assert.Less(Flat(FootPlanter.Ankle(s.Left, 1f) - l), 0.33f, $"pied gauche trop loin à {t:0.00} s");
+                if (!s.Right.Stepping) Assert.Less(Flat(FootPlanter.Ankle(s.Right, 1f) - r), 0.33f, $"pied droit trop loin à {t:0.00} s");
+                // Un pied posé ne glisse pas : il garde sa place jusqu'à son pas suivant.
+                if (s.Left.Stepping) plantedL = null;
+                else
+                {
+                    var p = FootPlanter.Ankle(s.Left, 1f);
+                    if (plantedL.HasValue) Assert.Less(Vector3.Distance(p, plantedL.Value), 1e-5f, "pied gauche qui glisse");
+                    plantedL = p;
+                }
+            }
+        }
+
+        [Test]
+        public void Steps_TheFarthestFootFirst()
+        {
+            var s = Run(default, Vector3.zero, 0f);
+            // Bassin parti à droite en tournant de 30° vers la droite : les deux pieds doivent bouger, le gauche est le plus loin.
+            s = Run(s, new Vector3(0.25f, 0f, 0.10f), 30f);
+            Assert.IsTrue(s.Left.Stepping && !s.Right.Stepping, "le pied gauche part le premier");
+        }
+
+        [Test]
+        public void Teleport_SnapsBothFeet()
+        {
+            var s = Run(default, Vector3.zero, 0f);
+            s = Run(s, new Vector3(5f, 0f, 3f), 90f);
+            var (l, r) = Ideal(new Vector3(5f, 0f, 3f), 90f);
+            Assert.Less(Vector3.Distance(FootPlanter.Ankle(s.Left, 1f), l), 1e-4f);
+            Assert.Less(Vector3.Distance(FootPlanter.Ankle(s.Right, 1f), r), 1e-4f);
+            Assert.IsFalse(s.Left.Stepping || s.Right.Stepping);
+        }
+
+        static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+    }
+}

@@ -50,6 +50,8 @@ namespace VRFPS.Player
             Tablet.Creative = () => _mags && (GameMode)_mags.Mode.Value == GameMode.Creative;
             Tablet.Weapons = RecallRows;
             Tablet.RecallPressed += OnRecall;
+            var height = GetComponent<BodyHeight>();
+            Tablet.RecalibratePressed = () => height && height.Recalibrate();
             _inputs = FindAnyObjectByType<PlayerInputs>();
             if (_inputs) _inputs.MenuPressed += Toggle;
         }

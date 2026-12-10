@@ -1,16 +1,17 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using VRFPS.Core;
+using VRFPS.Player;
 using VRFPS.Player.Hands;
 using VRFPS.Weapons;
 
 namespace VRFPS.Net
 {
     /// <summary>
-    /// Corps de soldat de l'avatar (étape 3a : torse et bras ; jambes droites sous le bassin), posé à chaque image par
-    /// <see cref="BodySolver"/> d'après la tête, le lacet et la hauteur des étuis (<see cref="HolsterRig"/>) et le poignet
-    /// des gants affichés : chaque bras vise le gant de sa main, sans lien entre les deux (deux armes, main de soutien,
-    /// main libre). Rien de plus sur le réseau : tout se déduit de la tête, des mains et des étuis déjà partagés.
+    /// Corps de soldat de l'avatar, posé à chaque image par <see cref="BodySolver"/> d'après la tête, le lacet des étuis
+    /// (<see cref="HolsterRig"/>), la taille (<see cref="BodyHeight"/> : hauteur debout et accroupissement, partagés) et le
+    /// poignet des gants affichés : chaque bras vise le gant de sa main, sans lien entre les deux (deux armes, main de
+    /// soutien, main libre). Pieds plantés au sol par <see cref="FootPlanter"/> (pas procéduraux, calculés chez chacun).
     /// Pas de tête ni de cou (col du gilet). Chez le propriétaire : le casque ne projette que son ombre, la caméra n'est dans aucune pièce ; la musette
     /// du dos se cache quand le sac est ouvert.
     /// Les maillages viennent de <see cref="MeshDir"/> (champs remplis par la fabrique dans l'éditeur) ; un cube aux
@@ -41,7 +42,9 @@ namespace VRFPS.Net
 
         PlayerAvatar _avatar;
         HolsterRig _holsters;
+        BodyHeight _height;
         VRFPS.Player.PlayerBag _bag;
+        FeetState _feet;
         readonly HandVisual[] _gloves = new HandVisual[2];
         Transform _root;
         readonly Transform[] _segments = new Transform[PartCount];
@@ -55,6 +58,10 @@ namespace VRFPS.Net
 
         /// <summary>Dernière pose appliquée.</summary>
         public BodyPose Pose { get; private set; }
+        /// <summary>Cotes du corps de la dernière pose (échelle d'après la hauteur debout partagée).</summary>
+        public BodyDims Dims { get; private set; } = BodyDims.Reference;
+        /// <summary>Pieds plantés (état du <see cref="FootPlanter"/>).</summary>
+        public FeetState Feet => _feet;
         public bool Built => _root;
         public Transform Segment(Part p) => _segments[(int)p];
         public MeshRenderer RendererOf(Part p) => _renderers[(int)p];
@@ -69,6 +76,7 @@ namespace VRFPS.Net
         {
             _avatar = GetComponent<PlayerAvatar>();
             _holsters = GetComponent<HolsterRig>();
+            _height = GetComponent<BodyHeight>();
             _bag = GetComponent<VRFPS.Player.PlayerBag>();
         }
 
@@ -79,13 +87,16 @@ namespace VRFPS.Net
             var right = Glove(HandSide.Right);
             if (!left || !right) return;
             bool owner = _avatar.IsOwner;
-            float standing = _holsters ? _holsters.StandingHeight : 0f;
-            var dims = owner && standing > 0f ? BodyDims.Scale(standing) : BodyDims.Reference;
+            float standing = _height ? _height.StandingHeight : 0f;
+            var dims = standing > 0f ? BodyDims.Scale(standing) : BodyDims.Reference;
             var yaw = _holsters ? _holsters.BodyYaw : Quaternion.Euler(0f, HolsterLayout.HeadYaw(_avatar.Head.rotation), 0f);
-            float eye = _holsters ? _holsters.EyeHeight : HolsterLayout.StandingEyeHeight;
+            float eye = _height ? _height.EyeHeight : HolsterLayout.StandingEyeHeight;
             var chest = _holsters ? _holsters.Fit.ChestOffset : Vector3.zero;
             var head = new UnityEngine.Pose(_avatar.Head.position, _avatar.Head.rotation);
-            var pose = BodySolver.Solve(head, yaw, eye, dims, GloveWrist(left), GloveWrist(right), chest);
+            var (idealL, idealR) = BodySolver.IdealAnkles(head, yaw, eye, dims, chest);
+            _feet = FootPlanter.Update(_feet, idealL, idealR, yaw.eulerAngles.y, Time.deltaTime, dims.Factor);
+            var pose = BodySolver.Solve(head, yaw, eye, dims, GloveWrist(left), GloveWrist(right), chest,
+                FeetInput.From(_feet, dims.Factor));
             Apply(pose, dims, owner, _bag && _bag.IsOpen);
         }
 
@@ -111,6 +122,7 @@ namespace VRFPS.Net
         {
             if (!_root) Build();
             Pose = pose;
+            Dims = dims;
             if (_appliedOwner != owner)
             {
                 var self = owner ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;

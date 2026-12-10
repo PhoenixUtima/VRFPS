@@ -19,6 +19,8 @@ namespace VRFPS.UI
         public const float Width = 0.36f, Height = 0.24f;
         const int MaxRows = 7;
         const float RowTop = 0.058f, RowStep = 0.025f, TabY = 0.095f, HintY = -0.110f;
+        /// <summary>Bouton « Recalibrer la taille » à droite de la ligne de consigne (page Joueur, sous la 7e ligne sans la toucher), consigne réduite à gauche.</summary>
+        const float RecalX = 0.104f, RecalY = -0.111f, RecalWidth = 0.132f, HintRecalX = -0.07f, HintRecalWidth = 0.20f;
         const float HoverDistance = 0.03f;
         /// <summary>Sur un écran : part de sa hauteur occupée, et décalage devant sa surface (m).</summary>
         const float DockFill = 0.96f, DockOffset = 0.006f;
@@ -47,6 +49,8 @@ namespace VRFPS.UI
         public Func<IReadOnlyList<RecallRow>> Weapons = () => Array.Empty<RecallRow>();
         /// <summary>« Rappel » touché sur une ligne utilisable de la page « Armes » (rang de la ligne).</summary>
         public event Action<int> RecallPressed;
+        /// <summary>« Recalibrer la taille » touché (page Joueur) : vrai si la taille a été remesurée.</summary>
+        public Func<bool> RecalibratePressed;
         /// <summary>Page « Armes » : distances relues à ce rythme (s).</summary>
         const float WeaponsRefresh = 0.25f;
 
@@ -193,6 +197,13 @@ namespace VRFPS.UI
                 Refresh();
                 return true;
             }
+            if (b.Kind == TabletButtonKind.Recalibrate)
+            {
+                bool done = Model.RecalibrateShown && RecalibratePressed != null && RecalibratePressed();
+                Sfx.Play2D(done ? SoundId.MenuSelect : SoundId.MenuDenied);
+                Refresh();
+                return true;
+            }
             bool request = Model.Press(b, v, out var id, out var value);
             bool row = b.Kind == TabletButtonKind.Minus || b.Kind == TabletButtonKind.Plus;
             Sfx.Play2D(row && !request ? SoundId.MenuDenied : SoundId.MenuSelect);
@@ -253,6 +264,7 @@ namespace VRFPS.UI
             {
                 bool shown = h.Button.Kind == TabletButtonKind.Tab ? Model.PageVisible((MenuPage)h.Button.Index)
                     : h.Button.Kind == TabletButtonKind.Recall ? armes
+                    : h.Button.Kind == TabletButtonKind.Recalibrate ? Model.RecalibrateShown
                     : h.Button.Kind == TabletButtonKind.Close || !armes;
                 h.Quad.gameObject.SetActive(shown);
                 h.Text.gameObject.SetActive(shown);
@@ -260,7 +272,8 @@ namespace VRFPS.UI
                 switch (h.Button.Kind)
                 {
                     case TabletButtonKind.Tab: c = h.Button.Index == (int)Model.Page ? TabSelected : ButtonOn; break;
-                    case TabletButtonKind.Close: c = ButtonOn; break;
+                    case TabletButtonKind.Close:
+                    case TabletButtonKind.Recalibrate: c = ButtonOn; break;
                     case TabletButtonKind.Recall: c = Model.RecallEnabled(h.Button.Index) ? ButtonOn : ButtonOff; break;
                     default: c = h.Button.Index < rows.Count && rows[h.Button.Index].Editable ? ButtonOn : ButtonOff; break;
                 }
@@ -270,6 +283,10 @@ namespace VRFPS.UI
             _hint.color = Dim(TextOn, k);
             SetColor(_back, Back);
             bool personal = Model.Page == MenuPage.Joueur || Model.Page == MenuPage.Equipement;
+            // Page Joueur : la consigne laisse la droite au bouton « Recalibrer la taille ».
+            bool recal = Model.RecalibrateShown;
+            _hint.transform.localPosition = new Vector3(recal ? HintRecalX : 0f, HintY, -0.001f);
+            _hint.rectTransform.sizeDelta = new Vector2(recal ? HintRecalWidth : Width - 0.02f, 0.022f);
             _hint.text = armes ? (rows.Count == 0 ? "Aucune de vos armes au sol"
                     : DockedOn ? "Plus de 10 m : visez « Rappel » et tirez" : "Plus de 10 m : touchez « Rappel »")
                 : !(Model.CanEdit || personal) ? "Réglages : hôte seulement"
@@ -307,6 +324,8 @@ namespace VRFPS.UI
                 AddButton(new TabletButton(TabletButtonKind.Recall, i), new Vector2(0.138f, y), new Vector2(0.072f, 0.022f), "Rappel", 0.1f, root.transform);
             }
             _hint = Text("Hint", transform, new Vector2(0f, HintY), new Vector2(Width - 0.02f, 0.022f), 0.09f, TextAlignmentOptions.Center);
+            AddButton(new TabletButton(TabletButtonKind.Recalibrate, 0), new Vector2(RecalX, RecalY), new Vector2(RecalWidth, 0.016f),
+                TabletMenuModel.RecalibrateLabel, 0.08f, transform);
         }
 
         void AddButton(TabletButton b, Vector2 center, Vector2 size, string label, float fontSize, Transform parent)

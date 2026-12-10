@@ -10,7 +10,7 @@ namespace VRFPS.Weapons
     /// <summary>
     /// Armes rangées sur le corps (dos gauche / droit, cuisse), visibles chez tous les joueurs d'après l'état partagé.
     /// Le repère du corps est déduit de la tête (cap avec zone morte). La hauteur des yeux au-dessus du sol (accroupi,
-    /// assis) est mesurée chez le propriétaire dans son rig XR et partagée, pour placer l'étui de cuisse.
+    /// assis) vient de <see cref="VRFPS.Player.BodyHeight"/> (mesurée chez le propriétaire, partagée), pour placer l'étui de cuisse.
     /// </summary>
     [DefaultExecutionOrder(110)]
     public class HolsterRig : NetworkBehaviour
@@ -29,17 +29,13 @@ namespace VRFPS.Weapons
         OpticMount _mount;
         float _bodyYaw;
         bool _yawReady;
-        Transform _xrOrigin;
-        float _nextOriginSearch;
-        float _standing;
+        VRFPS.Player.BodyHeight _height;
 
-        readonly NetworkVariable<float> _eyeHeight = new NetworkVariable<float>(HolsterLayout.StandingEyeHeight,
-            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         /// <summary>
         /// Hauteur des yeux ramenée à un joueur de référence (debout = <see cref="HolsterLayout.StandingEyeHeight"/>) :
-        /// le rapport à la hauteur debout du joueur (calibrée) dit s'il est accroupi. À partager avec l'avatar.
+        /// le rapport à la hauteur debout du joueur (calibrée) dit s'il est accroupi. Lue sur <see cref="VRFPS.Player.BodyHeight"/>.
         /// </summary>
-        public float EyeHeight => _eyeHeight.Value;
+        public float EyeHeight => _height ? _height.EyeHeight : HolsterLayout.StandingEyeHeight;
         // Réglages personnels de la page Joueur (seules leurs valeurs comptent) : vus par tous, pour poser l'étui et le
         // plastron de chacun au bon endroit.
         readonly NetworkVariable<SessionSettingsNet> _personal = new NetworkVariable<SessionSettingsNet>(
@@ -90,13 +86,13 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>
-        /// Hauteur des yeux debout mesurée chez le propriétaire (m, 1,4–1,9), 0 tant qu'elle ne l'est pas et chez les
-        /// autres joueurs (non partagée) : échelle du corps de l'avatar.
+        /// Hauteur des yeux debout (m, 1,4–1,9), mesurée chez le propriétaire et vue par tous ; 0 tant qu'elle ne l'est
+        /// pas : échelle du corps de l'avatar (<see cref="VRFPS.Player.BodyHeight.StandingHeight"/>).
         /// </summary>
-        public float StandingHeight => _standing;
+        public float StandingHeight => _height ? _height.StandingHeight : 0f;
 
         /// <summary>Accroupissement : 1 debout, plus petit en se baissant.</summary>
-        public float StandRatio => _eyeHeight.Value / HolsterLayout.StandingEyeHeight;
+        public float StandRatio => EyeHeight / HolsterLayout.StandingEyeHeight;
 
         struct Shown { public WeaponView View; public WeaponSlotNet Slot; }
         readonly Dictionary<ItemId, Shown> _shown = new Dictionary<ItemId, Shown>();
@@ -111,6 +107,7 @@ namespace VRFPS.Weapons
             _mags = GetComponent<PlayerMagazines>();
             _rig = GetComponent<WeaponRig>();
             _mount = GetComponent<OpticMount>();
+            _height = GetComponent<VRFPS.Player.BodyHeight>();
         }
 
         /// <summary>Étui à portée de la paume, ou null.</summary>
@@ -142,7 +139,6 @@ namespace VRFPS.Weapons
         {
             if (!IsSpawned || !_avatar.Head) return;
             UpdateYaw();
-            MeasureEyeHeight();
             PoseThighHolster();
             var net = _loadout.Loadout.Value;
             // Copies d'exemplaires qui ne sont plus dans un étui (ou plus du tout dans l'état partagé).
@@ -183,27 +179,6 @@ namespace VRFPS.Weapons
                     if (s.View.Magazine.activeSelf != inserted) s.View.Magazine.SetActive(inserted);
                 }
             }
-        }
-
-        /// <summary>
-        /// Propriétaire : hauteur des yeux dans le rig XR (son origine est au sol), rapportée à sa hauteur debout (la
-        /// plus haute observée, bornée 1,4–1,9 m), partagée au-delà de 2 cm.
-        /// </summary>
-        void MeasureEyeHeight()
-        {
-            if (!IsOwner) return;
-            if (!_xrOrigin)
-            {
-                if (Time.unscaledTime < _nextOriginSearch) return;
-                _nextOriginSearch = Time.unscaledTime + 1f;
-                var loco = FindAnyObjectByType<VRFPS.Player.RigLocomotion>();
-                if (!loco) return;
-                _xrOrigin = loco.transform;
-            }
-            float h = _xrOrigin.InverseTransformPoint(_avatar.Head.position).y;
-            _standing = Mathf.Clamp(Mathf.Max(_standing, h), 1.4f, 1.9f);
-            float normalized = HolsterLayout.StandingEyeHeight * h / _standing;
-            if (Mathf.Abs(normalized - _eyeHeight.Value) > 0.02f) _eyeHeight.Value = normalized;
         }
 
         /// <summary>L'étui reste sur la cuisse, pistolet rangé ou non.</summary>

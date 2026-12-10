@@ -4,7 +4,7 @@ namespace VRFPS.Core
 {
     public enum MenuPage : byte { Partie, Munitions, Objets, Joueur, Equipement, Armes }
 
-    public enum TabletButtonKind : byte { Tab, Minus, Plus, Close, Recall }
+    public enum TabletButtonKind : byte { Tab, Minus, Plus, Close, Recall, Recalibrate }
 
     /// <summary>Bouton de la tablette. <see cref="Index"/> : page pour un onglet, rang de la ligne pour − et +.</summary>
     public readonly struct TabletButton
@@ -86,6 +86,10 @@ namespace VRFPS.Core
 
         public bool PageVisible(MenuPage page) => page != MenuPage.Armes || Creative;
 
+        /// <summary>Bouton « Recalibrer la taille » (une action, pas un réglage) : page Joueur, avec les réglages du corps.</summary>
+        public bool RecalibrateShown => Page == MenuPage.Joueur;
+        public const string RecalibrateLabel = "Recalibrer la taille";
+
         /// <summary>Page devenue invisible (repassé en réel) : retour à la première.</summary>
         void KeepVisible()
         {
@@ -147,6 +151,8 @@ namespace VRFPS.Core
                     return false;
                 case TabletButtonKind.Recall:
                     return false; // pas un réglage : voir RecallEnabled
+                case TabletButtonKind.Recalibrate:
+                    return false; // pas un réglage : action de la tablette (RecalibrateShown)
             }
             var ids = RowsOf(Page);
             if (b.Index < 0 || b.Index >= ids.Count || !Editable(ids[b.Index])) return false;

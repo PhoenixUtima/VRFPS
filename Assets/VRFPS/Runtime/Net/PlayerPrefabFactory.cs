@@ -13,6 +13,7 @@ namespace VRFPS.Net
             root.AddComponent<PlayerLoadout>();
             root.AddComponent<PlayerMagazines>();
             root.AddComponent<WeaponRig>();
+            root.AddComponent<VRFPS.Player.BodyHeight>(); // taille mesurée une fois : étuis, plastron et avatar la lisent
             root.AddComponent<HolsterRig>();
             root.AddComponent<ChestRig>();
             root.AddComponent<ShellBandolier>();

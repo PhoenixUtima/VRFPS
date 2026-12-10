@@ -324,17 +324,29 @@ namespace VRFPS.EditorTools
             var eyes = new Vector3(0f, VRFPS.Core.BodyDims.ReferenceEye, 0f);
             var dims = VRFPS.Core.BodyDims.Reference;
 
-            void Pose(Quaternion head, bool owner)
+            var holsterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.PrefabDir + "/ThighHolster.prefab");
+            var holster = holsterPrefab ? (GameObject)PrefabUtility.InstantiatePrefab(holsterPrefab) : null;
+            var pistolPrefab = AssetDatabase.LoadAssetAtPath<VRFPS.Weapons.WeaponView>("Assets/VRFPS/Prefabs/Weapons/Pistol.prefab");
+            var pistolGrip = pistolPrefab && pistolPrefab.GripPoint ? pistolPrefab.GripPoint.localPosition : Vector3.zero;
+
+            void Pose(Quaternion head, bool owner, Vector3? at = null, float eyeHeight = VRFPS.Core.BodyDims.ReferenceEye,
+                VRFPS.Core.FeetInput? feet = null)
             {
+                var e = at ?? eyes;
                 var yaw = Quaternion.identity;
                 var fit = VRFPS.Core.BodyFit.Default;
-                var pose = VRFPS.Core.BodySolver.Solve(new Pose(eyes, head), yaw, VRFPS.Core.BodyDims.ReferenceEye, dims,
-                    VRFPS.Net.PlayerBody.GloveWrist(left), VRFPS.Net.PlayerBody.GloveWrist(right), fit.ChestOffset);
+                var pose = VRFPS.Core.BodySolver.Solve(new Pose(e, head), yaw, eyeHeight, dims,
+                    VRFPS.Net.PlayerBody.GloveWrist(left), VRFPS.Net.PlayerBody.GloveWrist(right), fit.ChestOffset, feet);
                 body.Apply(pose, dims, owner, false);
                 if (plate)
                 {
-                    plate.transform.SetPositionAndRotation(eyes + yaw * (fit.ChestOffset + VRFPS.Core.ChestLayout.PlateCenter), yaw);
+                    plate.transform.SetPositionAndRotation(e + yaw * (fit.ChestOffset + VRFPS.Core.ChestLayout.PlateCenter), yaw);
                     plate.transform.localScale = new Vector3((3 * VRFPS.Core.ChestLayout.PouchPitch + 0.075f) / VRFPS.Weapons.ChestRig.PlateWidth, 1f, 1f);
+                }
+                if (holster)
+                {
+                    var hp = VRFPS.Core.HolsterLayout.WeaponPose(VRFPS.Core.WeaponLocation.Thigh, pistolGrip, e, yaw, eyeHeight, fit);
+                    holster.transform.SetPositionAndRotation(hp.position, hp.rotation);
                 }
             }
 
@@ -358,6 +370,38 @@ namespace VRFPS.EditorTools
             var down = Quaternion.Euler(60f, 0f, 0f);
             Pose(down, true);
             Shoot(cam, eyes, eyes + down * Vector3.forward, "body_pov_down", 90f);
+
+            // Accroupi (yeux à 68 % de la hauteur debout) : bassin, genoux et étui de cuisse descendus du même rapport.
+            const float crouch = 0.68f;
+            var crouchEyes = new Vector3(0f, VRFPS.Core.BodyDims.ReferenceEye * crouch, 0f);
+            left.transform.SetPositionAndRotation(crouchEyes + new Vector3(-0.20f, -0.40f, 0.22f), Quaternion.LookRotation(Vector3.forward, Vector3.up));
+            right.transform.SetPositionAndRotation(crouchEyes + new Vector3(0.20f, -0.40f, 0.22f), Quaternion.LookRotation(Vector3.forward, Vector3.up));
+            Pose(Quaternion.Euler(10f, 0f, 0f), false, crouchEyes, VRFPS.Core.BodyDims.ReferenceEye * crouch);
+            var low = new Vector3(0f, 0.6f, 0f);
+            Shoot(cam, low + new Vector3(2.6f, 0.15f, 0.4f), low, "body_crouch", 38f);
+            Shoot(cam, low + new Vector3(1.2f, 0.3f, 2.4f), low, "body_crouch_front", 38f);
+
+            // En marche (1,2 m/s vers l'avant) : un pied en l'air au milieu de son pas, l'autre planté derrière.
+            {
+                var feet = default(VRFPS.Core.FeetState);
+                const float dt = 1f / 72f;
+                var walk = eyes;
+                for (int i = 0; i < 400; i++)
+                {
+                    walk = eyes + new Vector3(0f, 0f, 1.2f * dt * i);
+                    var (il, ir) = VRFPS.Core.BodySolver.IdealAnkles(new Pose(walk, Quaternion.identity), Quaternion.identity,
+                        VRFPS.Core.BodyDims.ReferenceEye, dims, VRFPS.Core.BodyFit.Default.ChestOffset);
+                    feet = VRFPS.Core.FootPlanter.Update(feet, il, ir, 0f, dt, 1f);
+                    var air = feet.Left.Stepping ? feet.Left : feet.Right;
+                    if (i > 100 && air.Stepping && air.T > 0.45f && air.T < 0.6f) break;
+                }
+                left.transform.SetPositionAndRotation(walk + new Vector3(-0.25f, -0.84f, -0.02f), Quaternion.LookRotation(Vector3.down, Vector3.forward));
+                right.transform.SetPositionAndRotation(walk + new Vector3(0.25f, -0.84f, -0.14f), Quaternion.LookRotation(Vector3.down, Vector3.forward));
+                Pose(Quaternion.identity, false, walk, VRFPS.Core.BodyDims.ReferenceEye, VRFPS.Core.FeetInput.From(feet, 1f));
+                var hip = new Vector3(walk.x, 0.95f, walk.z);
+                Shoot(cam, hip + new Vector3(3.2f, 0.15f, 0.1f), hip, "body_step", 38f);
+                Shoot(cam, hip + new Vector3(1.0f, -0.4f, 3.0f), hip, "body_step_front", 38f);
+            }
 
             // Fusil tenu à deux mains : main droite sur la poignée, gauche sur le garde-main.
             var riflePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Weapons/Rifle.prefab");
@@ -391,6 +435,7 @@ namespace VRFPS.EditorTools
             }
             Object.DestroyImmediate(root);
             if (plate) Object.DestroyImmediate(plate);
+            if (holster) Object.DestroyImmediate(holster);
             Debug.Log("[VRFPS] captures corps OK");
         }
 

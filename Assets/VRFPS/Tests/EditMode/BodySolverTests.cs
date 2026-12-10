@@ -74,8 +74,76 @@ namespace VRFPS.Tests
             var head = new Pose(new Vector3(0f, eyeHeight, 0f), Quaternion.identity);
             var p = Rest(head, Yaw(0f), dims, eyeHeight);
             Assert.AreEqual(dims.AnkleHeight, p.LeftLeg.Ankle.y, 0.002f, "pied au sol");
-            Assert.Less(p.Pelvis.position.y, 1.05f - 0.4f, "bassin descendu");
+            // Bassin au même rapport que les yeux (1,05 / 1,65) de sa hauteur debout.
+            var stand = Rest(Head(), Yaw(0f), dims);
+            float standPelvis = stand.Pelvis.position.y - (Eyes.y - Standing);
+            Assert.AreEqual(standPelvis * eyeHeight / Standing, p.Pelvis.position.y, 0.01f, "bassin descendu");
             Assert.Greater(p.LeftLeg.Knee.z, p.LeftLeg.Hip.z + 0.05f, "genou vers l'avant");
+        }
+
+        [Test]
+        public void Crouching_PelvisAndThighHolster_LowerByTheSameRatio([Values(1.65f, 1.80f)] float standing)
+        {
+            var dims = BodyDims.Scale(standing);
+            float? pelvis0 = null, holster0 = null;
+            foreach (float ratio in new[] { 1f, 0.9f, 0.8f, 0.7f })
+            {
+                float eyeHeight = Standing * ratio;           // hauteur ramenée au joueur de référence (HolsterRig.EyeHeight)
+                var head = new Pose(new Vector3(0f, standing * ratio, 0f), Quaternion.identity); // sol à y 0
+                var p = Rest(head, Yaw(0f), dims, eyeHeight);
+                float pelvis = p.Pelvis.position.y;
+                float holster = HolsterLayout.GrabPoint(WeaponLocation.Thigh, head.position, Yaw(0f), eyeHeight).y;
+                pelvis0 ??= pelvis;
+                holster0 ??= holster;
+                Assert.AreEqual(ratio, pelvis / pelvis0.Value, 0.01f, $"bassin au rapport {ratio} ({standing} m)");
+                Assert.AreEqual(ratio, holster / holster0.Value, 0.01f, $"étui au rapport {ratio} ({standing} m)");
+                Assert.Less(p.LeftLeg.Knee.y, p.LeftLeg.Hip.y, "genou sous la hanche");
+                Assert.AreEqual(dims.AnkleHeight, p.LeftLeg.Ankle.y, 0.002f, $"pied au sol ({ratio})");
+                Assert.Less(Mathf.Abs(holster - (p.LeftLeg.Hip.y + p.LeftLeg.Knee.y) * 0.5f), 0.25f * dims.Factor, "étui sur la cuisse");
+            }
+        }
+
+        [Test]
+        public void Knees_NeverInverted_WithPlantedFeet([Values(1f, 0.85f, 0.7f)] float ratio)
+        {
+            var dims = BodyDims.Reference;
+            float eyeHeight = Standing * ratio;
+            var head = new Pose(new Vector3(0f, Standing * ratio, 0f), Quaternion.identity);
+            var (idealL, idealR) = BodySolver.IdealAnkles(head, Yaw(0f), eyeHeight, dims, Vector3.zero);
+            for (int a = 0; a < 8; a++)
+                foreach (float footYaw in new[] { -40f, 0f, 40f })
+                {
+                    // Pied resté planté jusqu'à 25 cm de sa place, dans toutes les directions.
+                    var off = Quaternion.Euler(0f, a * 45f, 0f) * new Vector3(0f, 0f, FootPlanter.MaxDrift * 0.99f);
+                    var feet = new FeetInput(idealL + off, idealR + off, footYaw, footYaw);
+                    var p = BodySolver.Solve(head, Yaw(0f), eyeHeight, dims,
+                        head.position + new Vector3(-0.22f, -0.75f, -0.12f), head.position + new Vector3(0.22f, -0.75f, -0.12f),
+                        default, feet);
+                    foreach (var leg in new[] { p.LeftLeg, p.RightLeg })
+                    {
+                        var axis = (leg.Ankle - leg.Hip).normalized;
+                        var bend = leg.Knee - (leg.Hip + axis * Vector3.Dot(leg.Knee - leg.Hip, axis));
+                        Assert.Greater(Vector3.Dot(bend, Vector3.forward), -1e-4f, $"genou retourné (rapport {ratio}, pied {a * 45}°, cap {footYaw}°)");
+                        Assert.Greater(Vector3.Dot(leg.Lower * Vector3.down, (leg.Ankle - leg.Knee).normalized), 0.999f, "tibia du genou à la cheville");
+                    }
+                    Assert.Less(Vector3.Distance(p.LeftLeg.Ankle, idealL + off), 0.02f, "cheville gauche au pied planté");
+                    Assert.Less(Vector3.Distance(p.RightLeg.Ankle, idealR + off), 0.02f, "cheville droite au pied planté");
+                    Assert.AreEqual(footYaw, Mathf.DeltaAngle(0f, p.LeftLeg.Foot.eulerAngles.y), 0.01f, "botte au cap du pied");
+                }
+        }
+
+        [Test]
+        public void IdealAnkles_UnderTheHips_8cmForward_OnTheFloor()
+        {
+            var dims = BodyDims.Reference;
+            var p = Rest(Head(0f, 30f), Yaw(30f), dims);
+            var (l, r) = BodySolver.IdealAnkles(Head(0f, 30f), Yaw(30f), Standing, dims, Vector3.zero);
+            Assert.Less(Vector3.Distance(l, p.LeftLeg.Ankle), 0.001f, "sans pieds plantés, la cheville est à sa place idéale");
+            Assert.Less(Vector3.Distance(r, p.RightLeg.Ankle), 0.001f);
+            Assert.AreEqual(Eyes.y - Standing + dims.AnkleHeight, l.y, 1e-4f, "au sol");
+            var local = Quaternion.Inverse(Yaw(30f)) * (l - p.LeftLeg.Hip);
+            Assert.AreEqual(BodySolver.FootForward, local.z, 0.002f, "8 cm devant la hanche");
+            Assert.AreEqual(0f, local.x, 0.002f, "sous la hanche");
         }
 
         [Test]
@@ -159,10 +227,10 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Eyes_NeverInsideTorso([Values(0f, 60f, 85f)] float pitch)
+        public void Eyes_NeverInsideTorso([Values(0f, 60f, 85f)] float pitch, [Values(1f, 0.7f, 0.55f)] float crouch)
         {
             var dims = BodyDims.Reference;
-            var p = Rest(Head(pitch, 40f), Yaw(0f), dims);
+            var p = Rest(Head(pitch, 40f), Yaw(0f), dims, Standing * crouch);
             var local = Quaternion.Inverse(p.Torso.rotation) * (Eyes - p.Torso.position);
             bool inside = Mathf.Abs(local.x) < dims.TorsoWidth * 0.5f && local.y < 0.03f && local.y > -dims.TorsoLength
                 && Mathf.Abs(local.z) < dims.TorsoDepth * 0.5f;

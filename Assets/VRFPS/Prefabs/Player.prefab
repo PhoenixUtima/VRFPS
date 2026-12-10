@@ -1652,6 +1652,7 @@ GameObject:
   - component: {fileID: 1871292625538986094}
   - component: {fileID: 8866307112053446039}
   - component: {fileID: 2085287357763639404}
+  - component: {fileID: 7782140486827021866}
   - component: {fileID: 8569476827391736019}
   - component: {fileID: 7441742483428092173}
   - component: {fileID: 7074841567621375839}
@@ -1792,6 +1793,20 @@ MonoBehaviour:
   - {fileID: 7084866684099244514, guid: c28b44b67324d774d8e8c573a0efc408, type: 3}
   - {fileID: 7673032722841679947, guid: 0a3d323f2b630b74f9f77d26d79dd568, type: 3}
   - {fileID: 1784764574865691662, guid: b8957e3dd0e067b47aa2f3ff0f592a5a, type: 3}
+--- !u!114 &7782140486827021866
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8ec0b3e7a9d94b49a1d58d5366b4a67, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Player.BodyHeight
+  ShowTopMostFoldoutHeaderGroup: 1
+  Origin: {fileID: 0}
 --- !u!114 &8569476827391736019
 MonoBehaviour:
   m_ObjectHideFlags: 0

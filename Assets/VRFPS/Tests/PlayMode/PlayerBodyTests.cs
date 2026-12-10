@@ -150,6 +150,29 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Boots_StayPlanted_WhenHeadMovesLittle_StepBeyond()
+        {
+            Pose(new Vector3(-0.22f, -0.7f, 0f), new Vector3(0.22f, -0.7f, 0f));
+            yield return null; yield return null;
+            var boot = Body.Segment(PlayerBody.Part.BootL);
+            var start = boot.position;
+            Avatar.Head.position = BodyTestTools.Eyes + new Vector3(0.12f, 0f, 0.08f); // on se penche un peu
+            for (int i = 0; i < 20; i++) yield return null;
+            Assert.Less(Vector3.Distance(boot.position, start), 0.001f, "botte plantée");
+            Assert.IsFalse(Body.Feet.Left.Stepping || Body.Feet.Right.Stepping);
+            Avatar.Head.position = BodyTestTools.Eyes + new Vector3(0.45f, 0f, 0f); // un vrai pas de côté
+            bool bothInAir = false;
+            for (float t = 0f; t < 1.2f; t += Time.deltaTime)
+            {
+                bothInAir |= Body.Feet.Left.Stepping && Body.Feet.Right.Stepping;
+                yield return null;
+            }
+            Assert.IsFalse(bothInAir, "un seul pied en l'air à la fois");
+            Assert.Greater(Vector3.Distance(boot.position, start), 0.3f, "la botte a fait un pas");
+            Assert.Less(boot.position.y, 0.1f, "reposée au sol");
+        }
+
+        [UnityTest]
         public IEnumerator Backpack_HiddenWhileBagOpen()
         {
             Pose(new Vector3(-0.22f, -0.7f, 0f), new Vector3(0.22f, -0.7f, 0f));
