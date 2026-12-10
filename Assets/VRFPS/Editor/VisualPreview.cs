@@ -166,6 +166,36 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] captures prises OK");
         }
 
+        /// <summary>Balle posée à la main, culasse bloquée en arrière (2026-12-10) : pistolet, fusil d'assaut, précision.</summary>
+        public static void CaptureOpenChamber()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.6f, 0.7f);
+            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.42f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.2f, 0.18f, 0.16f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.5f;
+            sun.transform.rotation = Quaternion.Euler(35f, -120f, 0f);
+            var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+            foreach (var id in new[] { VRFPS.Core.WeaponId.Pistol, VRFPS.Core.WeaponId.Rifle, VRFPS.Core.WeaponId.Sniper })
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{id}.prefab"));
+                var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
+                float travel = VRFPS.Core.ActionRules.For(id).MaxTravel;
+                if (view.BoltLift) view.BoltLift.localRotation = Quaternion.Euler(0f, 0f, 60f);
+                view.ActionMoving.localPosition = view.HandleStaysForward ? Vector3.zero : view.ActionAxis * travel;
+                if (view.EjectionBolt)
+                    view.EjectionBolt.localScale = new Vector3(1f, 1f, VRFPS.Core.EjectionPort.BoltCover(travel, view.EjectionPortLength));
+                view.ChamberRound.SetActive(true);
+                var at = view.ChamberRound.transform.position;
+                Shoot(cam, at + go.transform.TransformDirection(new Vector3(0.22f, 0.10f, -0.02f)), at, $"openchamber_{id}", 20f);
+                Object.DestroyImmediate(go);
+            }
+            Debug.Log("[VRFPS] captures chambre ouverte OK");
+        }
+
         /// <summary>Pistolet à deux mains (soutien gauche sous la poignée), glissière entrouverte : balle chambrée visible.</summary>
         public static void CapturePistolSupport()
         {

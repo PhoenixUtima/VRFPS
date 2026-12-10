@@ -134,7 +134,7 @@ namespace VRFPS.EditorTools
                 v.EjectionBolt.localPosition = new Vector3(0.0140f, RiflePortY, RiflePortZ0);
                 v.EjectionPortLength = RiflePortLength;
                 // Balle de 5,56 affleurant la fenêtre : vue au contrôle de chambre.
-                v.ChamberRound = ChamberRoundAt(AmmoType.Rifle556, root.transform, new Vector3(0.0083f, RiflePortY, RiflePortZ0 + 0.001f));
+                v.ChamberRound = ChamberRoundAt(AmmoType.Rifle556, root.transform, new Vector3(0.0115f, RiflePortY, RiflePortZ0 + 0.001f)); // devant le fond (face x 0,0126) : vue entière
                 v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.020f, RiflePortY, RiflePortZ0 + RiflePortLength / 2f));
             }
             if (spec.Id == WeaponId.Sniper)

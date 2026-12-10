@@ -156,7 +156,8 @@ namespace VRFPS.Weapons
                 pressed[(int)hand] = down;
                 var model = _loadout.Inventory.Get(item).Model;
                 var fire = Control(item);
-                bool chambered = _mags.View(item).Chambered;
+                var chamber = _mags.Mirror.Chamber(item);
+                bool chambered = chamber != null && chamber.ReadyToFire; // balle posée, culasse encore bloquée : clic
                 if (down && !_triggerWasHeld[(int)hand] && !chambered && fire.Mode != FireMode.Safe)
                     AnyDryFire?.Invoke(this, model);
                 int shots = fire.Tick(now, down, chambered);

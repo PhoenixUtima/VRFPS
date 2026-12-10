@@ -67,6 +67,99 @@ namespace VRFPS.Tests
             Assert.IsFalse(l.TakeShell(HandSide.Left));
         }
 
+        /// <summary>Fusil d'assaut sans chargeur, chambre vide, culasse fermée ; une cartouche 5,56 dans la main gauche.</summary>
+        static ItemId RifleNoMag_RoundInLeft(MagazineLedger l)
+        {
+            var rifle = W(WeaponId.Rifle);
+            RifleMagInRight(l);
+            Assert.IsTrue(l.StripRound(HandSide.Right, out _));
+            Assert.IsTrue(l.PickRound(HandSide.Left, AmmoType.Rifle556));
+            Assert.IsTrue(l.StoreInChest(HandSide.Right));
+            Assert.IsTrue(l.TakeFromWeapon(rifle, HandSide.Right, true));
+            Assert.IsTrue(l.StoreInChest(HandSide.Right));
+            var c = l.Chamber(rifle);
+            c.Chambered = false;
+            c.BoltLocked = false;
+            return rifle;
+        }
+
+        // Demande utilisateur 2026-12-10 : « pour pouvoir mettre une balle seule la culasse doit être reculée (et
+        // bloquée) puis relockée puis ensuite tirer ».
+        [Test]
+        public void Chamber_BoltClosed_Refused()
+        {
+            var l = New();
+            var rifle = RifleNoMag_RoundInLeft(l);
+            Assert.IsFalse(l.ChamberRound(rifle, HandSide.Left), "culasse fermée : pas d'accès à la chambre");
+            Assert.AreEqual(AmmoType.Rifle556, l.RoundInHand(HandSide.Left));
+        }
+
+        [Test]
+        public void Chamber_BoltLocked_RoundPlaced_ReleaseThenFire()
+        {
+            var l = New();
+            var rifle = RifleNoMag_RoundInLeft(l);
+            l.Chamber(rifle).BoltLocked = true;
+            Assert.IsTrue(l.ChamberRound(rifle, HandSide.Left));
+            var c = l.Chamber(rifle);
+            Assert.IsTrue(c.Chambered);
+            Assert.IsTrue(c.BoltLocked, "la culasse reste bloquée en arrière");
+            Assert.IsFalse(l.ConsumeShot(rifle), "culasse ouverte : pas de tir");
+            Assert.IsTrue(c.Chambered, "la balle reste");
+            var r = l.ReleaseLock(rifle);
+            Assert.IsTrue(r.Chambered);
+            Assert.IsFalse(c.BoltLocked, "culasse relâchée");
+            Assert.IsTrue(l.ConsumeShot(rifle), "elle part");
+            Assert.IsTrue(c.BoltLocked, "puis culasse bloquée, sans chargeur");
+        }
+
+        [Test]
+        public void Chamber_BoltLocked_RackClosesOnPlacedRound()
+        {
+            var l = New();
+            var rifle = RifleNoMag_RoundInLeft(l);
+            l.Chamber(rifle).BoltLocked = true;
+            Assert.IsTrue(l.ChamberRound(rifle, HandSide.Left));
+            var r = l.Rack(rifle);
+            Assert.IsFalse(r.EjectedLive, "culasse déjà en arrière : rien n'est extrait");
+            Assert.IsTrue(r.Chambered);
+            Assert.IsFalse(l.Chamber(rifle).BoltLocked);
+            Assert.AreEqual(0, l.LooseRounds(AmmoType.Rifle556));
+        }
+
+        [Test]
+        public void Chamber_BoltLocked_LockOpenAgain_KeepsRound()
+        {
+            var l = New();
+            var rifle = RifleNoMag_RoundInLeft(l);
+            l.Chamber(rifle).BoltLocked = true;
+            Assert.IsTrue(l.ChamberRound(rifle, HandSide.Left));
+            var r = l.LockOpen(rifle);
+            Assert.IsFalse(r.EjectedLive);
+            Assert.IsTrue(l.Chamber(rifle).Chambered);
+            Assert.AreEqual(0, l.LooseRounds(AmmoType.Rifle556));
+        }
+
+        [Test]
+        public void Chamber_Sniper_BoltOpen_StaysOpenUntilClosed()
+        {
+            var l = New();
+            var sniper = W(WeaponId.Sniper);
+            Assert.IsTrue(l.TakeFromWeapon(sniper, HandSide.Right, true));
+            Assert.IsTrue(l.StripRound(HandSide.Right, out _));
+            Assert.IsTrue(l.PickRound(HandSide.Left, AmmoType.Sniper308));
+            l.Chamber(sniper).Chambered = false;
+            Assert.IsTrue(l.ChamberRound(sniper, HandSide.Left), "verrou ouvert (vérifié chez le joueur)");
+            var c = l.Chamber(sniper);
+            Assert.IsTrue(c.BoltLocked, "verrou encore ouvert, balle posée");
+            Assert.IsFalse(l.ConsumeShot(sniper));
+            var r = l.Rack(sniper);
+            Assert.IsFalse(r.EjectedLive, "fermer le verrou pousse la balle, sans l'éjecter");
+            Assert.IsTrue(c.Chambered);
+            Assert.IsFalse(c.BoltLocked);
+            Assert.IsTrue(l.ConsumeShot(sniper));
+        }
+
         [Test]
         public void Chamber_WeaponWithoutMag_ChambersAndCloses()
         {
@@ -83,8 +176,8 @@ namespace VRFPS.Tests
             Assert.IsTrue(l.ChamberRound(rifle, HandSide.Left));
             var c = l.Chamber(rifle);
             Assert.IsTrue(c.Chambered);
-            Assert.IsFalse(c.BoltLocked, "la culasse se ferme");
             Assert.IsNull(l.RoundInHand(HandSide.Left));
+            l.ReleaseLock(rifle);
             Assert.IsTrue(l.ConsumeShot(rifle), "elle part");
             Assert.IsTrue(l.Chamber(rifle).BoltLocked, "puis culasse bloquée, sans chargeur");
         }

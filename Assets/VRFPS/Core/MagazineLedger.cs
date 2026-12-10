@@ -172,14 +172,15 @@ namespace VRFPS.Core
         }
 
         /// <summary>
-        /// Un tir : refusé si l'arme est inconnue ou sa chambre vide. Sinon la chambre se vide, puis une balle est
+        /// Un tir : refusé si l'arme est inconnue, sa chambre vide ou sa culasse ouverte (balle posée à la main, culasse
+        /// encore bloquée en arrière). Sinon la chambre se vide, puis une balle est
         /// reprise du chargeur ou du tube ; à vide, la culasse reste bloquée. Arme à manœuvrer après chaque tir
         /// (<see cref="ActionRules.CyclesByHand"/>) : la douille reste dans la chambre, rien n'est repris.
         /// </summary>
         public bool ConsumeShot(ItemId weapon)
         {
             var c = Chamber(weapon);
-            if (c == null || !c.Chambered) return false;
+            if (c == null || !c.Chambered || c.BoltLocked) return false;
             c.Chambered = false;
             if (ActionRules.CyclesByHand(c.Model))
             {
@@ -200,6 +201,12 @@ namespace VRFPS.Core
         {
             var c = Chamber(weapon);
             if (c == null) return default;
+            if (c.BoltLocked && c.Chambered)
+            {
+                // Culasse déjà en arrière, balle posée à la main : elle se ferme dessus, rien n'est extrait.
+                c.BoltLocked = false;
+                return new RackResult(false, false, true);
+            }
             bool live = c.Chambered, spent = c.Spent;
             c.Chambered = false;
             c.Spent = false;
@@ -217,6 +224,7 @@ namespace VRFPS.Core
         {
             var c = Chamber(weapon);
             if (c == null || !ActionRules.HasBoltCatch(c.Model)) return default;
+            if (c.BoltLocked) return new RackResult(false, false, c.Chambered); // déjà bloquée : la balle posée reste
             bool live = c.Chambered, spent = c.Spent;
             c.Chambered = false;
             c.Spent = false;
@@ -421,7 +429,9 @@ namespace VRFPS.Core
 
         /// <summary>
         /// La cartouche de cette main entre dans la chambre d'une arme à chargeur, sans chargeur engagé, chambre vide, même
-        /// munition ; la culasse se ferme. Sinon refusé (elle reste en main).
+        /// munition, culasse ouverte : bloquée en arrière (arrêtoir), ou verrou tenu ouvert (fusil de précision, vérifié
+        /// chez le joueur). La culasse reste ouverte (<see cref="ChamberState.BoltLocked"/>) : il faut la relâcher
+        /// (<see cref="ReleaseLock"/>, <see cref="Rack"/>) avant de tirer. Sinon refusé (elle reste en main).
         /// </summary>
         public bool ChamberRound(ItemId weapon, HandSide hand)
         {
@@ -429,9 +439,10 @@ namespace VRFPS.Core
             var t = RoundInHand(hand);
             if (c == null || !t.HasValue || IsTube(c) || !c.Inserted.IsNone || c.Chambered) return false;
             if (WeaponCatalog.Get(c.Model).Ammo != t.Value) return false;
+            if (ActionRules.HasBoltCatch(c.Model) && !c.BoltLocked) return false;
             c.Chambered = true;
             c.Spent = false;
-            c.BoltLocked = false;
+            c.BoltLocked = true;
             SetRound(hand, null);
             return true;
         }

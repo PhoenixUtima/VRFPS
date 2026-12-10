@@ -34,6 +34,8 @@ namespace VRFPS.Core
         public bool BoltLocked;
         /// <summary>Douille vide restée dans la chambre (arme à manœuvrer après chaque tir) : éjectée à la manœuvre.</summary>
         public bool Spent;
+        /// <summary>Prête à tirer : balle chambrée, culasse fermée (une balle posée à la main culasse bloquée ne part pas).</summary>
+        public bool ReadyToFire => Chambered && !BoltLocked;
 
         public ChamberState(ItemId weapon, WeaponId model)
         {

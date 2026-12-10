@@ -192,8 +192,33 @@ namespace VRFPS.Tests
             yield return Frames(4);
             var c = Mags.Mirror.Chamber(Rifle);
             Assert.IsTrue(c.Chambered, "chambrée");
-            Assert.IsFalse(c.BoltLocked, "culasse fermée");
+            Assert.IsTrue(c.BoltLocked, "culasse encore bloquée en arrière (demande 2026-12-10)");
+            Assert.IsFalse(c.ReadyToFire, "il faut la relâcher avant de tirer");
             Assert.IsFalse(Loose.Holds(HandSide.Left));
+            Assert.IsTrue(Rig.Current.ChamberRound.activeSelf, "balle posée vue dans la fenêtre ouverte");
+            Assert.IsTrue(Mags.ServerReleaseLock(Rifle));
+            yield return Frames(3);
+            Assert.IsTrue(Mags.Mirror.Chamber(Rifle).ReadyToFire, "culasse relâchée sur la balle");
+            Assert.IsFalse(Rig.Current.ChamberRound.activeSelf, "culasse fermée : plus vue");
+        }
+
+        [UnityTest]
+        public IEnumerator HeldRound_NearPort_BoltClosed_StaysInHand()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(Rifle, HandSide.Right));
+            yield return Frames(2);
+            Mags.ServerForceState(Rifle, 0, false);
+            Assert.IsTrue(Mags.ServerTakeFromWeapon(Rifle, HandSide.Left));
+            Assert.IsTrue(Mags.ServerStore(HandSide.Left));
+            yield return RoundInLeft();
+            if (Mags.Mirror.Chamber(Rifle).BoltLocked) Assert.IsTrue(Mags.ServerReleaseLock(Rifle));
+            yield return Frames(3);
+            Assert.IsFalse(Mags.Mirror.Chamber(Rifle).BoltLocked);
+            Avatar.LeftHand.position = Rig.Current.ChamberPort.position;
+            yield return Frames(4);
+            Assert.IsTrue(Loose.Holds(HandSide.Left), "culasse fermée : la balle reste en main");
+            Assert.IsFalse(Mags.Mirror.Chamber(Rifle).Chambered);
         }
 
         [UnityTest]

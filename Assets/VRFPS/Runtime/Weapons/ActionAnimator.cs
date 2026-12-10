@@ -136,13 +136,15 @@ namespace VRFPS.Weapons
 
         /// <summary>
         /// Contrôle de chambre : glissière (ou pompe) entrouverte à la main sans avoir franchi le seuil, avec une balle
-        /// chambrée ou une douille tirée (fusil à pompe : vue dans la fenêtre d'éjection).
+        /// chambrée ou une douille tirée (fusil à pompe : vue dans la fenêtre d'éjection). Aussi : balle posée à la main
+        /// dans la chambre, culasse encore ouverte (2026-12-10).
         /// </summary>
         public bool ShowsChamberedRound(WeaponView v)
         {
+            var c = _mags ? _mags.Mirror.Chamber(v.Item) : null;
+            if (c != null && c.Chambered && c.BoltLocked) return true;
             if (!IsManual(v)) return false;
             bool opened = IsOwner ? _localOpened : Manual.Value.Opened;
-            var c = _mags ? _mags.Mirror.Chamber(v.Item) : null;
             return !opened && c != null && (c.Chambered || c.Spent) && TravelOf(v) > ActionRules.HomeEpsilon;
         }
 

@@ -110,6 +110,9 @@ namespace VRFPS.Weapons
             (_stroke != null && _item == weapon && _stroke.IsOpen) || (_pump != null && _pumpItem == weapon && _pump.IsOpen)
             || (_bolt != null && _boltItem == weapon && _bolt.IsOpen);
 
+        /// <summary>Verrou de cette arme tiré en arrière (fenêtre ouverte) : on peut y poser une balle à la main.</summary>
+        public bool BoltOpenBack(ItemId weapon) => _bolt != null && _boltItem == weapon && _bolt.Ejected;
+
         /// <summary>Main qui tient la pompe (main du canon d'un fusil à pompe tenu à deux mains), null sinon.</summary>
         public HandSide? PumpHand => _pump != null ? _pumpHand : null;
 
@@ -375,7 +378,7 @@ namespace VRFPS.Weapons
                 var c = _mags ? _mags.Mirror.Chamber(item) : null;
                 if (c != null && v && v.Item == item && FxManager.Instance)
                 {
-                    if (c.Chambered)
+                    if (c.Chambered && !c.BoltLocked) // balle posée culasse bloquée : rien n'est extrait
                     {
                         ushort id = _loose ? _loose.EjectLive(v, model) : (ushort)0;
                         if (id != 0) _ejectId = id;

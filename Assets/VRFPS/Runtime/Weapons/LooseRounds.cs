@@ -39,6 +39,7 @@ namespace VRFPS.Weapons
         ChestRig _chest;
         ShellBandolier _shells;
         PlayerInputs _inputs;
+        ActionGrip _action;
 
         readonly Dictionary<ushort, (GameObject go, AmmoType type)> _ground = new Dictionary<ushort, (GameObject, AmmoType)>();
         ushort _nextId = 1;
@@ -88,6 +89,7 @@ namespace VRFPS.Weapons
             _rig = GetComponent<WeaponRig>();
             _chest = GetComponent<ChestRig>();
             _shells = GetComponent<ShellBandolier>();
+            _action = GetComponent<ActionGrip>();
         }
 
         public override void OnNetworkSpawn()
@@ -316,7 +318,11 @@ namespace VRFPS.Weapons
             }
         }
 
-        /// <summary>Près de la fenêtre d'éjection de l'arme de l'autre main, sans chargeur, chambre vide, bonne munition : chambrée.</summary>
+        /// <summary>
+        /// Près de la fenêtre d'éjection de l'arme de l'autre main, sans chargeur, chambre vide, bonne munition, culasse
+        /// ouverte (bloquée en arrière, ou verrou tiré) : posée dans la chambre ; la culasse reste ouverte, à relâcher
+        /// avant de tirer (demande 2026-12-10).
+        /// </summary>
         bool TryChamber(HandSide hand, AmmoType type)
         {
             var v = _rig ? _rig.Current : null;
@@ -327,9 +333,11 @@ namespace VRFPS.Weapons
             if (!palm || Vector3.Distance(palm.position, v.ChamberPort.position) > ChamberReach) return false;
             var c = _mags.Mirror.Chamber(v.Item);
             if (c == null || !c.Inserted.IsNone || c.Chambered) return false;
+            bool open = ActionRules.HasBoltCatch(v.Id) ? c.BoltLocked : _action && _action.BoltOpenBack(v.Item);
+            if (!open) return false;
             _mags.RequestChamberRound(v.Item, hand);
             Forget(hand);
-            ManeuverSounds.Play(this, v.Id == WeaponId.Sniper ? SoundId.BoltClose : SoundId.SlideRelease, v.ChamberPort.position, 0.8f);
+            ManeuverSounds.Play(this, SoundId.CasingBrass, v.ChamberPort.position, 0.4f);
             Haptics.Pulse(hand, 0.35f, 0.03f);
             Haptics.Pulse(Other(hand), 0.3f, 0.04f);
             return true;
