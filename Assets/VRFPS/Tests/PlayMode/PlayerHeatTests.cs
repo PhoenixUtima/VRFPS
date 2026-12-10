@@ -76,14 +76,31 @@ namespace VRFPS.Tests
             var rp = AddBlock(Rig.ViewOf(pistol));
             var rr = AddBlock(Rig.ViewOf(rifle));
             yield return null;
-            Heat.Shot(WeaponId.Rifle);
-            Heat.Shot(WeaponId.Rifle);
+            Heat.Shot(rifle);
+            Heat.Shot(rifle);
             yield return null;
             Assert.AreEqual(2f * HeatModel.PerShot, HeatOf(rr), 0.01f, "le fusil chauffe");
             Assert.AreEqual(0f, HeatOf(rp), 1e-4f, "le pistolet reste froid");
-            Heat.Shot(WeaponId.Pistol);
+            Heat.Shot(pistol);
             yield return null;
             Assert.Greater(HeatOf(rp), 0f, "le pistolet chauffe à son tour");
+        }
+
+        [UnityTest]
+        public IEnumerator TwoCopiesSameModel_OnlyTheFiringCopyHeats()
+        {
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            Assert.IsTrue(Loadout.TakeFromRack(WeaponId.Rifle, HandSide.Left), "second fusil au râtelier");
+            yield return null; yield return null;
+            var right = Loadout.Loadout.Value.InHand(HandSide.Right).Value;
+            var left = Loadout.Loadout.Value.InHand(HandSide.Left).Value;
+            var rr = AddBlock(Rig.ViewOf(right));
+            var rl = AddBlock(Rig.ViewOf(left));
+            yield return null;
+            PlayerObj.GetComponent<WeaponFiring>().OwnerTick(h => h == HandSide.Right, Time.time);
+            yield return null;
+            Assert.AreEqual(HeatModel.PerShot, HeatOf(rr), 0.01f, "le fusil qui tire chauffe");
+            Assert.AreEqual(0f, HeatOf(rl), 1e-4f, "l'autre fusil du même modèle reste froid");
         }
 
         [UnityTest]
@@ -103,15 +120,15 @@ namespace VRFPS.Tests
         public IEnumerator Shot_WarmsTheWeaponInHand_Only()
         {
             yield return HoldRifle();
-            Heat.Shot(WeaponId.Sniper);
+            Heat.Shot(Loadout.Inventory.FindModel(WeaponId.Sniper).Value);
             yield return null;
             var r = Rig.Current.GetComponentInChildren<Renderer>();
             Assert.AreEqual(0f, HeatOf(r), 1e-4f, "une autre arme a tiré");
-            Heat.Shot(WeaponId.Rifle);
-            Heat.Shot(WeaponId.Rifle);
+            Heat.Shot(Rig.Current.Item);
+            Heat.Shot(Rig.Current.Item);
             yield return null;
             Assert.AreEqual(2f * HeatModel.PerShot, HeatOf(r), 0.01f);
-            Assert.Greater(Heat.HeatOf(WeaponId.Rifle), 0f);
+            Assert.Greater(Heat.HeatOf(Rig.Current.Item), 0f);
         }
     }
 }

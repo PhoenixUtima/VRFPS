@@ -8,13 +8,15 @@ namespace VRFPS.Sights
     /// <summary>
     /// Chaleur d'un joueur vue par la lunette thermique, sur chaque machine : corps et mains à HeatModel.Player ; arme en
     /// tenue (une par main) chauffée par ses tirs (WeaponFiring.AnyShot, levé chez tous) puis refroidie. Les armes rangées
-    /// (étuis) et leurs viseurs restent à la chaleur ambiante. Chaleur par modèle d'arme.
+    /// (étuis) et leurs viseurs restent à la chaleur ambiante. Chaleur par exemplaire (deux armes du même modèle chauffent
+    /// chacune de leurs tirs).
     /// </summary>
     public class PlayerHeat : MonoBehaviour
     {
         WeaponRig _rig;
         WeaponFiring _firing;
-        readonly float[] _heat = new float[System.Enum.GetValues(typeof(WeaponId)).Length];
+        readonly Dictionary<ItemId, float> _heat = new Dictionary<ItemId, float>();
+        readonly List<ItemId> _items = new List<ItemId>();
         readonly Dictionary<WeaponView, List<Renderer>> _weapons = new Dictionary<WeaponView, List<Renderer>>();
         readonly Dictionary<WeaponView, float> _applied = new Dictionary<WeaponView, float>();
         readonly List<WeaponView> _views = new List<WeaponView>();
@@ -31,28 +33,35 @@ namespace VRFPS.Sights
 
         void OnAnyShot(WeaponFiring firing, WeaponId id, Vector3 origin, Vector3 direction)
         {
-            if (firing && firing == _firing) Shot(id);
+            if (!firing || firing != _firing) return;
+            var view = firing.ViewFor(id, origin); // deux armes du même modèle : celle dont la bouche a tiré
+            if (view && !view.Item.IsNone) Shot(view.Item);
         }
 
-        public void Shot(WeaponId id)
-        {
-            if ((int)id < _heat.Length) _heat[(int)id] = HeatModel.AfterShot(_heat[(int)id]);
-        }
+        public void Shot(ItemId item) => _heat[item] = HeatModel.AfterShot(HeatOf(item));
 
-        public float HeatOf(WeaponId id) => (int)id < _heat.Length ? _heat[(int)id] : 0f;
+        public float HeatOf(ItemId item) => _heat.TryGetValue(item, out var h) ? h : 0f;
 
         void LateUpdate()
         {
-            for (int i = 0; i < _heat.Length; i++) _heat[i] = HeatModel.Cool(_heat[i], Time.deltaTime);
+            _items.Clear();
+            _items.AddRange(_heat.Keys);
+            foreach (var item in _items)
+            {
+                float h = HeatModel.Cool(_heat[item], Time.deltaTime);
+                if (h < 1e-4f) _heat.Remove(item); // refroidie : retour à 0
+                else _heat[item] = h;
+            }
 
             if (!SameViews() || transform.hierarchyCount != _hierarchyCount) Collect();
 
             foreach (var kv in _weapons)
             {
                 if (!kv.Key) continue;
-                float h = HeatOf(kv.Key.Id);
+                float h = HeatOf(kv.Key.Item);
                 float applied = _applied.TryGetValue(kv.Key, out var a) ? a : float.NaN;
-                if (!(Mathf.Abs(h - applied) > 1e-3f || (h == 0f && applied != 0f))) continue;
+                // NaN : renderers recollectés (une douille ou un viseur a changé la hiérarchie) : à reposer même chaude.
+                if (!(float.IsNaN(applied) || Mathf.Abs(h - applied) > 1e-3f || (h == 0f && applied != 0f))) continue;
                 foreach (var r in kv.Value) if (r) HeatSource.Set(r, h);
                 _applied[kv.Key] = h;
             }

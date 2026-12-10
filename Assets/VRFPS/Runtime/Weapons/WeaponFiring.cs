@@ -34,8 +34,8 @@ namespace VRFPS.Weapons
         readonly bool[] _triggerWasHeld = new bool[2];
         uint _seq;
 
-        /// <summary>Chez le propriétaire : un tir vient de partir.</summary>
-        public event Action<WeaponId> LocalShot;
+        /// <summary>Chez le propriétaire : un tir de cet exemplaire vient de partir.</summary>
+        public event Action<ItemId, WeaponId> LocalShot;
 
         // ---------- Événements pour les effets (sons, particules), levés sur chaque machine ----------
         /// <summary>Un tir part (chez le tireur immédiatement, chez les autres à réception). Bouche du canon : position, direction.</summary>
@@ -184,7 +184,7 @@ namespace VRFPS.Weapons
             uint seq = _mags ? _mags.NextSeq() : ++_seq; // même suite que les manœuvres prédites
             if (_mags) _mags.PredictShot(item, seq);
             FireRpc(item.Value, origin, direction, seq);
-            if (TryModelOf(item, out var model)) LocalShot?.Invoke(model);
+            if (TryModelOf(item, out var model)) LocalShot?.Invoke(item, model);
         }
 
         void OnFireModePressed(HandSide hand) => OwnerCycleMode(hand);

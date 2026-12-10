@@ -60,8 +60,9 @@ namespace VRFPS.Weapons
         float _localTravel;
         bool _localOpened;
         float _localLift;
-        float _shotAt = -1f;
-        WeaponId _shotModel;
+        /// <summary>Heure du dernier tir de chaque exemplaire (deux armes du même modèle reculent chacune de leurs tirs).</summary>
+        readonly System.Collections.Generic.Dictionary<ItemId, float> _shotAt = new System.Collections.Generic.Dictionary<ItemId, float>();
+        readonly System.Collections.Generic.List<ItemId> _stale = new System.Collections.Generic.List<ItemId>();
 
         /// <summary>Reculs joués par cette instance (tests).</summary>
         public int ShotsSeen { get; private set; }
@@ -87,14 +88,22 @@ namespace VRFPS.Weapons
             if (_mags) _mags.RackEjected -= OnRackEjected;
         }
 
-        void OnLocalShot(WeaponId id) { if (IsOwner) Kick(id); }
+        void OnLocalShot(ItemId item, WeaponId _) { if (IsOwner) Kick(item); }
 
-        void OnAnyShot(WeaponFiring f, WeaponId id, Vector3 _, Vector3 __) { if (f == _firing && !IsOwner) Kick(id); }
-
-        void Kick(WeaponId id)
+        void OnAnyShot(WeaponFiring f, WeaponId id, Vector3 muzzle, Vector3 _)
         {
-            _shotAt = Time.time;
-            _shotModel = id;
+            if (f != _firing || IsOwner) return;
+            var v = f.ViewFor(id, muzzle); // deux armes du même modèle : celle dont la bouche a tiré
+            Kick(v ? v.Item : ItemId.None);
+        }
+
+        void Kick(ItemId item)
+        {
+            float now = Time.time;
+            _stale.Clear();
+            foreach (var kv in _shotAt) if (now - kv.Value > 1f) _stale.Add(kv.Key); // recul fini depuis longtemps
+            foreach (var k in _stale) _shotAt.Remove(k);
+            if (!item.IsNone) _shotAt[item] = now;
             ShotsSeen++;
         }
 
@@ -154,7 +163,7 @@ namespace VRFPS.Weapons
             if (IsManual(v)) return IsOwner ? _localTravel : Manual.Value.Travel;
             var c = _mags ? _mags.Mirror.Chamber(v.Item) : null;
             if (c != null && c.BoltLocked) return ActionRules.For(v.Id).MaxTravel;
-            return RecoilTravel(v.Id, _shotAt >= 0f && _shotModel == v.Id ? Time.time - _shotAt : -1f);
+            return RecoilTravel(v.Id, _shotAt.TryGetValue(v.Item, out var at) ? Time.time - at : -1f);
         }
 
         /// <summary>Levée affichée du levier du verrou de cette vue (0 : rabaissé).</summary>

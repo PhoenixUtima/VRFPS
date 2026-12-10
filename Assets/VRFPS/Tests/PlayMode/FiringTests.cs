@@ -246,6 +246,22 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator TwoCopiesSameModel_ShotRecoilsOnlyTheFiringCopy()
+        {
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            Assert.IsTrue(Loadout.TakeFromRack(WeaponId.Rifle, HandSide.Left), "second fusil au râtelier");
+            yield return null; yield return null;
+            var right = Rig.ViewOf(Loadout.Loadout.Value.InHand(HandSide.Right).Value);
+            var left = Rig.ViewOf(Loadout.Loadout.Value.InHand(HandSide.Left).Value);
+            Assert.AreNotSame(right, left);
+            var anim = m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<ActionAnimator>();
+            Firing.OwnerTick(h => h == HandSide.Right, Time.time);
+            Assert.Greater(anim.TravelOf(right), 0.005f, "le fusil qui tire recule");
+            Assert.AreEqual(0f, anim.TravelOf(left), 1e-5f, "l'autre fusil du même modèle ne bouge pas");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator Server_AcceptsBothHeldItems()
         {
             var t = Target(new Vector3(1f, 1f, 0.2f));
