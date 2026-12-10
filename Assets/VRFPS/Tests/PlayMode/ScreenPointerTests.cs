@@ -246,6 +246,31 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator TwoWeapons_NoLaser_TriggerFires()
+        {
+            yield return Ready(armed: false);
+            var loadout = HostObj.GetComponent<PlayerLoadout>();
+            Assert.IsTrue(loadout.Equip(WeaponId.Pistol, HandSide.Left));
+            Assert.IsTrue(loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            var tablet = OpenFloating();
+            yield return null; yield return null;
+            AimHand(HandSide.Right, tablet.ButtonCenter(ObjetsTab));
+            AimHand(HandSide.Left, tablet.ButtonCenter(ObjetsTab));
+            yield return null;
+            Assert.IsNull(Pointer.LaserHand, "deux armes en main : pas de main pour le laser");
+            Assert.IsFalse(Pointer.LaserVisible, "pas de laser");
+            Assert.IsFalse(Pointer.ConsumeTrigger(true), "la gâchette n'est pas avalée");
+            Pointer.ConsumeTrigger(false);
+            var mags = HostObj.GetComponent<PlayerMagazines>();
+            var rifle = loadout.Loadout.Value.InHand(HandSide.Right).Value;
+            int before = mags.View(rifle).Magazine;
+            HostObj.GetComponent<WeaponFiring>().OwnerTick(h => h == HandSide.Right, Time.time);
+            for (int i = 0; i < 4; i++) yield return null;
+            Assert.AreEqual(before - 1, mags.View(rifle).Magazine, "la gâchette tire normalement");
+            Assert.AreEqual(MenuPage.Partie, tablet.Model.Page, "aucun clic sur la tablette");
+        }
+
+        [UnityTest]
         public IEnumerator ClosedTablet_NotAimed()
         {
             yield return Ready(armed: false);

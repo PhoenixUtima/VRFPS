@@ -61,8 +61,9 @@ namespace VRFPS.Player
         bool Armed => _rig && _rig.Current && _rig.Current.Muzzle && _loadout && _loadout.SoleItem.HasValue;
 
         /// <summary>
-        /// Main du laser : la main de tir si une arme est tenue ; sinon la main forte, null si elle tient un objet
-        /// (douille, cartouche, chargeur).
+        /// Main du laser : la main de tir si une seule arme est tenue ; sinon la main forte, null si elle tient un
+        /// objet (douille, cartouche, chargeur). Si la main forte tient une arme, l'autre main la remplace quand elle
+        /// est libre ; deux armes en main : pas de laser (les gâchettes tirent).
         /// </summary>
         public HandSide? LaserHand
         {
@@ -70,11 +71,20 @@ namespace VRFPS.Player
             {
                 if (Armed) return _loadout.SoleGrip?.FiringHand;
                 var hand = _holsters && _holsters.LeftHanded ? HandSide.Left : HandSide.Right;
-                if (_casings && _casings.Shown(hand)) return null;
-                var m = _mags ? _mags.Mirror : null;
-                if (m != null && (m.ShellInHand(hand) || m.RoundInHand(hand).HasValue || m.InHand(hand) != null)) return null;
-                return hand;
+                if (!HoldsWeapon(hand)) return HoldsObject(hand) ? (HandSide?)null : hand;
+                var other = hand == HandSide.Left ? HandSide.Right : HandSide.Left;
+                return HoldsWeapon(other) || HoldsObject(other) ? (HandSide?)null : other;
             }
+        }
+
+        bool HoldsWeapon(HandSide hand) => _loadout && !_loadout.HandFree(hand);
+
+        /// <summary>Cette main tient une douille, une cartouche ou un chargeur.</summary>
+        bool HoldsObject(HandSide hand)
+        {
+            if (_casings && _casings.Shown(hand)) return true;
+            var m = _mags ? _mags.Mirror : null;
+            return m != null && (m.ShellInHand(hand) || m.RoundInHand(hand).HasValue || m.InHand(hand) != null);
         }
 
         bool Ray(out Vector3 origin, out Vector3 dir)
