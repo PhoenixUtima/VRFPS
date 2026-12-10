@@ -129,7 +129,7 @@ namespace VRFPS.Tests
             Assert.IsFalse(ClientLoadout.Recall(copy), "pas la sienne : refus local");
             // Client trafiqué : demande de rappel envoyée quand même.
             typeof(PlayerLoadout).GetMethod("ClaimDroppedRpc", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(ClientLoadout, new object[] { copy.NetworkObjectId, rifle.Value, true, default(RpcParams) });
+                .Invoke(ClientLoadout, new object[] { copy.NetworkObjectId, rifle.Value, true, (byte)0, default(RpcParams) });
             yield return Frames(10);
             Assert.IsTrue(HostCopy(rifle), "l'hôte a refusé : l'arme reste au sol");
             Assert.AreEqual(HostId, HostCopy(rifle).Carrier);

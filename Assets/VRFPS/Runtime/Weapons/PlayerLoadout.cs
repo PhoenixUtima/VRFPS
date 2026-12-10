@@ -336,7 +336,7 @@ namespace VRFPS.Weapons
         /// <summary>
         /// Propriétaire : ramasse une arme au sol, la sienne ou celle d'un autre — par la poignée, par le canon (elle
         /// pend depuis la main), ou n'importe où ailleurs (<see cref="GripPart.Free"/>) : tenue là où elle a été
-        /// attrapée, sans bouger. Prise prédite ; l'hôte la réserve au premier preneur (<see cref="ClaimDroppedRpc"/>).
+        /// attrapée, sans bouger. Prise prédite ; l'hôte la réserve au premier preneur, main à portée (<see cref="ClaimDroppedRpc"/>).
         /// </summary>
         public bool PickUp(DroppedWeapon weapon, HandSide hand, GripPart part)
         {
@@ -354,7 +354,7 @@ namespace VRFPS.Weapons
             }
             Hold(picked.Item, hand, part, anchor);
             weapon.Hide();
-            ClaimDroppedRpc(weapon.NetworkObjectId, weapon.Item.Value, false);
+            ClaimDroppedRpc(weapon.NetworkObjectId, weapon.Item.Value, false, (byte)hand);
             return true;
         }
 
@@ -399,17 +399,17 @@ namespace VRFPS.Weapons
                 Publish();
             }
             weapon.Hide();
-            ClaimDroppedRpc(weapon.NetworkObjectId, weapon.Item.Value, true);
+            ClaimDroppedRpc(weapon.NetworkObjectId, weapon.Item.Value, true, 0);
             if (toBag) ReturnedToRackRpc(weapon.Item.Value); // après la prise : ses balles sont oubliées (exemplaire neuf à la sortie)
             return true;
         }
 
         /// <summary>
         /// Hôte : premier preneur servi. L'arme au sol disparaît ; ses balles passent du registre de l'ancien porteur
-        /// à celui du preneur. Arme déjà prise ou disparue → refus.
+        /// à celui du preneur. Arme déjà prise ou disparue, ou (ramassage) main déclarée hors de portée → refus.
         /// </summary>
         [Rpc(SendTo.Server)]
-        void ClaimDroppedRpc(ulong networkObjectId, uint item, bool recall, RpcParams rpc = default)
+        void ClaimDroppedRpc(ulong networkObjectId, uint item, bool recall, byte hand, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return;
             var id = new ItemId(item);
@@ -417,7 +417,8 @@ namespace VRFPS.Weapons
             if (NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(networkObjectId, out var no))
                 w = no.GetComponent<DroppedWeapon>();
             if (!w || w.Item != id
-                || recall && !RecallRules.ServerAccepts(Mode, w.Carrier, OwnerClientId, Vector3.Distance(HeadPosition, w.transform.position)))
+                || recall && !RecallRules.ServerAccepts(Mode, w.Carrier, OwnerClientId, Vector3.Distance(HeadPosition, w.transform.position))
+                || !recall && !HandInReach(w, hand))
             {
                 ClaimRefusedRpc(item);
                 return;
@@ -429,6 +430,15 @@ namespace VRFPS.Weapons
                 if (from) from.ServerHandOver(id, GetComponent<PlayerMagazines>());
             }
             no.Despawn(true);
+        }
+
+        /// <summary>Hôte : la main déclarée (vue par l'hôte) est à portée de l'arme au sol.</summary>
+        bool HandInReach(DroppedWeapon w, byte hand)
+        {
+            if (hand > (byte)HandSide.Right) return false;
+            var avatar = GetComponent<PlayerAvatar>();
+            var palm = avatar ? avatar.Hand((HandSide)hand) : null;
+            return palm && w.ServerInReach(palm.position);
         }
 
         /// <summary>Propriétaire : prise refusée (un autre l'a eue d'abord) — l'arme quitte la main, la copie réapparaît.</summary>

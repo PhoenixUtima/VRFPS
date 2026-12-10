@@ -70,6 +70,31 @@ namespace VRFPS.Tests
             AssertOnTimeout("le client ne voit pas l'arme au sol");
         }
 
+        static readonly Vector3 DropPoint = new Vector3(0.5f, 1.2f, 0.5f);
+
+        /// <summary>Le client pose sa main ici et attend que l'hôte la voie (l'hôte vérifie la portée du ramassage).</summary>
+        IEnumerator ClientHandAt(Vector3 p, HandSide side = HandSide.Right)
+        {
+            m_PlayerNetworkObjects[ClientId][ClientId].GetComponent<PlayerAvatar>().Hand(side).position = p;
+            var seen = m_PlayerNetworkObjects[HostId][ClientId].GetComponent<PlayerAvatar>().Hand(side);
+            yield return WaitForConditionOrTimeOut(() => Vector3.Distance(seen.position, p) < 0.01f);
+            AssertOnTimeout("main du client pas reçue par l'hôte");
+        }
+
+        [UnityTest]
+        public IEnumerator FarHand_PickUpRefusedByHost_StaysOnGround()
+        {
+            yield return HostDropsRifle(0);
+            ClientFreesLongGunSlot();
+            yield return ClientHandAt(DropPoint + new Vector3(0f, 0f, 6f));
+            Assert.IsTrue(ClientLoadout.PickUp(On(m_ClientNetworkManagers[0], HostRifle), HandSide.Right, GripPart.Grip),
+                "client trafiqué : prise prédite de loin");
+            yield return WaitForConditionOrTimeOut(() => !ClientLoadout.Inventory.Contains(HostRifle));
+            AssertOnTimeout("l'hôte a accepté un ramassage à 6 m");
+            Assert.IsNotNull(On(m_ServerNetworkManager, HostRifle), "l'arme reste au sol");
+            Assert.IsNotNull(HostMags.Server.Chamber(HostRifle), "ses balles restent à l'hôte");
+        }
+
         /// <summary>Le client repose son fusil d'assaut (deux armes longues au plus) : place libre pour celui de l'hôte.</summary>
         void ClientFreesLongGunSlot()
         {
@@ -108,6 +133,7 @@ namespace VRFPS.Tests
         public IEnumerator HandsFull_PickUpRefused_FreeHand_PicksUpDespiteFullHolsters()
         {
             yield return HostDropsRifle(0);
+            yield return ClientHandAt(DropPoint);
             var pistol = WeaponInventory.StarterItem(ClientId, WeaponId.Pistol);
             var rifle = WeaponInventory.StarterItem(ClientId, WeaponId.Rifle);
             Assert.IsTrue(ClientLoadout.Equip(pistol, HandSide.Left));
@@ -135,6 +161,7 @@ namespace VRFPS.Tests
         {
             yield return HostDropsRifle(5);
             ClientFreesLongGunSlot();
+            yield return ClientHandAt(DropPoint);
             var w = On(m_ClientNetworkManagers[0], HostRifle);
             Assert.AreEqual(Optic.RedDot, w.Slot.Optic);
             Assert.IsTrue(ClientLoadout.PickUp(w, HandSide.Right, GripPart.Grip), "n'importe qui ramasse");
@@ -152,6 +179,7 @@ namespace VRFPS.Tests
         {
             yield return HostDropsRifle(5);
             ClientFreesLongGunSlot();
+            yield return ClientHandAt(DropPoint);
             var w = On(m_ClientNetworkManagers[0], HostRifle);
             // L'état partagé du client annonce l'arme avant la demande de prise.
             Assert.IsTrue(ClientLoadout.Inventory.TryAddInHand(DroppedWeapon.StateFrom(w)));
@@ -173,6 +201,8 @@ namespace VRFPS.Tests
         {
             yield return HostDropsRifle(0);
             ClientFreesLongGunSlot();
+            yield return ClientHandAt(DropPoint);
+            m_PlayerNetworkObjects[HostId][HostId].GetComponent<PlayerAvatar>().RightHand.position = DropPoint;
             Assert.IsTrue(ClientLoadout.PickUp(On(m_ClientNetworkManagers[0], HostRifle), HandSide.Right, GripPart.Grip));
             Assert.IsTrue(HostLoadout.PickUp(On(m_ServerNetworkManager, HostRifle), HandSide.Right, GripPart.Grip));
             yield return WaitForConditionOrTimeOut(() => !ClientLoadout.Inventory.Contains(HostRifle));
@@ -189,6 +219,7 @@ namespace VRFPS.Tests
         {
             yield return HostDropsRifle(0);
             ClientFreesLongGunSlot();
+            yield return ClientHandAt(DropPoint);
             var w = On(m_ClientNetworkManagers[0], HostRifle);
             var state = DroppedWeapon.StateFrom(w);
             Assert.IsTrue(ClientLoadout.PickUp(w, HandSide.Right, GripPart.Grip));

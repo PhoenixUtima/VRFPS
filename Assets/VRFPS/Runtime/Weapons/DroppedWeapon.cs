@@ -170,6 +170,22 @@ namespace VRFPS.Weapons
             if (View) View.gameObject.SetActive(true);
         }
 
+        /// <summary>
+        /// Portée de ramassage vérifiée par l'hôte : le contact de la main (<see cref="GripModel.ContactTolerance"/>) plus la
+        /// marge de l'hôte (<see cref="RecallRules.ServerSlack"/> : main et arme ne sont pas tout à fait au même endroit
+        /// sur chaque machine).
+        /// </summary>
+        public const float ServerPickUpReach = GripModel.ContactTolerance + RecallRules.ServerSlack;
+
+        /// <summary>Hôte : la paume déclarée est à portée de l'arme (son enveloppe, ou à défaut son origine).</summary>
+        public bool ServerInReach(Vector3 palm)
+        {
+            bool shown = View && View.gameObject.activeInHierarchy; // copie cachée (l'hôte la ramasse) : pas d'enveloppe
+            float d = shown ? WeaponDisplay.SurfaceDistance(Body, palm) : float.PositiveInfinity;
+            if (float.IsInfinity(d)) d = Vector3.Distance(transform.position, palm);
+            return d <= ServerPickUpReach;
+        }
+
         /// <summary>Distances paume → poignée, canon et volume de l'arme (∞ si invisible).</summary>
         public void Distances(Vector3 palm, out float grip, out float barrel, out float body)
         {
