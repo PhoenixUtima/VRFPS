@@ -1,0 +1,139 @@
+using NUnit.Framework;
+using UnityEngine;
+using VRFPS.Core;
+
+namespace VRFPS.Tests
+{
+    /// <summary>Corps touché par un rayon, santé, décisions de tir des bots.</summary>
+    public class BotRulesTests
+    {
+        static readonly Pose Eyes = new Pose(new Vector3(0f, 1.65f, 10f), Quaternion.Euler(0f, 180f, 0f));
+
+        static HitZone? Shoot(Vector3 from, Vector3 at, Pose? eyes = null) =>
+            BodyHit.Ray(from, (at - from).normalized, eyes ?? Eyes, 0f, 100f, out _, out var z) ? z : (HitZone?)null;
+
+        [Test]
+        public void Ray_FindsTheZone()
+        {
+            var gun = new Vector3(0f, 1.5f, 0f);
+            Assert.AreEqual(HitZone.Head, Shoot(gun, new Vector3(0f, 1.65f, 10f)));
+            Assert.AreEqual(HitZone.Torso, Shoot(gun, new Vector3(0f, 1.2f, 10f)));
+            Assert.AreEqual(HitZone.Legs, Shoot(gun, new Vector3(0f, 0.4f, 10f)));
+        }
+
+        [Test]
+        public void Ray_Misses_Beside_Above_Behind_AndTooFar()
+        {
+            var gun = new Vector3(0f, 1.5f, 0f);
+            Assert.IsNull(Shoot(gun, new Vector3(0.5f, 1.2f, 10f)));
+            Assert.IsNull(Shoot(gun, new Vector3(0f, 2.0f, 10f)));
+            Assert.IsNull(Shoot(gun, new Vector3(0f, 1.2f, -10f)));
+            Assert.IsFalse(BodyHit.Ray(gun, Vector3.forward, Eyes, 0f, 5f, out _, out _), "mur avant lui");
+        }
+
+        [Test]
+        public void Ray_DistanceIsWhereItEnters()
+        {
+            Assert.IsTrue(BodyHit.Ray(new Vector3(0f, 1.2f, 0f), Vector3.forward, Eyes, 0f, 100f, out float d, out _));
+            Assert.AreEqual(10f + BodyHit.HeadBack - BodyHit.TorsoRadius, d, 0.01f);
+        }
+
+        [Test]
+        public void Ray_Crouched_PassesOverhead()
+        {
+            var low = new Pose(new Vector3(0f, 1.0f, 10f), Eyes.rotation);
+            Assert.IsNull(Shoot(new Vector3(0f, 1.5f, 0f), new Vector3(0f, 1.5f, 10f), low));
+            Assert.AreEqual(HitZone.Head, Shoot(new Vector3(0f, 1.5f, 0f), low.position, low));
+        }
+
+        [Test]
+        public void Ray_FromAbove_Hits() =>
+            Assert.AreEqual(HitZone.Head, Shoot(new Vector3(0f, 10f, 10.07f), new Vector3(0f, 0f, 10.07f)));
+
+        [Test]
+        public void Vitality_OutOnce_AndRecovers()
+        {
+            var v = new Vitality();
+            Assert.IsFalse(v.Hit(60f, 10f));
+            v.Recover(12f, 1f);
+            Assert.AreEqual(40f, v.Health, "trop tôt");
+            v.Recover(10f + Vitality.RecoverAfter, 1f);
+            Assert.AreEqual(40f + Vitality.RecoverPerSecond, v.Health);
+            Assert.IsTrue(v.Hit(200f, 20f));
+            Assert.IsFalse(v.Hit(200f, 21f), "déjà hors de combat");
+            v.Recover(100f, 1f);
+            Assert.IsTrue(v.Out, "ne se relève pas seul");
+            v.Restore();
+            Assert.AreEqual(Vitality.Max, v.Health);
+        }
+
+        [Test]
+        public void Damage_HeadCountsMore() =>
+            Assert.That(Vitality.Damage(30f, HitZone.Head), Is.GreaterThan(Vitality.Damage(30f, HitZone.Torso))
+                .And.GreaterThan(Vitality.Damage(30f, HitZone.Legs)));
+
+        static BotBrain Brain() => new BotBrain(WeaponCatalog.Get(WeaponId.Rifle), new BotSkill(), 7);
+
+        [Test]
+        public void Brain_WaitsItsReaction_ThenFiresBursts()
+        {
+            var b = Brain();
+            int shots = 0;
+            float first = -1f;
+            for (float t = 0f; t < 5f; t += 0.02f)
+                if (b.Tick(t, true)) { if (first < 0f) first = t; shots++; }
+            Assert.AreEqual(0.6f, first, 0.05f);
+            Assert.That(shots, Is.InRange(6, 20), "des rafales, pas un tir continu");
+        }
+
+        [Test]
+        public void Brain_LosesSight_ReactsAgain()
+        {
+            var b = Brain();
+            for (float t = 0f; t < 1f; t += 0.02f) b.Tick(t, true);
+            Assert.IsFalse(b.Tick(1f, false));
+            for (float t = 1.02f; t < 1.5f; t += 0.02f) Assert.IsFalse(b.Tick(t, true), "pas encore réagi");
+        }
+
+        [Test]
+        public void Brain_EmptyMagazine_Reloads()
+        {
+            var b = Brain();
+            float t = 0f;
+            while (b.Rounds > 0 && t < 120f) { b.Tick(t, true); t += 0.02f; }
+            Assert.IsTrue(b.Reloading(t));
+            Assert.IsFalse(b.Tick(t, true));
+            b.Tick(t + WeaponCatalog.Get(WeaponId.Rifle).ReloadSeconds + 0.1f, false);
+            Assert.AreEqual(WeaponCatalog.Get(WeaponId.Rifle).MagazineSize, b.Rounds);
+        }
+
+        [Test]
+        public void Brain_AimSettles()
+        {
+            var b = Brain();
+            b.Tick(0f, true);
+            Assert.AreEqual(4f, b.Error(0f), 0.01f);
+            Assert.AreEqual(1.2f, b.Error(10f), 0.01f);
+            for (int i = 0; i < 200; i++) Assert.LessOrEqual(Vector3.Angle(b.Aim(10f, Vector3.right), Vector3.right), 1.21f);
+        }
+
+        [Test]
+        public void Notice_InFront_OrVeryClose()
+        {
+            var s = new BotSkill();
+            var eyes = new Pose(Vector3.zero, Quaternion.identity);
+            Assert.IsTrue(BotBrain.CanNotice(s, eyes, new Vector3(5f, 0f, 30f)));
+            Assert.IsFalse(BotBrain.CanNotice(s, eyes, new Vector3(0f, 0f, -30f)), "dans le dos");
+            Assert.IsTrue(BotBrain.CanNotice(s, eyes, new Vector3(0f, 0f, -3f)), "entendu de près");
+            Assert.IsFalse(BotBrain.CanNotice(s, eyes, new Vector3(0f, 0f, 200f)));
+        }
+
+        [Test]
+        public void Menu_BotsFromNoneToFour()
+        {
+            Assert.IsTrue(SessionRules.IsActive(SettingId.Bots));
+            Assert.AreEqual(0, SessionRules.Default(SettingId.Bots));
+            Assert.AreEqual(4, SessionRules.Clamp(SettingId.Bots, 99));
+        }
+    }
+}

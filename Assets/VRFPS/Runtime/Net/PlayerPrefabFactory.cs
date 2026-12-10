@@ -49,6 +49,7 @@ namespace VRFPS.Net
             VRFPS.Player.Hands.HandVisual.Create(avatar.RightGrip, VRFPS.Core.HandSide.Right);
             // Corps de soldat posé d'après la tête, les étuis et les gants (pièces créées à l'exécution).
             var body = root.AddComponent<PlayerBody>();
+            root.AddComponent<VRFPS.Combat.PlayerHealth>();
 #if UNITY_EDITOR
             body.LoadMeshesFromAssets();
 #endif

@@ -162,6 +162,8 @@ namespace VRFPS.Fx
                     WeaponId.Shotgun => new ImpactRecipe(ImpactKind.Sparks, 3, 1, 0, 0, 0.07f, 0.011f, 9f),
                     _ => new ImpactRecipe(ImpactKind.Sparks, 18, 6, 0, 0, 0.18f, 0.030f, 9f),
                 };
+            if (surface == ImpactSurface.Body) // petite bouffée de poussière sur le tissu, sans marque
+                return new ImpactRecipe(ImpactKind.Dirt, 0, 0, id == WeaponId.Shotgun ? 1 : 3, 0, 0f, 0f, 0f);
             return id switch
             {
                 WeaponId.Pistol => new ImpactRecipe(ImpactKind.Dirt, 0, 0, 5, 4, 0f, 0.06f, 8f),

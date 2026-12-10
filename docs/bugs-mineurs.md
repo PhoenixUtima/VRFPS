@@ -37,3 +37,5 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 - 2026-12-10 (équipement attaché au corps) : accroupi, l'étui de cuisse reste droit sous la hanche au lieu de suivre la cuisse à l'horizontale ; arme épaulée, la plaque s'écarte de 3 cm au plus du ventre (le buste tourne, pas le bassin).
 - 2026-12-10 (clavier-souris) : un hôte qui plante (au lieu de quitter) n'est vu parti qu'après 30 s par le client, qui se reconnecte ensuite seul. Construire la version clavier-souris modifie quelques réglages du projet (URP, volumes, ProjectSettings) : à annuler avec git.
 - 2026-12-10 (viseurs) : un viseur tenu garde son décalage avec la main en repère du monde (RailMount.Offset) : il ne tourne pas autour de la main quand elle pivote.
+- 2026-12-10 (bots) : le stand n'a pas d'abri devant la ligne de tir, les bots s'y battent à découvert ; ils ne s'accroupissent pas ; pas de bruit de recharge ni de cri ; une balle qui passe près ne siffle pas.
+- 2026-12-10 (bots) : les tirs des invités sont jugés d'après la position du bot chez l'hôte : avec du retard réseau, il faut viser un peu devant un bot qui marche.

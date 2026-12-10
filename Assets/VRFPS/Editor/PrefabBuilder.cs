@@ -13,6 +13,7 @@ namespace VRFPS.EditorTools
     {
         public const string PrefabDir = "Assets/VRFPS/Prefabs";
         public const string PlayerPath = PrefabDir + "/Player.prefab";
+        public const string BotPath = PrefabDir + "/Bot.prefab";
         public const string DroppedPath = PrefabDir + "/DroppedWeapon.prefab";
         public const string DroppedOpticPath = PrefabDir + "/DroppedOptic.prefab";
         public const string DroppedMagPath = PrefabDir + "/Ammo/DroppedMagazine.prefab";
@@ -25,6 +26,7 @@ namespace VRFPS.EditorTools
             var optics = OpticPrefabBuilder.BuildAll();
             BodyMeshBuilder.BuildMeshes(); // maillages du corps (Meshes/Body), chargés par PlayerBody dans BuildPlayer
             BuildPlayer(weapons, optics);
+            BuildBot(weapons);
             AssetDatabase.SaveAssets();
             Debug.Log("[VRFPS] prefabs OK");
         }
@@ -94,6 +96,29 @@ namespace VRFPS.EditorTools
             go.AddComponent<NetworkObject>();
             VRFPS.Sights.DroppedOptic.Configure(go);
             return Save(go, DroppedOpticPath).GetComponent<VRFPS.Sights.DroppedOptic>();
+        }
+
+        /// <summary>Bot : place au sol suivie par le réseau, corps et gants des joueurs sous « Visual » (posés par <see cref="VRFPS.Combat.Bot"/>).</summary>
+        static void BuildBot(WeaponView[] weapons)
+        {
+            var root = new GameObject("Bot");
+            root.AddComponent<NetworkObject>();
+            var nt = root.AddComponent<Unity.Netcode.Components.NetworkTransform>();
+            nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
+            nt.SyncRotAngleX = nt.SyncRotAngleY = nt.SyncRotAngleZ = false;
+            nt.Interpolate = true;
+            var bot = root.AddComponent<VRFPS.Combat.Bot>();
+            bot.WeaponPrefabs = weapons;
+            bot.Visual = new GameObject("Visual").transform;
+            bot.Visual.SetParent(root.transform, false);
+            VRFPS.Player.Hands.HandVisual.Create(bot.Visual, VRFPS.Core.HandSide.Left);
+            VRFPS.Player.Hands.HandVisual.Create(bot.Visual, VRFPS.Core.HandSide.Right);
+            VRFPS.Player.Hands.GloveAssets.SaveAndAssign(root);
+            var body = bot.Visual.gameObject.AddComponent<PlayerBody>();
+            body.LoadMeshesFromAssets();
+            body.Outfit = BodyOutfit;
+            body.Gear = BodyGear;
+            Save(root, BotPath);
         }
 
         static DroppedWeapon BuildDropped()

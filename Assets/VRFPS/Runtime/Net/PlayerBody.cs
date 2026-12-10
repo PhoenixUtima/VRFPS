@@ -303,11 +303,15 @@ namespace VRFPS.Net
         {
             _appliedColor = OutfitColor;
             var outfit = Outfit ? Outfit : OutfitFallback();
-            _block.Clear();
-            _block.SetColor("_BaseColor", OutfitColor);
-            _block.SetColor("_Color", OutfitColor);
             foreach (var r in _renderers)
-                if (r && r.sharedMaterials.Length > 0 && r.sharedMaterials[0] == outfit) r.SetPropertyBlock(_block, 0);
+            {
+                if (!r || r.sharedMaterials.Length == 0 || r.sharedMaterials[0] != outfit) continue;
+                r.GetPropertyBlock(_block, 0);
+                if (_block.isEmpty) r.GetPropertyBlock(_block); // garde la chaleur (lunette thermique) déjà posée
+                _block.SetColor("_BaseColor", OutfitColor);
+                _block.SetColor("_Color", OutfitColor);
+                r.SetPropertyBlock(_block, 0);
+            }
         }
 
         static Mesh Cube()

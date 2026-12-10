@@ -1676,6 +1676,7 @@ GameObject:
   - component: {fileID: 8602552520911376620}
   - component: {fileID: 1664080442513128758}
   - component: {fileID: 5051098554765565680}
+  - component: {fileID: 5662429748124562257}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -2148,6 +2149,19 @@ MonoBehaviour:
   OutfitColor: {r: 0.62, g: 0.64, b: 0.46, a: 1}
   HelmetOn: 1
   HandsOnly: 0
+--- !u!114 &5662429748124562257
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10ddcf7666da37a4c92ef670c4bf296c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Combat.PlayerHealth
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &8501050505238767569
 GameObject:
   m_ObjectHideFlags: 0

@@ -66,6 +66,17 @@ Lâcher la poignée pendant que l'autre main tient l'arme (canon ou ailleurs) : 
 Œil directeur (pour le HUD du viseur) : droit par défaut. Pour le passer à gauche, mettre
 `PlayerPrefs` `vrfps.dominantEye` à `left`.
 
+## Bots
+
+Menu ≡, page Partie, ligne « Bots » : Non, ou 1 à 4 (l'hôte choisit). Ils se promènent derrière la ligne de tir, tirent sur
+le premier joueur ou bot qu'ils voient, rechargent, tombent et reviennent ailleurs 5 s plus tard.
+
+Tant qu'il y a des bots, les joueurs peuvent être blessés, y compris entre eux : l'image rougit, la santé remonte après 6 s
+sans être touché. À zéro, l'écran s'assombrit 3 s puis on revient à son poste avec ses armes. Sans bots, le stand reste sans danger.
+
+Adresse des bots (réaction, précision, rafales) : `BotSkill` dans `Core/BotBrain.cs` ; santé et dégâts : `Vitality` dans
+`Core/BodyHit.cs`.
+
 ## Clavier et souris
 
 Le joueur clavier-souris tient le rôle du casque et des manettes : les prises, les étuis, les chargeurs et le réseau

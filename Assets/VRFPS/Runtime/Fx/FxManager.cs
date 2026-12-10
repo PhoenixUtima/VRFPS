@@ -418,7 +418,7 @@ namespace VRFPS.Fx
 
             if (r.Kind == ImpactKind.Sparks) EmitSparks(info.Point, n, inDir, r, scale);
             else EmitDirt(info.Point, n, inDir, r, scale);
-            PlaceMark(info, n, r, now);
+            if (info.Surface != ImpactSurface.Body) PlaceMark(info, n, r, now);
         }
 
         static Vector3 Outward(Vector3 d, Vector3 n)

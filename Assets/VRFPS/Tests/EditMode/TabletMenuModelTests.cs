@@ -56,7 +56,7 @@ namespace VRFPS.Tests
         public void Inactive_Row_GreyedSoon()
         {
             var m = new TabletMenuModel(true);
-            int r = RowOf(m, SettingId.Bots);
+            int r = RowOf(m, SettingId.Map);
             Assert.IsFalse(m.Rows(D)[r].Editable);
             Assert.AreEqual("bientôt", m.Rows(D)[r].Hint);
             Assert.IsFalse(m.Press(new TabletButton(TabletButtonKind.Plus, r), D, out _, out _));

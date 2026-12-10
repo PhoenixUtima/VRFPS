@@ -25,8 +25,13 @@ namespace VRFPS.Net
         public string Address = "127.0.0.1";
         public ushort Port = 7777;
 
+        /// <summary>Poste du joueur de cette machine : il y revient après avoir été mis hors combat.</summary>
+        public static Vector3? Home { get; private set; }
+
         IEnumerator Start()
         {
+            var start = FindAnyObjectByType<PlayerInputs>();
+            Home = start ? start.transform.position : (Vector3?)null;
             if (!AutoStart) yield break;
             yield return new WaitForSeconds(0.5f); // laisse OpenXR démarrer
 
@@ -61,6 +66,7 @@ namespace VRFPS.Net
             var body = rig.GetComponent<CharacterController>();
             if (body) body.enabled = false; // sinon il remet le joueur où il était
             rig.transform.position += SpawnSpots.Offset(clientId);
+            if (Home.HasValue) Home += SpawnSpots.Offset(clientId);
             if (body) body.enabled = true;
         }
 

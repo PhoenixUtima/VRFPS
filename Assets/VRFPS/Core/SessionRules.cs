@@ -125,6 +125,7 @@ namespace VRFPS.Core
         static readonly string[] DelayNames = { "10 s", "30 s", "60 s", "2 min" };
         static readonly float[] DelaySeconds = { 10f, 30f, 60f, 120f };
         static readonly string[] NoYes = { "Non", "Oui" };
+        static readonly string[] BotCounts = { "Non", "1", "2", "3", "4" };
         static readonly string[] MapNames = { "Stand extérieur" };
         static readonly string[] HandNames = { "Droitier", "Gaucher" };
         static readonly string[] BodyShownNames = { "Corps entier", "Mains seules" };
@@ -138,7 +139,7 @@ namespace VRFPS.Core
                 case SettingId.Mode: return ModeNames;
                 case SettingId.DroppedMags: return DroppedNames;
                 case SettingId.DroppedDelay: return DelayNames;
-                case SettingId.Bots: return NoYes;
+                case SettingId.Bots: return BotCounts;
                 case SettingId.Map: return MapNames;
                 case SettingId.LeftHanded: return HandNames;
                 case SettingId.OutfitColor: return OutfitPalette.Names;
@@ -259,6 +260,7 @@ namespace VRFPS.Core
                 case SettingId.DroppedMags:
                 case SettingId.DroppedDelay:
                 case SettingId.DetachedOptics:
+                case SettingId.Bots:
                 case SettingId.LeftHanded:
                 case SettingId.ChestHeight:
                 case SettingId.ChestDistance:

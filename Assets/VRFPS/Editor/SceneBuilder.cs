@@ -546,6 +546,8 @@ namespace VRFPS.EditorTools
             var go = new GameObject("SessionSettings");
             go.AddComponent<NetworkObject>();
             go.AddComponent<VRFPS.Session.SessionSettings>();
+            new GameObject("BotDirector").AddComponent<VRFPS.Combat.BotDirector>().Prefab =
+                AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.BotPath).GetComponent<VRFPS.Combat.Bot>();
         }
 
         static void BuildNetwork()
@@ -569,6 +571,8 @@ namespace VRFPS.EditorTools
                 if (droppedOptic && !list.Contains(droppedOptic)) list.Add(new NetworkPrefab { Prefab = droppedOptic });
                 var droppedMag = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.DroppedMagPath);
                 if (droppedMag && !list.Contains(droppedMag)) list.Add(new NetworkPrefab { Prefab = droppedMag });
+                var bot = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.BotPath);
+                if (bot && !list.Contains(bot)) list.Add(new NetworkPrefab { Prefab = bot });
                 if (!nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Contains(list))
                     nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(list);
                 EditorUtility.SetDirty(list);

@@ -66,7 +66,7 @@ namespace VRFPS.Tests
             Assert.IsTrue(SessionRules.IsActive(SettingId.Casings));
             Assert.IsTrue(SessionRules.IsActive(SettingId.LeftHanded));
             Assert.IsFalse(SessionRules.IsActive(SettingId.CopiesPerModel));
-            Assert.IsFalse(SessionRules.IsActive(SettingId.Bots));
+            Assert.IsFalse(SessionRules.IsActive(SettingId.Map));
         }
 
         static readonly SettingId[] Body =

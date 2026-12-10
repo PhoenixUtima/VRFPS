@@ -19,7 +19,6 @@ namespace VRFPS.Weapons
         public const float CadenceTolerance = 0.8f;
         /// <summary>Écart minimal entre deux tirs reçus, en fraction de l'intervalle (deux tirs collés sont refusés).</summary>
         public const float MinGapFraction = 0.5f;
-        public const float MaxRange = 300f;
         public const float ImpactSeconds = 4f;
 
         PlayerLoadout _loadout;
@@ -236,12 +235,7 @@ namespace VRFPS.Weapons
             for (int p = 0; p < spec.Pellets; p++)
             {
                 var dir = Spread(direction.normalized, spec.SpreadDeg, rng);
-                if (!Physics.Raycast(origin, dir, out var hit, MaxRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
-                var target = hit.collider.GetComponentInParent<IShootable>();
-                points.Add(hit.point);
-                normals.Add(hit.normal);
-                kinds.Add((byte)(target != null ? ImpactSurface.Steel : ImpactSurface.Ground));
-                target?.ApplyHit(spec.DamagePerPellet, hit.point, OwnerClientId);
+                VRFPS.Combat.Ballistics.Pellet(spec, origin, dir, Health, OwnerClientId, points, normals, kinds);
             }
             ShotFxRpc((byte)id, origin, direction, points.ToArray(), normals.ToArray(), kinds.ToArray());
         }
@@ -251,6 +245,7 @@ namespace VRFPS.Weapons
         {
             var net = _loadout.Loadout.Value;
             id = default;
+            if (Health && Health.Out) return false; // hors combat : ses tirs ne partent pas
             if (item.IsNone || !net.IsHeld(item) || !net.TryFind(item, out var entry)) return false;
             id = entry.Model;
             if (entry.Slot.Mode == FireMode.Safe) return false; // SÉCU publiée par le propriétaire
@@ -290,6 +285,16 @@ namespace VRFPS.Weapons
             }
         }
 
+        VRFPS.Combat.PlayerHealth _health;
+        VRFPS.Combat.PlayerHealth Health => _health ? _health : _health = GetComponent<VRFPS.Combat.PlayerHealth>();
+
+        /// <summary>Impact d'une balle de bot : mêmes effets, mêmes sons, sans arme de joueur.</summary>
+        internal static void RaiseImpact(in ImpactInfo info)
+        {
+            SpawnImpact(info.Point);
+            AnyImpact?.Invoke(null, info);
+        }
+
         static void SpawnImpact(Vector3 point)
         {
             // Marque d'impact (objet « Impact »), étincelles, poussière : VRFPS.Fx.FxManager, abonné à AnyImpact
@@ -298,7 +303,7 @@ namespace VRFPS.Weapons
         }
     }
 
-    public enum ImpactSurface : byte { Ground, Steel }
+    public enum ImpactSurface : byte { Ground, Steel, Body }
 
     /// <summary>Un impact : arme, point, normale de la surface, type de surface, point de départ du tir.</summary>
     public readonly struct ImpactInfo
