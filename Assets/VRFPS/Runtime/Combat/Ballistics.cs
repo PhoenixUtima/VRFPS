@@ -13,6 +13,7 @@ namespace VRFPS.Combat
         float FeetY { get; }
         /// <summary>En jeu : ni à terre, ni hors combat (un joueur au stand sans bots ne l'est pas).</summary>
         bool Alive { get; }
+        bool IsBot { get; }
         void ServerHit(float damage);
     }
 
@@ -27,8 +28,12 @@ namespace VRFPS.Combat
         public static void Register(ICombatant c) { if (!s_all.Contains(c)) s_all.Add(c); }
         public static void Unregister(ICombatant c) => s_all.Remove(c);
 
-        /// <summary>Il y a des bots : les joueurs peuvent être blessés.</summary>
-        public static bool CombatOn => SessionSettings.CurrentValues.Get(SettingId.Bots) > 0;
+        /// <summary>Les joueurs peuvent être blessés : partie de combat, ou bots au stand.</summary>
+        public static bool CombatOn => MatchRules.Combat(SessionSettings.Match.Opposition, SessionSettings.CurrentValues.Get(SettingId.Bots));
+
+        /// <summary>Ces deux-là ne sont pas du même camp. <paramref name="shooter"/> null : tir sans auteur, il blesse tout le monde.</summary>
+        public static bool Enemies(ICombatant shooter, ICombatant other) =>
+            shooter == null || MatchRules.CanHurt(SessionSettings.Match.Opposition, shooter.IsBot, other.IsBot);
 
         /// <summary>Premier obstacle, sans la capsule de marche du joueur (son corps est compté à part).</summary>
         public static bool Scenery(Vector3 origin, Vector3 direction, float max, out RaycastHit nearest)
@@ -56,8 +61,8 @@ namespace VRFPS.Combat
             float reach = wall ? hit.distance : MaxRange;
             ICombatant body = null;
             var zone = HitZone.Torso;
-            foreach (var c in s_all)
-                if (c != shooter && c.Alive && BodyHit.Ray(origin, direction, c.Eyes, c.FeetY, reach, out float d, out var z))
+            foreach (var c in s_all) // un allié n'arrête pas la balle
+                if (c != shooter && c.Alive && Enemies(shooter, c) && BodyHit.Ray(origin, direction, c.Eyes, c.FeetY, reach, out float d, out var z))
                 {
                     reach = d;
                     zone = z;

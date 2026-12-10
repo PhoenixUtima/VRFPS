@@ -52,7 +52,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(3, Parse("jeu.exe -clavier -heberger -bots 3").Bots);
             Assert.AreEqual(0, Parse("jeu.exe -clavier -heberger").Bots);
             Assert.AreEqual(0, Parse("jeu.exe -bots -heberger").Bots);
-            Assert.AreEqual(4, Parse("jeu.exe -heberger -bots 50").Bots);
+            Assert.AreEqual(9, Parse("jeu.exe -heberger -bots 50").Bots);
         }
 
         [Test]
@@ -96,16 +96,37 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Guests_NeverStartOnTheHost_NorOnEachOther()
+        public void TenPlayers_EachTheirOwnSpot()
         {
             Assert.AreEqual(Vector3.zero, SpawnSpots.Offset(0));
-            for (ulong id = 1; id < 20; id++)
-            {
-                var at = SpawnSpots.Offset(id);
-                Assert.LessOrEqual(at.x, -SpawnSpots.LaneWidth, "invité " + id);
-                Assert.GreaterOrEqual(at.x, -SpawnSpots.LaneWidth * (SpawnSpots.Lanes - 1), "dans le stand");
-                Assert.AreNotEqual(at, SpawnSpots.Offset(id + 1));
-            }
+            for (int i = 0; i < MatchRules.MaxPlaces; i++)
+                for (int j = 0; j < i; j++)
+                    Assert.Greater(Vector3.Distance(SpawnSpots.Offset(i), SpawnSpots.Offset(j)), 1.2f, i + " et " + j);
+        }
+
+        [Test]
+        public void ASpotLeft_IsGivenAgain()
+        {
+            Assert.AreEqual(2, SpawnSpots.FirstFree(i => i < 2 || i == 3));
+            Assert.AreEqual(SpawnSpots.Count - 1, SpawnSpots.FirstFree(_ => true));
+        }
+
+        [Test]
+        public void CommandLine_NothingAsked_OpensTheMenu()
+        {
+            Assert.IsTrue(Parse("jeu.exe").Menu);
+            Assert.IsFalse(Parse("jeu.exe").Keyboard);
+            var o = Parse("jeu.exe -clavier -menu");
+            Assert.IsTrue(o.Menu && o.Keyboard && !o.Client);
+            foreach (var line in new[] { "jeu.exe -clavier", "jeu.exe -heberger", "jeu.exe -rejoindre 1.2.3.4" })
+                Assert.IsFalse(Parse(line).Menu, line);
+        }
+
+        [Test]
+        public void CommandLine_Code()
+        {
+            Assert.AreEqual("ABC234", Parse("jeu.exe -heberger -code abc234").Code);
+            Assert.IsNull(Parse("jeu.exe -heberger -code abc").Code);
         }
 
         static readonly Vector3 Grip = new Vector3(0f, -0.05f, 0.02f), Muzzle = new Vector3(0f, 0.04f, 0.55f), Sight = new Vector3(0f, 0.09f, 0.05f);

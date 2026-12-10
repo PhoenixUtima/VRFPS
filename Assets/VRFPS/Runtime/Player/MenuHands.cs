@@ -52,6 +52,8 @@ namespace VRFPS.Player
             Tablet.RecallPressed += OnRecall;
             var height = GetComponent<BodyHeight>();
             Tablet.RecalibratePressed = () => height && height.Recalibrate();
+            Tablet.Status = () => MatchStatus.Line;
+            Tablet.LeavePressed += () => SessionBootstrap.Leave();
             _inputs = FindAnyObjectByType<PlayerInputs>();
             if (_inputs) _inputs.MenuPressed += Toggle;
         }
@@ -98,11 +100,18 @@ namespace VRFPS.Player
             Open();
         }
 
+        void SetRights()
+        {
+            Tablet.Model.CanEdit = IsServer;
+            Tablet.Model.CanLeave = SessionBootstrap.CanLeave;
+            Tablet.Model.BotsFixed = IsServer && MatchRules.SetsBots(SessionSettings.Match.Opposition);
+        }
+
         /// <summary>Bouton « Menu » d'un écran : le menu s'y affiche à la place du score, et se vise au canon.</summary>
         public void OpenOn(PointerScreen screen)
         {
             if (!Tablet || !screen || (Tablet.IsOpen && Tablet.DockedOn == screen)) return;
-            Tablet.Model.CanEdit = IsServer;
+            SetRights();
             Tablet.DockOn(screen);
             Sfx.Play2D(SoundId.MenuOpen);
         }
@@ -115,7 +124,7 @@ namespace VRFPS.Player
             var fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up);
             if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up); // regard à la verticale
             fwd.Normalize();
-            Tablet.Model.CanEdit = IsServer;
+            SetRights();
             Tablet.OpenAt(new Pose(head.position + fwd * OpenDistance, Quaternion.LookRotation(fwd, Vector3.up)));
             Sfx.Play2D(SoundId.MenuOpen);
         }
@@ -123,7 +132,7 @@ namespace VRFPS.Player
         void Update()
         {
             if (!IsSpawned || !IsOwner || !Tablet || !Tablet.IsOpen) return;
-            Tablet.Model.CanEdit = IsServer;
+            SetRights();
             // Sur l'écran des scores, on la vise de loin : seule la tablette flottante se ferme quand on s'éloigne.
             bool walkedAway = !Tablet.DockedOn && Vector3.Distance(_avatar.Head.position, Tablet.transform.position) > AutoCloseDistance;
             if (Tablet.Model.CloseRequested || walkedAway)

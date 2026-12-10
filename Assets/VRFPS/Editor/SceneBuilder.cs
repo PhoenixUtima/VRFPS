@@ -21,13 +21,14 @@ namespace VRFPS.EditorTools
     /// <summary>Génère la scène du stand de tir. Batch : -executeMethod VRFPS.EditorTools.SceneBuilder.BuildAll</summary>
     public static class SceneBuilder
     {
-        public const string ScenePath = "Assets/VRFPS/Scenes/Range.unity";
+        public const string ScenePath = "Assets/VRFPS/Scenes/Range.unity", MenuPath = "Assets/VRFPS/Scenes/Menu.unity";
 
         public static void BuildAll()
         {
             SoundBankBuilder.Build();
             PrefabBuilder.BuildAll();
-            BuildRange();
+            BuildMenu();
+            BuildRange(); // en dernier : reste ouverte
             Debug.Log("[VRFPS] scène OK");
         }
 
@@ -54,7 +55,48 @@ namespace VRFPS.EditorTools
                 PrefabBuilder.StampHash(no);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            // Le menu en premier : c'est lui que le jeu ouvre.
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MenuPath, true), new EditorBuildSettingsScene(ScenePath, true) };
+        }
+
+        /// <summary>Scène de démarrage : un sol dans la pénombre et le panneau. Le stand ne se charge qu'une fois la partie choisie.</summary>
+        public static void BuildMenu()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var night = new Color(0.025f, 0.035f, 0.05f);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.16f, 0.19f, 0.24f);
+            RenderSettings.skybox = null;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = night;
+            RenderSettings.fogStartDistance = 3f;
+            RenderSettings.fogEndDistance = 12f;
+
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            floor.name = "Sol";
+            floor.transform.localScale = Vector3.one * 3f;
+            floor.GetComponent<Renderer>().sharedMaterial = Materials.Concrete;
+
+            var lamp = new GameObject("Lampe").AddComponent<Light>();
+            lamp.type = LightType.Spot;
+            lamp.transform.SetPositionAndRotation(new Vector3(0f, 4f, 0.8f), Quaternion.Euler(90f, 0f, 0f));
+            lamp.spotAngle = 80f;
+            lamp.range = 8f;
+            lamp.intensity = 12f;
+            lamp.color = new Color(1f, 0.9f, 0.76f);
+
+            var inputs = BuildRig();
+            inputs.transform.position = Vector3.zero;
+            Object.DestroyImmediate(inputs.GetComponent<RigLocomotion>()); // on ne marche pas dans le menu
+            var cam = inputs.Head.GetComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = night;
+
+            var menu = new GameObject("StartMenu").AddComponent<VRFPS.UI.StartMenu>();
+            menu.Inputs = inputs;
+            menu.PanelMaterial = Materials.WithShader("MenuPanel", "VRFPS/Panel");
+            EditorSceneManager.SaveScene(scene, MenuPath);
         }
 
         /// <summary>
@@ -73,7 +115,7 @@ namespace VRFPS.EditorTools
             }
         }
 
-        static void BuildRig()
+        static PlayerInputs BuildRig()
         {
             var rig = new GameObject("XR Rig");
             rig.transform.position = RigSpawn; // poste des 200 m, derrière l'établi, à côté du râtelier
@@ -111,6 +153,7 @@ namespace VRFPS.EditorTools
             var loco = rig.AddComponent<RigLocomotion>();
             loco.Inputs = inputs;
             loco.Head = camGo.transform;
+            return inputs;
         }
 
         static Transform Hand(Transform parent, string name, string usage)

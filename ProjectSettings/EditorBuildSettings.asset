@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/VRFPS/Scenes/Menu.unity
+    guid: 2261049df1d59f249a3939a8d12c5a2f
+  - enabled: 1
     path: Assets/VRFPS/Scenes/Range.unity
     guid: 010550d709546644faefe90989b49b58
   m_configObjects:

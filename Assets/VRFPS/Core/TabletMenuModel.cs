@@ -4,7 +4,7 @@ namespace VRFPS.Core
 {
     public enum MenuPage : byte { Partie, Munitions, Objets, Joueur, Equipement, Armes }
 
-    public enum TabletButtonKind : byte { Tab, Minus, Plus, Close, Recall, Recalibrate }
+    public enum TabletButtonKind : byte { Tab, Minus, Plus, Close, Recall, Recalibrate, Leave }
 
     /// <summary>Bouton de la tablette. <see cref="Index"/> : page pour un onglet, rang de la ligne pour − et +.</summary>
     public readonly struct TabletButton
@@ -91,6 +91,23 @@ namespace VRFPS.Core
         public bool RecalibrateShown => Page == MenuPage.Joueur;
         public const string RecalibrateLabel = "Recalibrer la taille";
 
+        /// <summary>La partie met les bots aux places vides : le réglage ne fait que les compter.</summary>
+        public bool BotsFixed { get; set; }
+
+        /// <summary>On peut revenir au menu de démarrage : bouton de la page Partie, en deux appuis.</summary>
+        public bool CanLeave { get; set; }
+        public bool LeaveShown => Page == MenuPage.Partie && CanLeave;
+        bool _leaveAsked;
+        public string LeaveLabel => _leaveAsked ? (CanEdit ? "Fermer la partie ?" : "Quitter ?") : "Retour au menu";
+
+        /// <summary>Vrai au second appui de suite.</summary>
+        public bool PressLeave()
+        {
+            bool sure = _leaveAsked && LeaveShown;
+            _leaveAsked = !sure && LeaveShown;
+            return sure;
+        }
+
         /// <summary>Page devenue invisible (repassé en réel) : retour à la première.</summary>
         void KeepVisible()
         {
@@ -107,10 +124,12 @@ namespace VRFPS.Core
 
         public static IReadOnlyList<SettingId> RowsOf(MenuPage page) => PageRows[(int)page];
 
-        bool Editable(SettingId id) => SessionRules.IsActive(id) && (CanEdit || SessionRules.IsPersonal(id));
+        bool Editable(SettingId id) => SessionRules.IsActive(id) && (CanEdit || SessionRules.IsPersonal(id))
+            && !(BotsFixed && id == SettingId.Bots);
 
         string Hint(SettingId id) =>
-            !SessionRules.IsActive(id) ? "bientôt" : !CanEdit && !SessionRules.IsPersonal(id) ? "hôte seulement" : "";
+            !SessionRules.IsActive(id) ? "bientôt" : !CanEdit && !SessionRules.IsPersonal(id) ? "hôte seulement"
+            : BotsFixed && id == SettingId.Bots ? "places vides" : "";
 
         public IReadOnlyList<MenuRow> Rows(SessionValues v)
         {
@@ -142,6 +161,7 @@ namespace VRFPS.Core
             id = default;
             value = 0;
             KeepVisible();
+            if (b.Kind != TabletButtonKind.Leave) _leaveAsked = false;
             switch (b.Kind)
             {
                 case TabletButtonKind.Tab:
@@ -154,6 +174,8 @@ namespace VRFPS.Core
                     return false; // pas un réglage : voir RecallEnabled
                 case TabletButtonKind.Recalibrate:
                     return false; // pas un réglage : action de la tablette (RecalibrateShown)
+                case TabletButtonKind.Leave:
+                    return false; // pas un réglage : voir PressLeave
             }
             var ids = RowsOf(Page);
             if (b.Index < 0 || b.Index >= ids.Count || !Editable(ids[b.Index])) return false;
@@ -163,6 +185,6 @@ namespace VRFPS.Core
         }
 
         /// <summary>Le menu est rouvert : la demande de fermeture est oubliée.</summary>
-        public void ResetClose() => CloseRequested = false;
+        public void ResetClose() => CloseRequested = _leaveAsked = false;
     }
 }

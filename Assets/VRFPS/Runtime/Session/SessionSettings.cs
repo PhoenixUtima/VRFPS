@@ -17,6 +17,9 @@ namespace VRFPS.Session
     {
         public static SessionSettings Current { get; private set; }
 
+        /// <summary>Partie choisie au menu de démarrage, connue de l'hôte seul (chez un invité : le stand).</summary>
+        public static MatchSetup Match { get; set; } = MatchSetup.Range;
+
         public readonly NetworkVariable<SessionSettingsNet> Net = new NetworkVariable<SessionSettingsNet>(
             new SessionSettingsNet(SessionValues.Defaults), NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
@@ -50,7 +53,18 @@ namespace VRFPS.Session
         /// <summary>Hôte : applique tout de suite. Invité : ne fait rien (son menu est en lecture seule).</summary>
         public void Request(SettingId id, int value)
         {
-            if (!IsSpawned || !IsServer || SessionRules.IsPersonal(id)) return;
+            if (!IsSpawned || !IsServer || SessionRules.IsPersonal(id) || (id == SettingId.Bots && MatchRules.SetsBots(Match.Opposition))) return;
+            Set(id, value);
+        }
+
+        /// <summary>Hôte : bots aux places vides, quand c'est la partie qui en décide et non le menu ≡.</summary>
+        public void SetBots(int count)
+        {
+            if (IsSpawned && IsServer) Set(SettingId.Bots, count);
+        }
+
+        void Set(SettingId id, int value)
+        {
             var next = Net.Value.Values.With(id, value);
             if (next == Net.Value.Values) return;
             Net.Value = new SessionSettingsNet(next);

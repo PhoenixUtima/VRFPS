@@ -29,6 +29,19 @@ namespace VRFPS.Core
             return secure || name.EndsWith(QuickTunnel, StringComparison.Ordinal) ? name : null;
         }
 
+        /// <summary>Adresse du pont annoncée dans une ligne de cloudflared (« https://….trycloudflare.com ») ; null : pas celle-ci.</summary>
+        public static string TunnelHost(string line)
+        {
+            int end = line.IndexOf(QuickTunnel, StringComparison.OrdinalIgnoreCase);
+            int start = end < 0 ? -1 : line.LastIndexOf("https://", end, StringComparison.OrdinalIgnoreCase);
+            if (start < 0) return null;
+            var host = HostName(line.Substring(start, end - start) + QuickTunnel);
+            return host == "api" + QuickTunnel ? null : host; // le service lui-même, cité dans ses erreurs
+        }
+
+        /// <summary>Le pont est relié à Cloudflare : on peut y passer.</summary>
+        public static bool TunnelReady(string line) => line.Contains("Registered tunnel connection");
+
         /// <summary>
         /// Première demande d'Unity Transport, avec le nom de domaine dans « Host » : Unity y met l'adresse IP, et Cloudflare,
         /// qui choisit le destinataire d'après ce nom, répond 403. Null : en-têtes pas encore entiers.

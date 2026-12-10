@@ -179,7 +179,7 @@ namespace VRFPS.Audio.Synth
             {
                 Id = SoundId.FootstepGravel, Folder = "Ambience", Variants = 4, Duration = 0.42f,
                 Render = (b, v, r) => AmbienceSynth.Footstep(b, r),
-                Volume = 0.45f, MinDistance = 1f, MaxDistance = 15f, PitchJitter = 0.06f, VolumeJitter = 0.15f, Importance = 35, MaxInstances = 2,
+                Volume = 0.45f, MinDistance = 1.5f, MaxDistance = 25f, PitchJitter = 0.06f, VolumeJitter = 0.15f, Importance = 35, MaxInstances = 6, // 10 joueurs et bots
             });
 
             return list;

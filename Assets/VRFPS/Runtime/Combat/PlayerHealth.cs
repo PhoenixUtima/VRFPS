@@ -37,6 +37,8 @@ namespace VRFPS.Combat
         public float FeetY => _body && _body.Built ? _body.Pose.FloorY : _avatar.Head.position.y - BodyDims.ReferenceEye;
         public bool Alive => IsSpawned && !_vitality.Out && Ballistics.CombatOn;
 
+        public bool IsBot => false;
+
         void Awake()
         {
             _avatar = GetComponent<PlayerAvatar>();

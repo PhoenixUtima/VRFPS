@@ -1,10 +1,10 @@
 using System.Collections;
-using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.XR;
 using VRFPS.Core;
 using VRFPS.Desktop;
 using VRFPS.Player;
@@ -12,118 +12,205 @@ using VRFPS.Session;
 
 namespace VRFPS.Net
 {
+    /// <summary>Partie demandée par le menu de démarrage : à créer, ou à rejoindre.</summary>
+    public sealed class MatchRequest
+    {
+        public MatchSetup Setup = MatchSetup.Range;
+        public bool Client;
+        /// <summary>Invité : adresse de l'hôte, ou nom de domaine de son pont (<see cref="Bridge"/>).</summary>
+        public string Address;
+        public ushort? Port;
+        public bool Bridge;
+        public string Code;
+    }
+
     /// <summary>
-    /// Lance la partie : hôte local par défaut (solo = partie à un joueur) ; un joueur virtuel Multiplayer Play Mode ou
-    /// « -rejoindre » rejoint en client (<see cref="DesktopMode.Launch"/>).
+    /// Lance la partie dans la scène de jeu : celle du menu (<see cref="Request"/>), sinon celle de la ligne de commande ou du
+    /// joueur virtuel (<see cref="DesktopMode.Launch"/>), sinon un stand sur ce PC.
     /// Sans casque, ou si le clavier est demandé, le joueur joue au clavier et à la souris (<see cref="DesktopPlayer"/>).
     /// </summary>
     public class SessionBootstrap : MonoBehaviour
     {
+        public const string MenuScene = "Menu", GameScene = "Range";
         /// <summary>Attente entre deux essais d'un client au clavier qui n'a pas (ou plus) d'hôte (s).</summary>
         public const float RetrySeconds = 2f;
+        /// <summary>Invité venu du menu : essais d'une seconde avant de dire que l'hôte ne répond pas.</summary>
+        const int JoinTries = 12;
 
         public bool AutoStart = true;
         public string Address = "127.0.0.1";
         public ushort Port = 7777;
 
-        /// <summary>Poste du joueur de cette machine : il y revient après avoir été mis hors combat.</summary>
+        /// <summary>Partie choisie au menu ; gardée tant qu'on n'y est pas revenu.</summary>
+        public static MatchRequest Request;
+        /// <summary>Pourquoi on est revenu au menu ; montré puis oublié par celui-ci. Vide : départ voulu. Null : premier lancement.</summary>
+        public static string BackToMenu;
+
+        /// <summary>Place du joueur de cette machine : il y revient après avoir été mis hors combat.</summary>
         public static Vector3? Home { get; private set; }
 
+        static SessionBootstrap s_current;
         BridgeLink _bridge;
+        bool _leaving;
 
-        void OnDestroy() => _bridge?.Dispose();
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Reset()
+        {
+            Request = null;
+            BackToMenu = null;
+        }
+
+        void Awake() => s_current = this;
+
+        void OnDestroy()
+        {
+            if (s_current == this) s_current = null;
+            _bridge?.Dispose();
+        }
+
+        /// <summary>Une partie tourne et on peut la quitter pour le menu.</summary>
+        public static bool CanLeave => s_current && s_current.AutoStart && !s_current._leaving;
+
+        /// <summary>Quitte la partie (l'hôte la ferme pour tous) et revient au menu, avec la raison s'il y en a une.</summary>
+        public static void Leave(string reason = "")
+        {
+            if (!CanLeave) return;
+            s_current._leaving = true;
+            s_current.StopAllCoroutines();
+            s_current.StartCoroutine(s_current.GoTo(MenuScene, reason));
+        }
+
+        IEnumerator GoTo(string scene, string reason)
+        {
+            var nm = NetworkManager.Singleton;
+            if (nm)
+            {
+                nm.Shutdown();
+                while (nm && nm.ShutdownInProgress) yield return null;
+                if (nm) Destroy(nm.gameObject);
+            }
+            if (scene == MenuScene)
+            {
+                Request = null;
+                BackToMenu = reason ?? "";
+            }
+            SceneManager.LoadScene(scene);
+        }
 
         IEnumerator Start()
         {
             var start = FindAnyObjectByType<PlayerInputs>();
             Home = start ? start.transform.position : (Vector3?)null;
             if (!AutoStart) yield break;
-            yield return new WaitForSeconds(HeadsetWait.StartSeconds); // laisse OpenXR démarrer
-
-            var launch = DesktopMode.Launch;
-            bool keyboard = launch.Keyboard;
-            if (!keyboard)
-            {
-                var state = HeadsetState.Waiting;
-                HeadsetPrompt prompt = null;
-                for (float waited = HeadsetWait.StartSeconds; ; waited += Time.unscaledDeltaTime)
-                {
-                    state = HeadsetWait.Decide(DesktopMode.HeadsetAvailable, XrDisplayRunning(), waited, prompt && prompt.KeyboardAsked);
-                    if (state != HeadsetState.Waiting) break;
-                    if (!prompt) prompt = gameObject.AddComponent<HeadsetPrompt>();
-                    yield return null;
-                }
-                if (prompt) Destroy(prompt);
-                keyboard = state == HeadsetState.Keyboard;
-            }
-            if (keyboard) DesktopMode.StopXr(); // un casque mis plus tard ne reprend pas la vue
+            yield return HeadsetStart.Choose(gameObject);
+            bool keyboard = DesktopMode.Keyboard == true;
             if (keyboard) DesktopPlayer.Attach(FindAnyObjectByType<PlayerInputs>());
 
             var nm = NetworkManager.Singleton;
             if (!nm) { Debug.LogError("[VRFPS] NetworkManager absent"); yield break; }
-            Route(nm.GetComponent<UnityTransport>(), launch);
-
-            if (!launch.Client)
+            var launch = DesktopMode.Launch;
+            var request = Request ?? new MatchRequest
             {
-                nm.StartHost();
-                if (launch.MeasureSeconds > 0 && nm.IsListening) NetworkProbe.Attach(nm, launch.MeasureSeconds);
-                if (launch.Bots <= 0) yield break;
-                while (nm && nm.IsListening && !(SessionSettings.Current && SessionSettings.Current.IsSpawned)) yield return null;
-                if (SessionSettings.Current) SessionSettings.Current.Request(SettingId.Bots, launch.Bots);
+                Setup = new MatchSetup(Opposition.Range, MatchRules.MaxPlaces, MatchAccess.Solo),
+                Client = launch.Client, Address = launch.Address, Port = launch.Port, Bridge = launch.Bridge, Code = launch.Code,
+            };
+            if (request.Client) yield return Join(nm, request, launch, keyboard);
+            else yield return HostMatch(nm, request, launch);
+        }
+
+        IEnumerator HostMatch(NetworkManager nm, MatchRequest request, LaunchOptions launch)
+        {
+            var transport = nm.GetComponent<UnityTransport>();
+            // Un pont de la ligne de commande est tenu par l'essai, pas par le jeu : la partie n'ouvre rien elle-même.
+            bool webSocket = request.Bridge || request.Setup.Access == MatchAccess.Internet;
+            ushort port = request.Port ?? (Request == null ? Port : FreePort(Port, webSocket));
+            transport.UseWebSockets = webSocket;
+            // N'écouter que ce PC, sauf si la partie est ouverte au réseau local : le pont aussi arrive par ce PC.
+            transport.SetConnectionData(true, "127.0.0.1", port, request.Setup.Access == MatchAccess.Lan ? "0.0.0.0" : "127.0.0.1");
+            var host = MatchHost.Attach(nm, request.Setup, port, request.Code);
+            if (!nm.StartHost())
+            {
+                Debug.LogError("[VRFPS] la partie ne démarre pas (port " + port + ")");
+                if (Request != null) Leave("La partie n'a pas pu démarrer.");
                 yield break;
             }
+            host.Open();
+            if (launch.MeasureSeconds > 0) NetworkProbe.Attach(nm, launch.MeasureSeconds);
+            if (Request != null || launch.Bots <= 0) yield break;
+            while (nm && nm.IsListening && !(SessionSettings.Current && SessionSettings.Current.IsSpawned)) yield return null;
+            if (SessionSettings.Current) SessionSettings.Current.Request(SettingId.Bots, launch.Bots);
+        }
+
+        IEnumerator Join(NetworkManager nm, MatchRequest request, LaunchOptions launch, bool keyboard)
+        {
+            var transport = nm.GetComponent<UnityTransport>();
+            transport.UseWebSockets = request.Bridge;
+            if (request.Bridge)
+            {
+                _bridge = new BridgeLink(request.Address);
+                transport.SetConnectionData(true, "127.0.0.1", _bridge.Port); // « -port » ne concerne pas le relais
+            }
+            else transport.SetConnectionData(request.Address ?? Address, request.Port ?? Port);
+            if (Request != null) transport.MaxConnectAttempts = JoinTries;
+            nm.NetworkConfig.ConnectionApproval = true; // comme l'hôte : réglages comparés à la connexion
+            nm.NetworkConfig.ConnectionData = JoinTicket.Write(request.Code, Application.buildGUID);
+
             float asked = Time.realtimeSinceStartup;
             nm.StartClient();
             while (nm && nm.IsListening && !nm.IsConnectedClient) yield return null;
-            if (nm && nm.IsConnectedClient)
+            bool entered = nm && nm.IsConnectedClient;
+            if (entered)
             {
-                Debug.Log($"[VRFPS] connecté en {(Time.realtimeSinceStartup - asked) * 1000f:0} ms{(launch.Bridge ? " par le pont" : "")}");
-                TakeOwnLane(nm.LocalClientId);
+                Debug.Log($"[VRFPS] connecté en {(Time.realtimeSinceStartup - asked) * 1000f:0} ms{(request.Bridge ? " par le pont" : "")}");
+                MatchStatus.Show(request.Code);
+                while (nm && nm.IsConnectedClient && !PlayerAvatar.Local) yield return null;
+                if (PlayerAvatar.Local) TakeOwnSpot(PlayerAvatar.Local.Spot);
                 if (launch.MeasureSeconds > 0) NetworkProbe.Attach(nm, launch.MeasureSeconds, _bridge, quit: true);
             }
-            if (!keyboard) yield break;
+            if (Request == null && !keyboard) yield break;
 
-            // Au clavier, la fenêtre reste ouverte d'une partie à l'autre : hôte absent ou parti, on recommence à zéro.
             while (nm && nm.IsListening && !nm.ShutdownInProgress) yield return null;
-            yield return new WaitForSeconds(RetrySeconds);
-            while (nm && nm.ShutdownInProgress) yield return null;
-            if (nm) Destroy(nm.gameObject);
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-        }
-
-        /// <summary>
-        /// Liaison directe (UDP), ou pont Cloudflare : l'hôte écoute en WebSocket sur ce PC seulement, l'invité passe par son
-        /// relais (<see cref="BridgeLink"/>).
-        /// </summary>
-        void Route(UnityTransport transport, LaunchOptions launch)
-        {
-            transport.UseWebSockets = launch.Bridge;
-            if (launch.Bridge && launch.Client)
+            var reason = nm ? JoinTicket.Refusal(nm.DisconnectReason) : null;
+            MatchStatus.Clear();
+            if (Request != null)
             {
-                _bridge = new BridgeLink(launch.Address);
-                transport.SetConnectionData(true, "127.0.0.1", _bridge.Port); // « -port » ne concerne pas le relais
+                Leave(reason != null ? reason
+                    : entered ? "La partie est terminée : l'hôte est parti ou la connexion est coupée."
+                    : "L'hôte ne répond pas. Vérifie que vous avez la même version du jeu.");
+                yield break;
             }
-            else transport.SetConnectionData(launch.Address ?? Address, launch.Port ?? Port);
+            // Au clavier, lancé par la ligne de commande : la fenêtre reste ouverte d'une partie à l'autre, on recommence à zéro.
+            if (reason != null) Debug.LogWarning("[VRFPS] refusé : " + reason);
+            yield return new WaitForSeconds(RetrySeconds);
+            yield return GoTo(GameScene, null);
         }
 
-        /// <summary>Invité : au poste d'à côté, pas dans le corps de l'hôte.</summary>
-        static void TakeOwnLane(ulong clientId)
+        /// <summary>Le port voulu s'il est libre, sinon un autre : deux parties peuvent tourner sur ce PC.</summary>
+        static ushort FreePort(ushort wanted, bool tcp)
+        {
+            foreach (int port in new[] { wanted, 0 })
+                try
+                {
+                    using var s = tcp ? new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)
+                        : new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+                    s.ExclusiveAddressUse = true;
+                    s.Bind(new IPEndPoint(IPAddress.Any, port));
+                    return (ushort)((IPEndPoint)s.LocalEndPoint).Port;
+                }
+                catch (SocketException) { /* pris : le suivant */ }
+            return wanted;
+        }
+
+        /// <summary>Invité : à la place donnée par l'hôte, pas dans le corps d'un autre.</summary>
+        static void TakeOwnSpot(int spot)
         {
             var rig = FindAnyObjectByType<PlayerInputs>();
-            if (!rig) return;
+            if (!rig || !Home.HasValue) return;
             var body = rig.GetComponent<CharacterController>();
             if (body) body.enabled = false; // sinon il remet le joueur où il était
-            rig.transform.position += SpawnSpots.Offset(clientId);
-            if (Home.HasValue) Home += SpawnSpots.Offset(clientId);
+            Home += SpawnSpots.Offset(spot);
+            rig.transform.position = Home.Value;
             if (body) body.enabled = true;
-        }
-
-        static bool XrDisplayRunning()
-        {
-            var displays = new List<XRDisplaySubsystem>();
-            SubsystemManager.GetSubsystems(displays);
-            foreach (var d in displays) if (d.running) return true;
-            return false;
         }
     }
 }

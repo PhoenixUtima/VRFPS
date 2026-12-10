@@ -28,7 +28,7 @@ namespace VRFPS.Audio
         /// <summary>Retard ajouté à la chute d'une cible : la plaque met environ 0,1 s à basculer.</summary>
         public const float FallDelay = 0.08f;
         const float ImpactMergeSeconds = 0.06f, ImpactMergeMeters = 0.6f;
-        const float HeadToFloor = 1.6f;
+        public const float HeadToFloor = 1.6f;
 
         static SfxPlayer s_Instance;
         static bool s_Quitting;
@@ -490,7 +490,9 @@ namespace VRFPS.Audio
             var head = avatar ? avatar.Head : null;
             if (!head) { _steps.Reset(); return; }
             if (_steps.Feed(head.position, Time.deltaTime))
-                PlayNow(SoundId.FootstepGravel, head.position + Vector3.down * HeadToFloor, 1f, true, 1f);
+                Footstep(head.position + Vector3.down * HeadToFloor);
         }
+
+        public bool Footstep(Vector3 feet) => PlayNow(SoundId.FootstepGravel, feet, 1f, true, 1f);
     }
 }

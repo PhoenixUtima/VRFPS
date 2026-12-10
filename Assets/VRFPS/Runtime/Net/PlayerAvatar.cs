@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
+using VRFPS.Audio;
 using VRFPS.Core;
 using VRFPS.Player;
 
@@ -27,6 +29,11 @@ namespace VRFPS.Net
 
         public static PlayerAvatar Local { get; private set; }
 
+        static readonly List<PlayerAvatar> s_all = new List<PlayerAvatar>();
+        readonly NetworkVariable<byte> _spot = new NetworkVariable<byte>();
+        /// <summary>Sa place à l'apparition, donnée par l'hôte (<see cref="SpawnSpots"/>).</summary>
+        public int Spot => _spot.Value;
+
         PlayerInputs _inputs;
 
         public Transform Hand(HandSide side) => side == HandSide.Left ? LeftHand : RightHand;
@@ -34,7 +41,14 @@ namespace VRFPS.Net
 
         public override void OnNetworkSpawn()
         {
-            if (!IsOwner) return;
+            if (IsServer)
+                _spot.Value = (byte)SpawnSpots.FirstFree(i => s_all.Exists(a => a && a.NetworkManager == NetworkManager && a.Spot == i));
+            s_all.Add(this);
+            if (!IsOwner)
+            {
+                FootstepSound.Attach(gameObject, Head);
+                return;
+            }
             Local = this;
             _inputs = FindAnyObjectByType<PlayerInputs>();
             if (HeadVisual) HeadVisual.SetActive(false); // on ne voit pas sa propre tête
@@ -42,6 +56,7 @@ namespace VRFPS.Net
 
         public override void OnNetworkDespawn()
         {
+            s_all.Remove(this);
             if (Local == this) Local = null;
         }
 

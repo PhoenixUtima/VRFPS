@@ -11,7 +11,7 @@ namespace VRFPS.Core
         /// <summary>Tag Multiplayer Play Mode : ce joueur virtuel garde le casque au lieu du clavier.</summary>
         public const string VrTag = "VR";
         public const string KeyboardArg = "-clavier", HostArg = "-heberger", JoinArg = "-rejoindre", PortArg = "-port", BotsArg = "-bots",
-            BridgeArg = "-pont", MeasureArg = "-mesure";
+            BridgeArg = "-pont", MeasureArg = "-mesure", MenuArg = "-menu", CodeArg = "-code", DirectoryArg = "-annuaire";
 
         public bool Keyboard { get; }
         public bool Client { get; }
@@ -25,9 +25,19 @@ namespace VRFPS.Core
         /// <summary>Invité : mesurer la liaison pendant ce temps (s), l'écrire au journal, puis quitter ; 0 : non.</summary>
         public int MeasureSeconds { get; }
 
+        /// <summary>Passer par le menu de démarrage : rien n'est demandé, ou « -menu » (au clavier avec « -clavier »).</summary>
+        public bool Menu { get; }
+        /// <summary>Code exigé des invités (hôte) ou présenté à l'hôte (invité) ; null : sans code.</summary>
+        public string Code { get; }
+        /// <summary>Autre annuaire des codes que celui du jeu (essais) ; null d'ordinaire.</summary>
+        public string Directory { get; }
+
         public LaunchOptions(bool keyboard, bool client, string address = null, ushort? port = null, int bots = 0,
-            bool bridge = false, int measureSeconds = 0)
+            bool bridge = false, int measureSeconds = 0, bool menu = false, string code = null, string directory = null)
         {
+            Menu = menu;
+            Code = code;
+            Directory = directory;
             Bridge = bridge;
             MeasureSeconds = measureSeconds;
             Bots = bots;
@@ -39,7 +49,7 @@ namespace VRFPS.Core
 
         /// <summary>
         /// Joueur virtuel : client, au clavier sauf tag <see cref="VrTag"/>. Sinon la ligne de commande : « -clavier »
-        /// rejoint l'hôte, sauf « -heberger ». Sans rien : le casque, et on héberge.
+        /// rejoint l'hôte, sauf « -heberger ». Sans rien de cela : le casque, par le menu.
         /// </summary>
         public static LaunchOptions Parse(IReadOnlyList<string> args, bool virtualPlayer, IReadOnlyList<string> tags)
         {
@@ -54,13 +64,16 @@ namespace VRFPS.Core
             if (tags != null) foreach (var t in tags) vr |= t == VrTag;
             var address = After(JoinArg);
             bool keyboard = Has(KeyboardArg) || (virtualPlayer && !vr);
-            bool client = !Has(HostArg) && (virtualPlayer || keyboard || address != null);
+            bool menu = !virtualPlayer && (Has(MenuArg) || (!keyboard && !Has(HostArg) && address == null));
+            bool client = !menu && !Has(HostArg) && (virtualPlayer || keyboard || address != null);
             ushort? port = ushort.TryParse(After(PortArg), NumberStyles.None, CultureInfo.InvariantCulture, out var p) && p > 0 ? p : (ushort?)null;
             int.TryParse(After(BotsArg), NumberStyles.None, CultureInfo.InvariantCulture, out int bots);
             int.TryParse(After(MeasureArg), NumberStyles.None, CultureInfo.InvariantCulture, out int measure);
+            var code = JoinCode.Clean(After(CodeArg));
             var bridge = client ? BridgeRules.HostName(address) : null;
             return new LaunchOptions(keyboard, client, bridge ?? address, port, SessionRules.Clamp(SettingId.Bots, bots),
-                bridge != null || (!client && Has(BridgeArg)), measure);
+                bridge != null || (!client && Has(BridgeArg)), measure,
+                menu, JoinCode.IsComplete(code) ? code : null, After(DirectoryArg));
         }
     }
 

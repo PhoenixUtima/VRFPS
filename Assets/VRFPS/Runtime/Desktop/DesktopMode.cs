@@ -17,8 +17,15 @@ namespace VRFPS.Desktop
         public static LaunchOptions Launch
         {
             get => _launch ??= ReadLaunch();
-            set => _launch = value; // tests
+            set // tests
+            {
+                _launch = value;
+                Keyboard = null;
+            }
         }
+
+        /// <summary>Le joueur est au clavier (vrai) ou au casque ; null : pas encore décidé (<see cref="HeadsetStart"/>).</summary>
+        public static bool? Keyboard { get; set; }
 
         /// <summary>Ce que demandent la ligne de commande, le joueur virtuel ou, dans l'éditeur principal, le menu VRFPS.</summary>
         public static LaunchOptions ReadLaunch()
@@ -56,6 +63,7 @@ namespace VRFPS.Desktop
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void BeforeXr()
         {
+            Keyboard = null;
             _launch = null; // éditeur : les tags ont pu changer depuis la partie d'avant
             if (Launch.Keyboard) StopXr();
         }

@@ -497,10 +497,10 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 461aaa2fe3cf3a042b5466d3ec7627c4, type: 3}
     Volume: 0.45
     Spatial: 1
-    MinDistance: 1
-    MaxDistance: 15
+    MinDistance: 1.5
+    MaxDistance: 25
     PitchJitter: 0.06
     VolumeJitter: 0.15
     Importance: 35
-    MaxInstances: 2
+    MaxInstances: 6
     Loop: 0

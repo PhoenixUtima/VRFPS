@@ -133,7 +133,7 @@ namespace VRFPS.Tests
         {
             Assert.IsTrue(SessionRules.IsActive(SettingId.Bots));
             Assert.AreEqual(0, SessionRules.Default(SettingId.Bots));
-            Assert.AreEqual(4, SessionRules.Clamp(SettingId.Bots, 99));
+            Assert.AreEqual(9, SessionRules.Clamp(SettingId.Bots, 99), "10 places, dont un joueur");
         }
     }
 }

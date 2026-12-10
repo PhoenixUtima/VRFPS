@@ -1,0 +1,104 @@
+using System;
+using System.Text;
+
+namespace VRFPS.Core
+{
+    /// <summary>Qui se bat contre qui. Stand : personne, sauf des bots ajoutés à la main depuis le menu ≡.</summary>
+    public enum Opposition : byte { Range, PlayersVsBots, PlayersAndBots, PlayersOnly }
+
+    /// <summary>Qui peut entrer : ce PC seulement, le réseau local, ou Internet par un pont.</summary>
+    public enum MatchAccess : byte { Solo, Lan, Internet }
+
+    /// <summary>Partie choisie au menu de démarrage.</summary>
+    public readonly struct MatchSetup : IEquatable<MatchSetup>
+    {
+        public Opposition Opposition { get; }
+        /// <summary>Joueurs et bots réunis, 2 à 10.</summary>
+        public int Places { get; }
+        public MatchAccess Access { get; }
+
+        public MatchSetup(Opposition opposition, int places, MatchAccess access)
+        {
+            Opposition = opposition;
+            Places = Math.Max(MatchRules.MinPlaces, Math.Min(MatchRules.MaxPlaces, places));
+            Access = access;
+        }
+
+        /// <summary>Le stand, 10 places, sur ce PC.</summary>
+        public static MatchSetup Range => new MatchSetup(Opposition.Range, MatchRules.MaxPlaces, MatchAccess.Solo);
+
+        public bool Equals(MatchSetup o) => Opposition == o.Opposition && Places == o.Places && Access == o.Access;
+        public override bool Equals(object obj) => obj is MatchSetup o && Equals(o);
+        public override int GetHashCode() => ((int)Opposition * 31 + Places) * 31 + (int)Access;
+    }
+
+    /// <summary>Places, bots et camps (calculs purs, tenus par l'hôte).</summary>
+    public static class MatchRules
+    {
+        public const int MinPlaces = 2, MaxPlaces = 10;
+
+        static readonly string[] OppositionNames = { "Aucun (stand)", "J vs Bots", "J vs J/Bots", "J vs J" };
+        static readonly string[] AccessNames = { "Moi seul", "Réseau local", "Internet" };
+
+        public static string Name(Opposition o) => OppositionNames[(int)o];
+        public static string Name(MatchAccess a) => AccessNames[(int)a];
+
+        /// <summary>Les bots prennent les places vides.</summary>
+        public static bool FillsWithBots(Opposition o) => o == Opposition.PlayersVsBots || o == Opposition.PlayersAndBots;
+
+        /// <summary>La partie fixe le nombre de bots (sinon, au stand, c'est le menu ≡).</summary>
+        public static bool SetsBots(Opposition o) => o != Opposition.Range;
+
+        public static int Bots(MatchSetup setup, int players) =>
+            FillsWithBots(setup.Opposition) ? Math.Max(0, setup.Places - players) : 0;
+
+        /// <summary>Les joueurs peuvent être blessés. Au stand : seulement s'il y a des bots.</summary>
+        public static bool Combat(Opposition o, int bots) => o != Opposition.Range || bots > 0;
+
+        /// <summary>J vs Bots : deux camps. Sinon, chacun pour soi.</summary>
+        public static bool CanHurt(Opposition o, bool shooterIsBot, bool otherIsBot) =>
+            o != Opposition.PlayersVsBots || shooterIsBot != otherIsBot;
+    }
+
+    public enum JoinAnswer : byte { Welcome, WrongCode, OtherBuild, Full }
+
+    /// <summary>Ce qu'un invité présente à l'hôte : le code et la construction de son jeu.</summary>
+    public static class JoinTicket
+    {
+        const char Separator = '|';
+        /// <summary>Au-delà, ce n'est pas un billet : refusé sans le lire.</summary>
+        public const int MaxBytes = 128;
+
+        public static byte[] Write(string code, string build) => Encoding.UTF8.GetBytes((code ?? "") + Separator + (build ?? ""));
+
+        /// <param name="code">Code de la partie ; vide : partie sans code (ligne de commande, ce PC).</param>
+        /// <param name="build">Construction du jeu de l'hôte ; vide (éditeur) : pas de comparaison.</param>
+        public static JoinAnswer Check(byte[] ticket, string code, string build, int players, int places)
+        {
+            var parts = ticket == null || ticket.Length > MaxBytes ? new string[0] : Encoding.UTF8.GetString(ticket).Split(Separator);
+            string theirCode = parts.Length > 0 ? parts[0] : "", theirBuild = parts.Length > 1 ? parts[1] : "";
+            if (!string.IsNullOrEmpty(code) && theirCode != code) return JoinAnswer.WrongCode;
+            if (!string.IsNullOrEmpty(build) && theirBuild.Length > 0 && theirBuild != build) return JoinAnswer.OtherBuild;
+            return players >= places ? JoinAnswer.Full : JoinAnswer.Welcome;
+        }
+
+        /// <summary>Texte reçu à la déconnexion s'il vient de notre hôte ; null pour les messages techniques du réseau.</summary>
+        public static string Refusal(string received)
+        {
+            foreach (var a in new[] { JoinAnswer.WrongCode, JoinAnswer.OtherBuild, JoinAnswer.Full })
+                if (received == Reason(a)) return received;
+            return null;
+        }
+
+        public static string Reason(JoinAnswer a)
+        {
+            switch (a)
+            {
+                case JoinAnswer.WrongCode: return "Ce code n'est pas celui de la partie.";
+                case JoinAnswer.OtherBuild: return "L'hôte n'a pas la même version du jeu que toi.";
+                case JoinAnswer.Full: return "La partie est complète.";
+                default: return "";
+            }
+        }
+    }
+}

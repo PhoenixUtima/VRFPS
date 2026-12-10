@@ -39,6 +39,11 @@ namespace VRFPS.Tests
             Assert.AreEqual(0, LaunchOptions.Parse("jeu.exe -clavier".Split(' '), false, null).MeasureSeconds);
         }
 
+        [TestCase("2026-12-10T10:00:00Z INF |  https://deux-mots-au-hasard.trycloudflare.com    |", "deux-mots-au-hasard.trycloudflare.com")]
+        [TestCase("ERR failed to request quick Tunnel: Post \"https://api.trycloudflare.com/tunnel\": timeout", null)]
+        [TestCase("INF Thank you for trying Cloudflare Tunnel.", null)]
+        public void Tunnel_AddressInItsLog(string line, string expected) => Assert.AreEqual(expected, BridgeRules.TunnelHost(line));
+
         const string Hello = "GET / HTTP/1.1\r\nUpgrade: websocket\r\nHost: 127.0.0.1:50123\r\nSec-WebSocket-Version: 13\r\n\r\n";
 
         static byte[] Rewrite(string sent)

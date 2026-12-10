@@ -1,0 +1,99 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using VRFPS.Core;
+
+namespace VRFPS.Tests
+{
+    public class StartMenuModelTests
+    {
+        static StartOrder Press(StartMenuModel m, StartAction a, int index = 0)
+        {
+            int i = m.Items.ToList().FindIndex(x => x.Action == a && x.Index == index);
+            Assert.GreaterOrEqual(i, 0, a + " absent de la page " + m.Page);
+            Assert.AreEqual(i, m.IndexAt(m.Items[i].Center), a + " recouvert");
+            return m.Press(i);
+        }
+
+        [Test]
+        public void EveryPage_FitsThePanel_WithoutOverlap()
+        {
+            var m = new StartMenuModel();
+            var pages = new Action[]
+            {
+                () => { }, () => Press(m, StartAction.OpenCreate), () => { Press(m, StartAction.Back); Press(m, StartAction.OpenJoin); },
+                () => m.ShowBusy("…"), () => m.ShowMessage("…"),
+            };
+            foreach (var go in pages)
+            {
+                go();
+                var items = m.Items.Where(i => i.Button).ToArray();
+                for (int i = 0; i < items.Length; i++)
+                {
+                    var a = items[i];
+                    Assert.LessOrEqual(Mathf.Abs(a.Center.x) + a.Size.x / 2f, StartMenuModel.PanelSize.x / 2f, m.Page + " " + a.Label);
+                    Assert.LessOrEqual(Mathf.Abs(a.Center.y) + a.Size.y / 2f, StartMenuModel.PanelSize.y / 2f, m.Page + " " + a.Label);
+                    for (int j = 0; j < i; j++)
+                    {
+                        var b = items[j];
+                        bool over = Mathf.Abs(a.Center.x - b.Center.x) < (a.Size.x + b.Size.x) / 2f - 1e-4f
+                            && Mathf.Abs(a.Center.y - b.Center.y) < (a.Size.y + b.Size.y) / 2f - 1e-4f;
+                        Assert.IsFalse(over, m.Page + " : " + a.Label + " sur " + b.Label);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Range_StartsAtOnce()
+        {
+            var m = new StartMenuModel();
+            Assert.AreEqual(StartOrder.Host, Press(m, StartAction.Range));
+            Assert.AreEqual(MatchSetup.Range, m.Setup);
+        }
+
+        [Test]
+        public void Create_KeepsWhatIsChosen()
+        {
+            var m = new StartMenuModel();
+            Press(m, StartAction.OpenCreate);
+            Press(m, StartAction.Opposition, (int)Opposition.PlayersVsBots);
+            Press(m, StartAction.Places, -1);
+            Press(m, StartAction.Access, (int)MatchAccess.Internet);
+            Assert.AreEqual(StartOrder.Host, Press(m, StartAction.Launch));
+            Assert.AreEqual(new MatchSetup(Opposition.PlayersVsBots, 9, MatchAccess.Internet), m.Setup);
+        }
+
+        [Test]
+        public void Join_NeedsTheWholeCode()
+        {
+            var m = new StartMenuModel();
+            Press(m, StartAction.OpenJoin);
+            Assert.AreEqual(StartOrder.None, Press(m, StartAction.Join));
+            Press(m, StartAction.Key, 0);
+            Assert.AreEqual("2", m.Code);
+            m.Type("a");
+            m.Erase();
+            Assert.AreEqual("2", m.Code);
+            m.Type("ABC 234");
+            Assert.AreEqual("ABC234", m.Code, "un code collé remplace ce qui est tapé");
+            Assert.AreEqual(StartOrder.Join, Press(m, StartAction.Join));
+            Assert.AreEqual(StartOrder.Join, m.Enter());
+            m.Type("5");
+            Assert.AreEqual("ABC234", m.Code);
+        }
+
+        [Test]
+        public void Busy_CanBeCancelled_AndMessagesGoBackHome()
+        {
+            var m = new StartMenuModel();
+            m.ShowBusy("Recherche…");
+            Assert.AreEqual(StartOrder.Cancel, Press(m, StartAction.Cancel));
+            Assert.AreEqual(StartPage.Home, m.Page);
+            m.ShowMessage("Complète");
+            Press(m, StartAction.Back);
+            Assert.AreEqual(StartPage.Home, m.Page);
+        }
+    }
+}

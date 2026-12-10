@@ -125,7 +125,7 @@ namespace VRFPS.Core
         static readonly string[] DelayNames = { "10 s", "30 s", "60 s", "2 min" };
         static readonly float[] DelaySeconds = { 10f, 30f, 60f, 120f };
         static readonly string[] NoYes = { "Non", "Oui" };
-        static readonly string[] BotCounts = { "Non", "1", "2", "3", "4" };
+        static readonly string[] BotCounts = { "Non", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
         static readonly string[] MapNames = { "Stand extérieur" };
         static readonly string[] HandNames = { "Droitier", "Gaucher" };
         static readonly string[] BodyShownNames = { "Corps entier", "Mains seules" };

@@ -65,6 +65,7 @@ namespace VRFPS.Combat
         public Pose Eyes => new Pose(transform.position + Vector3.up * BodyDims.ReferenceEye, Quaternion.Euler(_look.Value.y, _look.Value.x, 0f));
         public float FeetY => transform.position.y;
         public bool Alive => IsSpawned && !_vitality.Out;
+        public bool IsBot => true;
 
         /// <summary>Hôte, avant l'apparition : son numéro choisit son arme et sa tenue.</summary>
         public void ServerSetup(int number) => _number.Value = (byte)number;
@@ -73,6 +74,7 @@ namespace VRFPS.Combat
         {
             BuildVisual();
             _shownLook = _look.Value;
+            VRFPS.Audio.FootstepSound.Attach(gameObject, transform, 0f);
             if (!IsServer) return;
             _brain = new BotBrain(WeaponCatalog.Get(Weapon), _skill, 31 * _number.Value + 7);
             _agent = gameObject.AddComponent<NavMeshAgent>();
@@ -149,7 +151,7 @@ namespace VRFPS.Combat
             var eyes = Eyes;
             foreach (var c in Ballistics.Combatants)
             {
-                if (ReferenceEquals(c, this) || !c.Alive) continue;
+                if (ReferenceEquals(c, this) || !c.Alive || !Ballistics.Enemies(this, c)) continue;
                 float d = Vector3.Distance(c.Eyes.position, eyes.position);
                 if (d >= bestDistance || !BotBrain.CanNotice(_skill, eyes, c.Eyes.position)) continue;
                 if (!Ballistics.Clear(eyes.position, Chest(c)) && !Ballistics.Clear(eyes.position, c.Eyes.position)) continue;
