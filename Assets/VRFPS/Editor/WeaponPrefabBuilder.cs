@@ -138,13 +138,13 @@ namespace VRFPS.EditorTools
                 v.HandleStaysForward = true;
                 v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", new Vector3(0f, 0.0915f, -0.106f), new Vector3(0.045f, 0.025f, 0.030f));
                 var carrier = new MeshKit();
-                carrier.Box(Steel, new Vector3(0f, 0f, RiflePortLength / 2f), new Vector3(0.0016f, 0.013f, RiflePortLength), 0.0004f);
-                carrier.Box(Met, new Vector3(0.0010f, 0.003f, RiflePortLength * 0.8f), new Vector3(0.0008f, 0.004f, 0.005f), 0.0003f); // ergot d'extracteur
+                RifleCarrier(carrier, d);
                 v.EjectionBolt = carrier.Build("EjectionBolt", root.transform, $"{MeshDir}/{spec.Id}_Carrier.asset", mats).transform;
                 v.EjectionBolt.localPosition = new Vector3(0.0140f, RiflePortY, RiflePortZ0);
                 v.EjectionPortLength = RiflePortLength;
-                // Balle de 5,56 affleurant la fenêtre : vue au contrôle de chambre.
-                v.ChamberRound = ChamberRoundAt(AmmoType.Rifle556, root.transform, new Vector3(0.0115f, RiflePortY, RiflePortZ0 + 0.001f)); // devant le fond (face x 0,0126) : vue entière
+                // Balle de 5,56 dans l'axe du canon, dans la carcasse creuse : vue par la fenêtre au contrôle de chambre
+                // (étape 15.5 ; avant, plaquée devant un fond, elle passait devant la carcasse).
+                v.ChamberRound = ChamberRoundAt(AmmoType.Rifle556, root.transform, new Vector3(0f, d.BoreY, RiflePortZ0 + 0.001f));
                 v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.020f, RiflePortY, RiflePortZ0 + RiflePortLength / 2f));
             }
             if (spec.Id == WeaponId.Sniper)
@@ -163,17 +163,16 @@ namespace VRFPS.EditorTools
                 shroud.isTrigger = true;
                 shroud.center = new Vector3(0f, 0f, -0.129f) - v.ActionZone.transform.localPosition;
                 shroud.size = new Vector3(0.030f, 0.030f, 0.046f);
-                // Fenêtre d'éjection : verrou poli vu dans la fenêtre, raccourci quand le verrou recule.
+                // Fenêtre d'éjection : corps du verrou poli vu par la fenêtre, raccourci quand le verrou recule.
                 var port = new MeshKit();
-                port.Box(Steel, new Vector3(0f, 0f, SniperPortLength / 2f), new Vector3(0.0016f, 0.012f, SniperPortLength), 0.0004f);
-                port.Box(Met, new Vector3(0.0010f, 0.0035f, SniperPortLength * 0.85f), new Vector3(0.0008f, 0.004f, 0.005f), 0.0003f); // ergot d'extracteur
+                SniperBoltBody(port, d);
                 v.EjectionBolt = port.Build("EjectionBolt", root.transform, $"{MeshDir}/{spec.Id}_PortBolt.asset", mats).transform;
                 v.EjectionBolt.localPosition = new Vector3(0.0186f, d.BoreY + 0.003f, SniperPortZ0);
                 v.EjectionPortLength = SniperPortLength;
-                // Balle de chambre (étui laiton, pointe cuivrée) devant le fond sombre de la fenêtre (x 0,015–0,0166) : vue
-                // entière au contrôle de chambre, pointe comprise (retour casque 2026-12-10 : seul l'étui dépassait) ;
-                // raccourcie pour tenir dans la fenêtre affichée.
-                v.ChamberRound = ChamberRoundAt(AmmoType.Sniper308, root.transform, new Vector3(0.0150f, d.BoreY + 0.003f, SniperPortZ0 + 0.001f), 0.96f, 0.78f);
+                // Balle de chambre (étui laiton, pointe cuivrée) dans l'axe du canon, dans la boîte de culasse creuse : vue
+                // entière par la fenêtre verrou ouvert, pointe comprise (retour casque 2026-12-10) ; raccourcie pour tenir
+                // dans la fenêtre (étape 15.5 : avant, plaquée devant un fond, elle passait devant la carcasse).
+                v.ChamberRound = ChamberRoundAt(AmmoType.Sniper308, root.transform, new Vector3(0f, d.BoreY, SniperPortZ0 + 0.001f), 0.96f, 0.78f);
                 v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.026f, d.BoreY + 0.003f, SniperPortZ0 + SniperPortLength / 2f));
             }
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
@@ -637,12 +636,11 @@ namespace VRFPS.EditorTools
         static void Rifle(MeshKit k, MeshKit ir, MeshKit mag, MeshKit handle, Dims d)
         {
             float by = d.BoreY;
-            // Carcasse supérieure, rail, fenêtre d'éjection (fond sombre ; la culasse y est une pièce à part), déflecteur,
-            // assistance de fermeture.
-            k.Extrude(Met, Fillet(3, P(-0.100f, 0.061f, 0.002f), P(0.145f, 0.061f, 0.002f), P(0.145f, 0.095f, 0.002f), P(-0.100f, 0.095f, 0.003f)),
-                -0.0115f, 0.0115f, 0.0018f, Worn);
+            // Carcasse supérieure (étape 15.5, comme la glissière du pistolet) : arrière plein, parois creuses percées à droite
+            // de la vraie fenêtre d'éjection (la culasse, pièce à part, s'y voit et la balle de chambre dedans), avant plein ;
+            // puis rail, déflecteur, assistance de fermeture.
+            RifleUpper(k);
             Rail(k, Met, Worn, d.RailY, d.RailZ0 - 0.012f, d.RailZ1 + 0.012f, 0.0945f);
-            k.Box(Rub, new Vector3(0.0120f, RiflePortY, RiflePortZ0 + RiflePortLength / 2f), new Vector3(0.0012f, 0.015f, RiflePortLength + 0.002f), 0.0004f);
             k.Extrude(Met, Fillet(3, P(-0.014f, 0.066f, 0.002f), P(0.002f, 0.066f, 0.002f), P(-0.004f, 0.092f, 0.004f), P(-0.014f, 0.092f, 0.002f)),
                 0.0110f, 0.0175f, 0.0012f, Worn);
             k.Cylinder(Met, new Vector3(0.0150f, 0.084f, 0f), default, 0.0048f, -0.052f, -0.026f, 0.001f, 20);
@@ -698,6 +696,65 @@ namespace VRFPS.EditorTools
             // Mire : œilleton sur l'arrière du rail, guidon sur le bloc de gaz.
             RearAperture(ir, d.RailZ0 - 0.002f, d.RailY);
             FrontPost(ir, 0.425f, by + 0.013f, d.RailY + 0.010f);
+        }
+
+        // Fenêtre découpée dans le flanc droit de la carcasse supérieure (y), un peu plus haute que la culasse affichée :
+        // la balle de chambre, dans l'axe du canon (y 0,074), s'y voit entière.
+        const float RifleWinY0 = 0.0675f, RifleWinY1 = 0.0845f;
+
+        /// <summary>
+        /// Carcasse supérieure du fusil d'assaut : même tracé extérieur que l'ancien bloc plein (x ±0,0115, y 0,061 → 0,095,
+        /// z −0,100 → 0,145, arêtes chanfreinées en métal usé), creusée autour de la fenêtre : parois de 2 mm, dessus de
+        /// 4 mm (le rail s'y pose), pas de fond (la carcasse inférieure ferme dessous). Les parois s'enfoncent de 2,5 mm
+        /// dans les parties pleines (comblent leurs chanfreins). Fond sombre contre la paroi gauche, cache de culasse ouvert
+        /// sous la fenêtre.
+        /// </summary>
+        static void RifleUpper(MeshKit k)
+        {
+            const float W = 0.0115f, w = 0.0095f, yb = 0.061f, yt = 0.095f, yi = 0.091f, c = 0.0018f;
+            const float pz0 = RiflePortZ0, pz1 = RiflePortZ0 + RiflePortLength;
+            const float wz0 = pz0 - 0.010f, wz1 = pz1 + 0.010f;
+            k.Extrude(Met, Fillet(3, P(-0.100f, yb, 0.002f), P(wz0 + 0.0025f, yb), P(wz0 + 0.0025f, yt), P(-0.100f, yt, 0.003f)), -W, W, c, Worn);
+            k.Extrude(Met, Fillet(3, P(wz1 - 0.0025f, yb), P(0.145f, yb, 0.002f), P(0.145f, yt, 0.002f), P(wz1 - 0.0025f, yt)), -W, W, c, Worn);
+            void Worn3(Vector2 a, Vector2 b, Vector2 e, float z0, float z1) => ExtrudeZ(k, Worn, new[] { a, b, e }, z0, z1);
+            // Flanc gauche + dessus.
+            ExtrudeZ(k, Met, new[] { V(-w, yb), V(-W + c, yb), V(-W + c, yb + c), V(-W, yb + c), V(-W, yt - c), V(-W + c, yt - c), V(-W + c, yt),
+                V(w, yt), V(w, yi), V(-w, yi) }, wz0, wz1);
+            Worn3(V(-W + c, yb), V(-W, yb + c), V(-W + c, yb + c), wz0, wz1);
+            Worn3(V(-W, yt - c), V(-W + c, yt), V(-W + c, yt - c), wz0, wz1);
+            // Flanc droit : sous la fenêtre, au-dessus (avec l'arête du dessus), puis derrière et devant la fenêtre.
+            ExtrudeZ(k, Met, new[] { V(w, yb), V(W - c, yb), V(W - c, yb + c), V(W, yb + c), V(W, RifleWinY0), V(w, RifleWinY0) }, wz0, wz1);
+            Worn3(V(W - c, yb), V(W, yb + c), V(W - c, yb + c), wz0, wz1);
+            ExtrudeZ(k, Met, new[] { V(w, RifleWinY1), V(W, RifleWinY1), V(W, yt - c), V(W - c, yt - c), V(W - c, yt), V(w, yt) }, wz0, wz1);
+            Worn3(V(W, yt - c), V(W - c, yt), V(W - c, yt - c), wz0, wz1);
+            var mid = new[] { V(w, RifleWinY0 - 0.0005f), V(W, RifleWinY0 - 0.0005f), V(W, RifleWinY1 + 0.0005f), V(w, RifleWinY1 + 0.0005f) };
+            ExtrudeZ(k, Met, mid, wz0, pz0);
+            ExtrudeZ(k, Met, mid, pz1, wz1);
+            // Bords de la fenêtre en métal usé (fines baguettes dans l'épaisseur de la paroi).
+            ExtrudeZ(k, Worn, new[] { V(w, RifleWinY0 - 0.0004f), V(W + 0.0001f, RifleWinY0 - 0.0004f), V(W + 0.0001f, RifleWinY0 + 0.0001f), V(w, RifleWinY0 + 0.0001f) }, pz0, pz1);
+            ExtrudeZ(k, Worn, new[] { V(w, RifleWinY1 - 0.0001f), V(W + 0.0001f, RifleWinY1 - 0.0001f), V(W + 0.0001f, RifleWinY1 + 0.0004f), V(w, RifleWinY1 + 0.0004f) }, pz0, pz1);
+            // Fond sombre contre la paroi gauche (intérieur), en face de la fenêtre.
+            k.Box(Rub, new Vector3(-w + 0.0002f, (RifleWinY0 + RifleWinY1) / 2f, (pz0 + pz1) / 2f), new Vector3(0.0004f, yi - yb - 0.002f, RiflePortLength + 0.012f), 0f);
+            // Cache de culasse : volet ouvert, rabattu contre la carcasse sous la fenêtre (charnière en bas de la fenêtre).
+            k.Box(Met, new Vector3(W + 0.0006f, RifleWinY0 - 0.0055f, (pz0 + pz1) / 2f), new Vector3(0.0009f, 0.010f, RiflePortLength - 0.002f), 0.0003f, default, Worn);
+            k.Cylinder(Steel, new Vector3(W + 0.0008f, RifleWinY0 - 0.0005f, 0f), default, 0.0009f, pz0 - 0.002f, pz1 + 0.002f, 0.0002f, 10);
+        }
+
+        /// <summary>
+        /// Culasse du fusil d'assaut vue par la fenêtre (EjectionBolt, origine à l'arrière de la fenêtre, à droite) :
+        /// porte-culasse cylindrique dans l'axe du canon, tête de culasse plus fine devant, extracteur, rainures de
+        /// l'assistance de fermeture. Mise à l'échelle sur z selon la course : sa face avant recule dans la carcasse.
+        /// </summary>
+        static void RifleCarrier(MeshKit m, Dims d)
+        {
+            const float L = RiflePortLength;
+            var o = new Vector3(-0.0140f, d.BoreY - RiflePortY, 0f); // axe du canon, dans le repère de la pièce
+            m.Cylinder(Steel, o, default, 0.0088f, 0f, L * 0.62f, 0.0007f, 28);
+            m.Cylinder(Steel, o, default, 0.0062f, L * 0.62f - 0.001f, L, 0.0005f, 24);
+            m.Box(Met, o + new Vector3(0.0059f, 0.0012f, L * 0.84f), new Vector3(0.0012f, 0.0028f, L * 0.26f), 0.0003f);  // extracteur
+            for (int i = 0; i < 5; i++) // rainures de l'assistance de fermeture, flanc droit du porte-culasse
+                m.Box(Met, o + new Vector3(0.0084f, 0.0018f, 0.006f + i * 0.0035f), new Vector3(0.0012f, 0.0042f, 0.0014f), 0.0003f);
+            m.Cylinder(Met, o + new Vector3(0f, 0.0082f, L * 0.45f), Quaternion.Euler(-90f, 0f, 0f), 0.0018f, 0f, 0.0012f, 0.0003f, 12); // axe de came
         }
 
         // ---------- Fusil à pompe ----------
@@ -764,11 +821,11 @@ namespace VRFPS.EditorTools
         static void Sniper(MeshKit k, MeshKit ir, MeshKit mag, MeshKit bolt, MeshKit lift, Dims d)
         {
             float by = d.BoreY;
-            // Boîtier rond, tenon, rail, fenêtre d'éjection (fond sombre ; le verrou poli y est une pièce à part).
-            k.Cylinder(Met, new Vector3(0f, by, 0f), default, 0.0165f, -0.110f, 0.132f, 0.002f, 32);
+            // Boîte de culasse ronde (étape 15.5) : arrière plein, tube creux percé en haut à droite de la vraie fenêtre
+            // d'éjection (le corps du verrou s'y voit, et la balle verrou ouvert), avant plein ; tenon, rail.
+            SniperReceiver(k, by);
             k.Cylinder(Steel, new Vector3(0f, by, 0f), default, 0.0175f, 0.130f, 0.140f, 0.001f, 32);
             Rail(k, Met, Worn, d.RailY, d.RailZ0 - 0.012f, d.RailZ1 + 0.012f, 0.0885f);
-            k.Box(Rub, new Vector3(0.0158f, by + 0.003f, SniperPortZ0 + SniperPortLength / 2f), new Vector3(0.0016f, 0.013f, SniperPortLength + 0.002f), 0.0004f);
             // Verrou (E9) : manchon arrière et chien (reculent), puis corps et levier à boule (tournent), repère du levier
             // (origine sur l'axe du canon).
             bolt.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(-0.142f, 0f), V(-0.142f, 0.009f), V(-0.134f, 0.0135f), V(-0.108f, 0.0135f), V(-0.108f, 0f) }, 28);
@@ -820,6 +877,67 @@ namespace VRFPS.EditorTools
             RearAperture(ir, d.RailZ0 - 0.004f, d.RailY);
             ir.Tube(Met, new Vector3(0f, by, 0f), default, 0.0125f, 0.0098f, 0.692f, 0.706f, 0.001f, 28);
             FrontPost(ir, 0.699f, by + 0.0115f, d.RailY + 0.010f);
+        }
+
+        // Fenêtre du précision : secteur du tube (degrés, 0 = côté droit, 90 = dessus), sous le rail.
+        const float SniperWinA0 = -22f, SniperWinA1 = 48f;
+
+        /// <summary>Secteur d'anneau (x, y) autour de l'axe, de a0 à a1 (degrés), rayons r et rIn.</summary>
+        static Vector2[] RingSector(float by, float r, float rIn, float a0, float a1, int seg)
+        {
+            var pts = Arc(new Vector2(0f, by), r, a0, a1, seg);
+            var inner = Arc(new Vector2(0f, by), rIn, a0, a1, seg);
+            inner.Reverse();
+            pts.AddRange(inner);
+            return pts.ToArray();
+        }
+
+        /// <summary>
+        /// Boîte de culasse du précision : même tube extérieur que l'ancien cylindre plein (r 0,0165, z −0,110 → 0,132,
+        /// bouts chanfreinés), creusée autour de la fenêtre : paroi de 2 mm, fenêtre découpée en haut à droite
+        /// (<see cref="SniperWinA0"/> → <see cref="SniperWinA1"/>) sur toute la longueur de la fenêtre d'éjection. Les
+        /// parois s'enfoncent de 2,5 mm dans les parties pleines. Fond sombre à l'intérieur, en face de la fenêtre.
+        /// </summary>
+        static void SniperReceiver(MeshKit k, float by)
+        {
+            const float R = 0.0165f, rIn = 0.0145f;
+            const float pz0 = SniperPortZ0, pz1 = SniperPortZ0 + SniperPortLength;
+            const float wz0 = pz0 - 0.008f, wz1 = pz1 + 0.008f;
+            var axis = new Vector3(0f, by, 0f);
+            // Parties pleines : bouts extérieurs chanfreinés, bouts intérieurs francs (cachés dans les parois).
+            k.Lathe(Met, axis, default, new[] { V(-0.110f, 0f), V(-0.110f, R - 0.002f), V(-0.108f, R), V(wz0 + 0.0025f, R), V(wz0 + 0.0025f, 0f) }, 32, 30f);
+            k.Lathe(Met, axis, default, new[] { V(wz1 - 0.0025f, 0f), V(wz1 - 0.0025f, R), V(0.130f, R), V(0.132f, R - 0.002f), V(0.132f, 0f) }, 32, 30f);
+            // Tube creux : tout le tour sauf la fenêtre, puis la fenêtre comblée derrière et devant.
+            ExtrudeZ(k, Met, RingSector(by, R, rIn, SniperWinA1, SniperWinA0 + 360f, 52), wz0, wz1);
+            var win = RingSector(by, R, rIn, SniperWinA0 - 1f, SniperWinA1 + 1f, 14);
+            ExtrudeZ(k, Met, win, wz0, pz0);
+            ExtrudeZ(k, Met, win, pz1, wz1);
+            // Bords de la fenêtre en métal usé.
+            foreach (float a in new[] { SniperWinA0, SniperWinA1 })
+            {
+                float s = a == SniperWinA0 ? 1f : -1f;
+                ExtrudeZ(k, Worn, RingSector(by, R + 0.0001f, rIn, a - s * 1.2f, a + s * 0.15f, 1), pz0, pz1);
+            }
+            // Fond sombre contre la paroi, en face de la fenêtre.
+            ExtrudeZ(k, Rub, RingSector(by, rIn + 0.0001f, rIn - 0.0003f, 120f, 245f, 16), pz0 - 0.004f, pz1 + 0.004f);
+        }
+
+        /// <summary>
+        /// Corps du verrou vu par la fenêtre (EjectionBolt, origine à l'arrière de la fenêtre, à droite) : cylindre poli
+        /// dans l'axe, tête à tenons devant, extracteur, cannelures. Mis à l'échelle sur z selon la course : sa face avant
+        /// recule avec le verrou (le corps arrière, sur BoltLift, recule avec la pièce mobile).
+        /// </summary>
+        static void SniperBoltBody(MeshKit m, Dims d)
+        {
+            const float L = SniperPortLength;
+            var o = new Vector3(-0.0186f, -0.003f, 0f); // axe du canon, dans le repère de la pièce
+            m.Cylinder(Steel, o, default, 0.0095f, -0.001f, L - 0.007f, 0.0004f, 28);
+            m.Cylinder(Steel, o, default, 0.0086f, L - 0.0075f, L, 0.0006f, 24);
+            for (int sy = -1; sy <= 1; sy += 2) // tenons de verrouillage
+                m.Box(Steel, o + new Vector3(0f, sy * 0.0092f, L - 0.0040f), new Vector3(0.0050f, 0.0024f, 0.0070f), 0.0005f);
+            m.Box(Met, o + new Vector3(0.0083f, 0.0018f, L - 0.0050f), new Vector3(0.0014f, 0.0030f, 0.0095f), 0.0003f); // extracteur
+            for (int i = 0; i < 2; i++) // cannelures (côté droit)
+                m.Box(Met, o + new Vector3(0.0091f, 0.0010f + i * 0.0045f, (L - 0.007f) / 2f), new Vector3(0.0010f, 0.0014f, L * 0.65f), 0.0003f);
         }
 
         // ---------- Pièces communes ----------

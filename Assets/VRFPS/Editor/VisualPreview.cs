@@ -208,6 +208,50 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] captures pistolet OK");
         }
 
+        /// <summary>
+        /// Réalisme plus, armes longues (étape 15.5) : fusil d'assaut et précision, culasse fermée, contrôle de chambre
+        /// (balle visible dans la carcasse) et culasse reculée, vus de droite et de la fenêtre (de près, un peu au-dessus).
+        /// </summary>
+        public static void CaptureLongPorts()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.6f, 0.7f);
+            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.42f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.2f, 0.18f, 0.16f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.5f;
+            sun.transform.rotation = Quaternion.Euler(35f, -120f, 0f);
+            var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+            bool warm = false;
+            foreach (var id in new[] { VRFPS.Core.WeaponId.Rifle, VRFPS.Core.WeaponId.Sniper })
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{id}.prefab"));
+                var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
+                float max = VRFPS.Core.ActionRules.For(id).MaxTravel;
+                var p = view.ChamberPort.localPosition;
+                var port = go.transform.TransformPoint(new Vector3(0.006f, p.y, p.z));
+                var side = go.transform.TransformPoint(new Vector3(0f, p.y - 0.01f, p.z - 0.03f));
+                if (!warm)
+                {
+                    Shoot(cam, side + new Vector3(0.45f, 0.04f, 0f), side, "longports_warmup", 30f); // 1er rendu (ombres pas prêtes) jeté
+                    File.Delete($"{OutDir}/longports_warmup.png");
+                    warm = true;
+                }
+                foreach (var (t, tag) in new[] { (0f, "closed"), (0.025f, "presscheck"), (max, "back") })
+                {
+                    view.ActionMoving.localPosition = view.HandleStaysForward ? Vector3.zero : view.ActionAxis * t;
+                    view.EjectionBolt.localScale = new Vector3(1f, 1f, VRFPS.Core.EjectionPort.BoltCover(t, view.EjectionPortLength));
+                    view.ChamberRound.SetActive(t > 0f);
+                    Shoot(cam, side + new Vector3(0.45f, 0.04f, 0f), side, $"longports_{id}_{tag}_right", 30f);
+                    Shoot(cam, port + new Vector3(0.11f, 0.06f, -0.02f), port, $"longports_{id}_{tag}_port", 34f);
+                }
+                Object.DestroyImmediate(go);
+            }
+            Debug.Log("[VRFPS] captures fenêtres armes longues OK");
+        }
+
         /// <summary>Balle posée à la main, culasse bloquée en arrière (2026-12-10) : pistolet, fusil d'assaut, précision.</summary>
         public static void CaptureOpenChamber()
         {
