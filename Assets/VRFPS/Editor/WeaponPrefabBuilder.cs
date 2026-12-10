@@ -160,9 +160,10 @@ namespace VRFPS.EditorTools
                 v.EjectionBolt = port.Build("EjectionBolt", root.transform, $"{MeshDir}/{spec.Id}_PortBolt.asset", mats).transform;
                 v.EjectionBolt.localPosition = new Vector3(0.0186f, d.BoreY + 0.003f, SniperPortZ0);
                 v.EjectionPortLength = SniperPortLength;
-                // Balle de chambre (étui laiton, pointe cuivrée) affleurant la fenêtre : vue au contrôle de chambre ; elle
-                // est raccourcie pour tenir dans la fenêtre affichée.
-                v.ChamberRound = ChamberRoundAt(AmmoType.Sniper308, root.transform, new Vector3(0.0118f, d.BoreY + 0.003f, SniperPortZ0 + 0.001f), 0.96f, 0.78f);
+                // Balle de chambre (étui laiton, pointe cuivrée) devant le fond sombre de la fenêtre (x 0,015–0,0166) : vue
+                // entière au contrôle de chambre, pointe comprise (retour casque 2026-12-10 : seul l'étui dépassait) ;
+                // raccourcie pour tenir dans la fenêtre affichée.
+                v.ChamberRound = ChamberRoundAt(AmmoType.Sniper308, root.transform, new Vector3(0.0150f, d.BoreY + 0.003f, SniperPortZ0 + 0.001f), 0.96f, 0.78f);
                 v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.026f, d.BoreY + 0.003f, SniperPortZ0 + SniperPortLength / 2f));
             }
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
@@ -490,14 +491,19 @@ namespace VRFPS.EditorTools
             // Haut du chargeur (E11) : deux cartouches couchées, pointe vers l'avant (+x), sur deux rangs décalés (±z) ;
             // MagazineView place la plus haute selon le nombre de balles.
             float wide = type == AmmoType.Pistol9 ? 0.032f : type == AmmoType.Rifle556 ? 0.06f : 0.07f;
-            float cx = -wide / 2f + Mathf.Min(rlen, wide - 0.003f) / 2f + 0.0015f;
-            v.RoundTopY = -rr * 0.75f;
-            v.RoundSecondY = v.RoundTopY - rr * 1.5f;
+            // 7,62 : la cartouche (7,1 cm) était plus longue que le chargeur ; réduite de 10 % pour ne plus dépasser
+            // des parois (retour casque 2026-12-10).
+            float fit = type == AmmoType.Sniper308 ? 0.9f : 1f;
+            float len = rlen * fit, rad = rr * fit;
+            float cx = -wide / 2f + Mathf.Min(len, wide - 0.003f) / 2f + 0.0015f;
+            v.RoundTopY = -rad * 0.75f;
+            v.RoundSecondY = v.RoundTopY - rad * 1.5f;
             for (int i = 0; i < 2; i++)
             {
-                float z = (i == 0 ? -1f : 1f) * rr * 0.86f;
+                float z = (i == 0 ? -1f : 1f) * rad * (fit < 1f ? 0.78f : 0.86f);
                 v.TopRounds[i] = RoundMeshes.Spawn(type, "TopRound" + i, root.transform, new Vector3(cx, v.RoundTopY, z),
                     Quaternion.Euler(0f, 90f, 0f));
+                v.TopRounds[i].transform.localScale = Vector3.one * fit;
             }
             return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/Magazine_{type}.prefab").GetComponent<MagazineView>();
         }
