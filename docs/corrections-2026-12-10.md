@@ -20,3 +20,7 @@ longtemps au clavier. Ne plus publier une version que l'utilisateur n'a pas essa
   L'étape 2 reste entière sur `feat/ratelier`. **Ne pas fusionner avant que l'utilisateur ait validé les corrections.**
 - Copie du jeu 0.1.0 : `Builds/v0.1.0-essai/Clavier` de cette copie de travail. Journaux : `.superpowers/logs/retour-2026-12-10/`
   (le journal casque s'arrête avant que le casque ne s'active : il n'aide pas pour le n° 1).
+- Bureau de l'utilisateur, deux raccourcis (sa demande) : « VRFPS avant avatar » → dossier principal `Builds/Avant-avatar` (1117fb0, branche
+  `essai/avant-avatar` : seuls ajouts, la construction en exe et l'attente du casque ; ni clavier-souris, ni bots, ni menu) ; « VRFPS à tester » →
+  `tools/diagnostic-prises.cmd` de cette copie de travail. Mettre les prochaines versions à essayer dans `Builds/Diagnostic`, sans toucher à l'autre.
+- Si les armes se prennent avec la version d'avant l'avatar, la cause du n° 1 est entre 1117fb0 et 2172594.
