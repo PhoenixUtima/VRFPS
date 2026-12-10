@@ -67,6 +67,9 @@ namespace VRFPS.Core
 
         public int Count => _grabs.Count;
 
+        /// <summary>Priorité de la prise qui a répondu au dernier appui, ou null (journal des prises).</summary>
+        public int? LastTaken { get; private set; }
+
         public void Register(int order, IHandGrab grab)
         {
             if (grab == null) return;
@@ -76,7 +79,13 @@ namespace VRFPS.Core
 
         public bool TryGrab(HandSide hand, Vector3 palm)
         {
-            foreach (var g in _grabs) if (g.grab.TryGrab(hand, palm)) return true;
+            LastTaken = null;
+            foreach (var g in _grabs)
+                if (g.grab.TryGrab(hand, palm))
+                {
+                    LastTaken = g.order;
+                    return true;
+                }
             return false;
         }
 

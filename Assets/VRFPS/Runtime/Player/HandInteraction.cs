@@ -30,6 +30,7 @@ namespace VRFPS.Player
         LooseRounds _rounds;
         MagWellHands _wells;
         ActionGrip _action;
+        GrabLog _log; // null, sauf « -journal-prises »
         readonly GrabChain _grabs = new GrabChain();
         readonly Vector3[] _lastPalm = new Vector3[2];
         readonly Vector3[] _palmVelocity = new Vector3[2];
@@ -98,9 +99,13 @@ namespace VRFPS.Player
             if (!IsOwner) return;
             _inputs = FindAnyObjectByType<PlayerInputs>();
             if (!_inputs) return;
+            OpenLog(_inputs);
             _inputs.GripPressed += GripPressed;
             _inputs.GripReleased += GripReleased;
         }
+
+        /// <summary>Ouvre le journal des prises s'il est demandé (<see cref="GrabLog"/>).</summary>
+        public void OpenLog(PlayerInputs inputs) => _log = GrabLog.Attach(gameObject, inputs);
 
         public override void OnNetworkDespawn()
         {
@@ -113,9 +118,15 @@ namespace VRFPS.Player
         {
             if (!IsOwner) return;
             _gripHeld[(int)hand] = true;
-            if (_shells && _shells.Holds(hand)) return; // cartouche en main (E8) : la main ne prend rien d'autre
-            if (_rounds && _rounds.Holds(hand)) return; // cartouche à l'unité en main (E11)
+            if (_log) _log.Before(hand);
+            if ((_shells && _shells.Holds(hand))  // cartouche en main (E8) : la main ne prend rien d'autre
+                || (_rounds && _rounds.Holds(hand))) // cartouche à l'unité en main (E11)
+            {
+                if (_log) _log.After(hand, null, "REFUS cartouche en main");
+                return;
+            }
             _grabs.TryGrab(hand, _avatar.Hand(hand).position);
+            if (_log) _log.After(hand, _grabs.LastTaken);
         }
 
         /// <summary>Main par-dessus l'épaule ou à la cuisse : dégaine l'arme rangée là.</summary>
@@ -177,6 +188,7 @@ namespace VRFPS.Player
             if (!IsOwner) return;
             _gripHeld[(int)hand] = false;
             _grabs.Release(hand, PalmVelocity(hand));
+            if (_log) _log.Released(hand);
         }
     }
 }

@@ -76,6 +76,36 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator GrabLog_TellsWhatWasInReach_AndWhatWasTaken()
+        {
+            yield return Stand();
+            var rig = new GameObject("Rig");
+            var inputs = rig.AddComponent<PlayerInputs>();
+            inputs.Head = new GameObject("Head").transform;
+            inputs.LeftHand = new GameObject("L").transform;
+            inputs.RightHand = new GameObject("R").transform;
+            foreach (var t in new[] { inputs.Head, inputs.LeftHand, inputs.RightHand }) t.SetParent(rig.transform, false);
+            GrabLog.Wanted = true;
+            try
+            {
+                Hands.OpenLog(inputs);
+                yield return GrabAtSlot(WeaponId.Shotgun);
+                LogAssert.Expect(LogType.Log, new System.Text.RegularExpressions.Regex(
+                    "APPUI Right.*libre True.*ratelier Shotgun 0\\.0.*permis True.*PRIS par " + GrabOrder.Rack));
+                Hands.GripReleased(HandSide.Right);
+                Avatar.RightHand.position = new Vector3(0.6f, 1.9f, 0.6f);
+                yield return null;
+                Hands.GripPressed(HandSide.Right);
+                LogAssert.Expect(LogType.Log, new System.Text.RegularExpressions.Regex("APPUI Right.*=> RIEN"));
+            }
+            finally
+            {
+                GrabLog.Wanted = false;
+                Object.Destroy(rig);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GripAtShotgunSlot_PutsNewShotgunInHand()
         {
             yield return Stand();
