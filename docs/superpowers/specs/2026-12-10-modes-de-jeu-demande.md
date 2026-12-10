@@ -26,7 +26,7 @@ plutot que dapparaitre directement dans le stand de tir. »
 - Retour en équipe : (5 s + 5 s par mort déjà subie), décompté ×1 avec un allié debout, +0,25 par allié de plus ; équipe entière
   à terre = perdu.
 - Drapeau en solo : un seul drapeau au centre, chacun le rapporte à sa base. En équipe : un drapeau par camp.
-- Modes en plus : survie par vagues (joueurs contre bots), zone à tenir, battle royale (mêlée, 0 retour, cercle).
+- **Validé par l'utilisateur (2026-12-10)**, modes en plus : survie par vagues (joueurs contre bots), zone à tenir, battle royale (mêlée, 0 retour, cercle).
 - Rejoindre par un code court ; l'adresse du pont est cachée derrière.
 - Maisons : bâtiments par modules faits pour le jeu (vraies portes, fenêtres, étages), textures photo et objets CC0.
 - Carte tirée d'une graine partagée : chaque machine construit la même ville.
