@@ -29,6 +29,7 @@ Chaque étape se teste dans le casque, et le jeu reste jouable entre deux étape
 | 13 | Lunettes vision nocturne, puis thermique | Elles prennent leur sens la nuit |
 | 14 | Avatar : jambes, **accroupi automatique quand tu te baisses** (l'étui de cuisse suit, c'est déjà commencé), réglage de la taille, couleurs de tenue | Ton corps s'accroupit avec toi |
 | 15 | Finitions : douilles qu'on attrape (vues par tous tant qu'on les tient) | |
+| 15.5 | Réalisme plus (ajout 2026-12-10) : culasses creuses avec vraie fenêtre d'éjection, chambres creuses où l'on voit l'étui ou la balle, canon qui bascule au recul ; d'abord sur le pistolet (fait avant l'avatar, voir docs/reference-pistolet.md), puis étendu aux autres armes | Les armes ont l'air d'armes vraies, de près |
 | 16 | Plus tard : bots, micro battle royale | |
 
 **Pas maintenant** (décidé) : nouvelles armes (pistolet-mitrailleur, fusil de tireur DMR), et donc aussi l'outil qui
