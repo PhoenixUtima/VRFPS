@@ -47,6 +47,7 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 - Ces ponts sans compte sont faits par Cloudflare pour des essais, sans garantie de service : prévoir un message clair si le pont
   ne s'ouvre pas.
 - Réseau local : l'hôte n'écoute que sur 127.0.0.1, un autre PC ne peut pas le rejoindre (voir `bugs-mineurs.md`).
+- Retour casque de l'utilisateur : on n'entend pas les pas des autres joueurs (cause et piste dans `bugs-mineurs.md`).
 
 ### Étapes 2 à 6
 Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/2026-12-10-modes-de-jeu-demande.md`.
@@ -59,7 +60,7 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
 ## État du code (2026-12-10)
 - Tests : EditMode 1073, PlayMode 428, tous réussis.
 - Finis : armes, rechargements, sac, avatar, bots et santé, joueur clavier-souris, choix casque ou clavier, optimisation.
-- Rien de récent n'a été essayé au casque : liste dans `docs/essais-casque.md`, remplie par l'utilisateur. Ses retours passent avant
+- Essais au casque commencés (deux armes, sons et sac validés) : liste dans `docs/essais-casque.md`, remplie par l'utilisateur. Ses retours passent avant
   une nouvelle étape s'ils signalent un bug majeur. Bugs mineurs : `docs/bugs-mineurs.md`.
 - GitHub public en retard : il s'arrête aux bots (889fd4a).
 

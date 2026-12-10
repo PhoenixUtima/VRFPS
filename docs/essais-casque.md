@@ -1,6 +1,6 @@
 # Essais au casque à faire
 
-Rien de cette liste n'a été essayé au casque. Note « ok » ou ce qui cloche, une ligne suffit.
+Coché : essayé par l'utilisateur. Le reste n'a pas encore été essayé au casque. Note « ok » ou ce qui cloche, une ligne suffit.
 Lancer : `tools\jouer.cmd`, choix casque.
 
 ## Démarrage
@@ -15,9 +15,9 @@ Lancer : `tools\jouer.cmd`, choix casque.
 ## Armes
 - [ ] Pistolet 1911 : culasse, canon qui bascule, balle posée à la main.
 - [ ] Fusil, précision, pompe : fenêtre d'éjection, balle dans l'axe, rechargement.
-- [ ] Une arme dans chaque main : chaque gâchette tire la sienne, A à droite et X à gauche changent le mode.
-- [ ] Sons : tirs de près et de loin, rechargement, cibles.
-- [ ] Sac d'inventaire : se lit-il bien (contraste) ?
+- [x] Une arme dans chaque main : chaque gâchette tire la sienne, A à droite et X à gauche changent le mode. **ok (2026-12-10)**
+- [x] Sons : tirs de près et de loin, rechargement, cibles. **ok (2026-12-10), mais on n'entend pas les pas des autres joueurs**
+- [x] Sac d'inventaire : se lit-il bien (contraste) ? **oui (2026-12-10)**
 
 ## Bots et à deux
 - [ ] 4 bots : difficulté, voile rouge quand tu es touché, retour au poste.
