@@ -24,15 +24,16 @@ namespace VRFPS.Core
 
     /// <summary>
     /// Plaque porte-chargeurs sur la poitrine : une poche par type de munition à chargeur amovible, en une rangée
-    /// groupée par type. Comme les étuis, tout est déduit de la tête et du cap du corps (<see cref="HolsterLayout"/>).
-    /// Repère du corps : origine aux yeux, x à droite, y en haut, z devant.
+    /// groupée par type. Elle est attachée au buste de l'avatar : les cotes valent dans le repère
+    /// <see cref="BodyAnchors.Chest"/> (aux yeux, debout et regard à l'horizontale ; il suit ensuite le corps, pas la tête),
+    /// donné ici par son origine et sa rotation. x à droite, y en haut, z devant.
     /// </summary>
     public static class ChestLayout
     {
         /// <summary>Hauteur des poches sous les yeux (m), sans mise à l'échelle : le buste ne change pas accroupi.</summary>
         public const float PlateDrop = 0.66f;
-        /// <summary>Avancée des poches devant les yeux (m) ; négatif = en retrait du plan des yeux (retour casque).</summary>
-        public const float PlateForward = -0.14f;
+        /// <summary>Avancée des poches devant les yeux (m), debout et regard à l'horizontale : contre le devant du ventre.</summary>
+        public const float PlateForward = 0f;
         /// <summary>Écart entre deux poches voisines (m).</summary>
         public const float PouchPitch = 0.075f;
         /// <summary>Chargeurs au plus dans une poche.</summary>

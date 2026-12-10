@@ -104,8 +104,7 @@ namespace VRFPS.Net
                 HelmetOn = _holsters.Personal(SettingId.Helmet) != 0;
                 HandsOnly = _holsters.Personal(SettingId.BodyShown) != 0;
             }
-            float standing = _height ? _height.StandingHeight : 0f;
-            var dims = standing > 0f ? BodyDims.Scale(standing) : BodyDims.Reference;
+            var dims = _holsters ? _holsters.Dims : BodyDims.Reference;
             var yaw = _holsters ? _holsters.BodyYaw : Quaternion.Euler(0f, HolsterLayout.HeadYaw(_avatar.Head.rotation), 0f);
             float eye = _height ? _height.EyeHeight : HolsterLayout.StandingEyeHeight;
             var chest = _holsters ? _holsters.Fit.ChestOffset : Vector3.zero;
@@ -123,6 +122,8 @@ namespace VRFPS.Net
         /// <summary>Rapidité du buste qui s'efface devant la crosse (1/s).</summary>
         const float ShoulderTurnSmoothing = 15f;
         float _shoulderTurn;
+        /// <summary>Rotation lissée du buste devant la crosse (degrés) : le plastron la suit.</summary>
+        public float ShoulderTurn => _shoulderTurn;
         VRFPS.Weapons.WeaponRig _rig;
 
         /// <summary>Crosse de l'arme longue tenue (la main forte d'abord s'il y en a deux), vraie chez tous les joueurs.</summary>

@@ -82,9 +82,8 @@ namespace VRFPS.Tests
             Assert.IsNotNull(Holsters.ViewFor(WeaponId.Sniper), "précision dans le dos");
             Assert.IsNotNull(Holsters.ViewFor(WeaponId.Pistol), "pistolet à la cuisse");
             Assert.IsNull(Loadout.Loadout.Value.FindModel(WeaponId.Shotgun), "pompe au râtelier : pas portée");
-            var gp = Holsters.GrabPoint(WeaponLocation.BackRight);
             var rifle = Holsters.ViewFor(WeaponId.Rifle);
-            Assert.Less(Vector3.Distance(rifle.GripPoint.position, gp), 0.01f);
+            Assert.AreEqual(WeaponLocation.BackRight, Holsters.HolsterAt(rifle.GripPoint.position), "dans le dos, la main sur la poignée la prend");
         }
 
         [UnityTest]

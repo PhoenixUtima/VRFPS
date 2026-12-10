@@ -17,7 +17,7 @@ namespace VRFPS.Player
     {
         public const float MinStanding = 1.4f, MaxStanding = 1.9f;
         /// <summary>Écarts au-delà desquels la hauteur actuelle (ramenée) et la hauteur debout sont repartagées (m).</summary>
-        public const float EyeShareStep = 0.02f, StandingShareStep = 0.005f;
+        public const float EyeShareStep = 0.005f, StandingShareStep = 0.005f;
 
         /// <summary>Repère au sol du rig XR ; s'il est vide, celui de <see cref="RigLocomotion"/> (cherché chaque seconde).</summary>
         public Transform Origin;
@@ -25,6 +25,7 @@ namespace VRFPS.Player
         PlayerAvatar _avatar;
         float _nextOriginSearch;
         float _measured;
+        float _exact; // propriétaire : hauteur actuelle sans pas, pour que l'équipement attaché au corps ne saute pas
 
         readonly NetworkVariable<float> _eyeHeight = new NetworkVariable<float>(HolsterLayout.StandingEyeHeight,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -35,10 +36,10 @@ namespace VRFPS.Player
         /// Hauteur des yeux ramenée à un joueur de référence (debout = <see cref="HolsterLayout.StandingEyeHeight"/>) :
         /// le rapport à la hauteur debout du joueur dit s'il est accroupi.
         /// </summary>
-        public float EyeHeight => _eyeHeight.Value;
+        public float EyeHeight => IsSpawned && IsOwner && _exact > 0f ? _exact : _eyeHeight.Value;
 
         /// <summary>Accroupissement : 1 debout, plus petit en se baissant.</summary>
-        public float StandRatio => _eyeHeight.Value / HolsterLayout.StandingEyeHeight;
+        public float StandRatio => EyeHeight / HolsterLayout.StandingEyeHeight;
 
         /// <summary>Hauteur des yeux debout (m, 1,4–1,9), vue par tous ; 0 tant qu'elle n'est pas mesurée.</summary>
         public float StandingHeight => IsSpawned && IsOwner && _measured > 0f ? _measured : _standing.Value;
@@ -68,7 +69,7 @@ namespace VRFPS.Player
         void Share(float h)
         {
             if (Mathf.Abs(_measured - _standing.Value) > StandingShareStep) _standing.Value = _measured;
-            float normalized = HolsterLayout.StandingEyeHeight * h / _measured;
+            float normalized = _exact = HolsterLayout.StandingEyeHeight * h / _measured;
             if (Mathf.Abs(normalized - _eyeHeight.Value) > EyeShareStep) _eyeHeight.Value = normalized;
         }
 

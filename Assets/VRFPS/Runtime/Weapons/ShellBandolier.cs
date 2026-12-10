@@ -78,9 +78,9 @@ namespace VRFPS.Weapons
 
         Pose BeltPose()
         {
-            var yaw = _holsters ? _holsters.BodyYaw : Quaternion.Euler(0f, HolsterLayout.HeadYaw(_avatar.Head.rotation), 0f);
-            float eye = _holsters ? _holsters.EyeHeight : HolsterLayout.StandingEyeHeight;
-            return BandolierLayout.Pose(_avatar.Head.position, yaw, eye > 0.01f ? eye : HolsterLayout.StandingEyeHeight, Fit);
+            var hips = _holsters ? _holsters.Anchors.Hips
+                : new Pose(_avatar.Head.position, Quaternion.Euler(0f, HolsterLayout.HeadYaw(_avatar.Head.rotation), 0f));
+            return BandolierLayout.Pose(hips, Fit);
         }
 
         LooseRounds _loose;

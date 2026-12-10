@@ -133,13 +133,15 @@ namespace VRFPS.Weapons
             return spec.Feed == FeedKind.DetachableMag ? spec.Ammo : (AmmoType?)null;
         }
 
-        Quaternion BodyYaw() =>
-            _holsters ? _holsters.BodyYaw : Quaternion.Euler(0f, HolsterLayout.HeadYaw(_avatar.Head.rotation), 0f);
-
         BodyFit Fit => _holsters ? _holsters.Fit : BodyFit.Default;
 
-        /// <summary>Tête décalée du réglage du plastron (hauteur, distance) : toute la plaque se pose d'après ce point.</summary>
-        Vector3 ChestOrigin(Vector3 head, Quaternion yaw) => head + yaw * Fit.ChestOffset;
+        /// <summary>Repère attaché au buste, décalé du réglage du plastron (hauteur, distance) : toute la plaque se pose d'après lui.</summary>
+        Pose ChestOrigin()
+        {
+            var chest = _holsters ? _holsters.Anchors.Chest
+                : new Pose(_avatar.Head.position, Quaternion.Euler(0f, HolsterLayout.HeadYaw(_avatar.Head.rotation), 0f));
+            return new Pose(chest.position + chest.rotation * Fit.ChestOffset, chest.rotation);
+        }
 
         /// <summary>
         /// Propriétaire : la main prend un chargeur sur la plaque (celui de l'arme tenue par l'autre main, sinon la poche
@@ -149,8 +151,8 @@ namespace VRFPS.Weapons
         {
             if (!IsOwner || !IsSpawned || !_mags || !_avatar.Head || HandBusy(hand) || Carried(hand) != null) return false;
             var pouches = _mags.Pouches;
-            var yaw = BodyYaw();
-            int i = ChestLayout.TakeTarget(palm, ChestOrigin(_avatar.Head.position, yaw), yaw, pouches, HasMag, PreferredType(hand),
+            var chest = ChestOrigin();
+            int i = ChestLayout.TakeTarget(palm, chest.position, chest.rotation, pouches, HasMag, PreferredType(hand),
                 Fit.PouchReach);
             if (i < 0) return false;
             var type = pouches[i].Type;
@@ -250,7 +252,8 @@ namespace VRFPS.Weapons
             if (m == null) return false;
             int i = (int)hand;
             var palm = _avatar.Hand(hand) ? _avatar.Hand(hand).position : transform.position;
-            bool onChest = _avatar.Head && ChestLayout.StoreTarget(palm, ChestOrigin(_avatar.Head.position, BodyYaw()), BodyYaw(), _mags.Pouches, m.Type,
+            var chest = _avatar.Head ? ChestOrigin() : default;
+            bool onChest = _avatar.Head && ChestLayout.StoreTarget(palm, chest.position, chest.rotation, _mags.Pouches, m.Type,
                 t => _mags.Mirror.Settings.Mode != GameMode.Creative && _mags.Mirror.PouchMags(t).Count >= ChestLayout.PouchCapacity) >= 0;
             var pose = _magViews.TryGetValue(m.Id, out var v) && v
                 ? new Pose(v.transform.position, v.transform.rotation)
@@ -300,8 +303,9 @@ namespace VRFPS.Weapons
         {
             if (!IsSpawned || !_avatar.Head || !_mags) return;
             var eyes = _avatar.Head.position;
-            var yaw = BodyYaw();
-            var head = ChestOrigin(eyes, yaw);
+            var chest = ChestOrigin();
+            var head = chest.position;
+            var yaw = chest.rotation;
             if (IsOwner) UpdateHands(head, yaw);
             var pouches = _mags.Pouches;
             if (!ReferenceEquals(pouches, _builtFor)) RebuildPouches(pouches);

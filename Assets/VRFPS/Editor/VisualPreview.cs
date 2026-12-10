@@ -370,6 +370,9 @@ namespace VRFPS.EditorTools
             var pistolPrefab = AssetDatabase.LoadAssetAtPath<VRFPS.Weapons.WeaponView>("Assets/VRFPS/Prefabs/Weapons/Pistol.prefab");
             var pistolGrip = pistolPrefab && pistolPrefab.GripPoint ? pistolPrefab.GripPoint.localPosition : Vector3.zero;
 
+            var backPrefab = AssetDatabase.LoadAssetAtPath<VRFPS.Weapons.WeaponView>("Assets/VRFPS/Prefabs/Weapons/Rifle.prefab");
+            var backRifle = backPrefab ? (VRFPS.Weapons.WeaponView)PrefabUtility.InstantiatePrefab(backPrefab) : null;
+
             void Pose(Quaternion head, bool owner, Vector3? at = null, float eyeHeight = VRFPS.Core.BodyDims.ReferenceEye,
                 VRFPS.Core.FeetInput? feet = null, VRFPS.Weapons.WeaponView shouldered = null)
             {
@@ -381,14 +384,22 @@ namespace VRFPS.EditorTools
                 var pose = VRFPS.Core.BodySolver.Solve(new Pose(e, head), yaw, eyeHeight, dims,
                     VRFPS.Net.PlayerBody.GloveWrist(left), VRFPS.Net.PlayerBody.GloveWrist(right), fit.ChestOffset, feet, turn);
                 body.Apply(pose, dims, owner, false);
+                var anchors = VRFPS.Core.BodySolver.Anchors(new Pose(e, head), yaw, eyeHeight, dims, fit.ChestOffset, turn);
                 if (plate)
                 {
-                    plate.transform.SetPositionAndRotation(e + yaw * (fit.ChestOffset + VRFPS.Core.ChestLayout.PlateCenter), yaw);
+                    var chest = anchors.Chest;
+                    plate.transform.SetPositionAndRotation(chest.position + chest.rotation * (fit.ChestOffset + VRFPS.Core.ChestLayout.PlateCenter), chest.rotation);
                     plate.transform.localScale = new Vector3((3 * VRFPS.Core.ChestLayout.PouchPitch + 0.075f) / VRFPS.Weapons.ChestRig.PlateWidth, 1f, 1f);
+                }
+                if (backRifle)
+                {
+                    backRifle.gameObject.SetActive(!shouldered && !owner);
+                    var bp = VRFPS.Core.HolsterLayout.WeaponPose(VRFPS.Core.WeaponLocation.BackRight, backRifle.GripPoint.localPosition, e, yaw, anchors.Hips, fit, anchors.Torso);
+                    backRifle.transform.SetPositionAndRotation(bp.position, bp.rotation);
                 }
                 if (holster)
                 {
-                    var hp = VRFPS.Core.HolsterLayout.WeaponPose(VRFPS.Core.WeaponLocation.Thigh, pistolGrip, e, yaw, eyeHeight, fit);
+                    var hp = VRFPS.Core.HolsterLayout.WeaponPose(VRFPS.Core.WeaponLocation.Thigh, pistolGrip, e, yaw, anchors.Hips, fit);
                     holster.transform.SetPositionAndRotation(hp.position, hp.rotation);
                 }
             }

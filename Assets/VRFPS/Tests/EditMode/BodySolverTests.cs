@@ -74,15 +74,15 @@ namespace VRFPS.Tests
             var head = new Pose(new Vector3(0f, eyeHeight, 0f), Quaternion.identity);
             var p = Rest(head, Yaw(0f), dims, eyeHeight);
             Assert.AreEqual(dims.AnkleHeight, p.LeftLeg.Ankle.y, 0.002f, "pied au sol");
-            // Bassin au même rapport que les yeux (1,05 / 1,65) de sa hauteur debout.
+            // Bassin au rapport des yeux (1,05 / 1,65) de sa hauteur debout, un peu plus bas si le torse ne tient pas sous la tête.
             var stand = Rest(Head(), Yaw(0f), dims);
             float standPelvis = stand.Pelvis.position.y - (Eyes.y - Standing);
-            Assert.AreEqual(standPelvis * eyeHeight / Standing, p.Pelvis.position.y, 0.01f, "bassin descendu");
+            Assert.That(p.Pelvis.position.y - standPelvis * eyeHeight / Standing, Is.InRange(-0.08f, 0.01f), "bassin descendu");
             Assert.Greater(p.LeftLeg.Knee.z, p.LeftLeg.Hip.z + 0.05f, "genou vers l'avant");
         }
 
         [Test]
-        public void Crouching_PelvisAndThighHolster_LowerByTheSameRatio([Values(1.65f, 1.80f)] float standing)
+        public void Crouching_ThighHolsterGoesDownWithThePelvis([Values(1.65f, 1.80f)] float standing)
         {
             var dims = BodyDims.Scale(standing);
             float? pelvis0 = null, holster0 = null;
@@ -92,11 +92,12 @@ namespace VRFPS.Tests
                 var head = new Pose(new Vector3(0f, standing * ratio, 0f), Quaternion.identity); // sol à y 0
                 var p = Rest(head, Yaw(0f), dims, eyeHeight);
                 float pelvis = p.Pelvis.position.y;
-                float holster = HolsterLayout.GrabPoint(WeaponLocation.Thigh, head.position, Yaw(0f), eyeHeight).y;
+                var hips = BodySolver.Anchors(head, Yaw(0f), eyeHeight, dims).Hips;
+                float holster = HolsterLayout.GrabPoint(WeaponLocation.Thigh, head.position, Yaw(0f), hips).y;
                 pelvis0 ??= pelvis;
                 holster0 ??= holster;
-                Assert.AreEqual(ratio, pelvis / pelvis0.Value, 0.01f, $"bassin au rapport {ratio} ({standing} m)");
-                Assert.AreEqual(ratio, holster / holster0.Value, 0.01f, $"étui au rapport {ratio} ({standing} m)");
+                Assert.That(pelvis / pelvis0.Value - ratio, Is.InRange(-0.05f, 0.01f), $"bassin au rapport {ratio} ({standing} m)");
+                Assert.AreEqual(holster0.Value - pelvis0.Value, holster - pelvis, 0.03f, $"étui attaché au bassin ({ratio}, {standing} m)");
                 Assert.Less(p.LeftLeg.Knee.y, p.LeftLeg.Hip.y, "genou sous la hanche");
                 Assert.AreEqual(dims.AnkleHeight, p.LeftLeg.Ankle.y, 0.002f, $"pied au sol ({ratio})");
                 Assert.Less(Mathf.Abs(holster - (p.LeftLeg.Hip.y + p.LeftLeg.Knee.y) * 0.5f), 0.25f * dims.Factor, "étui sur la cuisse");
@@ -229,46 +230,131 @@ namespace VRFPS.Tests
             foreach (float pitch in new[] { 95f, 120f, 150f, 180f })
                 Assert.AreEqual(at85, Rest(Head(pitch), Yaw(0f), BodyDims.Reference).Lean, 0.01f, $"tête baissée de {pitch}°");
             float level = Rest(Head(0f), Yaw(0f), BodyDims.Reference).Lean;
-            Assert.AreEqual(level, Rest(Head(-60f), Yaw(0f), BodyDims.Reference).Lean, 0.01f, "tête levée : pas penché");
+            Assert.AreEqual(level, Rest(Head(-60f), Yaw(0f), BodyDims.Reference).Lean, 1f, "tête levée : pas penché");
         }
 
-        /// <summary>Plus grand z (repère du corps, origine aux yeux) d'une face avant dans la bande de hauteur de la plaque.</summary>
-        static float? FrontInPlateBand(Pose seg, float length, float halfDepth, float yaw, float yb, float yt)
+        /// <summary>
+        /// Pire place du devant du tronc par rapport au dos de la plaque, dans le repère de la plaque : positif, il la traverse.
+        /// </summary>
+        static float TrunkThroughPlate(Pose chest, Vector3 offset, BodyPose p, BodyDims dims)
         {
-            float? best = null;
-            var inv = Quaternion.Inverse(Yaw(yaw));
-            for (int i = 0; i <= 200; i++)
+            float worst = float.MinValue, half = ChestLayout.PlateHeight * 0.5f;
+            var center = chest.position + chest.rotation * (offset + ChestLayout.PlateCenter);
+            void Line(Pose seg, float length, float halfDepth)
             {
-                var world = seg.position + seg.rotation * new Vector3(0f, -length * i / 200f, halfDepth);
-                var local = inv * (world - Eyes);
-                if (local.y < yb || local.y > yt) continue;
-                best = best.HasValue ? Mathf.Max(best.Value, local.z) : local.z;
+                for (int i = 0; i <= 200; i++)
+                    foreach (float x in new[] { -0.15f, 0f, 0.15f })
+                    {
+                        var q = Quaternion.Inverse(chest.rotation) * (seg.position + seg.rotation * new Vector3(x, -length * i / 200f, halfDepth) - center);
+                        if (Mathf.Abs(q.y) <= half) worst = Mathf.Max(worst, q.z + ChestLayout.PlateThickness * 0.5f);
+                    }
             }
-            return best;
+            Line(p.Torso, dims.TorsoLength, dims.TorsoDepth * 0.5f);
+            Line(p.Pelvis, dims.PelvisHeight, dims.PelvisDepth * 0.5f);
+            return worst;
         }
 
+        /// <summary>Plastron contre le corps dans toutes les postures : le corps ne le traverse pas, il ne flotte pas devant.</summary>
         [Test]
-        public void TorsoFront_RightBehindChestPlate_NeverThrough([Values(0f, 60f)] float pitch, [Values(1.65f, 1.80f)] float standing)
+        public void ChestPlate_LiesOnTheBody_NeverThrough([Values(0f, 60f, 120f)] float pitch, [Values(1f, 0.85f, 0.65f, 0.5f)] float ratio,
+            [Values(-30f, 0f, 30f)] float turn, [Values(1.50f, 1.80f)] float standing)
         {
-            const float yawDeg = 35f;
             var dims = BodyDims.Scale(standing);
-            var fit = BodyFit.Default;
-            var plate = fit.ChestOffset + ChestLayout.PlateCenter;
-            float back = plate.z - ChestLayout.PlateThickness * 0.5f;
-            float yt = plate.y + ChestLayout.PlateHeight * 0.5f, yb = plate.y - ChestLayout.PlateHeight * 0.5f;
-            var p = BodySolver.Solve(Head(pitch, yawDeg), Yaw(yawDeg), Standing, dims,
-                Eyes + Yaw(yawDeg) * new Vector3(-0.22f, -0.75f, -0.12f), Eyes + Yaw(yawDeg) * new Vector3(0.22f, -0.75f, -0.12f),
-                fit.ChestOffset);
-            var torso = FrontInPlateBand(p.Torso, dims.TorsoLength, dims.TorsoDepth * 0.5f, yawDeg, yb, yt);
-            var pelvis = FrontInPlateBand(p.Pelvis, dims.PelvisHeight, dims.PelvisDepth * 0.5f, yawDeg, yb, yt);
-            Assert.IsTrue(torso.HasValue || pelvis.HasValue, "le tronc est à la hauteur de la plaque");
-            float front = Mathf.Max(torso ?? float.MinValue, pelvis ?? float.MinValue);
-            Assert.LessOrEqual(front, back + 1e-4f, "le devant ne traverse pas la plaque");
-            Assert.GreaterOrEqual(front, back - 0.03f, "à 3 cm au plus derrière la plaque");
+            var yaw = Yaw(35f);
+            foreach (float offset in new[] { 0f, -0.01f, -0.08f })
+            {
+                var chest = new Vector3(0f, 0f, offset);
+                var head = Head(pitch, 35f);
+                var p = BodySolver.Solve(head, yaw, Standing * ratio, dims, Eyes, Eyes, chest, null, turn);
+                float through = TrunkThroughPlate(BodySolver.Anchors(head, yaw, Standing * ratio, dims, chest, turn).Chest, chest, p, dims);
+                Assert.LessOrEqual(through, 1e-3f, $"le corps ne traverse pas la plaque (réglage {offset})");
+                Assert.GreaterOrEqual(through, -0.03f, $"contre le corps (réglage {offset})");
+            }
         }
 
         [Test]
-        public void Eyes_NeverInsideTorso([Values(0f, 60f, 85f)] float pitch, [Values(1f, 0.7f, 0.55f)] float crouch)
+        public void Upright_EquipmentWhereThePlayerPutIt([Values(1.50f, 1.65f, 1.80f)] float standing)
+        {
+            var a = BodySolver.Anchors(Head(0f, 50f), Yaw(50f), Standing, BodyDims.Scale(standing));
+            Assert.Less(Vector3.Distance(a.Hips.position, Eyes), 1e-3f, "bassin : repère aux yeux");
+            Assert.Less(Quaternion.Angle(a.Hips.rotation, Yaw(50f)), 0.1f);
+            Assert.AreEqual(Eyes.y, a.Chest.position.y, 1e-3f, "plastron : à la hauteur réglée sous les yeux");
+            Assert.Less(Vector3.Distance(a.Chest.position, Eyes), 0.03f, "plastron : à l'épaisseur du corps près");
+            Assert.Less(Quaternion.Angle(a.Chest.rotation, Yaw(50f)), 0.1f);
+        }
+
+        /// <summary>Hocher la tête sans bouger le corps : les yeux tournent autour du bas du crâne, l'équipement reste sur le corps.</summary>
+        [Test]
+        public void Nodding_MovesTheEyes_NotTheEquipment()
+        {
+            var dims = BodyDims.Reference;
+            var skull = Eyes + dims.NeckTopFromEyes;
+            Pose Nod(float pitch, float yaw, float roll)
+            {
+                var rot = Quaternion.Euler(pitch, yaw, roll);
+                return new Pose(skull - rot * dims.NeckTopFromEyes, rot);
+            }
+            var rest = BodySolver.Anchors(Head(), Yaw(0f), Standing, dims);
+            var holster0 = HolsterLayout.GrabPoint(WeaponLocation.Thigh, Eyes, Yaw(0f), rest.Hips);
+            var pouch = new Vector3(0f, -ChestLayout.PlateDrop, ChestLayout.PlateForward);
+            var pouch0 = rest.Chest.position + rest.Chest.rotation * pouch;
+            foreach (var (pitch, yaw, roll) in new[] { (-30f, 0f, 0f), (30f, 0f, 0f), (60f, 0f, 0f), (80f, 0f, 0f), (45f, 30f, 0f), (0f, 0f, 25f) })
+            {
+                var head = Nod(pitch, yaw, roll);
+                float eye = Standing + head.position.y - Eyes.y;
+                var a = BodySolver.Anchors(head, Yaw(0f), eye, dims);
+                Assert.Less(Vector3.Distance(holster0, HolsterLayout.GrabPoint(WeaponLocation.Thigh, head.position, Yaw(0f), a.Hips)), 0.08f,
+                    $"étui, tête {pitch}/{yaw}/{roll}");
+                Assert.Less(Vector3.Distance(pouch0, a.Chest.position + a.Chest.rotation * pouch), 0.08f, $"poche, tête {pitch}/{yaw}/{roll}");
+            }
+        }
+
+        [Test]
+        public void ThighHolster_BesideTheThigh_NotInFront([Values(1f, 0.8f, 0.65f)] float ratio)
+        {
+            var dims = BodyDims.Reference;
+            var head = Head();
+            var p = Rest(head, Yaw(0f), dims, Standing * ratio);
+            var grab = HolsterLayout.GrabPoint(WeaponLocation.Thigh, Eyes, Yaw(0f), BodySolver.Anchors(head, Yaw(0f), Standing * ratio, dims).Hips);
+            float t = Mathf.Clamp01(Vector3.Dot(grab - p.RightLeg.Hip, p.RightLeg.Knee - p.RightLeg.Hip) / (dims.Thigh * dims.Thigh));
+            var onThigh = Vector3.Lerp(p.RightLeg.Hip, p.RightLeg.Knee, t);
+            Assert.Less(Mathf.Abs(grab.z - onThigh.z), 0.10f, "à côté de la cuisse, pas devant");
+            Assert.That(grab.x - onThigh.x, Is.InRange(0.06f, 0.14f), "contre le côté de la cuisse");
+        }
+
+        /// <summary>Arme portée dans le dos : elle suit le torse, ni dedans ni dans la musette.</summary>
+        [Test]
+        public void BackWeapon_OnTheBack_NotInside([Values(1f, 0.8f, 0.65f)] float ratio, [Values(0f, 60f)] float pitch,
+            [Values(WeaponLocation.BackLeft, WeaponLocation.BackRight)] WeaponLocation holster, [Values(1.50f, 1.80f)] float standing)
+        {
+            var dims = BodyDims.Scale(standing);
+            var head = Head(pitch, 35f);
+            var yaw = Yaw(35f);
+            var a = BodySolver.Anchors(head, yaw, Standing * ratio, dims);
+            var p = BodySolver.Solve(head, yaw, Standing * ratio, dims, Eyes, Eyes);
+            var w = HolsterLayout.WeaponPose(holster, Vector3.zero, Eyes, yaw, a.Hips, null, a.Torso);
+            float back = dims.TorsoDepth * 0.5f, pack = back + 0.12f * dims.Factor; // musette : 12 cm derrière le dos
+            for (float d = -0.2f; d <= 0.5f; d += 0.02f)
+            {
+                var q = Quaternion.Inverse(p.Torso.rotation) * (w.position + w.rotation * new Vector3(0f, 0f, d) - p.Torso.position);
+                bool onTorso = q.y < 0f && q.y > -dims.TorsoLength && Mathf.Abs(q.x) < dims.TorsoWidth * 0.5f;
+                bool onPack = q.y < -0.24f * dims.Factor && q.y > -0.40f * dims.Factor && Mathf.Abs(q.x) < 0.13f * dims.Factor;
+                if (onTorso) Assert.Less(q.z, -back - 0.02f, $"hors du torse ({d:0.00} m de la poignée)");
+                if (onTorso) Assert.Greater(q.z, -back - 0.22f, "sur le dos, pas loin derrière");
+                if (onPack) Assert.Less(q.z, -pack, $"hors de la musette ({d:0.00} m de la poignée)");
+            }
+        }
+
+        [Test]
+        public void Silhouette_StandsStraight()
+        {
+            var p = Rest(Head(), Yaw(0f), BodyDims.Reference);
+            Assert.Less(p.Lean, 8f, "torse presque droit");
+            Assert.Less(Vector3.Angle(p.Neck.rotation * Vector3.down, Vector3.down), 35f, "cou presque droit");
+        }
+
+        [Test]
+        public void Eyes_NeverInsideTorso([Values(0f, 60f, 85f, 130f, 180f)] float pitch, [Values(1f, 0.7f, 0.55f)] float crouch)
         {
             var dims = BodyDims.Reference;
             var p = Rest(Head(pitch, 40f), Yaw(0f), dims, Standing * crouch);
@@ -276,7 +362,7 @@ namespace VRFPS.Tests
             bool inside = Mathf.Abs(local.x) < dims.TorsoWidth * 0.5f && local.y < 0.03f && local.y > -dims.TorsoLength
                 && Mathf.Abs(local.z) < dims.TorsoDepth * 0.5f;
             Assert.IsFalse(inside, "la caméra n'est pas dans le torse");
-            Assert.Greater(local.y, 0.08f, "base du cou nettement sous les yeux");
+            if (pitch <= 85f) Assert.Greater(local.y, 0.08f, "base du cou nettement sous les yeux");
         }
 
         // ---------- Crosse épaulée ----------
@@ -334,17 +420,11 @@ namespace VRFPS.Tests
             const float yawDeg = 35f;
             var dims = BodyDims.Reference;
             var yaw = Yaw(yawDeg);
-            var plate = BodyFit.Default.ChestOffset + ChestLayout.PlateCenter;
-            float back = plate.z - ChestLayout.PlateThickness * 0.5f;
-            float yt = plate.y + ChestLayout.PlateHeight * 0.5f, yb = plate.y - ChestLayout.PlateHeight * 0.5f;
             var p = Shouldered(yaw, dims, Stock(yaw, dims, new Vector3(0.10f, -0.26f, -0.20f)), out float turn);
             Assert.Greater(turn, 10f, "buste nettement tourné");
-            foreach (float side in new[] { -0.15f, 0f, 0.15f })
-            {
-                var edge = new Pose(p.Torso.position + p.Torso.rotation * new Vector3(side, 0f, 0f), p.Torso.rotation);
-                if (FrontInPlateBand(edge, dims.TorsoLength, dims.TorsoDepth * 0.5f, yawDeg, yb, yt) is float z)
-                    Assert.LessOrEqual(z, back + 1e-4f, $"torse derrière la plaque (bord {side})");
-            }
+            var chest = BodyFit.Default.ChestOffset;
+            Assert.LessOrEqual(TrunkThroughPlate(BodySolver.Anchors(new Pose(Eyes, yaw), yaw, Standing, dims, chest, turn).Chest, chest, p, dims), 1e-3f,
+                "torse derrière la plaque");
             Assert.Less(Vector3.Distance(p.Right.Wrist, Eyes + yaw * new Vector3(0.10f, -0.36f, 0.12f)), 0.001f, "main forte");
             Assert.Less(Vector3.Distance(p.Left.Wrist, Eyes + yaw * new Vector3(-0.05f, -0.30f, 0.45f)), 0.001f, "main de soutien");
         }

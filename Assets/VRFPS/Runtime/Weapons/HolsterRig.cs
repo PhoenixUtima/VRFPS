@@ -32,6 +32,7 @@ namespace VRFPS.Weapons
         readonly HeadHeading _heading = new HeadHeading();
         float _yawTime;
         VRFPS.Player.BodyHeight _height;
+        PlayerBody _body;
 
         /// <summary>
         /// Hauteur des yeux ramenée à un joueur de référence (debout = <see cref="HolsterLayout.StandingEyeHeight"/>) :
@@ -102,6 +103,20 @@ namespace VRFPS.Weapons
 
         public Quaternion BodyYaw => Quaternion.Euler(0f, _bodyYaw, 0f);
 
+        /// <summary>Cotes du corps de ce joueur (hauteur debout partagée ; de référence tant qu'elle n'est pas mesurée).</summary>
+        public BodyDims Dims => StandingHeight > 0f ? BodyDims.Scale(StandingHeight) : BodyDims.Reference;
+
+        /// <summary>Repères du plastron, de l'étui et de la cartouchière, attachés au corps de l'avatar.</summary>
+        public BodyAnchors Anchors
+        {
+            get
+            {
+                UpdateYaw();
+                var h = _avatar.Head;
+                return BodySolver.Anchors(new Pose(h.position, h.rotation), BodyYaw, EyeHeight, Dims, Fit.ChestOffset, _body ? _body.ShoulderTurn : 0f);
+            }
+        }
+
         void Awake()
         {
             _avatar = GetComponent<PlayerAvatar>();
@@ -110,19 +125,20 @@ namespace VRFPS.Weapons
             _rig = GetComponent<WeaponRig>();
             _mount = GetComponent<OpticMount>();
             _height = GetComponent<VRFPS.Player.BodyHeight>();
+            _body = GetComponent<PlayerBody>();
         }
 
         /// <summary>Étui à portée de la paume, ou null.</summary>
         public WeaponLocation? HolsterAt(Vector3 palm)
         {
-            UpdateYaw();
-            return HolsterLayout.HolsterAt(palm, _avatar.Head.position, BodyYaw, EyeHeight, Fit);
+            var hips = Anchors.Hips;
+            return HolsterLayout.HolsterAt(palm, _avatar.Head.position, BodyYaw, hips, Fit);
         }
 
         public Vector3 GrabPoint(WeaponLocation holster)
         {
-            UpdateYaw();
-            return HolsterLayout.GrabPoint(holster, _avatar.Head.position, BodyYaw, EyeHeight, Fit);
+            var hips = Anchors.Hips;
+            return HolsterLayout.GrabPoint(holster, _avatar.Head.position, BodyYaw, hips, Fit);
         }
 
         /// <summary>Copie affichée de cet exemplaire s'il est dans un étui.</summary>
@@ -142,8 +158,8 @@ namespace VRFPS.Weapons
         void LateUpdate()
         {
             if (!IsSpawned || !_avatar.Head) return;
-            UpdateYaw();
-            PoseThighHolster();
+            var anchors = Anchors;
+            PoseThighHolster(anchors.Hips);
             var net = _loadout.Loadout.Value;
             // Copies d'exemplaires qui ne sont plus dans un étui (ou plus du tout dans l'état partagé).
             _gone.Clear();
@@ -173,7 +189,7 @@ namespace VRFPS.Weapons
                     _shown[entry.Item] = s;
                 }
                 var pose = HolsterLayout.WeaponPose(loc, prefab.GripPoint ? prefab.GripPoint.localPosition : Vector3.zero,
-                    _avatar.Head.position, BodyYaw, EyeHeight, Fit);
+                    _avatar.Head.position, BodyYaw, anchors.Hips, Fit, anchors.Torso);
                 s.View.transform.SetPositionAndRotation(pose.position, pose.rotation);
                 var chamber = _mags ? _mags.Mirror.Chamber(entry.Item) : null;
                 ActionAnimator.ShowAtRest(s.View, chamber); // culasse bloquée : en arrière, même rangée
@@ -186,7 +202,7 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>L'étui reste sur la cuisse, pistolet rangé ou non.</summary>
-        void PoseThighHolster()
+        void PoseThighHolster(Pose hips)
         {
             if (!ThighHolster) return;
             if (!_thighHolster)
@@ -197,7 +213,7 @@ namespace VRFPS.Weapons
             }
             var pistol = (int)WeaponId.Pistol < _rig.Prefabs.Length ? _rig.Prefabs[(int)WeaponId.Pistol] : null;
             var grip = pistol && pistol.GripPoint ? pistol.GripPoint.localPosition : Vector3.zero;
-            var pose = HolsterLayout.WeaponPose(WeaponLocation.Thigh, grip, _avatar.Head.position, BodyYaw, EyeHeight, Fit);
+            var pose = HolsterLayout.WeaponPose(WeaponLocation.Thigh, grip, _avatar.Head.position, BodyYaw, hips, Fit);
             _thighHolster.SetPositionAndRotation(pose.position, pose.rotation);
         }
 

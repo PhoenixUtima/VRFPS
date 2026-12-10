@@ -27,7 +27,6 @@ namespace VRFPS.Core
             new BodyDims(Mathf.Clamp(standingEye / ReferenceEye, MinFactor, MaxFactor));
 
         // ---- Cotes de référence (×1) ----
-        public static readonly Vector3 RefNeckFromEyes = new Vector3(0f, -0.20f, -0.07f);
         public const float RefTorsoLength = 0.40f, RefTorsoWidth = 0.36f, RefTorsoDepth = 0.22f;
         public static readonly Vector3 RefShoulderFromNeck = new Vector3(0.19f, -0.04f, 0f);
         public const float RefUpperArm = 0.30f, RefForearm = 0.27f;
@@ -43,7 +42,6 @@ namespace VRFPS.Core
         public const float RefNeckLength = 0.10f;
 
         // ---- Cotes mises à l'échelle ----
-        public Vector3 NeckFromEyes => RefNeckFromEyes * Factor;
         public Vector3 NeckTopFromEyes => RefNeckTopFromEyes * Factor;
         public float TorsoLength => RefTorsoLength * Factor;
         public float TorsoWidth => RefTorsoWidth * Factor;

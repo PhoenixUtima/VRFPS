@@ -61,7 +61,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(-ChestLayout.PlateDrop, p[0].Local.y, 1e-4f);
             Assert.AreEqual(ChestLayout.PlateForward, p[0].Local.z, 1e-4f);
             Assert.AreEqual(0.66f, ChestLayout.PlateDrop, 1e-4f, "retour casque : 30 cm plus bas");
-            Assert.AreEqual(-0.14f, ChestLayout.PlateForward, 1e-4f, "retour casque : 20 cm plus près");
+            Assert.AreEqual(0f, ChestLayout.PlateForward, 1e-4f, "contre le devant du corps (attaché au torse)");
         }
 
         [Test]
@@ -153,7 +153,7 @@ namespace VRFPS.Tests
         public void InZone_FollowsBodyYaw()
         {
             var turned = Quaternion.Euler(0f, 90f, 0f);
-            var front = new Vector3(0f, -ChestLayout.PlateDrop, ChestLayout.PlateForward - 0.05f); // bord de zone : hors zone une fois tourné
+            var front = new Vector3(0f, -ChestLayout.PlateDrop, ChestLayout.PlateForward + ChestLayout.ZoneFront - 0.01f); // bord de zone : hors zone une fois tourné
             Assert.IsTrue(ChestLayout.InZone(head + turned * front, head, turned, Start));
             Assert.IsFalse(ChestLayout.InZone(head + front, head, turned, Start), "devant l'ancien cap");
         }

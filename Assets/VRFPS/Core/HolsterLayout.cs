@@ -3,11 +3,12 @@ using UnityEngine;
 namespace VRFPS.Core
 {
     /// <summary>
-    /// Position des étuis autour du corps, déduite de la tête (pas de suivi du buste) : dos gauche et droit
+    /// Position des étuis autour du corps, déduite de la tête : dos gauche et droit
     /// au-dessus des épaules, derrière la tête (on y tend la main par-dessus l'épaule), pistolet à la cuisse droite
     /// (gauche pour un gaucher ; hauteur, écart et sensibilité réglables : <see cref="BodyFit"/>, page Joueur du menu).
     /// Le corps suit le cap de la tête avec une zone morte, pour qu'un coup d'œil ne déplace pas les étuis.
-    /// Tout est relatif au casque (jamais au sol) : les étuis suivent le joueur en haut d'une butte.
+    /// L'étui de cuisse est attaché au bassin de l'avatar (<see cref="BodyAnchors.Hips"/>) : baisser la tête ne le déplace
+    /// pas, s'accroupir le descend. Rien n'est lié au sol : les étuis suivent le joueur en haut d'une butte.
     /// Repère du corps : x à droite, y en haut, z devant.
     /// </summary>
     public static class HolsterLayout
@@ -15,9 +16,9 @@ namespace VRFPS.Core
         public const float YawDeadzone = 35f;
         public const float BackReach = 0.16f;
         public const float ThighReach = 0.2f;
-        /// <summary>Hauteur de l'étui de cuisse sous les yeux (m).</summary>
+        /// <summary>Hauteur de l'étui de cuisse sous les yeux (m), debout et regard à l'horizontale.</summary>
         public const float ThighDrop = 0.83f;
-        /// <summary>Hauteur des yeux debout (m) : la chute de la cuisse est mise à l'échelle de la hauteur actuelle.</summary>
+        /// <summary>Hauteur des yeux debout du joueur de référence (m).</summary>
         public const float StandingEyeHeight = 1.65f;
 
         // Zone du dos (repère du corps, origine aux yeux) : main derrière le plan du visage, entre la taille et
@@ -33,7 +34,9 @@ namespace VRFPS.Core
         public const float BackCenterBand = 0.04f;
 
         static readonly Vector3 BackRightOffset = new Vector3(0.16f, -0.14f, -0.14f);
-        static readonly Vector3 ThighSide = new Vector3(0.2f, 0f, 0.02f);
+        /// <summary>Poignée de l'arme portée dans le dos : derrière l'épaule, contre le dos de l'avatar (repère <see cref="BodyAnchors.Torso"/>).</summary>
+        static readonly Vector3 BackCarryOffset = new Vector3(0.16f, -0.14f, -0.31f);
+        static readonly Vector3 ThighSide = new Vector3(0.2f, 0f, -0.06f);
 
         /// <summary>Cap du corps : suit celui de la tête dès qu'il s'en écarte de plus de la zone morte.</summary>
         public static float FollowYaw(float bodyYaw, float headYaw, float deadzone = YawDeadzone)
@@ -56,14 +59,11 @@ namespace VRFPS.Core
 
         public static float Reach(WeaponLocation holster) => holster == WeaponLocation.Thigh ? ThighReach : BackReach;
 
-        /// <summary>Chute de la cuisse sous les yeux pour une hauteur d'yeux donnée (accroupi, assis), bornée.</summary>
-        public static float ThighDropAt(float eyeHeight) => ThighDrop * Mathf.Clamp(eyeHeight / StandingEyeHeight, 0.45f, 1f);
-
         /// <summary>
         /// Point où la main saisit l'arme rangée (et où elle doit la lâcher pour la ranger).
-        /// <paramref name="eyeHeight"/> : hauteur actuelle des yeux au-dessus du sol du joueur (debout par défaut).
+        /// <paramref name="hips"/> : repère attaché au bassin (<see cref="BodyAnchors.Hips"/>) ; sans lui, le corps au repos.
         /// </summary>
-        public static Vector3 GrabPoint(WeaponLocation holster, Vector3 head, Quaternion bodyYaw, float eyeHeight = StandingEyeHeight,
+        public static Vector3 GrabPoint(WeaponLocation holster, Vector3 head, Quaternion bodyYaw, Pose? hips = null,
             BodyFit? fit = null)
         {
             switch (holster)
@@ -72,9 +72,8 @@ namespace VRFPS.Core
                 case WeaponLocation.BackLeft: return head + bodyYaw * Vector3.Scale(BackRightOffset, new Vector3(-1f, 1f, 1f));
                 case WeaponLocation.Thigh:
                     var f = fit ?? BodyFit.Default;
-                    var p = head + bodyYaw * new Vector3(f.LeftHanded ? -f.ThighSide : f.ThighSide, 0f, ThighSide.z);
-                    p.y = head.y - ThighDropAt(eyeHeight) + f.ThighRaise;
-                    return p;
+                    var b = hips ?? new Pose(head, bodyYaw);
+                    return b.position + b.rotation * new Vector3(f.LeftHanded ? -f.ThighSide : f.ThighSide, f.ThighRaise - ThighDrop, ThighSide.z);
                 default: return head;
             }
         }
@@ -83,7 +82,7 @@ namespace VRFPS.Core
         /// Étui visé par la paume, ou null. Dos : toute la zone derrière la tête et au-dessus des épaules (côté selon
         /// x) ; cuisse : sphère autour de l'étui.
         /// </summary>
-        public static WeaponLocation? HolsterAt(Vector3 palm, Vector3 head, Quaternion bodyYaw, float eyeHeight = StandingEyeHeight,
+        public static WeaponLocation? HolsterAt(Vector3 palm, Vector3 head, Quaternion bodyYaw, Pose? hips = null,
             BodyFit? fit = null)
         {
             var local = Quaternion.Inverse(bodyYaw) * (palm - head);
@@ -95,28 +94,31 @@ namespace VRFPS.Core
                 float l = Vector3.Distance(palm, GrabPoint(WeaponLocation.BackLeft, head, bodyYaw));
                 return r <= l ? WeaponLocation.BackRight : WeaponLocation.BackLeft;
             }
-            if (Vector3.Distance(palm, GrabPoint(WeaponLocation.Thigh, head, bodyYaw, eyeHeight, fit)) <= (fit ?? BodyFit.Default).ThighReach)
+            if (Vector3.Distance(palm, GrabPoint(WeaponLocation.Thigh, head, bodyYaw, hips, fit)) <= (fit ?? BodyFit.Default).ThighReach)
                 return WeaponLocation.Thigh;
             return null;
         }
 
         /// <summary>
-        /// Pose de l'arme rangée : poignée sur le point de saisie, canon vers le bas.
-        /// Dos : en travers vers la hanche opposée, dessus de l'arme vers l'arrière. Cuisse : dessus vers l'avant.
+        /// Pose de l'arme rangée, canon vers le bas. Cuisse : poignée sur le point de saisie, dessus vers l'avant. Dos :
+        /// contre le dos de l'avatar (<paramref name="torso"/>, <see cref="BodyAnchors.Torso"/>), en travers vers la hanche
+        /// opposée par-dessus la musette, dessus de l'arme vers l'arrière ; on la prend par la zone derrière l'épaule.
         /// </summary>
         public static Pose WeaponPose(WeaponLocation holster, Vector3 gripLocal, Vector3 head, Quaternion bodyYaw,
-            float eyeHeight = StandingEyeHeight, BodyFit? fit = null)
+            Pose? hips = null, BodyFit? fit = null, Pose? torso = null)
         {
             Vector3 barrel, up;
             switch (holster)
             {
-                case WeaponLocation.BackRight: barrel = new Vector3(-0.3f, -1f, 0f); up = Vector3.back; break;
-                case WeaponLocation.BackLeft: barrel = new Vector3(0.3f, -1f, 0f); up = Vector3.back; break;
+                case WeaponLocation.BackRight: barrel = new Vector3(-0.3f, -1f, -0.2f); up = Vector3.back; break;
+                case WeaponLocation.BackLeft: barrel = new Vector3(0.3f, -1f, -0.2f); up = Vector3.back; break;
                 default: barrel = new Vector3(0f, -1f, 0.05f); up = Vector3.forward; break;
             }
-            var rot = bodyYaw * Quaternion.LookRotation(barrel.normalized, up);
-            var pos = GrabPoint(holster, head, bodyYaw, eyeHeight, fit) - rot * gripLocal;
-            return new Pose(pos, rot);
+            var body = (holster == WeaponLocation.Thigh ? hips : torso) ?? new Pose(head, bodyYaw);
+            var rot = body.rotation * Quaternion.LookRotation(barrel.normalized, up);
+            var grip = holster == WeaponLocation.Thigh ? GrabPoint(holster, head, bodyYaw, hips, fit)
+                : body.position + body.rotation * Vector3.Scale(BackCarryOffset, new Vector3(holster == WeaponLocation.BackLeft ? -1f : 1f, 1f, 1f));
+            return new Pose(grip - rot * gripLocal, rot);
         }
     }
 }
