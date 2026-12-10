@@ -58,6 +58,9 @@ namespace VRFPS.Sights
 
         public bool Busy(HandSide hand) => _hands[(int)hand].Mode != Mode.None;
 
+        /// <summary>Du creux de la main au pied du viseur tenu (monde), selon l'endroit où il a été saisi.</summary>
+        public Vector3 CarriedOffset(HandSide hand) => _hands[(int)hand].Offset;
+
         /// <summary>Distance paume → corps de l'optique (pied + axe de visée sur la longueur du tube).</summary>
         public static float Distance(OpticView optic, Vector3 palm)
         {

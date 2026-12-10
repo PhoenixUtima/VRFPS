@@ -22,8 +22,6 @@ namespace VRFPS.EditorTools
     public static class SceneBuilder
     {
         public const string ScenePath = "Assets/VRFPS/Scenes/Range.unity";
-        public const string SimulatorPath =
-            "Assets/Samples/XR Interaction Toolkit/3.7.0/XR Device Simulator/XR Device Simulator.prefab";
 
         public static void BuildAll()
         {
@@ -47,9 +45,7 @@ namespace VRFPS.EditorTools
             BuildSessionSettings();
             BuildNetwork();
 
-            var boot = new GameObject("SessionBootstrap").AddComponent<SessionBootstrap>();
-            boot.SimulatorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SimulatorPath);
-            if (!boot.SimulatorPrefab) Debug.LogWarning("[VRFPS] simulateur de casque introuvable : " + SimulatorPath);
+            new GameObject("SessionBootstrap").AddComponent<SessionBootstrap>();
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -136,7 +132,7 @@ namespace VRFPS.EditorTools
 
         // ---------- Stand de tir ----------
 
-        public const float LaneWidth = 3f;
+        public const float LaneWidth = SpawnSpots.LaneWidth;
         /// <summary>Apparition du joueur : poste central, à côté de son râtelier (R2).</summary>
         /// <summary>Seul coin équipement (râtelier et casier) : le poste des 200 m (demande utilisateur 2026-12-09).</summary>
         public const int EquipmentLane = 4;

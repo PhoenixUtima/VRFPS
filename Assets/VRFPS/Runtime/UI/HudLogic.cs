@@ -49,7 +49,10 @@ namespace VRFPS.UI
 
         public static bool LeftDominant => PlayerPrefs.GetString(PrefKey, "right") == "left";
 
-        public static Vector3 Position(Pose head) =>
+        /// <summary>Un seul œil, au milieu : joueur à l'écran (clavier-souris).</summary>
+        public static bool Centered;
+
+        public static Vector3 Position(Pose head) => Centered ? head.position :
             head.position + head.rotation * Vector3.right * (LeftDominant ? -HalfIpd : HalfIpd);
     }
 }

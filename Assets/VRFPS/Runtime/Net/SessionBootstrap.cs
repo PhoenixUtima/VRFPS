@@ -1,24 +1,27 @@
 using System.Collections;
 using System.Collections.Generic;
-using Unity.Multiplayer.PlayMode;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.XR;
+using VRFPS.Core;
+using VRFPS.Desktop;
+using VRFPS.Player;
 
 namespace VRFPS.Net
 {
     /// <summary>
-    /// Lance la partie : hôte local par défaut (solo = partie à un joueur).
-    /// Un joueur virtuel Multiplayer Play Mode tagué « Client » rejoint en client.
-    /// Sans casque détecté, active le simulateur de casque.
+    /// Lance la partie : hôte local par défaut (solo = partie à un joueur) ; un joueur virtuel Multiplayer Play Mode ou
+    /// « -rejoindre » rejoint en client (<see cref="DesktopMode.Launch"/>).
+    /// Sans casque, ou si le clavier est demandé, le joueur joue au clavier et à la souris (<see cref="DesktopPlayer"/>).
     /// </summary>
     public class SessionBootstrap : MonoBehaviour
     {
-        public const string ClientTag = "Client";
+        /// <summary>Attente entre deux essais d'un client au clavier qui n'a pas (ou plus) d'hôte (s).</summary>
+        public const float RetrySeconds = 2f;
 
         public bool AutoStart = true;
-        public GameObject SimulatorPrefab;
         public string Address = "127.0.0.1";
         public ushort Port = 7777;
 
@@ -27,22 +30,38 @@ namespace VRFPS.Net
             if (!AutoStart) yield break;
             yield return new WaitForSeconds(0.5f); // laisse OpenXR démarrer
 
-            if (!XrDisplayRunning() && SimulatorPrefab)
-                Instantiate(SimulatorPrefab);
+            var launch = DesktopMode.Launch;
+            if (launch.Keyboard) DesktopMode.StopXr();
+            bool keyboard = launch.Keyboard || !XrDisplayRunning();
+            if (keyboard) DesktopPlayer.Attach(FindAnyObjectByType<PlayerInputs>());
 
             var nm = NetworkManager.Singleton;
             if (!nm) { Debug.LogError("[VRFPS] NetworkManager absent"); yield break; }
-            nm.GetComponent<UnityTransport>().SetConnectionData(Address, Port);
+            nm.GetComponent<UnityTransport>().SetConnectionData(launch.Address ?? Address, launch.Port ?? Port);
 
-            if (IsClientPlayer()) nm.StartClient();
-            else nm.StartHost();
+            if (!launch.Client) { nm.StartHost(); yield break; }
+            nm.StartClient();
+            while (nm && nm.IsListening && !nm.IsConnectedClient) yield return null;
+            if (nm && nm.IsConnectedClient) TakeOwnLane(nm.LocalClientId);
+            if (!keyboard) yield break;
+
+            // Au clavier, la fenêtre reste ouverte d'une partie à l'autre : hôte absent ou parti, on recommence à zéro.
+            while (nm && nm.IsListening && !nm.ShutdownInProgress) yield return null;
+            yield return new WaitForSeconds(RetrySeconds);
+            while (nm && nm.ShutdownInProgress) yield return null;
+            if (nm) Destroy(nm.gameObject);
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
-        static bool IsClientPlayer()
+        /// <summary>Invité : au poste d'à côté, pas dans le corps de l'hôte.</summary>
+        static void TakeOwnLane(ulong clientId)
         {
-            foreach (var tag in CurrentPlayer.ReadOnlyTags())
-                if (tag == ClientTag) return true;
-            return false;
+            var rig = FindAnyObjectByType<PlayerInputs>();
+            if (!rig) return;
+            var body = rig.GetComponent<CharacterController>();
+            if (body) body.enabled = false; // sinon il remet le joueur où il était
+            rig.transform.position += SpawnSpots.Offset(clientId);
+            if (body) body.enabled = true;
         }
 
         static bool XrDisplayRunning()

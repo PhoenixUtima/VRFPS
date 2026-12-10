@@ -9,7 +9,7 @@ namespace VRFPS.Player
     /// Entrées des manettes (liaisons par usage OpenXR : marche avec Quest, Index, Vive et le simulateur).
     /// A/B = main droite ; X et Y (main gauche) ne servent plus (armes et viseurs se prennent dans le monde).
     /// </summary>
-    public class PlayerInputs : MonoBehaviour
+    public partial class PlayerInputs : MonoBehaviour
     {
         public Transform Head;
         public Transform LeftHand;
@@ -25,11 +25,11 @@ namespace VRFPS.Player
         readonly InputAction[] _tracked = new InputAction[2];
         InputAction _a, _x, _b, _menu, _move, _turn;
 
-        public Vector2 Move => _move?.ReadValue<Vector2>() ?? Vector2.zero;
-        public Vector2 Turn => _turn?.ReadValue<Vector2>() ?? Vector2.zero;
-        public bool GripHeld(HandSide h) => _grip[(int)h]?.IsPressed() ?? false;
-        public bool TriggerHeld(HandSide h) => _trigger[(int)h]?.IsPressed() ?? false;
-        public bool IsTracked(HandSide h) => _tracked[(int)h] == null || _tracked[(int)h].ReadValue<float>() > 0.5f;
+        public Vector2 Move => Virtual != null ? Virtual.Move : _move?.ReadValue<Vector2>() ?? Vector2.zero;
+        public Vector2 Turn => Virtual != null ? Vector2.zero : _turn?.ReadValue<Vector2>() ?? Vector2.zero;
+        public bool GripHeld(HandSide h) => Virtual != null ? Virtual.Grip(h) : _grip[(int)h]?.IsPressed() ?? false;
+        public bool TriggerHeld(HandSide h) => Virtual != null ? Virtual.Trigger(h) : _trigger[(int)h]?.IsPressed() ?? false;
+        public bool IsTracked(HandSide h) => Virtual != null || _tracked[(int)h] == null || _tracked[(int)h].ReadValue<float>() > 0.5f;
 
         public Transform Hand(HandSide h) => h == HandSide.Left ? LeftHand : RightHand;
         public Pose HandPose(HandSide h) { var t = Hand(h); return new Pose(t.position, t.rotation); }
@@ -42,14 +42,14 @@ namespace VRFPS.Player
         readonly InputAction[] _triggerTouch = new InputAction[2];
 
         /// <summary>Gâchette latérale analogique (0..1) ; sans axe sur la manette : 0 ou 1 selon le bouton.</summary>
-        public float GripValue(HandSide h) => Analog(_gripAxis[(int)h], GripHeld(h));
+        public float GripValue(HandSide h) => Analog(Virtual != null ? null : _gripAxis[(int)h], GripHeld(h));
         /// <summary>Gâchette analogique (0..1) ; sans axe sur la manette : 0 ou 1 selon le bouton.</summary>
-        public float TriggerValue(HandSide h) => Analog(_triggerAxis[(int)h], TriggerHeld(h));
+        public float TriggerValue(HandSide h) => Analog(Virtual != null ? null : _triggerAxis[(int)h], TriggerHeld(h));
         /// <summary>Pouce posé sur le joystick ou un bouton (capteurs de contact OpenXR).</summary>
         public bool ThumbTouched(HandSide h)
         {
             var a = _thumbTouch[(int)h];
-            if (a == null) return false;
+            if (a == null || Virtual != null) return false;
             var controls = a.controls;
             for (int i = 0; i < controls.Count; i++)
                 if (controls[i] is UnityEngine.InputSystem.Controls.ButtonControl b && b.isPressed) return true;
@@ -59,14 +59,14 @@ namespace VRFPS.Player
         public bool TriggerTouched(HandSide h)
         {
             var a = _triggerTouch[(int)h];
-            if (a == null) return false;
+            if (a == null || Virtual != null) return false;
             var controls = a.controls;
             for (int i = 0; i < controls.Count; i++)
                 if (controls[i] is UnityEngine.InputSystem.Controls.ButtonControl b && b.isPressed) return true;
             return false;
         }
         /// <summary>La manette a au moins un capteur de contact pour le pouce.</summary>
-        public bool HasThumbTouch(HandSide h) => _thumbTouch[(int)h] != null && _thumbTouch[(int)h].controls.Count > 0;
+        public bool HasThumbTouch(HandSide h) => Virtual == null && _thumbTouch[(int)h] != null && _thumbTouch[(int)h].controls.Count > 0;
 
         static float Analog(InputAction a, bool pressed) =>
             a != null && a.controls.Count > 0 ? Mathf.Clamp01(a.ReadValue<float>()) : pressed ? 1f : 0f;

@@ -1,0 +1,442 @@
+using System;
+using System.Collections;
+using UnityEngine;
+using VRFPS.Core;
+using VRFPS.Range;
+using VRFPS.Weapons;
+
+namespace VRFPS.Desktop
+{
+    /// <summary>
+    /// Gestes tout faits du joueur clavier-souris : une touche joue la suite de mouvements et de gâchettes qu'un joueur VR
+    /// ferait avec ses mains. Un seul geste à la fois ; chaque prise est vérifiée, un geste raté s'arrête là.
+    /// </summary>
+    public partial class DesktopPlayer
+    {
+        /// <summary>Attente de la réponse de l'hôte (s).</summary>
+        const float HostTimeout = 1.5f;
+        /// <summary>Portée de la main (m) : plus long qu'un bras, pour ramasser au sol sans se baisser.</summary>
+        public const float HandReach = 2.2f;
+        /// <summary>Écart au regard toléré pour viser un objet à prendre (m).</summary>
+        const float PickRadius = 0.18f;
+
+        Coroutine _gesture;
+        /// <summary>Un geste est en cours.</summary>
+        public bool Busy => _gesture != null;
+        WeaponLocation? _home;
+        ItemId _homeOf = ItemId.None;
+        float _cycleAt = -1f;
+        bool _stopLoading;
+
+        bool Begin(IEnumerator gesture)
+        {
+            if (Busy || !Ready) return false;
+            _gesture = StartCoroutine(Run(gesture));
+            return true;
+        }
+
+        IEnumerator Run(IEnumerator gesture)
+        {
+            yield return gesture;
+            foreach (var h in Hands)
+            {
+                if (!HoldsAnything(h)) _pad.SetGrip(h, false);
+                Rest(h);
+            }
+            _gesture = null;
+        }
+
+        bool HoldsAnything(HandSide h) =>
+            !_loadout.HandFree(h) || _chest.Carries(h) || _shells.Holds(h) || _rail.Busy(h) || _mags.Mirror.RoundInHand(h).HasValue;
+
+        /// <summary>Amène la main à cette pose, puis deux images : les prises lisent la main de l'image d'avant.</summary>
+        IEnumerator MoveHand(HandSide h, Func<Pose> goal, float seconds = 0.18f)
+        {
+            SetGoal(h, goal, seconds);
+            for (float t = 0f; t < seconds; t += Time.deltaTime) yield return null;
+            yield return null;
+            yield return null;
+        }
+
+        static IEnumerator Until(Func<bool> done, float timeout = HostTimeout)
+        {
+            for (float t = 0f; t < timeout && !done(); t += Time.deltaTime) yield return null;
+        }
+
+        ChamberState Chamber => _view ? _mags.Mirror.Chamber(_view.Item) : null;
+        bool Creative => _mags.Mirror.Settings.Mode == GameMode.Creative;
+
+        // ---------- Dégainer, ranger, lâcher ----------
+
+        /// <summary>Touches 1, 2, 3 : dos droit, dos gauche, cuisse. La même touche range l'arme qu'on en a sortie.</summary>
+        public void Slot(WeaponLocation holster) => Begin(DrawOrStow(holster));
+
+        IEnumerator DrawOrStow(WeaponLocation holster)
+        {
+            if (_loadout.SoleItem is ItemId held)
+            {
+                bool same = _homeOf == held && _home == holster;
+                yield return Stow();
+                if (same || _loadout.SoleItem.HasValue) yield break;
+            }
+            var gun = GunHand;
+            if (HoldsAnything(gun)) { Say("Main prise (G pour lâcher)"); yield break; }
+            if (!_loadout.Inventory.At(holster).HasValue) { Say("Étui vide"); yield break; }
+            yield return MoveHand(gun, () => OnBody(_holsters.GrabPoint(holster)));
+            _pad.SetGrip(gun, true);
+            if (_loadout.HandFree(gun)) yield break;
+            _home = holster;
+            _homeOf = _loadout.SoleItem ?? ItemId.None;
+            yield return TakeInHands(gun);
+        }
+
+        /// <summary>L'arme vient d'arriver dans la main de tir : la mettre devant soi, puis la main de soutien.</summary>
+        IEnumerator TakeInHands(HandSide gun)
+        {
+            Rest(gun, 0.2f);
+            yield return Until(() => _view && _reach[(int)gun].Elapsed > 0.22f, 0.5f);
+            yield return Support();
+        }
+
+        IEnumerator Support()
+        {
+            if (!_view || _loadout.SoleGrip?.BarrelHand != null) yield break;
+            var h = FreeHand;
+            if (HoldsAnything(h)) yield break;
+            _pad.SetGrip(h, false);
+            yield return MoveHand(h, () => OnWeapon(h, _supportLocal), 0.15f);
+            _pad.SetGrip(h, true);
+            if (_loadout.HandFree(h)) _pad.SetGrip(h, false);
+            Rest(h, 0.05f);
+        }
+
+        void DropSupport()
+        {
+            var h = FreeHand;
+            if (!_loadout.HandFree(h)) _pad.SetGrip(h, false);
+        }
+
+        WeaponLocation? FreeHolster(WeaponId model)
+        {
+            if (_homeOf == _loadout.SoleItem && _home is WeaponLocation home && Free(home)) return home;
+            foreach (var l in new[] { WeaponLocation.BackRight, WeaponLocation.BackLeft, WeaponLocation.Thigh }) if (Free(l)) return l;
+            return null;
+            bool Free(WeaponLocation l) => WeaponInventory.Accepts(l, model) && !_loadout.Inventory.At(l).HasValue;
+        }
+
+        IEnumerator Stow()
+        {
+            if (!(_loadout.SoleItem is ItemId item) || !_view) yield break;
+            if (!(FreeHolster(_view.Id) is WeaponLocation to)) { Say("Aucun étui libre (G pour lâcher)"); yield break; }
+            var gun = GunHand;
+            DropSupport();
+            yield return MoveHand(gun, () => OnBody(_holsters.GrabPoint(to)));
+            _pad.SetGrip(gun, false);
+            _home = null;
+            _homeOf = ItemId.None;
+            yield return Until(() => !_loadout.SoleItem.HasValue, 0.5f);
+        }
+
+        /// <summary>G : ouvre les deux mains.</summary>
+        public void Drop()
+        {
+            if (Busy || !Ready) return;
+            foreach (var h in new[] { FreeHand, GunHand }) _pad.SetGrip(h, false);
+            foreach (var h in Hands) Rest(h);
+        }
+
+        // ---------- Recharger, armer ----------
+
+        /// <summary>R : change le chargeur, ou remplit le tube (clic gauche : s'arrête là).</summary>
+        public void Reload()
+        {
+            if (!_view) return;
+            _stopLoading = false;
+            Begin(WeaponCatalog.Get(_view.Id).Feed == FeedKind.TubeShells ? LoadTube() : ChangeMagazine());
+        }
+
+        IEnumerator ChangeMagazine()
+        {
+            var view = _view;
+            var item = view.Item;
+            var h = FreeHand;
+            var ammo = WeaponCatalog.Get(view.Id).Ammo;
+            DropSupport();
+            if (HoldsAnything(h) && !_chest.Carries(h)) { Say("Main prise (E pour poser)"); yield break; }
+            var mode = _loadout.Inventory.Get(item).Mode;
+            if (_wells.IsInserted(item))
+            {
+                int left = _mags.Mirror.LoadedRounds(item);
+                if (!Creative && _mags.Mirror.PouchMags(ammo).Count == 0) { Say("Plus de chargeur"); yield return Support(); yield break; }
+                // Un chargeur encore plein ne sort qu'en sécurité.
+                for (int i = 0; i < 4 && left > 0 && _loadout.Inventory.Get(item).Mode != Core.FireMode.Safe; i++) { FireMode(); yield return null; }
+                var zone = view.transform.InverseTransformPoint(view.MagZone.bounds.center);
+                yield return MoveHand(h, () => OnWeapon(h, zone));
+                _pad.SetGrip(h, true);
+                yield return null;
+                if (_chest.Carries(h))
+                {
+                    if (left > 0) yield return MoveHand(h, () => OnBody(PouchPoint(ammo)));
+                    else yield return MoveHand(h, () => OnWeapon(h, zone + Vector3.down * 0.25f)); // vide : il tombe
+                    _pad.SetGrip(h, false);
+                    yield return Until(() => !_chest.Carries(h) && _mags.Mirror.InHand(h) == null);
+                }
+                else Say("Le chargeur ne sort pas");
+                _pad.SetGrip(h, false);
+            }
+            if (!_wells.IsInserted(item)) yield return InsertMagazine(view, h, ammo);
+            for (int i = 0; i < 4 && _loadout.Inventory.Contains(item) && _loadout.Inventory.Get(item).Mode != mode; i++) { FireMode(); yield return null; }
+            yield return Until(() => Chamber == null || !Chamber.Inserted.IsNone);
+            if (Chamber != null && !Chamber.Inserted.IsNone && !Chamber.ReadyToFire) yield return WorkAction();
+            yield return Support();
+        }
+
+        Vector3 PouchPoint(AmmoType ammo)
+        {
+            var p = _chest.PouchView(ammo);
+            return p ? p.position : _avatar.Head.position;
+        }
+
+        IEnumerator InsertMagazine(WeaponView view, HandSide h, AmmoType ammo)
+        {
+            if (!_chest.Carries(h))
+            {
+                yield return MoveHand(h, () => OnBody(PouchPoint(ammo)));
+                _pad.SetGrip(h, true);
+                yield return Until(() => _chest.HandMagView(h), 0.5f);
+                yield return null;
+            }
+            var mag = _chest.HandMagView(h);
+            if (!mag) { Say("Plus de chargeur"); yield break; }
+            // Le chargeur est fixe dans la main : la pose de la main s'en déduit.
+            var hand = _avatar.Hand(h);
+            var rel = new Pose(Quaternion.Inverse(hand.rotation) * (mag.transform.position - hand.position),
+                Quaternion.Inverse(hand.rotation) * mag.transform.rotation);
+            var well = view.transform.InverseTransformPoint(view.MagWell.position);
+            var wellRot = Quaternion.Inverse(view.transform.rotation) * view.MagWell.rotation;
+            Pose Below(float d)
+            {
+                var rot = _weapon.rotation * wellRot;
+                var handRot = rot * Quaternion.Inverse(rel.rotation);
+                return new Pose(_weapon.position + _weapon.rotation * well - rot * Vector3.up * d - handRot * rel.position, handRot);
+            }
+            yield return MoveHand(h, () => Below(0.13f));
+            yield return MoveHand(h, () => Below(0.01f), 0.12f);
+            yield return Until(() => _wells.IsInserted(view.Item), 0.3f);
+            _pad.SetGrip(h, false);
+            if (!_wells.IsInserted(view.Item)) Say("Le chargeur n'est pas entré");
+        }
+
+        IEnumerator LoadTube()
+        {
+            var view = _view;
+            var h = FreeHand;
+            DropSupport();
+            if (HoldsAnything(h)) { Say("Main prise (E pour poser)"); yield break; }
+            int full = MagazineLedger.TubeCapacity(view.Id);
+            while (!_stopLoading && _view == view && Chamber != null && Chamber.TubeRounds < full)
+            {
+                if (!Creative && _mags.Mirror.ChestShells <= 0) { Say("Plus de cartouche"); break; }
+                int before = Chamber.TubeRounds;
+                yield return MoveHand(h, () => OnBody(_shells.BeltView ? _shells.BeltView.position : _avatar.Head.position), 0.14f);
+                _pad.SetGrip(h, true);
+                yield return Until(() => _mags.Mirror.ShellInHand(h), 0.5f);
+                if (!_shells.Holds(h)) break;
+                var port = view.transform.InverseTransformPoint(view.LoadingPort.position);
+                yield return MoveHand(h, () => OnWeapon(h, port), 0.14f);
+                yield return Until(() => Chamber == null || Chamber.TubeRounds > before, 0.6f);
+                _pad.SetGrip(h, false);
+                if (Chamber == null || Chamber.TubeRounds <= before) break;
+            }
+            _pad.SetGrip(h, false);
+            yield return Support();
+            if (Chamber != null && !Chamber.Chambered && Chamber.TubeRounds > 0) yield return WorkAction();
+        }
+
+        /// <summary>F : manœuvre la culasse, la pompe ou le verrou une fois.</summary>
+        public void Cycle() => Begin(CycleOnce());
+
+        IEnumerator CycleOnce()
+        {
+            if (!_view) yield break;
+            yield return WorkAction();
+            yield return Support();
+        }
+
+        /// <summary>Pompe et verrou : après le tir, le joueur manœuvre sans qu'on le demande.</summary>
+        void WatchAction()
+        {
+            if (Fire) _stopLoading = true;
+            var c = Chamber;
+            bool spent = c != null && c.Spent && !Busy && ActionRules.CyclesByHand(_view.Id);
+            if (!spent) _cycleAt = -1f;
+            else if (_cycleAt < 0f) _cycleAt = Time.time + 0.2f;
+            else if (Time.time >= _cycleAt) { _cycleAt = -1f; Cycle(); }
+        }
+
+        IEnumerator WorkAction()
+        {
+            var view = _view;
+            if (!view || !view.ActionMoving) yield break;
+            var rule = ActionRules.For(view.Id);
+            var h = FreeHand;
+            if (!ActionRules.CyclesByHand(view.Id) && Chamber != null && Chamber.BoltLocked)
+            {
+                BoltCatch();
+                yield return Until(() => Chamber == null || !Chamber.BoltLocked);
+                yield break;
+            }
+            if (ActionRules.CyclesByHand(view.Id) && !ActionRules.BoltAction(view.Id))
+            {
+                yield return Support(); // la pompe est le garde-main
+                float travel = 0f;
+                SetGoal(h, () => OnWeapon(h, _supportLocal + Vector3.back * travel), 0f);
+                yield return Sweep(0.12f, k => travel = k * (rule.MaxTravel + ActionRules.PumpDeadZone + 0.01f));
+                yield return null;
+                yield return Sweep(0.12f, k => travel = (1f - k) * (rule.MaxTravel + ActionRules.PumpDeadZone + 0.01f));
+                yield return null;
+                yield break;
+            }
+            DropSupport();
+            if (HoldsAnything(h) || !view.ActionZone) yield break;
+            var rest = view.transform.InverseTransformPoint(view.ActionZone.bounds.center);
+            yield return MoveHand(h, () => OnWeapon(h, rest));
+            _pad.SetGrip(h, true);
+            if (!_action.Holds(h)) { _pad.SetGrip(h, false); Say("Culasse hors d'atteinte"); yield break; }
+            if (ActionRules.BoltAction(view.Id))
+            {
+                var axis = view.transform.InverseTransformPoint(view.BoltLift ? view.BoltLift.position : view.transform.position);
+                float lift = 0f, back = 0f, fullLift = rule.LiftDeg + 5f, fullBack = rule.MaxTravel + 0.01f;
+                SetGoal(h, () => OnWeapon(h, DesktopAim.BoltPalm(rest, axis, lift, back)), 0f);
+                yield return Sweep(0.12f, k => lift = k * fullLift);
+                yield return Sweep(0.14f, k => back = k * fullBack);
+                yield return null;
+                yield return Sweep(0.14f, k => back = (1f - k) * fullBack);
+                yield return Sweep(0.12f, k => lift = (1f - k) * fullLift);
+                yield return null;
+                yield return null;
+            }
+            else
+            {
+                var axis = view.ActionAxis;
+                yield return MoveHand(h, () => OnWeapon(h, rest + axis * (rule.MaxTravel + 0.02f)), 0.14f);
+            }
+            _pad.SetGrip(h, false);
+            yield return Until(() => !_action.IsOpen(view.Item), 0.5f);
+        }
+
+        static IEnumerator Sweep(float seconds, Action<float> at)
+        {
+            for (float t = 0f; t < seconds; t += Time.deltaTime) { at(t / seconds); yield return null; }
+            at(1f);
+            yield return null;
+        }
+
+        // ---------- Prendre, poser ----------
+
+        /// <summary>E : tend la main vers ce qui est sous le réticule et le prend ; avec un objet en main, le pose.</summary>
+        public void Interact()
+        {
+            if (!Ready) return;
+            foreach (var h in Hands)
+                if (_loadout.HandFree(h) && HoldsAnything(h)) { Begin(PutAway(h)); return; }
+            Begin(ReachOut());
+        }
+
+        /// <summary>Point à toucher sous le réticule : arme, viseur ou chargeur à portée, sinon le décor ; null si trop loin.</summary>
+        Vector3? Target(out bool weapon)
+        {
+            var eye = Eye;
+            var dir = eye.rotation * Vector3.forward;
+            Vector3? best = null;
+            float bestOff = PickRadius;
+            bool bestWeapon = false;
+            float wall = LookHit(eye, HandReach, QueryTriggerInteraction.Ignore, out var hit) ?? HandReach;
+            void Consider(Vector3 p, bool isWeapon)
+            {
+                float along = Vector3.Dot(p - eye.position, dir);
+                if (along < 0.1f || along > Mathf.Min(HandReach, wall + 0.4f)) return;
+                float off = (p - eye.position - dir * along).magnitude;
+                if (off >= bestOff) return;
+                best = p;
+                bestOff = off;
+                bestWeapon = isWeapon;
+            }
+            foreach (var r in WeaponRack.All) if (r) foreach (var s in r.Slots) if (s) Consider(s.position, true);
+            foreach (var l in OpticLocker.All) if (l) foreach (var s in l.Slots) if (s) Consider(s.position, false);
+            foreach (var w in DroppedWeapon.On(_avatar.NetworkManager)) if (w.View && w.View.GripPoint) Consider(w.View.GripPoint.position, true);
+            foreach (var m in DroppedMagazine.On(_avatar.NetworkManager)) Consider(m.Body ? m.Body.bounds.center : m.transform.position, false);
+            foreach (var o in FindObjectsByType<VRFPS.Sights.DroppedOptic>(FindObjectsSortMode.None)) Consider(o.transform.position, false);
+            weapon = bestWeapon;
+            if (best.HasValue) return best;
+            return hit.collider ? hit.point : (Vector3?)null;
+        }
+
+        IEnumerator ReachOut()
+        {
+            if (!(Target(out bool weapon) is Vector3 point)) { Say("Rien à portée"); yield break; }
+            if (weapon && _loadout.SoleItem.HasValue)
+            {
+                yield return Stow();
+                if (_loadout.SoleItem.HasValue) yield break;
+            }
+            var h = _loadout.SoleItem.HasValue ? FreeHand : GunHand;
+            if (_loadout.SoleItem.HasValue) DropSupport();
+            yield return MoveHand(h, () => new Pose(point, Eye.rotation), 0.2f);
+            _pad.SetGrip(h, true);
+            yield return null;
+            if (!_loadout.HandFree(h))
+            {
+                _home = null;
+                _homeOf = ItemId.None;
+                yield return TakeInHands(h);
+                yield break;
+            }
+            if (HoldsAnything(h)) { Say("E : poser ou monter"); yield break; }
+            _pad.SetGrip(h, false);
+            yield return new WaitForSeconds(0.15f); // bouton ou caisse : le contact suffit
+            if (_loadout.SoleItem.HasValue) yield return Support();
+        }
+
+        /// <summary>Objet en main : viseur sur le rail libre de l'arme, chargeur dans sa poche, sinon sous le réticule.</summary>
+        IEnumerator PutAway(HandSide h)
+        {
+            if (_rail.Carried(h) is Optic optic && _view && _loadout.Inventory.Get(_view.Item).Optic == Optic.None
+                && WeaponCatalog.IsCompatible(_view.Id, optic))
+            {
+                var spec = WeaponCatalog.Get(_view.Id);
+                var rail = _view.RailStart.parent.TransformPoint(_view.RailStart.localPosition) + _view.transform.forward * spec.RailDefault;
+                var local = _view.transform.InverseTransformPoint(rail);
+                yield return MoveHand(h, () =>
+                {
+                    var at = OnWeapon(h, local);
+                    return new Pose(at.position - _rail.CarriedOffset(h), at.rotation);
+                });
+            }
+            else if (_chest.Carries(h)) { var type = _chest.CarriedMag(h).Type; yield return MoveHand(h, () => OnBody(PouchPoint(type))); }
+            else if (Target(out _) is Vector3 p) yield return MoveHand(h, () => new Pose(p + Vector3.up * 0.05f, Eye.rotation));
+            _pad.SetGrip(h, false);
+            yield return null;
+            if (_loadout.SoleItem.HasValue) yield return Support();
+        }
+
+        /// <summary>T : retire le viseur de l'arme ; il reste dans la main libre.</summary>
+        public void RemoveOptic() => Begin(TakeOptic());
+
+        IEnumerator TakeOptic()
+        {
+            var optic = _view && _optics ? _optics.OpticOn(_view.Item) : null;
+            if (!optic) { Say("Pas de viseur sur l'arme"); yield break; }
+            var h = FreeHand;
+            DropSupport();
+            if (HoldsAnything(h)) yield break;
+            var at = _view.transform.InverseTransformPoint(optic.LensCenter ? optic.LensCenter.position : optic.transform.position);
+            yield return MoveHand(h, () => OnWeapon(h, at));
+            _pad.SetGrip(h, true);
+            yield return null;
+            if (!_rail.Busy(h)) { _pad.SetGrip(h, false); Say("Viseur hors d'atteinte"); yield return Support(); yield break; }
+            yield return MoveHand(h, () => OnWeapon(h, at + Vector3.up * 0.25f), 0.2f);
+            Say("E : poser ou monter");
+        }
+    }
+}

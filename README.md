@@ -12,7 +12,7 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 
 - Unity **6000.4.10f1** avec URP (déjà configuré dans le projet).
 - Casque PC VR via OpenXR : Quest avec **Meta Horizon Link** (testé), Valve Index ou HTC Vive.
-- Sans casque : le simulateur de casque XRI se lance tout seul (souris + clavier).
+- Sans casque : on joue au clavier et à la souris (voir « Clavier et souris »).
 
 ## Lancer
 
@@ -66,12 +66,37 @@ Lâcher la poignée pendant que l'autre main tient l'arme (canon ou ailleurs) : 
 Œil directeur (pour le HUD du viseur) : droit par défaut. Pour le passer à gauche, mettre
 `PlayerPrefs` `vrfps.dominantEye` à `left`.
 
-## Tester à deux (Multiplayer Play Mode)
+## Clavier et souris
 
-1. *Window > Multiplayer > Multiplayer Play Mode*, activer **Player 2**.
-2. Donner à Player 2 le tag **`Client`** : il rejoint alors l'hôte en client (sans tag, chaque instance héberge).
-3. Play : l'éditeur principal héberge, Player 2 rejoint. Il doit voir l'arme, le viseur, les mains et les tirs
-   de l'hôte, et les cibles tomber chez les deux.
+Le joueur clavier-souris tient le rôle du casque et des manettes : les prises, les étuis, les chargeurs et le réseau
+sont ceux du jeu VR. Cliquer dans la fenêtre pour jouer.
+
+| Touche | Action |
+|---|---|
+| ZQSD, souris | se déplacer, regarder |
+| Clic gauche / droit | tirer ou cliquer un écran / viser |
+| 1, 2, 3 | arme du dos à droite, à gauche, pistolet (même touche : ranger) |
+| R | recharger (fusil à pompe : cartouche par cartouche, tirer pour arrêter) |
+| F, B, V | armer / pomper / verrou, arrêtoir, mode de tir |
+| E | prendre ou poser ce qui est sous le réticule, appuyer sur un bouton |
+| T, G | retirer le viseur, lâcher |
+| C, Tab | s'accroupir, menu ≡ |
+| Échap, H | libérer la souris, cacher l'aide |
+
+Pas faits au clavier (à tester en VR) : deux armes à la fois, sac, boutons des viseurs, cartouches à l'unité des
+armes à chargeur.
+
+## Tester à deux : un casque, un clavier
+
+**Dans l'éditeur** : *Window > Multiplayer > Multiplayer Play Mode*, activer **Player 2**, puis Play. L'éditeur
+principal héberge avec le casque, Player 2 rejoint au clavier dans sa fenêtre. Avec le tag **`VR`**, Player 2 reste un
+joueur VR.
+
+**Avec l'exécutable** (plus léger, peut rester ouvert d'une partie à l'autre : il se reconnecte seul) : menu
+*VRFPS > Construire la version clavier-souris*, à refaire quand le jeu change, puis double-clic sur `tools/clavier.cmd`.
+`clavier.cmd -rejoindre <ip>` rejoint un autre PC ; `clavier.cmd -heberger` ouvre une partie sans casque.
+
+Chaque invité apparaît à un poste voisin de celui de l'hôte.
 
 Le même scénario est vérifié automatiquement par `TwoPlayerTests` (hôte et client dans le même processus).
 

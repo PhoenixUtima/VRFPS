@@ -1,0 +1,72 @@
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace VRFPS.Desktop
+{
+    /// <summary>Par-dessus l'image du joueur clavier-souris : réticule, arme tenue, messages, aide (H), état de la connexion.</summary>
+    public class DesktopOverlay : MonoBehaviour
+    {
+        const string Help =
+            "ZQSD  se déplacer        C  s'accroupir\n" +
+            "Souris  regarder         Clic gauche  tirer, cliquer un écran        Clic droit  viser\n" +
+            "1  arme du dos (droite)   2  arme du dos (gauche)   3  pistolet        même touche : ranger\n" +
+            "R  recharger    F  armer / pomper / verrou    V  mode de tir    B  arrêtoir\n" +
+            "E  prendre, poser, appuyer    T  retirer le viseur    G  lâcher\n" +
+            "Tab  menu    Échap  libérer la souris    H  cacher cette aide";
+
+        public DesktopPlayer Player;
+        static bool _help = true; // gardé d'une reconnexion à l'autre
+        GUIStyle _text, _center;
+
+        void Update()
+        {
+            if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame) _help = !_help;
+        }
+
+        void OnGUI()
+        {
+            if (!Player) return;
+            float unit = Mathf.Max(12f, Screen.height / 48f);
+            _text ??= new GUIStyle(GUI.skin.label) { richText = false, wordWrap = false };
+            _center ??= new GUIStyle(_text) { alignment = TextAnchor.MiddleCenter };
+            _text.fontSize = _center.fontSize = Mathf.RoundToInt(unit * 0.8f);
+
+            float w = Screen.width, h = Screen.height;
+            var nm = NetworkManager.Singleton;
+            if (!Player.Ready)
+            {
+                bool host = nm && nm.IsServer;
+                Label(new Rect(0f, h * 0.5f - unit, w, unit * 2f), host ? "Démarrage…" : "Recherche de la partie… (lancer le jeu VR sur ce PC)", _center);
+                return;
+            }
+            if (Player.Aiming < 0.5f)
+            {
+                float d = Mathf.Max(3f, h / 240f);
+                Fill(new Rect(w * 0.5f - d * 0.5f - 1f, h * 0.5f - d * 0.5f - 1f, d + 2f, d + 2f), Color.black);
+                Fill(new Rect(w * 0.5f - d * 0.5f, h * 0.5f - d * 0.5f, d, d), Color.white);
+            }
+            if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
+            if (Player.WeaponLine is string weapon) Label(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, _center);
+            if (Cursor.lockState != CursorLockMode.Locked) Label(new Rect(0f, h * 0.55f, w, unit * 2f), "Cliquer pour jouer", _center);
+            if (_help) Label(new Rect(unit, unit, w - 2f * unit, unit * 7f), Help, _text);
+        }
+
+        static void Fill(Rect r, Color c)
+        {
+            var was = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = was;
+        }
+
+        /// <summary>Texte blanc ombré, lisible sur le ciel comme dans le noir.</summary>
+        static void Label(Rect r, string s, GUIStyle style)
+        {
+            style.normal.textColor = Color.black;
+            GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), s, style);
+            style.normal.textColor = Color.white;
+            GUI.Label(r, s, style);
+        }
+    }
+}

@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace VRFPS.Core
+{
+    /// <summary>Comment cette instance se lance : clavier-souris ou casque, hôte ou client, où est l'hôte.</summary>
+    public readonly struct LaunchOptions
+    {
+        /// <summary>Tag Multiplayer Play Mode : ce joueur virtuel garde le casque au lieu du clavier.</summary>
+        public const string VrTag = "VR";
+        public const string KeyboardArg = "-clavier", HostArg = "-heberger", JoinArg = "-rejoindre", PortArg = "-port";
+
+        public bool Keyboard { get; }
+        public bool Client { get; }
+        /// <summary>Adresse ou port demandés ; null : ceux de la scène.</summary>
+        public string Address { get; }
+        public ushort? Port { get; }
+
+        public LaunchOptions(bool keyboard, bool client, string address = null, ushort? port = null)
+        {
+            Keyboard = keyboard;
+            Client = client;
+            Address = address;
+            Port = port;
+        }
+
+        /// <summary>
+        /// Joueur virtuel : client, au clavier sauf tag <see cref="VrTag"/>. Sinon la ligne de commande : « -clavier »
+        /// rejoint l'hôte, sauf « -heberger ». Sans rien : le casque, et on héberge.
+        /// </summary>
+        public static LaunchOptions Parse(IReadOnlyList<string> args, bool virtualPlayer, IReadOnlyList<string> tags)
+        {
+            bool Has(string a) { foreach (var x in args) if (string.Equals(x, a, StringComparison.OrdinalIgnoreCase)) return true; return false; }
+            string After(string a)
+            {
+                for (int i = 0; i + 1 < args.Count; i++)
+                    if (string.Equals(args[i], a, StringComparison.OrdinalIgnoreCase) && !args[i + 1].StartsWith("-")) return args[i + 1];
+                return null;
+            }
+            bool vr = false;
+            if (tags != null) foreach (var t in tags) vr |= t == VrTag;
+            var address = After(JoinArg);
+            bool keyboard = Has(KeyboardArg) || (virtualPlayer && !vr);
+            bool client = !Has(HostArg) && (virtualPlayer || keyboard || address != null);
+            ushort? port = ushort.TryParse(After(PortArg), NumberStyles.None, CultureInfo.InvariantCulture, out var p) && p > 0 ? p : (ushort?)null;
+            return new LaunchOptions(keyboard, client, address, port);
+        }
+    }
+
+    /// <summary>Joueur clavier-souris : où tenir l'arme et les mains d'après le regard (calculs purs).</summary>
+    public static class DesktopAim
+    {
+        /// <summary>Poignée de l'arme à la hanche, par rapport aux yeux (m) ; x du côté de la main de tir.</summary>
+        public static readonly Vector3 HipGrip = new Vector3(0.15f, -0.22f, 0.34f);
+        /// <summary>Poignée devant l'œil en visant : arme longue, pistolet (m).</summary>
+        public const float LongGunReach = 0.30f, PistolReach = 0.48f;
+        /// <summary>Viseur jamais plus près de l'œil (m).</summary>
+        public const float MinSightDistance = 0.08f;
+        /// <summary>Jeu entre la bouche et l'écran visé de près (m) : sinon le laser partirait de derrière la tablette.</summary>
+        public const float ScreenClearance = 0.10f;
+
+        /// <summary>
+        /// Arme à la hanche, bouche pointée sur <paramref name="target"/>. Cible plus proche que la bouche (tablette) :
+        /// l'arme recule.
+        /// </summary>
+        public static Pose Hip(Pose eye, Vector3 gripLocal, Vector3 muzzleLocal, bool rightHand, Vector3 target)
+        {
+            float ahead = Vector3.Dot(target - eye.position, eye.rotation * Vector3.forward);
+            float length = muzzleLocal.z - gripLocal.z;
+            var offset = new Vector3(rightHand ? HipGrip.x : -HipGrip.x, HipGrip.y, Mathf.Min(HipGrip.z, ahead - ScreenClearance - length));
+            var grip = eye.position + eye.rotation * offset;
+            // La bouche n'est pas sur l'axe de la poignée : le point visé, vu de la poignée dans le repère de l'arme, est à
+            // (dx, dy, portée). L'arme tourne pour l'amener sur la cible.
+            var toTarget = target - grip;
+            var m = muzzleLocal - gripLocal;
+            float reach = Mathf.Sqrt(Mathf.Max(0.01f, toTarget.sqrMagnitude - m.x * m.x - m.y * m.y));
+            var rot = Quaternion.LookRotation(toTarget, eye.rotation * Vector3.up)
+                * Quaternion.Inverse(Quaternion.LookRotation(new Vector3(m.x, m.y, reach), Vector3.up));
+            return new Pose(grip - rot * gripLocal, rot);
+        }
+
+        /// <summary>Arme en joue : ligne de visée (repère de l'arme) confondue avec le regard, viseur à cette distance de l'œil.</summary>
+        public static Pose Sights(Pose eye, Vector3 sightLocal, Vector3 sightForwardLocal, float distance)
+        {
+            var rot = eye.rotation * Quaternion.Inverse(Quaternion.LookRotation(sightForwardLocal, Vector3.up));
+            return new Pose(eye.position + eye.rotation * Vector3.forward * distance - rot * sightLocal, rot);
+        }
+
+        /// <summary>Lunette : sa distance d'œil ; point rouge et mire : la poignée à bout de bras fléchi.</summary>
+        public static float SightDistance(Optic optic, bool longGun, Vector3 sightLocal, Vector3 gripLocal) =>
+            ScopeOptics.IsScope(optic)
+                ? EyeBoxParams.For(optic).EyeRelief
+                : Mathf.Max(MinSightDistance, (longGun ? LongGunReach : PistolReach) + sightLocal.z - gripLocal.z);
+
+        /// <summary>
+        /// Paume sur la boule d'un verrou levé de <paramref name="liftDeg"/> et reculé de <paramref name="travel"/>, dans le
+        /// repère de l'arme (canon sur z).
+        /// </summary>
+        public static Vector3 BoltPalm(Vector3 restPalm, Vector3 axisPoint, float liftDeg, float travel) =>
+            axisPoint + Quaternion.AngleAxis(liftDeg, Vector3.forward) * (restPalm - axisPoint) + Vector3.back * travel;
+    }
+}

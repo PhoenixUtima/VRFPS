@@ -1,0 +1,342 @@
+using System;
+using Unity.XR.CoreUtils;
+using UnityEngine;
+using VRFPS.Core;
+using VRFPS.Net;
+using VRFPS.Player;
+using VRFPS.Sights;
+using VRFPS.UI;
+using VRFPS.Weapons;
+
+namespace VRFPS.Desktop
+{
+    /// <summary>
+    /// Joueur clavier-souris : tient le rôle du casque et des manettes. Chaque image, place la tête d'après le regard et
+    /// les mains d'après l'arme tenue (à la hanche, ou en joue) ou le geste en cours (<c>DesktopPlayer.Gestures</c>) ; le
+    /// reste du jeu ne voit que des mains et des gâchettes. <see cref="DesktopControls"/> lit les touches.
+    /// </summary>
+    [DefaultExecutionOrder(-50)] // avant le déplacement et les prises : elles lisent les mains de cette image
+    public partial class DesktopPlayer : MonoBehaviour
+    {
+        public const float StandingEyes = 1.65f, CrouchedEyes = 1.05f, CrouchSpeed = 3f;
+        public const float MaxPitch = 85f;
+        public const float AimSeconds = 0.15f;
+        const float ToastSeconds = 2.5f;
+
+        // Mains vides, par rapport aux yeux (x du côté de la main).
+        static readonly Vector3 FreeGunHand = new Vector3(0.20f, -0.28f, 0.42f), FreeOtherHand = new Vector3(0.22f, -0.38f, 0.32f);
+
+        PlayerInputs _inputs;
+        PlayerInputs.VirtualHands _pad;
+        Transform _rigRoot;
+        float _yaw, _pitch, _eyes = StandingEyes, _aim;
+
+        // Pièces du joueur réseau local.
+        PlayerAvatar _avatar;
+        PlayerLoadout _loadout;
+        PlayerMagazines _mags;
+        WeaponRig _rig;
+        HolsterRig _holsters;
+        ChestRig _chest;
+        ShellBandolier _shells;
+        MagWellHands _wells;
+        ActionGrip _action;
+        RailMount _rail;
+        OpticMount _optics;
+        MenuHands _menu;
+
+        /// <summary>Où va une main : pose visée (monde), atteinte en <see cref="Seconds"/> depuis <see cref="From"/> (repère du rig).</summary>
+        struct Reach { public Func<Pose> Goal; public Pose From; public float Elapsed, Seconds; }
+        readonly Reach[] _reach = new Reach[2];
+
+        /// <summary>Pose voulue de l'arme tenue par sa poignée, cette image.</summary>
+        Pose _weapon;
+        WeaponView _view;
+        Vector3 _supportLocal;
+        string _toast;
+        float _toastUntil;
+
+        // ---------- Commandes (DesktopControls, tests) ----------
+
+        /// <summary>Déplacement : x à droite, y en avant.</summary>
+        public Vector2 Move;
+        public bool Fire, Aim, Crouch;
+
+        /// <summary>Tourne le regard (degrés) : x vers la droite, y vers le haut.</summary>
+        public void Look(Vector2 degrees)
+        {
+            _yaw = Mathf.Repeat(_yaw + degrees.x, 360f);
+            _pitch = Mathf.Clamp(_pitch - degrees.y, -MaxPitch, MaxPitch);
+        }
+
+        public void LookAt(Vector3 point)
+        {
+            var e = Quaternion.LookRotation(point - Eye.position).eulerAngles;
+            _yaw = e.y - _rigRoot.eulerAngles.y;
+            _pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, e.x), -MaxPitch, MaxPitch);
+            ApplyHead();
+        }
+
+        public void Menu() => _pad.PressMenu();
+        public void BoltCatch() => _pad.PressBoltCatch();
+        public void FireMode() => _pad.PressFireMode(GunHand);
+
+        // ---------- État (affichage, tests) ----------
+
+        public Pose Eye => new Pose(_inputs.Head.position, _inputs.Head.rotation);
+        public bool Ready => _avatar;
+        /// <summary>En joue, 0 à 1.</summary>
+        public float Aiming => _aim;
+        public string Toast => Time.unscaledTime < _toastUntil ? _toast : null;
+
+        /// <summary>« 29 + 1 · AUTO » de l'arme tenue, ou null.</summary>
+        public string WeaponLine
+        {
+            get
+            {
+                if (!Ready || !_view || !(_loadout.SoleItem is ItemId item) || !_loadout.Inventory.Contains(item)) return null;
+                var c = _mags.Mirror.Chamber(item);
+                if (c == null) return null;
+                var mode = _loadout.Inventory.Get(item).Mode switch
+                {
+                    Core.FireMode.Safe => "SÉCU",
+                    Core.FireMode.Auto => "AUTO",
+                    Core.FireMode.Burst => "RAFALE",
+                    _ => "COUP PAR COUP",
+                };
+                return $"{WeaponCatalog.Get(_view.Id).DisplayName}   {_mags.Mirror.LoadedRounds(item)} + {(c.Chambered ? 1 : 0)}   {mode}";
+            }
+        }
+
+        void Say(string text)
+        {
+            _toast = text;
+            _toastUntil = Time.unscaledTime + ToastSeconds;
+        }
+
+        // ---------- Branchement ----------
+
+        /// <summary>Le clavier et la souris prennent la place du casque sur ce rig (une seule fois).</summary>
+        public static DesktopPlayer Attach(PlayerInputs inputs)
+        {
+            if (!inputs) return null;
+            var p = inputs.GetComponent<DesktopPlayer>();
+            if (p) return p;
+            p = inputs.gameObject.AddComponent<DesktopPlayer>();
+            p.Init(inputs);
+            inputs.gameObject.AddComponent<DesktopControls>().Player = p;
+            inputs.gameObject.AddComponent<DesktopOverlay>().Player = p;
+            return p;
+        }
+
+        void Init(PlayerInputs inputs)
+        {
+            _inputs = inputs;
+            _pad = inputs.UseVirtual();
+            HudEye.Centered = true;
+            _rigRoot = inputs.transform;
+            var origin = inputs.GetComponent<XROrigin>();
+            if (origin)
+            {
+                // Sans casque, XROrigin remonterait la caméra de sa hauteur par défaut.
+                origin.enabled = false;
+                if (origin.CameraFloorOffsetObject) origin.CameraFloorOffsetObject.transform.localPosition = Vector3.zero;
+                if (origin.Camera) origin.Camera.fieldOfView = 70f;
+            }
+            ApplyHead();
+            foreach (var h in Hands)
+            {
+                _reach[(int)h] = new Reach { Goal = () => Resting(h) };
+                Place(h, Resting(h));
+            }
+        }
+
+        void OnDestroy() => HudEye.Centered = false;
+
+        static readonly HandSide[] Hands = { HandSide.Left, HandSide.Right };
+        static HandSide Other(HandSide h) => h == HandSide.Left ? HandSide.Right : HandSide.Left;
+
+        /// <summary>Main de tir : celle de la poignée, sinon la main forte du joueur.</summary>
+        HandSide GunHand => _loadout && _loadout.SoleGrip?.GripHand is HandSide h ? h
+            : _holsters && _holsters.LeftHanded ? HandSide.Left : HandSide.Right;
+        HandSide FreeHand => Other(GunHand);
+
+        void FindPlayer()
+        {
+            var local = PlayerAvatar.Local;
+            if (local == _avatar) return;
+            _avatar = local;
+            if (!local) return;
+            _loadout = local.GetComponent<PlayerLoadout>();
+            _mags = local.GetComponent<PlayerMagazines>();
+            _rig = local.GetComponent<WeaponRig>();
+            _holsters = local.GetComponent<HolsterRig>();
+            _chest = local.GetComponent<ChestRig>();
+            _shells = local.GetComponent<ShellBandolier>();
+            _wells = local.GetComponent<MagWellHands>();
+            _action = local.GetComponent<ActionGrip>();
+            _rail = local.GetComponent<RailMount>();
+            _optics = local.GetComponent<OpticMount>();
+            _menu = local.GetComponent<MenuHands>();
+        }
+
+        // ---------- Chaque image ----------
+
+        void Update()
+        {
+            FindPlayer();
+            float dt = Time.deltaTime;
+            _eyes = Mathf.MoveTowards(_eyes, Crouch ? CrouchedEyes : StandingEyes, CrouchSpeed * dt);
+            ApplyHead();
+            _pad.Move = Vector2.ClampMagnitude(Move, 1f);
+            _aim = Mathf.MoveTowards(_aim, Aim && !Busy ? 1f : 0f, dt / AimSeconds);
+            PoseWeapon();
+            foreach (var h in Hands) StepHand(h, dt);
+            var gun = GunHand;
+            _pad.SetTrigger(Other(gun), false);
+            _pad.SetTrigger(gun, Fire);
+            if (Ready) WatchAction();
+        }
+
+        void ApplyHead()
+        {
+            _inputs.Head.localPosition = new Vector3(0f, _eyes, 0f);
+            _inputs.Head.localRotation = Quaternion.Euler(_pitch, _yaw, 0f);
+        }
+
+        void PoseWeapon()
+        {
+            var view = Ready && _loadout.SoleGrip?.GripHand != null ? _rig.Current : null;
+            if (view != _view)
+            {
+                _view = view;
+                if (view) _supportLocal = SupportPoint(view);
+            }
+            if (!view) return;
+            var eye = Eye;
+            var grip = view.GripPoint.localPosition;
+            var hip = DesktopAim.Hip(eye, grip, view.transform.InverseTransformPoint(view.Muzzle.position), GunHand == HandSide.Right, LookPoint());
+            if (_aim <= 0f || !_rig.SightLine(view, out var sight, out var forward)) { _weapon = hip; return; }
+            var optic = _optics ? _optics.OpticOn(view.Item) : null;
+            var sightLocal = view.transform.InverseTransformPoint(sight);
+            var sights = DesktopAim.Sights(eye, sightLocal, view.transform.InverseTransformDirection(forward),
+                DesktopAim.SightDistance(optic ? optic.Type : Optic.None, WeaponCatalog.Get(view.Id).LongGun, sightLocal, grip));
+            float k = Mathf.SmoothStep(0f, 1f, _aim);
+            _weapon = new Pose(Vector3.Lerp(hip.position, sights.position, k), Quaternion.Slerp(hip.rotation, sights.rotation, k));
+        }
+
+        /// <summary>Point de la main de soutien (repère de l'arme, pièces au repos) : le garde-main, ou sous la poignée.</summary>
+        static Vector3 SupportPoint(WeaponView v)
+        {
+            var p = v.BarrelPoint.position;
+            Physics.SyncTransforms();
+            if (WeaponView.SurfaceDistance(v.BarrelZone, p) > 0.01f) p = v.BarrelZone.bounds.center;
+            return v.transform.InverseTransformPoint(p);
+        }
+
+        /// <summary>Point sous le réticule : écran ou tablette, sinon décor, sinon loin devant.</summary>
+        public Vector3 LookPoint()
+        {
+            var eye = Eye;
+            var dir = eye.rotation * Vector3.forward;
+            if (ScreenPoint(eye.position, dir) is Vector3 s) return s;
+            return eye.position + dir * Mathf.Max(1.5f, LookHit(eye, 200f, QueryTriggerInteraction.Ignore, out _) ?? 100f);
+        }
+
+        Vector3? ScreenPoint(Vector3 from, Vector3 dir)
+        {
+            var t = _menu ? _menu.Tablet : null;
+            if (t && t.IsOpen && !t.DockedOn && ScreenRay.Hit(from, dir, new Pose(t.transform.position, t.transform.rotation),
+                new Vector2(MenuTablet.Width, MenuTablet.Height), out var p, out _)) return p;
+            foreach (var screen in PointerScreen.All)
+                if (ScreenRay.Hit(from, dir, screen.Pose, screen.Size, out p, out _)) return p;
+            return null;
+        }
+
+        readonly RaycastHit[] _hits = new RaycastHit[32];
+
+        /// <summary>Distance du premier objet du décor sous le regard (ni soi, ni son rig), ou null.</summary>
+        float? LookHit(Pose eye, float max, QueryTriggerInteraction triggers, out RaycastHit hit)
+        {
+            hit = default;
+            float? best = null;
+            int n = Physics.RaycastNonAlloc(eye.position, eye.rotation * Vector3.forward, _hits, max, Physics.DefaultRaycastLayers, triggers);
+            for (int i = 0; i < n; i++)
+            {
+                var t = _hits[i].transform;
+                if (t.IsChildOf(_rigRoot) || (_avatar && t.IsChildOf(_avatar.transform))) continue;
+                if (best.HasValue && _hits[i].distance >= best) continue;
+                best = _hits[i].distance;
+                hit = _hits[i];
+            }
+            return best;
+        }
+
+        // ---------- Mains ----------
+
+        Pose Local(Pose w) => new Pose(_rigRoot.InverseTransformPoint(w.position), Quaternion.Inverse(_rigRoot.rotation) * w.rotation);
+        Pose World(Pose l) => new Pose(_rigRoot.TransformPoint(l.position), _rigRoot.rotation * l.rotation);
+
+        void Place(HandSide h, Pose world) => _inputs.Hand(h).SetPositionAndRotation(world.position, world.rotation);
+
+        void StepHand(HandSide h, float dt)
+        {
+            ref var r = ref _reach[(int)h];
+            r.Elapsed += dt;
+            var goal = r.Goal();
+            if (r.Elapsed < r.Seconds)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, r.Elapsed / r.Seconds);
+                var from = World(r.From);
+                goal = new Pose(Vector3.Lerp(from.position, goal.position, k), Quaternion.Slerp(from.rotation, goal.rotation, k));
+            }
+            Place(h, goal);
+        }
+
+        void SetGoal(HandSide h, Func<Pose> goal, float seconds)
+        {
+            var t = _inputs.Hand(h);
+            _reach[(int)h] = new Reach { Goal = goal, Seconds = seconds, From = Local(new Pose(t.position, t.rotation)) };
+        }
+
+        void Rest(HandSide h, float seconds = 0.15f) => SetGoal(h, () => Resting(h), seconds);
+
+        /// <summary>Main sans geste en cours : sur l'arme si elle la tient, sinon devant soi, pointée vers le réticule (laser).</summary>
+        Pose Resting(HandSide h)
+        {
+            if (_view && _loadout.SoleGrip is GripModel g)
+            {
+                if (g.GripHand == h) return HandOnGrip(h);
+                if (g.BarrelHand == h) return OnWeapon(h, _supportLocal);
+            }
+            var eye = Eye;
+            var offset = h == GunHand ? FreeGunHand : FreeOtherHand;
+            if (h == HandSide.Left) offset.x = -offset.x;
+            var pos = eye.position + eye.rotation * offset;
+            return new Pose(pos, Quaternion.LookRotation(LookPoint() - pos, eye.rotation * Vector3.up));
+        }
+
+        /// <summary>Pose de la main pour que son repère de prise soit à cette pose.</summary>
+        Pose HandForFrame(HandSide h, Pose frame)
+        {
+            var hand = _avatar.Hand(h);
+            var f = _avatar.GripFrame(h);
+            var rot = frame.rotation * Quaternion.Inverse(Quaternion.Inverse(hand.rotation) * f.rotation);
+            return new Pose(frame.position - rot * (Quaternion.Inverse(hand.rotation) * (f.position - hand.position)), rot);
+        }
+
+        Pose HandOnGrip(HandSide h) =>
+            HandForFrame(h, new Pose(_weapon.position + _weapon.rotation * _view.GripPoint.localPosition, _weapon.rotation));
+
+        /// <summary>Paume sur un point de l'arme tenue (repère de l'arme).</summary>
+        Pose OnWeapon(HandSide h, Vector3 local) =>
+            new Pose(_weapon.position + _weapon.rotation * local, HandForFrame(h, _weapon).rotation);
+
+        /// <summary>Paume sur un point attaché au corps (étui, poche), donné tel qu'affiché à l'image d'avant.</summary>
+        Pose OnBody(Vector3 shown)
+        {
+            var eye = Eye;
+            return new Pose(eye.position + (shown - _avatar.Head.position), eye.rotation);
+        }
+    }
+}

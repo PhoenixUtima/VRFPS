@@ -2383,7 +2383,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Net.SessionBootstrap
   AutoStart: 1
-  SimulatorPrefab: {fileID: 6598815579406187037, guid: 18ddb545287c546e19cc77dc9fbb2189, type: 3}
   Address: 127.0.0.1
   Port: 7777
 --- !u!4 &124786485
