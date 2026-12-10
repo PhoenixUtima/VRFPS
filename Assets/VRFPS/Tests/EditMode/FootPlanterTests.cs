@@ -91,22 +91,48 @@ namespace VRFPS.Tests
             Assert.AreEqual(FootPlanter.StepTime, airTime, 2f * Dt, "un pas dure 0,25 s");
         }
 
+        /// <summary>
+        /// Un seul pied en l'air à la fois, même en marche rapide ; seul le départ brusque laisse brièvement les deux pieds
+        /// en l'air (pas de rattrapage, voir <see cref="SuddenStart_PlantedFeet_StayWithinLegReach"/>).
+        /// </summary>
         [Test]
         public void OnlyOneFootInTheAir_AtATime_EvenWalkingFast()
         {
             var s = Run(default, Vector3.zero, 0f);
             int steps = 0;
             bool wasStepping = false;
+            float both = 0f;
             for (float t = 0f; t < 3f; t += Dt)
             {
                 var at = new Vector3(0f, 0f, 2f * t); // locomotion au stick, 2 m/s
                 s = Run(s, at, 0f);
-                Assert.IsFalse(s.Left.Stepping && s.Right.Stepping, $"deux pieds en l'air à {t:0.00} s");
+                if (s.Left.Stepping && s.Right.Stepping) both += Dt;
+                if (t >= 0.6f) Assert.IsFalse(s.Left.Stepping && s.Right.Stepping, $"deux pieds en l'air à {t:0.00} s");
                 bool stepping = s.Left.Stepping || s.Right.Stepping;
                 if (stepping && !wasStepping) steps++;
                 wasStepping = stepping;
             }
             Assert.Greater(steps, 0);
+            Assert.LessOrEqual(both, 0.2f, "deux pieds en l'air brièvement au départ, pas plus");
+        }
+
+        /// <summary>
+        /// Stick poussé d'un coup à fond depuis l'arrêt (ou en courant de côté) : aucun pied posé ne reste au-delà de la
+        /// portée de la jambe (±33 cm sous la hanche), dès le premier pas.
+        /// </summary>
+        [Test]
+        public void SuddenStart_PlantedFeet_StayWithinLegReach([Values(0.5f, 1f, 2f, 3f)] float speed, [Values(0f, 90f)] float heading)
+        {
+            var s = Run(default, Vector3.zero, 0f, 0.2f);
+            var dir = Quaternion.Euler(0f, heading, 0f) * Vector3.forward;
+            for (float t = 0f; t < 2.5f; t += Dt)
+            {
+                var at = dir * (speed * t);
+                s = Run(s, at, 0f);
+                var (l, r) = Ideal(at, 0f);
+                if (!s.Left.Stepping) Assert.Less(Flat(FootPlanter.Ankle(s.Left, 1f) - l), 0.33f, $"pied gauche posé trop loin à {t:0.00} s");
+                if (!s.Right.Stepping) Assert.Less(Flat(FootPlanter.Ankle(s.Right, 1f) - r), 0.33f, $"pied droit posé trop loin à {t:0.00} s");
+            }
         }
 
         [Test]
