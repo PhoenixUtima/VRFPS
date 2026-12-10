@@ -228,6 +228,14 @@ namespace VRFPS.Weapons
             return true;
         }
 
+        /// <summary>Hôte : charge un exemplaire neuf que l'état partagé n'a pas (encore) montré, lâché aussitôt pris.</summary>
+        public void ServerLoadNew(ItemId weapon, WeaponId model)
+        {
+            if (Server == null || Server.Chamber(weapon) != null || KnownElsewhere(weapon)) return;
+            Server.EnsureWeapon(weapon, model);
+            ServerPublish();
+        }
+
         /// <summary>Hôte : oublie une arme disparue (sa chambre et son chargeur inséré).</summary>
         public void ServerForget(ItemId weapon)
         {

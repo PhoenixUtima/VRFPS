@@ -176,6 +176,53 @@ namespace VRFPS.Tests
             Assert.IsNull(HostViewOfClientMags.Server.Chamber(forged.Item), "pas de balles pour l'exemplaire refusé");
         }
 
+        static readonly Pose DropPose = new Pose(new Vector3(1f, 1.2f, 0.5f), Quaternion.identity);
+
+        bool OnGround(NetworkManager network, ItemId item) => DroppedWeapon.On(network).Any(w => w.Item == item);
+
+        /// <summary>
+        /// Arme prise puis lâchée dans la même image : l'état partagé ne la montre jamais à l'hôte. Elle tombe au sol,
+        /// chargée comme une arme neuve, au lieu de revenir dans un étui.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ClientTakesAndDrops_BeforeHostSawIt_FallsLoaded()
+        {
+            yield return Frames();
+            ReturnLongGuns(ClientLoadout); // étuis libres : un refus la ferait revenir dans le dos
+            yield return Frames(5);
+            var a = Take(ClientLoadout);
+            ClientLoadout.ReleaseHeld(null, DropPose, Vector3.zero, Vector3.zero);
+            yield return WaitForConditionOrTimeOut(() => OnGround(m_ClientNetworkManagers[0], a) || ClientLoadout.Inventory.Contains(a));
+            AssertOnTimeout("arme lâchée ni au sol ni rendue");
+            Assert.IsFalse(ClientLoadout.Inventory.Contains(a), "pas revenue dans un étui");
+            Assert.IsTrue(OnGround(m_ServerNetworkManager, a), "au sol chez l'hôte");
+            Assert.IsNotNull(HostViewOfClientMags.Server.Chamber(a), "connue du registre de l'hôte");
+            Assert.AreEqual(MagazineLedger.TubeCapacity(WeaponId.Shotgun), HostViewOfClientMags.Server.LoadedRounds(a), "chargée comme une arme neuve");
+            yield return Frames(5);
+            Assert.IsFalse(ClientLoadout.Inventory.Contains(a), "ni plus tard");
+            Assert.AreEqual(1, ClientLoadout.CopiesOf(WeaponId.Shotgun));
+        }
+
+        /// <summary>Même lâcher immédiat, au-delà de la limite d'exemplaires (numéro forgé) : rien au sol, le client la perd.</summary>
+        [UnityTest]
+        public IEnumerator ForgedCopyOverLimit_DroppedBeforeHostSawIt_NotOnGround()
+        {
+            yield return Frames();
+            ReturnLongGuns(ClientLoadout);
+            var a = Take(ClientLoadout);
+            yield return Drop(ClientLoadout, a);
+            var b = Take(ClientLoadout);
+            yield return Drop(ClientLoadout, b);
+            var forged = WeaponState.CreateDefault(ClientLoadout.Ids.Next(), WeaponCatalog.Get(WeaponId.Shotgun));
+            Assert.IsTrue(ClientLoadout.Inventory.TryAddInHand(forged));
+            ClientLoadout.Publish();
+            ClientLoadout.ReleaseHeld(null, DropPose, Vector3.zero, Vector3.zero);
+            bool seen = false;
+            for (int i = 0; i < 40; i++) { seen |= OnGround(m_ServerNetworkManager, forged.Item); yield return null; }
+            Assert.IsFalse(seen, "exemplaire en trop jamais au sol");
+            Assert.IsFalse(ClientLoadout.Inventory.Contains(forged.Item), "et perdu par le client");
+        }
+
         [UnityTest]
         public IEnumerator Return_ForgetsAmmo_AndFiringState()
         {

@@ -36,8 +36,8 @@ namespace VRFPS.Core
     /// <item>Au-delà, un pas procédural : arc de <see cref="StepTime"/>, levée de <see cref="StepLift"/>, un seul pied en
     /// l'air à la fois (le plus loin de sa place part le premier).</item>
     /// <item>Départ brusque : si le pied resté au sol s'éloigne de sa place au-delà de <see cref="CatchUpDrift"/> pendant
-    /// le pas de l'autre (en marche, pas d'un saut d'un coup), il part aussi (deux pieds brièvement en l'air) et vise un pas plus loin, pour que les pas
-    /// s'alternent ensuite : aucun pied posé ne reste hors de portée de la jambe.</item>
+    /// le pas de l'autre (en marche, pas d'un saut d'un coup), il part aussi (deux pieds brièvement en l'air) et vise un
+    /// pas plus loin, pour que les pas s'alternent ensuite : aucun pied posé ne reste hors de portée de la jambe.</item>
     /// <item>En marche (locomotion au stick), le pied vise un peu devant sa place (une demi-durée de pas d'avance) et les
     /// pas raccourcissent avec la vitesse : les pas s'enchaînent, chaque pied posé reste à portée de jambe.</item>
     /// </list>

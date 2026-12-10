@@ -125,15 +125,38 @@ namespace VRFPS.Weapons
         void CheckRackCopy(LoadoutNet now, WeaponEntryNet e)
         {
             var item = e.Item;
-            if (item.IsNone || !item.CreatedFor(OwnerClientId) || item.Creator != ItemCreator.Owner
-                || item.Serial < ItemSerials.FirstFree || !_seenRack.Add(item)) return;
-            int copies = DroppedWeapon.On(NetworkManager).Count(w => w.Carrier == OwnerClientId && w.Id == e.Model);
-            for (int i = 0; i < now.Count; i++) if (now.Entry(i).Model == e.Model) copies++;
-            if (copies <= CopyLimit) return;
+            if (!IsRackNumber(item) || !_seenRack.Add(item)) return;
+            if (ServerCopies(now, e.Model) <= CopyLimit) return;
             Debug.LogWarning($"[VRFPS] exemplaire {item} de trop pour le joueur {OwnerClientId} : refusé");
             _refused.Add(item);
             ForgetAmmo(item);
             RackRefusedRpc(item.Value);
+        }
+
+        /// <summary>Numéro d'un exemplaire neuf créé par ce joueur (râtelier ou sac).</summary>
+        bool IsRackNumber(ItemId item) => !item.IsNone && item.CreatedFor(OwnerClientId)
+            && item.Creator == ItemCreator.Owner && item.Serial >= ItemSerials.FirstFree;
+
+        /// <summary>Hôte : exemplaires de ce modèle à ce joueur, portés d'après cet état partagé + au sol.</summary>
+        int ServerCopies(LoadoutNet now, WeaponId model)
+        {
+            int copies = DroppedWeapon.On(NetworkManager).Count(w => w.Carrier == OwnerClientId && w.Id == model);
+            for (int i = 0; i < now.Count; i++) if (now.Entry(i).Model == model) copies++;
+            return copies;
+        }
+
+        /// <summary>
+        /// Hôte : exemplaire neuf pris puis lâché avant que l'état partagé ne l'ait montré (moins d'un échange réseau).
+        /// Mêmes conditions qu'à la prise (numéro jamais vu, limite d'exemplaires) ; il est alors vu et chargé ici.
+        /// </summary>
+        bool AdmitUnseenRackCopy(ItemId item, WeaponId model)
+        {
+            if (!IsRackNumber(item) || _seenRack.Contains(item) || !Enum.IsDefined(typeof(WeaponId), model)
+                || ServerCopies(Loadout.Value, model) >= CopyLimit) return false;
+            _seenRack.Add(item);
+            var mags = GetComponent<PlayerMagazines>();
+            if (mags) mags.ServerLoadNew(item, model);
+            return true;
         }
 
         [Rpc(SendTo.Owner)]
@@ -284,7 +307,8 @@ namespace VRFPS.Weapons
         }
 
         /// <summary>
-        /// Hôte : accepte une arme au sol seulement si l'expéditeur la porte (ou vient de la porter), qu'aucun autre
+        /// Hôte : accepte une arme au sol seulement si l'expéditeur la porte (ou vient de la porter, ou vient de la
+        /// prendre au râtelier sans que l'hôte l'ait encore vue : <see cref="AdmitUnseenRackCopy"/>), qu'aucun autre
         /// joueur ne la porte et qu'elle n'est pas déjà au sol (numéro forgé, repris par un autre ou double lâcher en
         /// réseau → refusé sans effet).
         /// </summary>
@@ -298,7 +322,8 @@ namespace VRFPS.Weapons
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return; // seul le propriétaire lâche ses armes
             var id = new ItemId(item);
-            if (!DroppedPrefab || !AcceptDropRequest(id, _carried.Carried(id, Time.time), CarriedByOther(id),
+            if (!DroppedPrefab || !AcceptDropRequest(id,
+                    _carried.Carried(id, Time.time) || AdmitUnseenRackCopy(id, (WeaponId)model), CarriedByOther(id),
                     DroppedWeapon.On(NetworkManager).Select(w => w.Item)))
             {
                 DropRefusedRpc(item);
