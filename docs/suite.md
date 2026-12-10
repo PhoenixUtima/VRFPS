@@ -2,7 +2,7 @@
 
 Ce fichier remplace la mémoire de la conversation. **Une conversation = une étape.** À la fin d'une étape, mets-le à jour.
 
-**Prochaine étape : 1 (essai du pont Cloudflare).**
+**Prochaine étape : 2 (menu de démarrage et parties à 10 avec bots).**
 
 ## Pour l'utilisateur : la commande à chaque étape
 1. `/clear`
@@ -12,7 +12,7 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 ## Étapes
 | N° | Étape | Modèle | État |
 |---|---|---|---|
-| 1 | Essai réel du pont Cloudflare | opus | à faire |
+| 1 | Essai réel du pont Cloudflare | opus | fait : on le garde |
 | 2 | Menu de démarrage et parties à 10 avec bots | opus | à faire |
 | 3 | Ville de 300 m générée, formes simples, jouable | sonnet | à faire |
 | 4 | Modes : mêlée, équipes, drapeau, survie, zone à tenir, battle royale | opus | à faire |
@@ -20,15 +20,33 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 | 6 | Maisons et décor réalistes | sonnet | à faire |
 | 7 | Application mobile (rôle à décider : jouer ou accompagner) | à voir | plus tard |
 
-### Étape 1 en détail
-- But : savoir si deux joueurs se rejoignent et jouent correctement à travers Cloudflare, avant de bâtir le menu dessus.
-- **Avant d'ouvrir le pont, avoir le oui explicite de l'utilisateur** : il rend le jeu de ce PC joignable depuis Internet par une
-  adresse temporaire. Fermer le pont dès le test fini et vérifier qu'il est fermé.
-- Piste : `cloudflared tunnel --url http://localhost:<port>` côté hôte ; côté jeu, `UnityTransport.UseWebSockets` (l'hôte en
-  clair sur ce PC, l'invité chiffré vers le nom de domaine, port 443, `UseEncryption` + `SetClientSecrets(nom)`). Pas encore essayé.
-- `SessionBootstrap` n'accepte aujourd'hui qu'une liaison directe ; la garder pour le réseau local.
-- Mesurer : connexion réussie, aller-retour en ms, à-coups, comparés à la liaison directe. Deux fenêtres clavier suffisent.
-- Fini quand : le résultat chiffré est écrit ici, avec la décision (on garde Cloudflare ou non).
+### Étape 1 : résultat (2026-12-10)
+**Décision : on garde Cloudflare.** Deux fenêtres clavier sur ce PC, 4 bots, `tools/essai-pont.sh` :
+
+| | Direct (même PC) | Pont, 30 s (Marseille) | Pont, 3 min (Paris) |
+|---|---|---|---|
+| Connexion | 0,5 s | 1,1 s | 1,0 s |
+| Aller-retour médian | 16 ms (une image) | 50 ms | 41 ms |
+| 95 % / 99 % / pire | 17 / 17 / 17 ms | 58 / 67 / 175 ms | 50 / 58 / 91 ms |
+| Messages perdus | 0 | 0 | 0 |
+| Trous du flux de plus de 50 ms / 100 ms | 0 / 0 | 1 / 1 | 1 / 0 |
+
+- Débit par invité : 17 Ko/s reçus, 4 Ko/s envoyés. À 10 joueurs, l'hôte enverrait peut-être 3 Mbit/s : estimation, à mesurer.
+- Limites de l'essai : les deux joueurs étaient sur la même connexion. Un ami ailleurs, en Wi-Fi ou avec des pertes, n'est pas
+  mesuré (le pont passe par TCP : un paquet perdu retarde tous les suivants).
+- Ce qui ne marche pas : Unity Transport vers Cloudflare en direct. Il met l'adresse IP dans « Host », Cloudflare répond 403.
+  D'où le relais `Runtime/Net/BridgeLink.cs` chez l'invité (chiffre, met le bon nom, certificat vérifié). L'invité n'a rien à
+  installer ; seul l'hôte a besoin de `cloudflared`.
+- Côté hôte : `-pont` écoute en WebSocket sur 127.0.0.1 seulement. Une partie est soit directe, soit par le pont, pas les deux.
+- Mesurer une liaison : `-mesure <s>` des deux côtés (`NetworkProbe`), résumé dans le journal de l'invité.
+
+### Pour l'étape 2
+- L'adresse du pont change à chaque ouverture, et rien n'y filtre les joueurs : qui a l'adresse entre. Prévoir un contrôle à
+  l'entrée (code) et la limite de 10.
+- Le jeu devra lancer et fermer lui-même `cloudflared`, y compris s'il plante ; ne jamais fermer les autres `cloudflared` du PC.
+- Ces ponts sans compte sont faits par Cloudflare pour des essais, sans garantie de service : prévoir un message clair si le pont
+  ne s'ouvre pas.
+- Réseau local : l'hôte n'écoute que sur 127.0.0.1, un autre PC ne peut pas le rejoindre (voir `bugs-mineurs.md`).
 
 ### Étapes 2 à 6
 Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/2026-12-10-modes-de-jeu-demande.md`.
@@ -39,7 +57,7 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
 - Chaque étape a trop de travail pour être improvisée : court plan dans `docs/superpowers/plans/`, puis exécution.
 
 ## État du code (2026-12-10)
-- Tests : EditMode 1056, PlayMode 426, tous réussis.
+- Tests : EditMode 1073, PlayMode 428, tous réussis.
 - Finis : armes, rechargements, sac, avatar, bots et santé, joueur clavier-souris, choix casque ou clavier, optimisation.
 - Rien de récent n'a été essayé au casque : liste dans `docs/essais-casque.md`, remplie par l'utilisateur. Ses retours passent avant
   une nouvelle étape s'ils signalent un bug majeur. Bugs mineurs : `docs/bugs-mineurs.md`.
@@ -65,6 +83,9 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
   `UniversalRenderPipelineGlobalSettings`, `Settings/URP`, `ProjectSettings`, `Materials/MuzzleFlash`, `ButtonRed`, `LampLensOn`,
   `RangeVolume` ; supprimer `Assets/XR/Settings/OpenXR Editor Settings.asset*`.
 - Lancer à deux : `VRFPS.exe -clavier -heberger -port <n> -bots <n>` et `-clavier -rejoindre <ip> -port <n>`.
+- Par un pont : hôte avec `-pont`, `cloudflared tunnel --url http://127.0.0.1:<port>`, invité `-rejoindre https://….trycloudflare.com`.
+  Essai complet, ouverture et fermeture comprises : `tools/essai-pont.sh [secondes] [bots] [direct|pont|tout]`. **Le oui de
+  l'utilisateur ne valait que pour l'étape 1 : le redemander avant d'ouvrir un pont.**
 - Fusion locale, depuis le dossier principal : `git merge --ff-only feat/ratelier`, puis `git branch -f master feat/proto-vr`.
   N'y toucher ni à `MuzzleFlash.mat`, ni à `VirtualProjectsConfig.json`, ni à `.claude/`.
 

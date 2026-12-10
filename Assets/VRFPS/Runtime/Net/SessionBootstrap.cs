@@ -29,6 +29,10 @@ namespace VRFPS.Net
         /// <summary>Poste du joueur de cette machine : il y revient après avoir été mis hors combat.</summary>
         public static Vector3? Home { get; private set; }
 
+        BridgeLink _bridge;
+
+        void OnDestroy() => _bridge?.Dispose();
+
         IEnumerator Start()
         {
             var start = FindAnyObjectByType<PlayerInputs>();
@@ -57,19 +61,26 @@ namespace VRFPS.Net
 
             var nm = NetworkManager.Singleton;
             if (!nm) { Debug.LogError("[VRFPS] NetworkManager absent"); yield break; }
-            nm.GetComponent<UnityTransport>().SetConnectionData(launch.Address ?? Address, launch.Port ?? Port);
+            Route(nm.GetComponent<UnityTransport>(), launch);
 
             if (!launch.Client)
             {
                 nm.StartHost();
+                if (launch.MeasureSeconds > 0 && nm.IsListening) NetworkProbe.Attach(nm, launch.MeasureSeconds);
                 if (launch.Bots <= 0) yield break;
                 while (nm && nm.IsListening && !(SessionSettings.Current && SessionSettings.Current.IsSpawned)) yield return null;
                 if (SessionSettings.Current) SessionSettings.Current.Request(SettingId.Bots, launch.Bots);
                 yield break;
             }
+            float asked = Time.realtimeSinceStartup;
             nm.StartClient();
             while (nm && nm.IsListening && !nm.IsConnectedClient) yield return null;
-            if (nm && nm.IsConnectedClient) TakeOwnLane(nm.LocalClientId);
+            if (nm && nm.IsConnectedClient)
+            {
+                Debug.Log($"[VRFPS] connecté en {(Time.realtimeSinceStartup - asked) * 1000f:0} ms{(launch.Bridge ? " par le pont" : "")}");
+                TakeOwnLane(nm.LocalClientId);
+                if (launch.MeasureSeconds > 0) NetworkProbe.Attach(nm, launch.MeasureSeconds, _bridge, quit: true);
+            }
             if (!keyboard) yield break;
 
             // Au clavier, la fenêtre reste ouverte d'une partie à l'autre : hôte absent ou parti, on recommence à zéro.
@@ -78,6 +89,21 @@ namespace VRFPS.Net
             while (nm && nm.ShutdownInProgress) yield return null;
             if (nm) Destroy(nm.gameObject);
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        /// <summary>
+        /// Liaison directe (UDP), ou pont Cloudflare : l'hôte écoute en WebSocket sur ce PC seulement, l'invité passe par son
+        /// relais (<see cref="BridgeLink"/>).
+        /// </summary>
+        void Route(UnityTransport transport, LaunchOptions launch)
+        {
+            transport.UseWebSockets = launch.Bridge;
+            if (launch.Bridge && launch.Client)
+            {
+                _bridge = new BridgeLink(launch.Address);
+                transport.SetConnectionData(true, "127.0.0.1", _bridge.Port); // « -port » ne concerne pas le relais
+            }
+            else transport.SetConnectionData(launch.Address ?? Address, launch.Port ?? Port);
         }
 
         /// <summary>Invité : au poste d'à côté, pas dans le corps de l'hôte.</summary>

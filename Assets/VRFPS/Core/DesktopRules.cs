@@ -10,7 +10,8 @@ namespace VRFPS.Core
     {
         /// <summary>Tag Multiplayer Play Mode : ce joueur virtuel garde le casque au lieu du clavier.</summary>
         public const string VrTag = "VR";
-        public const string KeyboardArg = "-clavier", HostArg = "-heberger", JoinArg = "-rejoindre", PortArg = "-port", BotsArg = "-bots";
+        public const string KeyboardArg = "-clavier", HostArg = "-heberger", JoinArg = "-rejoindre", PortArg = "-port", BotsArg = "-bots",
+            BridgeArg = "-pont", MeasureArg = "-mesure";
 
         public bool Keyboard { get; }
         public bool Client { get; }
@@ -19,9 +20,16 @@ namespace VRFPS.Core
         public ushort? Port { get; }
         /// <summary>Bots demandés au lancement (hôte) ; 0 : le réglage du menu décide seul.</summary>
         public int Bots { get; }
+        /// <summary>Partie à travers un pont Cloudflare ; invité : <see cref="Address"/> est alors un nom de domaine.</summary>
+        public bool Bridge { get; }
+        /// <summary>Invité : mesurer la liaison pendant ce temps (s), l'écrire au journal, puis quitter ; 0 : non.</summary>
+        public int MeasureSeconds { get; }
 
-        public LaunchOptions(bool keyboard, bool client, string address = null, ushort? port = null, int bots = 0)
+        public LaunchOptions(bool keyboard, bool client, string address = null, ushort? port = null, int bots = 0,
+            bool bridge = false, int measureSeconds = 0)
         {
+            Bridge = bridge;
+            MeasureSeconds = measureSeconds;
             Bots = bots;
             Keyboard = keyboard;
             Client = client;
@@ -49,7 +57,10 @@ namespace VRFPS.Core
             bool client = !Has(HostArg) && (virtualPlayer || keyboard || address != null);
             ushort? port = ushort.TryParse(After(PortArg), NumberStyles.None, CultureInfo.InvariantCulture, out var p) && p > 0 ? p : (ushort?)null;
             int.TryParse(After(BotsArg), NumberStyles.None, CultureInfo.InvariantCulture, out int bots);
-            return new LaunchOptions(keyboard, client, address, port, SessionRules.Clamp(SettingId.Bots, bots));
+            int.TryParse(After(MeasureArg), NumberStyles.None, CultureInfo.InvariantCulture, out int measure);
+            var bridge = client ? BridgeRules.HostName(address) : null;
+            return new LaunchOptions(keyboard, client, bridge ?? address, port, SessionRules.Clamp(SettingId.Bots, bots),
+                bridge != null || (!client && Has(BridgeArg)), measure);
         }
     }
 
