@@ -103,6 +103,9 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
 - Par un pont : hôte avec `-pont`, `cloudflared tunnel --url http://127.0.0.1:<port>`, invité `-rejoindre https://….trycloudflare.com`.
   Essai complet, ouverture et fermeture comprises : `tools/essai-pont.sh [secondes] [bots] [direct|pont|tout]`. **Le oui de
   l'utilisateur ne valait que pour les essais des étapes 1 et 2 : le redemander avant d'ouvrir un pont.**
+- Installateur pour les amis : `tools/installateur.sh <version> <ISCC.exe>` (Inno Setup en version portable), puis
+  `gh release create` sur PhoenixUtima/VRFPS, **avec son accord à chaque publication**. v0.1.0 publiée le 2026-12-10, même
+  construction que `Builds/Clavier` du dossier principal : reconstruire le jeu chez lui empêche de jouer avec ceux qui ont la v0.1.0.
 - Fusion locale, depuis le dossier principal : `git merge --ff-only feat/ratelier`, puis `git branch -f master feat/proto-vr`.
   N'y toucher ni à `MuzzleFlash.mat`, ni à `VirtualProjectsConfig.json`, ni à `.claude/`.
 
