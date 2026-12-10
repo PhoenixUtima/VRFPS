@@ -10,16 +10,19 @@ namespace VRFPS.Core
     {
         /// <summary>Tag Multiplayer Play Mode : ce joueur virtuel garde le casque au lieu du clavier.</summary>
         public const string VrTag = "VR";
-        public const string KeyboardArg = "-clavier", HostArg = "-heberger", JoinArg = "-rejoindre", PortArg = "-port";
+        public const string KeyboardArg = "-clavier", HostArg = "-heberger", JoinArg = "-rejoindre", PortArg = "-port", BotsArg = "-bots";
 
         public bool Keyboard { get; }
         public bool Client { get; }
         /// <summary>Adresse ou port demandés ; null : ceux de la scène.</summary>
         public string Address { get; }
         public ushort? Port { get; }
+        /// <summary>Bots demandés au lancement (hôte) ; 0 : le réglage du menu décide seul.</summary>
+        public int Bots { get; }
 
-        public LaunchOptions(bool keyboard, bool client, string address = null, ushort? port = null)
+        public LaunchOptions(bool keyboard, bool client, string address = null, ushort? port = null, int bots = 0)
         {
+            Bots = bots;
             Keyboard = keyboard;
             Client = client;
             Address = address;
@@ -45,7 +48,8 @@ namespace VRFPS.Core
             bool keyboard = Has(KeyboardArg) || (virtualPlayer && !vr);
             bool client = !Has(HostArg) && (virtualPlayer || keyboard || address != null);
             ushort? port = ushort.TryParse(After(PortArg), NumberStyles.None, CultureInfo.InvariantCulture, out var p) && p > 0 ? p : (ushort?)null;
-            return new LaunchOptions(keyboard, client, address, port);
+            int.TryParse(After(BotsArg), NumberStyles.None, CultureInfo.InvariantCulture, out int bots);
+            return new LaunchOptions(keyboard, client, address, port, SessionRules.Clamp(SettingId.Bots, bots));
         }
     }
 

@@ -8,6 +8,7 @@ using UnityEngine.XR;
 using VRFPS.Core;
 using VRFPS.Desktop;
 using VRFPS.Player;
+using VRFPS.Session;
 
 namespace VRFPS.Net
 {
@@ -44,7 +45,14 @@ namespace VRFPS.Net
             if (!nm) { Debug.LogError("[VRFPS] NetworkManager absent"); yield break; }
             nm.GetComponent<UnityTransport>().SetConnectionData(launch.Address ?? Address, launch.Port ?? Port);
 
-            if (!launch.Client) { nm.StartHost(); yield break; }
+            if (!launch.Client)
+            {
+                nm.StartHost();
+                if (launch.Bots <= 0) yield break;
+                while (nm && nm.IsListening && !(SessionSettings.Current && SessionSettings.Current.IsSpawned)) yield return null;
+                if (SessionSettings.Current) SessionSettings.Current.Request(SettingId.Bots, launch.Bots);
+                yield break;
+            }
             nm.StartClient();
             while (nm && nm.IsListening && !nm.IsConnectedClient) yield return null;
             if (nm && nm.IsConnectedClient) TakeOwnLane(nm.LocalClientId);

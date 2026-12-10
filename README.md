@@ -74,6 +74,8 @@ le premier joueur ou bot qu'ils voient, rechargent, tombent et reviennent ailleu
 Tant qu'il y a des bots, les joueurs peuvent être blessés, y compris entre eux : l'image rougit, la santé remonte après 6 s
 sans être touché. À zéro, l'écran s'assombrit 3 s puis on revient à son poste avec ses armes. Sans bots, le stand reste sans danger.
 
+Essai rapide sans casque : `tools\clavier.cmd -heberger -bots 3`.
+
 Adresse des bots (réaction, précision, rafales) : `BotSkill` dans `Core/BotBrain.cs` ; santé et dégâts : `Vitality` dans
 `Core/BodyHit.cs`.
 

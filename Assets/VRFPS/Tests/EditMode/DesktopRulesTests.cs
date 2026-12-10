@@ -11,6 +11,15 @@ namespace VRFPS.Tests
             LaunchOptions.Parse(line.Split(' '), virtualPlayer, tags);
 
         [Test]
+        public void Launch_BotsOnCommandLine()
+        {
+            Assert.AreEqual(3, Parse("jeu.exe -clavier -heberger -bots 3").Bots);
+            Assert.AreEqual(0, Parse("jeu.exe -clavier -heberger").Bots);
+            Assert.AreEqual(0, Parse("jeu.exe -bots -heberger").Bots);
+            Assert.AreEqual(4, Parse("jeu.exe -heberger -bots 50").Bots);
+        }
+
+        [Test]
         public void NothingAsked_HeadsetAndHost()
         {
             var o = Parse("jeu.exe");
