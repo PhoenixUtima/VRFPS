@@ -3,24 +3,28 @@ using System;
 namespace VRFPS.Core
 {
     /// <summary>
-    /// Réglages du menu ≡. Tous sont ceux de la partie (hôte seul), sauf ceux de la page Joueur (main forte, plastron,
-    /// étui), propres à chaque joueur (<see cref="SessionRules.IsPersonal"/>).
+    /// Réglages du menu ≡. Tous sont ceux de la partie (hôte seul), sauf ceux des pages Joueur et Équipement (main forte,
+    /// plastron, étui, cartouchière, apparence), propres à chaque joueur (<see cref="SessionRules.IsPersonal"/>).
+    /// Un nouveau réglage s'ajoute toujours à la fin (les réglages gardés sur la machine sont rangés par nom).
     /// </summary>
     public enum SettingId : byte
     {
         Time, Casings, Mode, PistolMags, RifleMags, SniperMags, Shells, DroppedMags, DroppedDelay, CopiesPerModel,
         DetachedOptics, Bots, Map, LeftHanded, ChestHeight, ChestDistance, ChestReach, ThighHeight, ThighSide, ThighReach,
-        BeltHeight, BeltSide, BeltReach
+        BeltHeight, BeltSide, BeltReach,
+        // Apparence de l'avatar (étape 3b) : toujours ajoutés à la fin (les anciens numéros ne bougent pas).
+        OutfitColor, Helmet, BodyShown
     }
 
     /// <summary>Valeurs de tous les réglages, un octet chacun, toujours bornées.</summary>
     public readonly struct SessionValues : IEquatable<SessionValues>
     {
-        public const int Count = (int)SettingId.BeltReach + 1;
+        public const int Count = (int)SettingId.BodyShown + 1;
 
         // Pas de tableau : la structure reste une valeur copiable sans allocation (NetworkVariable).
         readonly byte _time, _casings, _mode, _pistol, _rifle, _sniper, _shells, _dropped, _delay, _copies, _optics, _bots, _map, _left,
-            _chestHeight, _chestDistance, _chestReach, _thighHeight, _thighSide, _thighReach, _beltHeight, _beltSide, _beltReach;
+            _chestHeight, _chestDistance, _chestReach, _thighHeight, _thighSide, _thighReach, _beltHeight, _beltSide, _beltReach,
+            _outfit, _helmet, _bodyShown;
 
         SessionValues(byte[] v)
         {
@@ -28,6 +32,7 @@ namespace VRFPS.Core
             _dropped = v[7]; _delay = v[8]; _copies = v[9]; _optics = v[10]; _bots = v[11]; _map = v[12]; _left = v[13];
             _chestHeight = v[14]; _chestDistance = v[15]; _chestReach = v[16]; _thighHeight = v[17]; _thighSide = v[18]; _thighReach = v[19];
             _beltHeight = v[20]; _beltSide = v[21]; _beltReach = v[22];
+            _outfit = v[23]; _helmet = v[24]; _bodyShown = v[25];
         }
 
         public static SessionValues Defaults
@@ -75,6 +80,9 @@ namespace VRFPS.Core
                 case SettingId.BeltHeight: return _beltHeight;
                 case SettingId.BeltSide: return _beltSide;
                 case SettingId.BeltReach: return _beltReach;
+                case SettingId.OutfitColor: return _outfit;
+                case SettingId.Helmet: return _helmet;
+                case SettingId.BodyShown: return _bodyShown;
                 default: return 0;
             }
         }
@@ -119,6 +127,7 @@ namespace VRFPS.Core
         static readonly string[] NoYes = { "Non", "Oui" };
         static readonly string[] MapNames = { "Stand extérieur" };
         static readonly string[] HandNames = { "Droitier", "Gaucher" };
+        static readonly string[] BodyShownNames = { "Corps entier", "Mains seules" };
 
         static string[] Names(SettingId id)
         {
@@ -132,6 +141,9 @@ namespace VRFPS.Core
                 case SettingId.Bots: return NoYes;
                 case SettingId.Map: return MapNames;
                 case SettingId.LeftHanded: return HandNames;
+                case SettingId.OutfitColor: return OutfitPalette.Names;
+                case SettingId.Helmet: return NoYes;
+                case SettingId.BodyShown: return BodyShownNames;
                 default: return null;
             }
         }
@@ -216,6 +228,7 @@ namespace VRFPS.Core
                 case SettingId.ThighReach: return 10;  // 20 cm, HolsterLayout.ThighReach
                 case SettingId.BeltSide: return 18;    // cartouchière sur la hanche, côté main faible
                 case SettingId.BeltReach: return 6;    // 12 cm
+                case SettingId.Helmet: return 1;       // casque porté ; tenue kaki (0), corps entier (0)
                 default: return 0;
             }
         }
@@ -255,7 +268,10 @@ namespace VRFPS.Core
                 case SettingId.ThighReach:
                 case SettingId.BeltHeight:
                 case SettingId.BeltSide:
-                case SettingId.BeltReach: return true;
+                case SettingId.BeltReach:
+                case SettingId.OutfitColor:
+                case SettingId.Helmet:
+                case SettingId.BodyShown: return true;
                 default: return false;
             }
         }
@@ -290,6 +306,9 @@ namespace VRFPS.Core
                 case SettingId.BeltHeight: return "Cartouchière : hauteur";
                 case SettingId.BeltSide: return "Cartouchière : écart";
                 case SettingId.BeltReach: return "Cartouchière : sensibilité";
+                case SettingId.OutfitColor: return "Tenue";
+                case SettingId.Helmet: return "Casque";
+                case SettingId.BodyShown: return "Corps (chez soi)";
                 default: return id.ToString();
             }
         }

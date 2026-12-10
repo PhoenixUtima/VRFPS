@@ -12,26 +12,30 @@ namespace VRFPS.Net
     /// (<see cref="HolsterRig"/>), la taille (<see cref="BodyHeight"/> : hauteur debout et accroupissement, partagés) et le
     /// poignet des gants affichés : chaque bras vise le gant de sa main, sans lien entre les deux (deux armes, main de
     /// soutien, main libre). Pieds plantés au sol par <see cref="FootPlanter"/> (pas procéduraux, calculés chez chacun).
-    /// Pas de tête ni de cou (col du gilet). Chez le propriétaire : le casque ne projette que son ombre, la caméra n'est dans aucune pièce ; la musette
-    /// du dos se cache quand le sac est ouvert.
+    /// Tête en cagoule sous le casque. Chez le propriétaire : tête et casque ne projettent que leur ombre, la caméra n'est
+    /// dans aucune pièce. La musette du dos se cache chez tous quand le sac est ouvert (état partagé par <see cref="PlayerBag"/>).
+    /// Apparence (réglages personnels, partagés par <see cref="HolsterRig"/>) : couleur de la tenue (<see cref="OutfitPalette"/>),
+    /// casque ôté (la tête reste), « mains seules » : chez soi seulement, tout le corps caché, ombres comprises.
     /// Les maillages viennent de <see cref="MeshDir"/> (champs remplis par la fabrique dans l'éditeur) ; un cube aux
     /// bonnes cotes les remplace s'ils manquent. Sous-maillage 0 = Tenue (teinte <see cref="OutfitColor"/>), 1 = Équipement.
     /// </summary>
     [DefaultExecutionOrder(210)] // après HandVisual (200) : les gants de cette image sont posés
     public class PlayerBody : MonoBehaviour
     {
-        public enum Part { Helmet, Torso, Pelvis, UpperArmL, UpperArmR, ForearmL, ForearmR, ThighL, ThighR, ShinL, ShinR, BootL, BootR, Backpack }
-        public const int PartCount = 14;
+        public enum Part { Helmet, Torso, Pelvis, UpperArmL, UpperArmR, ForearmL, ForearmR, ThighL, ThighR, ShinL, ShinR, BootL, BootR, Backpack, Head }
+        public const int PartCount = 15;
         public const string MeshDir = "Assets/VRFPS/Meshes/Body";
         /// <summary>
         /// Poignet du gant derrière le centre de la paume (os racine de la main), le long de −z : environ 7 cm derrière le
         /// centre du poing, à l'entrée de la manchette du gant (z −0,102 à −0,058 dans le repère de la main).
         /// </summary>
         public const float WristBack = 0.058f;
-        public static readonly Color DefaultOutfit = new Color(0.62f, 0.64f, 0.46f); // kaki une fois posé sur la toile (brune) de la tenue
+        public static readonly Color DefaultOutfit = OutfitPalette.Color(0); // kaki une fois posé sur la toile (brune) de la tenue
 
         [Header("Maillages (Assets/VRFPS/Meshes/Body)")]
         public Mesh Helmet;
+        [Tooltip("Tête en cagoule, cou et lunettes (sous le casque, qui peut s'ôter).")]
+        public Mesh Head;
         public Mesh Torso, Pelvis, UpperArm, Forearm, Thigh, Shin, Boot, Backpack;
         [Header("Matériaux")]
         [Tooltip("Tenue (sous-maillage 0), teintée par MaterialPropertyBlock.")]
@@ -39,6 +43,10 @@ namespace VRFPS.Net
         [Tooltip("Équipement (sous-maillage 1), sombre.")]
         public Material Gear;
         public Color OutfitColor = DefaultOutfit;
+        [Tooltip("Casque porté (sinon seule la tête en cagoule).")]
+        public bool HelmetOn = true;
+        [Tooltip("Chez soi : corps caché, mains seules (sans effet chez les autres).")]
+        public bool HandsOnly;
 
         PlayerAvatar _avatar;
         HolsterRig _holsters;
@@ -52,7 +60,7 @@ namespace VRFPS.Net
         readonly bool[] _fallback = new bool[PartCount];
         MaterialPropertyBlock _block;
         Color _appliedColor;
-        bool? _appliedOwner;
+        (bool owner, bool helmet, bool hidden)? _appliedLook;
         static Material _outfitFallback, _gearFallback;
         static Mesh _cube;
 
@@ -87,6 +95,12 @@ namespace VRFPS.Net
             var right = Glove(HandSide.Right);
             if (!left || !right) return;
             bool owner = _avatar.IsOwner;
+            if (_holsters)
+            {
+                OutfitColor = OutfitPalette.Color(_holsters.Personal(SettingId.OutfitColor));
+                HelmetOn = _holsters.Personal(SettingId.Helmet) != 0;
+                HandsOnly = _holsters.Personal(SettingId.BodyShown) != 0;
+            }
             float standing = _height ? _height.StandingHeight : 0f;
             var dims = standing > 0f ? BodyDims.Scale(standing) : BodyDims.Reference;
             var yaw = _holsters ? _holsters.BodyYaw : Quaternion.Euler(0f, HolsterLayout.HeadYaw(_avatar.Head.rotation), 0f);
@@ -97,7 +111,7 @@ namespace VRFPS.Net
             _feet = FootPlanter.Update(_feet, idealL, idealR, yaw.eulerAngles.y, Time.deltaTime, dims.Factor);
             var pose = BodySolver.Solve(head, yaw, eye, dims, GloveWrist(left), GloveWrist(right), chest,
                 FeetInput.From(_feet, dims.Factor));
-            Apply(pose, dims, owner, _bag && _bag.IsOpen);
+            Apply(pose, dims, owner, _bag && _bag.SeenOpen);
         }
 
         HandVisual Glove(HandSide side)
@@ -123,17 +137,13 @@ namespace VRFPS.Net
             if (!_root) Build();
             Pose = pose;
             Dims = dims;
-            if (_appliedOwner != owner)
-            {
-                var self = owner ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
-                _renderers[(int)Part.Helmet].shadowCastingMode = self;
-                _appliedOwner = owner;
-            }
+            Look(owner);
             if (_appliedColor != OutfitColor) Tint();
 
             float s = dims.Factor;
             var uniform = Vector3.one * s;
             Place(Part.Helmet, pose.Head.position, pose.Head.rotation, uniform);
+            Place(Part.Head, pose.Head.position, pose.Head.rotation, uniform);
             Place(Part.Torso, pose.Torso.position, pose.Torso.rotation, uniform);
             Place(Part.Pelvis, pose.Pelvis.position, pose.Pelvis.rotation, uniform);
             var backpack = _segments[(int)Part.Backpack].gameObject;
@@ -143,6 +153,22 @@ namespace VRFPS.Net
             PlaceArm(Part.UpperArmR, Part.ForearmR, pose.Right, s);
             PlaceLeg(Part.ThighL, Part.ShinL, Part.BootL, pose.LeftLeg, s);
             PlaceLeg(Part.ThighR, Part.ShinR, Part.BootR, pose.RightLeg, s);
+        }
+
+        /// <summary>
+        /// Pièces rendues : chez soi, tête et casque en ombre seule ; casque ôté (partout) ; « mains seules » chez soi :
+        /// toutes les pièces éteintes, ombres comprises.
+        /// </summary>
+        void Look(bool owner)
+        {
+            var look = (owner, HelmetOn, owner && HandsOnly);
+            if (_appliedLook == look) return;
+            _appliedLook = look;
+            var self = owner ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            _renderers[(int)Part.Helmet].shadowCastingMode = self;
+            _renderers[(int)Part.Head].shadowCastingMode = self;
+            for (int i = 0; i < PartCount; i++) _renderers[i].enabled = !look.Item3;
+            _renderers[(int)Part.Helmet].enabled = !look.Item3 && HelmetOn;
         }
 
         void PlaceArm(Part upper, Part lower, ArmPose arm, float s)
@@ -176,6 +202,7 @@ namespace VRFPS.Net
             switch (p)
             {
                 case Part.Helmet: return Helmet;
+                case Part.Head: return Head;
                 case Part.Torso: return Torso;
                 case Part.Pelvis: return Pelvis;
                 case Part.UpperArmL: case Part.UpperArmR: return UpperArm;
@@ -194,6 +221,7 @@ namespace VRFPS.Net
             switch (p)
             {
                 case Part.Helmet: return (new Vector3(0f, 0.075f, -0.05f), new Vector3(0.25f, 0.15f, 0.29f)); // calotte au-dessus des yeux
+                case Part.Head: return (new Vector3(0f, -0.01f, -0.07f), new Vector3(0.18f, 0.22f, 0.22f));    // tête sous la calotte
                 case Part.Torso: return (new Vector3(0f, -BodyDims.RefTorsoLength / 2f, 0f), new Vector3(BodyDims.RefTorsoWidth, BodyDims.RefTorsoLength, BodyDims.RefTorsoDepth));
                 case Part.Pelvis: return (new Vector3(0f, -BodyDims.RefPelvisHeight / 2f, 0f), new Vector3(BodyDims.RefPelvisWidth, BodyDims.RefPelvisHeight, BodyDims.RefPelvisDepth));
                 case Part.UpperArmL: case Part.UpperArmR: return (new Vector3(0f, -BodyDims.RefUpperArm / 2f, 0f), new Vector3(0.10f, BodyDims.RefUpperArm, 0.10f));
@@ -240,7 +268,7 @@ namespace VRFPS.Net
                 _segments[i] = seg;
                 _renderers[i] = r;
             }
-            _appliedOwner = null;
+            _appliedLook = null;
             Tint();
         }
 
@@ -294,6 +322,7 @@ namespace VRFPS.Net
         {
             Mesh Load(string name) => UnityEditor.AssetDatabase.LoadAssetAtPath<Mesh>($"{MeshDir}/{name}.asset");
             Helmet = Load("Helmet");
+            Head = Load("Head");
             Torso = Load("Torso");
             Pelvis = Load("Pelvis");
             UpperArm = Load("UpperArm");

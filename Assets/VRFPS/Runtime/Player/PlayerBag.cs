@@ -89,6 +89,17 @@ namespace VRFPS.Player
         static readonly string[] TabNames = { "ARMES", "CHARGEURS", "VISEURS" };
 
         public bool IsOpen => _view && _view.gameObject.activeSelf;
+
+        // Ouvert ou fermé, vu par les autres joueurs (la musette au dos de l'avatar se cache sac ouvert).
+        readonly NetworkVariable<bool> _openShared = new NetworkVariable<bool>(false,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>Sac ouvert : chez le propriétaire, son sac ; chez les autres, l'état partagé.</summary>
+        public bool SeenOpen => IsSpawned && !IsOwner ? _openShared.Value : IsOpen;
+
+        void PublishOpen()
+        {
+            if (IsSpawned && IsOwner && _openShared.Value != IsOpen) _openShared.Value = IsOpen;
+        }
         public Transform View => IsOpen ? _view : null;
         public Transform Grid => IsOpen ? _grid : null;
         public Transform Handle => IsOpen ? _handle : null;
@@ -180,6 +191,7 @@ namespace VRFPS.Player
 
         void Update()
         {
+            PublishOpen();
             if (!IsSpawned || !IsOwner || !_avatar || !_avatar.Head) return;
             var head = _avatar.Head.position;
             var yaw = BodyYaw();
@@ -214,11 +226,13 @@ namespace VRFPS.Player
             _view.gameObject.SetActive(true);
             RefreshViews();
             LateUpdate();
+            PublishOpen();
         }
 
         public void Close()
         {
             if (_view) _view.gameObject.SetActive(false);
+            PublishOpen();
         }
 
         // ───────────── prendre ─────────────

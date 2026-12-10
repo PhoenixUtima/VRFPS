@@ -114,7 +114,8 @@ namespace VRFPS.Tests
         {
             var m = new TabletMenuModel(false);
             var rows = TabletMenuModel.RowsOf(MenuPage.Joueur);
-            CollectionAssert.AreEqual(new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach }, rows);
+            CollectionAssert.AreEqual(new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach,
+                SettingId.OutfitColor, SettingId.Helmet, SettingId.BodyShown }, rows);
             m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Joueur), D, out _, out _);
             foreach (var r in m.Rows(D)) Assert.IsTrue(r.Editable, r.Label);
             Assert.IsTrue(m.Press(new TabletButton(TabletButtonKind.Plus, 1), D, out var id, out var value));

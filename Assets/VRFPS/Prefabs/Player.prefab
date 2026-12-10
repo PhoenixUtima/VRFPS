@@ -2133,6 +2133,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Net.PlayerBody
   Helmet: {fileID: 4300000, guid: fd7b9b32ca8201442b57d5ec74fc9925, type: 2}
+  Head: {fileID: 4300000, guid: a661aef4f0fdf6748ac16bf67c0a413a, type: 2}
   Torso: {fileID: 4300000, guid: 18532f1fde0fb384cbbc19a574f7daf2, type: 2}
   Pelvis: {fileID: 4300000, guid: 3fa6ea4aea1fd1446bd839a3442c6c82, type: 2}
   UpperArm: {fileID: 4300000, guid: 6d7544ef1d3e79549b79b9ec7477c023, type: 2}
@@ -2144,6 +2145,8 @@ MonoBehaviour:
   Outfit: {fileID: 2100000, guid: b10bae92f80b6ae42823785e14edcefe, type: 2}
   Gear: {fileID: 2100000, guid: 1e4e35d4a9cceaf4d8aeae4fcf56db2d, type: 2}
   OutfitColor: {r: 0.62, g: 0.64, b: 0.46, a: 1}
+  HelmetOn: 1
+  HandsOnly: 0
 --- !u!1 &8501050505238767569
 GameObject:
   m_ObjectHideFlags: 0

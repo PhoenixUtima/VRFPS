@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -436,6 +437,41 @@ namespace VRFPS.EditorTools
             Object.DestroyImmediate(root);
             if (plate) Object.DestroyImmediate(plate);
             if (holster) Object.DestroyImmediate(holster);
+
+            // Les 8 couleurs de tenue côte à côte (réglage « Tenue ») ; le 2e sans casque (réglage « Casque » à non).
+            var crowd = new List<GameObject>();
+            for (int i = 0; i < VRFPS.Core.OutfitPalette.Count; i++)
+            {
+                var p = new GameObject("Player" + i);
+                crowd.Add(p);
+                VRFPS.Net.PlayerPrefabFactory.Populate(p);
+                p.GetComponent<VRFPS.Net.PlayerAvatar>().HeadVisual.SetActive(false);
+                var b = p.GetComponent<VRFPS.Net.PlayerBody>();
+                b.Outfit = PrefabBuilder.BodyOutfit;
+                b.Gear = PrefabBuilder.BodyGear;
+                b.OutfitColor = VRFPS.Core.OutfitPalette.Color(i);
+                b.HelmetOn = i != 1;
+                var e = new Vector3((i - 3.5f) * 0.75f, VRFPS.Core.BodyDims.ReferenceEye, 0f);
+                VRFPS.Player.Hands.HandVisual l = null, r = null;
+                foreach (var hv in p.GetComponentsInChildren<VRFPS.Player.Hands.HandVisual>(true))
+                {
+                    hv.Skin.sharedMaterial = VRFPS.Player.Hands.GloveTexture.Fallback();
+                    hv.Skin.forceMatrixRecalculationPerRender = true;
+                    if (hv.Side == VRFPS.Core.HandSide.Left) l = hv; else r = hv;
+                }
+                VRFPS.Core.HandPoses.Solve(VRFPS.Core.HandPoseMode.Free, new VRFPS.Core.HandFlex(0.2f, 0.2f, 0.3f), angles);
+                l.ApplyAngles(angles);
+                r.ApplyAngles(angles);
+                l.transform.SetPositionAndRotation(e + new Vector3(-0.25f, -0.86f, -0.10f), Quaternion.LookRotation(Vector3.down, Vector3.forward));
+                r.transform.SetPositionAndRotation(e + new Vector3(0.25f, -0.86f, -0.10f), Quaternion.LookRotation(Vector3.down, Vector3.forward));
+                var fit = VRFPS.Core.BodyFit.Default;
+                var pose = VRFPS.Core.BodySolver.Solve(new Pose(e, Quaternion.identity), Quaternion.identity, VRFPS.Core.BodyDims.ReferenceEye,
+                    dims, VRFPS.Net.PlayerBody.GloveWrist(l), VRFPS.Net.PlayerBody.GloveWrist(r), fit.ChestOffset);
+                b.Apply(pose, dims, false, false);
+            }
+            var rowMid = new Vector3(0f, 0.95f, 0f);
+            Shoot(cam, rowMid + new Vector3(0.4f, 0.4f, 5.6f), rowMid, "body_colors", 40f, 1800, 800);
+            foreach (var p in crowd) Object.DestroyImmediate(p);
             Debug.Log("[VRFPS] captures corps OK");
         }
 

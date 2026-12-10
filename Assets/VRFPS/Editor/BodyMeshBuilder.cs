@@ -14,14 +14,14 @@ namespace VRFPS.EditorTools
     /// Les articulations des membres sont fermées par des calottes centrées sur l'articulation (pas de trou en pliant).
     ///
     /// Triangles par pièce (chaque pièce comptée une fois) :
-    ///   Helmet 772, Torso 1236, Pelvis 612, UpperArm 448, Forearm 596, Thigh 812, Shin 416, Boot 576, Backpack 544
-    ///   Total : 6012 triangles (budget 5 000 à 8 000). Corps entier affiché (bras et jambes en double) : 8860.
+    ///   Helmet + Head 1252, Torso 1236, Pelvis 612, UpperArm 448, Forearm 596, Thigh 812, Shin 416, Boot 576, Backpack 544
+    ///   Total : 6492 triangles (budget 5 000 à 8 000). Corps entier affiché (bras et jambes en double) : 9340.
     /// </summary>
     public static class BodyMeshBuilder
     {
         public const string Folder = "Assets/VRFPS/Meshes/Body";
 
-        public static readonly string[] Parts = { "Helmet", "Torso", "Pelvis", "UpperArm", "Forearm", "Thigh", "Shin", "Boot", "Backpack" };
+        public static readonly string[] Parts = { "Helmet", "Head", "Torso", "Pelvis", "UpperArm", "Forearm", "Thigh", "Shin", "Boot", "Backpack" };
 
         /// <summary>Sous-maillages.</summary>
         public const int Outfit = 0, Gear = 1;
@@ -57,6 +57,7 @@ namespace VRFPS.EditorTools
             switch (part)
             {
                 case "Helmet": Helmet(k); break;
+                case "Head": Head(k); break;
                 case "Torso": Torso(k); break;
                 case "Pelvis": Pelvis(k); break;
                 case "UpperArm": UpperArm(k); break;
@@ -120,8 +121,23 @@ namespace VRFPS.EditorTools
                 R(baseY + 0.034f, (rLo - 0.004f) * sx, (rLo - 0.004f) * sz, cz),
             }, 20, 1f);
 
-            // Tête en cagoule sous le casque (sinon le casque flotte au-dessus du col chez les autres) : ellipsoïde de
-            // révolution du menton (y −0,12) au sommet (y +0,11), cou jusqu'au col, bandeau de lunettes devant les yeux.
+            // Support frontal (vision nocturne) et rails latéraux.
+            k.Box(Gear, new Vector3(0f, 0.068f, 0.047f), new Vector3(0.045f, 0.035f, 0.012f), 0.003f, Quaternion.Euler(-20f, 0f, 0f));
+            for (int s = -1; s <= 1; s += 2)
+                k.Box(Gear, new Vector3(s * 0.101f, 0.052f, -0.065f), new Vector3(0.010f, 0.016f, 0.09f), 0.003f,
+                    Quaternion.Euler(0f, 0f, -s * 8f));
+        }
+
+        // ---------- Tête ----------
+
+        /// <summary>
+        /// Tête en cagoule sous le casque (sinon le casque flotte au-dessus du col chez les autres), pièce à part pour que
+        /// le casque puisse s'ôter (réglage « Casque ») : ellipsoïde de révolution du menton (y −0,12) au sommet (y +0,11),
+        /// centre 0,07 derrière les yeux, cou jusqu'au col, bandeau de lunettes devant les yeux. Origine aux yeux.
+        /// </summary>
+        static void Head(MeshKit k)
+        {
+            const float cz = -0.07f;
             var head = new List<Vector2>();
             for (int i = 0; i <= 10; i++)
             {
@@ -132,12 +148,6 @@ namespace VRFPS.EditorTools
                 () => k.Lathe(Outfit, Vector3.zero, Quaternion.identity, head, 18, 60f));
             k.Cylinder(Outfit, new Vector3(0f, 0f, cz - 0.005f), Quaternion.Euler(-90f, 0f, 0f), 0.052f, -0.215f, -0.08f, 0.004f, 14);
             k.Box(Gear, new Vector3(0f, 0.004f, cz + 0.088f), new Vector3(0.13f, 0.032f, 0.022f), 0.006f);
-
-            // Support frontal (vision nocturne) et rails latéraux.
-            k.Box(Gear, new Vector3(0f, 0.068f, 0.047f), new Vector3(0.045f, 0.035f, 0.012f), 0.003f, Quaternion.Euler(-20f, 0f, 0f));
-            for (int s = -1; s <= 1; s += 2)
-                k.Box(Gear, new Vector3(s * 0.101f, 0.052f, -0.065f), new Vector3(0.010f, 0.016f, 0.09f), 0.003f,
-                    Quaternion.Euler(0f, 0f, -s * 8f));
         }
 
         // ---------- Torse ----------
