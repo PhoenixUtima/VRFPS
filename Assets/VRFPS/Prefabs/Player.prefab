@@ -1674,6 +1674,7 @@ GameObject:
   - component: {fileID: 8323695262975594400}
   - component: {fileID: 8602552520911376620}
   - component: {fileID: 1664080442513128758}
+  - component: {fileID: 5051098554765565680}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -2104,6 +2105,30 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Player.Hands.HandPoseSync
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &5051098554765565680
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50a9d3419a779414b8c2d54461269762, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Net.PlayerBody
+  Helmet: {fileID: 0}
+  Torso: {fileID: 0}
+  Pelvis: {fileID: 0}
+  UpperArm: {fileID: 0}
+  Forearm: {fileID: 0}
+  Thigh: {fileID: 0}
+  Shin: {fileID: 0}
+  Boot: {fileID: 0}
+  Backpack: {fileID: 0}
+  Outfit: {fileID: 2100000, guid: b10bae92f80b6ae42823785e14edcefe, type: 2}
+  Gear: {fileID: 2100000, guid: 1e4e35d4a9cceaf4d8aeae4fcf56db2d, type: 2}
+  OutfitColor: {r: 0.62, g: 0.64, b: 0.46, a: 1}
 --- !u!1 &8501050505238767569
 GameObject:
   m_ObjectHideFlags: 0

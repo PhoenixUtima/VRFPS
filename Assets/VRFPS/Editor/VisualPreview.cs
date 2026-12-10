@@ -279,6 +279,121 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] captures prises OK");
         }
 
+        /// <summary>
+        /// Corps de l'avatar posé par <see cref="VRFPS.Core.BodySolver"/> (étape 3a) : de face, de dos, de profil, vue des
+        /// yeux tête baissée de 60° (chez soi : casque caché), fusil tenu à deux mains. Plastron posé comme en jeu.
+        /// Pièces de <c>Meshes/Body</c> si elles existent, sinon pavés aux cotes du plan.
+        /// </summary>
+        public static void CaptureBody()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.6f, 0.7f);
+            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.42f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.2f, 0.18f, 0.16f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.5f;
+            sun.shadows = LightShadows.Soft;
+            sun.transform.rotation = Quaternion.Euler(40f, -140f, 0f);
+            var fill = new GameObject("Fill").AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.intensity = 0.5f;
+            fill.transform.rotation = Quaternion.Euler(20f, 40f, 0f);
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.transform.localScale = Vector3.one * 2f;
+            ground.GetComponent<Renderer>().sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.5f, 0.5f, 0.48f) };
+            var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+
+            var root = new GameObject("Player");
+            VRFPS.Net.PlayerPrefabFactory.Populate(root);
+            root.GetComponent<VRFPS.Net.PlayerAvatar>().HeadVisual.SetActive(false); // ancien cube de tête
+            var body = root.GetComponent<VRFPS.Net.PlayerBody>();
+            body.Outfit = PrefabBuilder.BodyOutfit;
+            body.Gear = PrefabBuilder.BodyGear;
+            VRFPS.Player.Hands.HandVisual left = null, right = null;
+            foreach (var hv in root.GetComponentsInChildren<VRFPS.Player.Hands.HandVisual>(true))
+            {
+                hv.Skin.sharedMaterial = VRFPS.Player.Hands.GloveTexture.Fallback();
+                hv.Skin.forceMatrixRecalculationPerRender = true;
+                if (hv.Side == VRFPS.Core.HandSide.Left) left = hv; else right = hv;
+            }
+            var platePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(WeaponPrefabBuilder.AmmoPrefabDir + "/ChestPlate.prefab");
+            var plate = platePrefab ? (GameObject)PrefabUtility.InstantiatePrefab(platePrefab) : null;
+            var angles = new float[VRFPS.Core.HandJoint.Count];
+            var eyes = new Vector3(0f, VRFPS.Core.BodyDims.ReferenceEye, 0f);
+            var dims = VRFPS.Core.BodyDims.Reference;
+
+            void Pose(Quaternion head, bool owner)
+            {
+                var yaw = Quaternion.identity;
+                var fit = VRFPS.Core.BodyFit.Default;
+                var pose = VRFPS.Core.BodySolver.Solve(new Pose(eyes, head), yaw, VRFPS.Core.BodyDims.ReferenceEye, dims,
+                    VRFPS.Net.PlayerBody.GloveWrist(left), VRFPS.Net.PlayerBody.GloveWrist(right), fit.ChestOffset);
+                body.Apply(pose, dims, owner, false);
+                if (plate)
+                {
+                    plate.transform.SetPositionAndRotation(eyes + yaw * (fit.ChestOffset + VRFPS.Core.ChestLayout.PlateCenter), yaw);
+                    plate.transform.localScale = new Vector3((3 * VRFPS.Core.ChestLayout.PouchPitch + 0.075f) / VRFPS.Weapons.ChestRig.PlateWidth, 1f, 1f);
+                }
+            }
+
+            // Repos : mains le long du corps, doigts vers le bas, pouce devant.
+            VRFPS.Core.HandPoses.Solve(VRFPS.Core.HandPoseMode.Free, new VRFPS.Core.HandFlex(0.2f, 0.2f, 0.3f), angles);
+            left.ApplyAngles(angles);
+            right.ApplyAngles(angles);
+            left.transform.SetPositionAndRotation(eyes + new Vector3(-0.25f, -0.86f, -0.10f), Quaternion.LookRotation(Vector3.down, Vector3.forward));
+            right.transform.SetPositionAndRotation(eyes + new Vector3(0.25f, -0.86f, -0.10f), Quaternion.LookRotation(Vector3.down, Vector3.forward));
+            Pose(Quaternion.identity, false);
+            var mid = new Vector3(0f, 0.95f, 0f);
+            Shoot(cam, mid + new Vector3(0.4f, 0.2f, 3f), mid, "body_warmup", 40f); // 1er rendu (ombres pas prêtes) jeté
+            File.Delete($"{OutDir}/body_warmup.png");
+            Shoot(cam, mid + new Vector3(0.5f, 0.15f, 3.2f), mid, "body_front", 38f);
+            Shoot(cam, mid + new Vector3(-0.5f, 0.15f, -3.2f), mid, "body_back", 38f);
+            Shoot(cam, mid + new Vector3(3.2f, 0.15f, 0.1f), mid, "body_side", 38f);
+
+            // Vue des yeux, tête baissée de 60° (chez soi), mains devant.
+            left.transform.SetPositionAndRotation(eyes + new Vector3(-0.18f, -0.45f, 0.30f), Quaternion.LookRotation(Vector3.forward, Vector3.up));
+            right.transform.SetPositionAndRotation(eyes + new Vector3(0.18f, -0.45f, 0.30f), Quaternion.LookRotation(Vector3.forward, Vector3.up));
+            var down = Quaternion.Euler(60f, 0f, 0f);
+            Pose(down, true);
+            Shoot(cam, eyes, eyes + down * Vector3.forward, "body_pov_down", 90f);
+
+            // Fusil tenu à deux mains : main droite sur la poignée, gauche sur le garde-main.
+            var riflePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Weapons/Rifle.prefab");
+            if (riflePrefab)
+            {
+                var rifle = (GameObject)PrefabUtility.InstantiatePrefab(riflePrefab);
+                var view = rifle.GetComponent<VRFPS.Weapons.WeaponView>();
+                var gripLocal = rifle.transform.InverseTransformPoint(view.GripPoint.position);
+                rifle.transform.SetPositionAndRotation(eyes + new Vector3(0.07f, -0.22f, 0.10f) - gripLocal, Quaternion.identity);
+                var rp = VRFPS.Player.Hands.HandVisual.CrossePose(view, VRFPS.Core.HandSide.Right);
+                right.transform.SetPositionAndRotation(rp.position, rp.rotation);
+                VRFPS.Core.HandPoses.Crosse(0f, 0f, angles, view.HandFit);
+                right.ApplyAngles(angles);
+                if (view.BarrelZone is CapsuleCollider zone)
+                {
+                    var frame = left.transform.parent;
+                    frame.SetPositionAndRotation(zone.transform.TransformPoint(zone.center) + new Vector3(-0.03f, -0.04f, 0f),
+                        Quaternion.LookRotation(Vector3.forward, Vector3.up));
+                    var sp = left.SupportPose(zone, frame);
+                    left.transform.SetPositionAndRotation(sp.position, sp.rotation);
+                }
+                VRFPS.Core.HandPoses.Solve(VRFPS.Core.HandPoseMode.Support, new VRFPS.Core.HandFlex(1f, 1f, 1f), angles);
+                left.ApplyAngles(angles);
+                Pose(Quaternion.identity, false);
+                var at = eyes + new Vector3(0f, -0.3f, 0.15f);
+                Shoot(cam, at + new Vector3(-1.3f, 0.25f, 1.4f), at, "body_twohands", 40f);
+                Shoot(cam, at + new Vector3(1.8f, 0.1f, 0.2f), at, "body_twohands_side", 40f);
+                Pose(Quaternion.Euler(15f, 0f, 0f), true);
+                Shoot(cam, eyes, eyes + Quaternion.Euler(15f, 0f, 0f) * Vector3.forward, "body_twohands_pov", 90f);
+                Object.DestroyImmediate(rifle);
+            }
+            Object.DestroyImmediate(root);
+            if (plate) Object.DestroyImmediate(plate);
+            Debug.Log("[VRFPS] captures corps OK");
+        }
+
         /// <summary>Fusil à pompe (E8) : pompe au repos puis tirée de 8,5 cm, fenêtre de chargement vue de dessous.</summary>
         public static void CaptureShotgunPump()
         {

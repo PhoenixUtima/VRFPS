@@ -58,8 +58,16 @@ namespace VRFPS.EditorTools
             root.GetComponent<VRFPS.Sights.OpticDrops>().DroppedPrefab = BuildDroppedOptic();
             root.GetComponent<PlayerMagazines>().DroppedPrefab = BuildDroppedMagazine();
             VRFPS.Player.Hands.GloveAssets.SaveAndAssign(root); // matériau, texture et maillages des gants
+            var body = root.GetComponent<PlayerBody>(); // maillages déjà chargés par la fabrique (Meshes/Body)
+            body.Outfit = BodyOutfit;
+            body.Gear = BodyGear;
             return Save(root, PlayerPath);
         }
+
+        /// <summary>Tenue du corps : toile tramée blanche, teintée par <see cref="PlayerBody.OutfitColor"/> (kaki par défaut).</summary>
+        public static Material BodyOutfit => Materials.Textured("BodyOutfit", "Burlap", 0.18f, Color.white, smoothScale: 0.5f);
+        /// <summary>Équipement du corps (casque, gilet, coudières, bottes) : polymère sombre.</summary>
+        public static Material BodyGear => Materials.Textured("BodyGear", "Polymer", 0.12f, new Color(0.12f, 0.12f, 0.11f));
 
         /// <summary>
         /// Police du HUD de visée dessinée par-dessus tout : matériau de la police par défaut avec le shader Overlay,

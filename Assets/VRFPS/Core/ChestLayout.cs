@@ -40,6 +40,11 @@ namespace VRFPS.Core
         /// <summary>Distance de prise d'une poche par défaut (m) : main dedans ; réglable (BodyFit.PouchReach).</summary>
         public const float PouchReach = 0.05f;
 
+        /// <summary>Hauteur et épaisseur de la plaque (m) ; sa largeur suit le nombre de poches.</summary>
+        public const float PlateHeight = 0.22f, PlateThickness = 0.02f;
+        /// <summary>Centre de la plaque dans le repère du corps (origine aux yeux, avant le réglage du plastron).</summary>
+        public static readonly Vector3 PlateCenter = new Vector3(0f, -PlateDrop - 0.05f, PlateForward - 0.02f);
+
         // Zone de la plaque (repère du corps) : là où relâcher un chargeur le range, et où l'arme tenue désigne sa poche.
         public const float ZoneMarginX = 0.06f;
         public const float ZoneBelow = 0.12f;

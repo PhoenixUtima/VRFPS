@@ -1,0 +1,296 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using VRFPS.Core;
+using VRFPS.Player.Hands;
+using VRFPS.Weapons;
+
+namespace VRFPS.Net
+{
+    /// <summary>
+    /// Corps de soldat de l'avatar (étape 3a : torse et bras ; jambes droites sous le bassin), posé à chaque image par
+    /// <see cref="BodySolver"/> d'après la tête, le lacet et la hauteur des étuis (<see cref="HolsterRig"/>) et le poignet
+    /// des gants affichés : chaque bras vise le gant de sa main, sans lien entre les deux (deux armes, main de soutien,
+    /// main libre). Rien de plus sur le réseau : tout se déduit de la tête, des mains et des étuis déjà partagés.
+    /// Pas de tête ni de cou (col du gilet). Chez le propriétaire : le casque ne projette que son ombre, la caméra n'est dans aucune pièce ; la musette
+    /// du dos se cache quand le sac est ouvert.
+    /// Les maillages viennent de <see cref="MeshDir"/> (champs remplis par la fabrique dans l'éditeur) ; un cube aux
+    /// bonnes cotes les remplace s'ils manquent. Sous-maillage 0 = Tenue (teinte <see cref="OutfitColor"/>), 1 = Équipement.
+    /// </summary>
+    [DefaultExecutionOrder(210)] // après HandVisual (200) : les gants de cette image sont posés
+    public class PlayerBody : MonoBehaviour
+    {
+        public enum Part { Helmet, Torso, Pelvis, UpperArmL, UpperArmR, ForearmL, ForearmR, ThighL, ThighR, ShinL, ShinR, BootL, BootR, Backpack }
+        public const int PartCount = 14;
+        public const string MeshDir = "Assets/VRFPS/Meshes/Body";
+        /// <summary>
+        /// Poignet du gant derrière le centre de la paume (os racine de la main), le long de −z : environ 7 cm derrière le
+        /// centre du poing, à l'entrée de la manchette du gant (z −0,102 à −0,058 dans le repère de la main).
+        /// </summary>
+        public const float WristBack = 0.058f;
+        public static readonly Color DefaultOutfit = new Color(0.62f, 0.64f, 0.46f); // kaki une fois posé sur la toile (brune) de la tenue
+
+        [Header("Maillages (Assets/VRFPS/Meshes/Body)")]
+        public Mesh Helmet;
+        public Mesh Torso, Pelvis, UpperArm, Forearm, Thigh, Shin, Boot, Backpack;
+        [Header("Matériaux")]
+        [Tooltip("Tenue (sous-maillage 0), teintée par MaterialPropertyBlock.")]
+        public Material Outfit;
+        [Tooltip("Équipement (sous-maillage 1), sombre.")]
+        public Material Gear;
+        public Color OutfitColor = DefaultOutfit;
+
+        PlayerAvatar _avatar;
+        HolsterRig _holsters;
+        VRFPS.Player.PlayerBag _bag;
+        readonly HandVisual[] _gloves = new HandVisual[2];
+        Transform _root;
+        readonly Transform[] _segments = new Transform[PartCount];
+        readonly MeshRenderer[] _renderers = new MeshRenderer[PartCount];
+        readonly bool[] _fallback = new bool[PartCount];
+        MaterialPropertyBlock _block;
+        Color _appliedColor;
+        bool? _appliedOwner;
+        static Material _outfitFallback, _gearFallback;
+        static Mesh _cube;
+
+        /// <summary>Dernière pose appliquée.</summary>
+        public BodyPose Pose { get; private set; }
+        public bool Built => _root;
+        public Transform Segment(Part p) => _segments[(int)p];
+        public MeshRenderer RendererOf(Part p) => _renderers[(int)p];
+        /// <summary>La pièce est rendue par une caméra (active, ni cachée ni réduite à son ombre).</summary>
+        public bool IsVisible(Part p)
+        {
+            var r = _renderers[(int)p];
+            return r && r.enabled && r.gameObject.activeInHierarchy && r.shadowCastingMode != ShadowCastingMode.ShadowsOnly;
+        }
+
+        void Awake()
+        {
+            _avatar = GetComponent<PlayerAvatar>();
+            _holsters = GetComponent<HolsterRig>();
+            _bag = GetComponent<VRFPS.Player.PlayerBag>();
+        }
+
+        void LateUpdate()
+        {
+            if (!_avatar || !_avatar.IsSpawned || !_avatar.Head) return;
+            var left = Glove(HandSide.Left);
+            var right = Glove(HandSide.Right);
+            if (!left || !right) return;
+            bool owner = _avatar.IsOwner;
+            float standing = _holsters ? _holsters.StandingHeight : 0f;
+            var dims = owner && standing > 0f ? BodyDims.Scale(standing) : BodyDims.Reference;
+            var yaw = _holsters ? _holsters.BodyYaw : Quaternion.Euler(0f, HolsterLayout.HeadYaw(_avatar.Head.rotation), 0f);
+            float eye = _holsters ? _holsters.EyeHeight : HolsterLayout.StandingEyeHeight;
+            var chest = _holsters ? _holsters.Fit.ChestOffset : Vector3.zero;
+            var head = new UnityEngine.Pose(_avatar.Head.position, _avatar.Head.rotation);
+            var pose = BodySolver.Solve(head, yaw, eye, dims, GloveWrist(left), GloveWrist(right), chest);
+            Apply(pose, dims, owner, _bag && _bag.IsOpen);
+        }
+
+        HandVisual Glove(HandSide side)
+        {
+            int i = (int)side;
+            if (_gloves[i]) return _gloves[i];
+            foreach (var h in GetComponentsInChildren<HandVisual>(true))
+                if (h.Side == side) return _gloves[i] = h;
+            return null;
+        }
+
+        /// <summary>Poignet du gant affiché : dans la manchette, derrière la paume (os racine de la main).</summary>
+        public static Vector3 GloveWrist(HandVisual glove)
+        {
+            var palm = glove.Bones != null && glove.Bones.Length > 0 && glove.Bones[HandSkeleton.Palm] ? glove.Bones[HandSkeleton.Palm] : null;
+            return palm ? palm.TransformPoint(new Vector3(0f, 0f, -WristBack))
+                : glove.transform.TransformPoint(HandSkeleton.PalmOffset + new Vector3(0f, 0f, -WristBack));
+        }
+
+        /// <summary>Pose les pièces (construites au premier appel). Appelé chaque image ; public pour les captures.</summary>
+        public void Apply(BodyPose pose, BodyDims dims, bool owner, bool bagOpen)
+        {
+            if (!_root) Build();
+            Pose = pose;
+            if (_appliedOwner != owner)
+            {
+                var self = owner ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+                _renderers[(int)Part.Helmet].shadowCastingMode = self;
+                _appliedOwner = owner;
+            }
+            if (_appliedColor != OutfitColor) Tint();
+
+            float s = dims.Factor;
+            var uniform = Vector3.one * s;
+            Place(Part.Helmet, pose.Head.position, pose.Head.rotation, uniform);
+            Place(Part.Torso, pose.Torso.position, pose.Torso.rotation, uniform);
+            Place(Part.Pelvis, pose.Pelvis.position, pose.Pelvis.rotation, uniform);
+            var backpack = _segments[(int)Part.Backpack].gameObject;
+            if (backpack.activeSelf == bagOpen) backpack.SetActive(!bagOpen);
+            Place(Part.Backpack, pose.Backpack.position, pose.Backpack.rotation, uniform);
+            PlaceArm(Part.UpperArmL, Part.ForearmL, pose.Left, s);
+            PlaceArm(Part.UpperArmR, Part.ForearmR, pose.Right, s);
+            PlaceLeg(Part.ThighL, Part.ShinL, Part.BootL, pose.LeftLeg, s);
+            PlaceLeg(Part.ThighR, Part.ShinR, Part.BootR, pose.RightLeg, s);
+        }
+
+        void PlaceArm(Part upper, Part lower, ArmPose arm, float s)
+        {
+            var scale = new Vector3(s, s * arm.Stretch, s);
+            Place(upper, arm.Shoulder, arm.Upper, scale);
+            Place(lower, arm.Elbow, arm.Lower, scale);
+        }
+
+        void PlaceLeg(Part thigh, Part shin, Part boot, LegPose leg, float s)
+        {
+            var scale = Vector3.one * s;
+            Place(thigh, leg.Hip, leg.Upper, scale);
+            Place(shin, leg.Knee, leg.Lower, scale);
+            Place(boot, leg.Ankle, leg.Foot, scale);
+        }
+
+        void Place(Part p, Vector3 pos, Quaternion rot, Vector3 scale)
+        {
+            var t = _segments[(int)p];
+            t.SetPositionAndRotation(pos, rot);
+            t.localScale = scale;
+        }
+
+        // ───────────── construction ─────────────
+
+        static bool IsLeft(Part p) => p == Part.UpperArmL || p == Part.ForearmL || p == Part.ThighL || p == Part.ShinL || p == Part.BootL;
+
+        Mesh MeshFor(Part p)
+        {
+            switch (p)
+            {
+                case Part.Helmet: return Helmet;
+                case Part.Torso: return Torso;
+                case Part.Pelvis: return Pelvis;
+                case Part.UpperArmL: case Part.UpperArmR: return UpperArm;
+                case Part.ForearmL: case Part.ForearmR: return Forearm;
+                case Part.ThighL: case Part.ThighR: return Thigh;
+                case Part.ShinL: case Part.ShinR: return Shin;
+                case Part.BootL: case Part.BootR: return Boot;
+                case Part.Backpack: return Backpack;
+                default: return null;
+            }
+        }
+
+        /// <summary>Pavé de remplacement (repère de la pièce, corps de référence) : centre et taille.</summary>
+        public static (Vector3 center, Vector3 size) FallbackBox(Part p)
+        {
+            switch (p)
+            {
+                case Part.Helmet: return (new Vector3(0f, 0.075f, -0.05f), new Vector3(0.25f, 0.15f, 0.29f)); // calotte au-dessus des yeux
+                case Part.Torso: return (new Vector3(0f, -BodyDims.RefTorsoLength / 2f, 0f), new Vector3(BodyDims.RefTorsoWidth, BodyDims.RefTorsoLength, BodyDims.RefTorsoDepth));
+                case Part.Pelvis: return (new Vector3(0f, -BodyDims.RefPelvisHeight / 2f, 0f), new Vector3(BodyDims.RefPelvisWidth, BodyDims.RefPelvisHeight, BodyDims.RefPelvisDepth));
+                case Part.UpperArmL: case Part.UpperArmR: return (new Vector3(0f, -BodyDims.RefUpperArm / 2f, 0f), new Vector3(0.10f, BodyDims.RefUpperArm, 0.10f));
+                case Part.ForearmL: case Part.ForearmR: return (new Vector3(0f, -BodyDims.RefForearm / 2f, 0f), new Vector3(0.085f, BodyDims.RefForearm, 0.085f));
+                case Part.ThighL: case Part.ThighR: return (new Vector3(0f, -BodyDims.RefThigh / 2f, 0f), new Vector3(0.15f, BodyDims.RefThigh, 0.15f));
+                case Part.ShinL: case Part.ShinR: return (new Vector3(0f, -BodyDims.RefShin / 2f, 0f), new Vector3(0.115f, BodyDims.RefShin, 0.115f));
+                case Part.BootL: case Part.BootR: return (new Vector3(0f, -BodyDims.RefAnkleHeight / 2f, 0.06f), new Vector3(0.11f, BodyDims.RefAnkleHeight, BodyDims.RefFootLength));
+                default: return (new Vector3(0f, 0f, -0.06f), new Vector3(0.26f, 0.15f, 0.12f)); // musette, centrée sur l'accroche
+            }
+        }
+
+        static bool IsGear(Part p) => p == Part.Helmet || p == Part.BootL || p == Part.BootR;
+
+        void Build()
+        {
+            _root = new GameObject("Body").transform;
+            _root.SetParent(transform, false);
+            _block = new MaterialPropertyBlock();
+            var outfit = Outfit ? Outfit : OutfitFallback();
+            var gear = Gear ? Gear : GearFallback();
+            for (int i = 0; i < PartCount; i++)
+            {
+                var p = (Part)i;
+                var seg = new GameObject(p.ToString()).transform;
+                seg.SetParent(_root, false);
+                var model = new GameObject("Model");
+                model.transform.SetParent(seg, false);
+                var mesh = MeshFor(p);
+                _fallback[i] = !mesh;
+                if (!mesh)
+                {
+                    mesh = Cube();
+                    var (c, size) = FallbackBox(p);
+                    model.transform.localPosition = c;
+                    model.transform.localScale = size;
+                }
+                else if (IsLeft(p)) model.transform.localScale = new Vector3(-1f, 1f, 1f); // pièce droite en miroir
+                model.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r = model.AddComponent<MeshRenderer>();
+                r.sharedMaterials = mesh.subMeshCount >= 2 ? new[] { outfit, gear } : new[] { IsGear(p) && _fallback[i] ? gear : outfit };
+                r.shadowCastingMode = ShadowCastingMode.On;
+                r.receiveShadows = true;
+                r.lightProbeUsage = LightProbeUsage.BlendProbes;
+                _segments[i] = seg;
+                _renderers[i] = r;
+            }
+            _appliedOwner = null;
+            Tint();
+        }
+
+        /// <summary>Teinte de la tenue sur le sous-maillage 0 de chaque pièce (sans copier de matériau).</summary>
+        void Tint()
+        {
+            _appliedColor = OutfitColor;
+            var outfit = Outfit ? Outfit : OutfitFallback();
+            _block.Clear();
+            _block.SetColor("_BaseColor", OutfitColor);
+            _block.SetColor("_Color", OutfitColor);
+            foreach (var r in _renderers)
+                if (r && r.sharedMaterials.Length > 0 && r.sharedMaterials[0] == outfit) r.SetPropertyBlock(_block, 0);
+        }
+
+        static Mesh Cube()
+        {
+            if (_cube) return _cube;
+            _cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            if (!_cube)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                _cube = go.GetComponent<MeshFilter>().sharedMesh;
+                Destroy(go);
+            }
+            return _cube;
+        }
+
+        static Material Lit(string name, Color color, float smoothness)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var m = new Material(shader) { name = name, enableInstancing = true };
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+            m.color = color;
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            return m;
+        }
+
+        /// <summary>Matériaux créés à l'exécution quand le prefab n'en fournit pas (tests, prefab construit par code).</summary>
+        static Material OutfitFallback() => _outfitFallback ? _outfitFallback : (_outfitFallback = Lit("Tenue (exécution)", Color.white, 0.15f));
+        static Material GearFallback() => _gearFallback ? _gearFallback : (_gearFallback = Lit("Équipement (exécution)", new Color(0.11f, 0.11f, 0.10f), 0.3f));
+
+        void OnDestroy()
+        {
+            if (_root) Destroy(_root.gameObject);
+        }
+
+#if UNITY_EDITOR
+        /// <summary>Éditeur : remplit les maillages depuis <see cref="MeshDir"/> (ceux qui manquent restent vides : pavés).</summary>
+        public void LoadMeshesFromAssets()
+        {
+            Mesh Load(string name) => UnityEditor.AssetDatabase.LoadAssetAtPath<Mesh>($"{MeshDir}/{name}.asset");
+            Helmet = Load("Helmet");
+            Torso = Load("Torso");
+            Pelvis = Load("Pelvis");
+            UpperArm = Load("UpperArm");
+            Forearm = Load("Forearm");
+            Thigh = Load("Thigh");
+            Shin = Load("Shin");
+            Boot = Load("Boot");
+            Backpack = Load("Backpack");
+        }
+#endif
+    }
+}

@@ -372,7 +372,7 @@ namespace VRFPS.Weapons
                 _plate.name = "ChestPlate";
                 StripColliders(_plate.gameObject);
             }
-            var center = head + yaw * new Vector3(0f, -ChestLayout.PlateDrop - 0.05f, ChestLayout.PlateForward - 0.02f);
+            var center = head + yaw * ChestLayout.PlateCenter;
             _plate.SetPositionAndRotation(center, yaw);
             float width = Mathf.Max(2, pouchCount) * ChestLayout.PouchPitch + 0.075f;
             _plate.localScale = new Vector3(width / PlateWidth, 1f, 1f);

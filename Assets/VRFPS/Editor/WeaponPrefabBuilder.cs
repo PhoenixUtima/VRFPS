@@ -273,7 +273,7 @@ namespace VRFPS.EditorTools
         public static GameObject BuildChestPlate()
         {
             var k = new MeshKit();
-            k.Box(Poly, Vector3.zero, new Vector3(ChestRig.PlateWidth, 0.22f, 0.02f), 0.004f);
+            k.Box(Poly, Vector3.zero, new Vector3(ChestRig.PlateWidth, VRFPS.Core.ChestLayout.PlateHeight, VRFPS.Core.ChestLayout.PlateThickness), 0.004f);
             // Sangles d'épaule qui montent derrière la plaque.
             foreach (var x in new[] { -0.10f, 0.10f })
                 k.Box(Rub, new Vector3(x, 0.14f, -0.004f), new Vector3(0.035f, 0.07f, 0.008f), 0.002f);

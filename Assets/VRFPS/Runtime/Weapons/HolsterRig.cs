@@ -89,6 +89,12 @@ namespace VRFPS.Weapons
                 SessionRules.IsPersonal(id) ? PlayerPrefs.GetInt(PrefKey(id), SessionRules.Default(id)) : SessionRules.Default(id)));
         }
 
+        /// <summary>
+        /// Hauteur des yeux debout mesurée chez le propriétaire (m, 1,4–1,9), 0 tant qu'elle ne l'est pas et chez les
+        /// autres joueurs (non partagée) : échelle du corps de l'avatar.
+        /// </summary>
+        public float StandingHeight => _standing;
+
         /// <summary>Accroupissement : 1 debout, plus petit en se baissant.</summary>
         public float StandRatio => _eyeHeight.Value / HolsterLayout.StandingEyeHeight;
 

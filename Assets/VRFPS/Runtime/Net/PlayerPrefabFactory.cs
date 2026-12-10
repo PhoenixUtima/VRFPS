@@ -46,6 +46,11 @@ namespace VRFPS.Net
             root.AddComponent<VRFPS.Player.Hands.HandPoseSync>();
             VRFPS.Player.Hands.HandVisual.Create(avatar.LeftGrip, VRFPS.Core.HandSide.Left);
             VRFPS.Player.Hands.HandVisual.Create(avatar.RightGrip, VRFPS.Core.HandSide.Right);
+            // Corps de soldat posé d'après la tête, les étuis et les gants (pièces créées à l'exécution).
+            var body = root.AddComponent<PlayerBody>();
+#if UNITY_EDITOR
+            body.LoadMeshesFromAssets();
+#endif
         }
 
         static Transform GripFrame(Transform hand, string name)
