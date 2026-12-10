@@ -24,7 +24,7 @@ namespace VRFPS.UI
         }
 
         static readonly List<PointerScreen> _all = new List<PointerScreen>();
-        public static IReadOnlyList<PointerScreen> All => _all;
+        public static ReadList<PointerScreen> All => _all;
 
         void OnEnable() => _all.Add(this);
         void OnDisable() => _all.Remove(this);

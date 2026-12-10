@@ -37,8 +37,6 @@ namespace VRFPS.Weapons
             public readonly RecoilSway Recoil = new RecoilSway();
         }
 
-        static readonly HandSide[] BothHands = { HandSide.Left, HandSide.Right };
-
         PlayerAvatar _avatar;
         PlayerLoadout _loadout;
         PlayerInputs _inputs;
@@ -52,7 +50,7 @@ namespace VRFPS.Weapons
         WeaponView _current;
 
         /// <summary>Armes affichées en main.</summary>
-        public IReadOnlyList<WeaponView> Views => _views;
+        public ReadList<WeaponView> Views => _views;
         /// <summary>La seule arme tenue, sinon null (code qui ne connaît qu'une arme en main).</summary>
         public WeaponView Current => _held.Count == 1 ? _held[0].View : null;
 
@@ -93,8 +91,7 @@ namespace VRFPS.Weapons
                 var eye = VRFPS.UI.HudEye.Position(head);
                 var look = head.rotation * Vector3.forward;
                 // Deux armes épaulées : celle de la main forte l'emporte (retour casque 2026-12-10).
-                var holsters = GetComponent<HolsterRig>();
-                var strong = ViewIn(holsters && holsters.LeftHanded ? HandSide.Left : HandSide.Right);
+                var strong = ViewIn(_holsters && _holsters.LeftHanded ? HandSide.Left : HandSide.Right);
                 if (AimedAt(strong, eye, look)) return strong.Item;
                 foreach (var h in _held)
                     if (h.View != strong && AimedAt(h.View, eye, look)) return h.View.Item;
@@ -115,7 +112,7 @@ namespace VRFPS.Weapons
         {
             grip = GripNet.None;
             if (!_loadout) return null;
-            foreach (var p in BothHands)
+            foreach (var p in BothHands.Sides)
             {
                 var g = _loadout.Hands.Value.For(p);
                 if (!g.Holds(hand)) continue;
@@ -172,7 +169,7 @@ namespace VRFPS.Weapons
         {
             var net = _loadout.Loadout.Value;
             var wanted = new List<ItemId>(2);
-            foreach (var p in BothHands) if (net.InHand(p) is ItemId i) wanted.Add(i);
+            foreach (var p in BothHands.Sides) if (net.InHand(p) is ItemId i) wanted.Add(i);
             for (int k = _held.Count - 1; k >= 0; k--)
             {
                 if (wanted.Contains(_held[k].Item)) continue;
@@ -369,7 +366,7 @@ namespace VRFPS.Weapons
             if (!IsSpawned || !IsOwner) return;
 
             if (!_inputs) return;
-            foreach (var hand in BothHands)
+            foreach (var hand in BothHands.Sides)
             {
                 int i = (int)hand;
                 if (_loadout.HandFree(hand) || _inputs.IsTracked(hand))

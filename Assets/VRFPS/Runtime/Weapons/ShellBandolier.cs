@@ -180,7 +180,7 @@ namespace VRFPS.Weapons
             if (!IsSpawned || !_avatar.Head || !_mags) return;
             if (IsOwner) UpdateOwner();
             PoseBelt();
-            foreach (HandSide hand in new[] { HandSide.Left, HandSide.Right })
+            foreach (HandSide hand in BothHands.Sides)
             {
                 if (Holds(hand)) ShowInHand(hand);
                 else if (_handShells[(int)hand]) _handShells[(int)hand].SetActive(false);

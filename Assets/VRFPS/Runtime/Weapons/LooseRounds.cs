@@ -297,7 +297,7 @@ namespace VRFPS.Weapons
         {
             if (!IsSpawned || !_mags) return;
             if (IsOwner) UpdateOwner();
-            foreach (HandSide hand in new[] { HandSide.Left, HandSide.Right })
+            foreach (HandSide hand in BothHands.Sides)
             {
                 var t = HeldType(hand);
                 if (t.HasValue) ShowInHand(hand, t.Value);

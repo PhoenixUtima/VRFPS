@@ -96,10 +96,10 @@ namespace VRFPS.Core
         {
             if (pouches.Count == 0) return false;
             float minX = float.PositiveInfinity, maxX = float.NegativeInfinity;
-            foreach (var p in pouches)
+            for (int i = 0; i < pouches.Count; i++)
             {
-                minX = Mathf.Min(minX, p.Local.x);
-                maxX = Mathf.Max(maxX, p.Local.x);
+                minX = Mathf.Min(minX, pouches[i].Local.x);
+                maxX = Mathf.Max(maxX, pouches[i].Local.x);
             }
             var local = Quaternion.Inverse(bodyYaw) * (palm - head);
             return local.x >= minX - ZoneMarginX && local.x <= maxX + ZoneMarginX

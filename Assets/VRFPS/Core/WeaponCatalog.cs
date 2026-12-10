@@ -30,12 +30,19 @@ namespace VRFPS.Core
 
         public static IReadOnlyList<WeaponSpec> All => Specs;
 
-        public static WeaponSpec Get(WeaponId id) =>
-            Specs.FirstOrDefault(s => s.Id == id) ?? throw new ArgumentOutOfRangeException(nameof(id));
+        // Boucles simples : lues des dizaines de fois par image, LINQ y allouait à chaque appel.
+        public static WeaponSpec Get(WeaponId id)
+        {
+            foreach (var s in Specs) if (s.Id == id) return s;
+            throw new ArgumentOutOfRangeException(nameof(id));
+        }
 
         /// <summary>Balles d'un chargeur plein (ou d'un tube) de ce type : celui de la première arme qui l'utilise.</summary>
-        public static int MagazineCapacity(AmmoType type) =>
-            (Specs.FirstOrDefault(s => s.Ammo == type) ?? throw new ArgumentOutOfRangeException(nameof(type))).MagazineSize;
+        public static int MagazineCapacity(AmmoType type)
+        {
+            foreach (var s in Specs) if (s.Ammo == type) return s.MagazineSize;
+            throw new ArgumentOutOfRangeException(nameof(type));
+        }
 
         /// <summary>Les mires (Optic.None) sont toujours compatibles.</summary>
         public static string OpticName(Optic o) => o switch

@@ -23,7 +23,7 @@ namespace VRFPS.Combat
         static readonly List<ICombatant> s_all = new List<ICombatant>();
         static readonly RaycastHit[] s_hits = new RaycastHit[64];
 
-        public static IReadOnlyList<ICombatant> Combatants => s_all;
+        public static ReadList<ICombatant> Combatants => s_all;
         public static void Register(ICombatant c) { if (!s_all.Contains(c)) s_all.Add(c); }
         public static void Unregister(ICombatant c) => s_all.Remove(c);
 

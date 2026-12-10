@@ -17,7 +17,7 @@ namespace VRFPS.Range
         public readonly NetworkVariable<bool> Down = new NetworkVariable<bool>();
 
         static readonly List<Target> s_All = new List<Target>();
-        public static IReadOnlyList<Target> All => s_All;
+        public static ReadList<Target> All => s_All;
 
         /// <summary>Sur chaque machine : la cible tombe (true) ou se relève (false). Pour les sons et effets.</summary>
         public static event System.Action<Target, bool> AnyDownChanged;

@@ -17,7 +17,6 @@ namespace VRFPS.Range
         public static readonly Vector3 Reach = new Vector3(0.22f, 0.15f, 0.15f);
         /// <summary>Bas de la zone au-dessus du dessus de l'établi : main posée à côté ou dessous = rien.</summary>
         public const float ReachBottom = 0.02f;
-        static readonly HandSide[] Sides = { HandSide.Left, HandSide.Right };
         public const float ReleaseMargin = 0.08f;
 
         /// <summary>Nombre de remplissages faits par l'hôte (tests, diagnostic).</summary>
@@ -28,15 +27,17 @@ namespace VRFPS.Range
         void Update()
         {
             if (!IsSpawned || !IsServer) return;
-            foreach (var client in NetworkManager.ConnectedClientsList)
+            var clients = NetworkManager.ConnectedClientsList;
+            for (int i = 0; i < clients.Count; i++)
             {
+                var client = clients[i];
                 var player = client.PlayerObject;
                 if (!player) continue;
                 var avatar = player.GetComponent<PlayerAvatar>();
                 var mags = player.GetComponent<PlayerMagazines>();
                 if (!avatar || !mags) continue;
                 bool inReach = false, nearby = false;
-                foreach (HandSide side in Sides)
+                foreach (HandSide side in BothHands.Sides)
                 {
                     var hand = avatar.Hand(side);
                     if (!hand) continue;

@@ -164,7 +164,7 @@ namespace VRFPS.Player.Hands
             HandPoseSnap.CapsuleAxis(zone.center, zone.direction, zone.height, zone.radius, out var a, out var b);
             var zt = zone.transform;
             var s = zt.lossyScale;
-            float radius = zone.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
+            float radius = zone.radius * Mathf.Max(Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y)), Mathf.Abs(s.z));
             if (!_barrelSideKnown)
             {
                 _barrelReversed = Vector3.Dot(frame.up, zt.TransformDirection(b - a)) < 0f;

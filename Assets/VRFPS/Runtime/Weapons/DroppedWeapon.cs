@@ -85,6 +85,15 @@ namespace VRFPS.Weapons
             foreach (var w in All) if (w && w.IsSpawned && w.NetworkManager == network) yield return w;
         }
 
+        /// <summary>Armes au sol de ce modèle dont ce joueur est le porteur.</summary>
+        public static int CountOf(NetworkManager network, ulong carrier, WeaponId model)
+        {
+            int n = 0;
+            foreach (var w in All)
+                if (w && w.IsSpawned && w.NetworkManager == network && w.Carrier == carrier && w.Id == model) n++;
+            return n;
+        }
+
         /// <summary>L'arme au sol de ce numéro, ou null.</summary>
         public static DroppedWeapon Find(ItemId item)
         {

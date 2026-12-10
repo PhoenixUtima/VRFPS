@@ -43,11 +43,9 @@ namespace VRFPS.Weapons
         /// <summary>Arme que cette main touche, d'après l'état partagé (vrai chez tous les joueurs).</summary>
         public ItemId? ItemTouchedBy(HandSide hand)
         {
-            foreach (var p in BothHands) if (Hands.Value.For(p).Holds(hand)) return Loadout.Value.InHand(p);
+            foreach (var p in BothHands.Sides) if (Hands.Value.For(p).Holds(hand)) return Loadout.Value.InHand(p);
             return null;
         }
-
-        static readonly HandSide[] BothHands = { HandSide.Left, HandSide.Right };
 
         /// <summary>Numéro de l'arme tenue s'il n'y en a qu'une, d'après l'état partagé (vrai chez tous les joueurs).</summary>
         public ItemId? SoleItem => Loadout.Value.Sole;
@@ -140,7 +138,7 @@ namespace VRFPS.Weapons
         /// <summary>Hôte : exemplaires de ce modèle à ce joueur, portés d'après cet état partagé + au sol.</summary>
         int ServerCopies(LoadoutNet now, WeaponId model)
         {
-            int copies = DroppedWeapon.On(NetworkManager).Count(w => w.Carrier == OwnerClientId && w.Id == model);
+            int copies = DroppedWeapon.CountOf(NetworkManager, OwnerClientId, model);
             for (int i = 0; i < now.Count; i++) if (now.Entry(i).Model == model) copies++;
             return copies;
         }
@@ -179,7 +177,7 @@ namespace VRFPS.Weapons
 
         /// <summary>Exemplaires de ce modèle à ce joueur : portés + au sol dont il est le porteur.</summary>
         public int CopiesOf(WeaponId model) => Inventory.CountOf(model)
-            + (IsSpawned ? DroppedWeapon.On(NetworkManager).Count(w => w.Carrier == OwnerClientId && w.Id == model) : 0);
+            + (IsSpawned ? DroppedWeapon.CountOf(NetworkManager, OwnerClientId, model) : 0);
 
         /// <summary>Limite d'exemplaires pas atteinte et une main libre (les étuis pleins n'empêchent pas de tenir).</summary>
         public bool CanTakeFromRack(WeaponId model) =>

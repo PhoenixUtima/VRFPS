@@ -73,7 +73,7 @@ namespace VRFPS.Player
 
         void CreateAnalogActions()
         {
-            foreach (HandSide h in new[] { HandSide.Left, HandSide.Right })
+            foreach (HandSide h in BothHands.Sides)
             {
                 _gripAxis[(int)h] = new InputAction($"GripValue{h}", InputActionType.Value, $"{Dev(h)}/{{Grip}}", expectedControlType: "Axis");
                 _triggerAxis[(int)h] = new InputAction($"TriggerValue{h}", InputActionType.Value, $"{Dev(h)}/{{Trigger}}", expectedControlType: "Axis");
@@ -93,7 +93,7 @@ namespace VRFPS.Player
 
         void Awake()
         {
-            foreach (HandSide h in new[] { HandSide.Left, HandSide.Right })
+            foreach (HandSide h in BothHands.Sides)
             {
                 var hand = h;
                 _grip[(int)h] = Button($"Grip{h}", $"{Dev(h)}/{{GripButton}}",

@@ -417,7 +417,7 @@ namespace VRFPS.Audio
             var grip = _obsLoadout.Hands.Value;
             if (!grip.Equals(_lastGrip))
             {
-                foreach (var side in new[] { HandSide.Left, HandSide.Right })
+                foreach (var side in BothHands.Sides)
                 {
                     bool was = Holds(_lastGrip, side), now = Holds(grip, side);
                     if (was == now) continue;
@@ -431,7 +431,7 @@ namespace VRFPS.Audio
             var loadout = _obsLoadout.Loadout.Value;
             if (!loadout.Equals(_lastLoadout))
             {
-                foreach (var side in new[] { HandSide.Left, HandSide.Right })
+                foreach (var side in BothHands.Sides)
                 {
                     // Viseur posé ou retiré sur une arme tenue (de chaque main), déjà tenue avant.
                     if (!(loadout.InHand(side) is ItemId item) || !_lastLoadout.IsHeld(item)) continue;

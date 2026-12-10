@@ -26,7 +26,7 @@ namespace VRFPS.Sights
         public OpticView Current => _rig && _rig.Current ? OpticOf(_rig.Current) : null;
 
         /// <summary>Optiques montées sur les armes tenues.</summary>
-        public IReadOnlyList<OpticView> Held => _held;
+        public ReadList<OpticView> Held => _held;
 
         /// <summary>Optique montée sur cette arme tenue ; null sans optique ou si elle n'est pas tenue.</summary>
         public OpticView OpticOn(ItemId item) => _rig ? OpticOf(_rig.ViewOf(item)) : null;
@@ -107,7 +107,7 @@ namespace VRFPS.Sights
             return null;
         }
 
-        static bool Contains(IReadOnlyList<WeaponView> views, WeaponView v)
+        static bool Contains(ReadList<WeaponView> views, WeaponView v)
         {
             for (int i = 0; i < views.Count; i++) if (views[i] == v) return true;
             return false;

@@ -69,7 +69,8 @@ namespace VRFPS.Core
 
         public static bool Contains(Optic optic, Reticle r)
         {
-            foreach (var x in For(optic)) if (x == r) return true;
+            var list = For(optic);
+            for (int i = 0; i < list.Count; i++) if (list[i] == r) return true;
             return false;
         }
 

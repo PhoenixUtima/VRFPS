@@ -88,7 +88,7 @@ namespace VRFPS.Weapons
         {
             if (!IsOwner) return null;
             var m = Carried(hand);
-            return m == null ? null : m.Rounds.ToString();
+            return m == null ? null : CountText.Plain(m.Rounds);
         }
 
         /// <summary>
@@ -113,14 +113,13 @@ namespace VRFPS.Weapons
         /// <summary>La main tient l'arme ou une cartouche (E8) : elle ne prend pas de chargeur.</summary>
         bool HandBusy(HandSide hand) => HandHoldsWeapon(hand) || (_shells && _shells.Holds(hand));
 
-        bool IsPendingTake(ItemId id) =>
-            (_pending[0].HasValue && _pending[0].Value.Mag.Id == id) || (_pending[1].HasValue && _pending[1].Value.Mag.Id == id);
+        bool HasMag(AmmoType t) => Shown(t) != null;
 
-        bool HasMag(AmmoType t)
-        {
-            foreach (var m in _mags.Mirror.PouchMags(t)) if (!IsPendingTake(m.Id)) return true;
-            return false;
-        }
+        /// <summary>Poche pleine (jamais en créatif : le chargeur rangé disparaît).</summary>
+        bool PouchFull(AmmoType t) =>
+            _mags.Mirror.Settings.Mode != GameMode.Creative && _mags.Mirror.PouchCount(t) >= ChestLayout.PouchCapacity;
+
+        System.Func<AmmoType, bool> _hasMag, _pouchFull; // gardés : demandés à chaque image
 
         /// <summary>Type de chargeur de l'arme tenue par l'autre main (P6), s'il est amovible.</summary>
         AmmoType? PreferredType(HandSide hand)
@@ -152,7 +151,7 @@ namespace VRFPS.Weapons
             if (!IsOwner || !IsSpawned || !_mags || !_avatar.Head || HandBusy(hand) || Carried(hand) != null) return false;
             var pouches = _mags.Pouches;
             var chest = ChestOrigin();
-            int i = ChestLayout.TakeTarget(palm, chest.position, chest.rotation, pouches, HasMag, PreferredType(hand),
+            int i = ChestLayout.TakeTarget(palm, chest.position, chest.rotation, pouches, _hasMag, PreferredType(hand),
                 Fit.PouchReach);
             if (i < 0) return false;
             var type = pouches[i].Type;
@@ -161,9 +160,7 @@ namespace VRFPS.Weapons
                 mag = new MagazineState(new ItemId(uint.MaxValue - (uint)hand), type, WeaponCatalog.MagazineCapacity(type));
             else
             {
-                mag = null;
-                foreach (var m in _mags.Mirror.PouchMags(type))
-                    if (!IsPendingTake(m.Id) && (mag == null || m.Rounds > mag.Rounds)) mag = m;
+                mag = Shown(type);
                 if (mag == null) return false;
             }
             Grabbed(hand, mag, palm);
@@ -253,8 +250,7 @@ namespace VRFPS.Weapons
             int i = (int)hand;
             var palm = _avatar.Hand(hand) ? _avatar.Hand(hand).position : transform.position;
             var chest = _avatar.Head ? ChestOrigin() : default;
-            bool onChest = _avatar.Head && ChestLayout.StoreTarget(palm, chest.position, chest.rotation, _mags.Pouches, m.Type,
-                t => _mags.Mirror.Settings.Mode != GameMode.Creative && _mags.Mirror.PouchMags(t).Count >= ChestLayout.PouchCapacity) >= 0;
+            bool onChest = _avatar.Head && ChestLayout.StoreTarget(palm, chest.position, chest.rotation, _mags.Pouches, m.Type, _pouchFull) >= 0;
             var pose = _magViews.TryGetValue(m.Id, out var v) && v
                 ? new Pose(v.transform.position, v.transform.rotation)
                 : new Pose(palm, _avatar.GripFrame(hand).rotation);
@@ -273,8 +269,8 @@ namespace VRFPS.Weapons
         {
             if (!_mags || PouchView(t) == null) return null;
             if (_mags.Mirror.Settings.Mode == GameMode.Creative) return "∞";
-            int n = _mags.Mirror.PouchMags(t).Count;
-            return n >= 2 ? $"×{n}" : null;
+            int n = _mags.Mirror.PouchCount(t);
+            return n >= 2 ? CountText.Times(n) : null;
         }
 
         void Awake()
@@ -285,6 +281,8 @@ namespace VRFPS.Weapons
             _loadout = GetComponent<PlayerLoadout>();
             _shells = GetComponent<ShellBandolier>();
             _loose = GetComponent<LooseRounds>();
+            _hasMag = HasMag;
+            _pouchFull = PouchFull;
         }
 
         LooseRounds _loose;
@@ -293,10 +291,7 @@ namespace VRFPS.Weapons
         MagazineState Shown(AmmoType t)
         {
             if (!_mags) return null;
-            MagazineState best = null;
-            foreach (var m in _mags.Mirror.PouchMags(t))
-                if (!IsPendingTake(m.Id) && (best == null || m.Rounds > best.Rounds)) best = m;
-            return best;
+            return _mags.Mirror.Fullest(t, _pending[0]?.Mag.Id ?? ItemId.None, _pending[1]?.Mag.Id ?? ItemId.None);
         }
 
         void LateUpdate()
@@ -324,7 +319,7 @@ namespace VRFPS.Weapons
                 var v = ViewFor(m);
                 if (v) { v.transform.SetPositionAndRotation(pose.position, pose.rotation); v.ShowRounds(m.Rounds); }
             }
-            foreach (HandSide hand in new[] { HandSide.Left, HandSide.Right })
+            foreach (HandSide hand in BothHands.Sides)
             {
                 var m = Carried(hand);
                 var v = m != null ? ViewFor(m) : null;
@@ -420,9 +415,8 @@ namespace VRFPS.Weapons
                 {
                     var carried = Carried(hand);
                     int p = carried != null
-                        ? ChestLayout.StoreTarget(palmT.position, head, yaw, pouches, carried.Type,
-                            t => _mags.Mirror.Settings.Mode != GameMode.Creative && _mags.Mirror.PouchMags(t).Count >= ChestLayout.PouchCapacity)
-                        : ChestLayout.TakeTarget(palmT.position, head, yaw, pouches, HasMag, PreferredType(hand), Fit.PouchReach);
+                        ? ChestLayout.StoreTarget(palmT.position, head, yaw, pouches, carried.Type, _pouchFull)
+                        : ChestLayout.TakeTarget(palmT.position, head, yaw, pouches, _hasMag, PreferredType(hand), Fit.PouchReach);
                     if (p >= 0) lit = pouches[p].Type;
                 }
                 if (lit.HasValue && lit != _litBy[i]) Haptics.Pulse(hand, 0.1f, 0.015f);
@@ -446,7 +440,7 @@ namespace VRFPS.Weapons
             }
             var label = _heldLabels[i];
             label.gameObject.SetActive(true);
-            label.text = m.Rounds.ToString();
+            label.text = CountText.Plain(m.Rounds);
             var pos = v.transform.position + Vector3.up * 0.035f;
             label.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(pos - head, Vector3.up));
         }

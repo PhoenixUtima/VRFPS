@@ -123,8 +123,13 @@ namespace VRFPS.Weapons
             if (!IsSpawned) return;
             if (!IsOwner) return;
 
-            OwnerTick(h => _inputs && _inputs.TriggerHeld(h), Time.time);
+            OwnerTick(_trigger ??= TriggerHeld, Time.time);
         }
+
+        bool TriggerHeld(HandSide h) => _inputs && _inputs.TriggerHeld(h);
+        Func<HandSide, bool> _trigger; // gardée, comme ce qui suit : relu à chaque image
+        readonly HashSet<ItemId> _heldNow = new HashSet<ItemId>();
+        readonly bool[] _pressed = new bool[2];
 
         /// <summary>
         /// Propriétaire : chaque arme tenue par sa poignée suit la gâchette de cette main (contrôle de tir, clic à vide,
@@ -134,25 +139,25 @@ namespace VRFPS.Weapons
         {
             if (!IsOwner || !IsSpawned || !_loadout) return;
             var held = _loadout.Held;
-            var heldNow = new HashSet<ItemId>();
+            _heldNow.Clear();
             foreach (var item in held.Items)
             {
                 if (!_loadout.Inventory.Contains(item)) continue; // état partagé pas encore publié
-                heldNow.Add(item);
+                _heldNow.Add(item);
                 if (!_ownerLastHeld.Contains(item)) Control(item).SetMode(_loadout.Inventory.Get(item).Mode);
             }
             _ownerLastHeld.Clear();
-            _ownerLastHeld.UnionWith(heldNow);
+            foreach (var item in _heldNow) _ownerLastHeld.Add(item);
 
             bool sole = held.Items.Count == 1;
-            var pressed = new bool[2];
-            foreach (var (item, hand) in held.Triggers)
+            _pressed[0] = _pressed[1] = false;
+            foreach (var item in held.Items)
             {
-                if (!heldNow.Contains(item)) continue;
+                if (!_heldNow.Contains(item) || !(held.For(item).GripHand is HandSide hand)) continue;
                 bool down = triggerHeld(hand);
                 if (_action && _action.IsOpen(item)) down = false; // glissière tirée à la main : la gâchette ne fait rien
                 if (sole && _pointer && _pointer.ConsumeTrigger(down)) down = false; // écran visé : clic, aucune balle
-                pressed[(int)hand] = down;
+                _pressed[(int)hand] = down;
                 var model = _loadout.Inventory.Get(item).Model;
                 var fire = Control(item);
                 var chamber = _mags.Mirror.Chamber(item);
@@ -169,8 +174,8 @@ namespace VRFPS.Weapons
                 Haptics.Pulse(hand, 0.7f, 0.06f);
                 if (held.For(item).SupportHand is HandSide support) Haptics.Pulse(support, 0.35f, 0.05f);
             }
-            _triggerWasHeld[0] = pressed[0];
-            _triggerWasHeld[1] = pressed[1];
+            _triggerWasHeld[0] = _pressed[0];
+            _triggerWasHeld[1] = _pressed[1];
         }
 
         /// <summary>

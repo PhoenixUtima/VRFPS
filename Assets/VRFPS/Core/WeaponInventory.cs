@@ -55,7 +55,7 @@ namespace VRFPS.Core
 
         public ulong Owner { get; }
         /// <summary>Armes portées, dans l'ordre d'arrivée.</summary>
-        public IReadOnlyList<ItemId> All => _all;
+        public ReadList<ItemId> All => _all;
         public bool Contains(ItemId item) => _states.ContainsKey(item);
         public WeaponState Get(ItemId item) => _states[item];
         public WeaponLocation Location(ItemId item) => _loc[item];
@@ -92,8 +92,9 @@ namespace VRFPS.Core
         {
             get
             {
-                var held = Held;
-                return held.Count == 1 ? held[0] : (ItemId?)null;
+                var l = InHand(HandSide.Left);
+                var r = InHand(HandSide.Right);
+                return l.HasValue == r.HasValue ? null : l ?? r;
             }
         }
 
@@ -118,7 +119,12 @@ namespace VRFPS.Core
         }
 
         /// <summary>Exemplaires de ce modèle portés.</summary>
-        public int CountOf(WeaponId model) => _all.Count(i => _states[i].Model == model);
+        public int CountOf(WeaponId model)
+        {
+            int n = 0;
+            foreach (var item in _all) if (_states[item].Model == model) n++;
+            return n;
+        }
 
         /// <summary>Un étui libre accepte-t-il ce modèle (dos pour les armes longues, cuisse pour le pistolet) ?</summary>
         public bool HasFreeHolster(WeaponId model) => FreeHolster(model).HasValue;

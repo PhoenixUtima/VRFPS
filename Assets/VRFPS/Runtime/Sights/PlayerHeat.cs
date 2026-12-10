@@ -69,8 +69,8 @@ namespace VRFPS.Sights
 
         bool SameViews()
         {
-            var now = _rig ? _rig.Views : null;
-            int n = now != null ? now.Count : 0;
+            var now = _rig ? _rig.Views : default;
+            int n = now.Count;
             if (n != _views.Count) return false;
             for (int i = 0; i < n; i++) if (now[i] != _views[i]) return false;
             return true;

@@ -347,8 +347,9 @@ namespace VRFPS.Core
                 var x = side * edge;
                 float hd = dims.TorsoDepth * 0.5f, pd = dims.PelvisDepth * 0.5f;
                 Vector3 P(Vector3 origin, Quaternion rot, float y, float z) => inv * (origin + rot * new Vector3(x, y, z) - center);
-                front = Mathf.Max(front, MaxZInBand(P(t.Neck, t.TorsoRot, 0f, hd), P(t.Neck, t.TorsoRot, -dims.TorsoLength, hd), -half, half) ?? float.MinValue,
-                    MaxZInBand(P(t.Pelvis, t.PelvisRot, 0f, pd), P(t.Pelvis, t.PelvisRot, -dims.PelvisHeight, pd), -half, half) ?? float.MinValue);
+                // Deux Max à deux valeurs : à trois, Mathf.Max alloue un tableau (appelé plusieurs fois par image).
+                front = Mathf.Max(front, MaxZInBand(P(t.Neck, t.TorsoRot, 0f, hd), P(t.Neck, t.TorsoRot, -dims.TorsoLength, hd), -half, half) ?? float.MinValue);
+                front = Mathf.Max(front, MaxZInBand(P(t.Pelvis, t.PelvisRot, 0f, pd), P(t.Pelvis, t.PelvisRot, -dims.PelvisHeight, pd), -half, half) ?? float.MinValue);
             }
             return front > float.MinValue ? front : dims.TorsoDepth * 0.5f;
         }

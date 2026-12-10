@@ -33,11 +33,13 @@ namespace VRFPS.Range
         float NearestHand()
         {
             float best = float.PositiveInfinity;
-            foreach (var client in NetworkManager.ConnectedClientsList)
+            var clients = NetworkManager.ConnectedClientsList;
+            for (int i = 0; i < clients.Count; i++)
             {
+                var client = clients[i];
                 var avatar = client.PlayerObject ? client.PlayerObject.GetComponent<PlayerAvatar>() : null;
                 if (!avatar) continue;
-                foreach (HandSide side in new[] { HandSide.Left, HandSide.Right })
+                foreach (HandSide side in BothHands.Sides)
                 {
                     var hand = avatar.Hand(side);
                     if (hand) best = Mathf.Min(best, Vector3.Distance(hand.position, transform.position));

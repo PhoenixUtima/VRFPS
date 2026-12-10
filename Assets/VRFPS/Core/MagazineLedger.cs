@@ -19,8 +19,8 @@ namespace VRFPS.Core
         long _dropCount;
 
         public AmmoSettings Settings { get; }
-        public IReadOnlyList<MagazineState> Magazines => _mags;
-        public IReadOnlyList<ChamberState> Chambers => _chambers;
+        public ReadList<MagazineState> Magazines => _mags;
+        public ReadList<ChamberState> Chambers => _chambers;
         /// <summary>Cartouches de fusil à pompe sur la cartouchière.</summary>
         public int ChestShells { get; private set; }
         /// <summary>Mains qui tiennent une cartouche de fusil à pompe : bit 1 = gauche, bit 2 = droite.</summary>
@@ -493,6 +493,29 @@ namespace VRFPS.Core
         public IReadOnlyList<MagazineState> PouchMags(AmmoType type) =>
             _mags.Where(m => m.Where == MagLocation.Chest && m.Type == type).OrderBy(m => m.Slot).ToList();
 
+        /// <summary>Nombre de chargeurs dans la poche de ce type.</summary>
+        public int PouchCount(AmmoType type)
+        {
+            int n = 0;
+            foreach (var m in _mags) if (m.Where == MagLocation.Chest && m.Type == type) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// Chargeur que la main prendrait dans la poche de ce type : le plus plein, à égalité le plus petit rang, sans
+        /// compter ces deux-là (déjà pris, en attente de l'hôte) ; null si la poche est vide.
+        /// </summary>
+        public MagazineState Fullest(AmmoType type, ItemId except, ItemId exceptToo)
+        {
+            MagazineState best = null;
+            foreach (var m in _mags)
+            {
+                if (m.Where != MagLocation.Chest || m.Type != type || m.Id == except || m.Id == exceptToo) continue;
+                if (best == null || m.Rounds > best.Rounds || (m.Rounds == best.Rounds && m.Slot < best.Slot)) best = m;
+            }
+            return best;
+        }
+
         void CompactPouch(AmmoType type)
         {
             var pouch = PouchMags(type);
@@ -538,7 +561,7 @@ namespace VRFPS.Core
             var m = InHand(hand);
             if (m == null) return false;
             if (Settings.Mode == GameMode.Creative) { _mags.Remove(m); return true; }
-            int n = PouchMags(m.Type).Count;
+            int n = PouchCount(m.Type);
             if (n >= ChestLayout.PouchCapacity) return false;
             m.Where = MagLocation.Chest;
             m.Slot = n;

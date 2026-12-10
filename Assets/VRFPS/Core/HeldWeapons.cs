@@ -12,7 +12,7 @@ namespace VRFPS.Core
         readonly List<ItemId> _items = new List<ItemId>(2);
         readonly Dictionary<ItemId, GripModel> _grips = new Dictionary<ItemId, GripModel>();
 
-        public IReadOnlyList<ItemId> Items => _items;
+        public ReadList<ItemId> Items => _items;
         public bool Holds(ItemId item) => _grips.ContainsKey(item);
 
         /// <summary>Prise de cette arme (KeyNotFoundException si elle n'est pas tenue).</summary>
