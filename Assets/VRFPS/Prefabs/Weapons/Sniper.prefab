@@ -472,6 +472,8 @@ MonoBehaviour:
   Magazine: {fileID: 3239598037949390656}
   MagWellGlow: {fileID: 6415443657322682607}
   ActionMoving: {fileID: 8503554998677321281}
+  TiltingBarrel: {fileID: 0}
+  BarrelRest: {x: 0, y: 0, z: 0}
   ActionAxis: {x: 0, y: 0, z: -1}
   ActionZone: {fileID: 4613813950997835747}
   BoltLift: {fileID: 5963566356188231124}

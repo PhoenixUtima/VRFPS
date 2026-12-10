@@ -75,9 +75,10 @@ namespace VRFPS.EditorTools
             var mag = new MeshKit();
             var slide = new MeshKit();   // pièce mobile : glissière du pistolet, pompe du fusil à pompe, manchon du verrou
             var lift = new MeshKit();    // verrou : levier et corps, tournent autour de l'axe du canon (origine sur l'axe)
+            var barrel = new MeshKit();  // canon basculant du pistolet (origine au pivot, près de la bouche)
             switch (spec.Id)
             {
-                case WeaponId.Pistol: Pistol(model, irons, mag, slide, d); break;
+                case WeaponId.Pistol: Pistol(model, irons, mag, slide, barrel, d); break;
                 case WeaponId.Rifle: Rifle(model, irons, mag, slide, d); break;
                 case WeaponId.Shotgun: Shotgun(model, irons, slide, d); break;
                 default: Sniper(model, irons, mag, slide, lift, d); break;
@@ -93,8 +94,17 @@ namespace VRFPS.EditorTools
                 // Toute la glissière se prend pour la manœuvrer (pas seulement les stries arrière).
                 v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", new Vector3(0f, 0.055f, 0.058f), new Vector3(0.032f, 0.036f, 0.212f));
                 sightsParent = v.ActionMoving;
-                // Balle chambrée (E11 : vraie cartouche), dans l'axe du canon ; l'étui dépasse en arrière du bloc de culasse.
+                // Canon entier (pièce à part, PAS sur la glissière) : origine au pivot près de la bouche ; ActionAnimator le
+                // fait reculer de 3 mm avec la glissière puis basculer (arrière vers le bas).
+                var pivot = PistolBarrelPivot(d);
+                var b = barrel.Build("Barrel", root.transform, $"{MeshDir}/{spec.Id}_Barrel.asset", mats);
+                b.transform.localPosition = pivot;
+                v.TiltingBarrel = b.transform;
+                v.BarrelRest = pivot;
+                // Balle chambrée (E11 : vraie cartouche), dans la chambre du canon ; l'étui dépasse de 3 mm à l'arrière
+                // (contre la face de culasse au repos). Elle suit le canon quand il bascule.
                 v.ChamberRound = ChamberRoundAt(AmmoType.Pistol9, root.transform, new Vector3(0f, d.BoreY, -0.008f));
+                v.ChamberRound.transform.SetParent(v.TiltingBarrel, true);
                 v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.012f, d.BoreY + 0.004f, 0.004f));
                 // Main de soutien : poing sous le talon (le talon du chargeur descend à y = −0,077).
                 v.SupportHold = Point(root, "SupportHold", new Vector3(0f, -0.081f, -0.030f));
@@ -510,18 +520,56 @@ namespace VRFPS.EditorTools
 
         // ---------- Pistolet ----------
 
-        static void Pistol(MeshKit k, MeshKit ir, MeshKit mag, MeshKit sl, Dims d)
+        /// <summary>Pivot du canon basculant du pistolet (repère de l'arme), près de la bouche.</summary>
+        static Vector3 PistolBarrelPivot(Dims d) => new Vector3(0f, d.BoreY, 0.150f);
+
+        /// <summary>Section (x, y) extrudée le long de z entre z0 et z1 (parois de glissière, capot de canon).</summary>
+        static void ExtrudeZ(MeshKit m, int sub, IList<Vector2> xy, float z0, float z1, float c = 0f, int edgeSub = -1)
+        {
+            // Repère tourné : x local → z de l'arme, z local → −x de l'arme ; le profil (z, y) d'Extrude reçoit donc (−x, y).
+            var p = new List<Vector2>(xy.Count);
+            foreach (var q in xy) p.Add(new Vector2(-q.x, q.y));
+            m.At(Vector3.zero, Quaternion.Euler(0f, -90f, 0f), () => m.Extrude(sub, p, z0, z1, c, edgeSub));
+        }
+
+        static void Pistol(MeshKit k, MeshKit ir, MeshKit mag, MeshKit sl, MeshKit barrel, Dims d)
         {
             float by = d.BoreY;
-            // Glissière (pièce mobile) ouverte sur la fenêtre d'éjection (côté droit, z 0,012 → 0,052) : arrière, avant,
-            // flanc gauche et fond. Le canon (fixe) remplit la fenêtre : on voit la balle entre lui et la glissière tirée.
-            sl.Extrude(Met, Fillet(3, P(-0.044f, 0.040f, 0.0015f), P(0.012f, 0.040f), P(0.012f, 0.070f), P(-0.040f, 0.070f, 0.003f),
+            // Glissière (pièce mobile), creuse au milieu : arrière plein jusqu'à la face de culasse (z −0,008), avant plein
+            // (z 0,052 → bouche), et entre les deux des parois (flanc gauche, dessus, flanc droit percé de la fenêtre
+            // d'éjection z 0,008 → 0,042, y 0,049 → dessus, qui mord sur l'arête droite du dessus). Pas de fond : la carcasse
+            // ferme dessous. Les parois s'enfoncent de 2,5 mm dans les parties pleines (comblent leurs chanfreins).
+            sl.Extrude(Met, Fillet(3, P(-0.044f, 0.040f, 0.0015f), P(-0.008f, 0.040f), P(-0.008f, 0.070f), P(-0.040f, 0.070f, 0.003f),
                 P(-0.046f, 0.064f, 0.002f)), -0.013f, 0.013f, 0.0025f, Worn);
             sl.Extrude(Met, Fillet(3, P(0.052f, 0.040f), P(0.160f, 0.040f, 0.0015f), P(0.160f, 0.064f, 0.003f), P(0.150f, 0.070f, 0.004f),
                 P(0.052f, 0.070f)), -0.013f, 0.013f, 0.0025f, Worn);
-            sl.Box(Met, new Vector3(-0.0105f, 0.055f, 0.032f), new Vector3(0.005f, 0.030f, 0.040f), 0.0005f, default, Worn);
-            sl.Box(Met, new Vector3(0.0025f, 0.0445f, 0.032f), new Vector3(0.021f, 0.009f, 0.040f), 0.0005f, default, Worn);
-            k.Box(Steel, new Vector3(0.002f, 0.0575f, 0.032f), new Vector3(0.020f, 0.017f, 0.040f), 0.0006f); // bloc de culasse du canon
+            const float wz0 = -0.0105f, wz1 = 0.0545f, portZ0 = 0.008f, portZ1 = 0.042f, portY = 0.0495f;
+            // Arêtes extérieures (chanfreins 2,5 mm, comme les parties pleines) et biseaux de la fenêtre : prismes à part en
+            // métal usé, posés dans l'encoche laissée par la section principale.
+            void Worn3(Vector2 a, Vector2 b, Vector2 c, float z0, float z1) => ExtrudeZ(sl, Worn, new[] { a, b, c }, z0, z1);
+            // Flanc gauche + dessus (l'arête droite du dessus est taillée en biseau par la fenêtre).
+            ExtrudeZ(sl, Met, new[] { V(-0.010f, 0.040f), V(-0.0105f, 0.040f), V(-0.0105f, 0.0425f), V(-0.013f, 0.0425f), V(-0.013f, 0.0675f),
+                V(-0.0105f, 0.0675f), V(-0.0105f, 0.070f), V(0.0050f, 0.070f), V(0.0050f, 0.066f), V(-0.010f, 0.066f) }, wz0, wz1);
+            Worn3(V(-0.0105f, 0.040f), V(-0.013f, 0.0425f), V(-0.0105f, 0.0425f), wz0, wz1);
+            Worn3(V(-0.013f, 0.0675f), V(-0.0105f, 0.070f), V(-0.0105f, 0.0675f), wz0, wz1);
+            Worn3(V(0.0050f, 0.070f), V(0.0065f, 0.070f), V(0.0050f, 0.066f), portZ0, portZ1);
+            // Flanc droit sous la fenêtre (bord biseauté).
+            ExtrudeZ(sl, Met, new[] { V(0.010f, 0.040f), V(0.0105f, 0.040f), V(0.0105f, 0.0425f), V(0.013f, 0.0425f), V(0.013f, portY - 0.0005f),
+                V(0.0115f, portY - 0.0005f), V(0.0115f, portY + 0.001f), V(0.010f, portY + 0.001f) }, wz0, wz1);
+            Worn3(V(0.0105f, 0.040f), V(0.013f, 0.0425f), V(0.0105f, 0.0425f), wz0, wz1);
+            Worn3(V(0.013f, portY - 0.0005f), V(0.0115f, portY + 0.001f), V(0.0115f, portY - 0.0005f), portZ0, portZ1);
+            // Flanc droit et coin du dessus, derrière et devant la fenêtre.
+            var corner = new[] { V(0.010f, portY - 0.0005f), V(0.013f, portY - 0.0005f), V(0.013f, 0.0675f), V(0.0105f, 0.0675f), V(0.0105f, 0.070f), V(0.0050f, 0.070f),
+                V(0.0050f, 0.066f), V(0.010f, 0.066f) };
+            ExtrudeZ(sl, Met, corner, wz0, portZ0);
+            ExtrudeZ(sl, Met, corner, portZ1, wz1);
+            Worn3(V(0.013f, 0.0675f), V(0.0105f, 0.070f), V(0.0105f, 0.0675f), wz0, portZ0);
+            Worn3(V(0.013f, 0.0675f), V(0.0105f, 0.070f), V(0.0105f, 0.0675f), portZ1, wz1);
+            // Face de culasse : percuteur.
+            sl.Cylinder(Rub, new Vector3(0f, by, 0f), default, 0.0011f, -0.0086f, -0.00795f, 0f, 12);
+            // Bague de canon sur la face avant : le canon (pièce à part) sort au travers.
+            sl.Tube(Steel, new Vector3(0f, by, 0f), default, 0.0076f, 0.0062f, 0.1575f, 0.1603f, 0.0005f, 32);
+            PistolBarrel(barrel, d);
             for (int sx = -1; sx <= 1; sx += 2)
             {
                 for (int i = 0; i < 7; i++)
@@ -529,11 +577,7 @@ namespace VRFPS.EditorTools
                 for (int i = 0; i < 5; i++)
                     sl.Box(Met, new Vector3(sx * 0.0132f, 0.056f, 0.114f + i * 0.0042f), new Vector3(0.0012f, 0.016f, 0.0018f), 0.0005f, default, Worn);
             }
-            k.Box(Steel, new Vector3(0f, 0.0686f, 0.032f), new Vector3(0.016f, 0.0042f, 0.040f), 0.0008f);
-            k.Box(Steel, new Vector3(0.0128f, 0.059f, 0.032f), new Vector3(0.0012f, 0.016f, 0.036f), 0.0004f);
-            // Bouche : couronne du canon, âme sombre, bouchon de ressort.
-            k.Tube(Steel, new Vector3(0f, by, 0f), default, 0.0058f, 0.0046f, 0.150f, 0.1606f, 0.0005f, 28);
-            k.Cylinder(Rub, new Vector3(0f, by, 0f), default, 0.0047f, 0.150f, 0.158f, 0f, 20);
+            // Bouchon de ressort sous la bague.
             sl.Cylinder(Steel, new Vector3(0f, 0.0455f, 0f), default, 0.0042f, 0.148f, 0.1585f, 0.0006f, 20);
             // Plaque d'optique et son rail.
             k.Box(Met, new Vector3(0f, 0.0715f, 0.070f), new Vector3(0.019f, 0.003f, 0.032f), 0.0008f, default, Worn);
@@ -568,6 +612,38 @@ namespace VRFPS.EditorTools
             for (int sx = -1; sx <= 1; sx += 2)
                 ir.Box(Met, new Vector3(sx * 0.0048f, 0.0735f, -0.036f), new Vector3(0.0055f, 0.007f, 0.007f), 0.0008f, default, Worn);
             ir.Box(Met, new Vector3(0f, 0.0732f, 0.150f), new Vector3(0.003f, 0.0065f, 0.004f), 0.0006f, default, Worn);
+        }
+
+        /// <summary>
+        /// Canon entier du pistolet (pièce basculante), dessiné en coordonnées de l'arme puis ramené au pivot : chambre
+        /// creuse ouverte à l'arrière (on y voit l'étui), capot qui remplit la fenêtre d'éjection au repos, tenon dessous,
+        /// tube jusqu'à la bouche, âme sombre.
+        /// </summary>
+        static void PistolBarrel(MeshKit barrel, Dims d)
+        {
+            float by = d.BoreY;
+            barrel.At(-PistolBarrelPivot(d), () =>
+            {
+                var axis = new Vector3(0f, by, 0f);
+                // Chambre (Ø ext. 13,6 mm, int. 10,4 mm) puis cône vers le tube (Ø 11,6 / 9,2 mm) ; profil (z, rayon) fermé :
+                // face arrière, extérieur vers l'avant, bouche, alésage vers l'arrière (raccord de chambre), chanfrein d'entrée.
+                barrel.Lathe(Steel, axis, default, new[]
+                {
+                    V(-0.005f, 0.0056f), V(-0.005f, 0.0063f), V(-0.0045f, 0.0068f), V(0.028f, 0.0068f), V(0.032f, 0.0058f),
+                    V(0.1601f, 0.0058f), V(0.1606f, 0.0053f), V(0.1606f, 0.0046f), V(0.0160f, 0.0046f), V(0.0125f, 0.0052f),
+                    V(-0.0046f, 0.0052f), V(-0.005f, 0.0056f),
+                }, 32, 30f);
+                // Capot : bloc à dessus plat (juste sous le dessus intérieur de la glissière), qui chevauche la chambre.
+                float yb = by - 0.003f, ra = 0.0066f, hw = 0.0085f, top = 0.0655f;
+                float a0 = Mathf.Asin((yb - by) / ra) * Mathf.Rad2Deg;
+                var hood = new List<Vector3> { P(-hw, yb), P(-hw, top, 0.0015f), P(hw, top, 0.0015f), P(hw, yb) };
+                foreach (var q in Arc(new Vector2(0f, by), ra, a0, 180f - a0, 16)) hood.Add(P(q.x, q.y));
+                ExtrudeZ(barrel, Steel, Fillet(3, hood.ToArray()), -0.005f, 0.030f, 0.0006f);
+                // Tenon sous la chambre.
+                barrel.Box(Steel, new Vector3(0f, 0.048f, 0.007f), new Vector3(0.0075f, 0.009f, 0.016f), 0.0008f);
+                // Âme sombre à la bouche.
+                barrel.Cylinder(Rub, axis, default, 0.00455f, 0.150f, 0.1575f, 0f, 20); // en retrait : on voit le bord de l'âme
+            });
         }
 
         // ---------- Fusil d'assaut ----------

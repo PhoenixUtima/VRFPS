@@ -184,14 +184,24 @@ namespace VRFPS.EditorTools
             float max = VRFPS.Core.ActionRules.For(VRFPS.Core.WeaponId.Pistol).MaxTravel;
             var c = go.transform.TransformPoint(new Vector3(0f, 0.03f, 0.05f));
             var port = go.transform.TransformPoint(new Vector3(0f, 0.055f, 0.03f));
+            Shoot(cam, c + new Vector3(0.32f, 0.05f, 0.02f), c, "pistol_warmup", 32f); // 1er rendu (ombres pas prêtes) jeté
+            File.Delete($"{OutDir}/pistol_warmup.png");
             foreach (var (t, tag) in new[] { (0f, "rest"), (max * 0.5f, "half"), (max, "back") })
             {
                 view.ActionMoving.localPosition = view.ActionAxis * t;
+                if (view.TiltingBarrel) // canon basculant posé comme en jeu (ActionAnimator.Place)
+                {
+                    var (bk, dg) = VRFPS.Core.BarrelTilt.Pose(t);
+                    view.TiltingBarrel.localPosition = view.BarrelRest + view.ActionAxis * bk;
+                    view.TiltingBarrel.localRotation = Quaternion.Euler(-dg, 0f, 0f);
+                }
                 view.ChamberRound.SetActive(t > 0f);
                 Shoot(cam, c + new Vector3(0.32f, 0.05f, 0.02f), c, $"pistol_{tag}_right", 32f);
                 Shoot(cam, c + new Vector3(-0.32f, 0.05f, 0.02f), c, $"pistol_{tag}_left", 32f);
                 Shoot(cam, port + new Vector3(0.14f, 0.10f, -0.03f), port, $"pistol_{tag}_port", 26f);
                 Shoot(cam, port + new Vector3(0.02f, 0.05f, -0.16f), port, $"pistol_{tag}_rear", 26f);
+                var muzzle = go.transform.TransformPoint(new Vector3(0f, 0.055f, 0.145f));
+                Shoot(cam, muzzle + new Vector3(0.10f, 0.05f, 0.09f), muzzle, $"pistol_{tag}_muzzle", 24f);
             }
             Object.DestroyImmediate(go);
             Debug.Log("[VRFPS] captures pistolet OK");
