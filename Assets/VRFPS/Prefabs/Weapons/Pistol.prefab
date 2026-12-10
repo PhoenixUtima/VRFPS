@@ -250,6 +250,8 @@ MonoBehaviour:
   SupportHold: {fileID: 6181113845389678437}
   LoadingPort: {fileID: 0}
   EjectionBolt: {fileID: 0}
+  EjectionBoltBody: {fileID: 0}
+  ChamberRoundRest: {x: 0, y: 0, z: 0}
   EjectionPortLength: 0
 --- !u!1 &1349700559151500631
 GameObject:

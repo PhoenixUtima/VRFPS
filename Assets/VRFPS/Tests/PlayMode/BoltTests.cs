@@ -251,7 +251,7 @@ namespace VRFPS.Tests
             yield return Rotate(55f);
             yield return Pull(0.03f);
             Assert.IsTrue(HostRig.Current.ChamberRound.activeSelf, "balle visible dans la fenêtre");
-            Assert.Less(HostRig.Current.EjectionBolt.localScale.z, 1f, "le verrou découvre la fenêtre");
+            Assert.Greater(-HostRig.Current.EjectionBoltBody.localPosition.z, 0.01f, "le verrou recule et découvre la fenêtre");
             yield return Pull(-0.03f);
             yield return HostReply();
             Assert.IsFalse(HostRig.Current.ChamberRound.activeSelf);

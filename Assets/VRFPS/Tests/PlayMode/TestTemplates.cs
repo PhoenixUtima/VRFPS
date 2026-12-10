@@ -76,9 +76,11 @@ namespace VRFPS.Tests
                     bz.transform.SetParent(v.ActionMoving, false);
                     v.LoadingPort = Child(go.transform, "LoadingPort", new Vector3(0f, 0.03f, 0.09f));
                     v.EjectionBolt = Child(go.transform, "EjectionBolt", new Vector3(0.016f, 0.07f, 0.015f));
+                    v.EjectionBoltBody = Child(v.EjectionBolt, "BoltBody", Vector3.zero);
                     v.EjectionPortLength = 0.05f;
                     v.ChamberRound = Child(go.transform, "ChamberRound", new Vector3(0.007f, 0.07f, 0.04f)).gameObject;
                     v.ChamberRound.SetActive(false);
+                    v.ChamberRoundRest = v.ChamberRound.transform.localPosition;
                 }
                 if ((WeaponId)i == WeaponId.Rifle)
                 {
@@ -90,9 +92,11 @@ namespace VRFPS.Tests
                     az.isTrigger = true; az.size = new Vector3(0.045f, 0.025f, 0.03f);
                     v.ActionZone = az;
                     v.EjectionBolt = Child(go.transform, "EjectionBolt", new Vector3(0.0125f, 0.075f, 0.001f));
+                    v.EjectionBoltBody = Child(v.EjectionBolt, "BoltBody", Vector3.zero);
                     v.EjectionPortLength = 0.058f;
                     v.ChamberRound = Child(go.transform, "ChamberRound", new Vector3(0.007f, 0.075f, 0.03f)).gameObject;
                     v.ChamberRound.SetActive(false);
+                    v.ChamberRoundRest = v.ChamberRound.transform.localPosition;
                     v.ChamberPort = Child(go.transform, "ChamberPort", new Vector3(0.03f, 0.075f, 0.03f));
                 }
                 if ((WeaponId)i == WeaponId.Sniper)
@@ -108,9 +112,11 @@ namespace VRFPS.Tests
                     var shroud = az.gameObject.AddComponent<BoxCollider>();
                     shroud.isTrigger = true; shroud.center = new Vector3(-0.04f, 0.02f, -0.04f); shroud.size = new Vector3(0.03f, 0.03f, 0.04f);
                     v.EjectionBolt = Child(go.transform, "EjectionBolt", new Vector3(0.016f, 0.07f, -0.03f));
+                    v.EjectionBoltBody = Child(v.EjectionBolt, "BoltBody", Vector3.zero);
                     v.EjectionPortLength = 0.07f;
                     v.ChamberRound = Child(go.transform, "ChamberRound", new Vector3(0.007f, 0.06f, 0f)).gameObject;
                     v.ChamberRound.SetActive(false);
+                    v.ChamberRoundRest = v.ChamberRound.transform.localPosition;
                 }
                 rig.Prefabs[i] = v;
             }

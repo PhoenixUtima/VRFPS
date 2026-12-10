@@ -85,10 +85,20 @@ namespace VRFPS.Weapons
         /// </summary>
         public Transform LoadingPort;
         /// <summary>
-        /// Fusil à pompe : culasse visible dans la fenêtre d'éjection (côté droit), origine à l'arrière de la fenêtre,
-        /// mise à l'échelle sur z selon la course de la pompe (<see cref="VRFPS.Core.EjectionPort"/>).
+        /// Armes longues : repère fixe de la fenêtre d'éjection (côté droit), origine à l'arrière de la fenêtre. La culasse
+        /// qu'on y voit est son enfant <see cref="EjectionBoltBody"/>.
         /// </summary>
         public Transform EjectionBolt;
+        /// <summary>
+        /// Culasse vue par la fenêtre, enfant de <see cref="EjectionBolt"/> : recule de la course par translation (ses
+        /// détails ne se tassent pas) ; celle du précision tourne aussi avec le levier, autour de l'axe du canon.
+        /// </summary>
+        public Transform EjectionBoltBody;
+        /// <summary>
+        /// Pose de repos de <see cref="ChamberRound"/> (armes longues) : au contrôle de chambre, la balle se tient un jour
+        /// devant la face de la culasse (<see cref="VRFPS.Core.EjectionPort.RoundShift"/>).
+        /// </summary>
+        public Vector3 ChamberRoundRest;
         /// <summary>Longueur de la fenêtre d'éjection (m).</summary>
         public float EjectionPortLength;
 

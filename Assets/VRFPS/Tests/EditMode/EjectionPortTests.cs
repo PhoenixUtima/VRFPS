@@ -16,6 +16,18 @@ namespace VRFPS.Tests
         public void BoltCover_FullStroke_FullyOpen() => Assert.AreEqual(0f, EjectionPort.BoltCover(0.085f, 0.05f));
 
         [Test]
+        public void RoundShift_PressCheck_RoundAGapBeforeTheBoltFace()
+        {
+            const float port = 0.058f, travel = 0.025f;
+            float face = port - travel; // la culasse a reculé de la course
+            float roundRear = EjectionPort.RoundSetback + EjectionPort.RoundShift(travel, port);
+            Assert.AreEqual(EjectionPort.FaceGap, roundRear - face, 1e-6f);
+        }
+
+        [Test]
+        public void RoundShift_WideOpen_RoundAtRest() => Assert.AreEqual(0f, EjectionPort.RoundShift(0.07f, 0.058f));
+
+        [Test]
         public void BoltCover_NoPortOrNegativeTravel_Closed()
         {
             Assert.AreEqual(1f, EjectionPort.BoltCover(-0.01f, 0.05f));

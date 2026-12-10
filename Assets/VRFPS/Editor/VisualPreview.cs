@@ -241,8 +241,7 @@ namespace VRFPS.EditorTools
                 }
                 foreach (var (t, tag) in new[] { (0f, "closed"), (0.025f, "presscheck"), (max, "back") })
                 {
-                    view.ActionMoving.localPosition = view.HandleStaysForward ? Vector3.zero : view.ActionAxis * t;
-                    view.EjectionBolt.localScale = new Vector3(1f, 1f, VRFPS.Core.EjectionPort.BoltCover(t, view.EjectionPortLength));
+                    VRFPS.Weapons.ActionAnimator.Place(view, view.HandleStaysForward ? 0f : t, t, t > 0f ? VRFPS.Core.ActionRules.For(id).LiftDeg : 0f);
                     view.ChamberRound.SetActive(t > 0f);
                     Shoot(cam, side + new Vector3(0.45f, 0.04f, 0f), side, $"longports_{id}_{tag}_right", 30f);
                     Shoot(cam, port + new Vector3(0.11f, 0.06f, -0.02f), port, $"longports_{id}_{tag}_port", 34f);
@@ -270,10 +269,7 @@ namespace VRFPS.EditorTools
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{id}.prefab"));
                 var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
                 float travel = VRFPS.Core.ActionRules.For(id).MaxTravel;
-                if (view.BoltLift) view.BoltLift.localRotation = Quaternion.Euler(0f, 0f, 60f);
-                view.ActionMoving.localPosition = view.HandleStaysForward ? Vector3.zero : view.ActionAxis * travel;
-                if (view.EjectionBolt)
-                    view.EjectionBolt.localScale = new Vector3(1f, 1f, VRFPS.Core.EjectionPort.BoltCover(travel, view.EjectionPortLength));
+                VRFPS.Weapons.ActionAnimator.Place(view, view.HandleStaysForward ? 0f : travel, travel, view.BoltLift ? 60f : 0f);
                 view.ChamberRound.SetActive(true);
                 var at = view.ChamberRound.transform.position;
                 Shoot(cam, at + go.transform.TransformDirection(new Vector3(0.22f, 0.10f, -0.02f)), at, $"openchamber_{id}", 20f);
@@ -548,8 +544,7 @@ namespace VRFPS.EditorTools
             view.ActionMoving.localPosition = Vector3.zero;
             var portAt = view.EjectionBolt.position + go.transform.forward * (view.EjectionPortLength / 2f);
             Shoot(cam, portAt + new Vector3(0.22f, 0.06f, -0.05f), portAt, "port_Shotgun_closed", 30f);
-            view.ActionMoving.localPosition = view.ActionAxis * 0.03f;
-            view.EjectionBolt.localScale = new Vector3(1f, 1f, VRFPS.Core.EjectionPort.BoltCover(0.03f, view.EjectionPortLength));
+            VRFPS.Weapons.ActionAnimator.Place(view, 0.03f, 0.03f, 0f);
             view.ChamberRound.SetActive(true);
             Shoot(cam, portAt + new Vector3(0.22f, 0.06f, -0.05f), portAt, "port_Shotgun_half", 30f);
             Object.DestroyImmediate(go);
@@ -611,13 +606,12 @@ namespace VRFPS.EditorTools
             var eye = c + new Vector3(0.28f, 0.14f, -0.14f);
             Shoot(cam, eye, c, "handle_Rifle_rest", 35f);
             Shoot(cam, eye, c, "handle_Rifle_rest", 35f); // 2e prise : la première sort trop sombre
-            view.ActionMoving.localPosition = view.ActionAxis * VRFPS.Core.ActionRules.For(VRFPS.Core.WeaponId.Rifle).MaxTravel;
-            view.EjectionBolt.localScale = new Vector3(1f, 1f, 0f);
+            float rifleMax = VRFPS.Core.ActionRules.For(VRFPS.Core.WeaponId.Rifle).MaxTravel;
+            VRFPS.Weapons.ActionAnimator.Place(view, rifleMax, rifleMax, 0f);
             Shoot(cam, eye, c, "handle_Rifle_pulled", 35f);
             view.ActionMoving.localPosition = Vector3.zero;
             Shoot(cam, eye, c, "handle_Rifle_locked", 35f);
-            view.ActionMoving.localPosition = view.ActionAxis * 0.025f;
-            view.EjectionBolt.localScale = new Vector3(1f, 1f, VRFPS.Core.EjectionPort.BoltCover(0.025f, view.EjectionPortLength));
+            VRFPS.Weapons.ActionAnimator.Place(view, 0.025f, 0.025f, 0f);
             view.ChamberRound.SetActive(true);
             var portAt = view.EjectionBolt.position + go.transform.forward * (view.EjectionPortLength / 2f);
             Shoot(cam, portAt + new Vector3(0.2f, 0.06f, -0.05f), portAt, "handle_Rifle_presscheck", 30f);
@@ -645,11 +639,10 @@ namespace VRFPS.EditorTools
             Shoot(cam, eye, c, "bolt_Sniper_closed", 35f);
             view.BoltLift.localRotation = Quaternion.Euler(0f, 0f, 60f);
             Shoot(cam, eye, c, "bolt_Sniper_lifted", 35f);
-            view.ActionMoving.localPosition = view.ActionAxis * VRFPS.Core.ActionRules.For(VRFPS.Core.WeaponId.Sniper).MaxTravel;
-            view.EjectionBolt.localScale = new Vector3(1f, 1f, 0f);
+            float sniperMax = VRFPS.Core.ActionRules.For(VRFPS.Core.WeaponId.Sniper).MaxTravel;
+            VRFPS.Weapons.ActionAnimator.Place(view, sniperMax, sniperMax, 60f);
             Shoot(cam, eye, c, "bolt_Sniper_back", 35f);
-            view.ActionMoving.localPosition = view.ActionAxis * 0.03f;
-            view.EjectionBolt.localScale = new Vector3(1f, 1f, VRFPS.Core.EjectionPort.BoltCover(0.03f, view.EjectionPortLength));
+            VRFPS.Weapons.ActionAnimator.Place(view, 0.03f, 0.03f, 60f);
             view.ChamberRound.SetActive(true);
             var portAt = view.EjectionBolt.position + go.transform.forward * (view.EjectionPortLength / 2f);
             Shoot(cam, portAt + new Vector3(0.2f, 0.06f, -0.05f), portAt, "bolt_Sniper_presscheck", 30f);

@@ -22,12 +22,50 @@ namespace VRFPS.Tests
         static WeaponView Load(WeaponId id) =>
             Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{id}.prefab")).GetComponent<WeaponView>();
 
-        /// <summary>Pose comme en jeu (ActionAnimator.Place) : pièce mobile à la course, culasse vue dans la fenêtre.</summary>
-        static void Pose(WeaponView v, float travel)
+        /// <summary>Pose comme en jeu (ActionAnimator.Place) : pièce mobile à la course, levier levé, culasse vue dans la fenêtre.</summary>
+        static void Pose(WeaponView v, float travel) =>
+            ActionAnimator.Place(v, v.HandleStaysForward ? 0f : travel, travel, travel > 0f ? ActionRules.For(v.Id).LiftDeg : 0f);
+
+        /// <summary>z extrême (repère de l'arme) des maillages visibles sous <paramref name="under"/>.</summary>
+        static float ExtremeZ(WeaponView v, Transform under, bool max)
         {
-            v.ActionMoving.localPosition = v.HandleStaysForward ? Vector3.zero : v.ActionAxis * travel;
-            var s = v.EjectionBolt.localScale;
-            v.EjectionBolt.localScale = new Vector3(s.x, s.y, EjectionPort.BoltCover(travel, v.EjectionPortLength));
+            float best = max ? float.NegativeInfinity : float.PositiveInfinity;
+            foreach (var mf in under.GetComponentsInChildren<MeshFilter>())
+            {
+                if (!mf.sharedMesh) continue;
+                var m = v.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                foreach (var p in mf.sharedMesh.vertices)
+                {
+                    float z = m.MultiplyPoint3x4(p).z;
+                    best = max ? Mathf.Max(best, z) : Mathf.Min(best, z);
+                }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Bug 15.5 (2026-12-10) : la culasse vue par la fenêtre recule par translation (ses détails ne se tassent pas) de
+        /// la course voulue, et au contrôle de chambre un jour reste entre sa face et l'arrière de la balle.
+        /// </summary>
+        [Test]
+        public void Prefab_PressCheck_BoltSlidesBack_NotSquashed_GapBeforeRound([ValueSource(nameof(Longs))] WeaponId id)
+        {
+            var v = Load(id);
+            try
+            {
+                Pose(v, 0f);
+                float closedFront = ExtremeZ(v, v.EjectionBolt, true);
+                const float travel = 0.025f;
+                Pose(v, travel);
+                foreach (var mf in v.EjectionBolt.GetComponentsInChildren<MeshFilter>())
+                    Assert.AreEqual(1f, mf.transform.lossyScale.z / v.transform.lossyScale.z, 1e-4f, $"{id} : culasse pas tassée ({mf.name})");
+                float front = ExtremeZ(v, v.EjectionBolt, true);
+                Assert.AreEqual(closedFront - travel, front, 2e-4f, $"{id} : la culasse recule de la course");
+                v.ChamberRound.SetActive(true);
+                float roundRear = ExtremeZ(v, v.ChamberRound.transform, false);
+                Assert.Greater(roundRear - front, 0.001f, $"{id} : un jour devant la balle (face {front:0.0000}, balle {roundRear:0.0000})");
+            }
+            finally { Object.DestroyImmediate(v.gameObject); }
         }
 
         /// <summary>Premier maillage visible touché par le rayon (repère de l'arme) ; null si rien.</summary>

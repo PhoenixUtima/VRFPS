@@ -66,7 +66,8 @@ namespace VRFPS.Tests
         ItemId Rifle => HostLoadout.Inventory.FindModel(WeaponId.Rifle).Value;
         ChamberState Chamber => HostMags.Mirror.Chamber(Rifle);
         static float Handle(WeaponView v) => -v.ActionMoving.localPosition.z;
-        static float Cover(WeaponView v) => v.EjectionBolt.localScale.z;
+        /// <summary>Part de la fenêtre couverte par la culasse, qui recule par translation (EjectionBoltBody).</summary>
+        static float Cover(WeaponView v) => EjectionPort.BoltCover(-v.EjectionBoltBody.localPosition.z, v.EjectionPortLength);
 
         IEnumerator Hold()
         {

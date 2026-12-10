@@ -66,6 +66,8 @@ namespace VRFPS.Tests
         ItemId Shotgun => HostLoadout.Carry(WeaponId.Shotgun);
         ChamberState Chamber => HostMags.Mirror.Chamber(Shotgun);
         static float Travel(WeaponView v) => -v.ActionMoving.localPosition.z;
+        /// <summary>Part de la fenêtre couverte par la culasse, qui recule par translation (EjectionBoltBody).</summary>
+        static float Cover(WeaponView v) => EjectionPort.BoltCover(-v.EjectionBoltBody.localPosition.z, v.EjectionPortLength);
 
         IEnumerator Stand()
         {
@@ -187,17 +189,18 @@ namespace VRFPS.Tests
             var v = HostRig.Current;
             Assert.IsTrue(Chamber.Chambered);
             Assert.IsFalse(v.ChamberRound.activeSelf, "fermée : rien");
-            Assert.AreEqual(1f, v.EjectionBolt.localScale.z, 0.001f, "culasse fermée");
+            Assert.AreEqual(1f, Cover(v), 0.001f, "culasse fermée");
             yield return PullBack(0.04f); // course 3 cm (zone morte 1 cm), sous le seuil de 6 cm
             Assert.IsTrue(v.ChamberRound.activeSelf, "cartouche visible dans la fenêtre");
-            Assert.AreEqual(EjectionPort.BoltCover(Travel(v), v.EjectionPortLength), v.EjectionBolt.localScale.z, 0.01f);
-            Assert.Less(v.EjectionBolt.localScale.z, 0.6f, "la culasse a reculé");
+            Assert.AreEqual(Travel(v), -v.EjectionBoltBody.localPosition.z, 0.001f, "la culasse recule de la course de la pompe");
+            Assert.AreEqual(Vector3.one, v.EjectionBoltBody.localScale, "par translation, sans se tasser");
+            Assert.Less(Cover(v), 0.6f, "la culasse a reculé");
             for (float t = 0f; t < 1f && !(ClientViewOfHostRig.Current && ClientViewOfHostRig.Current.ChamberRound.activeSelf); t += Time.deltaTime) yield return null;
             Assert.IsTrue(ClientViewOfHostRig.Current.ChamberRound.activeSelf, "visible chez le client");
             yield return PullBack(-0.04f);
             yield return null;
             Assert.IsFalse(v.ChamberRound.activeSelf, "refermée");
-            Assert.AreEqual(1f, v.EjectionBolt.localScale.z, 0.001f);
+            Assert.AreEqual(1f, Cover(v), 0.001f);
         }
 
         [UnityTest]

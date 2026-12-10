@@ -173,8 +173,11 @@ namespace VRFPS.Weapons
             return IsOwner ? _localLift : Manual.Value.Lift;
         }
 
-        /// <summary>Pose la pièce mobile : poignée/glissière, levier du verrou, culasse vue dans la fenêtre.</summary>
-        static void Place(WeaponView v, float handle, float travel, float lift)
+        /// <summary>
+        /// Pose la pièce mobile : poignée/glissière, levier du verrou, culasse vue dans la fenêtre (aussi pour les photos et
+        /// les tests de maillage).
+        /// </summary>
+        public static void Place(WeaponView v, float handle, float travel, float lift)
         {
             v.ActionMoving.localPosition = v.ActionAxis * handle;
             if (v.TiltingBarrel)
@@ -184,11 +187,22 @@ namespace VRFPS.Weapons
                 v.TiltingBarrel.localRotation = Quaternion.Euler(-deg, 0f, 0f); // arrière vers le bas, bouche un peu relevée
             }
             if (v.BoltLift) v.BoltLift.localRotation = Quaternion.Euler(0f, 0f, lift);
-            if (v.EjectionBolt)
+            if (v.EjectionBolt && v.EjectionBoltBody)
             {
-                float cover = EjectionPort.BoltCover(travel, v.EjectionPortLength);
-                var s = v.EjectionBolt.localScale;
-                if (!Mathf.Approximately(s.z, cover)) v.EjectionBolt.localScale = new Vector3(s.x, s.y, cover);
+                // Culasse de la fenêtre : translation de la course ; verrou du précision : tourne avec le levier autour de
+                // l'axe du canon (cannelures et tenons suivent).
+                var turn = Quaternion.identity;
+                var axis = Vector3.zero;
+                if (v.BoltLift)
+                {
+                    turn = Quaternion.Euler(0f, 0f, lift);
+                    axis = v.EjectionBolt.InverseTransformPoint(v.BoltLift.position);
+                    axis.z = 0f;
+                }
+                v.EjectionBoltBody.localRotation = turn;
+                v.EjectionBoltBody.localPosition = axis - turn * axis + v.ActionAxis * Mathf.Max(0f, travel);
+                if (v.ChamberRound)
+                    v.ChamberRound.transform.localPosition = v.ChamberRoundRest - v.ActionAxis * EjectionPort.RoundShift(travel, v.EjectionPortLength);
             }
         }
 

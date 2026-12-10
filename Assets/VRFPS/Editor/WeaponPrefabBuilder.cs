@@ -117,17 +117,18 @@ namespace VRFPS.EditorTools
                 // Fenêtre de chargement sous la boîte de culasse, devant le pontet : la cartouche y entre vers le haut.
                 v.LoadingPort = Point(root, "LoadingPort", new Vector3(0f, 0.030f, 0.090f));
                 v.LoadingPort.localRotation = Quaternion.identity;
-                // Culasse dans la fenêtre d'éjection : origine à l'arrière, couvre la fenêtre vers l'avant ; ActionAnimator
-                // la raccourcit quand la pompe recule (la fenêtre s'ouvre par l'avant).
+                // Culasse dans la fenêtre d'éjection : repère à l'arrière de la fenêtre, la culasse le couvre vers l'avant ;
+                // ActionAnimator la recule (translation) quand la pompe recule (la fenêtre s'ouvre par l'avant).
                 var bolt = new MeshKit();
                 ShotgunBolt(bolt, d);
-                v.EjectionBolt = bolt.Build("EjectionBolt", root.transform, $"{MeshDir}/{spec.Id}_Bolt.asset", mats).transform;
-                v.EjectionBolt.localPosition = new Vector3(0.0156f, 0.071f, EjectPortZ0);
+                v.EjectionBolt = Point(root, "EjectionBolt", new Vector3(0.0156f, 0.071f, EjectPortZ0));
+                v.EjectionBoltBody = bolt.Build("BoltBody", v.EjectionBolt, $"{MeshDir}/{spec.Id}_Bolt.asset", mats).transform;
                 v.EjectionPortLength = EjectPortLength;
                 // Cartouche de chambre vue dans la fenêtre (cartouche ou douille tirée, même aspect) : la vraie cartouche
                 // (E11), réduite au diamètre de la chambre, dans l'axe du canon et dans la boîte de culasse creuse (étape
                 // 15.5 : avant, elle passait devant la carcasse), raccourcie pour tenir dans la fenêtre.
-                v.ChamberRound = ChamberRoundAt(AmmoType.Shell12, root.transform, new Vector3(0f, d.BoreY, EjectPortZ0 + 0.001f), 0.87f, 0.77f);
+                v.ChamberRound = ChamberRoundAt(AmmoType.Shell12, root.transform, new Vector3(0f, d.BoreY, EjectPortZ0 + EjectionPort.RoundSetback), 0.87f, 0.77f);
+                v.ChamberRoundRest = v.ChamberRound.transform.localPosition;
             }
             if (spec.Id == WeaponId.Rifle)
             {
@@ -139,12 +140,13 @@ namespace VRFPS.EditorTools
                 v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", new Vector3(0f, 0.0915f, -0.106f), new Vector3(0.045f, 0.025f, 0.030f));
                 var carrier = new MeshKit();
                 RifleCarrier(carrier, d);
-                v.EjectionBolt = carrier.Build("EjectionBolt", root.transform, $"{MeshDir}/{spec.Id}_Carrier.asset", mats).transform;
-                v.EjectionBolt.localPosition = new Vector3(0.0140f, RiflePortY, RiflePortZ0);
+                v.EjectionBolt = Point(root, "EjectionBolt", new Vector3(0.0140f, RiflePortY, RiflePortZ0));
+                v.EjectionBoltBody = carrier.Build("BoltBody", v.EjectionBolt, $"{MeshDir}/{spec.Id}_Carrier.asset", mats).transform;
                 v.EjectionPortLength = RiflePortLength;
                 // Balle de 5,56 dans l'axe du canon, dans la carcasse creuse : vue par la fenêtre au contrôle de chambre
                 // (étape 15.5 ; avant, plaquée devant un fond, elle passait devant la carcasse).
-                v.ChamberRound = ChamberRoundAt(AmmoType.Rifle556, root.transform, new Vector3(0f, d.BoreY, RiflePortZ0 + 0.001f));
+                v.ChamberRound = ChamberRoundAt(AmmoType.Rifle556, root.transform, new Vector3(0f, d.BoreY, RiflePortZ0 + EjectionPort.RoundSetback));
+                v.ChamberRoundRest = v.ChamberRound.transform.localPosition;
                 v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.020f, RiflePortY, RiflePortZ0 + RiflePortLength / 2f));
             }
             if (spec.Id == WeaponId.Sniper)
@@ -163,16 +165,17 @@ namespace VRFPS.EditorTools
                 shroud.isTrigger = true;
                 shroud.center = new Vector3(0f, 0f, -0.129f) - v.ActionZone.transform.localPosition;
                 shroud.size = new Vector3(0.030f, 0.030f, 0.046f);
-                // Fenêtre d'éjection : corps du verrou poli vu par la fenêtre, raccourci quand le verrou recule.
+                // Fenêtre d'éjection : corps du verrou poli vu par la fenêtre, qui recule avec le verrou et tourne avec le levier.
                 var port = new MeshKit();
                 SniperBoltBody(port, d);
-                v.EjectionBolt = port.Build("EjectionBolt", root.transform, $"{MeshDir}/{spec.Id}_PortBolt.asset", mats).transform;
-                v.EjectionBolt.localPosition = new Vector3(0.0186f, d.BoreY + 0.003f, SniperPortZ0);
+                v.EjectionBolt = Point(root, "EjectionBolt", new Vector3(0.0186f, d.BoreY + 0.003f, SniperPortZ0));
+                v.EjectionBoltBody = port.Build("BoltBody", v.EjectionBolt, $"{MeshDir}/{spec.Id}_PortBolt.asset", mats).transform;
                 v.EjectionPortLength = SniperPortLength;
                 // Balle de chambre (étui laiton, pointe cuivrée) dans l'axe du canon, dans la boîte de culasse creuse : vue
                 // entière par la fenêtre verrou ouvert, pointe comprise (retour casque 2026-12-10) ; raccourcie pour tenir
                 // dans la fenêtre (étape 15.5 : avant, plaquée devant un fond, elle passait devant la carcasse).
-                v.ChamberRound = ChamberRoundAt(AmmoType.Sniper308, root.transform, new Vector3(0f, d.BoreY, SniperPortZ0 + 0.001f), 0.96f, 0.78f);
+                v.ChamberRound = ChamberRoundAt(AmmoType.Sniper308, root.transform, new Vector3(0f, d.BoreY, SniperPortZ0 + EjectionPort.RoundSetback), 0.96f, 0.78f);
+                v.ChamberRoundRest = v.ChamberRound.transform.localPosition;
                 v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.026f, d.BoreY + 0.003f, SniperPortZ0 + SniperPortLength / 2f));
             }
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
@@ -743,7 +746,7 @@ namespace VRFPS.EditorTools
         /// <summary>
         /// Culasse du fusil d'assaut vue par la fenêtre (EjectionBolt, origine à l'arrière de la fenêtre, à droite) :
         /// porte-culasse cylindrique dans l'axe du canon, tête de culasse plus fine devant, extracteur, rainures de
-        /// l'assistance de fermeture. Mise à l'échelle sur z selon la course : sa face avant recule dans la carcasse.
+        /// l'assistance de fermeture. Recule de la course (translation) : sa face avant recule dans la carcasse.
         /// </summary>
         static void RifleCarrier(MeshKit m, Dims d)
         {
@@ -850,8 +853,8 @@ namespace VRFPS.EditorTools
 
         /// <summary>
         /// Culasse du fusil à pompe vue par la fenêtre (EjectionBolt, origine à l'arrière de la fenêtre, à droite) : bloc
-        /// cylindrique dans l'axe du canon, face avant un peu plus fine, extracteur. Mise à l'échelle sur z selon la course
-        /// de la pompe : sa face avant recule dans la boîte de culasse.
+        /// cylindrique dans l'axe du canon, face avant un peu plus fine, extracteur. Recule de la course de la pompe
+        /// (translation) : sa face avant recule dans la boîte de culasse.
         /// </summary>
         static void ShotgunBolt(MeshKit m, Dims d)
         {
@@ -971,8 +974,8 @@ namespace VRFPS.EditorTools
 
         /// <summary>
         /// Corps du verrou vu par la fenêtre (EjectionBolt, origine à l'arrière de la fenêtre, à droite) : cylindre poli
-        /// dans l'axe, tête à tenons devant, extracteur, cannelures. Mis à l'échelle sur z selon la course : sa face avant
-        /// recule avec le verrou (le corps arrière, sur BoltLift, recule avec la pièce mobile).
+        /// dans l'axe, tête à tenons devant, extracteur, cannelures. Recule de la course (translation) et tourne avec le
+        /// levier autour de l'axe du canon (le corps arrière, sur BoltLift, recule avec la pièce mobile).
         /// </summary>
         static void SniperBoltBody(MeshKit m, Dims d)
         {
