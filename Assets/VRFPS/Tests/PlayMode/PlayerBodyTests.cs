@@ -137,6 +137,17 @@ namespace VRFPS.Tests
             Assert.Less(BodyTestTools.WristGap(Player, HandSide.Right), 0.01f, "pistolet");
         }
 
+        /// <summary>Main libre tendue loin devant, au-delà de la portée du bras : l'avant-bras (étiré) rejoint le gant.</summary>
+        [UnityTest]
+        public IEnumerator Forearm_ReachesGlove_HandStretchedBeyondArmReach()
+        {
+            Pose(new Vector3(-0.22f, -0.7f, 0f), new Vector3(0.20f, -0.28f, 0.68f));
+            yield return null; yield return null;
+            Assert.Greater(Body.Segment(PlayerBody.Part.ForearmR).localScale.y, Body.Segment(PlayerBody.Part.UpperArmR).localScale.y,
+                "avant-bras plus étiré que le bras");
+            Assert.Less(BodyTestTools.WristGap(Player, HandSide.Right), 0.01f, "bras droit au gant, main tendue");
+        }
+
         [UnityTest]
         public IEnumerator Owner_CameraInNoPart_HeadStraightBentOrTurned()
         {

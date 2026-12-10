@@ -173,9 +173,8 @@ namespace VRFPS.Net
 
         void PlaceArm(Part upper, Part lower, ArmPose arm, float s)
         {
-            var scale = new Vector3(s, s * arm.Stretch, s);
-            Place(upper, arm.Shoulder, arm.Upper, scale);
-            Place(lower, arm.Elbow, arm.Lower, scale);
+            Place(upper, arm.Shoulder, arm.Upper, new Vector3(s, s * arm.Stretch, s));
+            Place(lower, arm.Elbow, arm.Lower, new Vector3(s, s * arm.ForearmStretch, s));
         }
 
         void PlaceLeg(Part thigh, Part shin, Part boot, LegPose leg, float s)

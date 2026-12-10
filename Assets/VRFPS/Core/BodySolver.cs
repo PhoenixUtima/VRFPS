@@ -7,8 +7,10 @@ namespace VRFPS.Core
     {
         public Vector3 Shoulder, Elbow, Wrist;
         public Quaternion Upper, Lower;
-        /// <summary>Étirement des deux segments (1 sans étirement).</summary>
+        /// <summary>Étirement du bras (1 sans étirement, au plus <see cref="TwoBoneIK.MaxStretch"/>).</summary>
         public float Stretch;
+        /// <summary>Étirement de l'avant-bras (au moins <see cref="Stretch"/>, au plus <see cref="BodySolver.MaxForearmStretch"/>).</summary>
+        public float ForearmStretch;
     }
 
     /// <summary>Une jambe posée : hanche, genou, cheville ; rotations de la cuisse, du tibia et de la botte.</summary>
@@ -100,7 +102,9 @@ namespace VRFPS.Core
         /// Avancée de l'épaule vers un poignet lointain (m, × échelle) : elle commence quand le poignet dépasse
         /// <see cref="ShoulderReachStart"/> de la portée du bras, pour garder le coude un peu plié.
         /// </summary>
-        public const float MaxShoulderReach = 0.10f, ShoulderReachStart = 0.92f;
+        public const float MaxShoulderReach = 0.15f, ShoulderReachStart = 0.92f;
+        /// <summary>Étirement de l'avant-bras au plus, bras tendu (le bras, lui, s'arrête à <see cref="TwoBoneIK.MaxStretch"/>).</summary>
+        public const float MaxForearmStretch = 1.08f;
         /// <summary>Debout : pieds un peu devant les hanches et genoux à peine fléchis (m, × échelle).</summary>
         public const float FootForward = 0.08f, StandKneeBend = 0.02f;
         /// <summary>Pôle du coude droit dans le repère du corps (le gauche en miroir).</summary>
@@ -249,9 +253,17 @@ namespace VRFPS.Core
             if (dist > start) shoulder += to / dist * Mathf.Min(dist - start, MaxShoulderReach * dims.Factor);
             var pole = bodyYaw * Vector3.Scale(RightElbowPole, mirror);
             var ik = TwoBoneIK.Solve(shoulder, target, dims.UpperArm, dims.Forearm, pole);
+            float stretch = ik.Stretch, forearm = stretch, upper = dims.UpperArm * stretch;
+            float rest = Vector3.Distance(shoulder, target) - upper;
+            if (rest > dims.Forearm * stretch + 1e-5f)
+            {
+                // Bras tendu, gant encore loin : l'avant-bras seul s'étire un peu plus.
+                forearm = Mathf.Min(rest / dims.Forearm, MaxForearmStretch);
+                ik = TwoBoneIK.Solve(shoulder, target, upper, dims.Forearm * forearm, pole, 1f);
+            }
             return new ArmPose
             {
-                Shoulder = shoulder, Elbow = ik.Joint, Wrist = ik.End, Stretch = ik.Stretch,
+                Shoulder = shoulder, Elbow = ik.Joint, Wrist = ik.End, Stretch = stretch, ForearmStretch = forearm,
                 // +z = intérieur du pli (à l'opposé du coude).
                 Upper = Segment(shoulder, ik.Joint, -pole, forward),
                 Lower = Segment(ik.Joint, ik.End, -pole, forward),

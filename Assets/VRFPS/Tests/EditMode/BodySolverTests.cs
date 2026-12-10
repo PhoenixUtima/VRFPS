@@ -163,6 +163,37 @@ namespace VRFPS.Tests
             Assert.Greater(Vector3.Dot(p.Left.Lower * Vector3.down, (p.Left.Wrist - p.Left.Elbow).normalized), 0.999f);
         }
 
+        /// <summary>
+        /// Main tendue au-delà de la portée du bras (bras 1,05 × plus l'épaule avancée de 10 cm) : l'avant-bras rejoint
+        /// toujours le gant (le gant ne bouge pas, le corps s'adapte), sans s'étirer de plus de 8 % ni avancer l'épaule
+        /// de plus de <see cref="BodySolver.MaxShoulderReach"/>.
+        /// </summary>
+        [Test]
+        public void Arms_HandBeyondArmReach_NoGapBetweenForearmAndGlove([Values(1.65f, 1.80f)] float standing)
+        {
+            const float yawDeg = 25f;
+            var dims = BodyDims.Scale(standing);
+            var yaw = Yaw(yawDeg);
+            var torso = Rest(Head(0f, yawDeg), yaw, dims).Torso;
+            var restShoulder = torso.position + torso.rotation * dims.ShoulderFromNeck;
+            float oldReach = dims.ArmReach * TwoBoneIK.MaxStretch + 0.10f * dims.Factor;
+            foreach (var dir in new[] { new Vector3(0f, -0.1f, 1f), new Vector3(0.4f, 0.2f, 1f), new Vector3(-0.3f, -0.5f, 1f) })
+            foreach (float extra in new[] { 0.01f, 0.03f, 0.05f })
+            {
+                var target = restShoulder + yaw * dir.normalized * (oldReach + extra * dims.Factor);
+                var other = Eyes + yaw * new Vector3(-0.22f, -0.75f, -0.12f) * dims.Factor;
+                var p = BodySolver.Solve(Head(0f, yawDeg), yaw, Standing, dims, other, target);
+                string at = $"{standing} m, dir {dir}, +{extra} m";
+                Assert.Less(Vector3.Distance(p.Right.Wrist, target), 0.001f, $"l'avant-bras rejoint le gant ({at})");
+                Assert.LessOrEqual(Vector3.Distance(p.Right.Wrist, p.Right.Elbow), dims.Forearm * 1.08f + 1e-4f, $"avant-bras étiré de 8 % au plus ({at})");
+                Assert.LessOrEqual(Vector3.Distance(p.Right.Elbow, p.Right.Shoulder), dims.UpperArm * TwoBoneIK.MaxStretch + 1e-4f, $"bras étiré de 5 % au plus ({at})");
+                Assert.LessOrEqual(Vector3.Distance(p.Right.Shoulder, restShoulder), BodySolver.MaxShoulderReach * dims.Factor + 1e-4f, $"épaule avancée ({at})");
+                // Les pièces dessinées suivent : avant-bras et bras mis à l'échelle de leur étirement.
+                Assert.AreEqual(Vector3.Distance(p.Right.Wrist, p.Right.Elbow) / dims.Forearm, p.Right.ForearmStretch, 1e-3f, $"étirement de l'avant-bras ({at})");
+                Assert.AreEqual(Vector3.Distance(p.Right.Elbow, p.Right.Shoulder) / dims.UpperArm, p.Right.Stretch, 1e-3f, $"étirement du bras ({at})");
+            }
+        }
+
         [Test]
         public void ElbowPole_DownOutsideAndBack()
         {

@@ -31,7 +31,8 @@ namespace VRFPS.Core
         /// <param name="root">Épaule ou hanche.</param>
         /// <param name="target">Poignet ou cheville visé.</param>
         /// <param name="pole">Direction (pas un point) vers laquelle l'articulation du milieu doit pointer.</param>
-        public static TwoBoneResult Solve(Vector3 root, Vector3 target, float lenA, float lenB, Vector3 pole)
+        /// <param name="maxStretch">Étirement permis (1 : aucun).</param>
+        public static TwoBoneResult Solve(Vector3 root, Vector3 target, float lenA, float lenB, Vector3 pole, float maxStretch = MaxStretch)
         {
             var toTarget = target - root;
             float dist = toTarget.magnitude;
@@ -41,7 +42,7 @@ namespace VRFPS.Core
             float stretch = 1f;
             if (dist > reach)
             {
-                stretch = Mathf.Min(dist / reach, MaxStretch);
+                stretch = Mathf.Min(dist / reach, maxStretch);
                 lenA *= stretch;
                 lenB *= stretch;
                 reach *= stretch;
