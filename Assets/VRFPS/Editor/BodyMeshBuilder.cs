@@ -120,6 +120,19 @@ namespace VRFPS.EditorTools
                 R(baseY + 0.034f, (rLo - 0.004f) * sx, (rLo - 0.004f) * sz, cz),
             }, 20, 1f);
 
+            // Tête en cagoule sous le casque (sinon le casque flotte au-dessus du col chez les autres) : ellipsoïde de
+            // révolution du menton (y −0,12) au sommet (y +0,11), cou jusqu'au col, bandeau de lunettes devant les yeux.
+            var head = new List<Vector2>();
+            for (int i = 0; i <= 10; i++)
+            {
+                float a = Mathf.PI * i / 10f; // du menton (bas) au sommet
+                head.Add(new Vector2(-0.005f - 0.115f * Mathf.Cos(a), 0.085f * Mathf.Sin(a)));
+            }
+            k.At(new Vector3(0f, 0f, cz), Quaternion.Euler(-90f, 0f, 0f), new Vector3(0.88f, 1.08f, 1f),
+                () => k.Lathe(Outfit, Vector3.zero, Quaternion.identity, head, 18, 60f));
+            k.Cylinder(Outfit, new Vector3(0f, 0f, cz - 0.005f), Quaternion.Euler(-90f, 0f, 0f), 0.052f, -0.215f, -0.08f, 0.004f, 14);
+            k.Box(Gear, new Vector3(0f, 0.004f, cz + 0.088f), new Vector3(0.13f, 0.032f, 0.022f), 0.006f);
+
             // Support frontal (vision nocturne) et rails latéraux.
             k.Box(Gear, new Vector3(0f, 0.068f, 0.047f), new Vector3(0.045f, 0.035f, 0.012f), 0.003f, Quaternion.Euler(-20f, 0f, 0f));
             for (int s = -1; s <= 1; s += 2)

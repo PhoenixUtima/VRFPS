@@ -28,3 +28,4 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 - 2026-12-10 (avatar, solveur) : au fusil épaulé, la crosse entre un peu dans l'épaule et le haut du torse (le corps ne connaît pas l'arme).
 - 2026-12-10 (avatar, solveur) : une main tendue au-delà de la portée du bras (bras 1,05 × plus l'épaule avancée de 10 cm) laisse un écart entre l'avant-bras et le gant.
 - 2026-12-10 (avatar, solveur) : sans tête ni cou, le casque flotte environ 10 cm au-dessus du col ; le torse penche vers l'avant (26° à la base) pour rester derrière le plastron, ce qui voûte un peu la silhouette de profil.
+- [À décider] Avatar : silhouette penchée de profil (torse incliné de 26 à 38°). Le plastron est ancré aux yeux (ChestLayout.PlateForward −0,14 : il est derrière les yeux), et le torse s'incline pour rester derrière lui. Vrai remède : ancrer le plastron au torse plutôt qu'aux yeux, mais cela change la prise des chargeurs validée au casque.
