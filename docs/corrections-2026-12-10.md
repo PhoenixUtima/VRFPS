@@ -24,3 +24,8 @@ longtemps au clavier. Ne plus publier une version que l'utilisateur n'a pas essa
   `essai/avant-avatar` : seuls ajouts, la construction en exe et l'attente du casque ; ni clavier-souris, ni bots, ni menu) ; « VRFPS à tester » →
   `tools/diagnostic-prises.cmd` de cette copie de travail. Mettre les prochaines versions à essayer dans `Builds/Diagnostic`, sans toucher à l'autre.
 - Si les armes se prennent avec la version d'avant l'avatar, la cause du n° 1 est entre 1117fb0 et 2172594.
+
+## Reprise (mardi 2026-12-15, plus d'usage avant)
+1. Lire les journaux de ses essais : `Builds/Diagnostic/journaux/` (lignes `[PRISE] APPUI`) et, dans le dossier principal, `Builds/Avant-avatar/journaux/`.
+2. Lui demander si les armes se prennent avec « VRFPS avant avatar », et où ça bloque avec « VRFPS à tester » (râtelier, sol, les deux).
+3. Corriger le n° 1 d'après ces preuves (test qui échoue d'abord), puis les n° 2, 3 et 4. Version à essayer dans `Builds/Diagnostic`, rien de fusionné avant son accord.
