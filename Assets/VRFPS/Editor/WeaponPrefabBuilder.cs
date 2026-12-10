@@ -106,7 +106,7 @@ namespace VRFPS.EditorTools
                 v.ChamberRound = ChamberRoundAt(AmmoType.Pistol9, root.transform, new Vector3(0f, d.BoreY, -0.008f));
                 v.ChamberRound.transform.SetParent(v.TiltingBarrel, true);
                 v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.012f, d.BoreY + 0.004f, 0.004f));
-                // Main de soutien : poing sous le talon (le talon du chargeur descend à y = −0,077).
+                // Main de soutien : poing sous le talon (le talon du chargeur descend à y = −0,0785).
                 v.SupportHold = Point(root, "SupportHold", new Vector3(0f, -0.081f, -0.030f));
             }
             if (spec.Id == WeaponId.Shotgun)
@@ -583,29 +583,15 @@ namespace VRFPS.EditorTools
             k.Box(Met, new Vector3(0f, 0.0715f, 0.070f), new Vector3(0.019f, 0.003f, 0.032f), 0.0008f, default, Worn);
             Rail(k, Met, Worn, d.RailY, d.RailZ0 - 0.004f, d.RailZ1 + 0.004f, 0.0725f, 0.019f);
 
-            // Carcasse polymère, rail d'accessoire sous le cache-poussière.
+            // Carcasse polymère, cache-poussière lisse jusqu'à la bouche (pas de rail : photo de référence 1911).
             k.Extrude(Poly, Fillet(3, P(-0.040f, 0.028f, 0.002f), P(0.157f, 0.028f, 0.004f), P(0.157f, 0.041f, 0.001f), P(-0.044f, 0.041f, 0.001f)),
                 -0.0115f, 0.0115f, 0.0015f);
-            k.Box(Poly, new Vector3(0f, 0.0272f, 0.1175f), new Vector3(0.014f, 0.003f, 0.046f), 0.0006f);
-            for (int i = 0; i < 4; i++)
-                k.Box(Poly, new Vector3(0f, 0.0255f, 0.100f + i * 0.0115f), new Vector3(0.019f, 0.003f, 0.0052f), 0.0007f);
 
-            // Poignée inclinée (≈ 18°), panneaux en caoutchouc, talon du chargeur.
+            // Poignée inclinée (≈ 18°) ; plaquettes, talon, pontet, détente, arrêtoir, chien, sûretés : PistolFrame1911.
             k.Extrude(Poly, Fillet(5, P(0.028f, 0.036f), P(0.027f, 0.030f, 0.004f), P(0.017f, 0.000f, 0.02f), P(-0.0064f, -0.070f, 0.006f),
                 P(-0.0524f, -0.070f, 0.008f), P(-0.029f, 0.000f, 0.03f), P(-0.024f, 0.022f, 0.008f), P(-0.048f, 0.034f, 0.004f), P(-0.040f, 0.041f)),
                 -0.015f, 0.015f, 0.005f, -1, 50f);
-            var panel = Fillet(3, P(0.014f, 0.016f, 0.004f), P(-0.009f, -0.058f, 0.004f), P(-0.041f, -0.058f, 0.004f), P(-0.021f, 0.004f, 0.006f), P(-0.019f, 0.016f, 0.004f));
-            k.Extrude(Rub, panel, 0.0148f, 0.0157f, 0.0003f);
-            k.Extrude(Rub, panel, -0.0157f, -0.0148f, 0.0003f);
-            mag.Box(Poly, new Vector3(0f, -0.0735f, -0.030f), new Vector3(0.031f, 0.007f, 0.052f), 0.002f);
-
-            // Pontet, queue de détente, arrêtoir de culasse, leviers de démontage.
-            k.Extrude(Poly, Band(new[] { V(0.021f, 0.010f), V(0.029f, 0.002f), V(0.054f, 0.002f), V(0.064f, 0.008f), V(0.067f, 0.020f), V(0.066f, 0.032f) }, 0.0045f),
-                -0.0055f, 0.0055f, 0.0015f);
-            k.Extrude(Steel, Band(new[] { V(0.036f, 0.030f), V(0.037f, 0.022f), V(0.035f, 0.015f), V(0.031f, 0.010f) }, 0.004f), -0.003f, 0.003f, 0.001f);
-            k.Box(Met, new Vector3(-0.0125f, 0.0425f, 0.025f), new Vector3(0.002f, 0.004f, 0.022f), 0.0007f, default, Worn);
-            for (int sx = -1; sx <= 1; sx += 2)
-                k.Box(Met, new Vector3(sx * 0.0118f, 0.035f, 0.055f), new Vector3(0.0015f, 0.003f, 0.008f), 0.0005f, default, Worn);
+            PistolFrame1911(k, mag, d);
 
             // Mire : cran arrière en deux plots, guidon.
             ir.Box(Met, new Vector3(0f, 0.0715f, -0.036f), new Vector3(0.019f, 0.003f, 0.008f), 0.0008f, default, Worn);

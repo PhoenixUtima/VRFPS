@@ -191,51 +191,49 @@ MonoBehaviour:
   GripZone: {fileID: 4555280597647026516}
   BarrelZone: {fileID: 5205726889568838970}
   BodyParts:
-  - m_Center: {x: 0, y: 0, z: -0.036000002}
-    m_Extent: {x: 0.0157, y: 0.077, z: 0.02}
-  - m_Center: {x: 0, y: -0.0034999996, z: 0.003999997}
-    m_Extent: {x: 0.0157, y: 0.0735, z: 0.02}
-  - m_Center: {x: 0, y: 0.037875, z: 0.043999996}
-    m_Extent: {x: 0.015, y: 0.038125, z: 0.02}
-  - m_Center: {x: 0, y: 0.041275073, z: 0.08399999}
-    m_Extent: {x: 0.013, y: 0.034724932, z: 0.02}
-  - m_Center: {x: 0, y: 0.047, z: 0.124}
-    m_Extent: {x: 0.0138, y: 0.023, z: 0.02}
-  - m_Center: {x: 0, y: 0.052225, z: 0.1523}
-    m_Extent: {x: 0.013, y: 0.024225002, z: 0.008300006}
+  - m_Center: {x: 0, y: -0.00075000525, z: -0.04290271}
+    m_Extent: {x: 0.0196, y: 0.07775, z: 0.02}
+  - m_Center: {x: 0, y: -0.004250005, z: -0.0029027127}
+    m_Extent: {x: 0.0196, y: 0.07425, z: 0.02}
+  - m_Center: {x: 0, y: 0.037875, z: 0.057097286}
+    m_Extent: {x: 0.015, y: 0.038125, z: 0.04}
+  - m_Center: {x: 0, y: 0.049000002, z: 0.11709729}
+    m_Extent: {x: 0.0138, y: 0.021, z: 0.02}
+  - m_Center: {x: 0, y: 0.052225, z: 0.14884865}
+    m_Extent: {x: 0.013, y: 0.024225002, z: 0.011751361}
   MuzzleFlash: {fileID: 596096484282535507}
   TriggerPoint: {fileID: 4989220513767319129}
   HandFit:
-    Offset: {x: -0.0005830079, y: -0.0025, z: -0.027500005}
+    Offset: {x: -0.000082031256, y: -0.0025, z: -0.027500005}
     Wrap:
-    - 25.5
-    - 66.5
-    - 64.75
-    - 17.25
-    - 94
-    - 0.25
-    - 5.5
-    - 75
-    - 19.25
+    - 27
+    - 62
+    - 71.5
+    - 19
+    - 92.75
+    - 0
+    - 7.25
+    - 73
+    - 20
     Thumb:
-    - 10.5
-    - 49.5
-    - -12.5
-    - 7.5
+    - -1.5
+    - 60
+    - -7.5
+    - 35
     IndexSafe:
-    - 10.625
+    - 10
     - 0
-    - 0
+    - 5
     IndexSafeSpread: 15
     IndexRest:
     - -0.625
-    - 61.25
-    - 60
+    - 62.5
+    - 57.5
     IndexRestSpread: 11.25
     IndexPulled:
     - 1.375
-    - 67.25
-    - 64
+    - 68.5
+    - 61.5
   MagWell: {fileID: 8703514124702524708}
   MagZone: {fileID: 4795429587403431299}
   Magazine: {fileID: 3044182071987063329}
@@ -528,7 +526,9 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: b728d15e48f186c4d8dfac18e20d9804, type: 2}
+  - {fileID: 2100000, guid: f88d0eb0a9fd40446bf09ab1f8e81121, type: 2}
+  - {fileID: 2100000, guid: 988bff0beef94f44d8af479fa0f57afc, type: 2}
+  - {fileID: 2100000, guid: de3ae240d23ab6641835ed0e3860861d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

@@ -73,12 +73,13 @@ namespace VRFPS.EditorTools
             for (int i = 0; i < 6; i++)
                 k.Box(Rub, new Vector3(0f, 0.009f + i * 0.0028f, 0.0684f), new Vector3(0.0075f, 0.0006f, 0.0004f), 0f);
 
-            // Détente plate ajourée : lame droite, face avant plate (z ≈ 0,0374), deux trous figurés de chaque côté.
-            k.Extrude(Met, Fillet(3, P(0.0320f, 0.0310f), P(0.0373f, 0.0310f), P(0.0375f, 0.0105f, 0.0015f), P(0.0322f, 0.0100f, 0.0015f)),
+            // Détente plate ajourée : lame métal à flancs plats, deux trous figurés de chaque côté. Sa face avant garde le
+            // tracé de l'ancienne détente : le calage de l'index (GripFit) en dépend au dixième de millimètre.
+            k.Extrude(Met, Band(new[] { V(0.036f, 0.030f), V(0.037f, 0.022f), V(0.035f, 0.015f), V(0.031f, 0.010f) }, 0.004f),
                 -0.003f, 0.003f, 0.0006f, Worn);
             for (int sx = -1; sx <= 1; sx += 2)
                 for (int i = 0; i < 2; i++)
-                    k.Cylinder(Rub, new Vector3(sx * 0.003f, 0.0255f - i * 0.0055f, 0.0346f), AlongX, 0.0012f, -0.0002f, 0.0002f, 0f, 12);
+                    k.Cylinder(Rub, new Vector3(sx * 0.003f, 0.0255f - i * 0.0055f, 0.0361f), AlongX, 0.0012f, -0.0002f, 0.0002f, 0f, 12);
 
             // Arrêtoir de culasse (côté gauche) : levier couché sous la glissière, tête ronde sur l'axe à l'avant,
             // pastille de pouce striée à l'arrière ; bout de l'axe visible côté droit.
