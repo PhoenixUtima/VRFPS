@@ -183,17 +183,47 @@ namespace VRFPS.Tests
             }
         }
 
+        /// <summary>Les bots vont à pied chercher une arme : elle vient d'une caisse, qui se vide, et jamais de nulle part.</summary>
         [UnityTest]
-        public IEnumerator Survival_BotsGetTheirGuns_FromTheThirdWave()
+        public IEnumerator Bots_WalkToAWeapon_AndTakeItFromItsCrate()
+        {
+            yield return Open(MatchMode.LastStanding, 4);
+            yield return Wait(() => MatchDirector.Fighting, 25f, "manche commencée");
+            Assert.IsTrue(Bots.All(b => b.Weapon == WeaponId.Pistol));
+            var armedAt = new Dictionary<Bot, (int crate, float gap)>();
+            var seeks = new Dictionary<Bot, int>();
+            float before = Time.timeScale;
+            Time.timeScale = 5f;
+            for (float end = Time.realtimeSinceStartup + 60f; Time.realtimeSinceStartup < end && armedAt.Count < 4;)
+            {
+                foreach (var b in Bots)
+                {
+                    if (b.Seeking >= 0)
+                    {
+                        Assert.IsFalse(Bots.Any(o => o != b && o.Seeking == b.Seeking), "deux bots pour la même arme");
+                        seeks[b] = b.Seeking;
+                    }
+                    if (b.Weapon == WeaponId.Pistol || armedAt.ContainsKey(b)) continue;
+                    var crate = Items[seeks[b]];
+                    armedAt[b] = (seeks[b], Vector3.Distance(b.transform.position, crate.At));
+                    Assert.IsTrue(crate.Taken, "la caisse est vide");
+                    Assert.AreEqual((WeaponId)crate.What, b.Weapon, "c'est l'arme de la caisse");
+                }
+                yield return null;
+            }
+            Time.timeScale = before;
+            Assert.AreEqual(4, armedAt.Count, "tous armés : " + string.Join(" ; ", Bots.Select(b => $"{b.Weapon} vise {b.Seeking} en {b.transform.position}")));
+            foreach (var a in armedAt.Values) Assert.Less(a.gap, 2.5f, "pris sur place");
+            Assert.IsTrue(Bots.All(b => b.Gun), "arme visible en main");
+        }
+
+        [UnityTest]
+        public IEnumerator Survival_FirstWaves_ComeWithPistols()
         {
             yield return Open(MatchMode.Survival, 3);
             yield return Wait(() => MatchDirector.Fighting && Bots.Count(b => !b.Down) == 3, 25f, "première vague");
-            Assert.IsTrue(Bots.All(b => b.Weapon == WeaponId.Pistol));
-            Bots[0].ServerArm();
-            Bots[1].ServerArm();
-            yield return null; yield return null;
-            Assert.IsTrue(Bots.Any(b => b.Weapon != WeaponId.Pistol), "arme changée");
-            Assert.IsTrue(Bots.All(b => b.Gun), "et visible en main");
+            yield return new WaitForSeconds(2f);
+            Assert.IsTrue(Bots.All(b => b.Weapon == WeaponId.Pistol && b.Seeking < 0));
         }
 
         [UnityTest]

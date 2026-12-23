@@ -156,6 +156,16 @@ namespace VRFPS.Combat
             return Current.Circle(out var now, out _, out _) && !now.Contains(who.Eyes.position);
         }
 
+        /// <summary>Battle royale : ce point reste dans le cercle d'aujourd'hui et le prochain. Ailleurs : toujours vrai.</summary>
+        public static bool InsideCircle(Vector3 p) => !Fighting || !Current.Circle(out var now, out var next, out _) || (now.Contains(p) && next.Contains(p));
+
+        /// <summary>
+        /// Jusqu'où ce bot irait chercher une arme (m) ; 0 : pas maintenant. En survie, les deux premières vagues viennent au pistolet, et les
+        /// suivantes ne font qu'un détour.
+        /// </summary>
+        public static float ArmSearch(ICombatant who) => !Fighting || Hurries(who) ? 0f
+            : Current._game.Mode != MatchMode.Survival ? 400f : Current._game.Wave > 2 ? 60f : 0f;
+
         /// <summary>Où ce bot doit aller ; null : il se promène.</summary>
         public static Vector3? GoalFor(ICombatant who)
         {
@@ -281,18 +291,15 @@ namespace VRFPS.Combat
         /// <summary>Départ de manche : un pistolet, un chargeur.</summary>
         static void Equip(ICombatant c)
         {
-            if (c is Bot bot) bot.ServerStartKit(_waitsWave);
+            if (c is Bot bot) bot.ServerStartKit();
             else if (c is Component player) player.GetComponent<Weapons.PlayerLoadout>().ServerStartKit();
         }
-
-        static bool _waitsWave => Current._game.Mode == MatchMode.Survival;
 
         void Return(Fighter f)
         {
             var c = Body(f.Id);
             if (c == null) return;
-            if (c is Bot bot) { if (_game.Mode == MatchMode.Survival && _game.Wave > 2) bot.ServerArm(); }
-            else // au moins de quoi tirer
+            if (!c.IsBot) // au moins de quoi tirer
             {
                 var mags = ((Component)c).GetComponent<Weapons.PlayerMagazines>();
                 if (mags.Server != null && mags.Server.PouchCount(AmmoType.Pistol9) == 0) mags.ServerGiveMag(AmmoType.Pistol9);

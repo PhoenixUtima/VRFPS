@@ -71,7 +71,13 @@ namespace VRFPS.Combat
         public bool Blind { get; set; }
         public WeaponView Gun { get; private set; }
         public WeaponId Weapon => (WeaponId)_gun.Value;
-        float _armAt = float.PositiveInfinity;
+        /// <summary>Hôte : numéro de l'arme qu'il va chercher (<see cref="LootDirector"/>), ou -1.</summary>
+        public int Seeking { get; private set; } = -1;
+        /// <summary>Armes qu'il n'a pas pu atteindre cette manche.</summary>
+        readonly HashSet<int> _given = new HashSet<int>();
+        float _seekSince, _takeAt, _nextSeek;
+        /// <summary>Temps d'arrêt devant la caisse, et temps au bout duquel il renonce (s).</summary>
+        const float TakeSeconds = 0.9f, GiveUpSeconds = 90f;
         public bool Down => _down.Value;
         /// <summary>Son dernier corps à terre, sur cette machine.</summary>
         public FallenBody Fallen { get; private set; }
@@ -89,18 +95,12 @@ namespace VRFPS.Combat
             _gun.Value = (byte)Arms[number % Arms.Length];
         }
 
-        /// <summary>Hôte, début de manche : un pistolet ; son arme vient plus tard, comme s'il l'avait trouvée.</summary>
-        /// <param name="waits">Survie : elle vient avec les vagues (<see cref="ServerArm"/>), pas avec le temps.</param>
-        public void ServerStartKit(bool waits)
+        /// <summary>Hôte, début de manche : un pistolet. Il va chercher mieux dans les bâtiments (<see cref="SeekArm"/>).</summary>
+        public void ServerStartKit()
         {
             Take(WeaponId.Pistol);
-            _armAt = waits ? float.PositiveInfinity : Time.time + MatchGame.PrepareSeconds + Random.Range(25f, 90f);
-        }
-
-        public void ServerArm()
-        {
-            _armAt = float.PositiveInfinity;
-            Take(Arms[_number.Value % Arms.Length]);
+            _given.Clear();
+            Seeking = -1;
         }
 
         void Take(WeaponId weapon)
@@ -219,7 +219,6 @@ namespace VRFPS.Combat
                 _down.Value = false;
                 return;
             }
-            if (now >= _armAt && _target == null) ServerArm();
             if (Blind) _target = null;
             else if (now >= _nextLook)
             {
@@ -266,6 +265,7 @@ namespace VRFPS.Combat
                 return;
             }
             _agent.speed = WalkSpeed * _cityPace;
+            if (SeekArm(now)) return;
             if (now < _nextMove) return;
             if (MatchDirector.GoalFor(this) is Vector3 goal)
             {
@@ -284,6 +284,45 @@ namespace VRFPS.Combat
             Go(BotDirector.RandomPoint(), 4f);
         }
 
+        /// <summary>
+        /// Au pistolet, il va prendre une arme : la choisit, marche jusqu'à sa caisse, s'arrête, la ramasse. Un ennemi en vue passe avant ; une
+        /// arme partie entre-temps, il en choisit une autre. Faux : rien à chercher, il fait autre chose.
+        /// </summary>
+        bool SeekArm(float now)
+        {
+            var loot = LootDirector.Current;
+            float within = Weapon == WeaponId.Pistol && loot && loot.Placed ? MatchDirector.ArmSearch(this) : 0f;
+            if (within <= 0f) { Seeking = -1; return false; }
+            if (Seeking >= 0 && (!loot.Free(Seeking) || !MatchDirector.InsideCircle(loot[Seeking].At))) Seeking = -1;
+            if (Seeking >= 0 && now - _seekSince > GiveUpSeconds) { _given.Add(Seeking); Seeking = -1; }
+            if (Seeking < 0)
+            {
+                if (now < _nextSeek) return false;
+                _nextSeek = now + 1f;
+                Seeking = loot.ServerWeaponFor(this, _given, within);
+                if (Seeking < 0) return false;
+                _seekSince = now;
+                _takeAt = 0f;
+                _nextMove = 0f;
+            }
+            var front = loot.Front(Seeking);
+            var gap = front - transform.position;
+            if (new Vector2(gap.x, gap.z).sqrMagnitude > 0.8f * 0.8f || Mathf.Abs(gap.y) > 1f)
+            {
+                _takeAt = 0f;
+                if (now < _nextMove) return true;
+                _nextMove = now + 2f; // redemandé : un combat a pu l'en détourner
+                Go(front, 1.2f);
+                return true;
+            }
+            if (_takeAt == 0f) { _takeAt = now + TakeSeconds; _agent.ResetPath(); }
+            if (now < _takeAt) return true;
+            if (loot.ServerTakeFor(this, Seeking, out var weapon)) Take(weapon);
+            Seeking = -1;
+            _nextMove = 0f;
+            return true;
+        }
+
         void Go(Vector3 to, float tolerance)
         {
             if (NavMesh.SamplePosition(to, out var hit, tolerance, NavMesh.AllAreas)) _agent.SetDestination(hit.position);
@@ -295,6 +334,7 @@ namespace VRFPS.Combat
             if (_armed.Value != armed) _armed.Value = armed;
             Vector3 to;
             if (armed) to = _lastSeen - Eyes.position;
+            else if (Seeking >= 0 && _takeAt > 0f && LootDirector.Current) to = LootDirector.Current[Seeking].At + Vector3.up * LootDirector.CrateHeight - Eyes.position;
             else if (_agent.velocity.sqrMagnitude > 0.05f) to = Vector3.ProjectOnPlane(_agent.velocity, Vector3.up);
             else return;
             var want = Quaternion.LookRotation(to).eulerAngles;

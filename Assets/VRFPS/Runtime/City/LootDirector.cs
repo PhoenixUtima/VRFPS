@@ -308,6 +308,55 @@ namespace VRFPS.Urban
             _backAt[index] = Time.time + LootRules.BackAfter;
         }
 
+        // ---------- Bots (hôte) ----------
+
+        public bool Free(int index) => index >= 0 && index < _items.Count && !_items[index].Taken;
+        public LootNet this[int index] => _items[index];
+
+        /// <summary>Où se tenir pour prendre cet objet : devant sa caisse.</summary>
+        public Vector3 Front(int index) => _items[index].At + Quaternion.Euler(0f, _items[index].Yaw, 0f) * Vector3.forward * 0.75f;
+
+        /// <summary>
+        /// Arme que ce bot va chercher : la plus proche encore là, mieux qu'un pistolet, qu'aucun autre bot ne vise et qu'il n'a pas
+        /// renoncé à atteindre ; -1 s'il n'y en a pas. Un étage compte plus que la même distance à plat.
+        /// </summary>
+        public int ServerWeaponFor(Bot bot, HashSet<int> given, float within)
+        {
+            if (!Placed) return -1;
+            int best = -1;
+            float least = within;
+            for (int i = 0; i < _items.Count; i++)
+            {
+                var n = _items[i];
+                if (n.Taken || n.Kind != LootKind.Weapon || n.What == (byte)WeaponId.Pistol || given.Contains(i) || !MatchDirector.InsideCircle(n.At)) continue;
+                var gap = n.At - bot.transform.position;
+                float far = new Vector2(gap.x, gap.z).magnitude + Mathf.Abs(gap.y) * 3f;
+                if (far >= least || Sought(i, bot)) continue;
+                least = far;
+                best = i;
+            }
+            return best;
+        }
+
+        static bool Sought(int index, Bot but)
+        {
+            foreach (var c in Ballistics.Combatants) if (c is Bot b && b != but && b.Alive && b.Seeking == index) return true;
+            return false;
+        }
+
+        /// <summary>Le bot, devant la caisse, prend l'arme : elle n'y est plus pour personne.</summary>
+        public bool ServerTakeFor(Bot bot, int index, out WeaponId weapon)
+        {
+            weapon = default;
+            if (!Free(index) || _items[index].Kind != LootKind.Weapon || (bot.transform.position - _items[index].At).sqrMagnitude > ServerReach * ServerReach) return false;
+            var n = _items[index];
+            weapon = (WeaponId)n.What;
+            n.Taken = true;
+            _items[index] = n;
+            _backAt[index] = Time.time + LootRules.BackAfter;
+            return true;
+        }
+
         // ---------- Affichage ----------
 
         void Prepare()
