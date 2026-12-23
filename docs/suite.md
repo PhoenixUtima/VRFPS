@@ -2,8 +2,8 @@
 
 Ce fichier remplace la mémoire de la conversation. **Une conversation = une étape.** À la fin d'une étape, mets-le à jour.
 
-**Prochaine étape : l'essai de l'utilisateur pour les n° 2, 3 et 4 (`docs/corrections-2026-12-10.md`), avec « VRFPS à tester ». S'il valide : fusion locale, puis l'étape 3 (ville, sonnet).**
-**Ne pas fusionner dans `feat/proto-vr` ni `master` avant sa validation : il est revenu à 2172594.**
+**Prochaine étape : l'étape 3 (ville), avec sonnet.**
+Étape 2 et corrections n° 1 à 4 validées par l'utilisateur et fusionnées le 2026-12-23 (`feat/proto-vr` = `master` = `feat/ratelier`). Pas publié.
 
 ### Fait le 2026-12-23 (sa demande ci-dessous)
 - Cause du n° 1 trouvée dans ses journaux : le casque dit souvent « manette non suivie » ; après 0,5 s l'arme était rangée d'office, et étuis pleins elle restait « en main » dans l'inventaire avec une main déclarée libre → plus aucune prise de cette main. Ce n'était pas le retour au râtelier d'une arme lâchée tôt (3c50a4b), qui n'est pas dans la version d'avant l'avatar, pourtant bloquée aussi. Rangement d'office retiré dans les deux versions : `feat/ratelier` fbdcfa5, `essai/avant-avatar` d09a225.
@@ -22,8 +22,8 @@ Sa demande (gardée telle quelle) : je pense avoir trouver la raison du beg, tu 
 | N° | Étape | Modèle | État |
 |---|---|---|---|
 | 1 | Essai réel du pont Cloudflare | opus | fait : on le garde |
-| 2 | Menu de démarrage et parties à 10 avec bots | opus | codé, refusé à l'essai (voir 2 bis) |
-| 2 bis | Corrections de `docs/corrections-2026-12-10.md` | opus | n° 1 validé ; 2, 3, 4 corrigés, à essayer |
+| 2 | Menu de démarrage et parties à 10 avec bots | opus | fait, validé après corrections (2 bis) |
+| 2 bis | Corrections de `docs/corrections-2026-12-10.md` | opus | fait, validé le 2026-12-23 |
 | 3 | Ville de 300 m générée, formes simples, jouable | sonnet | à faire |
 | 4 | Modes : mêlée, équipes, drapeau, survie, zone à tenir, battle royale | opus | à faire |
 | 5 | Armes à l'intérieur, autres objets partout, départ pistolet + 1 chargeur | sonnet | à faire |
