@@ -1,0 +1,329 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.Rendering;
+using VRFPS.Core;
+using VRFPS.Net;
+using VRFPS.Player.Hands;
+using VRFPS.Weapons;
+
+namespace VRFPS.Combat
+{
+    /// <summary>
+    /// Corps d'un joueur qui vient d'être mis hors combat : copie de ce qu'on voyait de lui (corps, gants, équipement), articulée,
+    /// qui s'écroule dans le sens de la balle ; l'arme tenue tombe à part. Propre à chaque machine : rien n'est partagé.
+    /// </summary>
+    public sealed class FallenBody : MonoBehaviour
+    {
+        /// <summary>« Ignore Raycast » : ni les balles ni les mains ne le rencontrent.</summary>
+        const int Layer = 2;
+        /// <summary>Élan donné au buste par la balle (m/s).</summary>
+        const float Push = 1.9f;
+        /// <summary>Un corps retient un peu sa chute : pesanteur allégée d'autant, le temps de s'écrouler (s).</summary>
+        const float Hold = 0.5f, HoldSeconds = 1.3f;
+
+        readonly List<Rigidbody> _bones = new List<Rigidbody>();
+        readonly List<Collider> _colliders = new List<Collider>();
+        readonly List<Object> _owned = new List<Object>();
+        MaterialPropertyBlock _block;
+        Rigidbody _pelvis;
+        Vector3 _way;
+        float _fallsAt, _spin;
+
+        public Rigidbody Torso { get; private set; }
+        public Rigidbody Head { get; private set; }
+        public IReadOnlyList<Rigidbody> Bones => _bones;
+        /// <summary>Genoux et coudes (essais).</summary>
+        public IReadOnlyList<HingeJoint> Hinges => _hinges;
+        readonly List<HingeJoint> _hinges = new List<HingeJoint>();
+
+        /// <param name="player">Joueur, encore affiché.</param>
+        /// <param name="from">D'où est parti le tir.</param>
+        /// <param name="wait">Reste debout tant de secondes : celui qui tombe voit ainsi toute sa chute.</param>
+        public static FallenBody Create(PlayerBody player, WeaponRig rig, Vector3 from, float wait)
+        {
+            var f = new GameObject("FallenBody").AddComponent<FallenBody>();
+            f.Build(player, rig, from);
+            f._fallsAt = Time.time + wait;
+            return f;
+        }
+
+        void OnDestroy()
+        {
+            foreach (var o in _owned) Destroy(o);
+        }
+
+        void Build(PlayerBody player, WeaponRig rig, Vector3 from)
+        {
+            _block = new MaterialPropertyBlock();
+            var pose = player.Pose;
+            var d = player.Dims;
+            float s = d.Factor;
+
+            var pelvis = _pelvis = Bone("Pelvis", pose.Pelvis, 12f);
+            Box(pelvis, new Vector3(0f, -d.PelvisHeight / 2f, 0f), new Vector3(d.PelvisWidth * 0.85f, d.PelvisHeight, d.PelvisDepth * 0.85f));
+            Torso = Bone("Torso", pose.Torso, 26f);
+            Box(Torso, new Vector3(0f, -d.TorsoLength / 2f, 0f), new Vector3(d.TorsoWidth * 0.85f, d.TorsoLength * 0.95f, d.TorsoDepth));
+            Head = Bone("Head", pose.Head, 5f);
+            Ball(Head, new Vector3(0f, 0.01f, -0.07f) * s, 0.12f * s);
+            Socket(Torso, pelvis, pose.Pelvis.position, 12f, 22f);
+            Socket(Head, Torso, pose.Torso.position, 30f, 32f);
+
+            var limbs = new Dictionary<PlayerBody.Part, Rigidbody>
+            {
+                [PlayerBody.Part.Pelvis] = pelvis,
+                [PlayerBody.Part.Torso] = Torso, [PlayerBody.Part.Backpack] = Torso,
+                [PlayerBody.Part.Head] = Head, [PlayerBody.Part.Helmet] = Head, [PlayerBody.Part.Neck] = Head,
+            };
+            var forearms = new Rigidbody[2];
+            foreach (var side in BothHands.Sides)
+            {
+                bool left = side == HandSide.Left;
+                var arm = pose.Arm(side);
+                var upper = Bone("UpperArm" + side, new Pose(arm.Shoulder, arm.Upper), 2.5f);
+                var fore = Bone("Forearm" + side, new Pose(arm.Elbow, arm.Lower), 2f);
+                Rod(upper, d.UpperArm, 0.05f * s);
+                Rod(fore, d.Forearm + 0.08f * s, 0.042f * s);
+                Socket(upper, Torso, arm.Shoulder, 35f, 75f);
+                Hinge(fore, upper, arm.Elbow, 140f);
+                forearms[(int)side] = fore;
+                limbs[left ? PlayerBody.Part.UpperArmL : PlayerBody.Part.UpperArmR] = upper;
+                limbs[left ? PlayerBody.Part.ForearmL : PlayerBody.Part.ForearmR] = fore;
+
+                var leg = pose.Leg(side);
+                var thigh = Bone("Thigh" + side, new Pose(leg.Hip, leg.Upper), 8f);
+                var shin = Bone("Shin" + side, new Pose(leg.Knee, leg.Lower), 4.5f);
+                Rod(thigh, d.Thigh, 0.072f * s);
+                Rod(shin, d.Shin, 0.055f * s);
+                var foot = shin.gameObject.AddComponent<SphereCollider>(); // la botte tient à la jambe
+                foot.center = shin.transform.InverseTransformPoint(leg.Ankle + leg.Foot * new Vector3(0f, -0.03f, 0.07f) * s);
+                foot.radius = 0.055f * s;
+                _colliders.Add(foot);
+                Socket(thigh, pelvis, leg.Hip, 20f, 50f);
+                Hinge(shin, thigh, leg.Knee, 135f);
+                limbs[left ? PlayerBody.Part.ThighL : PlayerBody.Part.ThighR] = thigh;
+                limbs[left ? PlayerBody.Part.ShinL : PlayerBody.Part.ShinR] = shin;
+                limbs[left ? PlayerBody.Part.BootL : PlayerBody.Part.BootR] = shin;
+            }
+
+            Dress(player, rig, limbs, forearms);
+            Settle();
+
+            // La balle pousse le haut du corps ; les genoux cèdent tout seuls.
+            var way = Vector3.ProjectOnPlane(pose.Torso.position - from, Vector3.up);
+            _way = way.sqrMagnitude > 1e-4f ? way.normalized : -(pose.Torso.rotation * Vector3.forward);
+            _spin = Random.Range(-1.6f, 1.6f); // un léger tour, différent à chaque fois
+            foreach (var b in _bones) b.isKinematic = true;
+        }
+
+        void FixedUpdate()
+        {
+            float since = Time.time - _fallsAt;
+            if (since < 0f) return;
+            if (Torso.isKinematic)
+            {
+                foreach (var b in _bones) b.isKinematic = false;
+                Torso.linearVelocity = Head.linearVelocity = _way * Push;
+                _pelvis.linearVelocity = _way * (Push * 0.4f);
+                Torso.angularVelocity = Vector3.up * _spin;
+            }
+            if (since > HoldSeconds) return;
+            foreach (var b in _bones) b.AddForce(Physics.gravity * -Hold, ForceMode.Acceleration);
+        }
+
+        // ---------- Os et articulations ----------
+
+        Rigidbody Bone(string name, Pose at, float mass)
+        {
+            var go = new GameObject(name) { layer = Layer };
+            go.transform.SetParent(transform, false);
+            go.transform.SetPositionAndRotation(at.position, at.rotation);
+            var b = go.AddComponent<Rigidbody>();
+            b.mass = mass;
+            b.angularDamping = 2.5f;
+            b.linearDamping = 0.05f;
+            b.interpolation = RigidbodyInterpolation.Interpolate;
+            b.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            b.solverIterations = 16;
+            b.solverVelocityIterations = 4;
+            b.maxDepenetrationVelocity = 1.5f;
+            _bones.Add(b);
+            return b;
+        }
+
+        void Box(Rigidbody bone, Vector3 center, Vector3 size)
+        {
+            var c = bone.gameObject.AddComponent<BoxCollider>();
+            c.center = center;
+            c.size = size;
+            _colliders.Add(c);
+        }
+
+        void Ball(Rigidbody bone, Vector3 center, float radius)
+        {
+            var c = bone.gameObject.AddComponent<SphereCollider>();
+            c.center = center;
+            c.radius = radius;
+            _colliders.Add(c);
+        }
+
+        /// <summary>Membre le long de −y.</summary>
+        void Rod(Rigidbody bone, float length, float radius)
+        {
+            var c = bone.gameObject.AddComponent<CapsuleCollider>();
+            c.direction = 1;
+            c.center = new Vector3(0f, -length / 2f, 0f);
+            c.height = length;
+            c.radius = radius;
+            _colliders.Add(c);
+        }
+
+        static void Attach(Joint j, Rigidbody to, Vector3 at)
+        {
+            j.connectedBody = to;
+            j.anchor = j.transform.InverseTransformPoint(at);
+            j.enablePreprocessing = false;
+            j.enableCollision = false;
+        }
+
+        /// <summary>Rotule : torsion et balancement au plus (degrés).</summary>
+        static void Socket(Rigidbody bone, Rigidbody to, Vector3 at, float twist, float swing)
+        {
+            var j = bone.gameObject.AddComponent<CharacterJoint>();
+            j.axis = Vector3.up;
+            j.swingAxis = Vector3.right;
+            Attach(j, to, at);
+            j.lowTwistLimit = new SoftJointLimit { limit = -twist };
+            j.highTwistLimit = new SoftJointLimit { limit = twist };
+            j.swing1Limit = new SoftJointLimit { limit = swing };
+            j.swing2Limit = new SoftJointLimit { limit = swing };
+            j.enableProjection = true;
+        }
+
+        /// <summary>Genou ou coude : plie dans le sens où il plie déjà, jamais à l'envers.</summary>
+        void Hinge(Rigidbody bone, Rigidbody to, Vector3 at, float most)
+        {
+            var upper = to.transform.rotation * Vector3.down;
+            var lower = bone.transform.rotation * Vector3.down;
+            var axis = Vector3.Cross(upper, lower);
+            axis = axis.sqrMagnitude > 1e-4f ? axis.normalized : bone.transform.right;
+            float bent = Vector3.Angle(upper, lower);
+            var j = bone.gameObject.AddComponent<HingeJoint>();
+            j.axis = bone.transform.InverseTransformDirection(axis);
+            Attach(j, to, at);
+            j.useLimits = true;
+            j.limits = new JointLimits { min = Mathf.Min(0f, 3f - bent), max = Mathf.Max(5f, most - bent) };
+            _hinges.Add(j);
+        }
+
+        /// <summary>Ce qui se touche déjà debout ne se repousse pas : sinon le corps éclaterait au premier instant.</summary>
+        void Settle()
+        {
+            for (int i = 0; i < _colliders.Count; i++)
+                for (int k = 0; k < i; k++)
+                {
+                    Collider a = _colliders[i], b = _colliders[k];
+                    if (a.attachedRigidbody == b.attachedRigidbody
+                        || Physics.ComputePenetration(a, a.transform.position, a.transform.rotation, b, b.transform.position, b.transform.rotation, out _, out _))
+                        Physics.IgnoreCollision(a, b);
+                }
+            foreach (var walker in FindObjectsByType<CharacterController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var c in _colliders) Physics.IgnoreCollision(walker, c);
+        }
+
+        // ---------- Apparence ----------
+
+        void Dress(PlayerBody player, WeaponRig rig, Dictionary<PlayerBody.Part, Rigidbody> limbs, Rigidbody[] forearms)
+        {
+            var done = new HashSet<Renderer>();
+            foreach (var part in limbs)
+            {
+                var r = player.RendererOf(part.Key);
+                done.Add(r);
+                bool worn = part.Key == PlayerBody.Part.Helmet ? player.HelmetOn : r.gameObject.activeInHierarchy;
+                if (worn) Copy(r, part.Value); // même la tête, que le joueur ne voit pas d'ordinaire sur lui
+            }
+            var guns = new Dictionary<WeaponView, Rigidbody>();
+            if (rig)
+                foreach (var side in BothHands.Sides)
+                {
+                    var v = rig.ViewIn(side);
+                    if (v && v.gameObject.activeInHierarchy && !guns.ContainsKey(v)) guns[v] = Weapon(v);
+                }
+            foreach (var r in player.GetComponentsInChildren<Renderer>())
+            {
+                if (done.Contains(r) || !r.enabled || r.forceRenderingOff || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) continue;
+                var view = r.GetComponentInParent<WeaponView>();
+                if (view && guns.TryGetValue(view, out var gun)) { Copy(r, gun); continue; }
+                var glove = r.GetComponentInParent<HandVisual>();
+                Copy(r, glove ? forearms[(int)glove.Side] : Nearest(r.bounds.center));
+            }
+        }
+
+        Rigidbody Weapon(WeaponView view)
+        {
+            var b = Bone("Weapon", new Pose(view.transform.position, view.transform.rotation), 3.5f);
+            var all = new Bounds();
+            bool any = false;
+            foreach (var f in view.GetComponentsInChildren<MeshFilter>())
+            {
+                var r = f.GetComponent<MeshRenderer>();
+                if (!f.sharedMesh || !r || !r.enabled) continue;
+                var m = f.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = m.center + Vector3.Scale(m.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1));
+                    var p = b.transform.InverseTransformPoint(f.transform.TransformPoint(corner));
+                    if (any) all.Encapsulate(p); else { all = new Bounds(p, Vector3.zero); any = true; }
+                }
+            }
+            Box(b, all.center, any ? Vector3.Max(all.size * 0.85f, Vector3.one * 0.03f) : Vector3.one * 0.1f);
+            return b;
+        }
+
+        /// <summary>Os le plus proche (plastron, étui, armes du dos, chargeurs).</summary>
+        Rigidbody Nearest(Vector3 at)
+        {
+            Rigidbody best = Torso;
+            float least = float.PositiveInfinity;
+            foreach (var c in _colliders)
+            {
+                float d = (c.ClosestPoint(at) - at).sqrMagnitude;
+                if (d >= least || c.attachedRigidbody.name == "Weapon") continue;
+                least = d;
+                best = c.attachedRigidbody;
+            }
+            return best;
+        }
+
+        void Copy(Renderer source, Rigidbody bone)
+        {
+            Mesh mesh = null;
+            if (source is SkinnedMeshRenderer skin)
+            {
+                mesh = new Mesh { name = "FallenBody" };
+                skin.BakeMesh(mesh, true);
+                _owned.Add(mesh);
+            }
+            else if (source is MeshRenderer && !source.GetComponent<TMP_Text>() && source.TryGetComponent<MeshFilter>(out var filter)) mesh = filter.sharedMesh;
+            if (!mesh) return;
+            var go = new GameObject(source.name) { layer = Layer };
+            go.transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
+            go.transform.localScale = source.transform.lossyScale;
+            go.transform.SetParent(bone.transform, true);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = source.sharedMaterials;
+            r.lightProbeUsage = source.lightProbeUsage;
+            // Couleur de la tenue, chaleur pour la lunette thermique.
+            if (!source.HasPropertyBlock()) return;
+            source.GetPropertyBlock(_block);
+            if (!_block.isEmpty) r.SetPropertyBlock(_block);
+            for (int i = 0; i < r.sharedMaterials.Length; i++)
+            {
+                source.GetPropertyBlock(_block, i);
+                if (!_block.isEmpty) r.SetPropertyBlock(_block, i);
+            }
+        }
+    }
+}

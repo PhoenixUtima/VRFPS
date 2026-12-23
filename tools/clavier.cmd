@@ -9,4 +9,6 @@ if not exist "%JEU%" (
   pause
   exit /b 1
 )
+rem Sans le pilote du casque : s'il ne repond plus, le jeu resterait bloque au demarrage.
+set "XR_RUNTIME_JSON=%~dp0sans-casque.json"
 start "" "%JEU%" -clavier -screen-fullscreen 0 -screen-width 1280 -screen-height 720 %*

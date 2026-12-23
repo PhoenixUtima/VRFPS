@@ -41,21 +41,19 @@ namespace VRFPS.Player
             {
                 if (_grip[(int)h] == down) return;
                 _grip[(int)h] = down;
-                if (down) _inputs.GripPressed?.Invoke(h);
-                else _inputs.GripReleased?.Invoke(h);
+                _inputs.RaiseGrip(h, down);
             }
 
             public void SetTrigger(HandSide h, bool down)
             {
                 if (_trigger[(int)h] == down) return;
                 _trigger[(int)h] = down;
-                if (down) _inputs.TriggerPressed?.Invoke(h);
-                else _inputs.TriggerReleased?.Invoke(h);
+                _inputs.RaiseTrigger(h, down);
             }
 
-            public void PressFireMode(HandSide h) => _inputs.FireModePressed?.Invoke(h);
-            public void PressBoltCatch() => _inputs.BoltCatchPressed?.Invoke();
-            public void PressMenu() => _inputs.MenuPressed?.Invoke();
+            public void PressFireMode(HandSide h) => _inputs.RaiseFireMode(h);
+            public void PressBoltCatch() => _inputs.RaiseBoltCatch();
+            public void PressMenu() => _inputs.RaiseMenu();
         }
     }
 }

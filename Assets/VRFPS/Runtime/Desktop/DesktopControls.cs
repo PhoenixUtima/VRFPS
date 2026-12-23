@@ -38,6 +38,12 @@ namespace VRFPS.Desktop
         public void Read(Keyboard keys, Mouse mouse)
         {
             Player.Look(mouse.delta.ReadValue() * (Sensitivity * Mathf.Lerp(1f, AimFactor, Player.Aiming)));
+            if (Player.Frozen)
+            {
+                Player.Move = Vector2.zero;
+                Player.Fire = Player.Aim = Player.Sprint = false;
+                return;
+            }
             Player.Move = new Vector2(Axis(keys.dKey, keys.aKey), Axis(keys.wKey, keys.sKey));
             Player.Sprint = keys.leftShiftKey.isPressed;
             Player.Fire = mouse.leftButton.isPressed;

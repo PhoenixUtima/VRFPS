@@ -25,14 +25,46 @@ namespace VRFPS.Player
         readonly InputAction[] _tracked = new InputAction[2];
         InputAction _a, _x, _b, _menu, _move, _turn, _run;
 
-        public Vector2 Move => Virtual != null ? Virtual.Move : _move?.ReadValue<Vector2>() ?? Vector2.zero;
+        bool _suspended;
+        readonly bool[] _frozenGrip = new bool[2];
+
+        /// <summary>
+        /// Commandes coupées (joueur hors combat, vue ailleurs que dans son corps) : ni marche, ni détente, ni boutons ; ce que
+        /// chaque main tient y reste. À la reprise, une main ouverte entre-temps lâche alors ce qu'elle tenait.
+        /// </summary>
+        public bool Suspended
+        {
+            get => _suspended;
+            set
+            {
+                if (_suspended == value) return;
+                if (value)
+                    foreach (var h in BothHands.Sides)
+                    {
+                        _frozenGrip[(int)h] = GripHeld(h);
+                        if (TriggerHeld(h)) RaiseTrigger(h, false);
+                    }
+                _suspended = value;
+                if (!value)
+                    foreach (var h in BothHands.Sides)
+                        if (_frozenGrip[(int)h] && !GripHeld(h)) RaiseGrip(h, false);
+            }
+        }
+
+        void RaiseGrip(HandSide h, bool down) { if (!_suspended) (down ? GripPressed : GripReleased)?.Invoke(h); }
+        void RaiseTrigger(HandSide h, bool down) { if (!_suspended) (down ? TriggerPressed : TriggerReleased)?.Invoke(h); }
+        void RaiseFireMode(HandSide h) { if (!_suspended) FireModePressed?.Invoke(h); }
+        void RaiseBoltCatch() { if (!_suspended) BoltCatchPressed?.Invoke(); }
+        void RaiseMenu() { if (!_suspended) MenuPressed?.Invoke(); }
+
+        public Vector2 Move => _suspended ? Vector2.zero : Virtual != null ? Virtual.Move : _move?.ReadValue<Vector2>() ?? Vector2.zero;
         /// <summary>Joystick gauche enfoncé à cette image : lance ou arrête la course.</summary>
-        public bool RunPressed => Virtual == null && _run != null && _run.WasPressedThisFrame();
+        public bool RunPressed => !_suspended && Virtual == null && _run != null && _run.WasPressedThisFrame();
         /// <summary>Touche de course tenue (clavier).</summary>
-        public bool RunHeld => Virtual != null && Virtual.Run;
-        public Vector2 Turn => Virtual != null ? Vector2.zero : _turn?.ReadValue<Vector2>() ?? Vector2.zero;
-        public bool GripHeld(HandSide h) => Virtual != null ? Virtual.Grip(h) : _grip[(int)h]?.IsPressed() ?? false;
-        public bool TriggerHeld(HandSide h) => Virtual != null ? Virtual.Trigger(h) : _trigger[(int)h]?.IsPressed() ?? false;
+        public bool RunHeld => !_suspended && Virtual != null && Virtual.Run;
+        public Vector2 Turn => _suspended || Virtual != null ? Vector2.zero : _turn?.ReadValue<Vector2>() ?? Vector2.zero;
+        public bool GripHeld(HandSide h) => _suspended ? _frozenGrip[(int)h] : Virtual != null ? Virtual.Grip(h) : _grip[(int)h]?.IsPressed() ?? false;
+        public bool TriggerHeld(HandSide h) => !_suspended && (Virtual != null ? Virtual.Trigger(h) : _trigger[(int)h]?.IsPressed() ?? false);
         public bool IsTracked(HandSide h) => Virtual != null || _tracked[(int)h] == null || _tracked[(int)h].ReadValue<float>() > 0.5f;
 
         public Transform Hand(HandSide h) => h == HandSide.Left ? LeftHand : RightHand;
@@ -101,15 +133,15 @@ namespace VRFPS.Player
             {
                 var hand = h;
                 _grip[(int)h] = Button($"Grip{h}", $"{Dev(h)}/{{GripButton}}",
-                    () => GripPressed?.Invoke(hand), () => GripReleased?.Invoke(hand));
+                    () => RaiseGrip(hand, true), () => RaiseGrip(hand, false));
                 _trigger[(int)h] = Button($"Trigger{h}", $"{Dev(h)}/{{TriggerButton}}",
-                    () => TriggerPressed?.Invoke(hand), () => TriggerReleased?.Invoke(hand));
+                    () => RaiseTrigger(hand, true), () => RaiseTrigger(hand, false));
                 _tracked[(int)h] = new InputAction($"Tracked{h}", InputActionType.PassThrough, $"{Dev(h)}/isTracked");
             }
-            _a = Button("A", $"{Dev(HandSide.Right)}/{{PrimaryButton}}", () => FireModePressed?.Invoke(HandSide.Right), null);
-            _x = Button("X", $"{Dev(HandSide.Left)}/{{PrimaryButton}}", () => FireModePressed?.Invoke(HandSide.Left), null);
-            _b = Button("B", $"{Dev(HandSide.Right)}/{{SecondaryButton}}", () => BoltCatchPressed?.Invoke(), null);
-            _menu = Button("Menu", $"{Dev(HandSide.Left)}/{{MenuButton}}", () => MenuPressed?.Invoke(), null); // ≡
+            _a = Button("A", $"{Dev(HandSide.Right)}/{{PrimaryButton}}", () => RaiseFireMode(HandSide.Right), null);
+            _x = Button("X", $"{Dev(HandSide.Left)}/{{PrimaryButton}}", () => RaiseFireMode(HandSide.Left), null);
+            _b = Button("B", $"{Dev(HandSide.Right)}/{{SecondaryButton}}", RaiseBoltCatch, null);
+            _menu = Button("Menu", $"{Dev(HandSide.Left)}/{{MenuButton}}", RaiseMenu, null); // ≡
             _run = Button("Run", $"{Dev(HandSide.Left)}/{{Primary2DAxisClick}}", null, null);
             _move = new InputAction("Move", InputActionType.Value, $"{Dev(HandSide.Left)}/{{Primary2DAxis}}", expectedControlType: "Vector2");
             _turn = new InputAction("Turn", InputActionType.Value, $"{Dev(HandSide.Right)}/{{Primary2DAxis}}", expectedControlType: "Vector2");

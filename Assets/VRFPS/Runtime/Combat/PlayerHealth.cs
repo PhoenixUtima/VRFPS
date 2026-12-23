@@ -10,16 +10,20 @@ using VRFPS.Urban;
 namespace VRFPS.Combat
 {
     /// <summary>
-    /// Santé d'un joueur, tenue par l'hôte. Chez lui, l'image rougit quand il est touché et s'assombrit à zéro ; il revient
-    /// ensuite à son poste avec ses armes.
+    /// Santé d'un joueur, tenue par l'hôte. Chez lui, l'image rougit quand il est touché. À zéro, son corps s'écroule
+    /// (<see cref="FallenBody"/>, chez tous) et il le voit de l'extérieur (<see cref="DeathView"/>), puis revient avec ses armes.
     /// </summary>
     public class PlayerHealth : NetworkBehaviour, ICombatant
     {
-        /// <summary>Écran sombre avant le retour au poste (s).</summary>
-        public const float OutSeconds = 3f;
+        /// <summary>Durée hors combat, avant le retour (s).</summary>
+        public const float OutSeconds = DeathRules.Seconds;
+        /// <summary>En ville, un corps reste à terre après le retour de son joueur (s).</summary>
+        const float CorpseSeconds = 12f;
 
-        static readonly Color Hurt = new Color(1f, 0.42f, 0.36f), Dark = new Color(0.16f, 0.02f, 0.02f);
+        static readonly Color Hurt = new Color(1f, 0.42f, 0.36f), Dark = new Color(0.01f, 0.002f, 0.002f);
 
+        /// <summary>D'où est parti le dernier tir reçu. Avant la santé : chez tous, il est à jour quand elle tombe à zéro.</summary>
+        readonly NetworkVariable<Vector3> _shotFrom = new NetworkVariable<Vector3>();
         readonly NetworkVariable<float> _health = new NetworkVariable<float>(Vitality.Max);
         readonly Vitality _vitality = new Vitality();
         PlayerAvatar _avatar;
@@ -32,6 +36,14 @@ namespace VRFPS.Combat
         Volume _volume;
         VolumeProfile _profile;
         ColorAdjustments _color;
+        float _fellAt = float.NegativeInfinity, _backAt = float.NegativeInfinity;
+        bool _hidden;
+        readonly System.Collections.Generic.List<Renderer> _seen = new System.Collections.Generic.List<Renderer>();
+
+        /// <summary>Son corps à terre, sur cette machine.</summary>
+        public FallenBody Fallen { get; private set; }
+        /// <summary>Vue extérieure, chez lui, tant qu'il est hors combat.</summary>
+        public DeathView View { get; private set; }
 
         public float Health => _health.Value;
         public bool Out => _health.Value <= 0f;
@@ -62,36 +74,73 @@ namespace VRFPS.Combat
             _health.OnValueChanged -= OnHealth;
             if (_volume) Destroy(_volume.gameObject);
             if (Marks) Destroy(Marks.gameObject);
+            if (Fallen) Destroy(Fallen.gameObject);
+            if (View) View.End();
             if (_profile) Destroy(_profile);
         }
 
         public void ServerHit(float damage, Vector3 from)
         {
             float before = _vitality.Health;
+            _shotFrom.Value = from;
             if (_vitality.Hit(damage, Time.time)) _outUntil = Time.time + OutSeconds;
             _health.Value = _vitality.Health;
             if (_vitality.Health >= before || (_markedAt == Time.frameCount && _markedFrom == from)) return; // une cartouche : un message, pas un par plomb
             _markedAt = Time.frameCount;
             _markedFrom = from;
+            if (_vitality.Out) return;
             HurtFromRpc(from);
         }
 
         [Rpc(SendTo.Owner)]
         void HurtFromRpc(Vector3 from)
         {
+            if (Out) return; // il se voit tomber de l'extérieur
             if (!Marks) Marks = HurtMarks.Create(_avatar.Head);
             Marks.Add(from);
         }
 
         void OnHealth(float before, float now)
         {
+            if (IsOwner && now < before) _flash = 1f;
+            if (before > 0f && now <= 0f) Fall();
+            else if (before <= 0f && now > 0f) Return();
+        }
+
+        void Fall()
+        {
+            if (Fallen) Destroy(Fallen.gameObject);
+            if (_body && _body.Built) Fallen = FallenBody.Create(_body, GetComponent<Weapons.WeaponRig>(), _shotFrom.Value, IsOwner ? DeathRules.FallDelay : 0f);
+            Hide(true);
             if (!IsOwner) return;
-            if (now < before) _flash = 1f;
-            if (before <= 0f && now > 0f)
-            {
-                if (Marks) Marks.Clear();
-                GoHome();
-            }
+            _fellAt = Time.time;
+            if (Marks) Marks.Clear();
+            var hud = GetComponent<UI.AimHud>();
+            View = DeathView.Begin(new Vector3(Eyes.position.x, FeetY, Eyes.position.z), _shotFrom.Value, hud ? hud.OverlayMaterial : null);
+        }
+
+        void Return()
+        {
+            Hide(false);
+            if (Fallen) Destroy(Fallen.gameObject, City.Playing ? CorpseSeconds : 0f);
+            if (!IsOwner) return;
+            _backAt = Time.time;
+            if (View) View.End();
+            View = null;
+            GoHome();
+        }
+
+        /// <summary>Le personnage debout disparaît le temps que son corps soit à terre (ses armes restent les siennes).</summary>
+        void Hide(bool on)
+        {
+            _hidden = on;
+            GetComponentsInChildren(true, _seen);
+            foreach (var r in _seen) r.forceRenderingOff = on;
+        }
+
+        void LateUpdate()
+        {
+            if (_hidden) Hide(true); // pièces apparues entre-temps
         }
 
         static void GoHome()
@@ -127,7 +176,10 @@ namespace VRFPS.Combat
         {
             _flash = Mathf.MoveTowards(_flash, 0f, Time.deltaTime * 2.5f);
             float hurt = Mathf.Clamp01((1f - _health.Value / Vitality.Max) * 0.8f + _flash * 0.35f);
-            Veil = Out ? 1f : hurt;
+            // À terre : noir le temps de changer de vue, image un peu éteinte, noir avant le retour ; puis l'image revient.
+            float dark = Out ? DeathRules.Dark(Time.time - _fellAt) : 1f - Mathf.Clamp01((Time.time - _backAt) / DeathRules.BackFade);
+            Veil = Mathf.Max(Out ? 0f : hurt, dark);
+            if (Out) Veil = Mathf.Max(Veil, 0.12f);
             if (Veil <= 0f)
             {
                 if (_volume) _volume.weight = 0f;
@@ -141,7 +193,7 @@ namespace VRFPS.Combat
                 _volume.priority = 50f;
                 _volume.sharedProfile = _profile;
             }
-            _color.colorFilter.Override(Out ? Dark : Hurt);
+            _color.colorFilter.Override(dark > 0f || Out ? Dark : Hurt);
             _volume.weight = Veil;
         }
     }

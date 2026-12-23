@@ -43,14 +43,14 @@ namespace VRFPS.Desktop
                 Label(new Rect(0f, h * 0.5f - unit, w, unit * 2f), host ? "Démarrage…" : "Connexion à la partie…", _center);
                 return;
             }
-            if (Player.Aiming < 0.5f)
+            if (Player.Aiming < 0.5f && !Player.Frozen)
             {
                 float d = Mathf.Max(3f, h / 240f);
                 Fill(new Rect(w * 0.5f - d * 0.5f - 1f, h * 0.5f - d * 0.5f - 1f, d + 2f, d + 2f), Color.black);
                 Fill(new Rect(w * 0.5f - d * 0.5f, h * 0.5f - d * 0.5f, d, d), Color.white);
             }
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
-            if (Player.WeaponLine is string weapon) Label(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, _center);
+            if (!Player.Frozen && Player.WeaponLine is string weapon) Label(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, _center);
             if (Cursor.lockState != CursorLockMode.Locked) Label(new Rect(0f, h * 0.55f, w, unit * 2f), "Cliquer pour jouer", _center);
             if (MatchStatus.Line.Length > 0) Label(new Rect(0f, unit * 8f, w, unit * 1.6f), MatchStatus.Line, _center);
             if (_help) Label(new Rect(unit, unit, w - 2f * unit, unit * 7f), Help, _text);

@@ -104,9 +104,11 @@ Fluidité bonne, arbres « plutôt bien », bâtiments encore simplistes (à am�
 - **Taches de sang** : du côté d'où vient le tir (haut = devant, bas = derrière). Son choix : la tache **ne bouge pas** quand il se tourne, elle reste où
   elle est apparue, puis s'efface (`HurtMarks`, `HurtSide`).
 - **Tête des autres joueurs** : l'ancien cube provisoire (`HeadVisual`) cachait la vraie tête, retiré ; la tête vient de `PlayerBody`.
-- **À faire (demandé, « peut-être plus tard ») : animation de mort.** Aujourd'hui l'écran s'assombrit 3 s puis on revient : « pas réaliste, pas beau ». Il veut voir son
-  personnage chuter, en première ou en troisième personne. Conseil donné : troisième personne (une chute en première personne donne la nausée au casque),
-  tireur indiqué, court fondu avant le retour. Son choix à confirmer. Départ : `PlayerHealth.ShowVeil`/`OutSeconds`, `PlayerBody`, chute de `Bot`.
+- Course au casque et au clavier : validée (« parfait », pas de nausée). Taches : validées. À deux : pas encore essayé.
+- **Mort en troisième personne** (son accord le 2026-12-23) : `FallenBody` (copie articulée du corps, chute physique propre à chaque machine, arme à part),
+  `DeathView` (vue fixe à 2,7 m, « TIREUR » et distance), `DeathRules` (4,5 s, noir court à la coupe et au retour). `PlayerInputs.Suspended` : commandes coupées, armes gardées.
+  Les bots tombent encore d'un bloc : pourraient prendre `FallenBody` (pas demandé).
+- **Tests pendant qu'il joue au casque** : `export XR_RUNTIME_JSON=C:/aucun-casque.json` avant `run-tests.sh PlayMode`, sinon Unity reste bloqué sur OpenXR.
 
 ### Étapes 4 à 6
 Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/2026-12-10-modes-de-jeu-demande.md`.

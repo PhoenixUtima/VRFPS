@@ -17,10 +17,11 @@ Lancer : `tools\jouer.cmd`, choix casque.
 - [ ] Abri de départ : râtelier, casier et munitions à portée de main, comme au stand.
 - [ ] Entrer dans un bâtiment, monter l'escalier jusqu'au toit, redescendre : on ne se coince pas, pas d'à-coups.
 - [ ] Arbres : assez réalistes ? changement de détail visible en approchant ou à la lunette ?
-- [ ] Course (appui sur le joystick gauche en avançant) : bonne vitesse, pas de malaise, pieds et bruits de pas naturels ?
+- [x] Course (appui sur le joystick gauche en avançant). **ok, pas de nausée (2026-12-23)**
 - [ ] Assez de couverts, dénivelé suffisant, équilibre entre villes vides et villes pleines.
 - [ ] Bots : on les croise assez souvent, ils entrent dans les bâtiments.
-- [ ] Taches de sang du côté du tir (haut = devant, bas = derrière) : visibles au casque sans gêner ?
+- [x] Taches de sang du côté du tir. **se voient bien (2026-12-23)**
+- [ ] Mort en troisième personne : la coupe vers la vue extérieure gêne-t-elle au casque ? durée (4,5 s) ? « TIREUR » lisible ?
 - [ ] À plusieurs : la tête des autres (cagoule, casque), plus de cube.
 - [ ] Hors combat : retour dans un autre abri, loin des autres.
 

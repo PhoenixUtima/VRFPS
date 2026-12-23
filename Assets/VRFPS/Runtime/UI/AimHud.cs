@@ -40,6 +40,7 @@ namespace VRFPS.UI
         PlayerLoadout _loadout;
         PlayerAvatar _avatar;
         WeaponRig _rig;
+        VRFPS.Combat.PlayerHealth _health;
         Transform _root;
         TextMeshPro _ammo, _mode, _optic, _dist;
 
@@ -52,6 +53,7 @@ namespace VRFPS.UI
             _loadout = GetComponent<PlayerLoadout>();
             _avatar = GetComponent<PlayerAvatar>();
             _rig = GetComponent<WeaponRig>();
+            _health = GetComponent<VRFPS.Combat.PlayerHealth>();
         }
 
         public override void OnNetworkSpawn()
@@ -77,7 +79,7 @@ namespace VRFPS.UI
             var eye = HudEye.Position(head);
             _root.SetPositionAndRotation(eye, head.rotation);
 
-            var aimed = _rig ? _rig.Aimed : null;
+            var aimed = _rig && !(_health && _health.Out) ? _rig.Aimed : null;
             var v = aimed.HasValue ? _rig.ViewOf(aimed.Value) : null;
             bool aiming = v && _loadout.Inventory.Contains(v.Item) && _loadout.Inventory.IsHeld(v.Item);
             Opacity = HudFade.Step(Opacity, aiming, Time.deltaTime);

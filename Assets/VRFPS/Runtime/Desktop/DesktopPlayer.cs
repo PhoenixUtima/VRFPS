@@ -86,6 +86,22 @@ namespace VRFPS.Desktop
         public void BoltCatch() => _pad.PressBoltCatch();
         public void FireMode() => _pad.PressFireMode(GunHand);
 
+        bool _frozen;
+        Vector2 _lookBefore;
+        /// <summary>Hors combat, vue posée ailleurs : seul le regard bouge ; mains et gestes reprennent ensuite où ils en étaient.</summary>
+        public bool Frozen
+        {
+            get => _frozen;
+            set
+            {
+                if (_frozen == value) return;
+                _frozen = value;
+                if (value) { _lookBefore = new Vector2(_yaw, _pitch); return; }
+                (_yaw, _pitch) = (_lookBefore.x, _lookBefore.y);
+                ApplyHead();
+            }
+        }
+
         // ---------- État (affichage, tests) ----------
 
         public Pose Eye => new Pose(_inputs.Head.position, _inputs.Head.rotation);
@@ -195,6 +211,7 @@ namespace VRFPS.Desktop
             float dt = Time.deltaTime;
             _eyes = Mathf.MoveTowards(_eyes, Crouch ? CrouchedEyes : StandingEyes, CrouchSpeed * dt);
             ApplyHead();
+            if (_frozen) return;
             _pad.Move = Vector2.ClampMagnitude(Move, 1f);
             _pad.Run = Sprint && !Crouch && !Aim;
             _aim = Mathf.MoveTowards(_aim, Aim && (!Busy || _auto) ? 1f : 0f, dt / AimSeconds);

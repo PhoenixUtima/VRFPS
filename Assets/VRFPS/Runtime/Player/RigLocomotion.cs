@@ -33,7 +33,7 @@ namespace VRFPS.Player
 
         void Update()
         {
-            if (!Inputs || !Head) return;
+            if (!Inputs || !Head || Inputs.Suspended) return;
             float dt = Time.deltaTime;
 
             // La capsule reste sur le point du corps : se pencher ne la déplace pas (sinon elle rentre dans la table et

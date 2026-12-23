@@ -225,8 +225,37 @@ namespace VRFPS.Tests
             yield return null;
             Assert.IsTrue(_health.Out);
             Assert.AreEqual(1f, _health.Veil, "écran assombri");
+            var held = PlayerAvatar.Local.GetComponent<PlayerLoadout>().Loadout.Value;
+            var foot = new Vector3(_health.Fallen.Torso.position.x, 0f, _health.Fallen.Torso.position.z);
+            yield return null;
+            Assert.IsTrue(_health.View, "vue extérieure");
+            Assert.That(Vector3.Distance(_p.Eye.position, _health.Fallen.Torso.position), Is.InRange(1f, 4.5f));
+            Assert.Less(Vector3.Angle(_p.Eye.rotation * Vector3.forward, _health.Fallen.Torso.position - _p.Eye.position), 30f, "il voit son corps");
+            Assert.IsTrue(PlayerAvatar.Local.GetComponentsInChildren<Renderer>().All(r => r.forceRenderingOff), "le personnage debout a disparu");
+            var eye = _p.Eye.position;
+            for (float t = 0f; t < 3f; t += Time.deltaTime)
+            {
+                foreach (var b in _health.Fallen.Bones)
+                {
+                    Assert.Greater(b.position.y, -0.15f, b.name + " sous le sol");
+                    Assert.Less(Vector3.Distance(b.position, foot), 3.5f, b.name + " projeté");
+                }
+                foreach (var h in _health.Fallen.Hinges)
+                {
+                    var (u, l) = (h.connectedBody.rotation * Vector3.down, h.GetComponent<Rigidbody>().rotation * Vector3.down);
+                    Assert.Greater(Vector3.Dot(Vector3.Cross(u, l), h.GetComponent<Rigidbody>().rotation * h.axis), -0.45f, h.name + " plié à l'envers");
+                }
+                yield return null;
+            }
+            Assert.Less(_health.Fallen.Torso.position.y, 0.75f, "à terre");
+            Assert.Less(_health.Fallen.Head.position.y, 0.75f, "à terre");
+            Assert.Less(Vector3.Distance(eye, _p.Eye.position), 0.01f, "la vue ne bouge pas");
+            Assert.Less(_health.Veil, 0.3f, "image claire");
             yield return Wait(() => !_health.Out, PlayerHealth.OutSeconds + 1f, "revenu");
             yield return null;
+            Assert.IsFalse(_health.View);
+            Assert.IsFalse(PlayerAvatar.Local.GetComponentsInChildren<Renderer>().Any(r => r.forceRenderingOff));
+            Assert.AreEqual(held, PlayerAvatar.Local.GetComponent<PlayerLoadout>().Loadout.Value, "avec ses armes");
             Assert.AreEqual(Vitality.Max, _health.Health);
             Assert.Less(Vector3.Distance(home, _p.transform.position), 0.15f, "à son poste");
         }
