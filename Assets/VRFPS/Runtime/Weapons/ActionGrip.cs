@@ -42,6 +42,7 @@ namespace VRFPS.Weapons
         ItemId _item = ItemId.None;
         WeaponId _model;
         ActionStroke _stroke;
+        /// <summary>Paume à la prise, dans le repère de l'arme : marcher ou tourner pendant le geste ne compte pas comme tirer.</summary>
         Vector3 _palmAtGrab;
         float _base;
         bool _spring;
@@ -133,7 +134,7 @@ namespace VRFPS.Weapons
             _item = v.Item;
             _model = v.Id;
             _stroke = new ActionStroke(rule);
-            _palmAtGrab = palm;
+            _palmAtGrab = v.transform.InverseTransformPoint(palm);
             _spring = false;
             var c = _mags ? _mags.Mirror.Chamber(_item) : null;
             // Culasse bloquée : on prend la glissière ouverte ; le levier d'armement, lui, est resté en avant.
@@ -154,7 +155,7 @@ namespace VRFPS.Weapons
                 _boltModel = v.Id;
             }
             _boltHand = hand;
-            _boltPalm = palm;
+            _boltPalm = v.transform.InverseTransformPoint(palm);
             _boltAngleRef = HandAngle(v, palm);
             _boltTurns = HandRadius(v, palm) >= BoltTurnRadius;
             _boltAngleBase = _bolt.Angle;
@@ -241,7 +242,7 @@ namespace VRFPS.Weapons
             if (!v || v.Item != _item || HoldsWeapon(_hand) || !HoldsWeapon(Other(_hand))) _spring = true; // rangée, lâchée
             float travel = _spring
                 ? _stroke.Travel - ActionRules.For(_model).MaxTravel / SpringSeconds * Time.deltaTime
-                : _base + Vector3.Dot(_avatar.Hand(_hand).position - _palmAtGrab, v.transform.TransformDirection(v.ActionAxis));
+                : _base + Vector3.Dot(v.transform.InverseTransformPoint(_avatar.Hand(_hand).position) - _palmAtGrab, v.ActionAxis);
             if (_caughtUntil > Time.time)
             {
                 var c = _mags ? _mags.Mirror.Chamber(_item) : null;
@@ -337,7 +338,7 @@ namespace VRFPS.Weapons
                 var hand = _boltHand.Value;
                 var palm = _avatar.Hand(hand).position;
                 float angle = _boltTurns ? _boltAngleBase + Mathf.DeltaAngle(_boltAngleRef, HandAngle(v, palm)) : _boltAngleBase;
-                float travel = _boltTravelBase + Vector3.Dot(palm - _boltPalm, v.transform.TransformDirection(v.ActionAxis));
+                float travel = _boltTravelBase + Vector3.Dot(v.transform.InverseTransformPoint(palm) - _boltPalm, v.ActionAxis);
                 Handle(_bolt.Step(angle, travel), v, _boltItem, _boltModel, hand);
             }
             else if (_bolt.FallsWhenReleased)

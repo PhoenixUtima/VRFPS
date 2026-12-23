@@ -32,7 +32,7 @@ namespace VRFPS.Weapons
             public OpticView BodyOptic;
             public bool InWall, HasLast, TwoHanded;
             public float NextWallPulse, WallPush;
-            public Vector3 LastPos, Velocity, Angular;
+            public Vector3 LastPos, Velocity, Angular, WallShift;
             public Quaternion LastRot;
             public readonly RecoilSway Recoil = new RecoilSway();
         }
@@ -298,8 +298,33 @@ namespace VRFPS.Weapons
         /// </summary>
         Vector3 ResolveWalls(Held h, Vector3 pos, Quaternion rot)
         {
-            h.WallPush = 0f;
-            if (h.Body == null || h.Body.Length == 0) return pos;
+            var push = Vector3.ClampMagnitude(PushOut(h, pos, rot), MaxWallPush);
+            h.WallPush = push.magnitude;
+            h.WallShift = push;
+            return pos + push;
+        }
+
+        /// <summary>Recul le plus grand devant un obstacle (m). Joueur clavier : borné, il relève l'arme à la place.</summary>
+        [System.NonSerialized] public float MaxWallPush = float.PositiveInfinity;
+
+        /// <summary>De combien le décor repousserait cette arme tenue si elle était à cette pose (m) ; rien n'est déplacé.</summary>
+        public float WallPushAt(WeaponView view, Pose pose)
+        {
+            foreach (var h in _held)
+                if (h.View == view) return PushOut(h, pose.position, pose.rotation).magnitude;
+            return 0f;
+        }
+
+        /// <summary>Recul appliqué à cette arme par le décor, à la dernière image (monde).</summary>
+        public Vector3 WallShift(WeaponView view)
+        {
+            foreach (var h in _held) if (h.View == view) return h.WallShift;
+            return Vector3.zero;
+        }
+
+        Vector3 PushOut(Held h, Vector3 pos, Quaternion rot)
+        {
+            if (h.Body == null || h.Body.Length == 0) return Vector3.zero;
             // Viseur monté ou retiré depuis : l'enveloppe le suit (E12).
             var optic = h.View.GetComponentInChildren<OpticView>();
             if (optic != h.BodyOptic)
@@ -330,8 +355,7 @@ namespace VRFPS.Weapons
                 }
                 if (!moved) break;
             }
-            h.WallPush = total.magnitude;
-            return pos;
+            return total;
         }
 
         void WallHaptics(Held h, GripNet grip)
@@ -367,7 +391,7 @@ namespace VRFPS.Weapons
             var grip = GripOf(h.Item);
             bool held = grip.IsHeld;
             if (view.gameObject.activeSelf != held) view.gameObject.SetActive(held);
-            if (!held) { h.WallPush = 0f; h.HasLast = false; return; }
+            if (!held) { h.WallPush = 0f; h.WallShift = Vector3.zero; h.HasLast = false; return; }
 
             var spec = WeaponCatalog.Get(view.Id);
             var gripLocal = view.GripPoint.localPosition;

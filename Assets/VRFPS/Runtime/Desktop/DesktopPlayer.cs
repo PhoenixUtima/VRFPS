@@ -52,6 +52,11 @@ namespace VRFPS.Desktop
         /// <summary>Pose voulue de l'arme tenue par sa poignée, cette image.</summary>
         Pose _weapon;
         WeaponView _view;
+        /// <summary>Arme relevée faute de place devant : 0 (non) à 1 (canon vers le haut).</summary>
+        float _raise;
+        /// <summary>L'arme ne recule jamais plus que cela devant un mur (m) : sinon elle entrerait dans le joueur.</summary>
+        public const float MaxWallPush = 0.10f;
+        const float RaiseSeconds = 0.15f, RaiseStep = 0.25f;
         Vector3 _supportLocal;
         string _toast;
         float _toastUntil;
@@ -164,12 +169,14 @@ namespace VRFPS.Desktop
         void FindPlayer()
         {
             var local = PlayerAvatar.Local;
-            if (local == _avatar) return;
+            if (ReferenceEquals(local, _avatar)) return;
             _avatar = local;
+            StopGestures(); // l'ancien joueur n'existe plus : son geste non plus
             if (!local) return;
             _loadout = local.GetComponent<PlayerLoadout>();
             _mags = local.GetComponent<PlayerMagazines>();
             _rig = local.GetComponent<WeaponRig>();
+            _rig.MaxWallPush = MaxWallPush;
             _holsters = local.GetComponent<HolsterRig>();
             _chest = local.GetComponent<ChestRig>();
             _shells = local.GetComponent<ShellBandolier>();
@@ -189,7 +196,7 @@ namespace VRFPS.Desktop
             _eyes = Mathf.MoveTowards(_eyes, Crouch ? CrouchedEyes : StandingEyes, CrouchSpeed * dt);
             ApplyHead();
             _pad.Move = Vector2.ClampMagnitude(Move, 1f);
-            _aim = Mathf.MoveTowards(_aim, Aim && !Busy ? 1f : 0f, dt / AimSeconds);
+            _aim = Mathf.MoveTowards(_aim, Aim && (!Busy || _auto) ? 1f : 0f, dt / AimSeconds);
             PoseWeapon();
             foreach (var h in Hands) StepHand(h, dt);
             var gun = GunHand;
@@ -205,6 +212,36 @@ namespace VRFPS.Desktop
         }
 
         void PoseWeapon()
+        {
+            AimWeapon();
+            if (!_view) { _raise = 0f; return; }
+            _raise = Mathf.MoveTowards(_raise, RaiseNeeded(), Time.deltaTime / RaiseSeconds);
+            _weapon = Raised(_weapon, _raise);
+        }
+
+        /// <summary>Plus petit relèvement qui dégage l'arme du décor ; devant un écran, aucun : le laser doit l'atteindre.</summary>
+        float RaiseNeeded()
+        {
+            var eye = Eye;
+            if (ScreenPoint(eye.position, eye.rotation * Vector3.forward).HasValue) return 0f;
+            float best = 0f, least = float.PositiveInfinity;
+            for (float r = 0f; r <= 1f; r += RaiseStep)
+            {
+                float push = _rig.WallPushAt(_view, Raised(_weapon, r));
+                // Rabaisser demande un peu plus de place que rester levé : pas de va-et-vient au bord d'un obstacle.
+                if (push < (r < _raise ? 0.005f : 0.03f)) return r;
+                if (push >= least) continue;
+                least = push;
+                best = r;
+            }
+            return best;
+        }
+
+        Pose Raised(Pose pose, float amount) => amount <= 0f ? pose
+            : DesktopAim.Raise(Eye, pose, _view.GripPoint.localPosition, GunHand == HandSide.Right, amount);
+
+        /// <summary>Arme pointée vers le réticule, à la hanche ou en joue, sans regarder ce qui la gêne.</summary>
+        void AimWeapon()
         {
             var view = Ready && _loadout.SoleGrip?.GripHand != null ? _rig.Current : null;
             if (view != _view)
@@ -331,6 +368,13 @@ namespace VRFPS.Desktop
         /// <summary>Paume sur un point de l'arme tenue (repère de l'arme).</summary>
         Pose OnWeapon(HandSide h, Vector3 local) =>
             new Pose(_weapon.position + _weapon.rotation * local, HandForFrame(h, _weapon).rotation);
+
+        /// <summary>De même, l'arme là où le décor la repousse : pour une main qui vient toucher une de ses pièces.</summary>
+        Pose OnShownWeapon(HandSide h, Vector3 local)
+        {
+            var p = OnWeapon(h, local);
+            return new Pose(p.position + (_view ? _rig.WallShift(_view) : Vector3.zero), p.rotation);
+        }
 
         /// <summary>Paume sur un point attaché au corps (étui, poche), donné tel qu'affiché à l'image d'avant.</summary>
         Pose OnBody(Vector3 shown)

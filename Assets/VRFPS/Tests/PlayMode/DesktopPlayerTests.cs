@@ -213,6 +213,120 @@ namespace VRFPS.Tests
             Assert.IsTrue(_loadout.SoleGrip.TwoHanded, "main de soutien revenue");
         }
 
+        /// <summary>Fusil de précision prêt à tirer, regard au-dessus des écrans.</summary>
+        IEnumerator SniperReady()
+        {
+            yield return Draw(WeaponId.Sniper);
+            _p.Look(new Vector2(0f, 20f));
+            yield return new WaitForSeconds(0.2f);
+            yield return MakeReady();
+        }
+
+        [UnityTest]
+        public IEnumerator Sniper_BoltWorksItself_WithoutLeavingTheSight()
+        {
+            yield return SniperReady();
+            _p.Aim = true;
+            yield return new WaitForSeconds(0.6f);
+            yield return Click();
+            float least = 1f;
+            yield return Wait(() => { least = Mathf.Min(least, _p.Aiming); return Chamber.ReadyToFire && !_p.Busy; }, 5f, "réarmé en joue");
+            Assert.Greater(least, 0.99f, "reste en joue pendant le verrou");
+            Assert.IsTrue(_loadout.SoleGrip.TwoHanded, "main de soutien revenue");
+        }
+
+        [UnityTest]
+        public IEnumerator Sniper_BoltWorksItself_WhileTurningAndWalking([Values(false, true)] bool aim)
+        {
+            yield return SniperReady();
+            _p.Aim = aim;
+            yield return new WaitForSeconds(0.4f);
+            for (int shot = 0; shot < 3; shot++)
+            {
+                yield return Click();
+                int gestures = 0;
+                bool was = false;
+                float t = 0f;
+                yield return Wait(() =>
+                {
+                    t += Time.deltaTime;
+                    _p.Look(new Vector2(240f * Time.deltaTime, 0f));
+                    _p.Move = new Vector2(Mathf.Sin(t * 6f), 0f);
+                    if (_p.Busy && !was) gestures++;
+                    was = _p.Busy;
+                    return Chamber.ReadyToFire && !_p.Busy;
+                }, 5f, "réarmé en bougeant (" + _p.Toast + ")");
+                _p.Move = Vector2.zero;
+                Assert.AreEqual(1, gestures, "un seul geste par tir : " + _p.Toast);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Sniper_HandTaken_BoltWaits_ThenWorks()
+        {
+            yield return SniperReady();
+            yield return Do(_p.RemoveOptic); // le viseur occupe la main libre
+            yield return Click();
+            int gestures = 0;
+            bool was = false;
+            for (float t = 0f; t < 2f; t += Time.deltaTime)
+            {
+                if (_p.Busy && !was) gestures++;
+                was = _p.Busy;
+                yield return null;
+            }
+            Assert.IsTrue(Chamber.Spent, "main prise : pas de verrou");
+            Assert.LessOrEqual(gestures, 1, "ne recommence pas sans fin");
+            yield return Do(_p.Interact); // remonte le viseur
+            yield return Wait(() => Chamber.ReadyToFire, 4f, "verrou manœuvré une fois la main libre (" + _p.Toast + ")");
+        }
+
+        [UnityTest]
+        public IEnumerator Sniper_KeyDuringTheBolt_IsNotLost()
+        {
+            yield return SniperReady();
+            var gun = Item;
+            yield return Click();
+            yield return Wait(() => _p.Busy, 2f, "verrou commencé");
+            yield return new WaitForSeconds(0.1f);
+            _p.Slot(WeaponLocation.Thigh);
+            yield return Wait(() => _loadout.SoleModel == WeaponId.Pistol, 6f, "pistolet demandé pendant le verrou (" + _p.Toast + ")");
+            Assert.IsTrue(_mags.Mirror.Chamber(gun).ReadyToFire, "le verrou a fini avant");
+        }
+
+        /// <summary>Contre une séparation, le râtelier ou l'armoire : l'arme se relève, elle n'entre jamais dans le joueur.</summary>
+        [UnityTest]
+        public IEnumerator NearAnObstacle_WeaponRises_InsteadOfEnteringTheBody([Values(WeaponId.Rifle, WeaponId.Sniper)] WeaponId model)
+        {
+            yield return Draw(model);
+            var rig = PlayerAvatar.Local.GetComponent<WeaponRig>();
+            var start = _p.transform.position;
+            // (x, z depuis le départ, cap, inclinaison) : là où l'arme reculait de 24 à 34 cm avant la correction.
+            var spots = new[]
+            {
+                new Vector4(-1.4f, 2.4f, 270f, 35f), new Vector4(-2.2f, 2.4f, 45f, 0f), new Vector4(0.2f, -0.8f, 135f, 0f),
+                new Vector4(0.6f, 0.4f, 90f, 35f), new Vector4(0.6f, 2.4f, 90f, 35f), new Vector4(-1f, 2.4f, 270f, 0f),
+            };
+            foreach (var aim in new[] { false, true })
+            foreach (var s in spots)
+            {
+                yield return GoTo(start + new Vector3(s.x, 0f, s.y), start + new Vector3(s.x, 1.65f, s.y) + Vector3.forward);
+                _p.Aim = aim;
+                _p.LookAt(_p.Eye.position + Quaternion.Euler(s.w, s.z, 0f) * Vector3.forward * 5f);
+                for (float t = 0f; t < 0.5f; t += Time.deltaTime)
+                {
+                    yield return null;
+                    Assert.LessOrEqual(rig.WallPush, DesktopPlayer.MaxWallPush + 0.001f, "recul borné " + s);
+                }
+                Assert.Less(rig.WallPush, 0.06f, "arme dégagée, ou presque dans un coin de 30 cm " + s + (aim ? " en joue" : ""));
+                Assert.Greater(Vector3.Dot(View.GripPoint.position - _p.Eye.position, Quaternion.Euler(0f, s.z, 0f) * Vector3.forward), 0.12f, "poignée devant le corps " + s);
+            }
+            _p.Aim = false;
+            yield return GoTo(start, start + new Vector3(0f, 2.2f, 5f));
+            yield return new WaitForSeconds(0.4f);
+            Assert.Less(Vector3.Angle(View.Muzzle.forward, _p.LookPoint() - View.Muzzle.position), 1.5f, "redescend quand il y a la place");
+        }
+
         [UnityTest]
         public IEnumerator EmptyMagazine_ReloadsAndReleasesTheBolt()
         {

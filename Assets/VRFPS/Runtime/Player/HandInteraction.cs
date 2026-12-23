@@ -125,6 +125,7 @@ namespace VRFPS.Player
                 if (_log) _log.After(hand, null, "REFUS cartouche en main");
                 return;
             }
+            Physics.SyncTransforms(); // les zones de prise là où on voit l'arme, pas là où elle était au dernier pas de physique
             _grabs.TryGrab(hand, _avatar.Hand(hand).position);
             if (_log) _log.After(hand, _grabs.LastTaken);
         }

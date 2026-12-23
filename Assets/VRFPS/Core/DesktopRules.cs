@@ -134,6 +134,26 @@ namespace VRFPS.Core
             return new Pose(grip - rot * gripLocal, rot);
         }
 
+        /// <summary>Arme relevée : poignée près de la poitrine (m, x du côté de la main de tir), canon vers le haut (degrés).</summary>
+        public static readonly Vector3 RaisedGrip = new Vector3(0.08f, -0.28f, 0.18f);
+        public const float RaisedPitch = 85f;
+
+        /// <summary>
+        /// Pas de place devant : l'arme se relève autour de sa poignée au lieu de reculer. <paramref name="amount"/> : 0 rien, 1 relevée.
+        /// </summary>
+        public static Pose Raise(Pose eye, Pose weapon, Vector3 gripLocal, bool rightHand, float amount)
+        {
+            // Sans l'inclinaison du regard ; regard vertical : le haut de la tête donne la direction.
+            var ahead = Vector3.ProjectOnPlane(eye.rotation * Vector3.forward, Vector3.up);
+            if (ahead.sqrMagnitude < 1e-4f) ahead = Vector3.ProjectOnPlane(eye.rotation * Vector3.up, Vector3.up);
+            var upright = Quaternion.LookRotation(ahead, Vector3.up);
+            var offset = RaisedGrip;
+            if (!rightHand) offset.x = -offset.x;
+            var grip = Vector3.Lerp(weapon.position + weapon.rotation * gripLocal, eye.position + upright * offset, amount);
+            var rot = Quaternion.Slerp(weapon.rotation, upright * Quaternion.Euler(-RaisedPitch, 0f, 0f), amount);
+            return new Pose(grip - rot * gripLocal, rot);
+        }
+
         /// <summary>Arme en joue : ligne de visée (repère de l'arme) confondue avec le regard, viseur à cette distance de l'œil.</summary>
         public static Pose Sights(Pose eye, Vector3 sightLocal, Vector3 sightForwardLocal, float distance)
         {

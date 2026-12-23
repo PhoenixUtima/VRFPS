@@ -140,6 +140,21 @@ namespace VRFPS.Tests
         static Pose Eye(float pitch, float yaw) => new Pose(new Vector3(1f, 1.65f, -2f), Quaternion.Euler(pitch, yaw, 0f));
 
         [Test]
+        public void Raise_BarrelGoesUp_GripStaysInFront([Values(-80f, 0f, 35f, 85f)] float pitch, [Values(false, true)] bool right)
+        {
+            var eye = new Pose(new Vector3(1f, 1.65f, 2f), Quaternion.Euler(pitch, 90f, 0f));
+            var grip = new Vector3(0f, -0.05f, -0.1f);
+            var weapon = new Pose(new Vector3(1.4f, 1.4f, 2f), eye.rotation);
+            var none = DesktopAim.Raise(eye, weapon, grip, right, 0f);
+            Assert.Less((none.position - weapon.position).magnitude, 1e-4f);
+            var up = DesktopAim.Raise(eye, weapon, grip, right, 1f);
+            Assert.Greater((up.rotation * Vector3.forward).y, 0.95f, "canon vers le haut");
+            var at = up.position + up.rotation * grip - eye.position;
+            Assert.Greater(at.x, 0.1f, "devant le corps");
+            Assert.AreEqual(right ? -1f : 1f, Mathf.Sign(at.z), "du côté de la main");
+        }
+
+        [Test]
         public void Hip_MuzzlePointsAtTheCrosshair([Values(-60f, 0f, 45f)] float pitch, [Values(true, false)] bool right, [Values(1.5f, 60f)] float distance)
         {
             var eye = Eye(pitch, 130f);
