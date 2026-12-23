@@ -17,7 +17,6 @@ namespace VRFPS.Core
     public sealed class GripModel
     {
         public const float ContactTolerance = 0.03f;
-        public const float TrackingLossSeconds = 0.5f;
 
         public HandSide? GripHand { get; private set; }
         public HandSide? BarrelHand { get; private set; }

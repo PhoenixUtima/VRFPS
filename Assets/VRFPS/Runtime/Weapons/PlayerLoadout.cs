@@ -477,11 +477,14 @@ namespace VRFPS.Weapons
             if (copy) copy.Show();
         }
 
-        /// <summary>Propriétaire : range cette arme tenue dans un étui libre (perte de suivi), sans toucher à l'autre.</summary>
+        /// <summary>
+        /// Propriétaire : range cette arme tenue dans un étui libre, sans toucher à l'autre. Aucun étui libre : elle reste
+        /// tenue (sinon l'inventaire la garderait en main, main déclarée libre : plus aucune prise de cette main).
+        /// </summary>
         public void Stow(ItemId item)
         {
             if (!IsOwner) return;
-            Inventory.Stow(item);
+            if (!Inventory.Stow(item) && Inventory.IsHeld(item)) return;
             Held.Remove(item);
             Publish();
         }

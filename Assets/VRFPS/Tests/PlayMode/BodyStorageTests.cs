@@ -470,38 +470,6 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator TrackingLost_OneHand_OnlyThatWeaponStowed()
-        {
-            yield return Stand();
-            Assert.IsTrue(Loadout.Equip(WeaponId.Pistol, HandSide.Left));
-            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
-            yield return null;
-            Rig.OnTrackingLost(HandSide.Left);
-            yield return null; yield return null;
-            Assert.AreEqual(WeaponLocation.Thigh, Loadout.Loadout.Value.Location(WeaponId.Pistol), "rangé, pas lâché");
-            Assert.IsNull(FindDropped(WeaponId.Pistol));
-            Assert.AreEqual(Loadout.Item(WeaponId.Rifle), Loadout.Inventory.InHand(HandSide.Right));
-            Assert.AreEqual(1, Rig.Views.Count);
-        }
-
-        [UnityTest]
-        public IEnumerator TrackingLost_BothHands_BothStowed()
-        {
-            yield return Stand();
-            Assert.IsTrue(Loadout.Equip(WeaponId.Pistol, HandSide.Left));
-            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
-            yield return null;
-            Rig.OnTrackingLost(HandSide.Left);
-            Rig.OnTrackingLost(HandSide.Right);
-            yield return null; yield return null;
-            Assert.AreEqual(0, Loadout.Inventory.Held.Count);
-            Assert.AreEqual(0, Loadout.Held.Items.Count);
-            Assert.AreEqual(WeaponLocation.Thigh, Loadout.Loadout.Value.Location(WeaponId.Pistol));
-            Assert.AreEqual(WeaponLocation.BackRight, Loadout.Loadout.Value.Location(WeaponId.Rifle));
-            Assert.AreEqual(0, Rig.Views.Count);
-        }
-
-        [UnityTest]
         public IEnumerator HolsterEach_IntoItsHolster()
         {
             yield return Stand();

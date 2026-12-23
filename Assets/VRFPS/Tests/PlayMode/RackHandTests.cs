@@ -216,6 +216,31 @@ namespace VRFPS.Tests
             Assert.IsTrue(DroppedWeapon.All.Any(w => w && w.Id == WeaponId.Rifle), "pas l'emplacement de son modèle");
         }
 
+        /// <summary>
+        /// Retour casque 2026-12-11 : arme rangée d'office (étuis pleins) → l'inventaire la gardait en main mais la main
+        /// était déclarée libre : plus aucune prise possible de cette main. Sans étui libre, elle reste tenue.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Stow_HolstersFull_WeaponStaysHeld_HandStillGrabs()
+        {
+            yield return Stand();
+            yield return GrabAtSlot(WeaponId.Shotgun);
+            var shotgun = Loadout.Inventory.InHand(HandSide.Right).Value;
+            Loadout.Stow(shotgun);
+            yield return null;
+            Assert.AreEqual(shotgun, Loadout.Inventory.InHand(HandSide.Right), "aucun étui libre : reste en main");
+            Assert.IsFalse(Loadout.HandFree(HandSide.Right), "la main la tient toujours");
+
+            Avatar.RightHand.position = new Vector3(-1f, 1.2f, 0.5f);
+            yield return null; yield return null;
+            Hands.GripReleased(HandSide.Right);
+            yield return null; yield return null;
+            Assert.IsNull(Loadout.Inventory.InHand(HandSide.Right), "lâchée");
+            Assert.IsTrue(DroppedWeapon.All.Any(w => w && w.Item == shotgun), "au sol");
+            yield return GrabAtSlot(WeaponId.Pistol);
+            Assert.AreEqual(WeaponId.Pistol, Loadout.Inventory.SoleModel, "la main prend de nouveau");
+        }
+
         [UnityTest]
         public IEnumerator SlotGreyed_AtLimit()
         {

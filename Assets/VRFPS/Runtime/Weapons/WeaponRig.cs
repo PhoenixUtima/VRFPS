@@ -39,14 +39,12 @@ namespace VRFPS.Weapons
 
         PlayerAvatar _avatar;
         PlayerLoadout _loadout;
-        PlayerInputs _inputs;
         HolsterRig _holsters;
         VRFPS.Player.PlayerBag _bag;
         ShellBandolier _shells;
         readonly List<Held> _held = new List<Held>(2);
         readonly List<WeaponView> _views = new List<WeaponView>(2);
         readonly Collider[] _overlaps = new Collider[16];
-        readonly float[] _untrackedSince = { -1f, -1f };
         WeaponView _current;
 
         /// <summary>Armes affichées en main.</summary>
@@ -153,7 +151,6 @@ namespace VRFPS.Weapons
             _shells = GetComponent<ShellBandolier>();
             _loadout.Changed += Refresh;
             Refresh();
-            if (IsOwner) _inputs = FindAnyObjectByType<PlayerInputs>();
         }
 
         public override void OnNetworkDespawn()
@@ -279,17 +276,6 @@ namespace VRFPS.Weapons
             VRFPS.Range.WeaponRack.AnyNear(palm, model, RackRules.ReturnReach)
             || (view && view.GripPoint && VRFPS.Range.WeaponRack.AnyNear(view.GripPoint.position, model, RackRules.ReturnReach));
 
-        /// <summary>Propriétaire : la manette de cette main n'est plus suivie — son arme est rangée (jamais au sol).</summary>
-        public void OnTrackingLost(HandSide hand)
-        {
-            if (!IsOwner) return;
-            var r = _loadout.Held.Release(hand, out var item);
-            if (!item.HasValue) return;
-            if (r == ReleaseResult.ReturnedToInventory) { _loadout.Stow(item.Value); return; }
-            ReanchorAfter(r, item.Value);
-            _loadout.Publish();
-        }
-
         /// <summary>
         /// Poignée lâchée, ou une des deux mains sans poignée (crosse + canon) : la main qui reste garde l'arme là où
         /// elle est.
@@ -359,28 +345,6 @@ namespace VRFPS.Weapons
                 h.NextWallPulse = Time.time + 0.06f;
             }
             h.InWall = contact;
-        }
-
-        void Update()
-        {
-            if (!IsSpawned || !IsOwner) return;
-
-            if (!_inputs) return;
-            foreach (var hand in BothHands.Sides)
-            {
-                int i = (int)hand;
-                if (_loadout.HandFree(hand) || _inputs.IsTracked(hand))
-                {
-                    _untrackedSince[i] = -1f;
-                    continue;
-                }
-                if (_untrackedSince[i] < 0f) _untrackedSince[i] = Time.time;
-                else if (Time.time - _untrackedSince[i] > GripModel.TrackingLossSeconds)
-                {
-                    _untrackedSince[i] = -1f;
-                    OnTrackingLost(hand);
-                }
-            }
         }
 
         /// <summary>Prise partagée de cette arme : celle rangée sous sa main principale.</summary>
