@@ -89,6 +89,23 @@ namespace VRFPS.Tests
             Assert.IsNull(other.Result);
         }
 
+        [Test]
+        public void Bridge_TakesTheProgramShippedWithTheGame_First()
+        {
+            var game = System.IO.Path.Combine(Application.temporaryCachePath, "jeu-" + System.Guid.NewGuid().ToString("N"));
+            var folder = System.IO.Path.Combine(game, BridgeHost.Folder);
+            var elsewhere = BridgeHost.Find(game);
+            System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                var own = System.IO.Path.Combine(folder, "cloudflared.exe");
+                Assert.AreNotEqual(own, elsewhere);
+                System.IO.File.WriteAllText(own, "");
+                Assert.AreEqual(own, BridgeHost.Find(game));
+            }
+            finally { System.IO.Directory.Delete(game, true); }
+        }
+
         static BridgeHost Fake(string lines) => new BridgeHost("cmd.exe", "/c \"(" + lines + ") 1>&2\"");
 
         [UnityTest]

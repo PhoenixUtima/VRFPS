@@ -85,6 +85,7 @@ namespace VRFPS.Net
                 MatchStatus.Show(null, "Ouverture sur Internet…");
                 var program = BridgeHost.Find();
                 if (program == null) { MatchStatus.Show(null, BridgeHost.Missing); yield break; }
+                Debug.Log("[VRFPS] pont : " + program);
                 try { _bridge = BridgeHost.Open(program, _port); }
                 catch (System.ComponentModel.Win32Exception e) { Debug.LogWarning("[VRFPS] pont : " + e.Message); }
                 while (_bridge != null && _bridge.State == BridgeState.Opening) yield return null;

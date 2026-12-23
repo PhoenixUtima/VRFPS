@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -14,6 +15,17 @@ namespace VRFPS.EditorTools
     {
         public const string Output = "Builds/Clavier/VRFPS.exe";
 
+        /// <summary>cloudflared livré avec le jeu (licence Apache 2.0 jointe) : celui installé sur ce PC, trop gros pour le dépôt.</summary>
+        static void AddBridge()
+        {
+            var source = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "cloudflared", "cloudflared.exe");
+            if (!File.Exists(source)) throw new Exception("[VRFPS] cloudflared absent de ce PC, le jeu ne pourrait pas ouvrir de partie sur Internet : " + source);
+            var folder = Path.Combine(Path.GetDirectoryName(Output), VRFPS.Net.BridgeHost.Folder);
+            Directory.CreateDirectory(folder);
+            File.Copy(source, Path.Combine(folder, "cloudflared.exe"), true);
+            File.Copy("tools/cloudflared/LICENSE", Path.Combine(folder, "LICENSE.txt"), true);
+        }
+
         [MenuItem("VRFPS/Construire le jeu")]
         public static void Build()
         {
@@ -26,6 +38,7 @@ namespace VRFPS.EditorTools
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new Exception("[VRFPS] construction du jeu : " + report.SummarizeErrors());
+            AddBridge();
             Debug.Log("[VRFPS] jeu prêt : " + Output);
         }
     }

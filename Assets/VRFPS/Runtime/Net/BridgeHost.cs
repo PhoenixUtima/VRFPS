@@ -17,7 +17,7 @@ namespace VRFPS.Net
     public sealed class BridgeHost : IDisposable
     {
         public const float OpenSeconds = 40f;
-        public const string Missing = "Le programme cloudflared n'est pas installé sur ce PC : impossible d'ouvrir la partie sur Internet.";
+        public const string Missing = "Le programme cloudflared manque à côté du jeu : réinstalle le jeu pour ouvrir une partie sur Internet.";
         public const string Refused = "Cloudflare n'a pas ouvert le pont.";
 
         readonly Process _process;
@@ -35,16 +35,23 @@ namespace VRFPS.Net
             : _ready && _hostName != null ? BridgeState.Open
             : DateTime.UtcNow > _limit ? BridgeState.Failed : BridgeState.Opening;
 
-        /// <summary>Le programme, là où son installateur le met, à côté du jeu, ou dans le PATH ; null : absent.</summary>
-        public static string Find()
+        /// <summary>Dossier du programme livré avec le jeu, à côté de VRFPS.exe (KeyboardBuild l'y met).</summary>
+        public const string Folder = "cloudflared";
+
+        /// <summary>Le programme livré avec le jeu, sinon celui installé sur ce PC ; null : absent.</summary>
+        public static string Find() => Find(Path.GetDirectoryName(UnityEngine.Application.dataPath));
+
+        public static string Find(string gameFolder)
         {
             const string exe = "cloudflared.exe";
+            var own = Path.Combine(gameFolder, Folder, exe);
+            if (File.Exists(own)) return own;
             foreach (var folder in new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles })
             {
                 var path = Path.Combine(Environment.GetFolderPath(folder), "cloudflared", exe);
                 if (File.Exists(path)) return path;
             }
-            foreach (var folder in (AppDomain.CurrentDomain.BaseDirectory + ";" + Environment.GetEnvironmentVariable("PATH")).Split(';'))
+            foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
                 try
                 {
                     if (folder.Length > 0 && File.Exists(Path.Combine(folder, exe))) return Path.Combine(folder, exe);
