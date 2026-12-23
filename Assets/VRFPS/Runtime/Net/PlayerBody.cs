@@ -45,6 +45,9 @@ namespace VRFPS.Net
         [Tooltip("Équipement (sous-maillage 1), sombre.")]
         public Material Gear;
         public Color OutfitColor = DefaultOutfit;
+        /// <summary>Couleur de son équipe, par-dessus sa tenue ; null : pas d'équipe.</summary>
+        public Color? TeamColor;
+        Color ShownColor => TeamColor ?? OutfitColor;
         [Tooltip("Casque porté (sinon seule la tête en cagoule).")]
         public bool HelmetOn = true;
         [Tooltip("Chez soi : corps caché, mains seules (sans effet chez les autres).")]
@@ -161,7 +164,7 @@ namespace VRFPS.Net
             Pose = pose;
             Dims = dims;
             Look(owner);
-            if (_appliedColor != OutfitColor) Tint();
+            if (_appliedColor != ShownColor) Tint();
 
             float s = dims.Factor;
             var uniform = Vector3.one * s;
@@ -301,15 +304,15 @@ namespace VRFPS.Net
         /// <summary>Teinte de la tenue sur le sous-maillage 0 de chaque pièce (sans copier de matériau).</summary>
         void Tint()
         {
-            _appliedColor = OutfitColor;
+            _appliedColor = ShownColor;
             var outfit = Outfit ? Outfit : OutfitFallback();
             foreach (var r in _renderers)
             {
                 if (!r || r.sharedMaterials.Length == 0 || r.sharedMaterials[0] != outfit) continue;
                 r.GetPropertyBlock(_block, 0);
                 if (_block.isEmpty) r.GetPropertyBlock(_block); // garde la chaleur (lunette thermique) déjà posée
-                _block.SetColor("_BaseColor", OutfitColor);
-                _block.SetColor("_Color", OutfitColor);
+                _block.SetColor("_BaseColor", ShownColor);
+                _block.SetColor("_Color", ShownColor);
                 r.SetPropertyBlock(_block, 0);
             }
         }

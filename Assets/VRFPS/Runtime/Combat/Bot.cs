@@ -35,6 +35,8 @@ namespace VRFPS.Combat
         readonly NetworkVariable<byte> _number = new NetworkVariable<byte>();
         /// <summary>D'où est parti le tir qui l'abat. Avant <see cref="_down"/> : chez tous, il est à jour quand le bot tombe.</summary>
         readonly NetworkVariable<Vector3> _shotFrom = new NetworkVariable<Vector3>();
+        /// <summary>Hors du terrain (survie : pas encore son tour), sans corps à terre. Avant <see cref="_down"/>, même raison.</summary>
+        readonly NetworkVariable<bool> _benched = new NetworkVariable<bool>();
         readonly NetworkVariable<bool> _down = new NetworkVariable<bool>();
         /// <summary>Regard : (lacet, tangage) en degrés.</summary>
         readonly NetworkVariable<Vector2> _look = new NetworkVariable<Vector2>();
@@ -76,6 +78,7 @@ namespace VRFPS.Combat
         public float FeetY => transform.position.y;
         public bool Alive => IsSpawned && !_vitality.Out;
         public bool IsBot => true;
+        public ulong Id => NetworkObjectId;
 
         /// <summary>Hôte, avant l'apparition : son numéro choisit son arme et sa tenue.</summary>
         public void ServerSetup(int number) => _number.Value = (byte)number;
@@ -110,7 +113,7 @@ namespace VRFPS.Combat
         /// <summary>Chez tous : son corps articulé s'écroule à la place du bot debout, qui reparaît ailleurs.</summary>
         void OnDown(bool before, bool down)
         {
-            if (down && _body.Built)
+            if (down && !_benched.Value && _body.Built)
             {
                 if (Fallen) Destroy(Fallen.gameObject);
                 Fallen = FallenBody.Create(_body, new[] { Gun }, _shotFrom.Value, 0f);
@@ -135,14 +138,37 @@ namespace VRFPS.Combat
             _nextMove = 0f;
         }
 
-        public void ServerHit(float damage, Vector3 from)
+        public void ServerHit(float damage, Vector3 from, ICombatant shooter = null)
         {
             if (!_vitality.Hit(damage, Time.time)) return;
             _shotFrom.Value = from;
+            _benched.Value = false;
+            Stop();
+            MatchDirector.ServerDown(this, shooter);
+        }
+
+        /// <summary>Hôte : le retire du terrain sans qu'il tombe.</summary>
+        public void ServerBench()
+        {
+            if (_down.Value) return;
+            _vitality.Hit(float.MaxValue, Time.time);
+            _benched.Value = true;
+            Stop();
+        }
+
+        public void ServerReturn(Pose at)
+        {
+            ServerPlace(at.position, at.rotation.eulerAngles.y);
+            _vitality.Restore();
+            _down.Value = false;
+        }
+
+        void Stop()
+        {
             _down.Value = true;
             _armed.Value = false;
             _target = null;
-            _upAt = Time.time + DownSeconds;
+            _upAt = MatchDirector.Wanted ? float.PositiveInfinity : Time.time + DownSeconds;
             if (_agent.isOnNavMesh)
             {
                 _agent.ResetPath();
@@ -199,7 +225,7 @@ namespace VRFPS.Combat
         void Walk(float now)
         {
             if (!_agent.isOnNavMesh) return;
-            if (_target != null)
+            if (_target != null && !MatchDirector.Hurries(this))
             {
                 // En combat : petits déplacements de côté, sans foncer.
                 _agent.speed = FightSpeed;
@@ -211,6 +237,12 @@ namespace VRFPS.Combat
             }
             _agent.speed = WalkSpeed * _cityPace;
             if (now < _nextMove) return;
+            if (MatchDirector.GoalFor(this) is Vector3 goal)
+            {
+                _nextMove = now + Random.Range(2f, 3.5f);
+                Go(goal, 3f);
+                return;
+            }
             if (now - _lastSeenAt < SearchSeconds)
             {
                 _nextMove = now + 1f;

@@ -68,6 +68,37 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Mode_NeedsACityAndEnemies()
+        {
+            var m = new StartMenuModel();
+            Press(m, StartAction.OpenCreate);
+            Press(m, StartAction.Map, (int)MatchMap.Range);
+            Press(m, StartAction.Opposition, (int)Opposition.Range);
+            Press(m, StartAction.Mode, (int)MatchMode.Teams);
+            Assert.AreEqual(MatchMap.AnyCity, m.Setup.Map);
+            Assert.AreEqual(Opposition.PlayersAndBots, m.Setup.Opposition);
+            Press(m, StartAction.Mode, (int)MatchMode.Survival);
+            Assert.AreEqual(Opposition.PlayersVsBots, m.Setup.Opposition);
+            Press(m, StartAction.Opposition, (int)Opposition.PlayersOnly);
+            Assert.AreEqual(MatchMode.Free, m.Setup.Mode, "la survie sans bots n'existe pas");
+            Assert.AreEqual(Opposition.PlayersOnly, m.Setup.Opposition);
+            Press(m, StartAction.Mode, (int)MatchMode.Hold);
+            Press(m, StartAction.Map, (int)MatchMap.Range);
+            Assert.AreEqual(MatchMode.Free, m.Setup.Mode, "au stand, pas de manche");
+        }
+
+        [Test]
+        public void Returns_OnlyForLastStanding()
+        {
+            var m = new StartMenuModel();
+            Press(m, StartAction.OpenCreate);
+            Assert.IsFalse(m.Items.Any(i => i.Action == StartAction.Returns));
+            Press(m, StartAction.Mode, (int)MatchMode.LastStanding);
+            Press(m, StartAction.Returns, 1);
+            Assert.AreEqual(3, m.Setup.Returns);
+        }
+
+        [Test]
         public void Join_NeedsTheWholeCode()
         {
             var m = new StartMenuModel();

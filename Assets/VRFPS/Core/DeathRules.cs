@@ -17,10 +17,11 @@ namespace VRFPS.Core
         static readonly float[] Around = { 28f, -28f, 60f, -60f, 100f, -100f, 150f, -150f };
 
         /// <summary>Noirceur de l'image, 0 à 1, tant de secondes après le coup. Reste noire si le retour tarde.</summary>
-        public static float Dark(float since)
+        /// <param name="ends">Durée totale avant le retour (s) ; infinie : pas encore connue.</param>
+        public static float Dark(float since, float ends = Seconds)
         {
             float start = 1f - Mathf.Clamp01((since - CutHold) / CutFade);
-            float end = Mathf.Clamp01((since - (Seconds - EndFade)) / (EndFade * 0.8f));
+            float end = Mathf.Clamp01((since - (ends - EndFade)) / (EndFade * 0.8f));
             return Mathf.Max(start, end);
         }
 

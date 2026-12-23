@@ -18,7 +18,7 @@ namespace VRFPS.Desktop
 
         public DesktopPlayer Player;
         static bool _help = true; // gardé d'une reconnexion à l'autre
-        GUIStyle _text, _center;
+        GUIStyle _text, _center, _big;
 
         void Awake() => useGUILayout = false; // tout est placé à la main : pas de passe de mise en page
 
@@ -33,6 +33,7 @@ namespace VRFPS.Desktop
             float unit = Mathf.Max(12f, Screen.height / 48f);
             _text ??= new GUIStyle(GUI.skin.label) { richText = false, wordWrap = false };
             _center ??= new GUIStyle(_text) { alignment = TextAnchor.MiddleCenter };
+            _big ??= new GUIStyle(_center) { fontStyle = FontStyle.Bold };
             _text.fontSize = _center.fontSize = Mathf.RoundToInt(unit * 0.8f);
 
             float w = Screen.width, h = Screen.height;
@@ -53,6 +54,14 @@ namespace VRFPS.Desktop
             if (!Player.Frozen && Player.WeaponLine is string weapon) Label(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, _center);
             if (Cursor.lockState != CursorLockMode.Locked) Label(new Rect(0f, h * 0.55f, w, unit * 2f), "Cliquer pour jouer", _center);
             if (MatchStatus.Line.Length > 0) Label(new Rect(0f, unit * 8f, w, unit * 1.6f), MatchStatus.Line, _center);
+            var hud = VRFPS.UI.MatchHud.Current;
+            if (hud && hud.Shown)
+            {
+                Label(new Rect(0f, unit * 0.4f, w, unit * 1.6f), hud.Top, _center);
+                Label(new Rect(0f, unit * 1.7f, w, unit * 1.6f), hud.Own, _center);
+                _big.fontSize = Mathf.RoundToInt(unit * 1.5f);
+                Label(new Rect(0f, h * 0.22f, w, unit * 3f), hud.Big, _big);
+            }
             if (_help) Label(new Rect(unit, unit, w - 2f * unit, unit * 7f), Help, _text);
         }
 

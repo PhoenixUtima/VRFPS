@@ -60,14 +60,18 @@ namespace VRFPS.Net
             if (body) body.enabled = false; // sinon il remet le joueur où il était
             rig.transform.SetPositionAndRotation(place.position, place.rotation);
             if (body) body.enabled = true;
+            LastPlace = place.position;
             if (City.Playing) City.Furnish(place);
         }
+
+        /// <summary>Dernière place où ce joueur a été posé.</summary>
+        public static Vector3 LastPlace { get; private set; }
 
         /// <summary>Partie en ville : attendre qu'elle soit debout, puis aller à sa place de départ.</summary>
         static IEnumerator EnterCity(NetworkManager nm)
         {
             while (nm && nm.IsListening && City.Pending) yield return null;
-            if (City.Playing && PlayerAvatar.Local) Settle(City.Current.Spawn(PlayerAvatar.Local.Spot));
+            if (City.Playing && PlayerAvatar.Local && !Combat.MatchDirector.Active) Settle(City.Current.Spawn(PlayerAvatar.Local.Spot));
         }
 
         static SessionBootstrap s_current;
@@ -132,7 +136,9 @@ namespace VRFPS.Net
             var launch = DesktopMode.Launch;
             var request = Request ?? new MatchRequest
             {
-                Setup = new MatchSetup(Opposition.Range, MatchRules.MaxPlaces, launch.Access),
+                Setup = launch.Mode == MatchMode.Free ? new MatchSetup(Opposition.Range, MatchRules.MaxPlaces, launch.Access)
+                    : new MatchSetup(launch.Bots > 0 ? Opposition.PlayersAndBots : Opposition.PlayersOnly,
+                        launch.Bots > 0 ? launch.Bots + 1 : MatchRules.MaxPlaces, launch.Access, mode: launch.Mode),
                 Client = launch.Client, Address = launch.Address, Port = launch.Port, Bridge = launch.Bridge, Code = launch.Code,
             };
             if (request.Client) yield return Join(nm, request, launch, keyboard);

@@ -1,0 +1,181 @@
+using System;
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using VRFPS.Combat;
+using VRFPS.Core;
+using VRFPS.Desktop;
+using VRFPS.Net;
+using VRFPS.Player;
+using VRFPS.Session;
+using VRFPS.UI;
+using VRFPS.Urban;
+
+namespace VRFPS.Tests
+{
+    /// <summary>Modes de jeu dans la vraie scène, en ville, avec des bots.</summary>
+    public class MatchDirectorTests
+    {
+        const string SceneName = "Range";
+        const int Seed = 1561293967;
+        PlayerHealth _me;
+        float _speed;
+
+        IEnumerator Open(MatchMode mode, int bots)
+        {
+            DesktopMode.Launch = new LaunchOptions(true, false, "127.0.0.1", TestNetwork.FreePort(), bots, city: Seed, mode: mode);
+            yield return SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Additive);
+            SceneManager.SetActiveScene(SceneManager.GetSceneByName(SceneName));
+            yield return Wait(() => MatchDirector.Active, 40f, "manche ouverte");
+            _me = PlayerAvatar.Local.GetComponent<PlayerHealth>();
+        }
+
+        IEnumerator Playing()
+        {
+            yield return Wait(() => MatchDirector.Fighting, 15f, "manche commencée");
+            yield return null;
+        }
+
+        [SetUp] public void Remember() => _speed = Time.timeScale;
+
+        [UnityTearDown]
+        public IEnumerator Close()
+        {
+            Time.timeScale = _speed;
+            var nm = NetworkManager.Singleton;
+            if (nm)
+            {
+                nm.Shutdown();
+                yield return Wait(() => !nm.ShutdownInProgress && !nm.IsListening, 5f, "arrêt du réseau");
+                UnityEngine.Object.Destroy(nm.gameObject);
+            }
+            yield return SceneManager.UnloadSceneAsync(SceneName);
+            DesktopMode.Launch = default;
+            Assert.AreEqual(MatchMode.Free, SessionSettings.Match.Mode);
+        }
+
+        static IEnumerator Wait(Func<bool> done, float seconds, string what)
+        {
+            for (float end = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < end;)
+            {
+                if (done()) yield break;
+                yield return null;
+            }
+            Assert.Fail("pas à temps : " + what);
+        }
+
+        static Bot[] Bots => UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None);
+        static MatchGame Game => MatchDirector.Current.Game;
+        static Transform Rig => UnityEngine.Object.FindAnyObjectByType<PlayerInputs>().transform;
+        static void Blind() { foreach (var b in Bots) b.Blind = true; }
+
+        [UnityTest]
+        public IEnumerator Teams_NobodyHurtBefore_AlliesSafe_TeamDownLoses_NextRound()
+        {
+            yield return Open(MatchMode.Teams, 3);
+            Blind();
+            Assert.AreEqual(GamePhase.Prepare, Game.Phase);
+            Assert.IsFalse(Ballistics.CombatOn);
+            var mine = Game.Find(_me.Id);
+            Assert.AreEqual(2, Game.Fighters.Count(f => f.Side == mine.Side));
+            Assert.Less(City.Current.Plan.Spawns.Select((_, i) => Vector3.Distance(City.Current.Spawn(i).position, Rig.position)).Min(), 0.6f, "dans un abri");
+            yield return Playing();
+            var ally = Bots.Single(b => Game.Find(b.Id).Side == mine.Side);
+            var foes = Bots.Where(b => b != ally).ToArray();
+            Assert.IsFalse(Ballistics.Enemies(_me, ally));
+            Assert.IsTrue(Ballistics.Enemies(_me, foes[0]));
+            yield return new WaitForSeconds(0.7f);
+            Assert.AreEqual(ally.GetComponentInChildren<PlayerBody>().TeamColor, _me.GetComponentInChildren<PlayerBody>().TeamColor, "même couleur");
+            Assert.AreNotEqual(ally.GetComponentInChildren<PlayerBody>().TeamColor, foes[0].GetComponentInChildren<PlayerBody>().TeamColor);
+
+            foes[0].ServerHit(500f, _me.Eyes.position, _me);
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsTrue(foes[0].Down);
+            Assert.AreEqual(1, mine.Kills);
+            StringAssert.Contains("debout", MatchHud.Current.Top);
+            foes[1].ServerHit(500f, _me.Eyes.position, _me);
+            yield return new WaitForSeconds(0.6f);
+            Assert.AreEqual(GamePhase.Over, Game.Phase);
+            Assert.AreEqual("Victoire !", MatchHud.Current.Big);
+            yield return Wait(() => Game.Round == 2, 14f, "deuxième manche");
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsTrue(Bots.All(b => !b.Down), "tous debout");
+        }
+
+        [UnityTest]
+        public IEnumerator BattleRoyale_Out_WatchesTheOthers_UntilTheNextRound()
+        {
+            yield return Open(MatchMode.BattleRoyale, 3);
+            Blind();
+            yield return Playing();
+            Assert.IsTrue(MatchDirector.Current.Circle(out var now, out _, out float moves));
+            Assert.IsTrue(now.Contains(_me.Eyes.position));
+            Assert.Greater(moves, 30f);
+            _me.ServerHit(500f, Bots[0].Eyes.position, Bots[0]);
+            yield return new WaitForSeconds(0.6f);
+            Assert.AreEqual("Éliminé", MatchHud.Current.Big);
+            yield return Wait(() => _me.View && _me.View.Watching, 8f, "il regarde un autre");
+            yield return null; // la tête de l'avatar suit à la fin de l'image
+            yield return null;
+            var watched = _me.View.Watched;
+            Assert.IsTrue(watched.Alive);
+            Assert.Less(Vector3.Distance(PlayerAvatar.Local.Head.position, watched.Eyes.position), 6f);
+            Assert.IsTrue(_me.Out);
+            foreach (var b in Bots.Skip(1)) b.ServerHit(500f, b.Eyes.position);
+            yield return Wait(() => Game.Round == 2, 14f, "deuxième manche");
+            yield return Wait(() => !_me.Out && !_me.View, 3f, "debout");
+            yield return new WaitForSeconds(0.3f);
+            Assert.Less(City.Current.Plan.Spawns.Select((_, i) => Vector3.Distance(City.Current.Spawn(i).position, Rig.position)).Min(), 0.6f, "dans un abri");
+        }
+
+        [UnityTest]
+        public IEnumerator Flag_TakenBroughtHome_Counts()
+        {
+            yield return Open(MatchMode.FlagTeams, 1);
+            Blind();
+            yield return Playing();
+            var mine = Game.Find(_me.Id);
+            var foe = Bots[0];
+            foe.ServerHit(500f, _me.Eyes.position, _me); // au calme
+            var flag = Game.Flags.Single(f => f.Side != mine.Side);
+            Assert.Greater(Vector3.Distance(flag.Home, Game.Base(mine)), 100f, "bases éloignées");
+            SessionBootstrap.Settle(new Pose(flag.Home + Vector3.up * 0.05f, Quaternion.identity));
+            yield return Wait(() => flag.Carrier == mine, 2f, "drapeau pris");
+            yield return new WaitForSeconds(0.4f);
+            StringAssert.Contains("Rapporte", MatchHud.Current.Big);
+            SessionBootstrap.Settle(new Pose(Game.Base(mine) + Vector3.up * 0.05f, Quaternion.identity));
+            yield return Wait(() => (int)Game.Points(mine.Side) == 1, 2f, "drapeau rapporté");
+            Assert.IsTrue(flag.AtHome);
+        }
+
+        [UnityTest]
+        public IEnumerator Survival_BotsAreBenched_ThenComeForThePlayer()
+        {
+            yield return Open(MatchMode.Survival, 3);
+            yield return null;
+            Assert.IsTrue(Bots.All(b => b.Down), "personne avant la première vague");
+            Assert.IsTrue(Bots.All(b => !b.Fallen), "et pas de corps");
+            yield return Playing();
+            yield return Wait(() => Bots.Count(b => !b.Down) == 3, 8f, "la vague arrive");
+            Assert.AreEqual(1, Game.Wave);
+            Blind();
+            // Tous, et jusqu'au joueur : un détour peut d'abord les éloigner.
+            Time.timeScale = 4f;
+            yield return Wait(() => Bots.All(b => Vector3.Distance(b.transform.position, Rig.position) < 25f), 60f, "ils viennent");
+        }
+
+        [UnityTest]
+        public IEnumerator Hold_BotsGoToTheZone()
+        {
+            yield return Open(MatchMode.Hold, 4);
+            Blind();
+            yield return Playing();
+            Time.timeScale = 4f;
+            yield return Wait(() => Game.Fighters.Any(f => f.Bot && Vector3.Distance(f.At, Game.Zone) < MatchGame.ZoneRadius), 40f, "un bot dans la zone");
+        }
+    }
+}

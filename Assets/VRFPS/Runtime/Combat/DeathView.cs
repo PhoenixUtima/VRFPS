@@ -44,12 +44,7 @@ namespace VRFPS.Combat
             _desktop = inputs.GetComponent<DesktopPlayer>();
             if (_desktop) _desktop.Frozen = true;
 
-            var at = DeathRules.ViewPoint(feet, from, Room);
-            var ahead = Quaternion.Euler(0f, HolsterLayout.HeadYaw(inputs.Head.rotation), 0f) * Vector3.forward;
-            var wanted = Vector3.ProjectOnPlane(feet - at, Vector3.up);
-            if (wanted.sqrMagnitude > 1e-4f) rig.Rotate(0f, Vector3.SignedAngle(ahead, wanted, Vector3.up), 0f, Space.World);
-            rig.position += at - inputs.Head.position;
-            if (_desktop) _desktop.LookAt(feet + Vector3.up * 0.55f);
+            Look(feet, from);
 
             _label = new GameObject("Tireur").AddComponent<TextMeshPro>();
             _label.transform.SetParent(transform, false);
@@ -61,7 +56,35 @@ namespace VRFPS.Combat
             _label.textWrappingMode = TextWrappingModes.NoWrap;
             _label.fontStyle = FontStyles.Bold;
             _label.color = new Color(1f, 0.62f, 0.5f);
-            _label.text = $"TIREUR\n<size=75%>{Mathf.RoundToInt(Vector3.Distance(feet, from))} m</size>";
+            bool burnt = Vector3.ProjectOnPlane(feet - from, Vector3.up).sqrMagnitude < 0.25f; // personne n'a tiré
+            _label.text = burnt ? "HORS DU CERCLE" : $"TIREUR\n<size=75%>{Mathf.RoundToInt(Vector3.Distance(feet, from))} m</size>";
+        }
+
+        /// <summary>Pose la vue d'un coup derrière ces pieds, à l'opposé de <paramref name="from"/>.</summary>
+        void Look(Vector3 feet, Vector3 from)
+        {
+            var rig = _inputs.transform;
+            var at = DeathRules.ViewPoint(feet, from, Room);
+            var ahead = Quaternion.Euler(0f, HolsterLayout.HeadYaw(_inputs.Head.rotation), 0f) * Vector3.forward;
+            var wanted = Vector3.ProjectOnPlane(feet - at, Vector3.up);
+            if (wanted.sqrMagnitude > 1e-4f) rig.Rotate(0f, Vector3.SignedAngle(ahead, wanted, Vector3.up), 0f, Space.World);
+            rig.position += at - _inputs.Head.position;
+            if (_desktop) _desktop.LookAt(feet + Vector3.up * 0.55f);
+        }
+
+        /// <summary>Combattant regardé après la chute, quand le retour est loin.</summary>
+        public ICombatant Watched { get; private set; }
+        public bool Watching { get; private set; }
+        public bool WatchedWithin(float meters) => Watched is Component c && c && Vector3.Distance(_inputs.Head.position, Watched.Eyes.position) < meters;
+
+        public void Watch(ICombatant who)
+        {
+            Watched = who;
+            Watching = true;
+            if (_label) _label.gameObject.SetActive(false);
+            var eyes = who.Eyes;
+            var feet = new Vector3(eyes.position.x, who.FeetY, eyes.position.z);
+            Look(feet, feet + Vector3.ProjectOnPlane(eyes.rotation * Vector3.forward, Vector3.up).normalized * 10f);
         }
 
         static float Room(Vector3 from, Vector3 way, float length) =>

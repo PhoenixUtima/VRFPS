@@ -2,8 +2,12 @@
 
 Ce fichier remplace la mémoire de la conversation. **Une conversation = une étape.** À la fin d'une étape, mets-le à jour.
 
-**Étape 3 (ville) construite et testée sur `feat/ratelier`, À ESSAYER PAR L'UTILISATEUR avant de fusionner** (« VRFPS à tester » sur son bureau).
-Ses retours d'abord ; s'il valide : fusion locale, puis étape 4 (modes), avec opus. `master` = `feat/proto-vr` = 93a89d7 (étape 2). Pas publié.
+## En cours (2026-12-23, soir)
+Consigne de l'utilisateur : **enchaîner les étapes 4, 5 et 6 seul**, sans attendre ses essais, puis lui donner **une seule liste de tout ce qu'il y a à tester**.
+Tout reste sur `feat/ratelier` : rien de fusionné ni publié avant son essai. `master` = `feat/proto-vr` = 93a89d7 (étape 2).
+- Étape 3 et suites (course, carte au menu, taches, mort animée) : faites, installées dans « VRFPS à tester » (339c11d).
+- Étape 4 (modes) : faite, plan et règles dans `docs/superpowers/plans/2026-12-23-modes.md`. Essai court au clavier : `-mode melee|equipes|drapeau|drapeaux|zone|survie|royale` avec `-ville`. Mesuré avec 1 invité et 8 bots en équipes, sur ce PC : aucune erreur, aucun message perdu, 16 ms de médiane. Jamais vu au casque.
+- Étape 5 (objets) : en cours, plan `docs/superpowers/plans/2026-12-23-objets.md`. Étape 6 (décor) : ensuite.
 
 ### Fait le 2026-12-23 (sa demande ci-dessous)
 - Cause du n° 1 trouvée dans ses journaux : le casque dit souvent « manette non suivie » ; après 0,5 s l'arme était rangée d'office, et étuis pleins elle restait « en main » dans l'inventaire avec une main déclarée libre → plus aucune prise de cette main. Ce n'était pas le retour au râtelier d'une arme lâchée tôt (3c50a4b), qui n'est pas dans la version d'avant l'avatar, pourtant bloquée aussi. Rangement d'office retiré dans les deux versions : `feat/ratelier` fbdcfa5, `essai/avant-avatar` d09a225.
@@ -25,7 +29,7 @@ Sa demande (gardée telle quelle) : je pense avoir trouver la raison du beg, tu 
 | 2 | Menu de démarrage et parties à 10 avec bots | opus | fait, validé après corrections (2 bis) |
 | 2 bis | Corrections de `docs/corrections-2026-12-10.md` | opus | fait, validé le 2026-12-23 |
 | 3 | Ville de 300 m générée, formes simples, jouable | opus (son choix) | construite, à essayer |
-| 4 | Modes : mêlée, équipes, drapeau, survie, zone à tenir, battle royale | opus | à faire |
+| 4 | Modes : mêlée, équipes, drapeau, survie, zone à tenir, battle royale | opus | faite, à essayer |
 | 5 | Armes à l'intérieur, autres objets partout, départ pistolet + 1 chargeur | sonnet | à faire |
 | 6 | Maisons et décor réalistes | sonnet | à faire |
 | 7 | Application mobile (rôle à décider : jouer ou accompagner) | à voir | plus tard |

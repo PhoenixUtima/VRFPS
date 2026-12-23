@@ -14,8 +14,13 @@ namespace VRFPS.Combat
         /// <summary>En jeu : ni à terre, ni hors combat (un joueur au stand sans bots ne l'est pas).</summary>
         bool Alive { get; }
         bool IsBot { get; }
+        /// <summary>Numéro réseau de son objet, le même chez tous.</summary>
+        ulong Id { get; }
         /// <param name="from">D'où le tir est parti (monde).</param>
-        void ServerHit(float damage, Vector3 from);
+        /// <param name="shooter">Qui l'a tiré ; null : personne.</param>
+        void ServerHit(float damage, Vector3 from, ICombatant shooter = null);
+        /// <summary>Mode de jeu : debout, en pleine santé, à cet endroit (qu'il soit à terre ou non).</summary>
+        void ServerReturn(Pose at);
     }
 
     /// <summary>Trajet d'une balle sur l'hôte : le décor, puis les corps qui sont devant.</summary>
@@ -30,11 +35,11 @@ namespace VRFPS.Combat
         public static void Unregister(ICombatant c) => s_all.Remove(c);
 
         /// <summary>Les joueurs peuvent être blessés : partie de combat, ou bots au stand.</summary>
-        public static bool CombatOn => MatchRules.Combat(SessionSettings.Match.Opposition, SessionSettings.CurrentValues.Get(SettingId.Bots));
+        public static bool CombatOn => MatchDirector.Wanted ? MatchDirector.Fighting : MatchRules.Combat(SessionSettings.Match.Opposition, SessionSettings.CurrentValues.Get(SettingId.Bots));
 
         /// <summary>Ces deux-là ne sont pas du même camp. <paramref name="shooter"/> null : tir sans auteur, il blesse tout le monde.</summary>
         public static bool Enemies(ICombatant shooter, ICombatant other) =>
-            shooter == null || MatchRules.CanHurt(SessionSettings.Match.Opposition, shooter.IsBot, other.IsBot);
+            shooter == null || (MatchDirector.Wanted ? MatchDirector.Enemies(shooter, other) : MatchRules.CanHurt(SessionSettings.Match.Opposition, shooter.IsBot, other.IsBot));
 
         /// <summary>Premier obstacle, sans la capsule de marche du joueur (son corps est compté à part).</summary>
         public static bool Scenery(Vector3 origin, Vector3 direction, float max, out RaycastHit nearest)
@@ -74,7 +79,7 @@ namespace VRFPS.Combat
                 points.Add(origin + direction * reach);
                 normals.Add(-direction);
                 kinds.Add((byte)ImpactSurface.Body);
-                body.ServerHit(Vitality.Damage(spec.DamagePerPellet, zone), origin);
+                body.ServerHit(Vitality.Damage(spec.DamagePerPellet, zone), origin, shooter);
                 return;
             }
             if (!wall) return;

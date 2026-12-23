@@ -24,6 +24,8 @@ namespace VRFPS.Combat
 
         /// <summary>D'où est parti le dernier tir reçu. Avant la santé : chez tous, il est à jour quand elle tombe à zéro.</summary>
         readonly NetworkVariable<Vector3> _shotFrom = new NetworkVariable<Vector3>();
+        /// <summary>Mode de jeu : où il revient (x, y, z, lacet), choisi par l'hôte. Avant la santé, même raison.</summary>
+        readonly NetworkVariable<Vector4> _home = new NetworkVariable<Vector4>();
         readonly NetworkVariable<float> _health = new NetworkVariable<float>(Vitality.Max);
         readonly Vitality _vitality = new Vitality();
         PlayerAvatar _avatar;
@@ -36,6 +38,7 @@ namespace VRFPS.Combat
         Volume _volume;
         VolumeProfile _profile;
         ColorAdjustments _color;
+        float _cutAt = float.NegativeInfinity, _watchUntil;
         float _fellAt = float.NegativeInfinity, _backAt = float.NegativeInfinity;
         bool _hidden;
         readonly System.Collections.Generic.List<Renderer> _seen = new System.Collections.Generic.List<Renderer>();
@@ -55,6 +58,7 @@ namespace VRFPS.Combat
         public bool Alive => IsSpawned && !_vitality.Out && Ballistics.CombatOn;
 
         public bool IsBot => false;
+        public ulong Id => NetworkObjectId;
 
         void Awake()
         {
@@ -79,23 +83,40 @@ namespace VRFPS.Combat
             if (_profile) Destroy(_profile);
         }
 
-        public void ServerHit(float damage, Vector3 from)
+        public void ServerHit(float damage, Vector3 from, ICombatant shooter = null)
         {
             float before = _vitality.Health;
             _shotFrom.Value = from;
-            if (_vitality.Hit(damage, Time.time)) _outUntil = Time.time + OutSeconds;
+            bool falls = _vitality.Hit(damage, Time.time);
+            if (falls) _outUntil = MatchDirector.Wanted ? float.PositiveInfinity : Time.time + OutSeconds;
             _health.Value = _vitality.Health;
+            if (falls) MatchDirector.ServerDown(this, shooter);
             if (_vitality.Health >= before || (_markedAt == Time.frameCount && _markedFrom == from)) return; // une cartouche : un message, pas un par plomb
             _markedAt = Time.frameCount;
             _markedFrom = from;
-            if (_vitality.Out) return;
+            if (_vitality.Out || (from - Eyes.position).sqrMagnitude < 0.0025f) return; // brûlé par le cercle : pas de côté
             HurtFromRpc(from);
         }
+
+        public void ServerReturn(Pose at)
+        {
+            var home = new Vector4(at.position.x, at.position.y, at.position.z, at.rotation.eulerAngles.y);
+            bool up = !_vitality.Out;
+            _home.Value = home;
+            _vitality.Restore();
+            _health.Value = _vitality.Health;
+            if (up) PlaceRpc(home);
+        }
+
+        [Rpc(SendTo.Owner)]
+        void PlaceRpc(Vector4 home) => SessionBootstrap.Settle(ToPose(home));
+
+        static Pose ToPose(Vector4 home) => new Pose(home, Quaternion.Euler(0f, home.w, 0f));
 
         [Rpc(SendTo.Owner)]
         void HurtFromRpc(Vector3 from)
         {
-            if (Out) return; // il se voit tomber de l'extérieur
+            if (Out) return; // à terre : il se voit tomber de l'extérieur
             if (!Marks) Marks = HurtMarks.Create(_avatar.Head);
             Marks.Add(from);
         }
@@ -115,7 +136,7 @@ namespace VRFPS.Combat
                 Fallen = FallenBody.Create(_body, new[] { rig.ViewIn(HandSide.Left), rig.ViewIn(HandSide.Right) }, _shotFrom.Value, IsOwner ? DeathRules.FallDelay : 0f);
             Hide(true);
             if (!IsOwner) return;
-            _fellAt = Time.time;
+            _fellAt = _cutAt = Time.time;
             if (Marks) Marks.Clear();
             var hud = GetComponent<UI.AimHud>();
             View = DeathView.Begin(new Vector3(Eyes.position.x, FeetY, Eyes.position.z), _shotFrom.Value, hud ? hud.OverlayMaterial : null);
@@ -145,10 +166,15 @@ namespace VRFPS.Combat
             if (_hidden) Hide(true); // pièces apparues entre-temps
         }
 
-        static void GoHome()
+        void GoHome()
         {
             var rig = FindAnyObjectByType<PlayerInputs>();
             if (!rig || !SessionBootstrap.Home.HasValue) return;
+            if (MatchDirector.Active)
+            {
+                SessionBootstrap.Settle(ToPose(_home.Value));
+                return;
+            }
             if (!City.Playing)
             {
                 SessionBootstrap.Settle(new Pose(SessionBootstrap.Home.Value, rig.transform.rotation));
@@ -171,7 +197,23 @@ namespace VRFPS.Combat
                 _vitality.Recover(Time.time, Time.deltaTime);
                 if (_health.Value != _vitality.Health) _health.Value = _vitality.Health;
             }
-            if (IsOwner) ShowVeil();
+            if (!IsOwner) return;
+            if (Out && View && MatchDirector.Active) Watch();
+            ShowVeil();
+        }
+
+        /// <summary>Le retour est loin : regarder un combattant debout, puis un autre, par vues fixes.</summary>
+        void Watch()
+        {
+            const float each = 7f, tooFar = 14f;
+            if (Time.time < _fellAt + DeathRules.Seconds || (!View.Watching && !MatchDirector.Current.LongWait(Id))) return;
+            if (View.Watching && Time.time < _watchUntil && View.WatchedWithin(tooFar)) return;
+            if (View.Watching && Time.time < _cutAt + 2f) return;
+            var next = MatchDirector.Current.NextToWatch(Id, View.Watched);
+            _watchUntil = Time.time + each;
+            if (next == null) return;
+            _cutAt = Time.time;
+            View.Watch(next);
         }
 
         void ShowVeil()
@@ -179,7 +221,7 @@ namespace VRFPS.Combat
             _flash = Mathf.MoveTowards(_flash, 0f, Time.deltaTime * 2.5f);
             float hurt = Mathf.Clamp01((1f - _health.Value / Vitality.Max) * 0.8f + _flash * 0.35f);
             // À terre : noir le temps de changer de vue, image un peu éteinte, noir avant le retour ; puis l'image revient.
-            float dark = Out ? DeathRules.Dark(Time.time - _fellAt) : 1f - Mathf.Clamp01((Time.time - _backAt) / DeathRules.BackFade);
+            float dark = Out ? DeathRules.Dark(Time.time - _cutAt, MatchDirector.Active ? float.PositiveInfinity : DeathRules.Seconds) : 1f - Mathf.Clamp01((Time.time - _backAt) / DeathRules.BackFade);
             Veil = Mathf.Max(Out ? 0f : hurt, dark);
             if (Out) Veil = Mathf.Max(Veil, 0.12f);
             if (Veil <= 0f)

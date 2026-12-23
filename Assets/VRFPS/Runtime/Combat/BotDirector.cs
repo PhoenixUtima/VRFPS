@@ -27,6 +27,10 @@ namespace VRFPS.Combat
         AsyncOperation _baking;
         readonly List<Vector3> _rooms = new List<Vector3>();
 
+        /// <summary>Le terrain de marche est calculé et tous les bots demandés sont là.</summary>
+        public static bool Ready => s_current && s_current._ground.valid && s_current._baking == null
+            && s_current._bots.Count == SessionSettings.CurrentValues.Get(SettingId.Bots);
+
         void OnEnable() => s_current = this;
 
         void OnDisable()
@@ -43,7 +47,7 @@ namespace VRFPS.Combat
             _bots.RemoveAll(b => !b);
             int want = settings.Values.Get(SettingId.Bots);
             if (City.Pending) return; // le terrain n'est pas encore là
-            if (want > 0 && !_ground.valid) BuildGround();
+            if ((want > 0 || MatchDirector.Wanted) && !_ground.valid) BuildGround();
             if (_baking != null)
             {
                 if (!_baking.isDone) return;
@@ -124,7 +128,7 @@ namespace VRFPS.Combat
                 else if (r < 0.7f && _rooms.Count > 0) p = _rooms[Random.Range(0, _rooms.Count)];
                 else p = Area.center + new Vector3(Random.Range(-Area.extents.x, Area.extents.x), 0f, Random.Range(-Area.extents.z, Area.extents.z));
                 if (r < 0.45f || r >= 0.7f) p.y = City.Center.y + plan.Terrain.Height(p.x - City.Center.x, p.z - City.Center.z);
-                if (NavMesh.SamplePosition(p, out var hit, 1.5f, NavMesh.AllAreas)) return hit.position;
+                if (MatchDirector.Allows(p) && NavMesh.SamplePosition(p, out var hit, 1.5f, NavMesh.AllAreas)) return hit.position;
             }
             return City.Current.Spawn(Random.Range(0, plan.Spawns.Count)).position;
         }

@@ -1,0 +1,399 @@
+using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
+using VRFPS.Core;
+using VRFPS.Net;
+using VRFPS.Session;
+using VRFPS.UI;
+using VRFPS.Urban;
+
+namespace VRFPS.Combat
+{
+    /// <summary>
+    /// Mode de jeu de la partie. L'hôte fait tourner l'arbitre (<see cref="MatchGame"/>) : il lui dit où sont les combattants et qui
+    /// tombe, remet debout ceux qui reviennent et partage le tout ; chacun l'affiche (<see cref="MatchHud"/>, <see cref="MatchScenery"/>).
+    /// En combat libre, il ne fait rien.
+    /// </summary>
+    public class MatchDirector : NetworkBehaviour
+    {
+        /// <summary>Un nouveau venu attend un peu : le bot dont il prend la place part d'abord (s).</summary>
+        const float JoinDelay = 0.6f;
+        const float BurnEvery = 1f;
+        /// <summary>Drapeau et retour, devant l'abri (m).</summary>
+        const float BaseAhead = 2.4f;
+
+        public static readonly Color Blue = new Color(0.16f, 0.36f, 0.95f), Red = new Color(0.9f, 0.16f, 0.12f), Gold = new Color(1f, 0.75f, 0.15f);
+
+        public static MatchDirector Current { get; private set; }
+
+        readonly NetworkVariable<MatchStateNet> _state = new NetworkVariable<MatchStateNet>();
+        readonly NetworkList<FighterNet> _fighters = new NetworkList<FighterNet>();
+        readonly NetworkList<FlagNet> _flags = new NetworkList<FlagNet>();
+
+        MatchGame _game;
+        CircleSchedule _circle;
+        int _circleSeed;
+        float _nextBurn;
+        readonly Dictionary<ulong, float> _seen = new Dictionary<ulong, float>();
+        readonly List<int> _order = new List<int>();
+        readonly List<Vector3> _others = new List<Vector3>();
+
+        public MatchStateNet State => _state.Value;
+        public NetworkList<FighterNet> Fighters => _fighters;
+        public NetworkList<FlagNet> Flags => _flags;
+        /// <summary>Arbitre de l'hôte ; null chez un invité ou en combat libre.</summary>
+        public MatchGame Game => _game;
+        public string News { get; private set; } = "";
+        public float NewsUntil { get; private set; }
+
+        /// <summary>Hôte : cette partie a un mode de jeu.</summary>
+        public static bool Wanted => SessionSettings.Match.Mode != MatchMode.Free;
+        /// <summary>Une manche existe, vue de n'importe quelle machine.</summary>
+        public static bool Active => Current && Current.IsSpawned && Current.State.Phase != GamePhase.Off;
+        /// <summary>Hôte : on peut se blesser.</summary>
+        public static bool Fighting => Current && Current._game != null && Current._game.Phase == GamePhase.Play;
+
+        /// <summary>Heure de l'hôte (s).</summary>
+        double Now => NetworkManager.ServerTime.Time;
+        public float PhaseSeconds => Mathf.Max(0f, (float)(Now - State.Since));
+        public float BreakSeconds => State.NextWaveAt > 0 ? Mathf.Max(0f, (float)(State.NextWaveAt - Now)) : 0f;
+
+        public override void OnNetworkSpawn()
+        {
+            if (!Current || IsServer) Current = this;
+            gameObject.AddComponent<MatchScenery>().Director = this;
+            gameObject.AddComponent<MatchHud>().Director = this;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (Current == this) Current = null;
+        }
+
+        // ---------- Questions de tous ----------
+
+        public bool Find(ulong id, out FighterNet fighter)
+        {
+            for (int i = 0; i < _fighters.Count; i++)
+                if (_fighters[i].Id == id) { fighter = _fighters[i]; return true; }
+            fighter = default;
+            return false;
+        }
+
+        /// <summary>Joueur ou bot de ce numéro sur cette machine, ou null.</summary>
+        public ICombatant Body(ulong id) =>
+            NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(id, out var o) && o ? o.GetComponent<ICombatant>() : null;
+
+        /// <summary>Son retour est loin ou n'aura pas lieu : autant regarder les autres.</summary>
+        public bool LongWait(ulong id) => State.Phase == GamePhase.Play && Find(id, out var me) && me.Wait > 4;
+
+        /// <summary>Combattant debout à regarder après celui-ci : un allié s'il y en a.</summary>
+        public ICombatant NextToWatch(ulong me, ICombatant after)
+        {
+            Find(me, out var mine);
+            foreach (bool allies in new[] { true, false })
+            {
+                int start = 0;
+                for (int i = 0; i < _fighters.Count; i++) if (after != null && _fighters[i].Id == after.Id) start = i + 1;
+                for (int i = 0; i < _fighters.Count; i++)
+                {
+                    var f = _fighters[(start + i) % _fighters.Count];
+                    if (f.Id == me || !f.Up || (allies && f.Side != mine.Side)) continue;
+                    var body = Body(f.Id);
+                    if (body != null) return body;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Cercle de la battle royale : maintenant, et le suivant.</summary>
+        public bool Circle(out Circle now, out Circle next, out float movesIn)
+        {
+            now = next = default;
+            movesIn = 0f;
+            if (State.Mode != MatchMode.BattleRoyale || State.CircleSeed == 0) return false;
+            if (_circle == null || _circleSeed != State.CircleSeed)
+            {
+                _circleSeed = State.CircleSeed;
+                _circle = new CircleSchedule(_circleSeed, new Vector2(City.Center.x, City.Center.z));
+            }
+            float t = State.Phase == GamePhase.Prepare ? 0f : State.Phase == GamePhase.Play ? PhaseSeconds : CircleSchedule.TotalSeconds;
+            now = _circle.At(t);
+            next = _circle.Next(t);
+            movesIn = _circle.SecondsToMove(t);
+            return true;
+        }
+
+        // ---------- Questions de l'hôte (tirs, bots) ----------
+
+        public static bool Enemies(ICombatant a, ICombatant b)
+        {
+            if (!Fighting) return false;
+            var g = Current._game;
+            Fighter fa = g.Find(a.Id), fb = g.Find(b.Id);
+            return fa != null && fb != null && MatchGame.Enemies(fa.Side, fb.Side);
+        }
+
+        public static void ServerDown(ICombatant who, ICombatant shooter)
+        {
+            if (Current && Current._game != null) Current._game.Down(who.Id, shooter?.Id);
+        }
+
+        /// <summary>Ce point est encore dans le jeu (battle royale : dans le prochain cercle).</summary>
+        public static bool Allows(Vector3 p) => !Current || !Current.IsSpawned || !Current.Circle(out _, out var next, out _) || next.Radius < 1f || next.Contains(p);
+
+        /// <summary>Il a mieux à faire que se battre sur place : il porte un drapeau, ou le cercle le rattrape.</summary>
+        public static bool Hurries(ICombatant who)
+        {
+            if (!Fighting) return false;
+            foreach (var flag in Current._game.Flags) if (flag.Carrier != null && flag.Carrier.Id == who.Id) return true;
+            return Current.Circle(out var now, out _, out _) && !now.Contains(who.Eyes.position);
+        }
+
+        /// <summary>Où ce bot doit aller ; null : il se promène.</summary>
+        public static Vector3? GoalFor(ICombatant who)
+        {
+            if (!Fighting) return null;
+            var g = Current._game;
+            var me = g.Find(who.Id);
+            if (me == null) return null;
+            Vector3 Around(Vector3 p, float r)
+            {
+                var off = Random.insideUnitCircle * r;
+                return OnGround(new Vector3(p.x + off.x, p.y, p.z + off.y));
+            }
+            switch (g.Mode)
+            {
+                case MatchMode.Hold: return me.Seat % 4 == 3 ? (Vector3?)null : Around(g.Zone, MatchGame.ZoneRadius * 0.75f);
+                case MatchMode.FlagSolo: case MatchMode.FlagTeams:
+                    Flag own = null, other = null;
+                    foreach (var flag in g.Flags)
+                    {
+                        if (flag.Carrier == me) return g.Base(me);
+                        if (flag.Side == me.Side) own = flag; else other = flag;
+                    }
+                    if (own != null && !own.AtHome && me.Seat % 3 != 0) return own.At; // le reprendre
+                    if (me.Seat % 4 == 3) return own != null ? Around(own.Home, 12f) : (Vector3?)null; // il garde, ou il rôde
+                    return other?.At;
+                case MatchMode.Survival:
+                    Fighter near = null;
+                    foreach (var f in g.Fighters)
+                        if (f.Up && f.Side != me.Side && (near == null || (f.At - me.At).sqrMagnitude < (near.At - me.At).sqrMagnitude)) near = f;
+                    return near == null ? (Vector3?)null : Around(near.At, 9f);
+                case MatchMode.BattleRoyale:
+                    if (!Current.Circle(out _, out var next, out _) || next.Contains(me.At)) return null;
+                    return Around(new Vector3(next.Center.x, 0f, next.Center.y), next.Radius * 0.7f);
+                default: return null;
+            }
+        }
+
+        static Vector3 OnGround(Vector3 p)
+        {
+            if (City.Playing) p.y = City.Center.y + City.Current.Plan.Terrain.Height(p.x - City.Center.x, p.z - City.Center.z);
+            return p;
+        }
+
+        // ---------- L'hôte arbitre ----------
+
+        void Update()
+        {
+            if (!IsSpawned || !IsServer || !Wanted || !City.Playing || !BotDirector.Ready) return;
+            Sync();
+            if (_game.Phase == GamePhase.Off)
+            {
+                if (_game.Fighters.Count < Ballistics.Combatants.Count) return; // tous à leur place d'abord
+                _game.Start();
+            }
+            _game.Tick(Time.deltaTime);
+            Burn();
+            Publish();
+        }
+
+        void Create()
+        {
+            var setup = SessionSettings.Match;
+            _game = new MatchGame(setup.Mode, setup.Opposition, setup.Returns) { Base = BaseOf, Place = PlaceOf };
+            _game.RoundStarted += PlaceEveryone;
+            _game.Returned += f => Body(f.Id)?.ServerReturn(ReturnPlace(f));
+            _game.Said += s => SayRpc(new FixedString64Bytes(s));
+            _game.PhaseChanged += () => Debug.Log($"[VRFPS] manche {_game.Round} ({_game.Mode}) : {_game.Phase}"
+                + (_game.Phase == GamePhase.Over ? $", gagne {_game.Winner}, après {_lastPhase:F0} s" : ""));
+            OrderShelters();
+        }
+
+        float _lastPhase;
+
+        /// <summary>Arrivées et départs, positions.</summary>
+        void Sync()
+        {
+            if (_game == null) Create();
+            _lastPhase = _game.PhaseSeconds;
+            var all = Ballistics.Combatants;
+            for (int i = _game.Fighters.Count - 1; i >= 0; i--)
+            {
+                var f = _game.Fighters[i];
+                if (f.Here && !Present(f.Id)) _game.Leave(f.Id);
+            }
+            for (int i = 0; i < all.Count; i++)
+            {
+                var c = all[i];
+                var f = _game.Find(c.Id);
+                if (f == null)
+                {
+                    if (!_seen.TryGetValue(c.Id, out float since)) _seen[c.Id] = since = Time.time;
+                    if (!c.IsBot && _game.Phase != GamePhase.Off && Time.time < since + JoinDelay) continue;
+                    f = _game.Join(c.Id, c.IsBot);
+                    // Un joueur entre toujours debout ; un bot prend l'état de la place qu'il reprend.
+                    if (!c.IsBot) f.Up = true;
+                    if (_game.Phase == GamePhase.Off) continue;
+                    if (f.Up) c.ServerReturn(ReturnPlace(f)); else if (c is Bot b) b.ServerBench();
+                }
+                f.At = new Vector3(c.Eyes.position.x, c.FeetY, c.Eyes.position.z);
+            }
+        }
+
+        static bool Present(ulong id)
+        {
+            var all = Ballistics.Combatants;
+            for (int i = 0; i < all.Count; i++) if (all[i].Id == id) return true;
+            return false;
+        }
+
+        void PlaceEveryone()
+        {
+            _circleSeed = 0;
+            foreach (var f in _game.Fighters)
+            {
+                var c = Body(f.Id);
+                if (f.Up) c?.ServerReturn(ShelterOf(f)); else (c as Bot)?.ServerBench();
+            }
+        }
+
+        // ---------- Lieux ----------
+
+        /// <summary>Abris rangés du camp 0 au camp 1 : les deux plus éloignés sont les bases.</summary>
+        void OrderShelters()
+        {
+            var city = City.Current;
+            int n = city.Plan.Spawns.Count, a = 0, b = 1;
+            float far = -1f;
+            for (int i = 0; i < n; i++)
+                for (int j = i + 1; j < n; j++)
+                {
+                    float d = Vector3.Distance(city.Spawn(i).position, city.Spawn(j).position);
+                    if (d > far) { far = d; a = i; b = j; }
+                }
+            Vector3 pa = city.Spawn(a).position, pb = city.Spawn(b).position;
+            float Rank(int i) => i == a ? -10000f : i == b ? 10000f : Vector3.Distance(city.Spawn(i).position, pa) - Vector3.Distance(city.Spawn(i).position, pb);
+            _order.Clear();
+            for (int i = 0; i < n; i++) _order.Add(i);
+            _order.Sort((x, y) => Rank(x).CompareTo(Rank(y)));
+        }
+
+        /// <summary>Abri d'un combattant : près de la base de son camp, ou le sien pour toute la manche.</summary>
+        Pose ShelterOf(Fighter f)
+        {
+            int n = _order.Count;
+            if (f.Side >= MatchModes.FirstSolo) return City.Current.Spawn(_order[(f.Seat + _game.Round * 3) % n]);
+            int rank = 0;
+            foreach (var o in _game.Fighters) if (o != f && o.Side == f.Side && o.Seat < f.Seat) rank++;
+            rank %= n;
+            return City.Current.Spawn(_order[f.Side == 0 ? rank : n - 1 - rank]);
+        }
+
+        Pose ReturnPlace(Fighter f)
+        {
+            if (_game.Mode == MatchMode.Survival && f.Bot || _game.Mode == MatchMode.LastStanding && f.Bot)
+                return new Pose(BotDirector.FreeSpot(Body(f.Id) as Bot), Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            if (_game.Mode != MatchMode.LastStanding) return ShelterOf(f);
+            _others.Clear();
+            foreach (var o in _game.Fighters) if (o != f && o.Up) _others.Add(o.At);
+            return City.Current.FarthestSpawn(_others);
+        }
+
+        Vector3 BaseOf(Fighter f)
+        {
+            var home = f.Side < MatchModes.FirstSolo ? City.Current.Spawn(_order[f.Side == 0 ? 0 : _order.Count - 1]) : ShelterOf(f);
+            var p = OnGround(home.position + home.rotation * Vector3.forward * BaseAhead);
+            return NavMesh.SamplePosition(p, out var hit, 2f, NavMesh.AllAreas) ? hit.position : home.position;
+        }
+
+        /// <summary>Lieu disputé : à ciel ouvert, où l'on peut aller à pied, plutôt au milieu.</summary>
+        Vector3 PlaceOf(int number)
+        {
+            var from = City.Current.Spawn(0).position;
+            var path = new NavMeshPath();
+            for (int i = 0; i < 60; i++)
+            {
+                var off = Random.insideUnitCircle * (_game.Mode == MatchMode.Hold ? 85f : 15f + i);
+                var p = OnGround(City.Center + new Vector3(off.x, 0f, off.y));
+                if (!NavMesh.SamplePosition(p, out var hit, 1f, NavMesh.AllAreas)) continue;
+                if (Physics.Raycast(hit.position + Vector3.up * 0.5f, Vector3.up, 60f)) continue;
+                if (NavMesh.CalculatePath(from, hit.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete) return hit.position;
+            }
+            return OnGround(City.Center);
+        }
+
+        // ---------- Cercle ----------
+
+        void Burn()
+        {
+            if (_game.Mode != MatchMode.BattleRoyale || _game.Phase != GamePhase.Play || Time.time < _nextBurn) return;
+            _nextBurn = Time.time + BurnEvery;
+            if (!Circle(out var now, out _, out _)) return;
+            var all = Ballistics.Combatants;
+            for (int i = all.Count - 1; i >= 0; i--)
+            {
+                var c = all[i];
+                if (c.Alive && !now.Contains(c.Eyes.position)) c.ServerHit(_circle.DamagePerSecond(PhaseSeconds) * BurnEvery, c.Eyes.position);
+            }
+        }
+
+        // ---------- Partage ----------
+
+        void Publish()
+        {
+            var s = _state.Value;
+            var next = new MatchStateNet
+            {
+                Mode = _game.Mode, Opposition = _game.Opposition, Phase = _game.Phase, Winner = _game.Winner, Wave = (byte)_game.Wave,
+                ZoneSide = _game.ZoneSide, Round = (ushort)_game.Round, WaveLeft = (ushort)_game.WaveLeft, Lonely = _game.Lonely, Zone = _game.Zone,
+                Since = s.Phase == _game.Phase && s.Round == _game.Round ? s.Since : Now - _game.PhaseSeconds,
+                NextWaveAt = _game.Break <= 0f ? 0 : s.NextWaveAt > 0 ? s.NextWaveAt : Now + _game.Break,
+                CircleSeed = _game.Mode != MatchMode.BattleRoyale ? 0 : s.Round == _game.Round ? s.CircleSeed : Random.Range(1, int.MaxValue),
+            };
+            if (!next.Equals(s)) _state.Value = next;
+
+            int n = 0;
+            foreach (var f in _game.Fighters)
+            {
+                if (!f.Here) continue;
+                var net = FighterNet.Of(f, _game.Points(f.Side));
+                if (n >= _fighters.Count) _fighters.Add(net);
+                else if (!_fighters[n].Equals(net)) _fighters[n] = net;
+                n++;
+            }
+            while (_fighters.Count > n) _fighters.RemoveAt(_fighters.Count - 1);
+
+            n = 0;
+            foreach (var f in _game.Flags)
+            {
+                // Porté : chacun le pose sur le porteur, inutile d'envoyer son trajet.
+                var net = new FlagNet { Side = f.Side, Carrier = f.Carrier?.Id ?? 0, Home = f.Home, At = f.Carrier == null ? f.At : f.Home };
+                if (n >= _flags.Count) _flags.Add(net);
+                else if (!_flags[n].Equals(net)) _flags[n] = net;
+                n++;
+            }
+            while (_flags.Count > n) _flags.RemoveAt(_flags.Count - 1);
+        }
+
+        [Rpc(SendTo.Everyone)]
+        void SayRpc(FixedString64Bytes text)
+        {
+            News = text.ToString();
+            NewsUntil = Time.time + 3.5f;
+        }
+    }
+}

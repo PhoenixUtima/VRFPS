@@ -6,7 +6,7 @@ namespace VRFPS.Core
     public enum StartPage : byte { Home, Create, Join, Busy, Message }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
     public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste }
@@ -107,10 +107,18 @@ namespace VRFPS.Core
                 case StartAction.OpenJoin: Go(StartPage.Join); break;
                 case StartAction.Back: Go(StartPage.Home); break;
                 case StartAction.Quit: return StartOrder.Quit;
-                case StartAction.Opposition: Change(new MatchSetup((Opposition)it.Index, Setup.Places, Setup.Access, Setup.Map)); break;
-                case StartAction.Places: Change(new MatchSetup(Setup.Opposition, Setup.Places + it.Index, Setup.Access, Setup.Map)); break;
-                case StartAction.Access: Change(new MatchSetup(Setup.Opposition, Setup.Places, (MatchAccess)it.Index, Setup.Map)); break;
-                case StartAction.Map: Change(new MatchSetup(Setup.Opposition, Setup.Places, Setup.Access, (MatchMap)it.Index)); break;
+                case StartAction.Opposition: // « Aucun » : pas de manche possible ; la survie n'a que des bots en face
+                    var who = (Opposition)it.Index;
+                    bool keeps = who != Opposition.Range && (Setup.Mode != MatchMode.Survival || who == Opposition.PlayersVsBots);
+                    Change(Setup.With(who, mode: keeps ? Setup.Mode : MatchMode.Free));
+                    break;
+                case StartAction.Places: Change(Setup.With(places: Setup.Places + it.Index)); break;
+                case StartAction.Access: Change(Setup.With(access: (MatchAccess)it.Index)); break;
+                case StartAction.Map: // au stand : pas de manche
+                    Change(Setup.With(map: (MatchMap)it.Index, mode: it.Index == (int)MatchMap.Range ? MatchMode.Free : Setup.Mode));
+                    break;
+                case StartAction.Mode: Change(Setup.With(mode: (MatchMode)it.Index)); break;
+                case StartAction.Returns: Change(Setup.With(returns: Setup.Returns + it.Index)); break;
                 case StartAction.Launch: return StartOrder.Host;
                 case StartAction.Key: Type(JoinCode.Alphabet[it.Index].ToString()); break;
                 case StartAction.Erase: Erase(); break;
@@ -166,27 +174,37 @@ namespace VRFPS.Core
 
         void LayoutCreate()
         {
-            Words("Créer une partie", 0f, 0.45f, 1.6f, 0.7f);
-            Words("Carte", LabelX, 0.315f, 0.3f, 0.45f);
+            const float h = 0.095f;
+            Words("Créer une partie", 0f, 0.465f, 1.6f, 0.65f);
+            Words("Carte", LabelX, 0.36f, 0.3f, 0.45f);
             for (int i = 0; i < 6; i++)
-                Button(StartAction.Map, MatchRules.Name((MatchMap)i), -0.385f + i * 0.222f, 0.315f, 0.21f, font: 0.4f, index: i, selected: (int)Setup.Map == i);
-            Words("Adversaires", LabelX, 0.195f, 0.3f, 0.45f);
+                Button(StartAction.Map, MatchRules.Name((MatchMap)i), -0.385f + i * 0.222f, 0.36f, 0.21f, h, 0.4f, i, (int)Setup.Map == i);
+            Words("Adversaires", LabelX, 0.255f, 0.3f, 0.45f);
             for (int i = 0; i < 4; i++)
-                Button(StartAction.Opposition, MatchRules.Name((Opposition)i), -0.33f + i * 0.33f, 0.195f, 0.31f, font: 0.42f, index: i, selected: (int)Setup.Opposition == i);
-            Words("Mode", LabelX, 0.075f, 0.3f, 0.45f);
-            Words("Combat libre   (équipes, drapeau, survie : bientôt)", 0.16f, 0.075f, 1.3f, 0.42f);
-            Words("Places", LabelX, -0.045f, 0.3f, 0.45f);
-            Button(StartAction.Places, "-", -0.43f, -0.045f, 0.11f, font: 0.7f, index: -1, enabled: Setup.Places > MatchRules.MinPlaces);
-            Words(Setup.Places.ToString(), -0.30f, -0.045f, 0.14f, 0.65f);
-            Button(StartAction.Places, "+", -0.17f, -0.045f, 0.11f, font: 0.7f, index: 1, enabled: Setup.Places < MatchRules.MaxPlaces);
-            Words(MatchRules.FillsWithBots(Setup.Opposition) ? "les places vides sont des bots" : "sans bots", 0.35f, -0.045f, 0.9f, 0.4f);
-            Words("Ouverte à", LabelX, -0.165f, 0.3f, 0.45f);
+                Button(StartAction.Opposition, MatchRules.Name((Opposition)i), -0.33f + i * 0.33f, 0.255f, 0.31f, h, 0.42f, i, (int)Setup.Opposition == i);
+            Words("Mode", LabelX, 0.15f, 0.3f, 0.45f);
+            for (int i = 0; i < MatchModes.Count; i++)
+                Button(StartAction.Mode, MatchModes.Name((MatchMode)i), -0.33f + i % 4 * 0.33f, 0.15f - i / 4 * 0.105f, 0.31f, h, 0.42f, i, (int)Setup.Mode == i);
+            Words(MatchModes.Goal(Setup.Mode), 0f, -0.04f, 1.6f, 0.38f);
+            Words("Places", LabelX, -0.125f, 0.3f, 0.45f);
+            Button(StartAction.Places, "-", -0.43f, -0.125f, 0.11f, h, 0.7f, -1, enabled: Setup.Places > MatchRules.MinPlaces);
+            Words(Setup.Places.ToString(), -0.30f, -0.125f, 0.14f, 0.65f);
+            Button(StartAction.Places, "+", -0.17f, -0.125f, 0.11f, h, 0.7f, 1, enabled: Setup.Places < MatchRules.MaxPlaces);
+            if (Setup.Mode == MatchMode.LastStanding)
+            {
+                Words("Retours", 0.17f, -0.125f, 0.3f, 0.45f);
+                Button(StartAction.Returns, "-", 0.38f, -0.125f, 0.11f, h, 0.7f, -1, enabled: Setup.Returns > 0);
+                Words(Setup.Returns.ToString(), 0.51f, -0.125f, 0.14f, 0.65f);
+                Button(StartAction.Returns, "+", 0.64f, -0.125f, 0.11f, h, 0.7f, 1, enabled: Setup.Returns < MatchModes.MaxReturns);
+            }
+            else Words(MatchRules.FillsWithBots(Setup.Opposition) ? "les places vides sont des bots" : "sans bots", 0.35f, -0.125f, 0.9f, 0.4f);
+            Words("Ouverte à", LabelX, -0.23f, 0.3f, 0.45f);
             for (int i = 0; i < 3; i++)
-                Button(StartAction.Access, MatchRules.Name((MatchAccess)i), -0.28f + i * 0.43f, -0.165f, 0.41f, font: 0.45f, index: i, selected: (int)Setup.Access == i);
+                Button(StartAction.Access, MatchRules.Name((MatchAccess)i), -0.28f + i * 0.43f, -0.23f, 0.41f, h, 0.45f, i, (int)Setup.Access == i);
             if (Setup.Access != MatchAccess.Solo)
-                Words("Le code à donner s'affiche dans la partie (menu, page Partie)", 0f, -0.265f, 1.6f, 0.38f);
-            Button(StartAction.Back, "Retour", -0.45f, -0.41f, 0.5f);
-            Button(StartAction.Launch, "Lancer", 0.35f, -0.41f, 0.8f, 0.14f, 0.75f);
+                Words("Le code à donner s'affiche dans la partie (menu, page Partie)", 0f, -0.32f, 1.6f, 0.38f);
+            Button(StartAction.Back, "Retour", -0.45f, -0.44f, 0.5f);
+            Button(StartAction.Launch, "Lancer", 0.35f, -0.44f, 0.8f, 0.14f, 0.75f);
         }
 
         void LayoutJoin()

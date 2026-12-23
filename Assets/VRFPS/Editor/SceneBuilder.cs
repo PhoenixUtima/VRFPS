@@ -45,6 +45,9 @@ namespace VRFPS.EditorTools
             BuildRig();
             BuildSessionSettings();
             CityAssets.Place();
+            var match = new GameObject("MatchDirector");
+            match.AddComponent<NetworkObject>();
+            match.AddComponent<VRFPS.Combat.MatchDirector>();
             BuildNetwork();
 
             new GameObject("SessionBootstrap").AddComponent<SessionBootstrap>();
