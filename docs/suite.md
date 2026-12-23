@@ -2,7 +2,7 @@
 
 Ce fichier remplace la mémoire de la conversation. **Une conversation = une étape.** À la fin d'une étape, mets-le à jour.
 
-**Prochaine étape : les n° 2, 3 et 4 de `docs/corrections-2026-12-10.md`, avec opus. Puis l'étape 3 (ville).**
+**Prochaine étape : l'essai de l'utilisateur pour les n° 2, 3 et 4 (`docs/corrections-2026-12-10.md`), avec « VRFPS à tester ». S'il valide : fusion locale, puis l'étape 3 (ville, sonnet).**
 **Ne pas fusionner dans `feat/proto-vr` ni `master` avant sa validation : il est revenu à 2172594.**
 
 ### Fait le 2026-12-23 (sa demande ci-dessous)
@@ -23,7 +23,7 @@ Sa demande (gardée telle quelle) : je pense avoir trouver la raison du beg, tu 
 |---|---|---|---|
 | 1 | Essai réel du pont Cloudflare | opus | fait : on le garde |
 | 2 | Menu de démarrage et parties à 10 avec bots | opus | codé, refusé à l'essai (voir 2 bis) |
-| 2 bis | Corrections de `docs/corrections-2026-12-10.md` | opus | n° 1 corrigé et validé ; 2, 3, 4 à faire |
+| 2 bis | Corrections de `docs/corrections-2026-12-10.md` | opus | n° 1 validé ; 2, 3, 4 corrigés, à essayer |
 | 3 | Ville de 300 m générée, formes simples, jouable | sonnet | à faire |
 | 4 | Modes : mêlée, équipes, drapeau, survie, zone à tenir, battle royale | opus | à faire |
 | 5 | Armes à l'intérieur, autres objets partout, départ pistolet + 1 chargeur | sonnet | à faire |
@@ -82,7 +82,7 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
 - Chaque étape a trop de travail pour être improvisée : court plan dans `docs/superpowers/plans/`, puis exécution.
 
 ## État du code (2026-12-10)
-- Tests : EditMode 1094, PlayMode 436, tous réussis.
+- Tests : EditMode 1108, PlayMode 446, tous réussis (2026-12-23).
 - Finis : armes, rechargements, sac, avatar, bots et santé, joueur clavier-souris, choix casque ou clavier, optimisation.
 - Essais au casque commencés (deux armes, sons et sac validés) : liste dans `docs/essais-casque.md`, remplie par l'utilisateur. Ses retours passent avant
   une nouvelle étape s'ils signalent un bug majeur. Bugs mineurs : `docs/bugs-mineurs.md`.
@@ -120,6 +120,9 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
   N'y toucher ni à `MuzzleFlash.mat`, ni à `VirtualProjectsConfig.json`, ni à `.claude/`.
 
 ## Pièges connus
+- `collider.bounds` et `ClosestPoint` datent du dernier pas de physique : `Physics.SyncTransforms()` avant de viser une zone de prise.
+- Ponts gratuits Cloudflare : adresse publiée parfois 2 à 20 min après l'ouverture (ticket cloudflared 1835) ; ne pas interroger le DNS avant, il
+  retient « inconnue ». Passer par `BridgeEdge`.
 - Un test à l'écran qui charge une scène en remplacement doit laisser une scène nommée « InitTestScene… », sinon les tests réseau
   suivants n'arrivent plus à connecter leurs invités (voir `StartMenuTests.Close`).
 - Zones de prise et repères des armes : ne pas les bouger, `GripFitTests` en dépend.

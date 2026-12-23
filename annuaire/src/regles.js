@@ -14,4 +14,4 @@ export function nouveauCode() {
 export const codeValide = (c) => typeof c === "string" && c.length === 6 && [...c].every((x) => ALPHABET.includes(x));
 
 // Seulement des ponts Cloudflare temporaires : l'annuaire ne doit pas servir à raccourcir d'autres liens.
-export const adresseValide = (a) => typeof a === "string" && a.length < 100 && /^[a-z0-9-]+\.trycloudflare\.com$/.test(a);
+export const adresseValide = (a) => typeof a === "string" && a.length < 100 && /^[a-z0-9-]+(\.[a-z0-9-]+)?\.trycloudflare\.com$/.test(a);

@@ -43,6 +43,17 @@ namespace VRFPS.Core
         public static bool TunnelReady(string line) => line.Contains("Registered tunnel connection");
 
         /// <summary>
+        /// Première ligne répondue par Cloudflare pour ce pont : 530, il ne le connaît pas encore ; autre chose, il y mène (l'hôte
+        /// répond mal à une page web, 502 compris : peu importe).
+        /// </summary>
+        public static bool Published(string statusLine)
+        {
+            var parts = (statusLine ?? "").Split(' ');
+            return parts.Length >= 2 && parts[0].StartsWith("HTTP/", StringComparison.Ordinal)
+                && int.TryParse(parts[1], out int code) && code != 530 && code != 429;
+        }
+
+        /// <summary>
         /// Première demande d'Unity Transport, avec le nom de domaine dans « Host » : Unity y met l'adresse IP, et Cloudflare,
         /// qui choisit le destinataire d'après ce nom, répond 403. Null : en-têtes pas encore entiers.
         /// </summary>

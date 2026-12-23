@@ -5,6 +5,7 @@ import { nouveauCode, codeValide, adresseValide } from "../src/regles.js";
 for (let i = 0; i < 1000; i++) assert(codeValide(nouveauCode()));
 assert(!codeValide("ABC10L"));
 assert(adresseValide("un-deux-trois.trycloudflare.com"));
+assert(adresseValide("un-deux-trois.z1.trycloudflare.com")); // vu le 2026-12-23
 for (const a of ["exemple.fr", "x.trycloudflare.com.mal.fr", "https://x.trycloudflare.com", "x.trycloudflare.com/a", "", null]) assert(!adresseValide(a), String(a));
 
 const base = process.argv[2] ?? "http://127.0.0.1:8787";

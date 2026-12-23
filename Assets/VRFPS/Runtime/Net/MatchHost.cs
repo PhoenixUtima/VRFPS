@@ -14,7 +14,7 @@ namespace VRFPS.Net
     /// </summary>
     public class MatchHost : MonoBehaviour
     {
-        const float RenewSeconds = 180f, RetrySeconds = 10f;
+        const float RenewSeconds = 180f, RetrySeconds = 10f, CheckSeconds = 10f;
         const int MaxBridgeTries = 3;
 
         NetworkManager _nm;
@@ -91,6 +91,21 @@ namespace VRFPS.Net
                 while (_bridge != null && _bridge.State == BridgeState.Opening) yield return null;
                 if (_bridge != null && _bridge.State == BridgeState.Open)
                 {
+                    // Le code seulement quand un ami peut entrer : l'adresse arrive parfois plusieurs minutes après.
+                    float asked = Time.realtimeSinceStartup;
+                    for (bool reachable = false; !reachable && _bridge.State == BridgeState.Open;)
+                    {
+                        var ask = BridgeEdge.Reachable(_bridge.HostName);
+                        while (!ask.IsCompleted) yield return null;
+                        reachable = ask.Result;
+                        if (reachable)
+                        {
+                            Debug.Log($"[VRFPS] pont joignable après {Time.realtimeSinceStartup - asked:F0} s : {_bridge.HostName}");
+                            break;
+                        }
+                        MatchStatus.Show(null, "Cloudflare prépare l'adresse : le code arrive, parfois après plusieurs minutes. Tu peux déjà jouer.");
+                        for (float end = Time.realtimeSinceStartup + CheckSeconds; Time.realtimeSinceStartup < end && _bridge.State == BridgeState.Open;) yield return null;
+                    }
                     tries = 0; // il a marché : s'il tombe plus tard, on retente autant de fois
                     yield return KeepCode(_bridge.HostName);
                 }

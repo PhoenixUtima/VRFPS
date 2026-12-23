@@ -61,14 +61,15 @@ namespace VRFPS.Net
 
         void Serve(TcpClient near)
         {
-            var far = new TcpClient();
+            TcpClient far = null;
             _near = near;
-            _far = far;
             try
             {
+                var address = BridgeEdge.Resolve(_hostName);
+                _far = far = new TcpClient(address.AddressFamily);
                 if (_closed) return;
                 near.NoDelay = far.NoDelay = true; // petits messages : partir tout de suite
-                far.Connect(_hostName, _remotePort);
+                far.Connect(address, _remotePort);
                 Stream outside = far.GetStream();
                 if (_secure)
                 {
@@ -91,7 +92,7 @@ namespace VRFPS.Net
             finally
             {
                 near.Close();
-                far.Close();
+                far?.Close();
             }
         }
 

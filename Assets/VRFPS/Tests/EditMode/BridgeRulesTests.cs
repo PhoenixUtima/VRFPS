@@ -39,7 +39,16 @@ namespace VRFPS.Tests
             Assert.AreEqual(0, LaunchOptions.Parse("jeu.exe -clavier".Split(' '), false, null).MeasureSeconds);
         }
 
+        [TestCase("HTTP/1.1 530 <none>", false)]
+        [TestCase("HTTP/1.1 502 Bad Gateway", true)]
+        [TestCase("HTTP/1.1 200 OK", true)]
+        [TestCase("", false)]
+        [TestCase(null, false)]
+        public void Published_OnlyWhenCloudflareKnowsTheBridge(string line, bool expected) =>
+            Assert.AreEqual(expected, BridgeRules.Published(line));
+
         [TestCase("2026-12-10T10:00:00Z INF |  https://deux-mots-au-hasard.trycloudflare.com    |", "deux-mots-au-hasard.trycloudflare.com")]
+        [TestCase("2026-12-23T12:30:56Z INF |  https://quatre-mots-au-hasard.z1.trycloudflare.com  |", "quatre-mots-au-hasard.z1.trycloudflare.com")]
         [TestCase("ERR failed to request quick Tunnel: Post \"https://api.trycloudflare.com/tunnel\": timeout", null)]
         [TestCase("INF Thank you for trying Cloudflare Tunnel.", null)]
         public void Tunnel_AddressInItsLog(string line, string expected) => Assert.AreEqual(expected, BridgeRules.TunnelHost(line));

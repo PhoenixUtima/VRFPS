@@ -106,6 +106,30 @@ namespace VRFPS.Tests
             finally { System.IO.Directory.Delete(game, true); }
         }
 
+        [Test]
+        public void Bridge_IsReachable_OnlyOnceCloudflareKnowsIt([Values(530, 502)] int code)
+        {
+            var edge = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            edge.Start();
+            try
+            {
+                var asked = System.Threading.Tasks.Task.Run(() =>
+                {
+                    using var client = edge.AcceptTcpClient();
+                    var stream = client.GetStream();
+                    var buffer = new byte[1024];
+                    int n = stream.Read(buffer, 0, buffer.Length);
+                    var answer = System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 {code} x\r\nConnection: close\r\n\r\n");
+                    stream.Write(answer, 0, answer.Length);
+                    return System.Text.Encoding.ASCII.GetString(buffer, 0, n);
+                });
+                int port = ((System.Net.IPEndPoint)edge.LocalEndpoint).Port;
+                Assert.AreEqual(code != 530, BridgeEdge.Ask(System.Net.IPAddress.Loopback, port, "un-deux.trycloudflare.com", false));
+                StringAssert.Contains("Host: un-deux.trycloudflare.com\r\n", asked.Result);
+            }
+            finally { edge.Stop(); }
+        }
+
         static BridgeHost Fake(string lines) => new BridgeHost("cmd.exe", "/c \"(" + lines + ") 1>&2\"");
 
         [UnityTest]
