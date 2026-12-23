@@ -1,0 +1,76 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+using VRFPS.Combat;
+using VRFPS.Core;
+using VRFPS.Urban;
+
+namespace VRFPS.Tests
+{
+    /// <summary>Ville debout dans la vraie scène : on va à pied de n'importe quel départ à chaque pièce de chaque étage.</summary>
+    public class CityWalkTests
+    {
+        City _city;
+        NavMeshDataInstance _ground;
+
+        [SetUp]
+        public void Open()
+        {
+            var scene = EditorSceneManager.OpenScene("Assets/VRFPS/Scenes/Range.unity", OpenSceneMode.Single);
+            foreach (var root in scene.GetRootGameObjects()) if (root.name == "Range" || root.name == "Decor") root.SetActive(false);
+            _city = Object.FindAnyObjectByType<City>();
+            Assert.IsTrue(_city, "la ville est dans la scène");
+        }
+
+        [TearDown]
+        public void Close()
+        {
+            if (_ground.valid) _ground.Remove();
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        }
+
+        [Test]
+        public void Scene_HasEveryMaterialAndTree()
+        {
+            Assert.AreEqual(System.Enum.GetValues(typeof(CityMat)).Length, _city.Materials.Length);
+            Assert.AreEqual(System.Enum.GetValues(typeof(TreeKind)).Length * CityPlan.TreeModels, _city.Trees.Length);
+            Assert.AreEqual(4, _city.GroundMaterials.Length);
+            foreach (var o in _city.Materials.Cast<Object>().Concat(_city.Trees).Concat(_city.GroundMaterials)) Assert.IsTrue(o);
+        }
+
+        [TestCase(CityStyle.Hamlet, 11)]
+        [TestCase(CityStyle.Town, 12)]
+        [TestCase(CityStyle.Dense, 13)]
+        public void EveryRoomAndEveryStart_IsReachedOnFoot(CityStyle style, int seed)
+        {
+            _city.BuildNow(new CityPlan(seed, style));
+            var area = new Bounds(City.Center + Vector3.up * 14f, new Vector3(290f, 60f, 290f));
+            var sources = new List<NavMeshBuildSource>();
+            NavMeshBuilder.CollectSources(area, Physics.DefaultRaycastLayers, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
+            sources.RemoveAll(s => s.component is CharacterController);
+            _ground = NavMesh.AddNavMeshData(NavMeshBuilder.BuildNavMeshData(BotDirector.CitySettings(), sources, area, Vector3.zero, Quaternion.identity));
+
+            Assert.IsTrue(NavMesh.SamplePosition(_city.Spawn(0).position, out var start, 1f, NavMesh.AllAreas), "départ 0");
+            var path = new NavMeshPath();
+            bool Reach(Vector3 to) => Between(start.position, to);
+            bool Between(Vector3 from, Vector3 to) => NavMesh.SamplePosition(from, out var a, 0.6f, NavMesh.AllAreas)
+                && NavMesh.SamplePosition(to, out var hit, 0.6f, NavMesh.AllAreas) && NavMesh.CalculatePath(a.position, hit.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+            for (int i = 1; i < CityPlan.SpawnCount; i++) Assert.IsTrue(Reach(_city.Spawn(i).position), "départ " + i);
+            var closed = new List<string>();
+            int rooms = 0;
+            foreach (var b in _city.Plan.Buildings)
+                foreach (var r in b.Rooms())
+                {
+                    rooms++;
+                    // Étage par étage : d'un bout de la carte au 7e, le chemin est trop long pour une seule recherche.
+                    var to = City.Center + b.ToCity(r);
+                    if (r.y <= 0f ? !Reach(to) : !Between(to + Vector3.down * b.StoreyHeight, to)) closed.Add($"{b.Kind} {b.Ground.Half * 2f} ruine {b.Ruined}, toit {b.RoofAccess}, étages {b.Storeys}, à y = {r.y}");
+                }
+            Assert.IsEmpty(closed, $"{closed.Count} sur {rooms} :\n" + string.Join("\n", closed.Take(12)));
+            Assert.IsFalse(Reach(City.Center + new Vector3(CityTerrain.HalfSize - 1.8f, 7f, 0f)), "le talus ne se monte pas");
+        }
+    }
+}

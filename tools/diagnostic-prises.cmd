@@ -10,11 +10,13 @@ if not exist "%DOSSIER%\VRFPS.exe" (
 if not exist "%DOSSIER%\journaux" mkdir "%DOSSIER%\journaux"
 for /f %%d in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH-mm-ss"') do set "QUAND=%%d"
 echo.
-echo   1  Casque VR (stand)
-echo   2  Clavier-souris (menu : solo, reseau local, Internet)
+echo   1  Casque VR : menu, puis stand ou ville
+echo   2  Clavier-souris : menu, puis stand ou ville
+echo   3  Casque VR : directement au stand
 echo.
-choice /c 12 /n /m "Ton choix : "
+choice /c 123 /n /m "Ton choix : "
 set "MODE=%errorlevel%"
 set "FIN=-logFile "%DOSSIER%\journaux\%QUAND%.log" -screen-fullscreen 0 -screen-width 1280 -screen-height 720"
-if "%MODE%"=="1" start "" "%DOSSIER%\VRFPS.exe" -heberger -journal-prises %FIN%
+if "%MODE%"=="1" start "" "%DOSSIER%\VRFPS.exe" -menu -journal-prises %FIN%
+if "%MODE%"=="3" start "" "%DOSSIER%\VRFPS.exe" -heberger -journal-prises %FIN%
 if "%MODE%"=="2" start "" "%DOSSIER%\VRFPS.exe" -clavier -menu %FIN%

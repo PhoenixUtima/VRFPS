@@ -8,8 +8,11 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using VRFPS.Combat;
 using VRFPS.Core;
+using VRFPS.Range;
+using VRFPS.Urban;
 using VRFPS.Desktop;
 using VRFPS.Net;
+using VRFPS.Player;
 using VRFPS.Session;
 using VRFPS.UI;
 
@@ -95,8 +98,36 @@ namespace VRFPS.Tests
             Press(StartAction.Launch);
             yield return Wait(() => PlayerAvatar.Local && SessionSettings.Current && SessionSettings.Current.IsSpawned
                 && SessionSettings.Current.Values.Get(SettingId.Bots) == 3, 20f, "3 bots");
-            yield return Wait(() => UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None).Length == 3, 5f, "3 bots apparus");
+            yield return Wait(() => UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None).Length == 3, 30f, "3 bots apparus");
             Assert.IsTrue(Ballistics.CombatOn);
+
+            // La partie se joue en ville : joueur dans un abri de départ, équipement à portée, stand effacé, bots sur le terrain.
+            Assert.IsTrue(City.Playing);
+            var city = City.Current;
+            var rig = UnityEngine.Object.FindAnyObjectByType<PlayerInputs>().transform;
+            Assert.Less(Vector3.Distance(rig.position, city.Spawn(PlayerAvatar.Local.Spot).position), 0.5f);
+            Assert.Less(Vector3.Distance(WeaponRack.All.Single().transform.position, rig.position), 1.2f);
+            Assert.Less(Vector3.Distance(OpticLocker.All.Single().transform.position, rig.position), 1.6f);
+            Assert.IsEmpty(UnityEngine.Object.FindObjectsByType<Target>(FindObjectsSortMode.None), "cibles effacées");
+            var bots = UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None);
+            var before = bots.Select(b => b.transform.position).ToArray();
+            foreach (var at in before)
+                Assert.Greater(at.y, City.Center.y + city.Plan.Terrain.Height(at.x - City.Center.x, at.z - City.Center.z) - 0.3f, "bot sous terre");
+            // Munitions : dans l'abri du joueur comme dans le dernier, dédoublé.
+            var crate = UnityEngine.Object.FindAnyObjectByType<AmmoCrate>();
+            foreach (int spot in new[] { 0, CityPlan.SpawnCount - 1 })
+            {
+                var home = city.Spawn(spot);
+                int had = crate.Refills;
+                var hand = PlayerAvatar.Local.LeftHand;
+                PlayerAvatar.Local.enabled = false;
+                hand.position = home.position + home.rotation * (CityShelter.Crate + Vector3.up * 0.1f);
+                yield return Wait(() => crate.Refills == had + 1, 3f, "bac de l'abri " + spot);
+                hand.position = Vector3.zero;
+                yield return null;
+                PlayerAvatar.Local.enabled = true;
+            }
+            yield return Wait(() => bots.Where((b, i) => b && Vector3.Distance(b.transform.position, before[i]) > 1f).Any(), 15f, "un bot marche");
             SessionSettings.Current.Request(SettingId.Bots, 0);
             Assert.AreEqual(3, SessionSettings.Current.Values.Get(SettingId.Bots), "la partie décide, pas le menu ≡");
 

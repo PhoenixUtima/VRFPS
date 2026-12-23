@@ -10,6 +10,7 @@ using VRFPS.Net;
 using VRFPS.Player.Hands;
 using VRFPS.Weapons;
 using Random = UnityEngine.Random;
+using VRFPS.Urban;
 
 namespace VRFPS.Combat
 {
@@ -53,6 +54,9 @@ namespace VRFPS.Combat
         Vector2 _shownLook;
         float _shownArmed;
         bool _warm;
+        /// <summary>En ville il presse le pas : la carte est grande.</summary>
+        const float CityPace = 1.4f;
+        float _cityPace = 1f;
 
         /// <summary>Une balle vient de partir (hôte).</summary>
         public event Action Fired;
@@ -83,6 +87,7 @@ namespace VRFPS.Combat
             _agent.updateRotation = false;
             _agent.acceleration = 6f;
             _agent.radius = 0.35f;
+            _cityPace = City.Playing ? CityPace : 1f;
             _agent.stoppingDistance = 0.4f;
             Ballistics.Register(this);
         }
@@ -174,7 +179,7 @@ namespace VRFPS.Combat
                 Go(transform.position + side * Random.Range(-4f, 4f), 1.5f);
                 return;
             }
-            _agent.speed = WalkSpeed;
+            _agent.speed = WalkSpeed * _cityPace;
             if (now < _nextMove) return;
             if (now - _lastSeenAt < SearchSeconds)
             {

@@ -17,6 +17,14 @@ namespace VRFPS.Tests
             Assert.AreEqual(access, LaunchOptions.Parse(line.Split(' '), false, null).Access);
 
         [Test]
+        public void Launch_City_AskedByNumberOrAtRandom()
+        {
+            Assert.IsNull(LaunchOptions.Parse(new[] { "-clavier", "-heberger" }, false, null).City);
+            Assert.AreEqual(0, LaunchOptions.Parse(new[] { "-heberger", "-ville", "-bots", "3" }, false, null).City);
+            Assert.AreEqual(1234, LaunchOptions.Parse(new[] { "-heberger", "-ville", "1234" }, false, null).City);
+        }
+
+        [Test]
         public void EditorMenu_ChoosesHeadsetOrKeyboard()
         {
             bool before = VRFPS.Desktop.DesktopMode.EditorKeyboard;

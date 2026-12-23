@@ -496,7 +496,7 @@ namespace VRFPS.EditorTools
             if (existing)
             {
                 EditorUtility.CopySerialized(mesh, existing);
-                existing.name = Path.GetFileNameWithoutExtension(path);
+                existing.name = Path.GetFileNameWithoutExtension(path); existing.UploadMeshData(false); // sinon la carte graphique garde l'ancien découpage
                 Object.DestroyImmediate(mesh);
                 EditorUtility.SetDirty(existing);
                 return existing;

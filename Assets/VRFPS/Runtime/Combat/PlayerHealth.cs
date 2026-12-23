@@ -5,6 +5,7 @@ using UnityEngine.Rendering.Universal;
 using VRFPS.Core;
 using VRFPS.Net;
 using VRFPS.Player;
+using VRFPS.Urban;
 
 namespace VRFPS.Combat
 {
@@ -76,10 +77,16 @@ namespace VRFPS.Combat
         {
             var rig = FindAnyObjectByType<PlayerInputs>();
             if (!rig || !SessionBootstrap.Home.HasValue) return;
-            var capsule = rig.GetComponent<CharacterController>();
-            if (capsule) capsule.enabled = false; // sinon il remet le joueur où il était
-            rig.transform.position = SessionBootstrap.Home.Value;
-            if (capsule) capsule.enabled = true;
+            if (!City.Playing)
+            {
+                SessionBootstrap.Settle(new Pose(SessionBootstrap.Home.Value, rig.transform.rotation));
+                return;
+            }
+            // En ville : un autre abri de départ, loin de tout le monde.
+            var others = new System.Collections.Generic.List<Vector3>();
+            foreach (var a in FindObjectsByType<PlayerAvatar>(FindObjectsSortMode.None)) if (!a.IsOwner) others.Add(a.Head.position);
+            foreach (var b in FindObjectsByType<Bot>(FindObjectsSortMode.None)) others.Add(b.transform.position);
+            SessionBootstrap.Settle(City.Current.FarthestSpawn(others));
         }
 
         void Update()

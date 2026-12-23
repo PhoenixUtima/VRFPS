@@ -11,6 +11,17 @@ Lancer : `tools\jouer.cmd`, choix casque.
 - [ ] Le code se lit sur la tablette, page Partie. « Retour au menu » : deux appuis.
 - [ ] On entend les pas des autres joueurs et des bots, au bon endroit.
 
+## Ville (nouveau, 2026-12-23)
+Créer une partie (tout sauf « Stand de tir »), en relancer plusieurs : chaque ville est différente.
+- [ ] Image fluide dans une ville dense et dans une ville boisée ; pas de secousse pendant la construction (1 s au début).
+- [ ] Abri de départ : râtelier, casier et munitions à portée de main, comme au stand.
+- [ ] Entrer dans un bâtiment, monter l'escalier jusqu'au toit, redescendre : on ne se coince pas, pas d'à-coups.
+- [ ] Arbres : assez réalistes ? changement de détail visible en approchant ou à la lunette ?
+- [ ] Taille de la carte et vitesse de marche : trop lent à pied ?
+- [ ] Assez de couverts, dénivelé suffisant, équilibre entre villes vides et villes pleines.
+- [ ] Bots : on les croise assez souvent, ils entrent dans les bâtiments.
+- [ ] Hors combat : retour dans un autre abri, loin des autres.
+
 ## Démarrage
 - [ ] Casque pas encore mis : le jeu attend, puis démarre quand tu le mets. Entrée = clavier.
 - [ ] Image fluide, seul puis avec 4 bots.

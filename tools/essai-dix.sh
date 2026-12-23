@@ -1,14 +1,14 @@
 #!/bin/bash
 # Partie pleine sur ce PC : une fenêtre d'hôte, des invités sans affichage, et des bots. Mesure les images de l'hôte et la liaison.
-# usage : essai-dix.sh [invités] [bots] [secondes]
+# usage : essai-dix.sh [invités] [bots] [secondes] [graine]    (graine : jouer dans cette ville ; sans elle, au stand)
 # Les invités chargent aussi ce PC : en vrai, l'hôte va plutôt mieux.
 cd "$(dirname "$0")/.."
-N=${1:-9}; BOTS=${2:-0}; S=${3:-20}; PORT=7811; CODE=ABC234
+N=${1:-9}; BOTS=${2:-0}; S=${3:-20}; CITY=${4:+-ville $4}; PORT=7811; CODE=ABC234
 GAME="$(pwd -W)/Builds/Clavier/VRFPS.exe"; LOGS="$(pwd -W)/.superpowers/logs"
 PIDS=()
 trap 'kill "${PIDS[@]}" 2>/dev/null; wait 2>/dev/null' EXIT # attendre : l'essai suivant reprend les mêmes journaux
 rm -f "$LOGS"/dix-*.log
-"$GAME" -clavier -heberger -port $PORT -code $CODE -bots "$BOTS" -mesure "$S" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 \
+"$GAME" -clavier -heberger -port $PORT -code $CODE -bots "$BOTS" $CITY -mesure "$S" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 \
   -logFile "$LOGS/dix-hote.log" >/dev/null 2>&1 & PIDS+=($!)
 sleep 10
 for i in $(seq "$N"); do
@@ -21,5 +21,6 @@ grep -h "mesure hôte" "$LOGS/dix-hote.log" || echo "AUCUNE MESURE DE L'HÔTE"
 echo "invités entrés : $(grep -l "connecté en" "$LOGS"/dix-[0-9]*.log 2>/dev/null | wc -l) sur $N"
 for _ in $(seq 30); do [ "$(grep -l "\[VRFPS\] mesure" "$LOGS"/dix-[0-9]*.log 2>/dev/null | wc -l)" -ge "$N" ] && break; sleep 1; done
 grep -h "\[VRFPS\] mesure" "$LOGS/dix-1.log"
+grep -hoE "ville [0-9]+ .*" "$LOGS"/dix-*.log | sort | uniq -c | cut -c1-140
 echo "erreurs : $(cat "$LOGS"/dix-*.log | grep -cE "Exception|\[Error\]")"
 grep -hE "Exception" "$LOGS"/dix-*.log | sort | uniq -c | sort -rn | head -5 | cut -c1-200

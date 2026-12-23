@@ -44,6 +44,7 @@ namespace VRFPS.EditorTools
             AddNightDimmers(); // avant le casque : seuls les textes du stand baissent la nuit
             BuildRig();
             BuildSessionSettings();
+            CityAssets.Place();
             BuildNetwork();
 
             new GameObject("SessionBootstrap").AddComponent<SessionBootstrap>();
@@ -275,7 +276,7 @@ namespace VRFPS.EditorTools
                     sign.localRotation = Quaternion.identity; // sur la tranche de la planche, vers le tireur
                     sign.GetComponent<TextMeshPro>().rectTransform.sizeDelta = new Vector2(0.45f, 0.03f);
                 }
-                RangeDecor.MarkStatic(go.transform.Find("Frame").gameObject);
+                // Pas statique : en ville, il suit son joueur.
             }
         }
 
@@ -321,7 +322,7 @@ namespace VRFPS.EditorTools
                     sign.localRotation = Quaternion.identity; // face au tireur
                     sign.GetComponent<TextMeshPro>().rectTransform.sizeDelta = new Vector2(0.4f, 0.05f); // une ligne
                 }
-                RangeDecor.MarkStatic(go.transform.Find("Frame").gameObject);
+                // Pas statique : en ville, il suit son joueur.
             }
         }
 

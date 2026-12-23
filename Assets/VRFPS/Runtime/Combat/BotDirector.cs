@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using VRFPS.Core;
 using VRFPS.Session;
+using VRFPS.Urban;
 
 namespace VRFPS.Combat
 {
@@ -23,6 +24,8 @@ namespace VRFPS.Combat
         readonly List<Bot> _bots = new List<Bot>();
         NavMeshDataInstance _ground;
         NavMeshData _data;
+        AsyncOperation _baking;
+        readonly List<Vector3> _rooms = new List<Vector3>();
 
         void OnEnable() => s_current = this;
 
@@ -39,7 +42,13 @@ namespace VRFPS.Combat
             if (!settings || !settings.IsSpawned || !settings.IsServer || !Prefab) return;
             _bots.RemoveAll(b => !b);
             int want = settings.Values.Get(SettingId.Bots);
+            if (City.Pending) return; // le terrain n'est pas encore là
             if (want > 0 && !_ground.valid) BuildGround();
+            if (_baking != null)
+            {
+                if (!_baking.isDone) return;
+                _baking = null;
+            }
             while (_bots.Count > want)
             {
                 _bots[_bots.Count - 1].NetworkObject.Despawn();
@@ -58,20 +67,73 @@ namespace VRFPS.Combat
 
         void BuildGround()
         {
+            bool city = City.Playing;
+            if (city)
+            {
+                Area = new Bounds(City.Center + Vector3.up * 14f, new Vector3(CityTerrain.Buildable * 2f, 60f, CityTerrain.Buildable * 2f));
+                foreach (var b in City.Current.Plan.Buildings)
+                    foreach (var room in b.Rooms()) _rooms.Add(City.Center + b.ToCity(room));
+            }
             var around = new Bounds(Area.center, Area.size + new Vector3(4f, 0f, 4f));
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(around, Physics.DefaultRaycastLayers, NavMeshCollectGeometry.PhysicsColliders, 0,
                 new List<NavMeshBuildMarkup>(), sources);
             // Les corps qui bougent ne font pas partie du terrain.
             sources.RemoveAll(s => s.component is CharacterController || (s.component is Collider c && c.attachedRigidbody));
-            _data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByIndex(0), sources, around, Vector3.zero, Quaternion.identity);
+            if (!city)
+            {
+                _data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByIndex(0), sources, around, Vector3.zero, Quaternion.identity);
+                _ground = NavMesh.AddNavMeshData(_data);
+                return;
+            }
+            // 300 m et des étages : calculé en arrière-plan pendant que la partie tourne.
+            _data = new NavMeshData(0);
             _ground = NavMesh.AddNavMeshData(_data);
+            _baking = NavMeshBuilder.UpdateNavMeshDataAsync(_data, CitySettings(), sources, around);
+        }
+
+        /// <summary>Marcheur plus étroit qu'au stand : il passe les portes de 1,4 m et les escaliers de 1,5 m.</summary>
+        public static NavMeshBuildSettings CitySettings()
+        {
+            var s = NavMesh.GetSettingsByIndex(0);
+            s.agentRadius = 0.35f;
+            s.agentHeight = 1.8f;
+            s.agentClimb = 0.35f;
+            s.agentSlope = 44f;
+            s.overrideVoxelSize = true;
+            s.voxelSize = 0.15f;
+            s.overrideTileSize = true;
+            s.tileSize = 192;
+            s.minRegionArea = 1f;
+            return s;
+        }
+
+        /// <summary>En ville : souvent près d'un adversaire (sinon, à 300 m, personne ne se croise), parfois dans une pièce, sinon n'importe où.</summary>
+        Vector3 CityPoint()
+        {
+            var plan = City.Current.Plan;
+            for (int i = 0; i < 20; i++)
+            {
+                float r = Random.value;
+                Vector3 p;
+                if (r < 0.45f && Ballistics.Combatants.Count > 1)
+                {
+                    var off = Random.insideUnitCircle * 25f;
+                    p = Ballistics.Combatants[Random.Range(0, Ballistics.Combatants.Count)].Eyes.position + new Vector3(off.x, 0f, off.y);
+                }
+                else if (r < 0.7f && _rooms.Count > 0) p = _rooms[Random.Range(0, _rooms.Count)];
+                else p = Area.center + new Vector3(Random.Range(-Area.extents.x, Area.extents.x), 0f, Random.Range(-Area.extents.z, Area.extents.z));
+                if (r < 0.45f || r >= 0.7f) p.y = City.Center.y + plan.Terrain.Height(p.x - City.Center.x, p.z - City.Center.z);
+                if (NavMesh.SamplePosition(p, out var hit, 1.5f, NavMesh.AllAreas)) return hit.position;
+            }
+            return City.Current.Spawn(Random.Range(0, plan.Spawns.Count)).position;
         }
 
         /// <summary>Un point au hasard où l'on peut marcher.</summary>
         public static Vector3 RandomPoint()
         {
             if (!s_current) return Vector3.zero;
+            if (City.Playing) return s_current.CityPoint();
             var a = s_current.Area;
             for (int i = 0; i < 20; i++)
             {

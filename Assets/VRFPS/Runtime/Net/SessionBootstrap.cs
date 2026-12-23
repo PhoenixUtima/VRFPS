@@ -9,6 +9,7 @@ using VRFPS.Core;
 using VRFPS.Desktop;
 using VRFPS.Player;
 using VRFPS.Session;
+using VRFPS.Urban;
 
 namespace VRFPS.Net
 {
@@ -48,6 +49,26 @@ namespace VRFPS.Net
 
         /// <summary>Place du joueur de cette machine : il y revient après avoir été mis hors combat.</summary>
         public static Vector3? Home { get; private set; }
+
+        /// <summary>Pose le joueur de cette machine à cette place, qui devient la sienne ; en ville, son râtelier le suit.</summary>
+        public static void Settle(Pose place)
+        {
+            var rig = FindAnyObjectByType<PlayerInputs>();
+            if (!rig) return;
+            Home = place.position;
+            var body = rig.GetComponent<CharacterController>();
+            if (body) body.enabled = false; // sinon il remet le joueur où il était
+            rig.transform.SetPositionAndRotation(place.position, place.rotation);
+            if (body) body.enabled = true;
+            if (City.Playing) City.Furnish(place);
+        }
+
+        /// <summary>Partie en ville : attendre qu'elle soit debout, puis aller à sa place de départ.</summary>
+        static IEnumerator EnterCity(NetworkManager nm)
+        {
+            while (nm && nm.IsListening && City.Pending) yield return null;
+            if (City.Playing && PlayerAvatar.Local) Settle(City.Current.Spawn(PlayerAvatar.Local.Spot));
+        }
 
         static SessionBootstrap s_current;
         BridgeLink _bridge;
@@ -135,6 +156,7 @@ namespace VRFPS.Net
                 yield break;
             }
             host.Open();
+            yield return EnterCity(nm);
             if (launch.MeasureSeconds > 0) NetworkProbe.Attach(nm, launch.MeasureSeconds);
             if (Request != null || launch.Bots <= 0) yield break;
             while (nm && nm.IsListening && !(SessionSettings.Current && SessionSettings.Current.IsSpawned)) yield return null;
@@ -165,6 +187,7 @@ namespace VRFPS.Net
                 MatchStatus.Show(request.Code);
                 while (nm && nm.IsConnectedClient && !PlayerAvatar.Local) yield return null;
                 if (PlayerAvatar.Local) TakeOwnSpot(PlayerAvatar.Local.Spot);
+                yield return EnterCity(nm);
                 if (launch.MeasureSeconds > 0) NetworkProbe.Attach(nm, launch.MeasureSeconds, _bridge, quit: true);
             }
             if (Request == null && !keyboard) yield break;
@@ -205,12 +228,7 @@ namespace VRFPS.Net
         static void TakeOwnSpot(int spot)
         {
             var rig = FindAnyObjectByType<PlayerInputs>();
-            if (!rig || !Home.HasValue) return;
-            var body = rig.GetComponent<CharacterController>();
-            if (body) body.enabled = false; // sinon il remet le joueur où il était
-            Home += SpawnSpots.Offset(spot);
-            rig.transform.position = Home.Value;
-            if (body) body.enabled = true;
+            if (rig && Home.HasValue) Settle(new Pose(Home.Value + SpawnSpots.Offset(spot), rig.transform.rotation));
         }
     }
 }

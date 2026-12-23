@@ -313,6 +313,80 @@ namespace VRFPS.EditorTools
                 },
             };
 
+            // Écorce de bouleau : blanche, traits sombres couchés.
+            yield return new Set
+            {
+                Name = "BirchBark", Size = 256, Relief = 3f,
+                Shade = (u, v, _) =>
+                {
+                    float dash = Smooth(0.62f, 0.72f, Fbm(u, v, 3, 26, 3, 411));
+                    float fine = Fbm(u, v, 24, 3, 413);
+                    var col = Mix(C(0.80f, 0.78f, 0.73f), C(0.62f, 0.59f, 0.54f), fine);
+                    return new Px { Albedo = Mix(col, C(0.14f, 0.12f, 0.11f), dash), Height = 0.6f - dash * 0.4f, Metal = 0f, Ao = 1f, Smooth = 0.15f };
+                },
+            };
+
+            // Enduit de façade : grain fin, coulures et taches.
+            yield return new Set
+            {
+                Name = "Plaster", Size = 512, Relief = 2f,
+                Shade = (u, v, _) =>
+                {
+                    float grain = Fbm(u, v, 64, 3, 421), stain = Fbm(u, v, 5, 4, 423), streak = Fbm(u, v, 22, 2, 3, 425);
+                    float dirt = Smooth(0.5f, 0.8f, stain * 0.6f + streak * 0.4f);
+                    var col = Mul(C(0.86f, 0.85f, 0.83f), 0.9f + 0.14f * grain);
+                    return new Px { Albedo = Mix(col, C(0.52f, 0.49f, 0.45f), dirt * 0.55f), Height = grain, Metal = 0f, Ao = 1f, Smooth = 0.12f };
+                },
+            };
+
+            // Briques : 8 rangs de 4 par tuile, joints clairs.
+            yield return new Set
+            {
+                Name = "Brick", Size = 512, Relief = 5f,
+                Shade = (u, v, _) =>
+                {
+                    float y = v * 8f;
+                    int row = Mathf.FloorToInt(y);
+                    float x = u * 4f + (row % 2) * 0.5f;
+                    int col = Mathf.FloorToInt(x) % 4;
+                    float fx = x - Mathf.Floor(x), fy = y - row;
+                    float edge = Mathf.Min(Mathf.Min(fx, 1f - fx) * 2f, Mathf.Min(fy, 1f - fy));
+                    float brick = Smooth(0.05f, 0.11f, edge), grain = Fbm(u, v, 48, 3, 431), tone = Rand(col, row, 433);
+                    var clay = Mul(Mix(C(0.42f, 0.19f, 0.13f), C(0.60f, 0.31f, 0.21f), tone), 0.8f + 0.35f * grain);
+                    return new Px { Albedo = Mix(Mul(C(0.60f, 0.57f, 0.52f), 0.8f + 0.3f * grain), clay, brick), Height = brick * 0.8f + grain * 0.2f, Metal = 0f, Ao = Mathf.Lerp(0.6f, 1f, brick), Smooth = 0.12f };
+                },
+            };
+
+            // Tuiles : rangs qui se recouvrent, 8 par 8.
+            yield return new Set
+            {
+                Name = "Tiles", Size = 512, Relief = 9f,
+                Shade = (u, v, _) =>
+                {
+                    float y = v * 8f;
+                    int row = Mathf.FloorToInt(y);
+                    float x = u * 8f + (row % 2) * 0.5f, fy = y - row, fx = x - Mathf.Floor(x);
+                    int col = Mathf.FloorToInt(x) % 8;
+                    float round = Mathf.Sqrt(Mathf.Max(0f, 1f - (fx * 2f - 1f) * (fx * 2f - 1f) * 0.95f));
+                    float h = round * 0.6f + (1f - fy) * 0.4f, tone = Rand(col, row, 441), moss = Smooth(0.55f, 0.75f, Fbm(u, v, 6, 4, 443));
+                    var clay = Mul(Mix(C(0.44f, 0.20f, 0.13f), C(0.62f, 0.33f, 0.21f), tone), 0.55f + 0.5f * h);
+                    return new Px { Albedo = Mix(clay, C(0.27f, 0.27f, 0.18f), moss * 0.45f), Height = h, Metal = 0f, Ao = Mathf.Lerp(0.5f, 1f, h), Smooth = 0.15f };
+                },
+            };
+
+            // Goudron : gravillons sombres, usure plus claire.
+            yield return new Set
+            {
+                Name = "Asphalt", Size = 512, Relief = 3f,
+                Shade = (u, v, _) =>
+                {
+                    float grit = Fbm(u, v, 110, 2, 451), wear = Fbm(u, v, 5, 4, 453);
+                    float crack = 1f - Smooth(0f, 0.012f, Mathf.Abs(Perlin(u, v, 6, 6, 455)));
+                    var col = Mul(Mix(C(0.17f, 0.17f, 0.18f), C(0.30f, 0.29f, 0.28f), wear), 0.7f + 0.6f * grit);
+                    return new Px { Albedo = Mul(col, 1f - 0.45f * crack), Height = grit * 0.7f - crack * 0.5f, Metal = 0f, Ao = 1f, Smooth = 0.2f };
+                },
+            };
+
             // Feuillage : amas de feuilles (cellules), teintes variées.
             yield return new Set
             {
@@ -474,7 +548,7 @@ namespace VRFPS.EditorTools
     /// <summary>Réglages d'import des textures générées, selon le suffixe du fichier.</summary>
     public class TextureImportRules : AssetPostprocessor
     {
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
 
         void OnPreprocessTexture()
         {
@@ -483,6 +557,20 @@ namespace VRFPS.EditorTools
             var ti = (TextureImporter)assetImporter;
             var name = Path.GetFileNameWithoutExtension(assetPath);
             ti.mipmapEnabled = true;
+            if (name.StartsWith("Leaves"))
+            {
+                // Rameau découpé : la transparence garde sa surface de loin, sinon l'arbre maigrit.
+                ti.sRGBTexture = true;
+                ti.alphaSource = TextureImporterAlphaSource.FromInput;
+                ti.alphaIsTransparency = true;
+                ti.mipMapsPreserveCoverage = true;
+                ti.alphaTestReferenceValue = TreeAssets.Cutoff;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.anisoLevel = 2;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                return;
+            }
             ti.wrapMode = TextureWrapMode.Repeat;
             ti.filterMode = FilterMode.Trilinear;
             ti.anisoLevel = 8;

@@ -24,6 +24,24 @@ namespace VRFPS.Range
 
         readonly System.Collections.Generic.HashSet<ulong> _inside = new System.Collections.Generic.HashSet<ulong>();
 
+        readonly System.Collections.Generic.List<Transform> _copies = new System.Collections.Generic.List<Transform>();
+
+        /// <summary>Même bac à un autre endroit (abris de la ville) ; l'objet réseau reste unique, chaque machine fait la même copie.</summary>
+        public void AddCopy(Pose at)
+        {
+            var copy = new GameObject(name + " (copie)").transform;
+            copy.SetParent(transform.parent, false);
+            copy.SetPositionAndRotation(at.position, at.rotation);
+            foreach (Transform part in transform) Instantiate(part.gameObject, copy).name = part.name;
+            if (TryGetComponent<BoxCollider>(out var box))
+            {
+                var mine = copy.gameObject.AddComponent<BoxCollider>();
+                mine.center = box.center;
+                mine.size = box.size;
+            }
+            _copies.Add(copy);
+        }
+
         void Update()
         {
             if (!IsSpawned || !IsServer) return;
@@ -56,7 +74,14 @@ namespace VRFPS.Range
 
         bool Inside(Vector3 world, float margin)
         {
-            var l = transform.InverseTransformPoint(world) - new Vector3(0f, ReachBottom + Reach.y, 0f);
+            if (Inside(transform, world, margin)) return true;
+            for (int i = 0; i < _copies.Count; i++) if (Inside(_copies[i], world, margin)) return true;
+            return false;
+        }
+
+        static bool Inside(Transform crate, Vector3 world, float margin)
+        {
+            var l = crate.InverseTransformPoint(world) - new Vector3(0f, ReachBottom + Reach.y, 0f);
             return Mathf.Abs(l.x) <= Reach.x + margin && Mathf.Abs(l.y) <= Reach.y + margin && Mathf.Abs(l.z) <= Reach.z + margin;
         }
 

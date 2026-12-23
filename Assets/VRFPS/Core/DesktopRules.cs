@@ -11,7 +11,7 @@ namespace VRFPS.Core
         /// <summary>Tag Multiplayer Play Mode : ce joueur virtuel garde le casque au lieu du clavier.</summary>
         public const string VrTag = "VR";
         public const string KeyboardArg = "-clavier", HostArg = "-heberger", JoinArg = "-rejoindre", PortArg = "-port", BotsArg = "-bots",
-            BridgeArg = "-pont", MeasureArg = "-mesure", MenuArg = "-menu", CodeArg = "-code", DirectoryArg = "-annuaire", OpenArg = "-ouvrir";
+            BridgeArg = "-pont", MeasureArg = "-mesure", MenuArg = "-menu", CodeArg = "-code", DirectoryArg = "-annuaire", OpenArg = "-ouvrir", CityArg = "-ville";
 
         public bool Keyboard { get; }
         public bool Client { get; }
@@ -34,10 +34,14 @@ namespace VRFPS.Core
         /// <summary>Autre annuaire des codes que celui du jeu (essais) ; null d'ordinaire.</summary>
         public string Directory { get; }
 
+        /// <summary>Jouer en ville sans passer par le menu : graine demandée, 0 pour une ville au hasard ; null : au stand.</summary>
+        public int? City { get; }
+
         public LaunchOptions(bool keyboard, bool client, string address = null, ushort? port = null, int bots = 0,
             bool bridge = false, int measureSeconds = 0, bool menu = false, string code = null, string directory = null,
-            MatchAccess access = MatchAccess.Solo)
+            MatchAccess access = MatchAccess.Solo, int? city = null)
         {
+            City = city;
             Access = access;
             Menu = menu;
             Code = code;
@@ -73,6 +77,7 @@ namespace VRFPS.Core
             ushort? port = ushort.TryParse(After(PortArg), NumberStyles.None, CultureInfo.InvariantCulture, out var p) && p > 0 ? p : (ushort?)null;
             int.TryParse(After(BotsArg), NumberStyles.None, CultureInfo.InvariantCulture, out int bots);
             int.TryParse(After(MeasureArg), NumberStyles.None, CultureInfo.InvariantCulture, out int measure);
+            int.TryParse(After(CityArg), NumberStyles.None, CultureInfo.InvariantCulture, out int city);
             var code = JoinCode.Clean(After(CodeArg));
             var open = After(OpenArg);
             var access = string.Equals(open, "internet", StringComparison.OrdinalIgnoreCase) ? MatchAccess.Internet
@@ -80,7 +85,7 @@ namespace VRFPS.Core
             var bridge = client ? BridgeRules.HostName(address) : null;
             return new LaunchOptions(keyboard, client, bridge ?? address, port, SessionRules.Clamp(SettingId.Bots, bots),
                 bridge != null || (!client && Has(BridgeArg)), measure,
-                menu, JoinCode.IsComplete(code) ? code : null, After(DirectoryArg), access);
+                menu, JoinCode.IsComplete(code) ? code : null, After(DirectoryArg), access, Has(CityArg) ? city : (int?)null);
         }
     }
 

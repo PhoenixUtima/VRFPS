@@ -494,8 +494,7 @@ namespace VRFPS.EditorTools
         {
             var parent = new GameObject("Trees").transform;
             parent.SetParent(root, false);
-            var mats = new[] { Materials.Bark, Materials.Foliage };
-            var meshes = new[] { PineMesh(1), PineMesh(2), OakMesh(3), OakMesh(4), BushMesh(5) };
+            // Mêmes arbres qu'en ville, au détail moyen, puis au plus léger à plus de 120 m du pas de tir.
             int n = 0;
             const float step = 9f;
             for (float x = -96f; x <= 96f; x += step)
@@ -512,118 +511,13 @@ namespace VRFPS.EditorTools
                 float density = 0.12f + 0.45f * S((grove - 0.42f) / 0.2f);
                 if (Noise.Rand(ix, iz, 34) > density) continue;
                 float r = Noise.Rand(ix, iz, 35);
-                int type = r < 0.42f ? (r < 0.21f ? 0 : 1) : r < 0.8f ? (r < 0.61f ? 2 : 3) : 4;
+                var kind = r < 0.36f ? TreeKind.Pine : r < 0.62f ? TreeKind.Oak : r < 0.76f ? TreeKind.Birch : r < 0.83f ? TreeKind.Poplar : r < 0.87f ? TreeKind.Dead : TreeKind.Bush;
                 float scale = 0.8f + 0.5f * Noise.Rand(ix, iz, 36);
-                Place("Tree", parent, meshes[type], mats, new Vector3(px, GrassHeight(px, pz) - 0.05f, pz),
+                Place("Tree", parent, TreeAssets.MeshOf(kind, (ix + iz) & 1, new Vector2(px, pz).magnitude < 120f ? 1 : 2), TreeAssets.MaterialsOf(kind), new Vector3(px, GrassHeight(px, pz) - 0.05f, pz),
                     Quaternion.Euler(0f, Noise.Rand(ix, iz, 37) * 360f, 0f), scale);
                 n++;
             }
             Debug.Log($"[VRFPS] arbres : {n}");
-        }
-
-        /// <summary>Boule de feuillage bosselée ; normales adoucies vers l'extérieur du houppier.</summary>
-        static void Blob(MeshKit k, int sub, Vector3 c, Vector3 radius, Vector3 crown, int seed, int lat = 6, int lon = 10)
-        {
-            var ids = new int[lat + 1, lon + 1];
-            for (int j = 0; j <= lat; j++)
-            for (int i = 0; i <= lon; i++)
-            {
-                float phi = -Mathf.PI / 2f + Mathf.PI * j / lat;
-                float th = Mathf.PI * 2f * i / lon;
-                var dir = new Vector3(Mathf.Cos(phi) * Mathf.Cos(th), Mathf.Sin(phi), Mathf.Cos(phi) * Mathf.Sin(th));
-                float bump = 1f + 0.22f * Noise.Perlin(i / (float)lon, j / (float)lat, 3, 3, seed);
-                var p = c + Vector3.Scale(dir, radius) * bump;
-                var n = (dir + (p - crown).normalized * 0.8f).normalized;
-                ids[j, i] = k.V(p, n, new Vector2(th * radius.x, phi * radius.y));
-            }
-            for (int j = 0; j < lat; j++)
-            for (int i = 0; i < lon; i++)
-                k.Quad(sub, ids[j, i], ids[j, i + 1], ids[j + 1, i + 1], ids[j + 1, i]);
-        }
-
-        static void Trunk(MeshKit k, Vector3 basePos, Quaternion dir, float r0, float r1, float h, int seg = 8) =>
-            k.Lathe(0, basePos, dir * Quaternion.Euler(-90f, 0f, 0f), new List<Vector2>
-            {
-                new Vector2(-0.3f, r0 * 1.3f), new Vector2(0.4f, r0), new Vector2(h * 0.6f, Mathf.Lerp(r0, r1, 0.6f)), new Vector2(h, r1),
-            }, seg, 60f);
-
-        /// <summary>Pin : fût droit, étages de feuillage coniques dentelés (dessous fermé).</summary>
-        static Mesh PineMesh(int seed)
-        {
-            var k = new MeshKit();
-            float h = 11f + 3f * Noise.Rand(seed, 0, 40);
-            Trunk(k, Vector3.zero, Quaternion.identity, 0.24f, 0.05f, h * 0.85f);
-            int tiers = 6;
-            for (int t = 0; t < tiers; t++)
-            {
-                float f = t / (float)(tiers - 1);
-                float y0 = h * (0.25f + 0.62f * f);
-                float r = Mathf.Lerp(2.6f, 0.8f, f) * (0.9f + 0.2f * Noise.Rand(seed, t, 41));
-                float th = Mathf.Lerp(3.2f, 2.0f, f);
-                const int seg = 9;
-                int apex = k.V(new Vector3(0f, y0 + th, 0f), Vector3.up, new Vector2(0f, 0f));
-                int under = k.V(new Vector3(0f, y0 + 0.5f, 0f), Vector3.down, new Vector2(0f, 0f));
-                var rim = new int[seg + 1];
-                var mid = new int[seg + 1];
-                var rimU = new int[seg + 1];
-                for (int i = 0; i <= seg; i++)
-                {
-                    float a = (i % seg + 0.3f * Noise.Rand(seed * 7 + t, i % seg, 42)) / seg * Mathf.PI * 2f;
-                    float rr = r * (0.8f + 0.35f * Noise.Rand(seed * 7 + t, i % seg, 43));
-                    var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                    var pr = d * rr + Vector3.up * (y0 - 0.35f * Noise.Rand(seed, i % seg + t * 13, 44));
-                    var pm = d * rr * 0.55f + Vector3.up * (y0 + th * 0.45f);
-                    rim[i] = k.V(pr, (d + Vector3.up * 0.7f).normalized, new Vector2(a * rr, 0f));
-                    mid[i] = k.V(pm, (d + Vector3.up * 0.9f).normalized, new Vector2(a * rr, th * 0.5f));
-                    rimU[i] = k.V(pr, (Vector3.down * 0.8f + d * 0.3f).normalized, new Vector2(a * rr, 0f));
-                }
-                for (int i = 0; i < seg; i++)
-                {
-                    k.Quad(1, rim[i], rim[i + 1], mid[i + 1], mid[i]);
-                    k.Tri(1, mid[i], mid[i + 1], apex);
-                    k.Tri(1, rimU[i], rimU[i + 1], under);
-                }
-            }
-            return SaveMesh(k, $"Tree_Pine{seed}");
-        }
-
-        /// <summary>Feuillu : tronc légèrement penché, deux charpentières, houppier de boules.</summary>
-        static Mesh OakMesh(int seed)
-        {
-            var k = new MeshKit();
-            float h = 7f + 2f * Noise.Rand(seed, 0, 50);
-            var lean = Quaternion.Euler((Noise.Rand(seed, 1, 50) - 0.5f) * 8f, 0f, (Noise.Rand(seed, 2, 50) - 0.5f) * 8f);
-            Trunk(k, Vector3.zero, lean, 0.32f, 0.12f, h * 0.55f);
-            var top = lean * new Vector3(0f, h * 0.55f, 0f);
-            for (int b = 0; b < 2; b++)
-            {
-                var dir = Quaternion.Euler(35f + 15f * Noise.Rand(seed, b, 51), b * 180f + 60f * Noise.Rand(seed, b, 52), 0f);
-                Trunk(k, top - Vector3.up * 0.5f, dir, 0.13f, 0.05f, h * 0.3f, 6);
-            }
-            var crown = top + Vector3.up * h * 0.25f;
-            Blob(k, 1, crown, new Vector3(2.6f, 2.0f, 2.6f), crown, seed * 10, 7, 12);
-            for (int i = 0; i < 6; i++)
-            {
-                float a = (i + Noise.Rand(seed, i, 53) * 0.6f) / 6f * Mathf.PI * 2f;
-                var c = crown + new Vector3(Mathf.Cos(a) * 2.1f, (Noise.Rand(seed, i, 54) - 0.4f) * 1.8f, Mathf.Sin(a) * 2.1f);
-                float s = 1.3f + 0.6f * Noise.Rand(seed, i, 55);
-                Blob(k, 1, c, new Vector3(s, s * 0.8f, s), crown, seed * 10 + i + 1);
-            }
-            return SaveMesh(k, $"Tree_Oak{seed}");
-        }
-
-        static Mesh BushMesh(int seed)
-        {
-            var k = new MeshKit();
-            var crown = new Vector3(0f, 0.7f, 0f);
-            for (int i = 0; i < 3; i++)
-            {
-                float a = i / 3f * Mathf.PI * 2f;
-                var c = crown + new Vector3(Mathf.Cos(a) * 0.6f, (i - 1) * 0.15f, Mathf.Sin(a) * 0.6f);
-                Blob(k, 1, c, new Vector3(1.0f, 0.8f, 1.0f), crown - Vector3.up * 0.4f, seed * 10 + i, 5, 8);
-            }
-            k.Lathe(0, Vector3.zero, Quaternion.Euler(-90f, 0f, 0f), new List<Vector2> { new Vector2(-0.2f, 0.08f), new Vector2(0.6f, 0.05f) }, 5);
-            return SaveMesh(k, $"Tree_Bush{seed}");
         }
 
         // ---------- Collines lointaines ----------

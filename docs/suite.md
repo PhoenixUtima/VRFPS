@@ -2,8 +2,8 @@
 
 Ce fichier remplace la mémoire de la conversation. **Une conversation = une étape.** À la fin d'une étape, mets-le à jour.
 
-**Prochaine étape : l'étape 3 (ville), avec sonnet.**
-Étape 2 et corrections n° 1 à 4 validées par l'utilisateur et fusionnées le 2026-12-23 (`feat/proto-vr` = `master` = `feat/ratelier`). Pas publié.
+**Étape 3 (ville) construite et testée sur `feat/ratelier`, À ESSAYER PAR L'UTILISATEUR avant de fusionner** (« VRFPS à tester » sur son bureau).
+Ses retours d'abord ; s'il valide : fusion locale, puis étape 4 (modes), avec opus. `master` = `feat/proto-vr` = 93a89d7 (étape 2). Pas publié.
 
 ### Fait le 2026-12-23 (sa demande ci-dessous)
 - Cause du n° 1 trouvée dans ses journaux : le casque dit souvent « manette non suivie » ; après 0,5 s l'arme était rangée d'office, et étuis pleins elle restait « en main » dans l'inventaire avec une main déclarée libre → plus aucune prise de cette main. Ce n'était pas le retour au râtelier d'une arme lâchée tôt (3c50a4b), qui n'est pas dans la version d'avant l'avatar, pourtant bloquée aussi. Rangement d'office retiré dans les deux versions : `feat/ratelier` fbdcfa5, `essai/avant-avatar` d09a225.
@@ -24,7 +24,7 @@ Sa demande (gardée telle quelle) : je pense avoir trouver la raison du beg, tu 
 | 1 | Essai réel du pont Cloudflare | opus | fait : on le garde |
 | 2 | Menu de démarrage et parties à 10 avec bots | opus | fait, validé après corrections (2 bis) |
 | 2 bis | Corrections de `docs/corrections-2026-12-10.md` | opus | fait, validé le 2026-12-23 |
-| 3 | Ville de 300 m générée, formes simples, jouable | sonnet | à faire |
+| 3 | Ville de 300 m générée, formes simples, jouable | opus (son choix) | construite, à essayer |
 | 4 | Modes : mêlée, équipes, drapeau, survie, zone à tenir, battle royale | opus | à faire |
 | 5 | Armes à l'intérieur, autres objets partout, départ pistolet + 1 chargeur | sonnet | à faire |
 | 6 | Maisons et décor réalistes | sonnet | à faire |
@@ -72,13 +72,37 @@ Conception : `docs/superpowers/plans/2026-12-10-menu-parties-a-10.md`. Menu et c
 
 Pas essayé : deux PC différents, au casque, 10 joueurs par le pont (débit de l'hôte toujours estimé à 3 Mbit/s).
 
-### Étapes 3 à 6
+### Étape 3 : résultat (2026-12-23)
+Plan et croquis : `docs/superpowers/plans/2026-12-23-ville.md`. Demande précisée ce jour : **toutes les parties différentes**, d'une maison dans les arbres à
+la ville sans un arbre, couverts partout, aucun chevauchement, bâtiments par modules (**accord donné**), arbres réalistes de plusieurs espèces, moins
+de détail de loin (« plus tu zoomes, plus c'est précis »).
+- **Plan** `Core/City/` (calcul pur) : `CityPlan(graine)` → rues, bâtiments (`CityBuilding`, cases de 3 m, jusqu'à 8 étages, escaliers, toits, ruines), débris,
+  arbres, 10 abris de départ, terrain aplani sous chaque emprise. Rien n'est posé sans passer par `Free`. Genres : Clearing, Hamlet, Town, Dense.
+- **Construction** `Runtime/City/` : `City` (objet réseau de la scène Range) partage la seule graine ; `CityMesher` fond les pièces par quartier de 50 m ; le stand
+  est désactivé. Toute partie autre que « Stand de tir » se joue en ville. Une empreinte vérifie que l'invité a la même ville (sinon erreur au journal).
+- **Étape 6** : changer l'apparence des `CityPiece` (matière, forme) dans `CityMesher` et `CityAssets`, sans toucher aux places.
+- **Étape 5** : en attendant, râtelier et casier suivent le joueur dans son abri ; bac à munitions dans les 10 abris (`AmmoCrate.AddCopy`).
+  `CityBuilding.Rooms()` donne un point par étage, utile pour poser les armes à l'intérieur.
+- **Détail selon la taille à l'écran** (la lunette le ramène) : 3 niveaux par arbre, intérieurs des bâtiments plus dessinés au-delà d'environ 120 m.
+- Bots : terrain de marche calculé en arrière-plan, étages compris ; ils vont souvent vers un adversaire et marchent 1,4 fois plus vite qu'au stand.
+- Une ville précise : `VRFPS.exe -clavier -heberger -ville <graine> -bots 5` (sans nombre : au hasard) ; la graine de chaque partie est au journal.
+  Captures : `-executeMethod VRFPS.EditorTools.CityAssets.Capture` (`.superpowers/shots/city_*`).
+
+| Mesures (ce PC, clavier) | image de l'hôte, médiane / 99 % sous |
+|---|---|
+| Ville dense (114 bâtiments), 10 joueurs | 2,9 / 4,6 ms |
+| Ville dense, 2 joueurs + 8 bots | 2,7 / 4,6 ms |
+| Hameau (210 arbres), 2 joueurs + 8 bots | 3,7 / 4,9 ms |
+| Construction de la ville | 0,4 à 1,2 s |
+
+Pas mesuré au casque. Question à lui poser : vitesse de marche au joystick (2 m/s, soit 2 min 30 pour traverser la carte).
+
+### Étapes 4 à 6
 Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/2026-12-10-modes-de-jeu-demande.md`.
 - Validés par lui : modes survie, zone à tenir, battle royale. Le reste de la proposition (retour en équipe, drapeau en solo,
   bâtiments par modules, code court) n'a reçu ni objection ni accord net : le rappeler en une question au début de l'étape concernée.
 - Déjà écrit, pas branché : `Core/BattleRules.cs` (cercle et manches), prévu pour 150 m et 5 combattants, à adapter à 300 m et 10.
-- La ville remplacera ou complétera `Range` : `SessionBootstrap.GameScene`, `SpawnSpots` (10 places autour du stand) et le NavMesh des
-  bots sont à reprendre. Refaire `tools/essai-dix.sh` dans la ville.
+- `CircleSchedule.StartRadius` (110 m) : à passer à environ 200 m pour couvrir les coins de la ville. Centre de la ville : `City.Center`.
 - Chaque étape a trop de travail pour être improvisée : court plan dans `docs/superpowers/plans/`, puis exécution.
 
 ## État du code (2026-12-10)
@@ -107,7 +131,7 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
 - Après une construction ou des tests, annuler par `git checkout --` ce qui a été sali sans raison : `DefaultVolumeProfile`,
   `UniversalRenderPipelineGlobalSettings`, `Settings/URP`, `ProjectSettings`, `Materials/MuzzleFlash`, `ButtonRed`, `LampLensOn`,
   `RangeVolume` ; supprimer `Assets/XR/Settings/OpenXR Editor Settings.asset*`.
-- Jouer : `tools/jouer.cmd` (menu). Essais : `tools/essai-dix.sh [invités] [bots] [secondes]` (partie pleine),
+- Jouer : `tools/jouer.cmd` (menu). Essais : `tools/essai-dix.sh [invités] [bots] [secondes] [graine]` (partie pleine, en ville avec une graine),
   `tools/essai-code.sh local|internet` (entrée par le menu avec le code ; « internet » ouvre un pont).
 - Lancer à deux sans menu : `VRFPS.exe -clavier -heberger -port <n> -bots <n>` et `-clavier -rejoindre <ip> -port <n>`.
 - Par un pont : hôte avec `-pont`, `cloudflared tunnel --url http://127.0.0.1:<port>`, invité `-rejoindre https://….trycloudflare.com`.
@@ -128,6 +152,10 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
 - Zones de prise et repères des armes : ne pas les bouger, `GripFitTests` en dépend.
 - `Mathf.Max`/`Min` à trois valeurs ou plus crée de la mémoire à chaque appel : imbriquer. `FrameMemoryTests` surveille.
 - Windows refuse qu'un script mette la fenêtre du jeu devant : ne pas envoyer de touches simulées, elles partent ailleurs.
+
+- Ville : tout ce qui décide d'une place doit venir de `CityRandom` et de calculs simples (sinus arrondis dans `Footprint`), sinon deux machines n'ont pas la
+  même ville. Ajouter un tirage au milieu change toutes les villes d'une graine : sans gravité, mais les graines notées ici ne valent plus.
+- Râtelier et casier ne doivent pas être « statiques » : ils se déplacent en ville.
 
 ## Fin d'étape
 1. Deux suites de tests réussies, jeu reconstruit si besoin, enregistrement, fusion locale.
