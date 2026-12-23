@@ -1,0 +1,156 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace VRFPS.Core
+{
+    public enum TouchButton : byte { Fire, Aim, Take, Reload, Cycle, Crouch, BackRight, BackLeft, Thigh, Mode, Optic, Drop, Menu }
+
+    /// <summary>
+    /// Commandes au doigt (calculs purs). Moitié gauche : un manche naît sous le pouce. À droite : le regard, partout où il n'y a pas de bouton.
+    /// Chaque doigt garde son rôle jusqu'à ce qu'il se lève. Repère : pixels, origine en bas à gauche.
+    /// </summary>
+    public sealed class TouchPad
+    {
+        /// <summary>Course du manche, et au-delà de laquelle on court (parts de la hauteur de l'écran).</summary>
+        public const float StickReach = 0.13f, RunAt = 1.45f;
+        /// <summary>Degrés tournés pour un glissement de toute la hauteur de l'écran.</summary>
+        public const float DegreesPerHeight = 150f;
+
+        public readonly struct Spot
+        {
+            public readonly TouchButton Button;
+            public readonly Vector2 Center;
+            public readonly float Radius;
+            public Spot(TouchButton button, Vector2 center, float radius) { Button = button; Center = center; Radius = radius; }
+        }
+
+        enum Role : byte { Stick, Look, Button }
+        struct Finger { public Role Role; public TouchButton Button; public Vector2 From, At; }
+
+        readonly Dictionary<int, Finger> _fingers = new Dictionary<int, Finger>();
+        readonly List<Spot> _spots = new List<Spot>();
+        readonly List<TouchButton> _pressed = new List<TouchButton>();
+        Rect _area;
+        float _height = 1f;
+        Vector2 _look;
+
+        public IReadOnlyList<Spot> Spots => _spots;
+        /// <summary>Déplacement : x à droite, y en avant ; 1 à fond.</summary>
+        public Vector2 Move { get; private set; }
+        public bool Run { get; private set; }
+        /// <summary>Visée : un appui l'allume, le suivant l'éteint.</summary>
+        public bool Aim { get; set; }
+        public bool Fire => Holds(TouchButton.Fire);
+        /// <summary>Manche affiché : son centre et le pouce ; null s'il n'y en a pas.</summary>
+        public (Vector2 center, Vector2 thumb)? Stick { get; private set; }
+
+        /// <summary>Place les boutons dans la zone sûre de l'écran (hors encoche et coins ronds).</summary>
+        public void Layout(Rect safe)
+        {
+            if (safe == _area) return;
+            _area = safe;
+            _height = safe.height;
+            Release();
+            _spots.Clear();
+            // x depuis le bord droit, y depuis le bas ; parts de la hauteur.
+            void Right(TouchButton b, float x, float y, float r) => _spots.Add(new Spot(b, new Vector2(safe.xMax - x * _height, safe.yMin + y * _height), r * _height));
+            void Left(TouchButton b, float x, float y, float r) => _spots.Add(new Spot(b, new Vector2(safe.xMin + x * _height, safe.yMin + y * _height), r * _height));
+            Right(TouchButton.Fire, 0.21f, 0.33f, 0.105f);
+            Right(TouchButton.Aim, 0.10f, 0.55f, 0.068f);
+            Right(TouchButton.Take, 0.42f, 0.42f, 0.068f);
+            Right(TouchButton.Reload, 0.42f, 0.22f, 0.068f);
+            Right(TouchButton.Crouch, 0.09f, 0.12f, 0.06f);
+            Right(TouchButton.Cycle, 0.29f, 0.10f, 0.06f);
+            Right(TouchButton.Thigh, 0.09f, 0.90f, 0.06f);
+            Right(TouchButton.BackLeft, 0.23f, 0.90f, 0.06f);
+            Right(TouchButton.BackRight, 0.37f, 0.90f, 0.06f);
+            Right(TouchButton.Mode, 0.09f, 0.745f, 0.05f);
+            Right(TouchButton.Optic, 0.21f, 0.745f, 0.05f);
+            Right(TouchButton.Drop, 0.33f, 0.745f, 0.05f);
+            Left(TouchButton.Menu, 0.09f, 0.90f, 0.06f);
+        }
+
+        public void Down(int finger, Vector2 at)
+        {
+            var f = new Finger { From = at, At = at, Role = Role.Look };
+            float best = 1.15f; // un peu de marge autour des boutons
+            foreach (var s in _spots)
+            {
+                float d = Vector2.Distance(at, s.Center) / s.Radius;
+                if (d >= best) continue;
+                best = d;
+                f.Role = Role.Button;
+                f.Button = s.Button;
+            }
+            if (f.Role == Role.Button)
+            {
+                if (f.Button == TouchButton.Aim) Aim = !Aim;
+                else if (f.Button != TouchButton.Fire) _pressed.Add(f.Button);
+            }
+            else if (at.x < _area.center.x && !Stick.HasValue)
+            {
+                f.Role = Role.Stick;
+                Stick = (at, at);
+            }
+            _fingers[finger] = f;
+        }
+
+        public void Drag(int finger, Vector2 at)
+        {
+            if (!_fingers.TryGetValue(finger, out var f)) return;
+            // Le doigt qui tire tourne aussi le regard : on suit sa cible sans lâcher.
+            if (f.Role == Role.Look || (f.Role == Role.Button && f.Button == TouchButton.Fire)) _look += (at - f.At) * (DegreesPerHeight / _height);
+            f.At = at;
+            if (f.Role == Role.Stick)
+            {
+                float reach = StickReach * _height;
+                var push = (at - f.From) / reach;
+                Move = push.magnitude < 0.12f ? Vector2.zero : Vector2.ClampMagnitude(push, 1f);
+                Run = push.y > RunAt * 0.8f && push.magnitude > RunAt;
+                Stick = (f.From, f.From + Vector2.ClampMagnitude(at - f.From, reach));
+            }
+            _fingers[finger] = f;
+        }
+
+        public void Up(int finger)
+        {
+            if (!_fingers.TryGetValue(finger, out var f)) return;
+            _fingers.Remove(finger);
+            if (f.Role != Role.Stick) return;
+            Move = Vector2.zero;
+            Run = false;
+            Stick = null;
+        }
+
+        /// <summary>Tous les doigts levés (écran tourné, appli quittée).</summary>
+        public void Release()
+        {
+            foreach (var id in new List<int>(_fingers.Keys)) Up(id);
+            _pressed.Clear();
+            _look = Vector2.zero;
+        }
+
+        public bool Holds(TouchButton button)
+        {
+            foreach (var f in _fingers.Values) if (f.Role == Role.Button && f.Button == button) return true;
+            return false;
+        }
+
+        /// <summary>Regard tourné depuis la dernière lecture (degrés).</summary>
+        public Vector2 TakeLook()
+        {
+            var l = _look;
+            _look = Vector2.zero;
+            return l;
+        }
+
+        /// <summary>Boutons touchés depuis la dernière lecture, dans l'ordre.</summary>
+        public TouchButton[] TakePressed()
+        {
+            if (_pressed.Count == 0) return System.Array.Empty<TouchButton>();
+            var p = _pressed.ToArray();
+            _pressed.Clear();
+            return p;
+        }
+    }
+}

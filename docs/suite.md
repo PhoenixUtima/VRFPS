@@ -10,8 +10,10 @@ Tout reste sur `feat/ratelier` : rien de fusionné ni publié avant son essai. `
 - Étape 5 (objets) : faite, plan `docs/superpowers/plans/2026-12-23-objets.md`. `LootRules` (quantités), `LootDirector` (places tirées par l'hôte, prise, caisses). Ville 1561293967 : 110 objets dont 40 armes ; 109 pris au clavier sur 110 en un passage, le dernier mal abordé par le test (joueur derrière un mur).
 - Étape 6 (décor) : faite. `CityDetail` (habillage tiré de la position de chaque bâtiment, sans effet sur les places ni les tirages), `CityGrass` (touffes), textures calculées, rien de téléchargé. Détails dessinés à moins de 60 m environ, intérieurs à moins de 120 m. Images : `CityAssets.Capture`.
 - Vérifié le 2026-12-23 : EditMode 1174/1174, PlayMode 458/458 ; essai à deux (1 invité, 8 bots, battle royale) sans erreur, image hôte 2,9 ms de médiane en 1080p.
+- Bots (sa demande, 2026-12-23) : ils commencent au pistolet et vont à pied chercher une arme dans sa caisse, qui se vide (`Bot.SeekArm`, `LootDirector.ServerWeaponFor`). Plus d'arme qui apparaît seule. Survie : à partir de la vague 3, détour de 60 m au plus.
+- Étape 7 (téléphone, sa demande) : le vrai jeu au doigt, mêmes parties que le casque et le PC. Fait : `TouchPad`, `TouchControls` (sur PC : `-tactile`), `PhoneQuality`, `PhoneBuild` (APK). **Bloqué : module Android d'Unity absent** (installation en administrateur dans Program Files). Limite connue : un téléphone rejoint par code ou joue seul contre des bots, il n'ouvre pas de partie sur Internet (cloudflared est un programme Windows). Jamais essayé sur un téléphone.
 - **Reste : ses essais** (`docs/essais-casque.md`, parties étapes 4, 5, 6), puis son accord pour fusionner. Aucun des trois n'a été vu au casque.
-- Choix faits sans lui, à confirmer : râtelier, casier et bac absents dans les modes ; objets repris reviennent après 75 s sauf en battle royale ; bots au pistolet puis armés après 25 à 90 s ; combat libre en ville : râtelier gardé ; l'habillage n'arrête pas les balles.
+- Choix faits sans lui, à confirmer : râtelier, casier et bac absents dans les modes ; objets repris reviennent après 75 s sauf en battle royale ; combat libre en ville : râtelier gardé ; l'habillage n'arrête pas les balles.
 
 ### Fait le 2026-12-23 (sa demande ci-dessous)
 - Cause du n° 1 trouvée dans ses journaux : le casque dit souvent « manette non suivie » ; après 0,5 s l'arme était rangée d'office, et étuis pleins elle restait « en main » dans l'inventaire avec une main déclarée libre → plus aucune prise de cette main. Ce n'était pas le retour au râtelier d'une arme lâchée tôt (3c50a4b), qui n'est pas dans la version d'avant l'avatar, pourtant bloquée aussi. Rangement d'office retiré dans les deux versions : `feat/ratelier` fbdcfa5, `essai/avant-avatar` d09a225.
@@ -36,7 +38,7 @@ Sa demande (gardée telle quelle) : je pense avoir trouver la raison du beg, tu 
 | 4 | Modes : mêlée, équipes, drapeau, survie, zone à tenir, battle royale | opus | faite, à essayer |
 | 5 | Armes à l'intérieur, autres objets partout, départ pistolet + 1 chargeur | sonnet | faite, à essayer |
 | 6 | Maisons et décor réalistes | sonnet | faite, à essayer |
-| 7 | Application mobile (rôle à décider : jouer ou accompagner) | à voir | plus tard |
+| 7 | Application mobile : jouer au doigt | opus | commandes faites, appli Android à construire |
 
 ### Étape 1 : résultat (2026-12-10)
 **Décision : on garde Cloudflare.** Deux fenêtres clavier sur ce PC, 4 bots, `tools/essai-pont.sh` :

@@ -145,7 +145,8 @@ namespace VRFPS.Desktop
             if (p) return p;
             p = inputs.gameObject.AddComponent<DesktopPlayer>();
             p.Init(inputs);
-            inputs.gameObject.AddComponent<DesktopControls>().Player = p;
+            if (TouchControls.Wanted) inputs.gameObject.AddComponent<TouchControls>().Player = p;
+            else inputs.gameObject.AddComponent<DesktopControls>().Player = p;
             inputs.gameObject.AddComponent<DesktopOverlay>().Player = p;
             return p;
         }

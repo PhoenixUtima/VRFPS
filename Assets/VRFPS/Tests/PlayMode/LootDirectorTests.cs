@@ -161,6 +161,55 @@ namespace VRFPS.Tests
             Assert.AreEqual(LootRules.ShellsPerBox, _mags.Server.ChestShells);
         }
 
+        /// <summary>Au doigt, comme sur un téléphone : marcher, tourner, prendre, viser, tirer. L'image est gardée pour contrôle.</summary>
+        [UnityTest]
+        public IEnumerator Fingers_Walk_Take_Aim_AndShoot()
+        {
+            TouchControls.Wanted = true;
+            try
+            {
+                yield return Open(MatchMode.LastStanding, 1);
+                yield return Wait(() => MatchDirector.Fighting, 25f, "manche commencée");
+                var touch = UnityEngine.Object.FindAnyObjectByType<TouchControls>();
+                var player = touch.Player;
+                Assert.IsNull(UnityEngine.Object.FindAnyObjectByType<DesktopControls>(), "pas de souris en même temps");
+                yield return null;
+                Vector2 At(TouchButton b) => touch.Pad.Spots.First(s => s.Button == b).Center;
+                void Tap(TouchButton b) { touch.Pad.Down(9, At(b)); touch.Pad.Up(9); }
+                float unit = Screen.safeArea.height;
+
+                var from = player.Eye.position;
+                var thumb = new Vector2(Screen.safeArea.xMin + unit * 0.3f, unit * 0.3f);
+                touch.Pad.Down(1, thumb);
+                touch.Pad.Drag(1, thumb + Vector2.up * unit * TouchPad.StickReach);
+                yield return new WaitForSeconds(0.8f);
+                touch.Pad.Up(1);
+                Assert.Greater(Vector3.Distance(from, player.Eye.position), 0.8f, "il avance");
+                float turned = player.Eye.rotation.eulerAngles.y;
+                var free = new Vector2(Screen.safeArea.center.x + unit * 0.05f, unit * 0.6f);
+                touch.Pad.Down(2, free);
+                touch.Pad.Drag(2, free + Vector2.right * unit * 0.2f);
+                touch.Pad.Up(2);
+                yield return null; yield return null;
+                Assert.AreEqual(TouchPad.DegreesPerHeight * 0.2f, Mathf.DeltaAngle(turned, player.Eye.rotation.eulerAngles.y), 1f, "il tourne");
+
+                int rifle = Items.FindIndex(i => i.Kind == LootKind.Weapon && i.What == (byte)WeaponId.Rifle);
+                Vector3 at = default;
+                yield return GoTo(rifle, p => at = p);
+                player.LookAt(at);
+                Tap(TouchButton.Take);
+                yield return Wait(() => _loadout.SoleModel == WeaponId.Rifle && !player.Busy, 6f, "fusil pris : " + player.Toast);
+                Tap(TouchButton.Aim);
+                yield return Wait(() => player.Aiming > 0.95f, 2f, "en joue");
+                var gun = _loadout.SoleItem.Value;
+                int rounds = _mags.Server.LoadedRounds(gun);
+                touch.Pad.Down(3, At(TouchButton.Fire));
+                yield return Wait(() => _mags.Server.LoadedRounds(gun) < rounds, 3f, "il tire");
+                touch.Pad.Up(3);
+            }
+            finally { TouchControls.Forget(); }
+        }
+
         /// <summary>Nouvelle manche l'arme à la main : la main est vraiment libre, le premier appui sur E prend une arme.</summary>
         [UnityTest]
         public IEnumerator NewRound_WithAGunInHand_TheHandStillGrabs()

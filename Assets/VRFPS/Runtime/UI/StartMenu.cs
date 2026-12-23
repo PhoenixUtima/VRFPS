@@ -135,15 +135,15 @@ namespace VRFPS.UI
             int hover = -1;
             if (_keyboard)
             {
-                var mouse = Mouse.current;
+                Pointer pointer = TouchControls.Wanted ? Touchscreen.current : Mouse.current;
                 var eye = Inputs.Head.GetComponent<Camera>();
-                if (mouse != null && eye)
+                if (pointer != null && eye)
                 {
-                    var ray = eye.ScreenPointToRay(mouse.position.ReadValue());
+                    var ray = eye.ScreenPointToRay(pointer.position.ReadValue());
                     if (Aim(ray.origin, ray.direction, out var at, out _))
                     {
                         hover = Model.IndexAt(at);
-                        if (mouse.leftButton.wasPressedThisFrame) PressAt(at);
+                        if (pointer.press.wasPressedThisFrame) PressAt(at);
                     }
                 }
             }

@@ -30,7 +30,7 @@ namespace VRFPS.Desktop
         void OnGUI()
         {
             if (!Player) return;
-            float unit = Mathf.Max(12f, Screen.height / 48f);
+            float unit = Mathf.Max(12f, Screen.height / (TouchControls.Wanted ? 30f : 48f)); // un téléphone se lit de plus loin que sa taille
             _text ??= new GUIStyle(GUI.skin.label) { richText = false, wordWrap = false };
             _center ??= new GUIStyle(_text) { alignment = TextAnchor.MiddleCenter };
             _big ??= new GUIStyle(_center) { fontStyle = FontStyle.Bold };
@@ -52,7 +52,7 @@ namespace VRFPS.Desktop
             }
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
             if (!Player.Frozen && Player.WeaponLine is string weapon) Label(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, _center);
-            if (Cursor.lockState != CursorLockMode.Locked) Label(new Rect(0f, h * 0.55f, w, unit * 2f), "Cliquer pour jouer", _center);
+            if (!TouchControls.Wanted && Cursor.lockState != CursorLockMode.Locked) Label(new Rect(0f, h * 0.55f, w, unit * 2f), "Cliquer pour jouer", _center);
             if (MatchStatus.Line.Length > 0) Label(new Rect(0f, unit * 8f, w, unit * 1.6f), MatchStatus.Line, _center);
             var hud = VRFPS.UI.MatchHud.Current;
             if (hud && hud.Shown)
@@ -62,7 +62,7 @@ namespace VRFPS.Desktop
                 _big.fontSize = Mathf.RoundToInt(unit * 1.5f);
                 Label(new Rect(0f, h * 0.22f, w, unit * 3f), hud.Big, _big);
             }
-            if (_help) Label(new Rect(unit, unit, w - 2f * unit, unit * 7f), Help, _text);
+            if (_help && !TouchControls.Wanted) Label(new Rect(unit, unit, w - 2f * unit, unit * 7f), Help, _text);
         }
 
         static void Fill(Rect r, Color c)
