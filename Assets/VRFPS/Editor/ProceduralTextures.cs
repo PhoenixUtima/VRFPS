@@ -326,6 +326,34 @@ namespace VRFPS.EditorTools
                 },
             };
 
+            // Taches d'usure posées en grand sur les autres textures ; neutre = 0,735 (0,5 en lumière).
+            yield return new Set
+            {
+                Name = "Weather", Size = 512, Relief = 1f,
+                Shade = (u, v, _) =>
+                {
+                    float big = Fbm(u, v, 2, 5, 431), mid = Fbm(u, v, 7, 4, 433), warm = Fbm(u, v, 3, 3, 437);
+                    float k = 0.735f + (big - 0.5f) * 0.62f + (mid - 0.5f) * 0.3f;
+                    return new Px { Albedo = C(k * (1f + (warm - 0.5f) * 0.16f), k, k * (1f - (warm - 0.5f) * 0.2f)), Height = 0.5f, Metal = 0f, Ao = 1f, Smooth = 0.1f };
+                },
+            };
+
+            // Carrelage de sol : damier usé, 8 × 8 carreaux.
+            yield return new Set
+            {
+                Name = "FloorTile", Size = 512, Relief = 3f,
+                Shade = (u, v, _) =>
+                {
+                    const int n = 8;
+                    int i = Mathf.FloorToInt(u * n), j = Mathf.FloorToInt(v * n);
+                    float du = Frac(u * n), dv = Frac(v * n), edge = Mathf.Min(Mathf.Min(du, 1f - du), Mathf.Min(dv, 1f - dv));
+                    float joint = 1f - Smooth(0.015f, 0.045f, edge), dirt = Fbm(u, v, 5, 4, 441);
+                    var col = Mul((i + j) % 2 == 0 ? C(0.72f, 0.68f, 0.6f) : C(0.34f, 0.3f, 0.28f), 0.86f + 0.2f * Rand(i, j, 443));
+                    col = Mix(Mix(col, C(0.38f, 0.34f, 0.28f), Smooth(0.45f, 0.8f, dirt) * 0.5f), C(0.3f, 0.28f, 0.25f), joint);
+                    return new Px { Albedo = col, Height = 0.7f - joint * 0.4f, Metal = 0f, Ao = 1f - joint * 0.4f, Smooth = Mathf.Lerp(0.55f, 0.15f, Mathf.Max(joint, dirt * 0.8f)) };
+                },
+            };
+
             // Enduit de façade : grain fin, coulures et taches.
             yield return new Set
             {

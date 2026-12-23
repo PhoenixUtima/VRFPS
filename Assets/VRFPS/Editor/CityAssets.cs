@@ -23,10 +23,10 @@ namespace VRFPS.EditorTools
             {
                 switch (m)
                 {
-                    case CityMat.PlasterCream: return Materials.Textured("CityCream", "Plaster", 4f, Bright(0.78f, 0.72f, 0.6f));
-                    case CityMat.PlasterOchre: return Materials.Textured("CityOchre", "Plaster", 4f, Bright(0.7f, 0.55f, 0.38f));
-                    case CityMat.PlasterGrey: return Materials.Textured("CityGrey", "Plaster", 4f, Bright(0.52f, 0.54f, 0.56f));
-                    case CityMat.Brick: return Materials.Textured("CityBrick", "Brick", 1f, Bright(0.8f, 0.78f, 0.76f));
+                    case CityMat.PlasterCream: return Materials.Textured("CityCream", "Plaster", 4f, Bright(0.78f, 0.72f, 0.6f), normalScale: 0.45f);
+                    case CityMat.PlasterOchre: return Materials.Textured("CityOchre", "Plaster", 4f, Bright(0.7f, 0.55f, 0.38f), normalScale: 0.45f);
+                    case CityMat.PlasterGrey: return Materials.Textured("CityGrey", "Plaster", 4f, Bright(0.52f, 0.54f, 0.56f), normalScale: 0.45f);
+                    case CityMat.Brick: return Materials.Textured("CityBrick", "Brick", 1f, Bright(0.66f, 0.68f, 0.68f));
                     case CityMat.Concrete: return Materials.Concrete;
                     case CityMat.Roof: return Materials.Textured("CityRoof", "Tiles", 2f, Bright(0.72f, 0.68f, 0.66f));
                     case CityMat.Wood: return Materials.Wood;
@@ -36,12 +36,63 @@ namespace VRFPS.EditorTools
                     case CityMat.Rubble: return Materials.Gravel;
                     case CityMat.Sandbag: return Materials.Sandbag;
                     case CityMat.Hay: return Materials.Textured("CityHay", "Burlap", 0.8f, Bright(0.72f, 0.6f, 0.34f));
+                    case CityMat.Trim: return Materials.Textured("CityTrim", "Plaster", 3f, Bright(0.86f, 0.84f, 0.78f), normalScale: 0.45f);
+                    case CityMat.PaintBlue: return Materials.Textured("CityBlue", "PaintedSteel", 1.5f, Bright(0.2f, 0.33f, 0.45f), "White");
+                    case CityMat.PaintGreen: return Materials.Textured("CityGreen", "PaintedSteel", 1.5f, Bright(0.24f, 0.36f, 0.26f), "White");
+                    case CityMat.PaintRed: return Materials.Textured("CityRed", "PaintedSteel", 1.5f, Bright(0.5f, 0.14f, 0.11f), "White");
+                    case CityMat.PaintWhite: return Materials.Textured("CityWhite", "PaintedSteel", 1.5f, Bright(0.9f, 0.89f, 0.85f), "White");
+                    case CityMat.Zinc: return Materials.Textured("CityZinc", "PaintedSteel", 1.5f, Bright(0.5f, 0.52f, 0.54f), "White");
+                    case CityMat.Dark: return Materials.Textured("CityDark", "Rubber", 0.6f, Bright(0.75f, 0.75f, 0.78f));
+                    case CityMat.Glass: return ClearGlass();
+                    case CityMat.CarGlass: return Materials.Get("CityCarGlass", new Color(0.10f, 0.13f, 0.15f), smoothness: 0.93f);
+                    case CityMat.Paper: return Materials.Textured("CityPaper", "Plaster", 3f, Bright(0.62f, 0.68f, 0.6f), normalScale: 0.45f);
+                    case CityMat.PlasterRose: return Materials.Textured("CityRose", "Plaster", 3f, Bright(0.76f, 0.6f, 0.54f), normalScale: 0.45f);
+                    case CityMat.Planks: return Materials.Textured("CityPlanks", "Wood", 1.2f, Bright(0.95f, 0.78f, 0.62f));
+                    case CityMat.Tiling: return Materials.Textured("CityTiling", "FloorTile", 1.6f, Bright(0.85f, 0.83f, 0.8f));
+                    case CityMat.Rug: return Materials.Textured("CityRug", "Burlap", 0.5f, Bright(0.85f, 0.42f, 0.34f));
                     default: return Materials.Bark;
                 }
             }
             var all = new List<Material>();
             foreach (CityMat m in System.Enum.GetValues(typeof(CityMat))) all.Add(Of(m));
+            foreach (var m in new[] { CityMat.PlasterCream, CityMat.PlasterOchre, CityMat.PlasterGrey, CityMat.Brick, CityMat.Roof }) Weather(all[(int)m], 11f);
             return all.ToArray();
+        }
+
+        /// <summary>Grandes taches d'usure par-dessus la texture, à une autre échelle : l'œil ne voit plus le motif se répéter.</summary>
+        static Material Weather(Material m, float metres, float force = 0.45f)
+        {
+            m.SetTexture("_DetailAlbedoMap", ProceduralTextures.Albedo("Weather"));
+            m.SetFloat("_DetailAlbedoMapScale", force);
+            // Échelle relative à celle de la texture de base.
+            m.SetTextureScale("_DetailAlbedoMap", Vector2.one / (metres * m.GetTextureScale("_BaseMap").x));
+            m.EnableKeyword("_DETAIL_SCALED"); // force réglable
+            m.DisableKeyword("_DETAIL_MULX2");
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        static Material ClearGlass()
+        {
+            var m = Materials.Textured("CityGlass", "PaintedSteel", 1f, new Color(0.55f, 0.68f, 0.7f, 0.22f), "White");
+            m.SetTexture("_BaseMap", null);
+            m.SetTexture("_MainTex", null);
+            m.SetTexture("_BumpMap", null);
+            m.SetTexture("_MetallicGlossMap", null);
+            m.DisableKeyword("_NORMALMAP");
+            m.DisableKeyword("_METALLICSPECGLOSSMAP");
+            m.DisableKeyword("_OCCLUSIONMAP");
+            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_Smoothness", 0.92f);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         /// <summary>Objet réseau « Ville » de la scène de jeu : vide tant qu'aucune partie ne la demande.</summary>
@@ -51,7 +102,7 @@ namespace VRFPS.EditorTools
             go.AddComponent<NetworkObject>();
             var city = go.AddComponent<City>();
             city.Materials = PieceMaterials();
-            city.GroundMaterials = new[] { Materials.Textured("CityGrass", "GrassDry", 9f, Bright(0.8f, 0.84f, 0.74f)), Materials.Textured("CityRoad", "Asphalt", 4f, Color.white), Materials.Concrete, Materials.Dirt };
+            city.GroundMaterials = new[] { Weather(Materials.Textured("CityGrass", "GrassDry", 6.5f, Bright(0.74f, 0.8f, 0.66f), normalScale: 0.5f), 61f, 0.5f), Weather(Materials.Textured("CityRoad", "Asphalt", 4f, Color.white), 27f), Materials.Concrete, Materials.Dirt, TreeAssets.LeafMaterial("Grass") };
             city.Trees = TreeAssets.All();
             return city;
         }

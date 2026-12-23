@@ -109,7 +109,18 @@ namespace VRFPS.EditorTools
             for (int i = leaves.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (leaves[i], leaves[j]) = (leaves[j], leaves[i]); }
             leaves.RemoveAll(l => l.Base.x + l.Dir.x * l.Length < 0.01f || l.Base.x + l.Dir.x * l.Length > 0.99f || l.Base.y + l.Dir.y * l.Length > 0.99f || l.Base.y + l.Dir.y * l.Length < 0.01f);
 
-            var (dark, light) = pine ? (new Color(0.09f, 0.16f, 0.08f), new Color(0.19f, 0.28f, 0.13f))
+            if (name == "Grass")
+            {
+                leaves.Clear();
+                twigs.Clear();
+                for (int i = 0; i < 34; i++)
+                {
+                    float x = R(0.16f, 0.84f);
+                    leaves.Add(new Leaf { Base = new Vector2(x, -0.12f), Dir = Turn(Vector2.up, (0.5f - x) * 46f + R(-16f, 16f)), Length = R(0.55f, 1.08f), Width = R(0.011f, 0.018f), Shade = R(0f, 1f) });
+                }
+            }
+
+            var (dark, light) = name == "Grass" ? (new Color(0.24f, 0.30f, 0.13f), new Color(0.50f, 0.50f, 0.27f)) : pine ? (new Color(0.09f, 0.16f, 0.08f), new Color(0.19f, 0.28f, 0.13f))
                 : oak ? (new Color(0.13f, 0.20f, 0.07f), new Color(0.27f, 0.35f, 0.13f))
                 : (new Color(0.19f, 0.27f, 0.10f), new Color(0.37f, 0.43f, 0.18f));
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
@@ -127,7 +138,7 @@ namespace VRFPS.EditorTools
 
         static bool AreSame(byte[] a, byte[] b) => a.AsSpan().SequenceEqual(b);
 
-        static Material LeafMaterial(string name)
+        public static Material LeafMaterial(string name)
         {
             var mat = Materials.Get("Leaves" + name, Color.white, smoothness: 0.08f);
             mat.SetTexture("_BaseMap", LeafTexture(name));

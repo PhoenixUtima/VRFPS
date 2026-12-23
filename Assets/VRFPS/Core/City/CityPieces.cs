@@ -5,13 +5,20 @@ using UnityEngine;
 namespace VRFPS.Core
 {
     /// <summary>Matière d'une pièce ; un matériau par valeur, dans cet ordre (éditeur : CityAssets).</summary>
-    public enum CityMat : byte { PlasterCream, PlasterOchre, PlasterGrey, Brick, Concrete, Roof, Wood, MetalGreen, MetalRust, MetalWhite, Rubble, Sandbag, Hay, Bark }
+    public enum CityMat : byte { PlasterCream, PlasterOchre, PlasterGrey, Brick, Concrete, Roof, Wood, MetalGreen, MetalRust, MetalWhite, Rubble, Sandbag, Hay, Bark,
+        Trim, PaintBlue, PaintGreen, PaintRed, PaintWhite, Zinc, Dark, Glass, CarGlass, Paper, PlasterRose, Planks, Tiling, Rug }
 
     public enum CityShape : byte
     {
         Box,
         /// <summary>Toit à deux pentes : base en bas, faîte le long de x.</summary>
-        Prism
+        Prism,
+        /// <summary>Boîte resserrée vers le haut ; <see cref="Foot"/> : sur la largeur (z) seulement.</summary>
+        Taper, Foot,
+        /// <summary>Boîte au dessus biseauté ; <see cref="Pillow"/> : dessus et dessous, comme un sac plein.</summary>
+        Bevel, Pillow,
+        /// <summary>Disque épais, axe z.</summary>
+        Wheel
     }
 
     /// <summary>Pièce d'un bâtiment ou d'un objet, dans son repère (m, degrés). L'étape des décors réalistes changera l'apparence, pas les places.</summary>
@@ -23,10 +30,13 @@ namespace VRFPS.Core
         public readonly bool Visible, Solid;
         /// <summary>Aménagement intérieur : pas dessiné de loin (il revient en approchant ou à la lunette). Les collisions restent.</summary>
         public readonly bool Indoor;
+        /// <summary>Petit détail : dessiné de près seulement.</summary>
+        public readonly bool Fine;
 
-        public CityPiece(CityMat mat, Vector3 center, Vector3 size, Vector3 euler = default, bool visible = true, bool solid = true, CityShape shape = CityShape.Box, bool indoor = false)
+        public CityPiece(CityMat mat, Vector3 center, Vector3 size, Vector3 euler = default, bool visible = true, bool solid = true, CityShape shape = CityShape.Box, bool indoor = false, bool fine = false)
         {
             Mat = mat;
+            Fine = fine;
             Center = center;
             Size = size;
             Euler = euler;
@@ -59,8 +69,16 @@ namespace VRFPS.Core
         /// <summary>Hauteur du plancher du rez-de-chaussée (m, repère de la ville).</summary>
         public float FloorY { get; internal set; }
         public IReadOnlyList<CityPiece> Pieces => _pieces;
+        /// <summary>Pour l'habillage (<see cref="CityDetail"/>) : ouvertures, pans de façade, matière des murs.</summary>
+        public IReadOnlyList<CityOpening> Openings => _openings;
+        public IReadOnlyList<(int side, float s0, float s1, float y0, float y1)> Walls => _walls;
+        public CityMat WallMat => _wall;
+        public bool HasStairs => Stairs;
+        public float RoofRise => Kind == BuildingKind.Hangar ? D * 0.15f : D * 0.36f;
 
         readonly List<CityPiece> _pieces = new List<CityPiece>();
+        readonly List<CityOpening> _openings = new List<CityOpening>();
+        readonly List<(int, float, float, float, float)> _walls = new List<(int, float, float, float, float)>();
         readonly CityMat _wall;
         float L => Ground.Half.x * 2f;
         float D => Ground.Half.y * 2f;
@@ -68,7 +86,7 @@ namespace VRFPS.Core
         /// <summary>Escalier : départ et arrivée le long du mur du fond, et son bord côté pièce.</summary>
         float StairFrom => -L * 0.5f + 1.6f;
         float StairTo => StairFrom + StairRun;
-        float StairEdge => D * 0.5f - Wall - StairWidth;
+        public float StairEdge => D * 0.5f - Wall - StairWidth;
 
         /// <summary>Taille au sol d'un bâtiment de w × d cases.</summary>
         public static Vector2 HalfSize(int w, int d) => new Vector2(w, d) * (Cell * 0.5f);
@@ -137,7 +155,7 @@ namespace VRFPS.Core
             }
             else if (!Ruined)
             {
-                float rise = Kind == BuildingKind.Hangar ? D * 0.15f : D * 0.36f;
+                float rise = RoofRise;
                 _pieces.Add(new CityPiece(Kind == BuildingKind.Hangar ? CityMat.MetalRust : CityMat.Roof, new Vector3(0f, top + rise * 0.5f, 0f),
                     new Vector3(L + 0.8f, rise, D + 0.8f), shape: CityShape.Prism));
             }
@@ -154,6 +172,7 @@ namespace VRFPS.Core
 
             void Panel(float s0, float s1, float y0, float y1)
             {
+                _walls.Add((side, s0, s1, y0, y1));
                 if (lengthwise) Add(_wall, s0, s1, y0, y1, a0, a1);
                 else Add(_wall, a0, a1, y0, y1, s0, s1);
             }
@@ -169,6 +188,7 @@ namespace VRFPS.Core
                 bool window = !door && !gate && !stairs && rng.Chance(hangar ? 0.25f : 0.62f);
                 if (!door && !window && !gate) continue;
                 float w = gate ? 2.8f : OpeningWidth, bottom = window ? (hangar ? 1.2f : SillHeight) : 0f, top = gate ? 3.4f : OpeningTop;
+                _openings.Add(new CityOpening(gate ? OpeningKind.Gate : door ? OpeningKind.Door : OpeningKind.Window, side, storey, center, w, y + bottom, y + top, broken));
                 Pier(rng, Panel, from, center - w * 0.5f, y, h, broken);
                 Panel(center - w * 0.5f, center + w * 0.5f, y, y + bottom);
                 if (!broken) Panel(center - w * 0.5f, center + w * 0.5f, y + top, y + h);

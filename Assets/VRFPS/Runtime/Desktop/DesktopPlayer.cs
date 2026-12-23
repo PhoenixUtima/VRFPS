@@ -220,7 +220,10 @@ namespace VRFPS.Desktop
             var gun = GunHand;
             _pad.SetTrigger(Other(gun), false);
             _pad.SetTrigger(gun, Fire);
-            if (Ready) WatchAction();
+            if (!Ready) return;
+            WatchAction();
+            // L'objet tenu a disparu sans geste (nouvelle manche, prise refusée) : la main s'ouvre, sinon la prise suivante n'aurait pas lieu.
+            if (!Busy) foreach (var h in Hands) if (!HoldsAnything(h)) _pad.SetGrip(h, false);
         }
 
         void ApplyHead()

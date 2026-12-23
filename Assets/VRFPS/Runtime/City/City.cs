@@ -26,7 +26,7 @@ namespace VRFPS.Urban
 
         [Tooltip("Un matériau par CityMat, dans l'ordre.")]
         public Material[] Materials;
-        [Tooltip("Herbe, rue goudronnée, trottoir, chemin de terre.")]
+        [Tooltip("Herbe, rue goudronnée, trottoir, chemin de terre, touffes d'herbe.")]
         public Material[] GroundMaterials;
         [Tooltip("Arbres : TreeKind × CityPlan.TreeModels.")]
         public GameObject[] Trees;
@@ -72,10 +72,10 @@ namespace VRFPS.Urban
         IEnumerator Raise(int seed)
         {
             float asked = Time.realtimeSinceStartup;
-            var thinking = Task.Run(() => new CityPlan(seed));
+            var thinking = Task.Run(() => { var p = new CityPlan(seed); return (plan: p, grass: CityGrass.Places(p)); });
             while (!thinking.IsCompleted) yield return null;
             var clock = Stopwatch.StartNew();
-            for (var work = Build(thinking.Result); work.MoveNext();)
+            for (var work = Build(thinking.Result.plan, thinking.Result.grass); work.MoveNext();)
             {
                 if (clock.Elapsed.TotalMilliseconds < SliceMs) continue;
                 yield return null;
@@ -97,12 +97,12 @@ namespace VRFPS.Urban
         /// <summary>Toute la ville d'un coup (captures de l'éditeur, essais).</summary>
         public void BuildNow(CityPlan plan)
         {
-            for (var work = Build(plan); work.MoveNext();) { }
+            for (var work = Build(plan, CityGrass.Places(plan)); work.MoveNext();) { }
             Physics.SyncTransforms();
             Ready = true;
         }
 
-        IEnumerator Build(CityPlan plan)
+        IEnumerator Build(CityPlan plan, List<Vector4> grass)
         {
             Plan = plan;
             _root = new GameObject("Ville").transform;
@@ -112,24 +112,36 @@ namespace VRFPS.Urban
             foreach (var _ in CityGround.Build(plan, _root, ground, _owned)) yield return null;
 
             var mesher = new CityMesher();
-            void Put(string name, IReadOnlyList<CityPiece> pieces, Vector3 at, Quaternion turn)
+            void Dress(IReadOnlyList<CityPiece> pieces, Vector3 at, Quaternion turn)
             {
                 for (int i = 0; i < pieces.Count; i++) mesher.Add(pieces[i], at, turn);
+            }
+            void Put(string name, IReadOnlyList<CityPiece> pieces, Vector3 at, Quaternion turn, bool shown = true)
+            {
+                if (shown) Dress(pieces, at, turn);
                 CityMesher.Collide(name, _root, pieces, at, turn);
             }
             foreach (var b in plan.Buildings)
             {
-                Put(b.Kind.ToString(), b.Pieces, b.ToCity(Vector3.zero), Quaternion.Euler(0f, b.Ground.Yaw, 0f));
+                var turn = Quaternion.Euler(0f, b.Ground.Yaw, 0f);
+                Put(b.Kind.ToString(), b.Pieces, b.ToCity(Vector3.zero), turn);
+                yield return null;
+                Dress(CityDetail.Of(b), b.ToCity(Vector3.zero), turn);
                 yield return null;
             }
             foreach (var p in plan.Props)
             {
-                Put(p.Kind.ToString(), p.Pieces, new Vector3(p.Ground.Center.x, p.Y, p.Ground.Center.y),
-                    Quaternion.FromToRotation(Vector3.up, p.Up) * Quaternion.Euler(0f, p.Ground.Yaw, 0f));
+                var at = new Vector3(p.Ground.Center.x, p.Y, p.Ground.Center.y);
+                var turn = Quaternion.FromToRotation(Vector3.up, p.Up) * Quaternion.Euler(0f, p.Ground.Yaw, 0f);
+                Put(p.Kind.ToString(), p.Pieces, at, turn, !CityDetail.Replaces(p.Kind));
+                Dress(CityDetail.Of(p), at, turn);
                 yield return null;
             }
             foreach (var s in plan.Spawns) Put("Départ", CityShelter.Pieces, s.Position, Quaternion.Euler(0f, s.Yaw, 0f));
+            Put("Rues", CityDetail.Streets(plan), Vector3.zero, Quaternion.identity);
+            yield return null;
             foreach (var _ in mesher.Build(_root, Materials, _owned)) yield return null;
+            foreach (var _ in CityGrass.Build(grass, _root, GroundMaterials[4], _owned)) yield return null;
             foreach (var t in plan.Trees)
             {
                 Plant(t);

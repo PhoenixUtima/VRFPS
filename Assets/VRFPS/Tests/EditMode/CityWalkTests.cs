@@ -37,7 +37,7 @@ namespace VRFPS.Tests
         {
             Assert.AreEqual(System.Enum.GetValues(typeof(CityMat)).Length, _city.Materials.Length);
             Assert.AreEqual(System.Enum.GetValues(typeof(TreeKind)).Length * CityPlan.TreeModels, _city.Trees.Length);
-            Assert.AreEqual(4, _city.GroundMaterials.Length);
+            Assert.AreEqual(5, _city.GroundMaterials.Length);
             foreach (var o in _city.Materials.Cast<Object>().Concat(_city.Trees).Concat(_city.GroundMaterials)) Assert.IsTrue(o);
         }
 

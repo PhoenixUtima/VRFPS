@@ -12,6 +12,9 @@ namespace VRFPS.Urban
     public sealed class CityMesher
     {
         const float Block = 50f;
+        /// <summary>Quand dessiner : toujours, de moins de 120 m environ (intérieurs), de moins de 60 m (petits détails, par carrés deux fois plus petits).</summary>
+        const int Always = 0, Indoors = 1, Details = 2;
+        static float SizeOf(int level) => level == Details ? Block * 0.5f : Block;
 
         sealed class Batch
         {
@@ -21,16 +24,16 @@ namespace VRFPS.Urban
             public readonly List<int> I = new List<int>();
         }
 
-        readonly Dictionary<(int, int, CityMat, bool), Batch> _batches = new Dictionary<(int, int, CityMat, bool), Batch>();
+        readonly Dictionary<(int, int, CityMat, int), Batch> _batches = new Dictionary<(int, int, CityMat, int), Batch>();
         static readonly Vector3[] Axes = { Vector3.right, Vector3.up, Vector3.forward };
         static readonly Vector2[] Corners = { new Vector2(-1f, -1f), new Vector2(1f, -1f), new Vector2(1f, 1f), new Vector2(-1f, 1f) };
 
         /// <summary>L'intérieur d'un quartier n'est plus dessiné sous cette part de la hauteur de l'image : environ 120 m à l'œil, bien plus à la lunette.</summary>
         const float IndoorUntil = 0.21f;
 
-        Batch For(Vector3 at, CityMat mat, bool indoor)
+        Batch For(Vector3 at, CityMat mat, int level)
         {
-            var key = (Mathf.FloorToInt(at.x / Block), Mathf.FloorToInt(at.z / Block), mat, indoor);
+            var key = (Mathf.FloorToInt(at.x / SizeOf(level)), Mathf.FloorToInt(at.z / SizeOf(level)), mat, level);
             if (!_batches.TryGetValue(key, out var b)) _batches[key] = b = new Batch();
             return b;
         }
@@ -39,10 +42,85 @@ namespace VRFPS.Urban
         public void Add(in CityPiece piece, Vector3 origin, Quaternion turn)
         {
             if (!piece.Visible) return;
-            var b = For(origin, piece.Mat, piece.Indoor);
+            // Les pièces de rue partent toutes de l'origine : elles se rangent d'après leur propre place.
+            var b = For(origin == Vector3.zero ? piece.Center : origin, piece.Mat, piece.Fine ? Details : piece.Indoor ? Indoors : Always);
             var own = Quaternion.Euler(piece.Euler);
             if (piece.Shape == CityShape.Prism) Prism(b, piece, origin, turn);
-            else Box(b, piece, origin + turn * piece.Center, turn * own);
+            else if (piece.Shape == CityShape.Box) Box(b, piece, origin + turn * piece.Center, turn * own);
+            else if (piece.Shape == CityShape.Wheel) Wheel(b, piece, origin + turn * piece.Center, turn * own);
+            else Rings(b, piece, origin + turn * piece.Center, turn * own);
+        }
+
+        /// <summary>Boîtes resserrées ou biseautées : des tours empilés, puis un couvercle.</summary>
+        static void Rings(Batch b, in CityPiece piece, Vector3 center, Quaternion turn)
+        {
+            var h = piece.Size * 0.5f;
+            float cut = Mathf.Min(0.09f, h.y * 0.7f, h.x * 0.4f, h.z * 0.4f);
+            Vector3[] rings; // demi-largeur, hauteur, demi-profondeur
+            switch (piece.Shape)
+            {
+                case CityShape.Taper: rings = new[] { new Vector3(h.x, -h.y, h.z), new Vector3(h.x * 0.72f, h.y, h.z * 0.75f) }; break;
+                case CityShape.Foot: rings = new[] { new Vector3(h.x, -h.y, h.z), new Vector3(h.x, h.y, h.z * 0.43f) }; break;
+                case CityShape.Bevel: rings = new[] { new Vector3(h.x, -h.y, h.z), new Vector3(h.x, h.y - cut, h.z), new Vector3(h.x - cut, h.y, h.z - cut) }; break;
+                default:
+                    rings = new[] { new Vector3(h.x - cut, -h.y, h.z - cut), new Vector3(h.x, -h.y + cut, h.z), new Vector3(h.x, h.y - cut, h.z), new Vector3(h.x - cut, h.y, h.z - cut) };
+                    break;
+            }
+            var c = piece.Center;
+            void Face(Vector3 normal, Vector3 tangent, bool flat, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3)
+            {
+                int first = b.V.Count;
+                foreach (var p in new[] { p0, p1, p2, p3 })
+                    Vertex(b, center + turn * p, turn * normal, turn * tangent, flat ? new Vector2(c.x + p.x, c.z + p.z) : new Vector2(Vector3.Dot(c + p, tangent), c.y + p.y));
+                Fan(b, first, 4);
+            }
+            for (int i = 0; i + 1 < rings.Length; i++)
+            {
+                Vector3 lo = rings[i], hi = rings[i + 1];
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Face(new Vector3(s * (hi.y - lo.y), lo.x - hi.x, 0f).normalized, Vector3.forward, false,
+                        new Vector3(s * lo.x, lo.y, -lo.z), new Vector3(s * lo.x, lo.y, lo.z), new Vector3(s * hi.x, hi.y, hi.z), new Vector3(s * hi.x, hi.y, -hi.z));
+                    Face(new Vector3(0f, lo.z - hi.z, s * (hi.y - lo.y)).normalized, Vector3.right, false,
+                        new Vector3(-lo.x, lo.y, s * lo.z), new Vector3(lo.x, lo.y, s * lo.z), new Vector3(hi.x, hi.y, s * hi.z), new Vector3(-hi.x, hi.y, s * hi.z));
+                }
+            }
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var r = s < 0 ? rings[0] : rings[rings.Length - 1];
+                Face(Vector3.up * s, Vector3.right, true, new Vector3(-r.x, r.y, -r.z), new Vector3(r.x, r.y, -r.z), new Vector3(r.x, r.y, r.z), new Vector3(-r.x, r.y, r.z));
+            }
+        }
+
+        static void Wheel(Batch b, in CityPiece piece, Vector3 center, Quaternion turn)
+        {
+            const int n = 14;
+            var h = piece.Size * 0.5f;
+            Vector3 Rim(int i, float z)
+            {
+                float a = i * 2f * Mathf.PI / n;
+                return new Vector3(Mathf.Cos(a) * h.x, Mathf.Sin(a) * h.y, z);
+            }
+            for (int i = 0; i < n; i++)
+            {
+                int first = b.V.Count;
+                foreach (var (k, z) in new[] { (i, -h.z), (i + 1, -h.z), (i + 1, h.z), (i, h.z) })
+                {
+                    var p = Rim(k, z);
+                    Vertex(b, center + turn * p, turn * new Vector3(p.x, p.y, 0f).normalized, turn * Vector3.forward, new Vector2(z, k * 0.14f));
+                }
+                Fan(b, first, 4);
+            }
+            for (int s = -1; s <= 1; s += 2)
+            {
+                int first = b.V.Count;
+                for (int i = 0; i < n; i++)
+                {
+                    var p = Rim(i, s * h.z);
+                    Vertex(b, center + turn * p, turn * (Vector3.forward * s), turn * Vector3.right, new Vector2(p.x, p.y));
+                }
+                Fan(b, first, n);
+            }
         }
 
         static void Vertex(Batch b, Vector3 p, Vector3 n, Vector3 t, Vector2 uv)
@@ -115,7 +193,7 @@ namespace VRFPS.Urban
         /// <summary>Crée les objets affichés, un par quartier et par matière.</summary>
         public IEnumerable<GameObject> Build(Transform parent, Material[] materials, List<Object> owned)
         {
-            var indoors = new Dictionary<(int, int), List<Renderer>>();
+            var indoors = new Dictionary<(int, int, int), List<Renderer>>();
             foreach (var pair in _batches)
             {
                 var b = pair.Value;
@@ -128,9 +206,9 @@ namespace VRFPS.Urban
                 mesh.UploadMeshData(true);
                 owned.Add(mesh);
                 var go = Show(mesh.name, parent, mesh, materials[(int)pair.Key.Item3]);
-                if (pair.Key.Item4)
+                if (pair.Key.Item4 != Always)
                 {
-                    var block = (pair.Key.Item1, pair.Key.Item2);
+                    var block = (pair.Key.Item1, pair.Key.Item2, pair.Key.Item4);
                     if (!indoors.TryGetValue(block, out var parts)) indoors[block] = parts = new List<Renderer>();
                     var r = go.GetComponent<MeshRenderer>();
                     r.shadowCastingMode = ShadowCastingMode.Off;
@@ -140,14 +218,14 @@ namespace VRFPS.Urban
             }
             foreach (var pair in indoors)
             {
-                var go = new GameObject($"Intérieurs {pair.Key}");
+                var go = new GameObject($"{(pair.Key.Item3 == Details ? "Habillage" : "Intérieurs")} {pair.Key.Item1} {pair.Key.Item2}");
                 go.transform.SetParent(parent, false);
                 foreach (var r in pair.Value) r.transform.SetParent(go.transform, true);
                 var group = go.AddComponent<LODGroup>();
                 // Seuil corrigé du réglage de qualité, qui sinon multiplie les distances.
                 group.SetLODs(new[] { new LOD(Mathf.Min(0.95f, IndoorUntil * QualitySettings.lodBias), pair.Value.ToArray()) });
                 group.RecalculateBounds();
-                group.size = Block; // même distance pour tous les quartiers
+                group.size = SizeOf(pair.Key.Item3); // même distance pour tous les quartiers
                 yield return go;
             }
         }

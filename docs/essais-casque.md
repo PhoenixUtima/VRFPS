@@ -25,6 +25,26 @@ Lancer : `tools\jouer.cmd`, choix casque.
 - [ ] À plusieurs : la tête des autres (cagoule, casque), plus de cube.
 - [ ] Hors combat : retour dans un autre abri, loin des autres.
 
+## Modes de jeu (étape 4)
+Menu, « Créer une partie », ligne « Mode » (en ville seulement).
+- [ ] Le menu : lignes Mode et Retours lisibles, faciles à changer au laser.
+- [ ] Chacun pour soi, équipes : score lisible, coéquipiers reconnaissables, retour dans un abri.
+- [ ] Drapeau (seul puis en équipes) : on voit où aller, prise et dépôt clairs.
+- [ ] Zone à tenir : zone visible de loin, points qui montent.
+- [ ] Survie : vagues ni trop faciles ni trop dures, sac et retours.
+- [ ] Battle royale : cercle visible, vitesse, dégâts dehors ; suivre un joueur une fois éliminé (nausée ?).
+
+## Objets à trouver (étape 5)
+- [ ] Départ au pistolet avec un seul chargeur ; un chargeur de pistolet dans l'abri. Trop peu, assez ?
+- [ ] Prendre sur une caisse à la main : arme (bande rouge), viseur (bleue), chargeur ou cartouches (jaune, vont seuls au plastron).
+- [ ] Les armes sont dans les bâtiments : assez faciles à trouver ? caisses jamais dans le passage ?
+- [ ] Les bots commencent aussi au pistolet, puis ont leur arme.
+
+## Décor (étape 6)
+- [ ] Façades, volets, balcons, toits, voitures, rues, herbe, intérieurs : ce qui fait encore « simpliste ».
+- [ ] Image toujours fluide au casque en ville dense ; détails qui apparaissent d'un coup en approchant ?
+- [ ] Image toute blanche au lancement ? (vue une fois en essai automatique, jamais reproduite)
+
 ## Démarrage
 - [ ] Casque pas encore mis : le jeu attend, puis démarre quand tu le mets. Entrée = clavier.
 - [ ] Image fluide, seul puis avec 4 bots.

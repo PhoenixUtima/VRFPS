@@ -7,7 +7,11 @@ Consigne de l'utilisateur : **enchaîner les étapes 4, 5 et 6 seul**, sans atte
 Tout reste sur `feat/ratelier` : rien de fusionné ni publié avant son essai. `master` = `feat/proto-vr` = 93a89d7 (étape 2).
 - Étape 3 et suites (course, carte au menu, taches, mort animée) : faites, installées dans « VRFPS à tester » (339c11d).
 - Étape 4 (modes) : faite, plan et règles dans `docs/superpowers/plans/2026-12-23-modes.md`. Essai court au clavier : `-mode melee|equipes|drapeau|drapeaux|zone|survie|royale` avec `-ville`. Mesuré avec 1 invité et 8 bots en équipes, sur ce PC : aucune erreur, aucun message perdu, 16 ms de médiane. Jamais vu au casque.
-- Étape 5 (objets) : en cours, plan `docs/superpowers/plans/2026-12-23-objets.md`. Étape 6 (décor) : ensuite.
+- Étape 5 (objets) : faite, plan `docs/superpowers/plans/2026-12-23-objets.md`. `LootRules` (quantités), `LootDirector` (places tirées par l'hôte, prise, caisses). Ville 1561293967 : 110 objets dont 40 armes ; 109 pris au clavier sur 110 en un passage, le dernier mal abordé par le test (joueur derrière un mur).
+- Étape 6 (décor) : faite. `CityDetail` (habillage tiré de la position de chaque bâtiment, sans effet sur les places ni les tirages), `CityGrass` (touffes), textures calculées, rien de téléchargé. Détails dessinés à moins de 60 m environ, intérieurs à moins de 120 m. Images : `CityAssets.Capture`.
+- Vérifié le 2026-12-23 : EditMode 1174/1174, PlayMode 458/458 ; essai à deux (1 invité, 8 bots, battle royale) sans erreur, image hôte 2,9 ms de médiane en 1080p.
+- **Reste : ses essais** (`docs/essais-casque.md`, parties étapes 4, 5, 6), puis son accord pour fusionner. Aucun des trois n'a été vu au casque.
+- Choix faits sans lui, à confirmer : râtelier, casier et bac absents dans les modes ; objets repris reviennent après 75 s sauf en battle royale ; bots au pistolet puis armés après 25 à 90 s ; combat libre en ville : râtelier gardé ; l'habillage n'arrête pas les balles.
 
 ### Fait le 2026-12-23 (sa demande ci-dessous)
 - Cause du n° 1 trouvée dans ses journaux : le casque dit souvent « manette non suivie » ; après 0,5 s l'arme était rangée d'office, et étuis pleins elle restait « en main » dans l'inventaire avec une main déclarée libre → plus aucune prise de cette main. Ce n'était pas le retour au râtelier d'une arme lâchée tôt (3c50a4b), qui n'est pas dans la version d'avant l'avatar, pourtant bloquée aussi. Rangement d'office retiré dans les deux versions : `feat/ratelier` fbdcfa5, `essai/avant-avatar` d09a225.
@@ -30,8 +34,8 @@ Sa demande (gardée telle quelle) : je pense avoir trouver la raison du beg, tu 
 | 2 bis | Corrections de `docs/corrections-2026-12-10.md` | opus | fait, validé le 2026-12-23 |
 | 3 | Ville de 300 m générée, formes simples, jouable | opus (son choix) | construite, à essayer |
 | 4 | Modes : mêlée, équipes, drapeau, survie, zone à tenir, battle royale | opus | faite, à essayer |
-| 5 | Armes à l'intérieur, autres objets partout, départ pistolet + 1 chargeur | sonnet | à faire |
-| 6 | Maisons et décor réalistes | sonnet | à faire |
+| 5 | Armes à l'intérieur, autres objets partout, départ pistolet + 1 chargeur | sonnet | faite, à essayer |
+| 6 | Maisons et décor réalistes | sonnet | faite, à essayer |
 | 7 | Application mobile (rôle à décider : jouer ou accompagner) | à voir | plus tard |
 
 ### Étape 1 : résultat (2026-12-10)

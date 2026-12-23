@@ -72,7 +72,12 @@ namespace VRFPS.Tests
             var rig = UnityEngine.Object.FindAnyObjectByType<Player.PlayerInputs>().transform;
             var body = rig.GetComponent<CharacterController>();
             body.enabled = false;
-            rig.position = n.At + Quaternion.Euler(0f, n.Yaw, 0f) * Vector3.forward * 0.7f + Vector3.up * 0.05f;
+            // Du côté libre : dehors, une caisse peut être contre un mur.
+            for (int k = 0; k < 8; k++)
+            {
+                rig.position = n.At + Quaternion.Euler(0f, n.Yaw + k * 45f, 0f) * Vector3.forward * 0.7f + Vector3.up * 0.05f;
+                if (!Physics.CheckCapsule(rig.position + Vector3.up * 0.6f, rig.position + Vector3.up * 1.5f, 0.2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) break;
+            }
             body.enabled = true;
             Vector3? at = null;
             yield return Wait(() =>
@@ -154,6 +159,28 @@ namespace VRFPS.Tests
             }
             Assert.AreEqual((WeaponId)items.First(n => n.Kind == LootKind.Weapon).What, _loadout.SoleModel);
             Assert.AreEqual(LootRules.ShellsPerBox, _mags.Server.ChestShells);
+        }
+
+        /// <summary>Nouvelle manche l'arme à la main : la main est vraiment libre, le premier appui sur E prend une arme.</summary>
+        [UnityTest]
+        public IEnumerator NewRound_WithAGunInHand_TheHandStillGrabs()
+        {
+            yield return Open(MatchMode.LastStanding, 0);
+            yield return new WaitForSeconds(0.5f);
+            var player = UnityEngine.Object.FindAnyObjectByType<DesktopPlayer>();
+            var arms = Enumerable.Range(0, Items.Count).Where(i => Items[i].Kind == LootKind.Weapon).Take(3).ToArray();
+            foreach (int i in arms)
+            {
+                Vector3 at = default;
+                yield return GoTo(i, p => at = p);
+                player.LookAt(at);
+                player.Interact();
+                yield return Wait(() => Items[i].Taken && _loadout.SoleModel.HasValue && !player.Busy, 5f, "arme prise : " + Items[i].Item.Name + ", " + player.Toast);
+                _loadout.ServerStartKit();
+                yield return null; yield return null;
+                Assert.AreEqual(WeaponId.Pistol, _loadout.Inventory.Get(_loadout.Inventory.All.Single()).Model);
+                Assert.IsTrue(_loadout.HandFree(HandSide.Left) && _loadout.HandFree(HandSide.Right));
+            }
         }
 
         [UnityTest]
