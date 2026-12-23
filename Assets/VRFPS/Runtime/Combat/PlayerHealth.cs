@@ -110,7 +110,9 @@ namespace VRFPS.Combat
         void Fall()
         {
             if (Fallen) Destroy(Fallen.gameObject);
-            if (_body && _body.Built) Fallen = FallenBody.Create(_body, GetComponent<Weapons.WeaponRig>(), _shotFrom.Value, IsOwner ? DeathRules.FallDelay : 0f);
+            var rig = GetComponent<Weapons.WeaponRig>();
+            if (_body && _body.Built)
+                Fallen = FallenBody.Create(_body, new[] { rig.ViewIn(HandSide.Left), rig.ViewIn(HandSide.Right) }, _shotFrom.Value, IsOwner ? DeathRules.FallDelay : 0f);
             Hide(true);
             if (!IsOwner) return;
             _fellAt = Time.time;

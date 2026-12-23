@@ -50,8 +50,8 @@ namespace VRFPS.Tests
             host.ServerHit(500f, Vector3.zero);
             yield return WaitForConditionOrTimeOut(() => guest.Down);
             AssertOnTimeout("l'invité ne le voit pas tomber");
-            yield return new WaitForSeconds(Bot.FallSeconds + 0.2f);
-            Assert.Less(guest.Visual.up.y, 0.3f, "couché");
+            Assert.IsFalse(guest.Visual.gameObject.activeSelf, "le bot debout a disparu");
+            Assert.IsTrue(guest.Fallen, "son corps tombe chez l'invité aussi");
             host.NetworkObject.Despawn();
         }
     }

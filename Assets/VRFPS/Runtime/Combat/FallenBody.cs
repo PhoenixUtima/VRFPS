@@ -10,7 +10,7 @@ using VRFPS.Weapons;
 namespace VRFPS.Combat
 {
     /// <summary>
-    /// Corps d'un joueur qui vient d'être mis hors combat : copie de ce qu'on voyait de lui (corps, gants, équipement), articulée,
+    /// Corps d'un joueur ou d'un bot qui vient d'être mis hors combat : copie de ce qu'on voyait de lui (corps, gants, équipement), articulée,
     /// qui s'écroule dans le sens de la balle ; l'arme tenue tombe à part. Propre à chaque machine : rien n'est partagé.
     /// </summary>
     public sealed class FallenBody : MonoBehaviour
@@ -37,13 +37,14 @@ namespace VRFPS.Combat
         public IReadOnlyList<HingeJoint> Hinges => _hinges;
         readonly List<HingeJoint> _hinges = new List<HingeJoint>();
 
-        /// <param name="player">Joueur, encore affiché.</param>
+        /// <param name="player">Corps du joueur ou du bot, encore affiché.</param>
+        /// <param name="held">Ses armes en main : elles tombent à part.</param>
         /// <param name="from">D'où est parti le tir.</param>
         /// <param name="wait">Reste debout tant de secondes : celui qui tombe voit ainsi toute sa chute.</param>
-        public static FallenBody Create(PlayerBody player, WeaponRig rig, Vector3 from, float wait)
+        public static FallenBody Create(PlayerBody player, IEnumerable<WeaponView> held, Vector3 from, float wait)
         {
             var f = new GameObject("FallenBody").AddComponent<FallenBody>();
-            f.Build(player, rig, from);
+            f.Build(player, held, from);
             f._fallsAt = Time.time + wait;
             return f;
         }
@@ -53,7 +54,7 @@ namespace VRFPS.Combat
             foreach (var o in _owned) Destroy(o);
         }
 
-        void Build(PlayerBody player, WeaponRig rig, Vector3 from)
+        void Build(PlayerBody player, IEnumerable<WeaponView> held, Vector3 from)
         {
             _block = new MaterialPropertyBlock();
             var pose = player.Pose;
@@ -106,7 +107,7 @@ namespace VRFPS.Combat
                 limbs[left ? PlayerBody.Part.BootL : PlayerBody.Part.BootR] = shin;
             }
 
-            Dress(player, rig, limbs, forearms);
+            Dress(player, held, limbs, forearms);
             Settle();
 
             // La balle pousse le haut du corps ; les genoux cèdent tout seuls.
@@ -233,7 +234,7 @@ namespace VRFPS.Combat
 
         // ---------- Apparence ----------
 
-        void Dress(PlayerBody player, WeaponRig rig, Dictionary<PlayerBody.Part, Rigidbody> limbs, Rigidbody[] forearms)
+        void Dress(PlayerBody player, IEnumerable<WeaponView> held, Dictionary<PlayerBody.Part, Rigidbody> limbs, Rigidbody[] forearms)
         {
             var done = new HashSet<Renderer>();
             foreach (var part in limbs)
@@ -244,12 +245,8 @@ namespace VRFPS.Combat
                 if (worn) Copy(r, part.Value); // même la tête, que le joueur ne voit pas d'ordinaire sur lui
             }
             var guns = new Dictionary<WeaponView, Rigidbody>();
-            if (rig)
-                foreach (var side in BothHands.Sides)
-                {
-                    var v = rig.ViewIn(side);
-                    if (v && v.gameObject.activeInHierarchy && !guns.ContainsKey(v)) guns[v] = Weapon(v);
-                }
+            foreach (var v in held)
+                if (v && v.gameObject.activeInHierarchy && !guns.ContainsKey(v)) guns[v] = Weapon(v);
             foreach (var r in player.GetComponentsInChildren<Renderer>())
             {
                 if (done.Contains(r) || !r.enabled || r.forceRenderingOff || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) continue;

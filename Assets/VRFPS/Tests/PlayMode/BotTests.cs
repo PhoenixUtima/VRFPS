@@ -134,8 +134,14 @@ namespace VRFPS.Tests
             Assert.IsTrue(bot.Down);
             Assert.IsFalse(bot.Alive);
             Assert.IsFalse(Fire(WeaponId.Sniper, chest + Vector3.back * 1.5f, chest).Contains((byte)ImpactSurface.Body), "à terre, il ne compte plus");
+            Assert.IsFalse(bot.Visual.gameObject.activeSelf, "le bot debout a disparu");
+            yield return new WaitForSeconds(2.5f);
+            Assert.Less(bot.Fallen.Torso.position.y, 0.75f, "son corps s'est écroulé");
+            Assert.Greater(bot.Fallen.Torso.position.y, -0.1f);
             yield return Wait(() => !bot.Down, Bot.DownSeconds + 2f, "revenu");
+            yield return null;
             Assert.IsTrue(bot.Alive);
+            Assert.IsTrue(bot.Visual.gameObject.activeSelf, "de nouveau debout");
         }
 
         [UnityTest]

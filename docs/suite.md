@@ -107,7 +107,8 @@ Fluidité bonne, arbres « plutôt bien », bâtiments encore simplistes (à am�
 - Course au casque et au clavier : validée (« parfait », pas de nausée). Taches : validées. À deux : pas encore essayé.
 - **Mort en troisième personne** (son accord le 2026-12-23) : `FallenBody` (copie articulée du corps, chute physique propre à chaque machine, arme à part),
   `DeathView` (vue fixe à 2,7 m, « TIREUR » et distance), `DeathRules` (4,5 s, noir court à la coupe et au retour). `PlayerInputs.Suspended` : commandes coupées, armes gardées.
-  Les bots tombent encore d'un bloc : pourraient prendre `FallenBody` (pas demandé).
+  Les bots tombent pareil (demandé le 2026-12-23) ; leur corps reste 10 s.
+- **Lanceur** : clavier en plein écran (2), petite fenêtre pour jouer à deux (4), sans pilote de casque (`XR_RUNTIME_JSON`) : bloqué, il figeait le jeu au démarrage.
 - **Tests pendant qu'il joue au casque** : `export XR_RUNTIME_JSON=C:/aucun-casque.json` avant `run-tests.sh PlayMode`, sinon Unity reste bloqué sur OpenXR.
 
 ### Étapes 4 à 6

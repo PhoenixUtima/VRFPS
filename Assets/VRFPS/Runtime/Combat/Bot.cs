@@ -22,7 +22,9 @@ namespace VRFPS.Combat
     [DefaultExecutionOrder(150)]
     public class Bot : NetworkBehaviour, ICombatant
     {
-        public const float DownSeconds = 5f, FallSeconds = 0.6f;
+        public const float DownSeconds = 5f;
+        /// <summary>Son corps reste à terre un peu après qu'il est reparti d'ailleurs (s, depuis la chute).</summary>
+        const float CorpseSeconds = 10f;
         const float WalkSpeed = 2.2f, FightSpeed = 1.2f, TurnPerSecond = 240f, LookEvery = 0.15f, SearchSeconds = 8f;
         static readonly WeaponId[] Arms = { WeaponId.Rifle, WeaponId.Pistol, WeaponId.Rifle, WeaponId.Shotgun };
         static readonly int[] Outfits = { 4, 5, 2, 1 }; // noir, bleu marine, sable, olive
@@ -31,6 +33,8 @@ namespace VRFPS.Combat
         public WeaponView[] WeaponPrefabs;
 
         readonly NetworkVariable<byte> _number = new NetworkVariable<byte>();
+        /// <summary>D'où est parti le tir qui l'abat. Avant <see cref="_down"/> : chez tous, il est à jour quand le bot tombe.</summary>
+        readonly NetworkVariable<Vector3> _shotFrom = new NetworkVariable<Vector3>();
         readonly NetworkVariable<bool> _down = new NetworkVariable<bool>();
         /// <summary>Regard : (lacet, tangage) en degrés.</summary>
         readonly NetworkVariable<Vector2> _look = new NetworkVariable<Vector2>();
@@ -50,7 +54,7 @@ namespace VRFPS.Combat
         FeetState _feet;
         ICombatant _target;
         Vector3 _lastSeen;
-        float _lastSeenAt = float.NegativeInfinity, _nextLook, _nextMove, _upAt, _fall;
+        float _lastSeenAt = float.NegativeInfinity, _nextLook, _nextMove, _upAt;
         Vector2 _shownLook;
         float _shownArmed;
         bool _warm;
@@ -65,6 +69,8 @@ namespace VRFPS.Combat
         public WeaponView Gun { get; private set; }
         public WeaponId Weapon => Arms[_number.Value % Arms.Length];
         public bool Down => _down.Value;
+        /// <summary>Son dernier corps à terre, sur cette machine.</summary>
+        public FallenBody Fallen { get; private set; }
         public float Health => _vitality.Health;
         public Pose Eyes => new Pose(transform.position + Vector3.up * BodyDims.ReferenceEye, Quaternion.Euler(_look.Value.y, _look.Value.x, 0f));
         public float FeetY => transform.position.y;
@@ -77,6 +83,8 @@ namespace VRFPS.Combat
         public override void OnNetworkSpawn()
         {
             BuildVisual();
+            _down.OnValueChanged += OnDown;
+            if (_down.Value) Visual.gameObject.SetActive(false); // arrivé pendant qu'il est à terre
             _shownLook = _look.Value;
             VRFPS.Audio.FootstepSound.Attach(gameObject, transform, 0f);
             if (!IsServer) return;
@@ -92,7 +100,28 @@ namespace VRFPS.Combat
             Ballistics.Register(this);
         }
 
-        public override void OnNetworkDespawn() => Ballistics.Unregister(this);
+        public override void OnNetworkDespawn()
+        {
+            Ballistics.Unregister(this);
+            _down.OnValueChanged -= OnDown;
+            if (Fallen) Destroy(Fallen.gameObject);
+        }
+
+        /// <summary>Chez tous : son corps articulé s'écroule à la place du bot debout, qui reparaît ailleurs.</summary>
+        void OnDown(bool before, bool down)
+        {
+            if (down && _body.Built)
+            {
+                if (Fallen) Destroy(Fallen.gameObject);
+                Fallen = FallenBody.Create(_body, new[] { Gun }, _shotFrom.Value, 0f);
+                Destroy(Fallen.gameObject, CorpseSeconds);
+            }
+            Visual.gameObject.SetActive(!down);
+            if (down) return;
+            _feet = default;
+            _shownLook = _look.Value;
+            _shownArmed = 0f;
+        }
 
         /// <summary>Hôte : le pose là, sans glissade chez les autres.</summary>
         public void ServerPlace(Vector3 position, float yaw)
@@ -109,6 +138,7 @@ namespace VRFPS.Combat
         public void ServerHit(float damage, Vector3 from)
         {
             if (!_vitality.Hit(damage, Time.time)) return;
+            _shotFrom.Value = from;
             _down.Value = true;
             _armed.Value = false;
             _target = null;
@@ -261,18 +291,8 @@ namespace VRFPS.Combat
 
         void LateUpdate()
         {
-            if (!IsSpawned || !Gun) return;
+            if (!IsSpawned || !Gun || _down.Value) return;
             float dt = Time.deltaTime;
-            // Posé debout puis basculé d'un bloc sur le dos : les pièces suivent leur parent.
-            Visual.localRotation = Quaternion.identity;
-            Visual.localPosition = Vector3.zero;
-            if (_down.Value) _fall = Mathf.MoveTowards(_fall, 1f, dt / FallSeconds);
-            else if (_fall > 0f)
-            {
-                _fall = 0f;
-                _feet = default;
-                _shownLook = _look.Value;
-            }
             float k = 1f - Mathf.Exp(-18f * dt);
             _shownLook = new Vector2(Mathf.LerpAngle(_shownLook.x, _look.Value.x, k), Mathf.LerpAngle(_shownLook.y, _look.Value.y, k));
             _shownArmed = Mathf.MoveTowards(_shownArmed, _armed.Value ? 1f : 0f, dt * 4f);
@@ -295,12 +315,9 @@ namespace VRFPS.Combat
                 foreach (var r in Visual.GetComponentsInChildren<Renderer>(true))
                     VRFPS.Sights.HeatSource.Set(r, r.transform.IsChildOf(Gun.transform) ? 0f : HeatModel.Player);
             }
-            if (_fall <= 0f) return;
-            Visual.localRotation = Quaternion.AngleAxis(-86f * _fall * _fall, yaw * Vector3.right);
-            Visual.localPosition = Vector3.up * (0.16f * _fall);
         }
 
-        /// <summary>Arme au repos (canon vers le sol, en travers), levée vers ce qu'il regarde, ou lâche quand il tombe.</summary>
+        /// <summary>Arme au repos (canon vers le sol, en travers), ou levée vers ce qu'il regarde.</summary>
         void PoseGun(Pose eyes, Quaternion yaw)
         {
             var grip = Gun.GripPoint.localPosition;
@@ -314,9 +331,6 @@ namespace VRFPS.Combat
             var ready = DesktopAim.Hip(eyes, grip, muzzle, true, eyes.position + eyes.rotation * Vector3.forward * 30f);
             float up = Mathf.SmoothStep(0f, 1f, _shownArmed);
             Gun.transform.SetPositionAndRotation(Vector3.Lerp(rest.position, ready.position, up), Quaternion.Slerp(rest.rotation, ready.rotation, up));
-            if (_fall <= 0f) return;
-            var limp = Hold(new Vector3(0.10f, -0.55f, 0.22f), new Vector3(-0.6f, -1f, 0.05f)); // à terre : en travers du ventre
-            Gun.transform.SetPositionAndRotation(Vector3.Lerp(Gun.transform.position, limp.position, _fall), Quaternion.Slerp(Gun.transform.rotation, limp.rotation, _fall));
         }
 
         Pose SupportHand()
