@@ -38,7 +38,7 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - [ ] Départ au pistolet avec un seul chargeur ; un chargeur de pistolet dans l'abri. Trop peu, assez ?
 - [ ] Prendre sur une caisse à la main : arme (bande rouge), viseur (bleue), chargeur ou cartouches (jaune, vont seuls au plastron).
 - [ ] Les armes sont dans les bâtiments : assez faciles à trouver ? caisses jamais dans le passage ?
-- [ ] Les bots commencent aussi au pistolet, puis ont leur arme.
+- [ ] Les bots commencent aussi au pistolet, puis vont à pied chercher une arme dans sa caisse, qui se vide.
 
 ## Décor (étape 6)
 - [ ] Façades, volets, balcons, toits, voitures, rues, herbe, intérieurs : ce qui fait encore « simpliste ».
