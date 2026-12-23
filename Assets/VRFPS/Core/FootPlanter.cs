@@ -51,7 +51,7 @@ namespace VRFPS.Core
         /// <summary>Saut au-delà duquel les pieds sont reposés d'un coup (téléportation, apparition), m.</summary>
         public const float SnapDistance = 1.0f;
         /// <summary>Vitesse retenue au plus (m/s) et rapidité du lissage (1/s).</summary>
-        public const float MaxSpeed = 3f, SpeedSmoothing = 10f;
+        public const float MaxSpeed = 4.5f, SpeedSmoothing = 10f;
 
         /// <summary>Avance du point d'arrivée d'un pas sur la place idéale en marche, au plus (m).</summary>
         public const float MaxLead = 0.15f;

@@ -86,6 +86,8 @@ namespace VRFPS.Audio
         public float MinSpeed = 0.25f;
         /// <summary>Au-delà (m/s), c'est un saut de repère, pas une marche.</summary>
         public float MaxSpeed = 5f;
+        /// <summary>Allure à partir de laquelle la foulée s'allonge (m/s).</summary>
+        const float LongStrideFrom = 2.4f;
 
         Vector3 _last;
         bool _hasLast, _moving;
@@ -114,8 +116,10 @@ namespace VRFPS.Audio
                 _acc = Mathf.Max(_acc, Stride * 0.5f);
             }
             _acc += meters;
-            if (_acc < Stride) return false;
-            _acc -= Stride;
+            // En courant, la foulée s'allonge au lieu de crépiter.
+            float stride = Stride * Mathf.Clamp(speed / LongStrideFrom, 1f, 1.7f);
+            if (_acc < stride) return false;
+            _acc -= stride;
             return true;
         }
     }

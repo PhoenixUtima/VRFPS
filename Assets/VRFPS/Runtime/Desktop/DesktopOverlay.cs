@@ -9,7 +9,7 @@ namespace VRFPS.Desktop
     public class DesktopOverlay : MonoBehaviour
     {
         const string Help =
-            "ZQSD  se déplacer        C  s'accroupir\n" +
+            "ZQSD  se déplacer        Maj  courir        C  s'accroupir\n" +
             "Souris  regarder         Clic gauche  tirer, cliquer un écran        Clic droit  viser\n" +
             "1  arme du dos (droite)   2  arme du dos (gauche)   3  pistolet        même touche : ranger\n" +
             "R  recharger    F  armer / pomper / verrou    V  mode de tir    B  arrêtoir\n" +

@@ -124,6 +124,27 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Run_GoesTwiceAsFast_ButNotWhileAiming()
+        {
+            var loco = _p.GetComponentInChildren<VRFPS.Player.RigLocomotion>();
+            _p.Look(new Vector2(-90f, 0f)); // le long du stand, dos au râtelier
+            _p.Move = Vector2.up;
+            _p.Sprint = true;
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsTrue(loco.Running);
+            var from = _p.transform.position;
+            float t0 = Time.time;
+            yield return new WaitForSeconds(0.25f);
+            float speed = Vector3.ProjectOnPlane(_p.transform.position - from, Vector3.up).magnitude / (Time.time - t0);
+            Assert.AreEqual(RunRules.Run, speed, 0.4f);
+            _p.Aim = true;
+            yield return null; yield return null;
+            Assert.IsFalse(loco.Running, "en visant, on marche");
+            _p.Aim = _p.Sprint = false;
+            _p.Move = Vector2.zero;
+        }
+
+        [UnityTest]
         public IEnumerator Keys_DriveThePlayer()
         {
             var controls = _p.GetComponent<DesktopControls>();
@@ -140,13 +161,14 @@ namespace VRFPS.Tests
             {
                 var from = HolsterOf(WeaponId.Pistol);
                 Assert.AreEqual(WeaponLocation.Thigh, from);
-                InputSystem.QueueStateEvent(keys, new KeyboardState(Key.W, Key.Digit3));
+                InputSystem.QueueStateEvent(keys, new KeyboardState(Key.W, Key.Digit3, Key.LeftShift));
                 InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(100f, 0f) }.WithButton(MouseButton.Right));
                 InputSystem.Update();
                 float yaw = _p.Eye.rotation.eulerAngles.y;
                 Assert.IsTrue(keys.wKey.isPressed, "clavier de test lu");
                 controls.Read(keys, mouse);
                 Assert.AreEqual(Vector2.up, _p.Move);
+                Assert.IsTrue(_p.Sprint, "Maj : court");
                 Assert.IsTrue(_p.Aim);
                 Assert.IsFalse(_p.Fire);
                 Assert.IsTrue(_p.Busy, "3 : dégaine");

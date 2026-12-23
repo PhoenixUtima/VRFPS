@@ -27,7 +27,7 @@ namespace VRFPS.Desktop
             {
                 // Souris libre : rien ne bouge ; un clic dans la fenêtre la reprend (sans tirer).
                 Player.Move = Vector2.zero;
-                Player.Fire = Player.Aim = false;
+                Player.Fire = Player.Aim = Player.Sprint = false;
                 if (Application.isFocused && mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
                 return;
             }
@@ -39,6 +39,7 @@ namespace VRFPS.Desktop
         {
             Player.Look(mouse.delta.ReadValue() * (Sensitivity * Mathf.Lerp(1f, AimFactor, Player.Aiming)));
             Player.Move = new Vector2(Axis(keys.dKey, keys.aKey), Axis(keys.wKey, keys.sKey));
+            Player.Sprint = keys.leftShiftKey.isPressed;
             Player.Fire = mouse.leftButton.isPressed;
             Player.Aim = mouse.rightButton.isPressed;
             if (keys.cKey.wasPressedThisFrame) Player.Crouch = !Player.Crouch;

@@ -121,7 +121,7 @@ namespace VRFPS.Tests
         /// portée de la jambe (±33 cm sous la hanche), dès le premier pas.
         /// </summary>
         [Test]
-        public void SuddenStart_PlantedFeet_StayWithinLegReach([Values(0.5f, 1f, 2f, 3f)] float speed, [Values(0f, 90f)] float heading)
+        public void SuddenStart_PlantedFeet_StayWithinLegReach([Values(0.5f, 1f, 2f, 3f, RunRules.Run)] float speed, [Values(0f, 90f)] float heading)
         {
             var s = Run(default, Vector3.zero, 0f, 0.2f);
             var dir = Quaternion.Euler(0f, heading, 0f) * Vector3.forward;

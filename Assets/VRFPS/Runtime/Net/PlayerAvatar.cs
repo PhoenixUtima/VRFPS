@@ -16,7 +16,6 @@ namespace VRFPS.Net
         public Transform Head;
         public Transform LeftHand;
         public Transform RightHand;
-        public GameObject HeadVisual;
         /// <summary>Repère de prise de chaque main (enfant de la main) : avant = direction du tir, haut = dessus de l'arme.</summary>
         public Transform LeftGrip;
         public Transform RightGrip;
@@ -51,7 +50,6 @@ namespace VRFPS.Net
             }
             Local = this;
             _inputs = FindAnyObjectByType<PlayerInputs>();
-            if (HeadVisual) HeadVisual.SetActive(false); // on ne voit pas sa propre tête
         }
 
         public override void OnNetworkDespawn()

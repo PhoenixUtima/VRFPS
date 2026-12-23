@@ -79,7 +79,7 @@ de détail de loin (« plus tu zoomes, plus c'est précis »).
 - **Plan** `Core/City/` (calcul pur) : `CityPlan(graine)` → rues, bâtiments (`CityBuilding`, cases de 3 m, jusqu'à 8 étages, escaliers, toits, ruines), débris,
   arbres, 10 abris de départ, terrain aplani sous chaque emprise. Rien n'est posé sans passer par `Free`. Genres : Clearing, Hamlet, Town, Dense.
 - **Construction** `Runtime/City/` : `City` (objet réseau de la scène Range) partage la seule graine ; `CityMesher` fond les pièces par quartier de 50 m ; le stand
-  est désactivé. Toute partie autre que « Stand de tir » se joue en ville. Une empreinte vérifie que l'invité a la même ville (sinon erreur au journal).
+  est désactivé. La carte se choisit dans « Créer une partie » (`MatchSetup.Map` : stand, ville au hasard, ou un genre ; l'hôte cherche une graine de ce genre, `CityPlan.SeedOf`). Une empreinte vérifie que l'invité a la même ville (sinon erreur au journal).
 - **Étape 6** : changer l'apparence des `CityPiece` (matière, forme) dans `CityMesher` et `CityAssets`, sans toucher aux places.
 - **Étape 5** : en attendant, râtelier et casier suivent le joueur dans son abri ; bac à munitions dans les 10 abris (`AmmoCrate.AddCopy`).
   `CityBuilding.Rooms()` donne un point par étage, utile pour poser les armes à l'intérieur.
@@ -95,7 +95,18 @@ de détail de loin (« plus tu zoomes, plus c'est précis »).
 | Hameau (210 arbres), 2 joueurs + 8 bots | 3,7 / 4,9 ms |
 | Construction de la ville | 0,4 à 1,2 s |
 
-Pas mesuré au casque. Question à lui poser : vitesse de marche au joystick (2 m/s, soit 2 min 30 pour traverser la carte).
+Pas mesuré au casque.
+- **Course** (demandée le 2026-12-23) : `Core/RunRules`, 4 m/s au lieu de 2, vers l'avant seulement. Manette : appui sur le joystick gauche (nouvel appui ou joystick lâché : arrêt).
+  Clavier : Maj tenue, pas en visant ni accroupi.
+
+### Ses retours sur la ville (2026-12-23)
+Fluidité bonne, arbres « plutôt bien », bâtiments encore simplistes (à améliorer plus tard, étape 6). Fusion pas encore demandée ni accordée.
+- **Taches de sang** : du côté d'où vient le tir (haut = devant, bas = derrière). Son choix : la tache **ne bouge pas** quand il se tourne, elle reste où
+  elle est apparue, puis s'efface (`HurtMarks`, `HurtSide`).
+- **Tête des autres joueurs** : l'ancien cube provisoire (`HeadVisual`) cachait la vraie tête, retiré ; la tête vient de `PlayerBody`.
+- **À faire (demandé, « peut-être plus tard ») : animation de mort.** Aujourd'hui l'écran s'assombrit 3 s puis on revient : « pas réaliste, pas beau ». Il veut voir son
+  personnage chuter, en première ou en troisième personne. Conseil donné : troisième personne (une chute en première personne donne la nausée au casque),
+  tireur indiqué, court fondu avant le retour. Son choix à confirmer. Départ : `PlayerHealth.ShowVeil`/`OutSeconds`, `PlayerBody`, chute de `Bot`.
 
 ### Étapes 4 à 6
 Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/2026-12-10-modes-de-jeu-demande.md`.

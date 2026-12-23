@@ -65,7 +65,7 @@ namespace VRFPS.Desktop
 
         /// <summary>Déplacement : x à droite, y en avant.</summary>
         public Vector2 Move;
-        public bool Fire, Aim, Crouch;
+        public bool Fire, Aim, Crouch, Sprint;
 
         /// <summary>Tourne le regard (degrés) : x vers la droite, y vers le haut.</summary>
         public void Look(Vector2 degrees)
@@ -196,6 +196,7 @@ namespace VRFPS.Desktop
             _eyes = Mathf.MoveTowards(_eyes, Crouch ? CrouchedEyes : StandingEyes, CrouchSpeed * dt);
             ApplyHead();
             _pad.Move = Vector2.ClampMagnitude(Move, 1f);
+            _pad.Run = Sprint && !Crouch && !Aim;
             _aim = Mathf.MoveTowards(_aim, Aim && (!Busy || _auto) ? 1f : 0f, dt / AimSeconds);
             PoseWeapon();
             foreach (var h in Hands) StepHand(h, dt);

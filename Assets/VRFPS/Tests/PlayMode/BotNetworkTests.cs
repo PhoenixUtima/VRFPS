@@ -47,7 +47,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(host.Weapon, guest.Weapon);
             Assert.IsTrue(guest.Gun);
             Assert.IsFalse(Ballistics.Combatants.Contains(guest), "seul l'hôte compte les coups");
-            host.ServerHit(500f);
+            host.ServerHit(500f, Vector3.zero);
             yield return WaitForConditionOrTimeOut(() => guest.Down);
             AssertOnTimeout("l'invité ne le voit pas tomber");
             yield return new WaitForSeconds(Bot.FallSeconds + 0.2f);

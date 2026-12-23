@@ -106,7 +106,7 @@ namespace VRFPS.Combat
             _nextMove = 0f;
         }
 
-        public void ServerHit(float damage)
+        public void ServerHit(float damage, Vector3 from)
         {
             if (!_vitality.Hit(damage, Time.time)) return;
             _down.Value = true;

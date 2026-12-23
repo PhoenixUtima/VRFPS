@@ -58,11 +58,13 @@ namespace VRFPS.Tests
         {
             var m = new StartMenuModel();
             Press(m, StartAction.OpenCreate);
+            Assert.AreEqual(MatchMap.AnyCity, m.Setup.Map, "une ville, sauf choix contraire");
+            Press(m, StartAction.Map, (int)MatchMap.Hamlet);
             Press(m, StartAction.Opposition, (int)Opposition.PlayersVsBots);
             Press(m, StartAction.Places, -1);
             Press(m, StartAction.Access, (int)MatchAccess.Internet);
             Assert.AreEqual(StartOrder.Host, Press(m, StartAction.Launch));
-            Assert.AreEqual(new MatchSetup(Opposition.PlayersVsBots, 9, MatchAccess.Internet), m.Setup);
+            Assert.AreEqual(new MatchSetup(Opposition.PlayersVsBots, 9, MatchAccess.Internet, MatchMap.Hamlet), m.Setup);
         }
 
         [Test]

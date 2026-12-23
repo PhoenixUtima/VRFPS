@@ -31,6 +31,8 @@ namespace VRFPS.Player
 
             /// <summary>Joystick gauche.</summary>
             public Vector2 Move;
+            /// <summary>Touche de course tenue.</summary>
+            public bool Run;
 
             public bool Grip(HandSide h) => _grip[(int)h];
             public bool Trigger(HandSide h) => _trigger[(int)h];

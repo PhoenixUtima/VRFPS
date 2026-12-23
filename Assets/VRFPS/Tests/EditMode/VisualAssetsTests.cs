@@ -35,6 +35,13 @@ namespace VRFPS.Tests
         // ---------- Armes ----------
 
         [Test]
+        public void PlayerHead_HasNoPlaceholderCube()
+        {
+            var head = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Player.prefab").transform.Find("Head");
+            Assert.IsEmpty(head.GetComponentsInChildren<Renderer>(true), "la tête vient de PlayerBody (cagoule et casque)");
+        }
+
+        [Test]
         public void Weapons_HaveDetailedMeshes_InTriangleBudget()
         {
             foreach (var v in Weapons())

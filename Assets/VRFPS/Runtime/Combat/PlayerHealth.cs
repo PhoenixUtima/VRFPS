@@ -25,6 +25,10 @@ namespace VRFPS.Combat
         PlayerAvatar _avatar;
         PlayerBody _body;
         float _outUntil, _flash;
+        int _markedAt = -1;
+        Vector3 _markedFrom;
+        /// <summary>Taches de sang du côté des tirs reçus (chez ce joueur, dès le premier).</summary>
+        public HurtMarks Marks { get; private set; }
         Volume _volume;
         VolumeProfile _profile;
         ColorAdjustments _color;
@@ -57,20 +61,37 @@ namespace VRFPS.Combat
             Ballistics.Unregister(this);
             _health.OnValueChanged -= OnHealth;
             if (_volume) Destroy(_volume.gameObject);
+            if (Marks) Destroy(Marks.gameObject);
             if (_profile) Destroy(_profile);
         }
 
-        public void ServerHit(float damage)
+        public void ServerHit(float damage, Vector3 from)
         {
+            float before = _vitality.Health;
             if (_vitality.Hit(damage, Time.time)) _outUntil = Time.time + OutSeconds;
             _health.Value = _vitality.Health;
+            if (_vitality.Health >= before || (_markedAt == Time.frameCount && _markedFrom == from)) return; // une cartouche : un message, pas un par plomb
+            _markedAt = Time.frameCount;
+            _markedFrom = from;
+            HurtFromRpc(from);
+        }
+
+        [Rpc(SendTo.Owner)]
+        void HurtFromRpc(Vector3 from)
+        {
+            if (!Marks) Marks = HurtMarks.Create(_avatar.Head);
+            Marks.Add(from);
         }
 
         void OnHealth(float before, float now)
         {
             if (!IsOwner) return;
             if (now < before) _flash = 1f;
-            if (before <= 0f && now > 0f) GoHome();
+            if (before <= 0f && now > 0f)
+            {
+                if (Marks) Marks.Clear();
+                GoHome();
+            }
         }
 
         static void GoHome()

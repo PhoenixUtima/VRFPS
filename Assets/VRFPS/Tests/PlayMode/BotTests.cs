@@ -175,6 +175,37 @@ namespace VRFPS.Tests
             Assert.AreEqual(Vitality.Max, _health.Health);
         }
 
+        List<byte> HitFromBehind()
+        {
+            var chest = Chest(_p.Eye.position);
+            return Fire(WeaponId.Pistol, chest + _p.Eye.rotation * Vector3.back * 0.35f, chest);
+        }
+
+        /// <summary>Places des taches visibles, vues par la tête : x à droite, y en haut.</summary>
+        Vector2[] MarksInView() => _health.Marks.GetComponentsInChildren<MeshRenderer>()
+            .Select(r => Quaternion.Inverse(PlayerAvatar.Local.Head.rotation) * (r.transform.position - PlayerAvatar.Local.Head.position))
+            .Select(v => new Vector2(v.x, v.y)).ToArray();
+
+        [UnityTest]
+        public IEnumerator Player_HitFromBehind_SeesBloodBelow_AndItStaysThere()
+        {
+            yield return SetBots(1, true);
+            Assert.Contains((byte)ImpactSurface.Body, HitFromBehind());
+            yield return null; yield return null;
+            Assert.AreEqual(1, _health.Marks.Count);
+            var at = MarksInView().Single();
+            Assert.Less(at.y, -0.1f, "derrière : en bas");
+            Assert.Less(Mathf.Abs(at.x), 0.1f);
+            _p.Look(new Vector2(90f, 0f));
+            yield return null; yield return null;
+            Assert.Less(Vector2.Distance(at, MarksInView().Single()), 0.01f, "il se tourne : la tache ne bouge pas");
+            Fire(WeaponId.Pistol, Chest(_p.Eye.position) + Quaternion.Euler(0f, 90f, 0f) * (_p.Eye.rotation * Vector3.forward) * 0.35f, Chest(_p.Eye.position));
+            yield return null; yield return null;
+            Assert.AreEqual(2, _health.Marks.Count, "un tir d'ailleurs : une autre tache");
+            Assert.IsTrue(MarksInView().Any(m => m.x > 0.1f), "celle-ci à droite");
+            yield return Wait(() => _health.Marks.Count == 0, HurtMarks.Hold + HurtMarks.Fade + 0.5f, "effacées");
+        }
+
         [UnityTest]
         public IEnumerator Player_HitToZero_GoesBackToTheLane_WithFullHealth()
         {

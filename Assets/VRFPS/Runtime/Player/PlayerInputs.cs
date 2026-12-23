@@ -23,9 +23,13 @@ namespace VRFPS.Player
         readonly InputAction[] _grip = new InputAction[2];
         readonly InputAction[] _trigger = new InputAction[2];
         readonly InputAction[] _tracked = new InputAction[2];
-        InputAction _a, _x, _b, _menu, _move, _turn;
+        InputAction _a, _x, _b, _menu, _move, _turn, _run;
 
         public Vector2 Move => Virtual != null ? Virtual.Move : _move?.ReadValue<Vector2>() ?? Vector2.zero;
+        /// <summary>Joystick gauche enfoncé à cette image : lance ou arrête la course.</summary>
+        public bool RunPressed => Virtual == null && _run != null && _run.WasPressedThisFrame();
+        /// <summary>Touche de course tenue (clavier).</summary>
+        public bool RunHeld => Virtual != null && Virtual.Run;
         public Vector2 Turn => Virtual != null ? Vector2.zero : _turn?.ReadValue<Vector2>() ?? Vector2.zero;
         public bool GripHeld(HandSide h) => Virtual != null ? Virtual.Grip(h) : _grip[(int)h]?.IsPressed() ?? false;
         public bool TriggerHeld(HandSide h) => Virtual != null ? Virtual.Trigger(h) : _trigger[(int)h]?.IsPressed() ?? false;
@@ -106,6 +110,7 @@ namespace VRFPS.Player
             _x = Button("X", $"{Dev(HandSide.Left)}/{{PrimaryButton}}", () => FireModePressed?.Invoke(HandSide.Left), null);
             _b = Button("B", $"{Dev(HandSide.Right)}/{{SecondaryButton}}", () => BoltCatchPressed?.Invoke(), null);
             _menu = Button("Menu", $"{Dev(HandSide.Left)}/{{MenuButton}}", () => MenuPressed?.Invoke(), null); // ≡
+            _run = Button("Run", $"{Dev(HandSide.Left)}/{{Primary2DAxisClick}}", null, null);
             _move = new InputAction("Move", InputActionType.Value, $"{Dev(HandSide.Left)}/{{Primary2DAxis}}", expectedControlType: "Vector2");
             _turn = new InputAction("Turn", InputActionType.Value, $"{Dev(HandSide.Right)}/{{Primary2DAxis}}", expectedControlType: "Vector2");
             CreateAnalogActions();
@@ -128,7 +133,7 @@ namespace VRFPS.Player
             foreach (var a in _grip) if (a != null) f(a);
             foreach (var a in _trigger) if (a != null) f(a);
             foreach (var a in _tracked) if (a != null) f(a);
-            foreach (var a in new[] { _a, _x, _b, _menu, _move, _turn }) if (a != null) f(a);
+            foreach (var a in new[] { _a, _x, _b, _menu, _move, _turn, _run }) if (a != null) f(a);
             foreach (var a in _gripAxis) if (a != null) f(a);
             foreach (var a in _triggerAxis) if (a != null) f(a);
             foreach (var a in _thumbTouch) if (a != null) f(a);

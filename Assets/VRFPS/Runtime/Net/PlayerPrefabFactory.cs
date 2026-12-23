@@ -37,8 +37,6 @@ namespace VRFPS.Net
             root.AddComponent<VRFPS.UI.ShellCounter>();
 
             avatar.Head = Tracked(root.transform, "Head");
-            avatar.HeadVisual = Visual(avatar.Head, "HeadVisual", PrimitiveType.Cube,
-                new Vector3(0.18f, 0.22f, 0.22f), new Vector3(0f, 0f, -0.05f));
             avatar.LeftHand = Tracked(root.transform, "LeftHand");
             avatar.RightHand = Tracked(root.transform, "RightHand");
             avatar.LeftGrip = GripFrame(avatar.LeftHand, "LeftGrip");
@@ -73,17 +71,6 @@ namespace VRFPS.Net
             nt.InLocalSpace = false;
             nt.Interpolate = true;
             return go.transform;
-        }
-
-        static GameObject Visual(Transform parent, string name, PrimitiveType type, Vector3 scale, Vector3 localPos)
-        {
-            var go = GameObject.CreatePrimitive(type);
-            go.name = name;
-            Object.DestroyImmediate(go.GetComponent<Collider>());
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.transform.localScale = scale;
-            return go;
         }
     }
 }

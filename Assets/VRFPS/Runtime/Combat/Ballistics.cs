@@ -14,7 +14,8 @@ namespace VRFPS.Combat
         /// <summary>En jeu : ni à terre, ni hors combat (un joueur au stand sans bots ne l'est pas).</summary>
         bool Alive { get; }
         bool IsBot { get; }
-        void ServerHit(float damage);
+        /// <param name="from">D'où le tir est parti (monde).</param>
+        void ServerHit(float damage, Vector3 from);
     }
 
     /// <summary>Trajet d'une balle sur l'hôte : le décor, puis les corps qui sont devant.</summary>
@@ -73,7 +74,7 @@ namespace VRFPS.Combat
                 points.Add(origin + direction * reach);
                 normals.Add(-direction);
                 kinds.Add((byte)ImpactSurface.Body);
-                body.ServerHit(Vitality.Damage(spec.DamagePerPellet, zone));
+                body.ServerHit(Vitality.Damage(spec.DamagePerPellet, zone), origin);
                 return;
             }
             if (!wall) return;

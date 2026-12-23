@@ -46,7 +46,7 @@ namespace VRFPS.Urban
         readonly List<Object> _owned = new List<Object>();
         Transform _root;
 
-        static bool Wanted => SessionSettings.Match.Opposition != Opposition.Range || DesktopMode.Launch.City.HasValue;
+        static bool Wanted => SessionSettings.Match.Map != MatchMap.Range || DesktopMode.Launch.City.HasValue;
 
         void Awake() => Current = this;
 
@@ -56,7 +56,7 @@ namespace VRFPS.Urban
             if (IsServer && Wanted)
             {
                 int asked = DesktopMode.Launch.City ?? 0;
-                _seed.Value = asked != 0 ? asked : Random.Range(1, int.MaxValue);
+                _seed.Value = asked != 0 ? asked : CityPlan.SeedOf(Random.Range(1, int.MaxValue), MatchRules.Style(SessionSettings.Match.Map));
             }
             if (Seed != 0) StartCoroutine(Raise(Seed));
         }

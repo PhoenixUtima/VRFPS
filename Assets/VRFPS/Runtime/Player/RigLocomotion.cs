@@ -8,7 +8,8 @@ namespace VRFPS.Player
     {
         public PlayerInputs Inputs;
         public Transform Head;
-        public float Speed = 2f;
+        /// <summary>Allure de marche (m/s) ; la course la double (<see cref="VRFPS.Core.RunRules"/>).</summary>
+        public float Speed = VRFPS.Core.RunRules.Walk;
         public float SnapAngle = 45f;
         public float Deadzone = 0.15f;
         public float Gravity = 9.81f;
@@ -19,6 +20,8 @@ namespace VRFPS.Player
         CharacterController _cc;
         float _vy;
         bool _turnArmed = true;
+        readonly VRFPS.Core.RunRules _run = new VRFPS.Core.RunRules();
+        public bool Running => _run.Running;
         readonly VRFPS.Core.HeadHeading _heading = new VRFPS.Core.HeadHeading();
 
         /// <summary>Direction de marche, joystick vers l'avant : cap de la tête, juste même tête baissée de plus de 90°.</summary>
@@ -48,7 +51,7 @@ namespace VRFPS.Player
             _heading.Update(Head.rotation, dt);
             var fwd = Forward;
             var right = Vector3.Cross(Vector3.up, fwd);
-            var velocity = (fwd * stick.y + right * stick.x) * Speed;
+            var velocity = (fwd * stick.y + right * stick.x) * _run.Update(stick, Inputs.RunPressed, Inputs.RunHeld, true, Speed, dt);
             _vy = _cc.isGrounded ? -1f : _vy - Gravity * dt;
             _cc.Move((velocity + Vector3.up * _vy) * dt);
 

@@ -9,6 +9,9 @@ namespace VRFPS.Core
     /// <summary>Qui peut entrer : ce PC seulement, le réseau local, ou Internet par un pont.</summary>
     public enum MatchAccess : byte { Solo, Lan, Internet }
 
+    /// <summary>Où l'on joue : le stand, ou une ville nouvelle, d'un genre au hasard ou choisi.</summary>
+    public enum MatchMap : byte { Range, AnyCity, Clearing, Hamlet, Town, Dense }
+
     /// <summary>Partie choisie au menu de démarrage.</summary>
     public readonly struct MatchSetup : IEquatable<MatchSetup>
     {
@@ -17,19 +20,22 @@ namespace VRFPS.Core
         public int Places { get; }
         public MatchAccess Access { get; }
 
-        public MatchSetup(Opposition opposition, int places, MatchAccess access)
+        public MatchMap Map { get; }
+
+        public MatchSetup(Opposition opposition, int places, MatchAccess access, MatchMap map = MatchMap.Range)
         {
             Opposition = opposition;
             Places = Math.Max(MatchRules.MinPlaces, Math.Min(MatchRules.MaxPlaces, places));
             Access = access;
+            Map = map;
         }
 
         /// <summary>Le stand, 10 places, sur ce PC.</summary>
         public static MatchSetup Range => new MatchSetup(Opposition.Range, MatchRules.MaxPlaces, MatchAccess.Solo);
 
-        public bool Equals(MatchSetup o) => Opposition == o.Opposition && Places == o.Places && Access == o.Access;
+        public bool Equals(MatchSetup o) => Opposition == o.Opposition && Places == o.Places && Access == o.Access && Map == o.Map;
         public override bool Equals(object obj) => obj is MatchSetup o && Equals(o);
-        public override int GetHashCode() => ((int)Opposition * 31 + Places) * 31 + (int)Access;
+        public override int GetHashCode() => (((int)Opposition * 31 + Places) * 31 + (int)Access) * 31 + (int)Map;
     }
 
     /// <summary>Places, bots et camps (calculs purs, tenus par l'hôte).</summary>
@@ -37,9 +43,14 @@ namespace VRFPS.Core
     {
         public const int MinPlaces = 2, MaxPlaces = 10;
 
-        static readonly string[] OppositionNames = { "Aucun (stand)", "J vs Bots", "J vs J/Bots", "J vs J" };
+        static readonly string[] OppositionNames = { "Aucun", "J vs Bots", "J vs J/Bots", "J vs J" };
         static readonly string[] AccessNames = { "Moi seul", "Réseau local", "Internet" };
 
+        static readonly string[] MapNames = { "Stand", "Au hasard", "Clairière", "Hameau", "Bourg", "Dense" };
+
+        public static string Name(MatchMap m) => MapNames[(int)m];
+        /// <summary>Genre de ville demandé ; null : au hasard (ou pas de ville).</summary>
+        public static CityStyle? Style(MatchMap m) => m < MatchMap.Clearing ? (CityStyle?)null : (CityStyle)(m - MatchMap.Clearing);
         public static string Name(Opposition o) => OppositionNames[(int)o];
         public static string Name(MatchAccess a) => AccessNames[(int)a];
 

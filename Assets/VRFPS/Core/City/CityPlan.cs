@@ -79,13 +79,30 @@ namespace VRFPS.Core
 
         public CityPlan(int seed) : this(seed, null) { }
 
+        static CityStyle Draw(CityRandom rng)
+        {
+            float roll = rng.Range(0f, 1f);
+            return roll < 0.17f ? CityStyle.Clearing : roll < 0.42f ? CityStyle.Hamlet : roll < 0.72f ? CityStyle.Town : CityStyle.Dense;
+        }
+
+        /// <summary>Genre de la ville de cette graine, sans la dessiner.</summary>
+        public static CityStyle StyleOf(int seed) => Draw(new CityRandom(seed));
+
+        /// <summary>Première graine à partir de celle-ci qui donne ce genre de ville ; null : n'importe lequel.</summary>
+        public static int SeedOf(int from, CityStyle? style)
+        {
+            int seed = from;
+            while (style.HasValue && StyleOf(seed) != style.Value) seed = seed == int.MaxValue ? 1 : seed + 1;
+            return seed;
+        }
+
         /// <param name="style">Genre imposé (essais) ; null : tiré de la graine.</param>
         public CityPlan(int seed, CityStyle? style)
         {
             Seed = seed;
             _rng = new CityRandom(seed);
-            float roll = _rng.Range(0f, 1f);
-            Style = style ?? (roll < 0.17f ? CityStyle.Clearing : roll < 0.42f ? CityStyle.Hamlet : roll < 0.72f ? CityStyle.Town : CityStyle.Dense);
+            var drawn = Draw(_rng);
+            Style = style ?? drawn;
             Paved = Style >= CityStyle.Town;
             _ruins = _rng.Chance(0.3f) ? _rng.Range(0.25f, 0.6f) : _rng.Range(0f, 0.15f); // parfois une ville en ruine
             int buildings, debris, trees;

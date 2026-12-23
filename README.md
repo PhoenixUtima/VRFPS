@@ -25,6 +25,7 @@ et lit son HUD dans le viseur ou, sinon, sur une visière façon Tony Stark.
 | Action | Commande |
 |---|---|
 | Se déplacer (fluide, sans téléportation) | joystick gauche, relatif au regard, 2 m/s |
+| Courir | appui sur le joystick gauche en avançant, 4 m/s ; nouvel appui ou joystick lâché : arrêt |
 | Tourner | joystick droit, crans de 45° |
 | Tenir l'arme par la poignée | gâchette latérale, la main **au contact** de la poignée |
 | Tenir le canon (deux mains) | gâchette latérale de l'autre main, **au contact** du garde-main |
@@ -96,6 +97,7 @@ sont ceux du jeu VR. Cliquer dans la fenêtre pour jouer.
 | Touche | Action |
 |---|---|
 | ZQSD, souris | se déplacer, regarder |
+| Maj (tenue) | courir, vers l'avant ; pas en visant ni accroupi |
 | Clic gauche / droit | tirer ou cliquer un écran / viser |
 | 1, 2, 3 | arme du dos à droite, à gauche, pistolet (même touche : ranger) |
 | R | recharger (fusil à pompe : cartouche par cartouche, tirer pour arrêter) |

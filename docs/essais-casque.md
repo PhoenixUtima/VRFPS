@@ -12,14 +12,16 @@ Lancer : `tools\jouer.cmd`, choix casque.
 - [ ] On entend les pas des autres joueurs et des bots, au bon endroit.
 
 ## Ville (nouveau, 2026-12-23)
-Créer une partie (tout sauf « Stand de tir »), en relancer plusieurs : chaque ville est différente.
+« Créer une partie », ligne « Carte », puis « Lancer ». En relancer plusieurs : chaque ville est différente. Adversaires « Aucun » : visite tranquille.
 - [ ] Image fluide dans une ville dense et dans une ville boisée ; pas de secousse pendant la construction (1 s au début).
 - [ ] Abri de départ : râtelier, casier et munitions à portée de main, comme au stand.
 - [ ] Entrer dans un bâtiment, monter l'escalier jusqu'au toit, redescendre : on ne se coince pas, pas d'à-coups.
 - [ ] Arbres : assez réalistes ? changement de détail visible en approchant ou à la lunette ?
-- [ ] Taille de la carte et vitesse de marche : trop lent à pied ?
+- [ ] Course (appui sur le joystick gauche en avançant) : bonne vitesse, pas de malaise, pieds et bruits de pas naturels ?
 - [ ] Assez de couverts, dénivelé suffisant, équilibre entre villes vides et villes pleines.
 - [ ] Bots : on les croise assez souvent, ils entrent dans les bâtiments.
+- [ ] Taches de sang du côté du tir (haut = devant, bas = derrière) : visibles au casque sans gêner ?
+- [ ] À plusieurs : la tête des autres (cagoule, casque), plus de cube.
 - [ ] Hors combat : retour dans un autre abri, loin des autres.
 
 ## Démarrage

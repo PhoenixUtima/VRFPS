@@ -348,7 +348,6 @@ namespace VRFPS.EditorTools
 
             var root = new GameObject("Player");
             VRFPS.Net.PlayerPrefabFactory.Populate(root);
-            root.GetComponent<VRFPS.Net.PlayerAvatar>().HeadVisual.SetActive(false); // ancien cube de tête
             var body = root.GetComponent<VRFPS.Net.PlayerBody>();
             body.Outfit = PrefabBuilder.BodyOutfit;
             body.Gear = PrefabBuilder.BodyGear;
@@ -517,7 +516,6 @@ namespace VRFPS.EditorTools
                 var p = new GameObject("Player" + i);
                 crowd.Add(p);
                 VRFPS.Net.PlayerPrefabFactory.Populate(p);
-                p.GetComponent<VRFPS.Net.PlayerAvatar>().HeadVisual.SetActive(false);
                 var b = p.GetComponent<VRFPS.Net.PlayerBody>();
                 b.Outfit = PrefabBuilder.BodyOutfit;
                 b.Gear = PrefabBuilder.BodyGear;

@@ -36,6 +36,16 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void SeedOf_GivesTheChosenStyle()
+        {
+            for (var map = MatchMap.Clearing; map <= MatchMap.Dense; map++)
+                foreach (int from in new[] { 1, 500, int.MaxValue })
+                    Assert.AreEqual(map.ToString(), new CityPlan(CityPlan.SeedOf(from, MatchRules.Style(map))).Style.ToString());
+            Assert.IsNull(MatchRules.Style(MatchMap.AnyCity));
+            Assert.AreEqual(42, CityPlan.SeedOf(42, null));
+        }
+
+        [Test]
         public void Seeds_GiveEveryStyle()
         {
             var styles = Enumerable.Range(1, 60).Select(s => new CityPlan(s).Style).GroupBy(s => s).ToDictionary(g => g.Key, g => g.Count());

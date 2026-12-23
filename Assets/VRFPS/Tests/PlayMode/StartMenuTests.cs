@@ -93,6 +93,7 @@ namespace VRFPS.Tests
         public IEnumerator Create_PlaysWithBots_ThenComesBack()
         {
             Press(StartAction.OpenCreate);
+            Press(StartAction.Map, (int)MatchMap.Dense);
             Press(StartAction.Opposition, (int)Opposition.PlayersVsBots);
             for (int i = MatchRules.MaxPlaces; i > 4; i--) Press(StartAction.Places, -1);
             Press(StartAction.Launch);
@@ -104,6 +105,7 @@ namespace VRFPS.Tests
             // La partie se joue en ville : joueur dans un abri de départ, équipement à portée, stand effacé, bots sur le terrain.
             Assert.IsTrue(City.Playing);
             var city = City.Current;
+            Assert.AreEqual(CityStyle.Dense, city.Plan.Style, "carte choisie au menu");
             var rig = UnityEngine.Object.FindAnyObjectByType<PlayerInputs>().transform;
             Assert.Less(Vector3.Distance(rig.position, city.Spawn(PlayerAvatar.Local.Spot).position), 0.5f);
             Assert.Less(Vector3.Distance(WeaponRack.All.Single().transform.position, rig.position), 1.2f);
@@ -135,7 +137,7 @@ namespace VRFPS.Tests
             yield return MenuReady();
             Assert.IsFalse(NetworkManager.Singleton);
             Assert.AreEqual(StartPage.Home, _menu.Model.Page);
-            Assert.AreEqual(Opposition.Range, SessionSettings.Match.Opposition);
+            Assert.AreEqual(MatchSetup.Range, SessionSettings.Match);
         }
 
         [UnityTest]
