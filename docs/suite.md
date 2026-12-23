@@ -2,8 +2,15 @@
 
 Ce fichier remplace la mémoire de la conversation. **Une conversation = une étape.** À la fin d'une étape, mets-le à jour.
 
-**Prochaine étape : corriger `docs/corrections-2026-12-10.md` (4 problèmes graves signalés par l'utilisateur), avec opus. Puis l'étape 3 (ville).**
+**Prochaine étape : attendre son essai au casque du n° 1 corrigé (2026-12-23), puis les n° 2, 3 et 4 de `docs/corrections-2026-12-10.md`, avec opus. Puis l'étape 3 (ville).**
 **Ne pas fusionner dans `feat/proto-vr` ni `master` avant sa validation : il est revenu à 2172594.**
+
+### Fait le 2026-12-23 (sa demande ci-dessous)
+- Cause du n° 1 trouvée dans ses journaux : le casque dit souvent « manette non suivie » ; après 0,5 s l'arme était rangée d'office, et étuis pleins elle restait « en main » dans l'inventaire avec une main déclarée libre → plus aucune prise de cette main. Ce n'était pas le retour au râtelier d'une arme lâchée tôt (3c50a4b), qui n'est pas dans la version d'avant l'avatar, pourtant bloquée aussi. Rangement d'office retiré dans les deux versions : `feat/ratelier` fbdcfa5, `essai/avant-avatar` d09a225.
+- Les deux jeux du bureau reconstruits avec la correction : « VRFPS à tester » (`Builds/Diagnostic`, avec l'avatar et tout) et « VRFPS avant avatar » (dossier principal `Builds/Avant-avatar`), journaux gardés. Icône de « VRFPS avant avatar » changée (étoile, shell32 n° 43) pour les distinguer.
+- Pause demandée : rien d'autre avant son essai.
+
+Sa demande (gardée telle quelle) : je pense avoir trouver la raison du beg, tu t'es obstiné a renvoyeer une arme dans le ratelier si elle venait a etre lachée trop tot, en changeant cette regle qui pourtant je t'avais dit que ce n'etait pas un problème et que je preferait sans, tu as du créer ce bug, qui me desactive toute interaction (sauf avec mon plastron va savoir) bref, dans tout les cas retire moi ca, fait une pause (sauf si je te redis dans le message que tu as eu que je suis pas dispo, ce qui est fort probable me connaissant quoi que on serat mardi a 21h donc ca devrait pas.) puis change l'icone de avant avatar (les deux son bugé donc bon.) change également le à tester avec la meme correction mais avec avatard et tout. MERCI (et a l'avenir ne prend pas forcement un bug pour une erreur, tu sais que les creeper dans minecraft existe pour ça)
 
 ## Pour l'utilisateur : la commande à chaque étape
 1. `/clear`
@@ -15,7 +22,7 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 |---|---|---|---|
 | 1 | Essai réel du pont Cloudflare | opus | fait : on le garde |
 | 2 | Menu de démarrage et parties à 10 avec bots | opus | codé, refusé à l'essai (voir 2 bis) |
-| 2 bis | Corrections de `docs/corrections-2026-12-10.md` | opus | **à faire d'abord** |
+| 2 bis | Corrections de `docs/corrections-2026-12-10.md` | opus | **n° 1 corrigé, à essayer** ; 2, 3, 4 à faire |
 | 3 | Ville de 300 m générée, formes simples, jouable | sonnet | à faire |
 | 4 | Modes : mêlée, équipes, drapeau, survie, zone à tenir, battle royale | opus | à faire |
 | 5 | Armes à l'intérieur, autres objets partout, départ pistolet + 1 chargeur | sonnet | à faire |
