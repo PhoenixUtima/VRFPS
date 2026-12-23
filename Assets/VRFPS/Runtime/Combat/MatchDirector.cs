@@ -52,6 +52,8 @@ namespace VRFPS.Combat
         public static bool Wanted => SessionSettings.Match.Mode != MatchMode.Free;
         /// <summary>Une manche existe, vue de n'importe quelle machine.</summary>
         public static bool Active => Current && Current.IsSpawned && Current.State.Phase != GamePhase.Off;
+        /// <summary>La partie a un mode de jeu, vu de n'importe quelle machine, même avant la première manche.</summary>
+        public static bool HasMode => Current && Current.IsSpawned && Current.State.Mode != MatchMode.Free;
         /// <summary>Hôte : on peut se blesser.</summary>
         public static bool Fighting => Current && Current._game != null && Current._game.Phase == GamePhase.Play;
 
@@ -63,6 +65,8 @@ namespace VRFPS.Combat
         public override void OnNetworkSpawn()
         {
             if (!Current || IsServer) Current = this;
+            // Le mode tout de suite : l'abri d'un invité est vide dès son arrivée.
+            if (IsServer && Wanted) _state.Value = new MatchStateNet { Mode = SessionSettings.Match.Mode, Opposition = SessionSettings.Match.Opposition };
             gameObject.AddComponent<MatchScenery>().Director = this;
             gameObject.AddComponent<MatchHud>().Director = this;
         }
@@ -199,7 +203,7 @@ namespace VRFPS.Combat
 
         void Update()
         {
-            if (!IsSpawned || !IsServer || !Wanted || !City.Playing || !BotDirector.Ready) return;
+            if (!IsSpawned || !IsServer || !Wanted || !City.Playing || !BotDirector.Ready || !LootDirector.Current || !LootDirector.Current.Placed) return;
             Sync();
             if (_game.Phase == GamePhase.Off)
             {
@@ -216,7 +220,7 @@ namespace VRFPS.Combat
             var setup = SessionSettings.Match;
             _game = new MatchGame(setup.Mode, setup.Opposition, setup.Returns) { Base = BaseOf, Place = PlaceOf };
             _game.RoundStarted += PlaceEveryone;
-            _game.Returned += f => Body(f.Id)?.ServerReturn(ReturnPlace(f));
+            _game.Returned += Return;
             _game.Said += s => SayRpc(new FixedString64Bytes(s));
             _game.PhaseChanged += () => Debug.Log($"[VRFPS] manche {_game.Round} ({_game.Mode}) : {_game.Phase}"
                 + (_game.Phase == GamePhase.Over ? $", gagne {_game.Winner}, après {_lastPhase:F0} s" : ""));
@@ -248,6 +252,7 @@ namespace VRFPS.Combat
                     // Un joueur entre toujours debout ; un bot prend l'état de la place qu'il reprend.
                     if (!c.IsBot) f.Up = true;
                     if (_game.Phase == GamePhase.Off) continue;
+                    Equip(c);
                     if (f.Up) c.ServerReturn(ReturnPlace(f)); else if (c is Bot b) b.ServerBench();
                 }
                 f.At = new Vector3(c.Eyes.position.x, c.FeetY, c.Eyes.position.z);
@@ -264,11 +269,35 @@ namespace VRFPS.Combat
         void PlaceEveryone()
         {
             _circleSeed = 0;
+            LootDirector.Current.ServerRenew();
             foreach (var f in _game.Fighters)
             {
                 var c = Body(f.Id);
+                Equip(c);
                 if (f.Up) c?.ServerReturn(ShelterOf(f)); else (c as Bot)?.ServerBench();
             }
+        }
+
+        /// <summary>Départ de manche : un pistolet, un chargeur.</summary>
+        static void Equip(ICombatant c)
+        {
+            if (c is Bot bot) bot.ServerStartKit(_waitsWave);
+            else if (c is Component player) player.GetComponent<Weapons.PlayerLoadout>().ServerStartKit();
+        }
+
+        static bool _waitsWave => Current._game.Mode == MatchMode.Survival;
+
+        void Return(Fighter f)
+        {
+            var c = Body(f.Id);
+            if (c == null) return;
+            if (c is Bot bot) { if (_game.Mode == MatchMode.Survival && _game.Wave > 2) bot.ServerArm(); }
+            else // au moins de quoi tirer
+            {
+                var mags = ((Component)c).GetComponent<Weapons.PlayerMagazines>();
+                if (mags.Server != null && mags.Server.PouchCount(AmmoType.Pistol9) == 0) mags.ServerGiveMag(AmmoType.Pistol9);
+            }
+            c.ServerReturn(ReturnPlace(f));
         }
 
         // ---------- Lieux ----------
@@ -387,6 +416,13 @@ namespace VRFPS.Combat
                 n++;
             }
             while (_flags.Count > n) _flags.RemoveAt(_flags.Count - 1);
+        }
+
+        /// <summary>Annonce chez ce joueur seulement.</summary>
+        public void Tell(string text)
+        {
+            News = text;
+            NewsUntil = Time.time + 2f;
         }
 
         [Rpc(SendTo.Everyone)]

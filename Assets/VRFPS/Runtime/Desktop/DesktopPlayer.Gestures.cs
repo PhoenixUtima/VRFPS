@@ -442,6 +442,7 @@ namespace VRFPS.Desktop
             }
             foreach (var r in WeaponRack.All) if (r) foreach (var s in r.Slots) if (s) Consider(s.position, true);
             foreach (var l in OpticLocker.All) if (l) foreach (var s in l.Slots) if (s) Consider(s.position, false);
+            foreach (var (at, isWeapon) in VRFPS.Urban.LootDirector.Near(eye.position)) Consider(at, isWeapon);
             foreach (var w in DroppedWeapon.On(_avatar.NetworkManager)) if (w.View && w.View.GripPoint) Consider(w.View.GripPoint.position, true);
             foreach (var m in DroppedMagazine.On(_avatar.NetworkManager)) Consider(m.Body ? m.Body.bounds.center : m.transform.position, false);
             foreach (var o in FindObjectsByType<VRFPS.Sights.DroppedOptic>(FindObjectsSortMode.None)) Consider(o.transform.position, false);

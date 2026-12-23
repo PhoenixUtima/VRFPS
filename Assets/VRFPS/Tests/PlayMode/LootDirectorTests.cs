@@ -1,0 +1,180 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using VRFPS.Combat;
+using VRFPS.Core;
+using VRFPS.Desktop;
+using VRFPS.Net;
+using VRFPS.Range;
+using VRFPS.Session;
+using VRFPS.Sights;
+using VRFPS.Urban;
+using VRFPS.Weapons;
+
+namespace VRFPS.Tests
+{
+    /// <summary>Objets à trouver, dans une vraie ville avec un joueur au clavier.</summary>
+    public class LootDirectorTests
+    {
+        const string SceneName = "Range";
+        const int Seed = 1561293967;
+        PlayerLoadout _loadout;
+        PlayerMagazines _mags;
+
+        IEnumerator Open(MatchMode mode, int bots)
+        {
+            DesktopMode.Launch = new LaunchOptions(true, false, "127.0.0.1", TestNetwork.FreePort(), bots, city: Seed, mode: mode);
+            yield return SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Additive);
+            SceneManager.SetActiveScene(SceneManager.GetSceneByName(SceneName));
+            yield return Wait(() => LootDirector.Current && LootDirector.Current.Placed, 60f, "objets posés");
+            foreach (var b in Bots) b.Blind = true;
+            _loadout = PlayerAvatar.Local.GetComponent<PlayerLoadout>();
+            _mags = PlayerAvatar.Local.GetComponent<PlayerMagazines>();
+        }
+
+        [UnityTearDown]
+        public IEnumerator Close()
+        {
+            var nm = NetworkManager.Singleton;
+            if (nm)
+            {
+                nm.Shutdown();
+                yield return Wait(() => !nm.ShutdownInProgress && !nm.IsListening, 5f, "arrêt du réseau");
+                UnityEngine.Object.Destroy(nm.gameObject);
+            }
+            yield return SceneManager.UnloadSceneAsync(SceneName);
+            DesktopMode.Launch = default;
+        }
+
+        static IEnumerator Wait(Func<bool> done, float seconds, string what)
+        {
+            for (float end = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < end;)
+            {
+                if (done()) yield break;
+                yield return null;
+            }
+            Assert.Fail("pas à temps : " + what);
+        }
+
+        static Bot[] Bots => UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None);
+        static List<LootNet> Items { get { var l = new List<LootNet>(); foreach (var i in LootDirector.Current.Items) l.Add(i); return l; } }
+
+        /// <summary>Le joueur se met à côté de cet objet ; rend le point à saisir.</summary>
+        IEnumerator GoTo(int index, Action<Vector3> found)
+        {
+            var n = Items[index];
+            var rig = UnityEngine.Object.FindAnyObjectByType<Player.PlayerInputs>().transform;
+            var body = rig.GetComponent<CharacterController>();
+            body.enabled = false;
+            rig.position = n.At + Quaternion.Euler(0f, n.Yaw, 0f) * Vector3.forward * 0.7f + Vector3.up * 0.05f;
+            body.enabled = true;
+            Vector3? at = null;
+            yield return Wait(() =>
+            {
+                foreach (var (p, _) in LootDirector.Near(Camera.main.transform.position))
+                    if (Vector3.Distance(p, n.At + Vector3.up * LootDirector.CrateHeight) < 0.45f) at = p;
+                return at.HasValue;
+            }, 5f, "objet affiché " + n.Item.Name);
+            found(at.Value);
+        }
+
+        [UnityTest]
+        public IEnumerator Mode_StartsWithAPistol_AndEverythingIsFound()
+        {
+            yield return Open(MatchMode.LastStanding, 2);
+            yield return Wait(() => MatchDirector.Active, 10f, "manche ouverte");
+            yield return new WaitForSeconds(0.5f);
+
+            var items = Items;
+            var arms = items.Where(i => i.Kind == LootKind.Weapon).ToList();
+            Assert.That(arms.Count, Is.InRange(14, 40));
+            foreach (var w in arms) Assert.IsTrue(Physics.Raycast(w.At + Vector3.up * 1f, Vector3.up, 8f), "arme sous un plafond : " + w.At);
+            Assert.Greater(items.Count, 80);
+            foreach (LootKind k in Enum.GetValues(typeof(LootKind))) Assert.IsTrue(items.Any(i => i.Kind == k), "il y a : " + k);
+
+            Assert.IsFalse(WeaponRack.All.Any(r => r && r.gameObject.activeInHierarchy), "pas de râtelier");
+            Assert.IsFalse(OpticLocker.All.Any(l => l && l.gameObject.activeInHierarchy), "pas de casier");
+            var pistol = _loadout.Inventory.All.Single();
+            Assert.AreEqual(WeaponId.Pistol, _loadout.Inventory.Get(pistol).Model);
+            Assert.AreEqual(1, _mags.Server.Magazines.Count, "un seul chargeur, dans le pistolet");
+            Assert.AreEqual(0, _mags.Server.ChestShells);
+            Assert.IsTrue(Bots.All(b => b.Weapon == WeaponId.Pistol), "les bots aussi commencent au pistolet");
+
+            // Une arme : dans la main, et l'objet disparaît pour tous.
+            int rifle = items.FindIndex(i => i.Kind == LootKind.Weapon && i.What == (byte)WeaponId.Rifle);
+            Vector3 at = default;
+            yield return GoTo(rifle, p => at = p);
+            var rail = PlayerAvatar.Local.GetComponent<RailMount>();
+            Assert.IsTrue(LootDirector.TryTake(HandSide.Right, at, _loadout, rail, _mags));
+            yield return null; yield return null;
+            Assert.IsTrue(_loadout.Inventory.InHand(HandSide.Right).HasValue);
+            Assert.IsTrue(Items[rifle].Taken);
+            Assert.IsFalse(LootDirector.TryTake(HandSide.Left, at, _loadout, rail, _mags), "plus rien à prendre");
+
+            // Un chargeur : au plastron.
+            int mag = items.FindIndex(i => i.Kind == LootKind.Magazine && i.What == (byte)AmmoType.Rifle556);
+            yield return GoTo(mag, p => at = p);
+            Assert.IsTrue(LootDirector.TryTake(HandSide.Left, at, _loadout, rail, _mags));
+            yield return null; yield return null;
+            Assert.AreEqual(1, _mags.Server.PouchCount(AmmoType.Rifle556));
+
+            // Un viseur : porté dans la main gauche.
+            int optic = items.FindIndex(i => i.Kind == LootKind.Optic);
+            yield return GoTo(optic, p => at = p);
+            Assert.IsTrue(LootDirector.TryTake(HandSide.Left, at, _loadout, rail, _mags));
+            Assert.AreEqual((Optic)items[optic].What, rail.Carried(HandSide.Left));
+        }
+
+        /// <summary>Le chemin complet du clavier : viser, touche E.</summary>
+        [UnityTest]
+        public IEnumerator Keyboard_TakesWhatItLooksAt()
+        {
+            yield return Open(MatchMode.LastStanding, 1);
+            yield return Wait(() => MatchDirector.Active, 10f, "manche ouverte");
+            yield return new WaitForSeconds(0.5f);
+            var player = UnityEngine.Object.FindAnyObjectByType<DesktopPlayer>();
+            var items = Items;
+            foreach (var kind in new[] { LootKind.Weapon, LootKind.Magazine, LootKind.Shells, LootKind.Optic })
+            {
+                int i = items.FindIndex(n => n.Kind == kind);
+                Vector3 at = default;
+                yield return GoTo(i, p => at = p);
+                player.LookAt(at);
+                yield return null;
+                yield return Wait(() => !player.Busy, 5f, "geste précédent fini");
+                player.LookAt(at);
+                player.Interact();
+                yield return Wait(() => Items[i].Taken, 4f, "pris au clavier : " + items[i].Item.Name + ", " + player.Toast);
+            }
+            Assert.AreEqual((WeaponId)items.First(n => n.Kind == LootKind.Weapon).What, _loadout.SoleModel);
+            Assert.AreEqual(LootRules.ShellsPerBox, _mags.Server.ChestShells);
+        }
+
+        [UnityTest]
+        public IEnumerator Survival_BotsGetTheirGuns_FromTheThirdWave()
+        {
+            yield return Open(MatchMode.Survival, 3);
+            yield return Wait(() => MatchDirector.Fighting && Bots.Count(b => !b.Down) == 3, 25f, "première vague");
+            Assert.IsTrue(Bots.All(b => b.Weapon == WeaponId.Pistol));
+            Bots[0].ServerArm();
+            Bots[1].ServerArm();
+            yield return null; yield return null;
+            Assert.IsTrue(Bots.Any(b => b.Weapon != WeaponId.Pistol), "arme changée");
+            Assert.IsTrue(Bots.All(b => b.Gun), "et visible en main");
+        }
+
+        [UnityTest]
+        public IEnumerator FreeCity_KeepsTheRack_AndHasObjects()
+        {
+            yield return Open(MatchMode.Free, 0);
+            Assert.Greater(Items.Count, 80);
+            Assert.IsTrue(WeaponRack.All.Any(r => r && r.gameObject.activeInHierarchy));
+        }
+    }
+}

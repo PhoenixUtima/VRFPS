@@ -317,6 +317,41 @@ namespace VRFPS.Core
             System.Array.Clear(_loose, 0, _loose.Length);
         }
 
+        /// <summary>Début de manche : les armes connues comme neuves, et rien d'autre (ni poche, ni sac, ni main, ni sol).</summary>
+        public void StartKit()
+        {
+            _mags.Clear();
+            foreach (var c in _chambers)
+            {
+                c.Inserted = ItemId.None;
+                LoadNew(c);
+            }
+            ChestShells = ShellHands = RoundHands = BagShells = 0;
+            _droppedAt.Clear();
+            System.Array.Clear(_loose, 0, _loose.Length);
+        }
+
+        /// <summary>Un chargeur plein trouvé va dans sa poche ; refusé si elle est pleine. Créatif : rien à ranger.</summary>
+        public bool GiveMag(AmmoType type)
+        {
+            if (Settings.Mode == GameMode.Creative) return true;
+            int n = PouchCount(type);
+            if (_ids == null || n >= ChestLayout.PouchCapacity) return false;
+            var m = NewMag(type, WeaponCatalog.MagazineCapacity(type));
+            m.Where = MagLocation.Chest;
+            m.Slot = n;
+            return true;
+        }
+
+        /// <summary>Cartouches trouvées : complètent la cartouchière ; refusées si elle est pleine.</summary>
+        public bool GiveShells(int count)
+        {
+            if (Settings.Mode == GameMode.Creative) return true;
+            if (ChestShells >= BandolierLayout.Capacity) return false;
+            ChestShells = System.Math.Min(BandolierLayout.Capacity, ChestShells + count);
+            return true;
+        }
+
         /// <summary>Remplace tout l'état (miroir reconstruit depuis l'état publié par l'hôte).</summary>
         public void Restore(IEnumerable<MagazineState> magazines, IEnumerable<ChamberState> chambers, int chestShells,
             int shellHands = 0, int roundHands = 0, int bagShells = 0)

@@ -27,9 +27,9 @@ namespace VRFPS.Combat
         AsyncOperation _baking;
         readonly List<Vector3> _rooms = new List<Vector3>();
 
+        public static bool GroundReady => s_current && s_current._ground.valid && s_current._baking == null;
         /// <summary>Le terrain de marche est calculé et tous les bots demandés sont là.</summary>
-        public static bool Ready => s_current && s_current._ground.valid && s_current._baking == null
-            && s_current._bots.Count == SessionSettings.CurrentValues.Get(SettingId.Bots);
+        public static bool Ready => GroundReady && s_current._bots.Count == SessionSettings.CurrentValues.Get(SettingId.Bots);
 
         void OnEnable() => s_current = this;
 
@@ -47,7 +47,7 @@ namespace VRFPS.Combat
             _bots.RemoveAll(b => !b);
             int want = settings.Values.Get(SettingId.Bots);
             if (City.Pending) return; // le terrain n'est pas encore là
-            if ((want > 0 || MatchDirector.Wanted) && !_ground.valid) BuildGround();
+            if ((want > 0 || City.Playing) && !_ground.valid) BuildGround();
             if (_baking != null)
             {
                 if (!_baking.isDone) return;

@@ -29,6 +29,7 @@ namespace VRFPS.Core
         public const int WeaponGrip = 500;     // l'arme en main (poignée, canon, n'importe où)
         public const int Rack = 550;           // prendre une arme neuve au râtelier (R2)
         public const int Locker = 560;         // prendre un viseur au casier (R3)
+        public const int Loot = 570;           // arme ou objet à trouver, sur sa caisse (ville)
         public const int Holster = 600;        // dégainer d'un étui
         public const int DroppedOptic = 700;   // viseur au sol (étape 11)
         public const int DroppedMag = 750;     // chargeur au sol à soi (E3)

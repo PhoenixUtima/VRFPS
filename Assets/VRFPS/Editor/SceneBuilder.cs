@@ -48,6 +48,9 @@ namespace VRFPS.EditorTools
             var match = new GameObject("MatchDirector");
             match.AddComponent<NetworkObject>();
             match.AddComponent<VRFPS.Combat.MatchDirector>();
+            var loot = new GameObject("LootDirector");
+            loot.AddComponent<NetworkObject>();
+            loot.AddComponent<VRFPS.Urban.LootDirector>();
             BuildNetwork();
 
             new GameObject("SessionBootstrap").AddComponent<SessionBootstrap>();

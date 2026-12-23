@@ -1,0 +1,68 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace VRFPS.Core
+{
+    public enum LootKind : byte { Weapon, Magazine, Shells, Optic }
+
+    /// <summary>Un objet à trouver : sorte, et modèle (arme, munition ou viseur selon la sorte).</summary>
+    public readonly struct LootItem
+    {
+        public readonly LootKind Kind;
+        public readonly byte What;
+        public LootItem(LootKind kind, byte what) { Kind = kind; What = what; }
+        public static LootItem Of(WeaponId w) => new LootItem(LootKind.Weapon, (byte)w);
+        public static LootItem Of(Optic o) => new LootItem(LootKind.Optic, (byte)o);
+        public static LootItem Of(AmmoType a) => a == AmmoType.Shell12 ? new LootItem(LootKind.Shells, (byte)a) : new LootItem(LootKind.Magazine, (byte)a);
+
+        public string Name
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case LootKind.Weapon: return What == (byte)WeaponId.Pistol ? "Pistolet" : What == (byte)WeaponId.Rifle ? "Fusil d'assaut"
+                        : What == (byte)WeaponId.Shotgun ? "Fusil à pompe" : "Fusil de précision";
+                    case LootKind.Shells: return "Cartouches";
+                    case LootKind.Magazine: return What == (byte)AmmoType.Pistol9 ? "Chargeur de pistolet"
+                        : What == (byte)AmmoType.Rifle556 ? "Chargeur de fusil d'assaut" : "Chargeur de précision";
+                    default: return "Viseur";
+                }
+            }
+        }
+    }
+
+    /// <summary>Quoi et combien : armes à l'intérieur, le reste réparti sur toute la carte (calculs purs).</summary>
+    public static class LootRules
+    {
+        public const int Grid = 6, Indoor = 24;
+        /// <summary>Un objet pris revient (s), si aucun joueur n'est à moins de <see cref="Alone"/> (m).</summary>
+        public const float BackAfter = 75f, Alone = 12f;
+        public const int ShellsPerBox = 8;
+
+        /// <summary>Armes à poser dans une ville de tant d'étages (toutes maisons réunies).</summary>
+        public static int Weapons(int floors) => Mathf.Clamp(Mathf.RoundToInt(floors * 0.4f), 14, 40);
+
+        /// <summary>Paquet mélangé de <paramref name="count"/> objets aux proportions de <paramref name="shares"/> : jamais de longue série sans rien d'utile.</summary>
+        static List<LootItem> Deck(int count, CityRandom rng, params (LootItem item, int share)[] shares)
+        {
+            var round = new List<LootItem>();
+            foreach (var (item, share) in shares) for (int i = 0; i < share; i++) round.Add(item);
+            var deck = new List<LootItem>(count);
+            while (deck.Count < count)
+            {
+                rng.Shuffle(round);
+                for (int i = 0; i < round.Count && deck.Count < count; i++) deck.Add(round[i]);
+            }
+            return deck;
+        }
+
+        public static List<LootItem> WeaponDeck(int count, CityRandom rng) => Deck(count, rng,
+            (LootItem.Of(WeaponId.Rifle), 5), (LootItem.Of(WeaponId.Shotgun), 4), (LootItem.Of(WeaponId.Sniper), 2), (LootItem.Of(WeaponId.Pistol), 2));
+
+        public static List<LootItem> OtherDeck(int count, CityRandom rng) => Deck(count, rng,
+            (LootItem.Of(AmmoType.Rifle556), 5), (LootItem.Of(AmmoType.Shell12), 4), (LootItem.Of(AmmoType.Pistol9), 4), (LootItem.Of(AmmoType.Sniper308), 2),
+            (LootItem.Of(Optic.RedDot), 1), (LootItem.Of(Optic.Holo), 1), (LootItem.Of(Optic.Scope4x), 1), (LootItem.Of(Optic.Scope8x), 1),
+            (LootItem.Of(Optic.NightVision), 1), (LootItem.Of(Optic.Thermal), 1));
+    }
+}

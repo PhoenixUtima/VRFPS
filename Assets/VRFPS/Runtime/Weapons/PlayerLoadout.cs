@@ -160,6 +160,49 @@ namespace VRFPS.Weapons
         [Rpc(SendTo.Owner)]
         void RackRefusedRpc(uint item) => LoseWeapon(new ItemId(item));
 
+        /// <summary>Hôte : arme trouvée qu'un autre avait déjà prise ; le propriétaire la perd.</summary>
+        public void ServerTakeBack(ItemId item)
+        {
+            _refused.Add(item);
+            ForgetAmmo(item);
+            RackRefusedRpc(item.Value);
+        }
+
+        /// <summary>Hôte, début de manche : ce joueur n'a plus qu'un pistolet à l'étui, sans viseur.</summary>
+        public void ServerStartKit()
+        {
+            foreach (var w in DroppedWeapon.On(NetworkManager).ToArray())
+                if (w.Carrier == OwnerClientId) { ForgetAmmo(w.Item); w.NetworkObject.Despawn(true); }
+            foreach (var o in VRFPS.Sights.DroppedOptic.On(NetworkManager).ToArray())
+                if (o.OwnerPlayer == OwnerClientId) o.NetworkObject.Despawn(true);
+            var mags = GetComponent<PlayerMagazines>();
+            if (mags) mags.ServerStartKit();
+            StartKitRpc();
+        }
+
+        [Rpc(SendTo.Owner)]
+        void StartKitRpc()
+        {
+            var rail = GetComponent<VRFPS.Sights.RailMount>();
+            foreach (var h in BothHands.Sides) if (rail && rail.Carried(h).HasValue) rail.CancelCarry(h);
+            var pistol = Inventory.FindModel(WeaponId.Pistol);
+            foreach (var item in Inventory.All.ToArray())
+            {
+                Held.Remove(item);
+                if (item != pistol) { Inventory.Remove(item); ReturnedToRackRpc(item.Value); }
+                else Inventory.Stow(item);
+            }
+            if (!pistol.HasValue)
+            {
+                var made = WeaponState.CreateDefault(Ids.Next(), WeaponCatalog.Get(WeaponId.Pistol));
+                Inventory.TryAdd(made, HandSide.Right);
+                Inventory.Stow(made.Item);
+                pistol = made.Item;
+            }
+            Inventory.Get(pistol.Value).Optic = Optic.None;
+            Publish();
+        }
+
         /// <summary>Hôte : exemplaire refusé (au-delà de la limite) — le registre ne le charge pas.</summary>
         public bool ServerRefused(ItemId item) => _refused.Contains(item);
 

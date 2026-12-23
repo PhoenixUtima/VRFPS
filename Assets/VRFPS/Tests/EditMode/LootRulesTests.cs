@@ -1,0 +1,60 @@
+using System.Linq;
+using NUnit.Framework;
+using VRFPS.Core;
+
+namespace VRFPS.Tests
+{
+    public class LootRulesTests
+    {
+        [Test]
+        public void Weapons_EnoughInAHamlet_NotTooManyInTown()
+        {
+            Assert.AreEqual(14, LootRules.Weapons(3));
+            Assert.AreEqual(40, LootRules.Weapons(400));
+            Assert.AreEqual(24, LootRules.Weapons(60));
+        }
+
+        [Test]
+        public void Decks_HoldEverything_InFairShares([Values(1, 2, 3)] int seed)
+        {
+            var arms = LootRules.WeaponDeck(26, new CityRandom(seed));
+            Assert.AreEqual(26, arms.Count);
+            Assert.IsTrue(arms.All(i => i.Kind == LootKind.Weapon));
+            Assert.AreEqual(10, arms.Count(i => i.What == (byte)WeaponId.Rifle));
+            Assert.AreEqual(4, arms.Count(i => i.What == (byte)WeaponId.Sniper));
+            var rest = LootRules.OtherDeck(42, new CityRandom(seed));
+            Assert.IsFalse(rest.Any(i => i.Kind == LootKind.Weapon));
+            Assert.AreEqual(2, rest.Count(i => i.Kind == LootKind.Optic && i.What == (byte)Optic.Thermal));
+            Assert.AreEqual(8, rest.Count(i => i.Kind == LootKind.Shells));
+        }
+
+        [Test]
+        public void StartKit_OnePistol_ItsMagazine_NothingElse()
+        {
+            var l = new MagazineLedger(new AmmoSettings(), new ItemIdAllocator(0, ItemCreator.Host));
+            var pistol = WeaponInventory.StarterItem(0, WeaponId.Pistol);
+            l.EnsureWeapon(pistol, WeaponId.Pistol);
+            l.FillChest();
+            l.TakeFromChest(AmmoType.Rifle556, HandSide.Left);
+            int whole = l.LoadedRounds(pistol);
+            for (int i = 0; i < 5; i++) l.ConsumeShot(pistol);
+            l.StartKit();
+            Assert.AreEqual(1, l.Magazines.Count, "le chargeur engagé seulement");
+            Assert.AreEqual(0, l.ChestShells);
+            Assert.AreEqual(whole, l.LoadedRounds(pistol), "comme neuf");
+        }
+
+        [Test]
+        public void Given_GoesToThePouch_UntilFull()
+        {
+            var l = new MagazineLedger(new AmmoSettings(), new ItemIdAllocator(0, ItemCreator.Host));
+            for (int i = 0; i < ChestLayout.PouchCapacity; i++) Assert.IsTrue(l.GiveMag(AmmoType.Rifle556));
+            Assert.IsFalse(l.GiveMag(AmmoType.Rifle556), "poche pleine");
+            Assert.AreEqual(ChestLayout.PouchCapacity * WeaponCatalog.MagazineCapacity(AmmoType.Rifle556), l.ChestRounds(AmmoType.Rifle556));
+            Assert.IsTrue(l.GiveShells(5));
+            Assert.IsTrue(l.GiveShells(5));
+            Assert.AreEqual(BandolierLayout.Capacity, l.ChestShells);
+            Assert.IsFalse(l.GiveShells(5));
+        }
+    }
+}

@@ -213,6 +213,13 @@ namespace VRFPS.Urban
                 var p = home.position + home.rotation * at;
                 what.SetPositionAndRotation(p, Quaternion.LookRotation(Vector3.ProjectOnPlane(p - home.position, Vector3.up)));
             }
+            // Mode de jeu : tout se trouve en ville, l'abri est vide.
+            if (Combat.MatchDirector.HasMode)
+            {
+                foreach (var r in WeaponRack.All.ToArray()) r.gameObject.SetActive(false);
+                foreach (var l in OpticLocker.All.ToArray()) l.gameObject.SetActive(false);
+                return;
+            }
             foreach (var r in WeaponRack.All) if (r) Bring(r.transform, CityShelter.Rack);
             foreach (var l in OpticLocker.All) if (l) Bring(l.transform, CityShelter.Locker);
         }
@@ -248,6 +255,7 @@ namespace VRFPS.Urban
                 }
             }
             if (!kept) return;
+            if (Combat.MatchDirector.HasMode) { kept.gameObject.SetActive(false); return; }
             for (int i = 0; i < Plan.Spawns.Count; i++)
             {
                 var spawn = Spawn(i);

@@ -260,6 +260,18 @@ namespace VRFPS.Weapons
             if (IsSpawned) RoundsClearedRpc(); // les cartouches tombées disparaissent avec le remplissage (E11)
         }
 
+        /// <summary>Hôte, début de manche : chargeurs au sol de ce joueur ôtés, armes comme neuves, plus rien en réserve.</summary>
+        public void ServerStartKit()
+        {
+            foreach (var m in DroppedMagazine.On(NetworkManager).ToArray())
+                if (m.OwnerPlayer == OwnerClientId) m.NetworkObject.Despawn(true);
+            ServerApply(l => { l.StartKit(); return true; });
+            if (IsSpawned) RoundsClearedRpc();
+        }
+
+        public bool ServerGiveMag(AmmoType type) => ServerApply(l => l.GiveMag(type));
+        public bool ServerGiveShells(int count) => ServerApply(l => l.GiveShells(count));
+
         /// <summary>Hôte : nouveaux réglages du menu. Mode et chargeurs au sol valent tout de suite, la dotation au prochain remplissage.</summary>
         public void ServerApplySettings(AmmoSettings s)
         {

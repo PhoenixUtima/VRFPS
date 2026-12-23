@@ -33,6 +33,7 @@ namespace VRFPS.Combat
         public WeaponView[] WeaponPrefabs;
 
         readonly NetworkVariable<byte> _number = new NetworkVariable<byte>();
+        readonly NetworkVariable<byte> _gun = new NetworkVariable<byte>();
         /// <summary>D'où est parti le tir qui l'abat. Avant <see cref="_down"/> : chez tous, il est à jour quand le bot tombe.</summary>
         readonly NetworkVariable<Vector3> _shotFrom = new NetworkVariable<Vector3>();
         /// <summary>Hors du terrain (survie : pas encore son tour), sans corps à terre. Avant <see cref="_down"/>, même raison.</summary>
@@ -69,7 +70,8 @@ namespace VRFPS.Combat
         /// <summary>Ne voit plus rien : il se promène sans tirer.</summary>
         public bool Blind { get; set; }
         public WeaponView Gun { get; private set; }
-        public WeaponId Weapon => Arms[_number.Value % Arms.Length];
+        public WeaponId Weapon => (WeaponId)_gun.Value;
+        float _armAt = float.PositiveInfinity;
         public bool Down => _down.Value;
         /// <summary>Son dernier corps à terre, sur cette machine.</summary>
         public FallenBody Fallen { get; private set; }
@@ -81,12 +83,38 @@ namespace VRFPS.Combat
         public ulong Id => NetworkObjectId;
 
         /// <summary>Hôte, avant l'apparition : son numéro choisit son arme et sa tenue.</summary>
-        public void ServerSetup(int number) => _number.Value = (byte)number;
+        public void ServerSetup(int number)
+        {
+            _number.Value = (byte)number;
+            _gun.Value = (byte)Arms[number % Arms.Length];
+        }
+
+        /// <summary>Hôte, début de manche : un pistolet ; son arme vient plus tard, comme s'il l'avait trouvée.</summary>
+        /// <param name="waits">Survie : elle vient avec les vagues (<see cref="ServerArm"/>), pas avec le temps.</param>
+        public void ServerStartKit(bool waits)
+        {
+            Take(WeaponId.Pistol);
+            _armAt = waits ? float.PositiveInfinity : Time.time + MatchGame.PrepareSeconds + Random.Range(25f, 90f);
+        }
+
+        public void ServerArm()
+        {
+            _armAt = float.PositiveInfinity;
+            Take(Arms[_number.Value % Arms.Length]);
+        }
+
+        void Take(WeaponId weapon)
+        {
+            if (Weapon == weapon) return;
+            _gun.Value = (byte)weapon;
+            _brain = new BotBrain(WeaponCatalog.Get(weapon), _skill, 31 * _number.Value + 7);
+        }
 
         public override void OnNetworkSpawn()
         {
             BuildVisual();
             _down.OnValueChanged += OnDown;
+            _gun.OnValueChanged += OnGun;
             if (_down.Value) Visual.gameObject.SetActive(false); // arrivé pendant qu'il est à terre
             _shownLook = _look.Value;
             VRFPS.Audio.FootstepSound.Attach(gameObject, transform, 0f);
@@ -107,6 +135,7 @@ namespace VRFPS.Combat
         {
             Ballistics.Unregister(this);
             _down.OnValueChanged -= OnDown;
+            _gun.OnValueChanged -= OnGun;
             if (Fallen) Destroy(Fallen.gameObject);
         }
 
@@ -190,6 +219,7 @@ namespace VRFPS.Combat
                 _down.Value = false;
                 return;
             }
+            if (now >= _armAt && _target == null) ServerArm();
             if (Blind) _target = null;
             else if (now >= _nextLook)
             {
@@ -314,6 +344,18 @@ namespace VRFPS.Combat
                 h.enabled = false; // posés ici, pas d'après l'inventaire d'un joueur
                 if (h.Side == HandSide.Left) _left = h; else _right = h;
             }
+            BuildGun();
+        }
+
+        void OnGun(byte before, byte now)
+        {
+            if (Gun) Destroy(Gun.gameObject);
+            BuildGun();
+        }
+
+        void BuildGun()
+        {
+            _warm = false;
             Gun = WeaponDisplay.BuildCopy(WeaponPrefabs[(int)Weapon], null, default, Visual, true);
             foreach (var c in Gun.GetComponentsInChildren<Collider>(true)) c.enabled = false; // gardés pour la main de soutien
             _support = new GameObject("Support").transform;
