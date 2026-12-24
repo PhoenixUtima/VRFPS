@@ -19,7 +19,7 @@ namespace VRFPS.Desktop
     {
         public const string BlockedArg = "-casque-bloque";
         /// <summary>Sans réponse pendant ce temps (s), le logiciel du casque est bloqué.</summary>
-        public const int PatienceSeconds = 20;
+        public const int PatienceSeconds = 45;
 
         /// <summary>« -essai-blocage » : fait comme si le logiciel du casque se figeait, pour vérifier le gardien.</summary>
         public static bool Rehearsal => Array.IndexOf(Environment.GetCommandLineArgs() ?? Array.Empty<string>(), "-essai-blocage") >= 0;

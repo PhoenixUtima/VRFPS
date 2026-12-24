@@ -74,8 +74,13 @@ namespace VRFPS.Core
         public void ShowHome() => Go(StartPage.Home);
         public void Remember(MenuChoices c) { Choices = c; Layout(); }
 
+        float _middle = -0.28f;
+
         void Go(StartPage page)
         {
+            // Attente et message s'affichent là où l'on est : au milieu d'une plaque, ou à gauche à l'accueil.
+            if (page == StartPage.Home || page == StartPage.Gate) _middle = -0.28f;
+            else if (page != StartPage.Busy && page != StartPage.Message) _middle = 0f;
             Page = page;
             Layout();
         }
@@ -210,9 +215,9 @@ namespace VRFPS.Core
 
         /// <summary>Ligne du menu d'accueil, sur la gauche du panneau.</summary>
         void Line(StartAction a, string s, float y, float h = 0.13f, float font = 0.85f, bool enabled = true) =>
-            Button(a, s, -0.28f, y, 1.1f, h, font, enabled: enabled);
+            Button(a, s, _middle, y, 1.1f, h, font, enabled: enabled);
 
-        void Note(string s, float y, float font = 0.36f) => Words(s, -0.28f, y, 1.04f, font);
+        void Note(string s, float y, float font = 0.36f) => Words(s, _middle, y, 1.04f, font);
 
         /// <summary>Taille d'une photo de carte, légende comprise.</summary>
         public static readonly Vector2 PhotoSize = new Vector2(0.255f, 0.225f);

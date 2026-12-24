@@ -46,8 +46,10 @@ namespace VRFPS.EditorTools
             {
                 if (press.HasValue) menu.Model.Press(menu.Model.Items.ToList().FindIndex(i => i.Action == press.Value));
                 show.Invoke(menu, null);
-                var station = menu.Stations.FirstOrDefault(s => s.Has(menu.Model.Page)) ?? menu.Stations[0];
-                Shoot(cam, station.View.position, station.View.position + station.View.forward, "menu_" + name, 60f, 1600, 900);
+                var station = menu.Stations.FirstOrDefault(s => s.Has(menu.Model.Page)) ?? menu.Stations[name == "busy" ? 3 : 0];
+                // Un rien de travers, comme la caméra du jeu : deux surfaces à la même profondeur se voient.
+                var from = station.View.position + station.View.rotation * new Vector3(0.006f, 0.005f, 0f);
+                Shoot(cam, from, from + station.View.rotation * new Vector3(0.004f, 0.003f, 1f), "menu_" + name, 60f, 1600, 900);
             }
             Page("warmup", null);
             Page("home", null);
@@ -56,6 +58,8 @@ namespace VRFPS.EditorTools
             Page("join", VRFPS.Core.StartAction.OpenJoin);
             menu.Model.ShowHome();
             Page("settings", VRFPS.Core.StartAction.OpenSettings);
+            menu.Model.ShowBusy("Démarrage du casque…\nCela peut prendre jusqu'à une minute.");
+            Page("busy", null);
             menu.Model.AskHow(5);
             Page("gate", null);
             menu.Model.ShowHome();

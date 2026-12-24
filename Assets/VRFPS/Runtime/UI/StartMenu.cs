@@ -84,7 +84,7 @@ namespace VRFPS.UI
                 UseScreen();
                 bool blocked = XrStart.WasBlocked && !back;
                 if (launch.Keyboard || Model.Headset == null || Model.Touch || Preferences.Headset == false || blocked) ChooseKeyboard(false);
-                if (blocked) Model.ShowMessage("Le casque n'a pas répondu : son logiciel (" + (Model.Headset ?? "Meta") + ") est bloqué. Redémarre le PC pour le débloquer. En attendant, on joue au clavier.");
+                if (blocked) Model.ShowMessage("Le casque n'a pas répondu : son logiciel (" + (Model.Headset ?? "Meta") + ") est bloqué ou très lent. Réessaie dans Réglages ; s'il ne répond toujours pas, redémarre le PC.");
             }
             if (!string.IsNullOrEmpty(why)) Model.ShowMessage(why);
             else if (!DesktopMode.Keyboard.HasValue) Model.AskHow(Preferences.Headset == true || XrStart.Rehearsal ? AutoSeconds : 0);
@@ -151,7 +151,7 @@ namespace VRFPS.UI
         {
             if (_opening || !DesktopMode.Keyboard.GetValueOrDefault(true)) yield break;
             _opening = true;
-            Model.ShowBusy("Démarrage du casque…\nCela peut prendre quelques secondes.");
+            Model.ShowBusy("Démarrage du casque…\nCela peut prendre jusqu'à une minute.");
             yield return null;
             yield return null; // le message est à l'écran avant l'attente
             DesktopMode.Keyboard = null;

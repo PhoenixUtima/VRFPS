@@ -74,6 +74,18 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Busy_StaysInTheMiddleOfAPlate_AndLeftAtHome()
+        {
+            var m = new StartMenuModel();
+            m.ShowBusy("…");
+            Assert.Less(m.Items[0].Center.x, 0f);
+            m.ShowHome();
+            Press(m, StartAction.OpenSettings);
+            m.ShowBusy("…");
+            Assert.IsTrue(m.Items.All(i => i.Center.x == 0f));
+        }
+
+        [Test]
         public void Settings_ChangeOneAtATime_WithinLimits()
         {
             var m = new StartMenuModel();

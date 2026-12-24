@@ -235,7 +235,7 @@ namespace VRFPS.EditorTools
             q.name = "Carte";
             Object.DestroyImmediate(q.GetComponent<Collider>());
             q.transform.SetParent(decor, false);
-            q.transform.SetPositionAndRotation(page.position + page.rotation * Vector3.forward * 0.004f, page.rotation);
+            q.transform.SetPositionAndRotation(page.position + page.rotation * Vector3.forward * 0.007f, page.rotation);
             q.transform.localScale = new Vector3(1.13f, 0.75f, 1f);
             q.GetComponent<MeshRenderer>().sharedMaterial = paper;
             return Facing("Table", MenuSurface.Paper, page, scale, StartPage.Create);
@@ -248,17 +248,17 @@ namespace VRFPS.EditorTools
             var k = new MeshKit();
             k.At(page.position, page.rotation, () =>
             {
-                k.Box(Metal, new Vector3(0f, -0.02f, 0.155f), new Vector3(0.98f, 0.86f, 0.30f), 0.02f);
-                k.Box(Black, new Vector3(0f, 0f, 0.003f), new Vector3(0.79f, 0.50f, 0.006f), 0.002f); // façade
+                k.Box(Metal, new Vector3(0f, -0.02f, 0.172f), new Vector3(0.98f, 0.86f, 0.30f), 0.02f);
+                k.Box(Black, new Vector3(0f, 0f, 0.018f), new Vector3(0.79f, 0.50f, 0.012f), 0.002f); // façade, en retrait des boutons du menu : à la même profondeur, les deux clignotent
                 foreach (int s in new[] { -1, 1 })
                 {
                     k.Box(Black, new Vector3(s * 0.445f, 0.02f, -0.045f), new Vector3(0.022f, 0.36f, 0.022f), 0.006f); // poignées
-                    foreach (float y in new[] { -0.15f, 0.19f }) k.Box(Black, new Vector3(s * 0.445f, y, -0.02f), new Vector3(0.022f, 0.022f, 0.05f), 0.004f);
+                    foreach (float y in new[] { -0.15f, 0.19f }) k.Box(Black, new Vector3(s * 0.445f, y, -0.012f), new Vector3(0.022f, 0.022f, 0.08f), 0.004f);
                 }
-                for (int i = 0; i < 4; i++) k.Cylinder(Black, new Vector3(-0.30f + i * 0.13f, 0.33f, 0f), Quaternion.identity, 0.026f, -0.032f, 0.01f, 0.004f, 20); // boutons
-                for (int i = 0; i < 9; i++) k.Box(Black, new Vector3(0.18f + i * 0.026f, 0.33f, 0.002f), new Vector3(0.010f, 0.09f, 0.008f), 0.002f); // haut-parleur
+                for (int i = 0; i < 4; i++) k.Cylinder(Black, new Vector3(-0.30f + i * 0.13f, 0.33f, 0f), Quaternion.identity, 0.026f, -0.02f, 0.03f, 0.004f, 20); // boutons
+                for (int i = 0; i < 9; i++) k.Box(Black, new Vector3(0.18f + i * 0.026f, 0.33f, 0.021f), new Vector3(0.010f, 0.09f, 0.008f), 0.002f); // haut-parleur
                 k.Cylinder(Black, new Vector3(0.40f, 0.40f, 0.2f), Quaternion.Euler(-82f, 0f, 0f), 0.005f, 0f, 1.05f, 0f, 8); // antenne
-                for (int i = 0; i < 6; i++) k.Box(Black, new Vector3(-0.35f + i * 0.14f, -0.36f, 0.002f), new Vector3(0.09f, 0.03f, 0.01f), 0.003f);
+                for (int i = 0; i < 6; i++) k.Box(Black, new Vector3(-0.35f + i * 0.14f, -0.36f, 0.020f), new Vector3(0.09f, 0.03f, 0.01f), 0.003f);
             });
             k.Build("Radio", decor, RangeDecor.MeshDir + "/MenuRadio.asset", Stuff);
             var sound = new GameObject("Grésillement");
@@ -276,10 +276,10 @@ namespace VRFPS.EditorTools
             var k = new MeshKit();
             k.At(page.position, page.rotation, () =>
             {
-                k.Box(Metal, new Vector3(0f, 0f, 0.062f), new Vector3(1.86f, 1.22f, 0.11f), 0.012f);
-                k.Box(Black, new Vector3(0f, 0f, 0.004f), new Vector3(1.74f, 1.10f, 0.008f), 0.003f);
+                k.Box(Metal, new Vector3(0f, 0f, 0.075f), new Vector3(1.86f, 1.22f, 0.11f), 0.012f);
+                k.Box(Black, new Vector3(0f, 0f, 0.017f), new Vector3(1.74f, 1.10f, 0.010f), 0.003f);
                 foreach (float x in new[] { -0.6f, -0.45f, 0.5f }) k.Cylinder(Black, new Vector3(x, 0.6f, 0.07f), Quaternion.Euler(-90f, 0f, 0f), 0.022f, 0f, 0.85f, 0f, 12); // câbles
-                foreach (int s in new[] { -1, 1 }) foreach (int u in new[] { -1, 1 }) k.Cylinder(Black, new Vector3(s * 0.90f, u * 0.58f, 0f), Quaternion.identity, 0.012f, -0.002f, 0.02f, 0.002f, 6);
+                foreach (int s in new[] { -1, 1 }) foreach (int u in new[] { -1, 1 }) k.Cylinder(Black, new Vector3(s * 0.90f, u * 0.58f, 0f), Quaternion.identity, 0.012f, 0.012f, 0.03f, 0.002f, 6);
             });
             k.Build("Tableau", decor, RangeDecor.MeshDir + "/MenuBoard.asset", Stuff);
             return Facing("Tableau", MenuSurface.Metal, page, scale, StartPage.Settings);

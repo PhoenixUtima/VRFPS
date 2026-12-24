@@ -6,7 +6,7 @@ avec cinématique », et « revoir aussi le skin des bonhommes ». Proposition d
 ## Ce qui est fait
 - **Plus de fenêtre noire** : le raccourci ouvre directement le jeu en plein écran. Casque ou clavier se choisit dans le jeu (page « Gate »), le
   choix est retenu (`Preferences`) ; au casque il repart seul après 5 s, sauf clic. On change d'avis dans Réglages.
-- **Casque démarré par le jeu** (`XrStart`), seulement s'il est choisi. Logiciel bloqué : après 20 s un gardien, sur un autre fil, rouvre le jeu au
+- **Casque démarré par le jeu** (`XrStart`), seulement s'il est choisi. Logiciel bloqué : après 45 s un gardien, sur un autre fil, rouvre le jeu au
   clavier avec l'explication et ferme l'ancien. Vérifier : `VRFPS.exe -menu -essai-blocage`.
   Unity interrogeait le logiciel du casque avant même la première image (`xrsdk-pre-init-library` dans `boot.config`) : ligne retirée à la construction.
 - **La planque** (`HideoutBuilder`, `StartMenu`, `MenuStation`) : accueil devant la brèche, carte punaisée sur la table (créer), radio (rejoindre),

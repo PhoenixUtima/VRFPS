@@ -4,8 +4,8 @@ Coché : essayé par l'utilisateur. Le reste n'a pas encore été essayé au cas
 Lancer : « VRFPS à tester » sur le bureau (ou `tools\jouer.cmd`), puis « Jouer au casque » dans le jeu.
 
 ## Menu dans la planque, chargements, soldats (2026-12-24)
-- [ ] Double-clic : le jeu s'ouvre directement, sans fenêtre noire. « Jouer au casque » : l'image passe dans le casque.
-- [ ] Logiciel Meta bloqué : le jeu se rouvre au clavier après 20 s et le dit.
+- [x] Double-clic : le jeu s'ouvre directement. « Jouer au casque » : casque démarré (journal du 2026-12-24, 11 h 03).
+- [ ] Logiciel Meta bloqué : le jeu se rouvre au clavier après 45 s et le dit. (2026-12-24 : marche, vu dans son journal, avec 20 s ; le casque a démarré au deuxième essai)
 - [ ] Au casque : accueil lisible devant soi, carte sur la table, radio à droite, tableau à gauche. Laser et doigt. ≡ : recentre.
 - [ ] La table ne gêne pas, taille et hauteur des objets crédibles.
 - [ ] Chargement au casque : grand écran immobile, pas de nausée, retour en douceur dans la partie.
