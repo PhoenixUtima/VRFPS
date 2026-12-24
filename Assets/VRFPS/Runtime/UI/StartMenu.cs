@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -9,6 +10,7 @@ using VRFPS.Core;
 using VRFPS.Desktop;
 using VRFPS.Net;
 using VRFPS.Player;
+using VRFPS.Session;
 
 namespace VRFPS.UI
 {
@@ -93,6 +95,7 @@ namespace VRFPS.UI
             Place();
             Ready = true;
             LoadingScreen.Close();
+            StartCoroutine(LookForUpdate());
             if (Model.Page == StartPage.Gate && Model.Countdown > 0) StartCoroutine(CountDown());
             if (!back && launch.Code != null && DesktopMode.Keyboard.HasValue) _search = StartCoroutine(Search(launch.Code)); // « -menu -code » : tout de suite dans la partie
         }
@@ -358,7 +361,11 @@ namespace VRFPS.UI
                 case StartOrder.Settings:
                     Preferences.Save(Model.Choices);
                     break;
+                case StartOrder.Update:
+                    _search = StartCoroutine(RunUpdate());
+                    break;
                 case StartOrder.Cancel:
+                    _stopFetch?.Cancel();
                     if (_opening) { _opening = false; ChooseKeyboard(false); }
                     if (_search != null) StopCoroutine(_search);
                     _search = null;
@@ -370,6 +377,68 @@ namespace VRFPS.UI
                     Application.Quit();
                     break;
             }
+        }
+
+        // ---------- Mise à jour ----------
+
+        static Release s_update; // gardée d'un retour au menu à l'autre
+        static bool s_checked;
+        CancellationTokenSource _stopFetch;
+
+        /// <summary>Une fois par lancement, sans rien dire s'il n'y a pas de réseau : le bouton de l'accueil annonce une version plus récente.</summary>
+        IEnumerator LookForUpdate()
+        {
+            if (!s_checked && !Application.isEditor)
+            {
+                s_checked = true;
+                var ask = Updater.Check();
+                while (!ask.IsCompleted) yield return null;
+                s_update = ask.Result.Found;
+            }
+            if (s_update != null) Model.OfferUpdate(s_update.Version);
+        }
+
+        IEnumerator RunUpdate()
+        {
+            if (s_update == null)
+            {
+                Model.ShowBusy("Recherche d'une mise à jour…");
+                var ask = Updater.Check();
+                while (!ask.IsCompleted) yield return null;
+                var a = ask.Result;
+                if (a.Error != null) { Model.ShowMessage(a.Error); yield break; }
+                if (a.PageOnly)
+                {
+                    Application.OpenURL(Updater.Page);
+                    Model.ShowMessage("La page des versions s'ouvre dans ton navigateur" + (Model.InHeadset ? ", sur l'écran du PC." : ".") + $" Tu as la version {Application.version}.");
+                    yield break;
+                }
+                if (a.Found == null) { Model.ShowMessage($"Tu as la dernière version ({Application.version})."); yield break; }
+                s_update = a.Found;
+                Model.OfferUpdate(s_update.Version);
+            }
+            if (Application.isMobilePlatform)
+            {
+                Application.OpenURL(s_update.File);
+                Model.ShowMessage("Le téléchargement s'ouvre dans ton navigateur. À la fin, ouvre le fichier pour installer la nouvelle version.");
+                yield break;
+            }
+            float part = 0f;
+            _stopFetch = new CancellationTokenSource();
+            var fetch = Updater.Fetch(s_update, p => part = p, _stopFetch.Token);
+            for (int shown = -1; !fetch.IsCompleted;)
+            {
+                int now = Mathf.FloorToInt(part * 100f);
+                if (now != shown) Model.ShowBusy(now < 100 ? $"Téléchargement de la version {s_update.Version} : {now} %" : "Vérification…");
+                shown = now;
+                yield return null;
+            }
+            _search = null;
+            if (fetch.Result != null) { Model.ShowMessage(fetch.Result); yield break; }
+            Model.ShowBusy("Le jeu se ferme, se met à jour et se rouvre…");
+            yield return new WaitForSeconds(1.2f);
+            if (Updater.Install()) Application.Quit();
+            else Model.ShowMessage("La mise à jour n'a pas pu démarrer. Réessaie plus tard.");
         }
 
         /// <summary>D'abord autour de soi (réseau local), puis dans l'annuaire.</summary>

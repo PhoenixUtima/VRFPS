@@ -6,10 +6,10 @@ namespace VRFPS.Core
     public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
-    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings }
+    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update }
 
     /// <summary>Un texte ou un bouton du panneau (m, panneau centré sur zéro).</summary>
     public readonly struct StartItem
@@ -67,6 +67,10 @@ namespace VRFPS.Core
         public MenuChoices Choices { get; private set; } = MenuChoices.Default;
         /// <summary>Le casque démarre tout seul dans tant de secondes ; 0 : on attend un choix.</summary>
         public int Countdown { get; private set; }
+
+        /// <summary>Version plus récente trouvée, à installer ; null : aucune connue.</summary>
+        public string Update { get; private set; }
+        public void OfferUpdate(string version) { Update = version; Layout(); }
 
         /// <summary>Première page : au casque ou au clavier ?</summary>
         public void AskHow(int countdown = 0) { Countdown = countdown; Go(StartPage.Gate); }
@@ -130,6 +134,7 @@ namespace VRFPS.Core
                 case StartAction.Quit: return StartOrder.Quit;
                 case StartAction.Headset: return StartOrder.Headset;
                 case StartAction.Keyboard: return StartOrder.Keyboard;
+                case StartAction.Update: return StartOrder.Update;
                 case StartAction.OpenSettings: Go(StartPage.Settings); break;
                 case StartAction.Volume: return Adjust(new MenuChoices(Choices.Volume + it.Index, Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady));
                 case StartAction.Mouse: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse + it.Index, Choices.Quality, Choices.Window, Choices.Steady));
@@ -198,8 +203,9 @@ namespace VRFPS.Core
                     Line(StartAction.OpenCreate, "Créer une partie", 0.14f);
                     Line(StartAction.OpenJoin, "Rejoindre", 0.00f);
                     Line(StartAction.Range, "Stand de tir", -0.14f);
-                    Line(StartAction.OpenSettings, "Réglages", -0.30f, 0.10f, 0.5f);
-                    Line(StartAction.Quit, "Quitter", -0.41f, 0.10f, 0.5f);
+                    Line(StartAction.OpenSettings, "Réglages", -0.265f, 0.09f, 0.5f);
+                    Button(StartAction.Update, Update == null ? "Mise à jour" : "Mise à jour prête : " + Update, _middle, -0.36f, 1.1f, 0.09f, 0.5f, selected: Update != null);
+                    Line(StartAction.Quit, "Quitter", -0.455f, 0.09f, 0.5f);
                     break;
                 case StartPage.Create: LayoutCreate(); break;
                 case StartPage.Join: LayoutJoin(); break;

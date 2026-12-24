@@ -21,6 +21,7 @@ namespace VRFPS.EditorTools
             PlayerSettings.SetApplicationIdentifier(android, Id);
             PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.bundleVersionCode = VRFPS.Core.UpdateRules.Code(PlayerSettings.bundleVersion); // plus grand à chaque version : Android installe par-dessus
             PlayerSettings.Android.forceInternetPermission = true;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
