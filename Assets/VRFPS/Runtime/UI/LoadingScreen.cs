@@ -1,0 +1,290 @@
+using System.Collections;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.Video;
+using VRFPS.Core;
+using VRFPS.Desktop;
+using VRFPS.Net;
+using VRFPS.Urban;
+
+namespace VRFPS.UI
+{
+    /// <summary>
+    /// Du menu à la partie : un fondu, une courte scène filmée dans le genre de ville choisi (Resources/VRFPS/Cinema), le nom du lieu, le but et un
+    /// conseil, jusqu'à ce que la partie soit prête. À l'écran la scène remplit l'image ; au casque c'est un grand écran immobile dans le noir :
+    /// rien ne bouge autour du joueur. Placé devant la caméra du moment, il passe d'une scène à l'autre.
+    /// </summary>
+    [DefaultExecutionOrder(900)] // après tout ce qui place la caméra
+    public class LoadingScreen : MonoBehaviour
+    {
+        /// <summary>La scène filmée reste au moins ce temps, même si la partie est prête avant ; un clic la passe (s).</summary>
+        public static float MinSeconds = 6f;
+        const float FadeIn = 0.35f, FadeOut = 0.7f, TipSeconds = 5f, GiveUp = 90f;
+        const float VrDistance = 3.4f, VrWidth = 3.4f;
+
+        static readonly string[] Tips =
+        {
+            "Les bots commencent avec un pistolet. Ils vont chercher mieux dans les bâtiments : passe avant eux.",
+            "Une arme longue posée sur l'épaule tremble moins qu'à la hanche.",
+            "La tache rouge montre d'où vient le tir : en haut, devant toi ; en bas, derrière.",
+            "Le verre et les planches n'arrêtent pas les balles. Le béton, si.",
+            "Compte tes cartouches : un chargeur presque plein vaut mieux qu'un chargeur vide.",
+            "La nuit, la lunette thermique voit les corps, pas les murs.",
+            "Accroupi derrière une voiture, on dépasse encore de la tête.",
+            "Un chargeur jeté à terre se ramasse. Ses balles aussi.",
+        };
+
+        static LoadingScreen s_current;
+        /// <summary>Il cache la partie : rien d'autre ne doit se dessiner par-dessus.</summary>
+        public static bool Covering => s_current && s_current._alpha > 0.01f;
+
+        readonly System.Collections.Generic.List<Object> _owned = new System.Collections.Generic.List<Object>();
+        Transform _frame;
+        Renderer _black, _film, _low, _bar, _barBack;
+        TextMeshPro _place, _what, _tip, _note;
+        VideoPlayer _player;
+        RenderTexture _image;
+        float _seen, _alpha, _target, _since, _progress, _shown;
+        int _tipAt;
+        bool _skip, _closing, _menu, _headset;
+        Quaternion _facing;
+        bool _faced;
+
+        /// <summary>Charge la scène de jeu derrière l'écran de chargement.</summary>
+        public static void Load(MatchRequest request)
+        {
+            var s = Make();
+            s.Describe(request);
+            s.StartCoroutine(s.Run());
+        }
+
+        /// <summary>Rien que le noir, le temps de revenir au menu.</summary>
+        public static void Cover()
+        {
+            if (s_current) return;
+            var s = Make();
+            s._menu = true;
+            s._alpha = 1f;
+        }
+
+        /// <summary>Le menu est prêt : l'écran s'efface.</summary>
+        public static void Close() { if (s_current) s_current._closing = true; }
+
+        static LoadingScreen Make()
+        {
+            if (s_current) Destroy(s_current.gameObject);
+            var s = s_current = new GameObject("LoadingScreen").AddComponent<LoadingScreen>();
+            DontDestroyOnLoad(s.gameObject);
+            s.Build();
+            return s;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Forget() => s_current = null;
+
+        IEnumerator Run()
+        {
+            _target = 1f;
+            while (_alpha < 1f) yield return null;
+            SessionBootstrap.Arrived = false;
+            var load = SceneManager.LoadSceneAsync(SessionBootstrap.GameScene);
+            load.allowSceneActivation = false;
+            while (load.progress < 0.9f) { _progress = load.progress * 0.45f; yield return null; }
+            // La scène suivante fige l'image un instant : on laisse d'abord vivre le film.
+            while (_since < MinSeconds * 0.6f && !_skip) yield return null;
+            load.allowSceneActivation = true;
+            while (!load.isDone) yield return null;
+            while (!SessionBootstrap.Arrived && !_closing && _since < GiveUp)
+            {
+                _progress = Mathf.MoveTowards(_progress, City.Current ? 0.95f : 0.6f, Time.unscaledDeltaTime * 0.12f);
+                yield return null;
+            }
+            _progress = 1f;
+            while (_since < MinSeconds && !_skip && !_closing) yield return null;
+            _closing = true;
+        }
+
+        void Describe(MatchRequest r)
+        {
+            var map = r.Setup.Map;
+            _place.text = r.Client ? "Partie " + JoinCode.Pretty(r.Code ?? "") : MatchRules.Name(map);
+            _what.text = r.Client ? "On rejoint les autres" : map == MatchMap.Range ? "Entraînement" : MatchModes.Name(r.Setup.Mode) + "  ·  " + MatchModes.Goal(r.Setup.Mode);
+            _tipAt = Random.Range(0, Tips.Length);
+            // Ville au hasard ou partie d'un autre : une ville parmi les quatre, sans dire laquelle.
+            var shown = r.Client || map == MatchMap.AnyCity ? (MatchMap)((int)MatchMap.Clearing + Random.Range(0, 4)) : map;
+            var clip = Resources.Load<VideoClip>("VRFPS/Cinema/" + shown);
+            if (!clip) return;
+            _image = new RenderTexture((int)clip.width, (int)clip.height, 0);
+            _owned.Add(_image);
+            _film.sharedMaterial.SetTexture("_MainTex", _image);
+            _player = gameObject.AddComponent<VideoPlayer>();
+            _player.playOnAwake = false;
+            _player.clip = clip;
+            _player.isLooping = true;
+            _player.renderMode = VideoRenderMode.RenderTexture;
+            _player.targetTexture = _image;
+            _player.audioOutputMode = VideoAudioOutputMode.None;
+            _player.Play();
+        }
+
+        // ---------- Dessin ----------
+
+        void Build()
+        {
+            _headset = DesktopMode.Keyboard == false;
+            _frame = new GameObject("Cadre").transform;
+            _frame.SetParent(transform, false);
+            _black = Sheet("Noir", 0, Color.black);
+            _film = Sheet("Film", 1, Color.white);
+            _low = Sheet("Ombre", 2, Color.black);
+            _low.sharedMaterial.SetTexture("_MainTex", Slope());
+            _barBack = Sheet("Barre", 3, new Color(1f, 1f, 1f, 0.16f));
+            _bar = Sheet("Avance", 4, PanelKit.Accent);
+            _place = Words(FontStyles.Bold | FontStyles.UpperCase);
+            _what = Words(FontStyles.Normal);
+            _tip = Words(FontStyles.Italic);
+            _note = Words(FontStyles.Normal);
+            _note.alignment = TextAlignmentOptions.Right;
+            _place.text = _what.text = "";
+        }
+
+        Renderer Sheet(string name, int order, Color color)
+        {
+            var r = PanelKit.Quad(name, _frame, Vector2.zero, Vector2.one, 0f, null);
+            var m = new Material(Shader.Find("VRFPS/Panel")) { renderQueue = 4500 + order };
+            _owned.Add(m);
+            m.SetFloat("_ZTest", (float)UnityEngine.Rendering.CompareFunction.Always);
+            m.SetFloat(PanelKit.EdgeId, 0f);
+            m.SetFloat(PanelKit.GlowId, 0f);
+            m.SetColor(PanelKit.ColorId, color);
+            r.sharedMaterial = m;
+            return r;
+        }
+
+        TextMeshPro Words(FontStyles style)
+        {
+            var t = PanelKit.Text("Texte", _frame, Vector2.zero, Vector2.one, 1f, TextAlignmentOptions.Left);
+            t.fontStyle = style;
+            t.overflowMode = TextOverflowModes.Overflow;
+            var m = new Material(t.fontSharedMaterial) { shader = Resources.Load<Material>("VRFPS/OverText").shader, renderQueue = 4510 };
+            _owned.Add(m);
+            t.fontMaterial = m;
+            return t;
+        }
+
+        Texture2D Slope()
+        {
+            var t = new Texture2D(1, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < 32; y++) t.SetPixel(0, y, new Color(1f, 1f, 1f, Mathf.Pow(1f - (y + 0.5f) / 32f, 1.4f) * 0.8f));
+            t.Apply();
+            _owned.Add(t);
+            return t;
+        }
+
+        void OnDestroy()
+        {
+            if (s_current == this) s_current = null;
+            foreach (var o in _owned) if (o) Destroy(o);
+        }
+
+        void LateUpdate()
+        {
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            _since += dt;
+            if (_closing) _target = 0f;
+            _alpha = Mathf.MoveTowards(_alpha, _menu && !_closing ? 1f : _target, dt / (_target > _alpha ? FadeIn : FadeOut));
+            if (_closing && _alpha <= 0f) { Destroy(gameObject); return; }
+            if (_since > 1f && (Pressed(Keyboard.current?.anyKey) || Pressed(Mouse.current?.leftButton) || Pressed(Touchscreen.current?.primaryTouch.press))) _skip = true;
+            _shown = Mathf.MoveTowards(_shown, _progress, dt * 0.6f);
+            var eye = Camera.main;
+            _frame.gameObject.SetActive(eye);
+            if (!eye) return;
+            if (_headset) LayInRoom(eye); else LayOnScreen(eye);
+            Paint();
+        }
+
+        static bool Pressed(UnityEngine.InputSystem.Controls.ButtonControl b) => b != null && b.wasPressedThisFrame;
+
+        void LayOnScreen(Camera eye)
+        {
+            // Juste devant l'œil : rien ne passe entre les deux.
+            const float d = 0.5f;
+            float h = 2f * d * Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad), w = h * eye.aspect;
+            _frame.SetPositionAndRotation(eye.transform.position + eye.transform.forward * d, eye.transform.rotation);
+            Lay(_black, Vector2.zero, new Vector2(w, h) * 1.05f);
+            float film = Mathf.Max(w / 16f * 9f, h); // remplit l'écran, quitte à déborder
+            Lay(_film, Vector2.zero, new Vector2(film / 9f * 16f, film));
+            LayWords(w, h, h);
+        }
+
+        /// <summary>Au casque : écran fixe face au joueur ; le noir l'entoure et suit sa tête.</summary>
+        void LayInRoom(Camera eye)
+        {
+            if (!_faced || eye.transform.parent != _room)
+            {
+                var ahead = Vector3.ProjectOnPlane(eye.transform.forward, Vector3.up);
+                if (ahead.sqrMagnitude > 1e-4f) { _facing = Quaternion.LookRotation(ahead); _faced = true; }
+                _room = eye.transform.parent;
+            }
+            _frame.SetPositionAndRotation(eye.transform.position + _facing * Vector3.forward * VrDistance, _facing);
+            float h = VrWidth * 9f / 16f;
+            Lay(_film, Vector2.zero, new Vector2(VrWidth, h));
+            LayWords(VrWidth, h, h);
+            _black.transform.SetPositionAndRotation(eye.transform.position + eye.transform.forward * 0.4f, eye.transform.rotation);
+            _black.transform.localScale = new Vector3(6f, 6f, 1f);
+        }
+        Transform _room;
+
+        static void Lay(Renderer r, Vector2 at, Vector2 size)
+        {
+            r.transform.localPosition = at;
+            r.transform.localRotation = Quaternion.identity;
+            r.transform.localScale = new Vector3(size.x, size.y, 1f);
+        }
+
+        void LayWords(float w, float h, float unit)
+        {
+            float left = -w * 0.5f + w * 0.055f, wide = w * 0.89f;
+            Lay(_low, new Vector2(0f, -h * 0.29f), new Vector2(w, h * 0.42f));
+            void Put(TextMeshPro t, float y, float size)
+            {
+                t.transform.localPosition = new Vector3(left + wide * 0.5f, y * h, 0f);
+                t.rectTransform.sizeDelta = new Vector2(wide, unit * 0.12f);
+                t.fontSize = size * unit * 10f; // TextMeshPro : dix points par mètre de haut
+            }
+            Put(_place, -0.255f, 0.085f);
+            Put(_what, -0.335f, 0.036f);
+            Put(_tip, -0.405f, 0.028f);
+            Put(_note, -0.255f, 0.026f);
+            Lay(_barBack, new Vector2(0f, -h * 0.452f), new Vector2(wide, unit * 0.005f));
+            Lay(_bar, new Vector2(left + wide * _shown * 0.5f, -h * 0.452f), new Vector2(wide * _shown, unit * 0.005f));
+        }
+
+        void Paint()
+        {
+            // Le noir vient d'abord et part en dernier ; l'image passe en fondu par-dessus.
+            float cover = _closing ? _alpha : Mathf.Clamp01(_alpha * 2f), over = _closing ? _alpha * _alpha : Mathf.Clamp01(_alpha * 2f - 1f);
+            Set(_black, Color.black, cover);
+            bool words = !_menu;
+            if (words && _image && _player.isPrepared && _player.frame > 0) _seen = Mathf.MoveTowards(_seen, 1f, Time.unscaledDeltaTime / 0.6f); // il arrive en fondu, prêt ou pas à temps
+            Set(_film, Color.white, over * _seen);
+            Set(_low, Color.black, words ? over : 0f);
+            Set(_barBack, Color.white, words ? 0.16f * over : 0f);
+            Set(_bar, PanelKit.Accent, words ? over : 0f);
+            float k = Mathf.Repeat(_since, TipSeconds) / TipSeconds, seen = Mathf.Clamp01(Mathf.Min(k, 1f - k) * 10f);
+            _tip.text = Tips[(_tipAt + (int)(_since / TipSeconds)) % Tips.Length];
+            _note.text = _progress < 1f ? "Chargement" : _headset ? "" : "Clique pour passer";
+            _place.alpha = _what.alpha = _note.alpha = words ? over : 0f;
+            _tip.alpha = words ? over * seen * 0.85f : 0f;
+        }
+
+        static void Set(Renderer r, Color c, float alpha)
+        {
+            c.a = alpha;
+            r.enabled = alpha > 0.002f;
+            r.sharedMaterial.SetColor(PanelKit.ColorId, c);
+        }
+    }
+}

@@ -84,7 +84,7 @@ Adresse des bots (réaction, précision, rafales) : `BotSkill` dans `Core/BotBra
 
 - **Dans l'éditeur** : menu *VRFPS > Play avec le casque* ou *VRFPS > Play au clavier-souris* (coché, gardé d'une fois à
   l'autre), puis Play.
-- **Sans l'éditeur** : double-clic sur `tools/jouer.cmd`, qui demande casque ou clavier-souris et le nombre de bots.
+- **Sans l'éditeur** : double-clic sur `tools/jouer.cmd` ; casque ou clavier-souris se choisit dans le jeu.
 
 En mode casque, le jeu attend que le casque soit prêt ; Entrée permet de jouer au clavier-souris à la place. Sans aucun
 logiciel de casque sur le PC, il passe de lui-même au clavier.

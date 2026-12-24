@@ -24,6 +24,8 @@ namespace VRFPS.Tests
             {
                 () => { }, () => Press(m, StartAction.OpenCreate), () => { Press(m, StartAction.Back); Press(m, StartAction.OpenJoin); },
                 () => m.ShowBusy("…"), () => m.ShowMessage("…"),
+                () => { m.ShowHome(); Press(m, StartAction.OpenSettings); }, () => m.InHeadset = true, () => m.Remember(MenuChoices.Default), () => m.Touch = true,
+                () => m.Remember(MenuChoices.Default), () => m.AskHow(), () => { m.Headset = "Meta Quest Link"; m.AskHow(5); },
             };
             foreach (var go in pages)
             {
@@ -43,6 +45,48 @@ namespace VRFPS.Tests
                     }
                 }
             }
+        }
+
+        [Test]
+        public void Gate_HeadsetOnlyWhenThereIsOne()
+        {
+            var m = new StartMenuModel();
+            m.AskHow();
+            Assert.AreEqual(StartPage.Gate, m.Page);
+            Assert.IsFalse(m.Items.First(i => i.Action == StartAction.Headset).Enabled, "aucun logiciel de casque");
+            Assert.AreEqual(StartOrder.None, Press(m, StartAction.Headset));
+            Assert.AreEqual(StartOrder.Keyboard, Press(m, StartAction.Keyboard));
+            m.Headset = "SteamVR";
+            m.AskHow();
+            Assert.AreEqual(StartOrder.Headset, Press(m, StartAction.Headset));
+        }
+
+        [Test]
+        public void Gate_EnterFollowsTheCountdown()
+        {
+            var m = new StartMenuModel { Headset = "SteamVR" };
+            m.AskHow();
+            Assert.AreEqual(StartOrder.Keyboard, m.Enter());
+            m.AskHow(5);
+            m.Count(3);
+            StringAssert.Contains("3", string.Join(" ", m.Items.Select(i => i.Label)));
+            Assert.AreEqual(StartOrder.Headset, m.Enter());
+        }
+
+        [Test]
+        public void Settings_ChangeOneAtATime_WithinLimits()
+        {
+            var m = new StartMenuModel();
+            Press(m, StartAction.OpenSettings);
+            Assert.IsFalse(m.Items.First(i => i.Action == StartAction.Volume && i.Index == 1).Enabled, "déjà au maximum");
+            Assert.AreEqual(StartOrder.Settings, Press(m, StartAction.Volume, -1));
+            Press(m, StartAction.Mouse, 1);
+            Press(m, StartAction.Quality, 2);
+            Assert.AreEqual(new MenuChoices(9, 9, 2), m.Choices);
+            Assert.AreEqual(new MenuChoices(0, MenuChoices.MinMouse, 0), new MenuChoices(-4, -4, -4));
+            Assert.AreEqual(new MenuChoices(MenuChoices.MaxVolume, MenuChoices.MaxMouse, 2), new MenuChoices(99, 99, 99));
+            Press(m, StartAction.Back);
+            Assert.AreEqual(StartPage.Home, m.Page);
         }
 
         [Test]

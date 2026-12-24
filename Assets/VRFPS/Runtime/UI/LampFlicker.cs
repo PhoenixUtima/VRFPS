@@ -1,0 +1,28 @@
+using UnityEngine;
+
+namespace VRFPS.UI
+{
+    /// <summary>Ampoule fatiguée : sa lumière tremble un peu, et baisse d'un coup de temps en temps.</summary>
+    [RequireComponent(typeof(Light))]
+    public class LampFlicker : MonoBehaviour
+    {
+        [Range(0f, 1f)] public float Amount = 0.08f;
+        public float Seed;
+        Light _light;
+        float _full;
+
+        void Awake()
+        {
+            _light = GetComponent<Light>();
+            _full = _light.intensity;
+        }
+
+        void Update()
+        {
+            float t = Time.time + Seed;
+            float tremble = Mathf.PerlinNoise(t * 7f, Seed) - 0.5f;
+            float drop = Mathf.PerlinNoise(t * 0.35f, Seed + 9f) > 0.72f ? Mathf.PerlinNoise(t * 23f, Seed + 4f) * 3f : 0f;
+            _light.intensity = _full * Mathf.Clamp(1f + Amount * (2f * tremble - drop), 0.3f, 1.2f);
+        }
+    }
+}

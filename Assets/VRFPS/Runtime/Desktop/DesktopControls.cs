@@ -14,6 +14,8 @@ namespace VRFPS.Desktop
 
         public DesktopPlayer Player;
 
+        void Awake() => Sensitivity = Preferences.Sensitivity;
+
         void OnDisable() => Cursor.lockState = CursorLockMode.None;
 
         void Update()

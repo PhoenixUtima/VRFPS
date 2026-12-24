@@ -47,6 +47,9 @@ namespace VRFPS.Net
         /// <summary>Pourquoi on est revenu au menu ; montré puis oublié par celui-ci. Vide : départ voulu. Null : premier lancement.</summary>
         public static string BackToMenu;
 
+        /// <summary>Le joueur est à sa place et la carte est debout : l'écran de chargement peut s'effacer.</summary>
+        public static bool Arrived;
+
         /// <summary>Place du joueur de cette machine : il y revient après avoir été mis hors combat.</summary>
         public static Vector3? Home { get; private set; }
 
@@ -72,6 +75,7 @@ namespace VRFPS.Net
         {
             while (nm && nm.IsListening && City.Pending) yield return null;
             if (City.Playing && PlayerAvatar.Local && !Combat.MatchDirector.Active) Settle(City.Current.Spawn(PlayerAvatar.Local.Spot));
+            Arrived = true;
         }
 
         static SessionBootstrap s_current;
@@ -107,6 +111,7 @@ namespace VRFPS.Net
 
         IEnumerator GoTo(string scene, string reason)
         {
+            if (scene == MenuScene) UI.LoadingScreen.Cover();
             var nm = NetworkManager.Singleton;
             if (nm)
             {

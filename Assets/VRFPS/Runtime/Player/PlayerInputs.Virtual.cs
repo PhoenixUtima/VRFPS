@@ -21,6 +21,18 @@ namespace VRFPS.Player
             return Virtual = new VirtualHands(this);
         }
 
+        /// <summary>Rend la tête et les mains au casque, démarré en cours de route.</summary>
+        public void LeaveVirtual()
+        {
+            if (Virtual == null) return;
+            Virtual = null;
+            foreach (var t in new[] { Head, LeftHand, RightHand })
+            {
+                var driver = t ? t.GetComponent<TrackedPoseDriver>() : null;
+                if (driver) driver.enabled = true;
+            }
+        }
+
         /// <summary>Boutons simulés : mêmes événements et mêmes lectures que les manettes.</summary>
         public sealed class VirtualHands
         {

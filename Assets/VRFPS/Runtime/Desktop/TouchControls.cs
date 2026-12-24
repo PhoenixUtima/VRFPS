@@ -91,7 +91,7 @@ namespace VRFPS.Desktop
 
         void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || !Player || !Player.Ready || Player.Frozen) return;
+            if (Event.current.type != EventType.Repaint || !Player || !Player.Ready || Player.Frozen || UI.LoadingScreen.Covering) return;
             if (!_disc) _disc = Disc();
             _label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
             foreach (var s in Pad.Spots)

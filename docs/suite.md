@@ -13,6 +13,7 @@ Tout reste sur `feat/ratelier` : rien de fusionné ni publié avant son essai. `
 - Bots (sa demande, 2026-12-23) : ils commencent au pistolet et vont à pied chercher une arme dans sa caisse, qui se vide (`Bot.SeekArm`, `LootDirector.ServerWeaponFor`). Plus d'arme qui apparaît seule. Survie : à partir de la vague 3, détour de 60 m au plus.
 - Étape 7 (téléphone, sa demande) : le vrai jeu au doigt, mêmes parties que le casque et le PC. Fait : `TouchPad`, `TouchControls` (sur PC : `-tactile`), `PhoneQuality`, `PhoneBuild` (APK). Module Android installé avec son accord, appli construite (`Builds/Telephone/VRFPS.apk`), outils pris dans `%USERPROFILE%/UnityAndroid/pret/SDK`. Limite connue : un téléphone rejoint par code ou joue seul contre des bots, il n'ouvre pas de partie sur Internet (cloudflared est un programme Windows). Jamais essayé sur un téléphone.
 - Étape 8 (refonte visuelle, sa demande du 2026-12-24 : « une vraie direction artistique », logo, « 0 question ») : règles dans `docs/da/direction-artistique.md`, sources CC0 dans `docs/da/sources.md`. Matières et ciels photographiés (`tools/matieres.py`, `tools/ciels.py`), combattants refaits, façades salies et chaînes d'angle, armes éclaircies, menu dans une ruine au crépuscule, logo et icône.
+- Menu dans la planque, casque démarré par le jeu, chargements filmés, vrais soldats (sa demande du 2026-12-24) : faits, `docs/superpowers/plans/2026-12-24-menu-planque.md`. Jamais vus au casque.
 - **Reste : ses essais** (`docs/essais-casque.md`, parties étapes 4, 5, 6), puis son accord pour fusionner. Aucun des trois n'a été vu au casque.
 - Choix faits sans lui, à confirmer : râtelier, casier et bac absents dans les modes ; objets repris reviennent après 75 s sauf en battle royale ; combat libre en ville : râtelier gardé ; l'habillage n'arrête pas les balles.
 
@@ -188,3 +189,8 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
 1. Deux suites de tests réussies, jeu reconstruit si besoin, enregistrement, fusion locale.
 2. Mettre à jour ici : prochaine étape, tableau, état du code, décisions, pièges.
 3. Dire à l'utilisateur ce qui est fini, ce qu'il doit essayer, et **lui rappeler la commande**, avec le modèle de l'étape suivante.
+
+## À faire ensuite : le relief (demandé le 2026-12-24)
+Il trouve le dénivelé « pas assez poussé » : des zones nettement plus hautes que d'autres, et des chemins qui montent, par exemple jusqu'à une
+montagne. Aujourd'hui `CityPlan` tire un relief de 1,5 à 13 m selon le genre de ville (`CityTerrain`). À prévoir : hauteurs marquées, chemins
+praticables (joueur, bots), bâtiments et rues toujours posés à plat, fluidité au casque. Après le menu ; plan court à lui montrer d'abord.

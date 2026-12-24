@@ -85,6 +85,9 @@ namespace VRFPS.Desktop
             Application.quitting += GiveBack;
         }
 
+        /// <summary>Annule <see cref="StopXr"/> : le joueur veut finalement le casque.</summary>
+        public static void AllowXr() => GiveBack();
+
         static void GiveBack()
         {
             Application.quitting -= GiveBack;

@@ -10,6 +10,7 @@ Shader "VRFPS/Panel"
         _EdgeGlow ("Edge Glow", Range(0, 1)) = 0.35
         _Aspect ("Width / Height (bord aussi fin sur les quatre côtés)", Float) = 1
         _Cut ("Coin coupé en bas à droite (part de la hauteur)", Range(0, 0.5)) = 0
+        [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("Z Test", Float) = 4
     }
     SubShader
     {
@@ -20,6 +21,7 @@ Shader "VRFPS/Panel"
             Tags { "LightMode" = "UniversalForward" }
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite Off
+            ZTest [_ZTest]
             Cull Off
 
             HLSLPROGRAM

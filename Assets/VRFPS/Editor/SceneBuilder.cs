@@ -66,131 +66,8 @@ namespace VRFPS.EditorTools
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MenuPath, true), new EditorBuildSettingsScene(ScenePath, true) };
         }
 
-        /// <summary>Scène de démarrage : un sol dans la pénombre et le panneau. Le stand ne se charge qu'une fois la partie choisie.</summary>
-        public static void BuildMenu()
-        {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            // Une ruine au crépuscule : le ciel par la brèche, une lampe de chantier sur les armes.
-            var sky = SkyPhotos.Build()[(int)VRFPS.Core.DayPreset.Dusk];
-            RenderSettings.skybox = sky;
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.40f, 0.42f, 0.60f);
-            RenderSettings.ambientEquatorColor = new Color(0.52f, 0.40f, 0.38f);
-            RenderSettings.ambientGroundColor = new Color(0.18f, 0.15f, 0.14f);
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.34f, 0.27f, 0.27f);
-            RenderSettings.fogStartDistance = 4f;
-            RenderSettings.fogEndDistance = 60f;
-            BuildMenuDecor();
-
-            var dusk = new GameObject("Couchant").AddComponent<Light>();
-            dusk.type = LightType.Directional;
-            dusk.transform.rotation = Quaternion.Euler(9f, 205f, 0f); // de derrière le mur
-            dusk.intensity = 0.7f;
-            dusk.color = new Color(1f, 0.55f, 0.36f);
-            dusk.shadows = LightShadows.Soft;
-            RenderSettings.sun = dusk;
-            foreach (var (at, to, power) in new[] { (new Vector3(2.6f, 2.9f, 1.0f), new Vector3(1.75f, 1.0f, 2.3f), 26f), (new Vector3(-2.7f, 2.9f, 1.1f), new Vector3(-1.8f, 1.0f, 2.4f), 15f) })
-            {
-                var lamp = new GameObject("Lampe").AddComponent<Light>();
-                lamp.type = LightType.Spot;
-                lamp.transform.SetPositionAndRotation(at, Quaternion.LookRotation(to - at));
-                lamp.spotAngle = 75f;
-                lamp.innerSpotAngle = 30f;
-                lamp.range = 9f;
-                lamp.intensity = power;
-                lamp.color = new Color(1f, 0.80f, 0.56f);
-            }
-            var volume = new GameObject("PostProcess").AddComponent<UnityEngine.Rendering.Volume>();
-            volume.isGlobal = true;
-            volume.sharedProfile = RangeLighting.BuildProfile();
-
-            var inputs = BuildRig();
-            inputs.transform.position = Vector3.zero;
-            Object.DestroyImmediate(inputs.GetComponent<RigLocomotion>()); // on ne marche pas dans le menu
-            var cam = inputs.Head.GetComponent<Camera>();
-            cam.clearFlags = CameraClearFlags.Skybox;
-
-            var menu = new GameObject("StartMenu").AddComponent<VRFPS.UI.StartMenu>();
-            menu.Inputs = inputs;
-            menu.PanelMaterial = Materials.WithShader("MenuPanel", "VRFPS/Panel");
-            menu.Logo = Branding.Logo;
-            EditorSceneManager.SaveScene(scene, MenuPath);
-        }
-
-        /// <summary>Décor du menu : mur éventré, gravats, sacs de sable, et sur les caisses un fusil, un pistolet et un casque.</summary>
-        static void BuildMenuDecor()
-        {
-            var decor = new GameObject("Décor").transform;
-            var k = new MeshKit();
-            var random = new System.Random(11);
-            float R(float a, float b) => a + (b - a) * (float)random.NextDouble();
-            k.Box(0, new Vector3(0f, -0.1f, 14f), new Vector3(40f, 0.2f, 34f), 0f);                 // dalle
-            float x = -7f;
-            while (x < 7f) // mur : pans de hauteurs inégales, brèche au milieu
-            {
-                float w = R(0.5f, 0.9f), gap = Mathf.Abs(x + w * 0.5f);
-                float h = gap < 1.5f ? R(0.35f, 0.8f) : Mathf.Min(3.4f, 1.1f + (gap - 1.5f) * 1.4f + R(-0.25f, 0.35f));
-                k.Box(1, new Vector3(x + w * 0.5f, h * 0.5f, 5.2f), new Vector3(w + 0.01f, h, 0.32f), 0.012f);
-                x += w;
-            }
-            for (int i = 0; i < 46; i++) // gravats
-            {
-                float s = R(0.05f, 0.24f);
-                k.Box(i % 3 == 0 ? 0 : 1, new Vector3(R(-3.4f, 3.4f), s * 0.3f, R(3.7f, 5.0f)), new Vector3(s * 1.5f, s * 0.8f, s), s * 0.12f, Quaternion.Euler(R(-25f, 25f), R(0f, 180f), R(-25f, 25f)));
-            }
-            for (int row = 0; row < 3; row++) // sacs de sable
-                for (int i = 0; i < 4 - row; i++)
-                    k.Box(3, new Vector3(-3.6f + i * 0.52f + row * 0.26f, 0.09f + row * 0.165f, 3.3f), new Vector3(0.52f, 0.18f, 0.30f), 0.075f, Quaternion.Euler(0f, R(-5f, 5f), R(-3f, 3f)));
-            void Crate(Vector3 at, float turn) => k.At(at, Quaternion.Euler(0f, turn, 0f), () =>
-            {
-                k.Box(2, new Vector3(0f, 0.26f, 0f), new Vector3(1.05f, 0.50f, 0.58f), 0.006f);
-                for (int s = -1; s <= 1; s += 2)
-                    for (int side = -1; side <= 1; side += 2) k.Box(2, new Vector3(s * 0.44f, 0.26f, side * 0.297f), new Vector3(0.09f, 0.52f, 0.02f), 0.004f);
-            });
-            Crate(new Vector3(1.85f, 0f, 2.35f), -14f); Crate(new Vector3(1.88f, 0.52f, 2.35f), -10f);
-            Crate(new Vector3(-1.9f, 0f, 2.45f), 13f); Crate(new Vector3(-1.92f, 0.52f, 2.45f), 17f);
-            k.Build("Ruine", decor, RangeDecor.MeshDir + "/MenuRuin.asset", new[] { Materials.Concrete, Materials.Textured("MenuBrick", "Brick", 1.25f, new Color(0.8f, 0.8f, 0.8f)), Materials.Wood, Materials.Sandbag });
-
-            Lay("Rifle", new Vector3(1.80f, 1.035f, 2.28f), Quaternion.Euler(0f, 74f, 90f));
-            Lay("Pistol", new Vector3(-2.12f, 1.035f, 2.38f), Quaternion.Euler(0f, 60f, 90f));
-            var helmet = new GameObject("Casque").transform;
-            helmet.SetParent(decor, false);
-            helmet.SetPositionAndRotation(new Vector3(-1.66f, 1.115f, 2.42f), Quaternion.Euler(0f, 150f, 0f));
-            helmet.gameObject.AddComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(BodyMeshBuilder.Folder + "/Helmet.asset");
-            var cloth = Materials.Textured("MenuHelmet", "Camo", 0.8f, new Color(0.46f, 0.44f, 0.30f), normalScale: 0.6f);
-            helmet.gameObject.AddComponent<MeshRenderer>().sharedMaterials = new[] { cloth, PrefabBuilder.BodyGear };
-
-            // Arme posée à plat : seulement son image, sans rien de ce qui la fait marcher.
-            void Lay(string name, Vector3 on, Quaternion turn)
-            {
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{name}.prefab");
-                if (!prefab) return;
-                var pose = new GameObject(name).transform;
-                pose.SetParent(decor, false);
-                pose.rotation = turn;
-                Bounds? all = null;
-                foreach (var r in prefab.GetComponentsInChildren<MeshRenderer>())
-                {
-                    var mesh = r.GetComponent<MeshFilter>();
-                    if (!r.enabled || !mesh || !mesh.sharedMesh) continue;
-                    var part = new GameObject(r.name).transform;
-                    part.SetParent(pose, false);
-                    var local = prefab.transform.worldToLocalMatrix * r.transform.localToWorldMatrix;
-                    part.localPosition = local.GetPosition();
-                    part.localRotation = local.rotation;
-                    part.localScale = local.lossyScale;
-                    part.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
-                    var copy = part.gameObject.AddComponent<MeshRenderer>();
-                    copy.sharedMaterials = r.sharedMaterials;
-                    if (all == null) all = copy.bounds;
-                    else { var b = all.Value; b.Encapsulate(copy.bounds); all = b; }
-                }
-                if (all == null) return;
-                pose.position += on - new Vector3(all.Value.center.x, all.Value.min.y, all.Value.center.z);
-            }
-        }
+        /// <summary>Scène de démarrage. Le stand ne se charge qu'une fois la partie choisie.</summary>
+        public static void BuildMenu() => HideoutBuilder.Build(MenuPath);
 
         /// <summary>
         /// Textes du stand (TextMeshPro, non éclairés) : ils baissent avec l'obscurité (TimeOfDay) au lieu de briller
@@ -208,7 +85,7 @@ namespace VRFPS.EditorTools
             }
         }
 
-        static PlayerInputs BuildRig()
+        internal static PlayerInputs BuildRig()
         {
             var rig = new GameObject("XR Rig");
             rig.transform.position = RigSpawn; // poste des 200 m, derrière l'établi, à côté du râtelier

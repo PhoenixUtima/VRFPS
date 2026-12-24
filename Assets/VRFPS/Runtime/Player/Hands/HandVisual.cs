@@ -178,6 +178,7 @@ namespace VRFPS.Player.Hands
         /// <summary>Oriente les os d'après des angles de pose (<see cref="HandJoint"/>).</summary>
         public void ApplyAngles(float[] angles)
         {
+            _defs ??= HandSkeleton.Get(Side); // captures de l'éditeur : pas d'Awake
             for (int i = 1; i < HandSkeleton.BoneCount; i++)
                 if (Bones[i]) Bones[i].localRotation = HandSkeleton.LocalRotation(_defs, i, angles, Side);
         }

@@ -78,12 +78,19 @@ namespace VRFPS.Tests
         public IEnumerator Panel_FacesThePlayer_AllButtonsInside()
         {
             var eye = _menu.Inputs.Head;
-            Assert.Less(Vector3.Angle(eye.forward, _menu.transform.position - eye.position), 10f);
+            var camera = eye.GetComponent<Camera>();
+            Assert.Less(Vector3.Angle(eye.forward, _menu.transform.position - eye.position), 25f, "l'accueil est à gauche, la planque à droite");
             var half = StartMenuModel.PanelSize * 0.5f;
-            foreach (var page in new[] { StartAction.OpenCreate, StartAction.Back, StartAction.OpenJoin })
+            foreach (var page in new[] { StartAction.OpenCreate, StartAction.Back, StartAction.OpenJoin, StartAction.Back, StartAction.OpenSettings })
             {
                 Press(page);
-                yield return null;
+                yield return new WaitForSecondsRealtime(1.2f); // la caméra y va
+                foreach (var i in _menu.Model.Items.Where(i => i.Button))
+                    foreach (int s in new[] { -1, 1 })
+                    {
+                        var at = camera.WorldToViewportPoint(_menu.transform.TransformPoint(i.Center + i.Size * (0.5f * s)));
+                        Assert.IsTrue(at.z > 0f && at.x > 0f && at.x < 1f && at.y > 0f && at.y < 1f, _menu.Model.Page + " : « " + i.Label + " » hors de l'écran, " + at);
+                    }
                 foreach (var i in _menu.Model.Items)
                     Assert.IsTrue(Mathf.Abs(i.Center.x) + i.Size.x * 0.5f <= half.x && Mathf.Abs(i.Center.y) + i.Size.y * 0.5f <= half.y, i.Label);
             }
@@ -97,11 +104,13 @@ namespace VRFPS.Tests
             Press(StartAction.Opposition, (int)Opposition.PlayersVsBots);
             for (int i = MatchRules.MaxPlaces; i > 4; i--) Press(StartAction.Places, -1);
             Press(StartAction.Launch);
+            yield return Wait(() => LoadingScreen.Covering, 3f, "écran de chargement");
             yield return Wait(() => PlayerAvatar.Local && SessionSettings.Current && SessionSettings.Current.IsSpawned
                 && SessionSettings.Current.Values.Get(SettingId.Bots) == 3, 20f, "3 bots");
             yield return Wait(() => UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None).Length == 3, 30f, "3 bots apparus");
             Assert.IsTrue(Ballistics.CombatOn);
 
+            yield return Wait(() => !LoadingScreen.Covering, 20f, "écran de chargement effacé");
             // La partie se joue en ville : joueur dans un abri de départ, équipement à portée, stand effacé, bots sur le terrain.
             Assert.IsTrue(City.Playing);
             var city = City.Current;

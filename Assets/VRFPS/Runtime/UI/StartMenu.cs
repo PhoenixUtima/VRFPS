@@ -13,17 +13,21 @@ using VRFPS.Player;
 namespace VRFPS.UI
 {
     /// <summary>
-    /// Menu de démarrage (scène « Menu ») : grand panneau visé au laser des manettes ou à la souris. Il choisit la partie et
+    /// Menu de démarrage (scène « Menu ») : une planque dans la ville, où chaque page a sa place (<see cref="MenuStation"/>) : l'accueil devant
+    /// la brèche, la carte sur la table, la radio, l'ardoise des réglages. Au clavier la caméra va de l'une à l'autre ; au casque on se tourne,
+    /// on vise au laser ou on touche de la main. C'est aussi lui qui demande casque ou clavier, et qui démarre le casque. Il choisit la partie et
     /// passe la main à la scène de jeu (<see cref="SessionBootstrap.Request"/>). Une ligne de commande qui dit déjà quoi lancer le saute.
     /// </summary>
     public class StartMenu : MonoBehaviour
     {
-        /// <summary>Distance du panneau au joueur, et hauteur de son centre par rapport aux yeux (m).</summary>
-        const float Distance = 1.9f, BelowEyes = 0.1f;
-        /// <summary>Plus près au clavier : le panneau remplit la fenêtre.</summary>
-        const float DesktopDistance = 1.2f;
         /// <summary>Éclat du bord d'un bouton que rien ne vise.</summary>
         const float Rest = 0.12f;
+        /// <summary>Trajet de la caméra d'une page à l'autre (s).</summary>
+        const float GlideSeconds = 0.9f;
+        /// <summary>Le casque choisi la dernière fois repart tout seul après tant de secondes.</summary>
+        const int AutoSeconds = 5;
+        /// <summary>Bout des doigts devant la manette (m).</summary>
+        const float Finger = 0.07f;
         const float DesktopEyes = 1.65f, LaserLength = 3f;
         static readonly Color LaserColor = new Color(0.94f, 0.54f, 0.14f, 0.8f);
 
@@ -31,7 +35,16 @@ namespace VRFPS.UI
         public Material PanelMaterial;
         /// <summary>Logo de la première page ; absent : le nom du jeu en lettres.</summary>
         public Texture2D Logo;
-        Renderer _logo;
+        [Tooltip("Photos des cartes, dans l'ordre de MatchMap.")]
+        public Texture2D[] MapPhotos = new Texture2D[0];
+        public MenuStation[] Stations = new MenuStation[0];
+        Renderer _logo, _shade;
+        static readonly Color Ink = new Color(0.13f, 0.10f, 0.08f), InkOff = new Color(0.45f, 0.40f, 0.33f), InkRed = new Color(0.62f, 0.17f, 0.06f);
+        MenuStation _station;
+        Pose _from;
+        float _glide = 1f;
+        readonly float[] _depth = { -1f, -1f };
+        bool _opening;
 
         public StartMenuModel Model { get; } = new StartMenuModel();
         /// <summary>Casque ou clavier choisi : le menu répond.</summary>
@@ -51,32 +64,116 @@ namespace VRFPS.UI
             bool back = SessionBootstrap.BackToMenu != null;
             if (!back && (launch.Client || (!Application.isEditor && !launch.Menu)))
             {
-                SceneManager.LoadScene(SessionBootstrap.GameScene);
+                // Partie demandée par la ligne de commande. Au casque, pas encore démarré : sans film.
+                if (!launch.Keyboard) SceneManager.LoadScene(SessionBootstrap.GameScene);
+                else LoadingScreen.Load(new MatchRequest { Client = launch.Client, Code = launch.Code, Setup = new MatchSetup(launch.City.HasValue ? Opposition.PlayersAndBots : Opposition.Range,
+                    MatchRules.MaxPlaces, launch.Access, launch.City is int seed ? seed == 0 ? MatchMap.AnyCity : (MatchMap)((int)MatchMap.Clearing + (int)CityPlan.StyleOf(seed)) : MatchMap.Range, launch.Mode) });
                 yield break;
             }
+            if (!Application.isMobilePlatform) Application.runInBackground = true; // le logiciel du casque passe devant pendant qu'il démarre
             Build();
-            if (!string.IsNullOrEmpty(SessionBootstrap.BackToMenu)) Model.ShowMessage(SessionBootstrap.BackToMenu);
+            var why = SessionBootstrap.BackToMenu;
             SessionBootstrap.BackToMenu = null;
             SessionBootstrap.Request = null;
-            yield return HeadsetStart.Choose(gameObject);
-            _keyboard = DesktopMode.Keyboard == true;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-            if (_keyboard)
-            {
-                Inputs.UseVirtual();
-                Inputs.Head.SetLocalPositionAndRotation(new Vector3(0f, DesktopEyes, 0f), Quaternion.identity);
-            }
+            Model.Headset = XrStart.Software;
+            Model.Touch = TouchControls.Wanted;
+            Model.Remember(Preferences.Load());
+            if (DesktopMode.Keyboard == false) UseHeadset();
             else
             {
-                Inputs.TriggerPressed += OnTrigger;
-                Inputs.MenuPressed += Place; // ≡ : ramène le panneau devant soi
-                for (int i = 0; i < 2; i++) _lasers[i] = Laser(i);
-                yield return new WaitForSeconds(0.3f); // première position du casque
+                UseScreen();
+                bool blocked = XrStart.WasBlocked && !back;
+                if (launch.Keyboard || Model.Headset == null || Model.Touch || Preferences.Headset == false || blocked) ChooseKeyboard(false);
+                if (blocked) Model.ShowMessage("Le casque n'a pas répondu : son logiciel (" + (Model.Headset ?? "Meta") + ") est bloqué. Redémarre le PC pour le débloquer. En attendant, on joue au clavier.");
             }
+            if (!string.IsNullOrEmpty(why)) Model.ShowMessage(why);
+            else if (!DesktopMode.Keyboard.HasValue) Model.AskHow(Preferences.Headset == true || XrStart.Rehearsal ? AutoSeconds : 0);
+            Show();
+            if (DesktopMode.Keyboard == false) yield return new WaitForSeconds(0.3f); // première position du casque
             Place();
             Ready = true;
-            if (!back && launch.Code != null) _search = StartCoroutine(Search(launch.Code)); // « -menu -code » : tout de suite dans la partie
+            LoadingScreen.Close();
+            if (Model.Page == StartPage.Gate && Model.Countdown > 0) StartCoroutine(CountDown());
+            if (!back && launch.Code != null && DesktopMode.Keyboard.HasValue) _search = StartCoroutine(Search(launch.Code)); // « -menu -code » : tout de suite dans la partie
+        }
+
+        // ---------- Casque ou clavier ----------
+
+        /// <summary>L'image est sur l'écran, tant que le casque n'est pas démarré.</summary>
+        void UseScreen()
+        {
+            _keyboard = true;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            Inputs.UseVirtual();
+            foreach (var l in _lasers) if (l) l.enabled = false;
+        }
+
+        void UseHeadset()
+        {
+            _keyboard = false;
+            Model.InHeadset = true;
+            Inputs.LeaveVirtual();
+            Inputs.TriggerPressed -= OnTrigger;
+            Inputs.TriggerPressed += OnTrigger;
+            Inputs.MenuPressed -= Place;
+            Inputs.MenuPressed += Place; // ≡ : se remet face à l'accueil
+            for (int i = 0; i < 2; i++) if (!_lasers[i]) _lasers[i] = Laser(i);
+        }
+
+        void ChooseKeyboard(bool byHand)
+        {
+            if (byHand) Preferences.Headset = false;
+            DesktopMode.StopXr(); // un casque mis plus tard ne reprend pas la vue
+            DesktopMode.Keyboard = true;
+            Model.InHeadset = false;
+            Inputs.TriggerPressed -= OnTrigger;
+            Inputs.MenuPressed -= Place;
+            UseScreen();
+        }
+
+        IEnumerator CountDown()
+        {
+            for (int left = AutoSeconds; left > 0; left--)
+            {
+                Model.Count(left);
+                for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime)
+                {
+                    yield return null;
+                    if (Model.Page != StartPage.Gate || _opening) yield break;
+                }
+            }
+            StartCoroutine(OpenHeadset());
+        }
+
+        /// <summary>Démarre le casque ; l'écran garde la main (« Annuler » : au clavier) jusqu'à ce que l'image y parte.</summary>
+        IEnumerator OpenHeadset()
+        {
+            if (_opening || !DesktopMode.Keyboard.GetValueOrDefault(true)) yield break;
+            _opening = true;
+            Model.ShowBusy("Démarrage du casque…\nCela peut prendre quelques secondes.");
+            yield return null;
+            yield return null; // le message est à l'écran avant l'attente
+            DesktopMode.Keyboard = null;
+            yield return XrStart.Open();
+            if (_opening && !DesktopMode.HeadsetAvailable)
+            {
+                _opening = false;
+                ChooseKeyboard(false);
+                Model.ShowMessage((Model.Headset ?? "Le casque") + " n'a pas trouvé de casque. Vérifie qu'il est allumé et relié (Link ou Air Link), puis réessaie dans Réglages.");
+                yield break;
+            }
+            if (_opening && !XrStart.Showing) Model.ShowBusy("Mets ton casque.\nLe jeu y passe dès qu'il est sur ta tête.");
+            while (_opening && !XrStart.Showing) yield return null;
+            if (!_opening) yield break; // annulé
+            _opening = false;
+            DesktopMode.Keyboard = false;
+            Preferences.Headset = true;
+            UseHeadset();
+            Model.ShowHome();
+            yield return new WaitForSeconds(0.3f);
+            Place();
+            if (DesktopMode.Launch.Code != null && SessionBootstrap.Request == null) _search = StartCoroutine(Search(DesktopMode.Launch.Code));
         }
 
         void OnEnable()
@@ -97,23 +194,76 @@ namespace VRFPS.UI
                 Inputs.MenuPressed -= Place;
             }
             foreach (var m in _owned) if (m) Destroy(m);
+            if (_shadeImage) Destroy(_shadeImage);
         }
 
-        /// <summary>Panneau devant le regard, droit, à hauteur des yeux.</summary>
+        MenuStation StationOf(StartPage page)
+        {
+            foreach (var s in Stations) if (s.Has(page)) return s;
+            return _station ?? (Stations.Length > 0 ? Stations[0] : null); // attente, message : là où l'on est
+        }
+
+        /// <summary>Au casque : tourne le joueur face à l'accueil, au milieu de la planque. Au clavier : la caméra à sa place.</summary>
         void Place()
         {
-            var head = Inputs.Head;
-            var ahead = Vector3.ProjectOnPlane(head.forward, Vector3.up);
-            if (ahead.sqrMagnitude < 1e-4f) ahead = Vector3.forward;
-            ahead.Normalize();
-            transform.SetPositionAndRotation(head.position + (_keyboard ? ahead * DesktopDistance : ahead * Distance + Vector3.down * BelowEyes), Quaternion.LookRotation(ahead, Vector3.up));
             _placed = true;
+            _glide = 1f;
+            if (_station == null) return;
+            if (_keyboard) { Inputs.Head.SetPositionAndRotation(_station.View.position, _station.View.rotation); return; }
+            var rig = Inputs.transform;
+            var ahead = Vector3.ProjectOnPlane(Inputs.Head.forward, Vector3.up);
+            if (ahead.sqrMagnitude > 1e-4f) rig.rotation = Quaternion.FromToRotation(ahead.normalized, Vector3.forward) * rig.rotation;
+            var off = Inputs.Head.position;
+            rig.position -= new Vector3(off.x, 0f, off.z);
+        }
+
+        /// <summary>Pose la page à sa place ; au clavier, la caméra y va.</summary>
+        void GoToStation()
+        {
+            var next = StationOf(Model.Page);
+            if (next == null || next == _station) return;
+            bool first = _station == null;
+            _station = next;
+            transform.SetPositionAndRotation(next.Page.position, next.Page.rotation);
+            transform.localScale = next.Page.lossyScale;
+            _depth[0] = _depth[1] = -1f;
+            if (!_keyboard) return;
+            _from = new Pose(Inputs.Head.position, Inputs.Head.rotation);
+            _glide = first ? 1f : 0f;
+            if (first) Inputs.Head.SetPositionAndRotation(next.View.position, next.View.rotation);
+        }
+
+        void Glide()
+        {
+            if (!_keyboard || _station == null) return;
+            _glide = Mathf.Min(1f, _glide + Time.unscaledDeltaTime / GlideSeconds);
+            float k = _glide * _glide * (3f - 2f * _glide), t = Time.unscaledTime;
+            var sway = new Vector3(Mathf.Sin(t * 0.37f), Mathf.Sin(t * 0.53f + 1f), 0f) * 0.006f; // la caméra respire
+            Inputs.Head.SetPositionAndRotation(Vector3.Lerp(_from.position, _station.View.position, k) + _station.View.rotation * sway,
+                Quaternion.Slerp(_from.rotation, _station.View.rotation, k));
+            var eye = Inputs.Head.GetComponent<Camera>();
+            if (eye) eye.fieldOfView = eye.aspect >= 1.6f ? 60f : 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(30f * Mathf.Deg2Rad) * 1.6f / eye.aspect);
         }
 
         // ---------- Pointeurs ----------
 
-        bool Aim(Vector3 origin, Vector3 direction, out Vector2 at, out Vector3 world) =>
-            ScreenRay.Hit(origin, direction, new Pose(transform.position, transform.rotation), StartMenuModel.PanelSize, out world, out at);
+        bool Aim(Vector3 origin, Vector3 direction, out Vector2 at, out Vector3 world)
+        {
+            float s = Mathf.Max(1e-3f, transform.lossyScale.x);
+            bool hit = ScreenRay.Hit(origin, direction, new Pose(transform.position, transform.rotation), StartMenuModel.PanelSize * s, out world, out at);
+            at /= s;
+            return hit;
+        }
+
+        /// <summary>Doigt qui traverse la page d'avant en arrière : appuie là où il passe.</summary>
+        void Touch(HandSide side, Transform hand)
+        {
+            var p = transform.InverseTransformPoint(hand.position + hand.forward * Finger);
+            float before = _depth[(int)side];
+            _depth[(int)side] = p.z;
+            if (before >= -0.004f || p.z < -0.004f || p.z > 0.15f) return;
+            if (PressAt(new Vector2(p.x, p.y))) VRFPS.Weapons.Haptics.Pulse(side, 0.4f, 0.04f);
+        }
 
         void OnTrigger(HandSide hand)
         {
@@ -135,6 +285,7 @@ namespace VRFPS.UI
 
         void Update()
         {
+            Glide();
             if (Model.Version != _shown && _placed) Show();
             if (!Ready) return;
             int hover = -1;
@@ -156,6 +307,7 @@ namespace VRFPS.UI
                 foreach (var side in BothHands.Sides)
                 {
                     var h = Inputs.Hand(side);
+                    Touch(side, h);
                     bool hit = Aim(h.position, h.forward, out var at, out var world);
                     var line = _lasers[(int)side];
                     line.enabled = Inputs.IsTracked(side);
@@ -193,7 +345,21 @@ namespace VRFPS.UI
                 case StartOrder.Join:
                     _search = StartCoroutine(Search(Model.Code));
                     break;
+                case StartOrder.Headset:
+                    if (!Model.InHeadset) StartCoroutine(OpenHeadset());
+                    break;
+                case StartOrder.Keyboard:
+                    _opening = false;
+                    ChooseKeyboard(true);
+                    Model.ShowHome();
+                    Show();
+                    Place();
+                    break;
+                case StartOrder.Settings:
+                    Preferences.Save(Model.Choices);
+                    break;
                 case StartOrder.Cancel:
+                    if (_opening) { _opening = false; ChooseKeyboard(false); }
                     if (_search != null) StopCoroutine(_search);
                     _search = null;
                     break;
@@ -229,7 +395,7 @@ namespace VRFPS.UI
             Ready = false;
             Model.ShowBusy("Chargement…");
             SessionBootstrap.Request = request;
-            SceneManager.LoadSceneAsync(SessionBootstrap.GameScene);
+            LoadingScreen.Load(request);
         }
 
         // ---------- Dessin ----------
@@ -237,20 +403,39 @@ namespace VRFPS.UI
         void Build()
         {
             if (!PanelMaterial) PanelMaterial = Own(new Material(Shader.Find("VRFPS/Panel")));
-            var back = PanelKit.Quad("Fond", transform, Vector2.zero, StartMenuModel.PanelSize, 0.01f, PanelMaterial);
-            Own(back.sharedMaterial);
-            back.sharedMaterial.SetColor(PanelKit.ColorId, PanelKit.Back);
-            back.sharedMaterial.SetFloat(PanelKit.EdgeId, 0.004f);
-            back.sharedMaterial.SetFloat(PanelKit.CutId, 0.07f);
-            back.sharedMaterial.SetFloat(PanelKit.AspectId, StartMenuModel.PanelSize.x / StartMenuModel.PanelSize.y);
-            back.sharedMaterial.renderQueue = back.sharedMaterial.shader.renderQueue - 5; // toujours sous les boutons
+            // Ombre douce derrière les lignes de l'accueil : elles se lisent sur le ciel comme sur les murs.
+            _shade = PanelKit.Quad("Ombre", transform, new Vector2(-0.25f, 0f), new Vector2(2.1f, 1.9f), 0.01f, PanelMaterial);
+            Own(_shade.sharedMaterial);
+            _shade.sharedMaterial.SetTexture("_MainTex", Shade());
+            _shade.sharedMaterial.SetColor(PanelKit.ColorId, new Color(0.02f, 0.025f, 0.03f, 0.78f));
+            _shade.sharedMaterial.SetFloat(PanelKit.EdgeId, 0f);
+            _shade.sharedMaterial.SetFloat(PanelKit.GlowId, 0f);
+            _shade.sharedMaterial.renderQueue = _shade.sharedMaterial.shader.renderQueue - 5; // toujours sous les boutons
             if (!Logo) return;
-            _logo = PanelKit.Quad("Logo", transform, new Vector2(0f, 0.395f), new Vector2(0.84f, 0.84f * Logo.height / Logo.width), 0f, PanelMaterial);
+            const float wide = 0.95f;
+            _logo = PanelKit.Quad("Logo", transform, new Vector2(-0.80f + wide / 2f, 0.38f), new Vector2(wide, wide * Logo.height / Logo.width), 0f, PanelMaterial);
             Own(_logo.sharedMaterial);
             _logo.sharedMaterial.SetTexture("_MainTex", Logo);
             _logo.sharedMaterial.SetColor(PanelKit.ColorId, Color.white);
             _logo.sharedMaterial.SetFloat(PanelKit.EdgeId, 0f);
             _logo.sharedMaterial.SetFloat(PanelKit.GlowId, 0f);
+        }
+
+        Texture2D _shadeImage;
+        /// <summary>Tache sans bord : pleine à gauche du centre, nulle au bord.</summary>
+        Texture2D Shade()
+        {
+            const int n = 64;
+            _shadeImage = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
+                    float a = Mathf.Clamp01(1f - Mathf.Sqrt(Mathf.Pow((u + 0.12f) * 1.05f, 4f) + v * v * v * v));
+                    _shadeImage.SetPixel(x, y, new Color(1f, 1f, 1f, a * a * (3f - 2f * a)));
+                }
+            _shadeImage.Apply();
+            return _shadeImage;
         }
 
         Material Own(Material m)
@@ -264,8 +449,11 @@ namespace VRFPS.UI
         {
             _shown = Model.Version;
             _hover = -1;
+            GoToStation();
             var items = Model.Items;
-            if (_logo) _logo.gameObject.SetActive(Model.Page == StartPage.Home);
+            var surface = _station?.Surface ?? MenuSurface.Air;
+            if (_logo) _logo.gameObject.SetActive(surface == MenuSurface.Air);
+            if (_shade) _shade.gameObject.SetActive(surface == MenuSurface.Air);
             for (int i = _texts.Count; i < items.Count; i++)
             {
                 var q = PanelKit.Quad("Bouton" + i, transform, Vector2.zero, Vector2.one, 0f, PanelMaterial);
@@ -275,38 +463,81 @@ namespace VRFPS.UI
             }
             for (int i = 0; i < _texts.Count; i++)
             {
-                bool used = i < items.Count && !(_logo && i == 0 && Model.Page == StartPage.Home); // le logo remplace le titre
+                bool used = i < items.Count;
                 _texts[i].gameObject.SetActive(used);
                 _quads[i].gameObject.SetActive(used && items[i].Button);
-                if (!used) continue;
-                var it = items[i];
-                var t = _texts[i];
-                t.transform.localPosition = new Vector3(it.Center.x, it.Center.y, -0.002f);
-                t.rectTransform.sizeDelta = it.Size;
-                t.textWrappingMode = it.Button ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
-                t.overflowMode = it.Button ? TextOverflowModes.Ellipsis : TextOverflowModes.Overflow;
-                t.text = it.Label;
-                bool title = it.FontSize >= 0.55f && it.Button && it.Label.Length > 1;
-                t.fontStyle = title ? FontStyles.UpperCase | FontStyles.Bold : FontStyles.Normal;
-                t.characterSpacing = title ? 1f : 0f;
-                t.fontSize = it.FontSize;
-                t.color = it.Enabled ? PanelKit.TextOn : PanelKit.TextOff;
-                if (!it.Button) continue;
-                _quads[i].transform.localPosition = new Vector3(it.Center.x, it.Center.y, 0f);
-                _quads[i].transform.localScale = new Vector3(it.Size.x, it.Size.y, 1f);
-                _quads[i].sharedMaterial.SetFloat(PanelKit.AspectId, it.Size.x / it.Size.y);
-                _quads[i].sharedMaterial.SetColor(PanelKit.ColorId,
-                    !it.Enabled ? PanelKit.ButtonOff : it.Selected ? PanelKit.Selected : PanelKit.ButtonOn);
-                _quads[i].sharedMaterial.SetFloat(PanelKit.CutId, it.Size.x > it.Size.y * 1.6f ? 0.24f : 0f);
-                _quads[i].sharedMaterial.SetFloat(PanelKit.GlowId, Rest);
+                if (used) Draw(i, items[i], surface);
             }
         }
+
+        void Draw(int i, StartItem it, MenuSurface surface)
+        {
+            var t = _texts[i];
+            bool photo = it.Action == StartAction.Map, line = surface == MenuSurface.Air;
+            const float caption = 0.045f;
+            var center = photo ? it.Center + Vector2.down * (it.Size.y - caption) / 2f : it.Center;
+            float shift = line ? 0.05f : 0f;
+            t.transform.localPosition = new Vector3(center.x + shift, center.y, -0.002f);
+            t.rectTransform.sizeDelta = photo ? new Vector2(it.Size.x, caption) : it.Size - new Vector2(shift, 0f);
+            t.alignment = line ? TextAlignmentOptions.Left : TextAlignmentOptions.Center;
+            t.textWrappingMode = it.Button ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
+            t.overflowMode = it.Button ? TextOverflowModes.Ellipsis : TextOverflowModes.Overflow;
+            t.text = it.Label;
+            bool title = it.FontSize >= 0.55f && it.Button && it.Label.Length > 1;
+            t.fontStyle = title ? FontStyles.UpperCase | FontStyles.Bold : surface == MenuSurface.Paper && !it.Button ? FontStyles.Bold : FontStyles.Normal;
+            t.characterSpacing = title ? 1f : 0f;
+            t.fontSize = it.FontSize;
+            t.color = TextColor(it, surface, false);
+            if (!it.Button) return;
+            var q = _quads[i];
+            var m = q.sharedMaterial;
+            var size = it.Size;
+            var at = it.Center;
+            if (line) (size, at) = (new Vector2(0.012f, it.Size.y * 0.72f), new Vector2(it.Center.x - it.Size.x / 2f + 0.012f, it.Center.y)); // repère ambre au bord de la ligne
+            if (photo) (size, at) = (new Vector2(it.Size.x, it.Size.y - caption), it.Center + Vector2.up * caption / 2f);
+            q.transform.localPosition = new Vector3(at.x, at.y, 0f);
+            q.transform.localScale = new Vector3(size.x, size.y, 1f);
+            var image = photo && it.Index < MapPhotos.Length ? MapPhotos[it.Index] : null;
+            m.SetTexture("_MainTex", image ? image : Texture2D.whiteTexture);
+            m.SetFloat(PanelKit.AspectId, size.x / size.y);
+            m.SetFloat(PanelKit.CutId, surface == MenuSurface.Metal && it.Size.x > it.Size.y * 1.6f ? 0.24f : 0f);
+            m.SetFloat(PanelKit.EdgeId, line ? 0f : photo ? 0.03f : 0.05f);
+            m.SetColor(PanelKit.EdgeColorId, surface == MenuSurface.Paper && !photo ? it.Selected ? InkRed : Ink : photo && !it.Selected ? new Color(0.90f, 0.88f, 0.82f) : PanelKit.Accent);
+            m.SetColor(PanelKit.ColorId, Fill(it, surface, photo, false));
+            m.SetFloat(PanelKit.GlowId, Edge(it, surface, photo, false));
+        }
+
+        static Color TextColor(StartItem it, MenuSurface surface, bool hover) =>
+            surface == MenuSurface.Paper
+                ? !it.Enabled ? InkOff : it.Selected && it.Action != StartAction.Map ? PanelKit.TextOn : it.Selected || hover ? InkRed : Ink
+                : !it.Enabled ? PanelKit.TextOff : hover && surface == MenuSurface.Air ? PanelKit.Accent : PanelKit.TextOn;
+
+        static Color Fill(StartItem it, MenuSurface surface, bool photo, bool hover)
+        {
+            if (photo) return hover || it.Selected ? Color.white : new Color(0.72f, 0.70f, 0.66f);
+            if (surface == MenuSurface.Air) return hover ? PanelKit.Accent : new Color(PanelKit.TextOn.r, PanelKit.TextOn.g, PanelKit.TextOn.b, it.Enabled ? 0.28f : 0.10f);
+            if (surface == MenuSurface.Paper) return it.Selected ? new Color(InkRed.r, InkRed.g, InkRed.b, 0.92f) : new Color(Ink.r, Ink.g, Ink.b, hover ? 0.16f : 0.03f);
+            return !it.Enabled ? PanelKit.ButtonOff : it.Selected ? PanelKit.Selected : PanelKit.ButtonOn;
+        }
+
+        static float Edge(StartItem it, MenuSurface surface, bool photo, bool hover) =>
+            surface == MenuSurface.Air ? 0f : photo ? 1f : surface == MenuSurface.Paper ? (it.Enabled ? 0.85f : 0.3f) : hover ? 1f : Rest;
 
         void Glow(int hover)
         {
             if (hover == _hover || _shown != Model.Version) return;
-            if (_hover >= 0) _quads[_hover].sharedMaterial.SetFloat(PanelKit.GlowId, Rest);
-            if (hover >= 0) _quads[hover].sharedMaterial.SetFloat(PanelKit.GlowId, 1f);
+            foreach (int i in new[] { _hover, hover })
+            {
+                if (i < 0 || i >= Model.Items.Count) continue;
+                var it = Model.Items[i];
+                bool on = i == hover && it.Enabled, photo = it.Action == StartAction.Map;
+                var surface = _station?.Surface ?? MenuSurface.Air;
+                var m = _quads[i].sharedMaterial;
+                m.SetColor(PanelKit.ColorId, Fill(it, surface, photo, on));
+                m.SetFloat(PanelKit.GlowId, Edge(it, surface, photo, on));
+                _texts[i].color = TextColor(it, surface, on);
+            }
+            if (hover >= 0 && Model.Items[hover].Enabled) Sfx.Play2D(SoundId.MenuHover, 0.35f);
             _hover = hover;
         }
 

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
@@ -37,15 +38,33 @@ namespace VRFPS.EditorTools
             typeof(VRFPS.UI.StartMenu).GetMethod("Build", any).Invoke(menu, null);
             var show = typeof(VRFPS.UI.StartMenu).GetMethod("Show", any);
             show.Invoke(menu, null);
-            var eye = new Vector3(0f, 1.65f, 0f);
-            menu.transform.SetPositionAndRotation(eye + Vector3.forward * 1.2f, Quaternion.identity);
-            Shoot(cam, eye, eye + Vector3.forward, "menu_warmup", 60f, 64, 64);
-            Shoot(cam, eye, eye + Vector3.forward, "menu_home", 60f, 1600, 900);
-            menu.Model.Press(2);
+            foreach (var f in Object.FindObjectsByType<VRFPS.UI.MenuFighter>(FindObjectsSortMode.None))
+                for (int i = 0; i < 40; i++) f.Pose(i * 0.05f, 0.05f);
+            typeof(VRFPS.UI.StartMenu).GetField("_keyboard", any).SetValue(menu, true);
+            menu.Model.Headset = "Meta Quest Link";
+            void Page(string name, VRFPS.Core.StartAction? press)
+            {
+                if (press.HasValue) menu.Model.Press(menu.Model.Items.ToList().FindIndex(i => i.Action == press.Value));
+                show.Invoke(menu, null);
+                var station = menu.Stations.FirstOrDefault(s => s.Has(menu.Model.Page)) ?? menu.Stations[0];
+                Shoot(cam, station.View.position, station.View.position + station.View.forward, "menu_" + name, 60f, 1600, 900);
+            }
+            Page("warmup", null);
+            Page("home", null);
+            Page("create", VRFPS.Core.StartAction.OpenCreate);
+            menu.Model.ShowHome();
+            Page("join", VRFPS.Core.StartAction.OpenJoin);
+            menu.Model.ShowHome();
+            Page("settings", VRFPS.Core.StartAction.OpenSettings);
+            menu.Model.AskHow(5);
+            Page("gate", null);
+            menu.Model.ShowHome();
             show.Invoke(menu, null);
-            Shoot(cam, eye, eye + Vector3.forward, "menu_create", 60f, 1600, 900);
-            menu.transform.position = eye + new Vector3(0f, -0.1f, 1.9f);
-            Shoot(cam, eye, eye + Vector3.forward, "menu_vr", 85f, 1600, 1200);
+            var eye = new Vector3(0f, 1.65f, 0f);
+            Shoot(cam, eye, eye + new Vector3(0f, -0.25f, 1f), "menu_vr", 95f, 1600, 1400);
+            Shoot(cam, eye, eye + new Vector3(1f, -0.3f, 0.3f), "menu_vr_right", 95f, 1600, 1400);
+            Shoot(cam, eye, eye + new Vector3(-1f, -0.2f, 0f), "menu_vr_left", 95f, 1600, 1400);
+            Shoot(cam, eye, eye + new Vector3(0.2f, -0.2f, -1f), "menu_vr_back", 95f, 1600, 1400);
         }
 
         public static void CaptureAll()

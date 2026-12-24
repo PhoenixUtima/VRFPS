@@ -9,7 +9,7 @@ namespace VRFPS.UI
         public static readonly int ColorId = Shader.PropertyToID("_Color"), GlowId = Shader.PropertyToID("_EdgeGlow"), EdgeId = Shader.PropertyToID("_Edge"),
             AspectId = Shader.PropertyToID("_Aspect");
 
-        static readonly int EdgeColorId = Shader.PropertyToID("_EdgeColor");
+        public static readonly int EdgeColorId = Shader.PropertyToID("_EdgeColor");
         public static readonly int CutId = Shader.PropertyToID("_Cut");
 
         // Charbon, blanc cassé, et l'ambre du guidon pour ce qui se choisit : les trois couleurs du logo (docs/da).

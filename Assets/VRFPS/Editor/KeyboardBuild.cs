@@ -26,6 +26,19 @@ namespace VRFPS.EditorTools
             File.Copy("tools/cloudflared/LICENSE", Path.Combine(folder, "LICENSE.txt"), true);
         }
 
+        /// <summary>
+        /// Unity interroge le logiciel du casque avant la première image, pour choisir la carte graphique : s'il est bloqué, le jeu ne s'ouvre
+        /// jamais. Sans cette ligne il n'est contacté que quand le joueur choisit le casque, sous la garde de <see cref="VRFPS.Desktop.XrStart"/>.
+        /// </summary>
+        static void LeaveHeadsetAlone()
+        {
+            var path = Path.Combine(Path.GetDirectoryName(Output), Path.GetFileNameWithoutExtension(Output) + "_Data", "boot.config");
+            var lines = File.ReadAllLines(path);
+            var kept = lines.Where(l => !l.StartsWith("xrsdk-pre-init-library")).ToArray();
+            if (kept.Length == lines.Length) throw new Exception("[VRFPS] boot.config : la ligne du casque a changé de nom, le jeu pourrait rester bloqué par lui");
+            File.WriteAllLines(path, kept);
+        }
+
         [MenuItem("VRFPS/Construire le jeu")]
         public static void Build()
         {
@@ -39,6 +52,7 @@ namespace VRFPS.EditorTools
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new Exception("[VRFPS] construction du jeu : " + report.SummarizeErrors());
+            LeaveHeadsetAlone();
             AddBridge();
             Debug.Log("[VRFPS] jeu prêt : " + Output);
         }

@@ -1,11 +1,19 @@
 # Essais au casque à faire
 
 Coché : essayé par l'utilisateur. Le reste n'a pas encore été essayé au casque. Note « ok » ou ce qui cloche, une ligne suffit.
-Lancer : `tools\jouer.cmd`, choix casque.
+Lancer : « VRFPS à tester » sur le bureau (ou `tools\jouer.cmd`), puis « Jouer au casque » dans le jeu.
+
+## Menu dans la planque, chargements, soldats (2026-12-24)
+- [ ] Double-clic : le jeu s'ouvre directement, sans fenêtre noire. « Jouer au casque » : l'image passe dans le casque.
+- [ ] Logiciel Meta bloqué : le jeu se rouvre au clavier après 20 s et le dit.
+- [ ] Au casque : accueil lisible devant soi, carte sur la table, radio à droite, tableau à gauche. Laser et doigt. ≡ : recentre.
+- [ ] La table ne gêne pas, taille et hauteur des objets crédibles.
+- [ ] Chargement au casque : grand écran immobile, pas de nausée, retour en douceur dans la partie.
+- [ ] Clavier : caméra d'un poste à l'autre, réglages (volume, souris, image) retenus au lancement suivant.
+- [ ] Les soldats, homme et femme, de près et de loin ; ses propres bras ; réglage « Silhouette » (menu en jeu, page Équipement).
 
 ## Nouvelle apparence (2026-12-24)
 - [ ] Image toujours fluide au casque, au stand puis dans la ville dense (nouvelles textures, ombres de contact).
-- [ ] Menu : logo net, textes lisibles, décor agréable, pas gênant derrière le panneau.
 - [ ] Lumière de 17 h : trop dorée, trop sombre dans les pièces ? Essayer aussi midi et la nuit.
 - [ ] Les autres joueurs : silhouette crédible de près, couleur du joueur reconnaissable de loin malgré le camouflage.
 - [ ] Ses propres bras et jambes, vus de ses yeux, quand on tire et quand on s'accroupit.
@@ -13,7 +21,6 @@ Lancer : `tools\jouer.cmd`, choix casque.
 - [ ] Façades de près et de loin : pas de scintillement sur la crasse au pied des murs.
 
 ## Menu et parties (nouveau)
-- [ ] Panneau du menu : bonne distance, textes lisibles, laser des deux mains, gâchette. Bouton ≡ : le ramène devant toi.
 - [ ] Créer une partie, J vs J/Bots, 10 places : 9 bots, image fluide ?
 - [ ] J vs Bots : les bots ne se tirent pas dessus, tes balles passent à travers un ami.
 - [ ] Rejoindre avec un code, au clavier du panneau (2e fenêtre ou autre PC, réseau local puis Internet).
@@ -27,7 +34,8 @@ Lancer : `tools\jouer.cmd`, choix casque.
 - [ ] Entrer dans un bâtiment, monter l'escalier jusqu'au toit, redescendre : on ne se coince pas, pas d'à-coups.
 - [ ] Arbres : assez réalistes ? changement de détail visible en approchant ou à la lunette ?
 - [x] Course (appui sur le joystick gauche en avançant). **ok, pas de nausée (2026-12-23)**
-- [ ] Assez de couverts, dénivelé suffisant, équilibre entre villes vides et villes pleines.
+- [ ] Assez de couverts, équilibre entre villes vides et villes pleines.
+- [x] Dénivelé : **pas assez poussé (2026-12-24)**, prochaine étape (voir `docs/suite.md`).
 - [ ] Bots : on les croise assez souvent, ils entrent dans les bâtiments.
 - [x] Taches de sang du côté du tir. **se voient bien (2026-12-23)**
 - [ ] Mort en troisième personne : la coupe vers la vue extérieure gêne-t-elle au casque ? durée (4,5 s) ? « TIREUR » lisible ?

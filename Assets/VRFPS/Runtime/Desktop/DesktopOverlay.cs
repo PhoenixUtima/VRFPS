@@ -29,7 +29,7 @@ namespace VRFPS.Desktop
 
         void OnGUI()
         {
-            if (!Player) return;
+            if (!Player || UI.LoadingScreen.Covering) return;
             float unit = Mathf.Max(12f, Screen.height / (TouchControls.Wanted ? 30f : 48f)); // un téléphone se lit de plus loin que sa taille
             _text ??= new GUIStyle(GUI.skin.label) { richText = false, wordWrap = false };
             _center ??= new GUIStyle(_text) { alignment = TextAnchor.MiddleCenter };

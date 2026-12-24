@@ -46,15 +46,11 @@ namespace VRFPS.Combat
 
         readonly Vitality _vitality = new Vitality();
         readonly BotSkill _skill = new BotSkill();
-        readonly float[] _angles = new float[HandJoint.Count];
         readonly List<Vector3> _points = new List<Vector3>(), _normals = new List<Vector3>();
         readonly List<byte> _kinds = new List<byte>();
         BotBrain _brain;
         NavMeshAgent _agent;
-        PlayerBody _body;
-        HandVisual _left, _right;
-        Transform _support;
-        FeetState _feet;
+        FighterPuppet _puppet;
         ICombatant _target;
         Vector3 _lastSeen;
         float _lastSeenAt = float.NegativeInfinity, _nextLook, _nextMove, _upAt;
@@ -69,7 +65,7 @@ namespace VRFPS.Combat
         public event Action Fired;
         /// <summary>Ne voit plus rien : il se promène sans tirer.</summary>
         public bool Blind { get; set; }
-        public WeaponView Gun { get; private set; }
+        public WeaponView Gun => _puppet?.Gun;
         public WeaponId Weapon => (WeaponId)_gun.Value;
         /// <summary>Hôte : numéro de l'arme qu'il va chercher (<see cref="LootDirector"/>), ou -1.</summary>
         public int Seeking { get; private set; } = -1;
@@ -142,15 +138,15 @@ namespace VRFPS.Combat
         /// <summary>Chez tous : son corps articulé s'écroule à la place du bot debout, qui reparaît ailleurs.</summary>
         void OnDown(bool before, bool down)
         {
-            if (down && !_benched.Value && _body.Built)
+            if (down && !_benched.Value && _puppet.Body.Built)
             {
                 if (Fallen) Destroy(Fallen.gameObject);
-                Fallen = FallenBody.Create(_body, new[] { Gun }, _shotFrom.Value, 0f);
+                Fallen = FallenBody.Create(_puppet.Body, new[] { Gun }, _shotFrom.Value, 0f);
                 Destroy(Fallen.gameObject, CorpseSeconds);
             }
             Visual.gameObject.SetActive(!down);
             if (down) return;
-            _feet = default;
+            _puppet.Plant();
             _shownLook = _look.Value;
             _shownArmed = 0f;
         }
@@ -377,31 +373,18 @@ namespace VRFPS.Combat
 
         void BuildVisual()
         {
-            _body = Visual.GetComponent<PlayerBody>();
-            _body.OutfitColor = OutfitPalette.Color(Outfits[_number.Value % Outfits.Length]);
-            _body.Figure = _number.Value % 2;
-            foreach (var h in Visual.GetComponentsInChildren<HandVisual>(true))
-            {
-                h.enabled = false; // posés ici, pas d'après l'inventaire d'un joueur
-                if (h.Side == HandSide.Left) _left = h; else _right = h;
-            }
+            _puppet = new FighterPuppet(Visual);
+            _puppet.Body.OutfitColor = OutfitPalette.Color(Outfits[_number.Value % Outfits.Length]);
+            _puppet.Body.Figure = _number.Value % 2;
             BuildGun();
         }
 
-        void OnGun(byte before, byte now)
-        {
-            if (Gun) Destroy(Gun.gameObject);
-            BuildGun();
-        }
+        void OnGun(byte before, byte now) => BuildGun();
 
         void BuildGun()
         {
             _warm = false;
-            Gun = WeaponDisplay.BuildCopy(WeaponPrefabs[(int)Weapon], null, default, Visual, true);
-            foreach (var c in Gun.GetComponentsInChildren<Collider>(true)) c.enabled = false; // gardés pour la main de soutien
-            _support = new GameObject("Support").transform;
-            _support.SetParent(Gun.transform, false);
-            if (Gun.BarrelZone is CapsuleCollider zone) _support.position = zone.transform.TransformPoint(zone.center);
+            _puppet.Arm(WeaponPrefabs[(int)Weapon]);
         }
 
         void LateUpdate()
@@ -411,18 +394,7 @@ namespace VRFPS.Combat
             float k = 1f - Mathf.Exp(-18f * dt);
             _shownLook = new Vector2(Mathf.LerpAngle(_shownLook.x, _look.Value.x, k), Mathf.LerpAngle(_shownLook.y, _look.Value.y, k));
             _shownArmed = Mathf.MoveTowards(_shownArmed, _armed.Value ? 1f : 0f, dt * 4f);
-
-            var eyes = new Pose(transform.position + Vector3.up * BodyDims.ReferenceEye, Quaternion.Euler(_shownLook.y, _shownLook.x, 0f));
-            var yaw = Quaternion.Euler(0f, _shownLook.x, 0f);
-            PoseGun(eyes, yaw);
-
-            var dims = BodyDims.Reference;
-            PoseGlove(_right, HandVisual.CrossePose(Gun, HandSide.Right), HandPoseMode.Crosse);
-            PoseGlove(_left, SupportHand(), HandPoseMode.Support);
-            var (idealL, idealR) = BodySolver.IdealAnkles(eyes, yaw, BodyDims.ReferenceEye, dims, Vector3.zero);
-            _feet = FootPlanter.Update(_feet, idealL, idealR, _shownLook.x, dt, dims.Factor);
-            _body.Apply(BodySolver.Solve(eyes, yaw, BodyDims.ReferenceEye, dims, PlayerBody.GloveWrist(_left), PlayerBody.GloveWrist(_right),
-                Vector3.zero, FeetInput.From(_feet, dims.Factor)), dims, false, false);
+            _puppet.Pose(transform.position, _shownLook, _shownArmed, dt);
             if (!_warm)
             {
                 // Corps construit à la première pose : chaud dans la lunette thermique, sauf l'arme.
@@ -430,36 +402,6 @@ namespace VRFPS.Combat
                 foreach (var r in Visual.GetComponentsInChildren<Renderer>(true))
                     VRFPS.Sights.HeatSource.Set(r, r.transform.IsChildOf(Gun.transform) ? 0f : HeatModel.Player);
             }
-        }
-
-        /// <summary>Arme au repos (canon vers le sol, en travers), ou levée vers ce qu'il regarde.</summary>
-        void PoseGun(Pose eyes, Quaternion yaw)
-        {
-            var grip = Gun.GripPoint.localPosition;
-            var muzzle = Gun.transform.InverseTransformPoint(Gun.Muzzle.position);
-            Pose Hold(Vector3 at, Vector3 barrel)
-            {
-                var rot = yaw * Quaternion.LookRotation(barrel);
-                return new Pose(eyes.position + yaw * at - rot * grip, rot);
-            }
-            var rest = Hold(new Vector3(0.12f, -0.42f, 0.26f), new Vector3(-0.5f, -0.6f, 1f));
-            var ready = DesktopAim.Hip(eyes, grip, muzzle, true, eyes.position + eyes.rotation * Vector3.forward * 30f);
-            float up = Mathf.SmoothStep(0f, 1f, _shownArmed);
-            Gun.transform.SetPositionAndRotation(Vector3.Lerp(rest.position, ready.position, up), Quaternion.Slerp(rest.rotation, ready.rotation, up));
-        }
-
-        Pose SupportHand()
-        {
-            if (Gun.SupportHold) return new Pose(Gun.SupportHold.position, HandPoseSnap.UnderGrip(Gun.transform.rotation, -1f));
-            if (Gun.BarrelZone is CapsuleCollider zone) return _left.SupportPose(zone, _support);
-            return new Pose(_support.position, Gun.transform.rotation);
-        }
-
-        void PoseGlove(HandVisual glove, Pose pose, HandPoseMode mode)
-        {
-            glove.transform.SetPositionAndRotation(pose.position, pose.rotation);
-            HandPoses.Solve(mode, new HandFlex(1f, 1f, 1f), _angles, mode == HandPoseMode.Crosse ? Gun.HandFit : null);
-            glove.ApplyAngles(_angles);
         }
     }
 }

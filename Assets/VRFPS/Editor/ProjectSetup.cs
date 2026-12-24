@@ -133,7 +133,7 @@ namespace VRFPS.EditorTools
                 perTarget.CreateDefaultManagerSettingsForBuildTarget(group);
 
             var general = perTarget.SettingsForBuildTarget(group);
-            general.InitManagerOnStart = true;
+            general.InitManagerOnStart = false; // le jeu démarre le casque lui-même, quand le joueur le choisit (XrStart)
             if (!XRPackageMetadataStore.AssignLoader(general.Manager, typeof(OpenXRLoader).FullName, group)
                 && !general.Manager.activeLoaders.Any(l => l is OpenXRLoader))
                 throw new Exception("Impossible d'activer le loader OpenXR");
