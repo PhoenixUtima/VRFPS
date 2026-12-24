@@ -5,15 +5,15 @@ using VRFPS.Net;
 
 namespace VRFPS.Desktop
 {
-    /// <summary>Par-dessus l'image du joueur clavier-souris : réticule, arme tenue, messages, aide (H), état de la connexion.</summary>
+    /// <summary>Par-dessus l'image du joueur clavier-souris : arme tenue, messages, aide (H), état de la connexion.</summary>
     public class DesktopOverlay : MonoBehaviour
     {
         const string Help =
             "ZQSD  se déplacer        Maj  courir        C  s'accroupir\n" +
-            "Souris  regarder         Clic gauche  tirer, cliquer un écran        Clic droit  viser (en joue, plus précis)\n" +
+            "Souris  regarder         Clic gauche  tirer, cliquer un écran        Clic droit  viser (sans viser, on tire au hasard)\n" +
             "1  arme du dos (droite)   2  arme du dos (gauche)   3  pistolet        même touche : ranger\n" +
             "R  recharger à la souris    F  armer / pomper / verrou    V  mode de tir    B  arrêtoir\n" +
-            "E  prendre, poser, appuyer    I  voir l'arme de près, changer le viseur    G  lâcher\n" +
+            "E  prendre, poser, appuyer    A  inventaire    I  changer le viseur    G  lâcher\n" +
             "Tab  menu    Échap  libérer la souris    F11  fenêtre / plein écran    H  cacher cette aide";
 
         public DesktopPlayer Player;
@@ -44,22 +44,12 @@ namespace VRFPS.Desktop
                 Label(new Rect(0f, h * 0.5f - unit, w, unit * 2f), host ? "Démarrage…" : "Connexion à la partie…", _center);
                 return;
             }
-            if (Player.Aiming < 0.5f && !Player.Frozen && !Player.Inspecting && !Player.Reloading)
-            {
-                // Pas de point au centre : quatre traits, écartés de ce dont la balle peut s'écarter.
-                var eye = Camera.main;
-                float gap = Mathf.Max(h / 110f, eye ? Mathf.Tan(Player.Dispersion * Mathf.Deg2Rad) / Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad) * h * 0.5f : 0f);
-                float len = h / 90f, thick = Mathf.Max(2f, h / 480f), cx = w * 0.5f, cy = h * 0.5f;
-                foreach (float s in new[] { -1f, 1f })
-                {
-                    float x = cx + s * (gap + len * 0.5f), y = cy + s * (gap + len * 0.5f);
-                    Tick(new Rect(x - len * 0.5f, cy - thick * 0.5f, len, thick));
-                    Tick(new Rect(cx - thick * 0.5f, y - len * 0.5f, thick, len));
-                }
-            }
+            // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
+            if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "PRENDRE" : "E  prendre", _center);
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
             if (!Player.Frozen && Player.WeaponLine is string weapon) Label(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, _center);
-            if (Player.Inspecting) ShowInspect(w, h);
+            if (Player.Bagging) ShowBag(w, h, unit);
+            else if (Player.Inspecting) ShowInspect(w, h);
             else if (Player.Reloading) ShowReload(w, h, unit);
             else if (!TouchControls.Wanted && Cursor.lockState != CursorLockMode.Locked) Label(new Rect(0f, h * 0.55f, w, unit * 2f), "Cliquer pour jouer", _center);
             if (MatchStatus.Line.Length > 0) Label(new Rect(0f, unit * 8f, w, unit * 1.6f), MatchStatus.Line, _center);
@@ -75,7 +65,7 @@ namespace VRFPS.Desktop
         }
 
         static readonly string[] OpticNames = { "", "Point rouge", "Holographique", "Lunette x4", "Lunette x8", "Vision nocturne", "Thermique" };
-        static string NameOf(Core.Optic o) => (int)o < OpticNames.Length ? OpticNames[(int)o] : o.ToString();
+        public static string NameOf(Core.Optic o) => (int)o < OpticNames.Length ? OpticNames[(int)o] : o.ToString();
 
         void ShowInspect(float w, float h)
         {
@@ -95,6 +85,13 @@ namespace VRFPS.Desktop
             string text = Player.Dragged != null ? Player.OverWeapon ? "Lâcher : le monter sur l'arme" : "Glisser sur l'arme pour le monter, lâcher ailleurs pour le ranger"
                 : mounted.HasValue ? "Glisser le viseur hors de l'arme" + (choices.Count > 0 ? ", ou un autre dessus" : "") : choices.Count > 0 ? "Glisser un viseur sur l'arme" : "Aucun viseur dans l'inventaire";
             Label(new Rect(0f, h * 0.755f, w, h * 0.05f), text + "        I  fermer", _center);
+        }
+
+        void ShowBag(float w, float h, float unit)
+        {
+            string close = TouchControls.Wanted ? "SAC  fermer" : "A  fermer";
+            Label(new Rect(0f, h * 0.86f, w, h * 0.05f), (Player.BagEmpty ? "Inventaire vide        " : "Clic : équiper        Tenir et glisser : déplacer        ") + close, _center);
+            if (Player.BagLabel is string name) Label(new Rect(Player.Pointer.x - w * 0.25f, Player.Pointer.y - unit * 2.2f, w * 0.5f, unit * 1.6f), name, _center);
         }
 
         static readonly Color Amber = new Color(1f, 0.7f, 0.25f, 0.95f);
@@ -136,12 +133,6 @@ namespace VRFPS.Desktop
             Fill(new Rect(m.x, m.yMax, m.width, 2f), c);
             Fill(new Rect(m.x, m.y, 2f, m.height), c);
             Fill(new Rect(m.xMax, m.y, 2f, m.height), c);
-        }
-
-        static void Tick(Rect r)
-        {
-            Fill(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), new Color(0f, 0f, 0f, 0.6f));
-            Fill(r, new Color(1f, 1f, 1f, 0.9f));
         }
 
         static void Fill(Rect r, Color c)

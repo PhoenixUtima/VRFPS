@@ -107,6 +107,7 @@ namespace VRFPS.Desktop
                 if (_frozen == value) return;
                 _frozen = value;
                 Inspecting = false;
+                CloseBag();
                 _stopReload = true;
                 if (value) { _lookBefore = new Vector2(_yaw, _pitch); return; }
                 (_yaw, _pitch) = (_lookBefore.x, _lookBefore.y);
@@ -217,6 +218,7 @@ namespace VRFPS.Desktop
             _firing = local.GetComponent<WeaponFiring>();
             _body = local.GetComponent<PlayerBody>();
             _bag = local.GetComponent<PlayerBag>();
+            UseBagByKey();
         }
 
         // ---------- Chaque image ----------
@@ -235,14 +237,15 @@ namespace VRFPS.Desktop
             _pad.Move = Vector2.ClampMagnitude(Move, 1f);
             _pad.Run = Sprint && !Crouch && !Aim;
             if (Inspecting && (!_view || Aim)) Inspecting = false;
-            _inspect = Mathf.MoveTowards(_inspect, Inspecting || Reloading ? 1f : 0f, dt / InspectSeconds);
+            _inspect = Mathf.MoveTowards(_inspect, Inspecting || Reloading || Bagging ? 1f : 0f, dt / InspectSeconds);
+            StepCant(dt);
             StepInspect();
             _aim = Mathf.MoveTowards(_aim, Aim && (!Busy || _auto) ? 1f : 0f, dt / AimSeconds);
             PoseWeapon();
             foreach (var h in Hands) StepHand(h, dt);
             var gun = GunHand;
             _pad.SetTrigger(Other(gun), false);
-            _pad.SetTrigger(gun, Fire && !Inspecting && !Reloading);
+            _pad.SetTrigger(gun, Fire && !Inspecting && !Reloading && !Bagging && !_passing);
             if (!Ready) return;
             WatchAction();
             // L'objet tenu a disparu sans geste (nouvelle manche, prise refusée) : la main s'ouvre, sinon la prise suivante n'aurait pas lieu.
@@ -261,7 +264,7 @@ namespace VRFPS.Desktop
             if (!_view) { _raise = _inspect = 0f; return; }
             if (_inspect > 0f)
             {
-                var near = InspectPose();
+                var near = TiltedPose();
                 float k = Mathf.SmoothStep(0f, 1f, _inspect);
                 _weapon = new Pose(Vector3.Lerp(_weapon.position, near.position, k), Quaternion.Slerp(_weapon.rotation, near.rotation, k));
                 _raise = 0f;
@@ -292,7 +295,7 @@ namespace VRFPS.Desktop
         Pose Raised(Pose pose, float amount) => amount <= 0f ? pose
             : DesktopAim.Raise(Eye, pose, _view.GripPoint.localPosition, GunHand == HandSide.Right, amount);
 
-        /// <summary>Arme pointée vers le réticule, à la hanche ou en joue, sans regarder ce qui la gêne.</summary>
+        /// <summary>Arme pointée vers le milieu de l'image, à la hanche ou en joue, sans regarder ce qui la gêne.</summary>
         void AimWeapon()
         {
             var view = Ready && _loadout.SoleGrip?.GripHand != null ? _rig.Current : null;
@@ -323,7 +326,7 @@ namespace VRFPS.Desktop
             return v.transform.InverseTransformPoint(p);
         }
 
-        /// <summary>Point sous le réticule : écran ou tablette, sinon décor, sinon loin devant.</summary>
+        /// <summary>Point regardé : écran ou tablette, sinon décor, sinon loin devant.</summary>
         public Vector3 LookPoint()
         {
             var eye = Eye;

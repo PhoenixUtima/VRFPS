@@ -10,7 +10,7 @@ namespace VRFPS.Desktop
     public enum ReloadStep { None, TakeOut, Insert, Action }
 
     /// <summary>
-    /// Rechargement à la souris, avec les mêmes gestes qu'au casque : l'arme se met de profil, on tire le chargeur dehors (il tombe), on en amène un
+    /// Rechargement à la souris, avec les mêmes gestes qu'au casque : l'arme s'incline dans la main, on tire le chargeur dehors (il tombe), on en amène un
     /// autre dans le puits, on tire la culasse, et l'arme reprend sa place d'elle-même. La main libre suit la souris ; les prises sont les vraies.
     /// </summary>
     public partial class DesktopPlayer

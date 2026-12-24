@@ -124,14 +124,39 @@ namespace VRFPS.Desktop
             yield return Glide(h, 0.34f, path[1], AtHolster(h, holster));
         }
 
-        IEnumerator BringOut(HandSide h, WeaponLocation holster)
+        /// <summary>Le bras qui va à cet étui : celui de son épaule ; à la cuisse, la main de tir.</summary>
+        static HandSide ArmFor(WeaponLocation holster, HandSide gun) =>
+            holster == WeaponLocation.BackLeft ? HandSide.Left : holster == WeaponLocation.BackRight ? HandSide.Right : gun;
+
+        /// <summary>L'arme change de main : pas de tir pendant ce temps.</summary>
+        bool _passing;
+
+        /// <summary>Où une main tient la poignée quand l'arme passe à l'autre : devant la poitrine, canon levé.</summary>
+        Func<Pose> Passing(HandSide h) => Holding(h, new Vector3(0f, -0.24f, 0.38f), new Vector3(0f, 0.45f, 1f), new Vector3(0f, 1f, -0.45f));
+
+        /// <summary>L'autre main prend la poignée, la première s'ouvre ensuite. Sans prise, l'arme reste où elle est.</summary>
+        IEnumerator PassTo(HandSide from, HandSide to)
+        {
+            yield return MoveHand(to, Passing(to), 0.16f);
+            for (int i = 0; i < 4 && _loadout.SoleGrip?.GripHand != to; i++)
+            {
+                _pad.SetGrip(to, true);
+                yield return null;
+                if (_loadout.SoleGrip?.GripHand == to) break;
+                _pad.SetGrip(to, false);
+                yield return null;
+            }
+            if (_loadout.SoleGrip?.GripHand == to) _pad.SetGrip(from, false);
+        }
+
+        IEnumerator BringOut(HandSide h, WeaponLocation holster, Func<Pose> end = null)
         {
             var path = Path(h, holster);
             var all = new Func<Pose>[path.Length + 1];
             path.CopyTo(all, 0);
-            all[path.Length] = () => Resting(h);
+            all[path.Length] = end ?? (() => Resting(h));
             yield return Glide(h, holster == WeaponLocation.Thigh ? 0.32f : 0.58f, all);
-            Rest(h, 0.05f);
+            if (end == null) Rest(h, 0.05f);
         }
 
         IEnumerator PutBack(HandSide h, WeaponLocation holster)
@@ -146,12 +171,12 @@ namespace VRFPS.Desktop
 
         // ---------- Dispersion ----------
 
-        /// <summary>Demi-angle ajouté aux tirs (degrés) : à la hanche, à l'arrêt, en marchant, en courant ; en joue, en marchant.</summary>
-        public const float HipSpread = 0.6f, WalkSpread = 2.4f, RunSpread = 4.5f, AimedWalkSpread = 0.7f;
+        /// <summary>
+        /// Demi-angle ajouté aux tirs (degrés) : au juger, à l'arrêt, en marchant, en courant ; en joue, en marchant. Au juger, rien de sûr au-delà de
+        /// quelques mètres : au casque aussi, il faut aligner les organes de visée.
+        /// </summary>
+        public const float HipSpread = 3f, WalkSpread = 6f, RunSpread = 10f, AimedWalkSpread = 0.7f;
         float _scatter;
-
-        /// <summary>Demi-angle où peut partir la balle (degrés), celle de l'arme comprise : l'écart du réticule.</summary>
-        public float Dispersion => _scatter + (_view ? WeaponCatalog.Get(_view.Id).SpreadDeg : 0f);
 
         void StepScatter(float dt)
         {
@@ -159,7 +184,7 @@ namespace VRFPS.Desktop
             float walk = Mathf.InverseLerp(0.3f, 1.8f, speed), run = Mathf.InverseLerp(2.4f, 4f, speed);
             float hip = Mathf.Lerp(Mathf.Lerp(HipSpread, WalkSpread, walk), RunSpread, run) * (Crouch ? 0.65f : 1f);
             float wanted = Mathf.Lerp(hip, AimedWalkSpread * walk, _aim);
-            _scatter = Mathf.MoveTowards(_scatter, wanted, (wanted > _scatter ? 14f : 9f) * dt);
+            _scatter = Mathf.MoveTowards(_scatter, wanted, (wanted > _scatter ? 24f : 30f) * dt);
             if (_firing) _firing.Scatter = _scatter;
         }
     }

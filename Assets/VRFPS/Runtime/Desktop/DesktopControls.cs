@@ -23,7 +23,7 @@ namespace VRFPS.Desktop
             var keys = Keyboard.current;
             var mouse = Mouse.current;
             if (keys == null || mouse == null || !Player) return;
-            if (Player.Inspecting || Player.Reloading) { Inspect(keys, mouse); return; }
+            if (Player.Inspecting || Player.Reloading || Player.Bagging) { Inspect(keys, mouse); return; }
             if (_handsOn) { _handsOn = false; Player.PointerHeld = false; Cursor.lockState = CursorLockMode.Locked; } // vue refermée d'elle-même
             if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
             bool captured = Cursor.lockState == CursorLockMode.Locked && Application.isFocused;
@@ -40,7 +40,7 @@ namespace VRFPS.Desktop
 
         bool _handsOn;
 
-        /// <summary>Arme regardée de près ou rechargée : on peut marcher, la souris attrape et déplace.</summary>
+        /// <summary>Arme inclinée (viseur, rechargement) ou inventaire ouvert : on peut marcher, la souris attrape et déplace.</summary>
         void Inspect(Keyboard keys, Mouse mouse)
         {
             Cursor.lockState = CursorLockMode.None;
@@ -51,7 +51,8 @@ namespace VRFPS.Desktop
             Player.Pointer = new Vector2(at.x, Screen.height - at.y);
             Player.PointerHeld = mouse.leftButton.isPressed;
             bool close = keys.escapeKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame || keys.iKey.wasPressedThisFrame;
-            if (Player.Reloading) { if (close || keys.rKey.wasPressedThisFrame) Player.StopReload(); }
+            if (Player.Bagging) { if (close || keys.qKey.wasPressedThisFrame) Player.ToggleBag(); }
+            else if (Player.Reloading) { if (close || keys.rKey.wasPressedThisFrame) Player.StopReload(); }
             else if (close) Player.Inspect();
         }
 
@@ -81,6 +82,7 @@ namespace VRFPS.Desktop
             if (keys.eKey.wasPressedThisFrame) Player.Interact();
             if (keys.tKey.wasPressedThisFrame) Player.RemoveOptic();
             if (keys.iKey.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame) Player.Inspect();
+            if (keys.qKey.wasPressedThisFrame) Player.ToggleBag(); // A sur un clavier français
             if (keys.gKey.wasPressedThisFrame) Player.Drop();
             if (keys.tabKey.wasPressedThisFrame) Player.Menu();
         }

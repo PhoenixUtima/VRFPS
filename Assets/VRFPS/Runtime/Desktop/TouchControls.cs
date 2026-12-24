@@ -27,7 +27,7 @@ namespace VRFPS.Desktop
 
         Texture2D _disc;
         GUIStyle _label;
-        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "BAS", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU" };
+        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "BAS", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC" };
 
         void Awake() => useGUILayout = false;
 
@@ -40,6 +40,8 @@ namespace VRFPS.Desktop
             if (!Player) return;
             Pad.Layout(Screen.safeArea);
             var screen = Touchscreen.current;
+            if (Player.Bagging) { if (screen != null) PointAt(screen.primaryTouch); return; }
+            if (_pointing) { _pointing = false; Player.PointerHeld = false; }
             if (screen != null)
                 foreach (var t in screen.touches)
                 {
@@ -53,6 +55,22 @@ namespace VRFPS.Desktop
                     }
                 }
             Apply();
+        }
+
+        bool _pointing;
+
+        /// <summary>Inventaire ouvert : le doigt prend et glisse ; seul le bouton SAC répond encore.</summary>
+        void PointAt(UnityEngine.InputSystem.Controls.TouchControl touch)
+        {
+            if (!_pointing) { _pointing = true; Pad.Release(); }
+            Player.Move = Vector2.zero;
+            Player.Fire = Player.Aim = Player.Sprint = false;
+            var at = touch.position.ReadValue();
+            if (touch.press.wasPressedThisFrame)
+                foreach (var s in Pad.Spots)
+                    if (s.Button == TouchButton.Bag && Vector2.Distance(at, s.Center) < s.Radius * 1.15f) { Player.ToggleBag(); return; }
+            Player.Pointer = new Vector2(at.x, Screen.height - at.y);
+            Player.PointerHeld = touch.press.isPressed;
         }
 
         /// <summary>Donne au joueur l'état des doigts de cette image.</summary>
@@ -83,6 +101,7 @@ namespace VRFPS.Desktop
                     case TouchButton.Mode: Player.FireMode(); break;
                     case TouchButton.Optic: Player.RemoveOptic(); break;
                     case TouchButton.Drop: Player.Drop(); break;
+                    case TouchButton.Bag: Player.ToggleBag(); break;
                     case TouchButton.Menu: Player.Menu(); break;
                 }
         }
@@ -96,6 +115,7 @@ namespace VRFPS.Desktop
             _label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
             foreach (var s in Pad.Spots)
             {
+                if (Player.Bagging && s.Button != TouchButton.Bag) continue;
                 bool lit = Pad.Holds(s.Button) || (s.Button == TouchButton.Aim && Pad.Aim) || (s.Button == TouchButton.Crouch && Player.Crouch);
                 var tint = s.Button == TouchButton.Fire ? new Color(0.75f, 0.12f, 0.08f) : new Color(0.05f, 0.07f, 0.09f);
                 Round(s.Center, s.Radius * 1.05f, new Color(1f, 1f, 1f, 0.22f)); // liseré clair : visible sur un fond sombre

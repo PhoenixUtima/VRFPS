@@ -470,7 +470,7 @@ namespace VRFPS.Tests
             yield return Wait(() => _p.Step == ReloadStep.TakeOut, 2f, "vue ouverte");
             yield return new WaitForSeconds(0.3f);
             var gun = View.transform;
-            Assert.Less(Mathf.Abs(Vector3.Dot(gun.forward, _p.Eye.rotation * Vector3.forward)), 0.2f, "de profil");
+            AssertTilted(gun);
             var cam = Camera.main;
             float w = cam.pixelWidth, h = cam.pixelHeight;
             var mag = _p.StepRect().Value;
@@ -539,6 +539,112 @@ namespace VRFPS.Tests
             Assert.IsTrue(Chamber.Chambered);
         }
 
+        /// <summary>Inclinée dans la main droite : à droite de l'image, canon devant à gauche et levé, flanc gauche visible.</summary>
+        void AssertTilted(Transform gun)
+        {
+            var eye = _p.Eye;
+            var ahead = Quaternion.Inverse(eye.rotation) * gun.forward;
+            var grip = Quaternion.Inverse(eye.rotation) * (View.GripPoint.position - eye.position);
+            Assert.Greater(ahead.z, 0.4f, "toujours vers l'avant, pas présentée devant soi");
+            Assert.Less(ahead.x, -0.4f, "canon vers la main libre");
+            Assert.Greater(ahead.y, 0.1f, "canon levé");
+            Assert.Greater(grip.x, 0.08f, "du côté de la main droite");
+        }
+
+        /// <summary>Arme de l'épaule gauche : le bras gauche la sort et la passe à la main droite ; au retour, l'inverse.</summary>
+        [UnityTest]
+        public IEnumerator LeftShoulder_LeftArmTakes_ThenPassesToTheRight()
+        {
+            Assert.IsTrue(_loadout.Inventory.At(WeaponLocation.BackLeft).HasValue, "arme à gauche");
+            IEnumerator Follow(System.Collections.Generic.List<HandSide> hands)
+            {
+                _p.Slot(WeaponLocation.BackLeft);
+                for (float t = 0f; t < 5f && _p.Busy; t += Time.deltaTime)
+                {
+                    if (_loadout.SoleGrip?.GripHand is HandSide h && (hands.Count == 0 || hands[hands.Count - 1] != h)) hands.Add(h);
+                    yield return null;
+                }
+            }
+            var seen = new System.Collections.Generic.List<HandSide>();
+            yield return Follow(seen);
+            CollectionAssert.AreEqual(new[] { HandSide.Left, HandSide.Right }, seen, "sortie : " + _p.Toast);
+            Assert.IsTrue(_loadout.SoleGrip.TwoHanded, "puis la gauche soutient");
+            yield return new WaitForSeconds(0.3f);
+            seen.Clear();
+            yield return Follow(seen);
+            CollectionAssert.AreEqual(new[] { HandSide.Right, HandSide.Left }, seen, "rangée : " + _p.Toast);
+            Assert.IsTrue(_loadout.Inventory.At(WeaponLocation.BackLeft).HasValue, "à sa place");
+        }
+
+        /// <summary>Tourner la caméra, bras ballants, n'ouvre plus l'inventaire ; la touche l'ouvre devant soi et le ferme.</summary>
+        [UnityTest]
+        public IEnumerator Bag_OnlyOpensWithItsKey()
+        {
+            var bag = _loadout.GetComponent<VRFPS.Player.PlayerBag>();
+            bag.HoldSeconds = 0.1f;
+            for (int i = 0; i < 8; i++)
+            {
+                _p.Look(new Vector2(i < 4 ? 50f : -50f, i % 2 == 0 ? -40f : 40f));
+                for (float t = 0f; t < 0.25f; t += Time.deltaTime) { Assert.IsFalse(bag.IsOpen, "ouvert tout seul"); yield return null; }
+            }
+            _p.ToggleBag();
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsTrue(_p.Bagging);
+            var cam = Camera.main;
+            foreach (var corner in new[] { Vector3.zero, new Vector3(VRFPS.Player.PlayerBag.GridSize.x, 0f, -VRFPS.Player.PlayerBag.GridSize.y) })
+            {
+                var v = cam.WorldToViewportPoint(bag.Grid.TransformPoint(corner));
+                Assert.IsTrue(v.z > 0f && v.x > 0f && v.x < 1f && v.y > 0f && v.y < 1f, "entier à l'écran : " + v);
+            }
+            _p.Look(new Vector2(60f, 0f));
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsTrue(_p.Bagging, "tourner ne le ferme pas");
+            _p.ToggleBag();
+            yield return Idle();
+            Assert.IsFalse(_p.Bagging);
+        }
+
+        Vector2 OnScreen(Vector3 world)
+        {
+            var p = Camera.main.WorldToScreenPoint(world);
+            return new Vector2(p.x, Camera.main.pixelHeight - p.y);
+        }
+
+        /// <summary>À la souris : un clic monte le viseur du sac sur l'arme ; glissé et relâché sur le sac, il y reste.</summary>
+        [UnityTest]
+        public IEnumerator Bag_ClickEquipsTheOptic_DragKeepsIt()
+        {
+            yield return Draw(WeaponId.Rifle);
+            yield return new WaitForSeconds(0.3f);
+            if (_loadout.Inventory.Get(Item).Optic != Optic.None) Assert.IsTrue(_p.StowOptic());
+            var bag = _loadout.GetComponent<VRFPS.Player.PlayerBag>();
+            if (!_p.InspectChoices().Any()) Assert.IsTrue(bag.StoreOptic(Optic.RedDot));
+            _p.ToggleBag();
+            yield return new WaitForSeconds(0.4f);
+            if (bag.Contents.Mode == GameMode.Creative)
+            {
+                yield return Drag(OnScreen(bag.TabCenter(BagPage.Optics)), OnScreen(bag.TabCenter(BagPage.Optics)), 0.02f);
+                Assert.AreEqual(BagPage.Optics, bag.CurrentPage, "onglet");
+            }
+            var item = bag.Contents.Items.First(i => i.Kind == BagKind.Optic && WeaponCatalog.IsCompatible(WeaponId.Rifle, i.Optic));
+            var at = OnScreen(bag.SlotCenter(item.Serial).Value);
+            _p.Pointer = at;
+            yield return null;
+            Assert.IsNotNull(_p.BagLabel, "nommé sous la souris");
+            yield return Drag(at, at + new Vector2(0f, Camera.main.pixelHeight * 0.06f));
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(Optic.None, _loadout.Inventory.Get(Item).Optic, "relâché sur le sac : rangé");
+            item = bag.Contents.Items.First(i => i.Kind == BagKind.Optic && i.Optic == item.Optic);
+            _p.Pointer = OnScreen(bag.SlotCenter(item.Serial).Value);
+            _p.PointerHeld = true;
+            yield return new WaitForSeconds(0.1f);
+            _p.PointerHeld = false;
+            yield return Wait(() => _loadout.Inventory.Get(Item).Optic == item.Optic, 2f, "monté (" + _p.Toast + ")");
+            _p.ToggleBag();
+            yield return Idle();
+            Assert.IsTrue(_loadout.SoleGrip.TwoHanded, "main de soutien revenue");
+        }
+
         /// <summary>L'arme du dos passe par-dessus l'épaule, dans la vue, jamais à travers la tête ni le buste.</summary>
         [UnityTest]
         public IEnumerator Draw_FromTheBack_GoesOverTheShoulder([Values(WeaponLocation.BackRight, WeaponLocation.BackLeft)] WeaponLocation from)
@@ -568,16 +674,17 @@ namespace VRFPS.Tests
         {
             yield return Draw(WeaponId.Rifle);
             yield return new WaitForSeconds(0.6f);
-            float still = _p.Dispersion;
+            var firing = PlayerAvatar.Local.GetComponent<WeaponFiring>();
+            float still = firing.Scatter;
+            Assert.GreaterOrEqual(still, 2.5f, "au juger, même immobile");
             _p.Look(new Vector2(-90f, 0f));
             _p.Move = Vector2.up;
             yield return new WaitForSeconds(0.7f);
-            Assert.Greater(_p.Dispersion, still + 1f);
-            Assert.Greater(PlayerAvatar.Local.GetComponent<WeaponFiring>().Scatter, 1f);
+            Assert.Greater(firing.Scatter, still + 2f, "pire en marchant");
             _p.Move = Vector2.zero;
             _p.Aim = true;
             yield return new WaitForSeconds(0.8f);
-            Assert.Less(PlayerAvatar.Local.GetComponent<WeaponFiring>().Scatter, 0.01f, "en joue, immobile");
+            Assert.Less(firing.Scatter, 0.01f, "en joue, immobile");
             _p.Aim = false;
         }
 
@@ -593,7 +700,7 @@ namespace VRFPS.Tests
             var cam = Camera.main;
             float w = cam.pixelWidth, h = cam.pixelHeight;
             var gun = _loadout.GetComponent<WeaponRig>().Current.transform;
-            Assert.Less(Mathf.Abs(Vector3.Dot(gun.forward, _p.Eye.rotation * Vector3.forward)), 0.2f, "de profil");
+            AssertTilted(gun);
             var at = _p.MountedRect();
             Assert.IsTrue(at.HasValue && new Rect(0f, 0f, w, h).Contains(at.Value.center), "viseur à l'écran");
             yield return Drag(at.Value.center, new Vector2(w * 0.1f, h * 0.15f));

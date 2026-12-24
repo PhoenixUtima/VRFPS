@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum TouchButton : byte { Fire, Aim, Take, Reload, Cycle, Crouch, BackRight, BackLeft, Thigh, Mode, Optic, Drop, Menu }
+    public enum TouchButton : byte { Fire, Aim, Take, Reload, Cycle, Crouch, BackRight, BackLeft, Thigh, Mode, Optic, Drop, Menu, Bag }
 
     /// <summary>
     /// Commandes au doigt (calculs purs). Moitié gauche : un manche naît sous le pouce. À droite : le regard, partout où il n'y a pas de bouton.
@@ -68,6 +68,7 @@ namespace VRFPS.Core
             Right(TouchButton.Optic, 0.21f, 0.745f, 0.05f);
             Right(TouchButton.Drop, 0.33f, 0.745f, 0.05f);
             Left(TouchButton.Menu, 0.09f, 0.90f, 0.06f);
+            Left(TouchButton.Bag, 0.23f, 0.90f, 0.06f);
         }
 
         public void Down(int finger, Vector2 at)

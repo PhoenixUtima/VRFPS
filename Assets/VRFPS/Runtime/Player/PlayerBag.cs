@@ -43,6 +43,10 @@ namespace VRFPS.Player
         public GameObject BagPrefab;
         /// <summary>Durée du geste (les tests la raccourcissent).</summary>
         public float HoldSeconds = BagGesture.HoldSeconds;
+        /// <summary>Ouvert par la main derrière le dos (casque). Faux au clavier et au doigt : les bras y pendent, une touche l'ouvre.</summary>
+        public bool ByGesture = true;
+        /// <summary>Où tenir le sac ouvert ; null : devant et sous les yeux (<see cref="BagLayout.BagPose"/>).</summary>
+        public System.Func<Pose> Place;
 
         public InventoryBag Contents { get; private set; } = new InventoryBag(GameMode.Real);
 
@@ -199,7 +203,7 @@ namespace VRFPS.Player
             {
                 var hand = (HandSide)i;
                 var palm = _avatar.Hand(hand);
-                bool eligible = palm && BagLayout.InZone(palm.position, head, yaw) && HandEmpty(hand)
+                bool eligible = ByGesture && palm && BagLayout.InZone(palm.position, head, yaw) && HandEmpty(hand)
                     && !(_hands && _hands.GripHeld(hand));
                 if (_gestures[i].Tick(eligible, Time.deltaTime, HoldSeconds))
                 {
@@ -215,7 +219,7 @@ namespace VRFPS.Player
         void LateUpdate()
         {
             if (!IsOpen || !_avatar.Head) return;
-            var pose = BagLayout.BagPose(_avatar.Head.position, BodyYaw());
+            var pose = Place?.Invoke() ?? BagLayout.BagPose(_avatar.Head.position, BodyYaw());
             _view.SetPositionAndRotation(pose.position, pose.rotation);
         }
 
@@ -224,15 +228,60 @@ namespace VRFPS.Player
             if (!IsOwner) return;
             EnsureView();
             _view.gameObject.SetActive(true);
+            if (Place != null && !_lamp) _lamp = Lamp(_view);
             RefreshViews();
             LateUpdate();
             PublishOpen();
+        }
+
+        Light _lamp;
+
+        /// <summary>À l'écran, le fond du sac se lit même à l'ombre.</summary>
+        static Light Lamp(Transform view)
+        {
+            var l = new GameObject("Lamp").AddComponent<Light>();
+            l.transform.SetParent(view, false);
+            l.transform.localPosition = new Vector3(0f, 0.32f, 0.05f);
+            l.type = LightType.Point;
+            l.range = 0.8f;
+            l.intensity = 0.16f;
+            l.color = new Color(1f, 0.93f, 0.82f);
+            l.shadows = LightShadows.None;
+            return l;
         }
 
         public void Close()
         {
             if (_view) _view.gameObject.SetActive(false);
             PublishOpen();
+        }
+
+        // ───────────── viser à la souris ─────────────
+
+        /// <summary>Point du fond (sac ouvert) sur ce rayon.</summary>
+        public Vector3 Point(Ray ray) => new Plane(_grid.up, _grid.position).Raycast(ray, out float d) ? ray.GetPoint(d) : ray.origin;
+
+        public bool Over(Ray ray) => IsOpen && OverGrid(Point(ray), 0.01f);
+
+        /// <summary>Ce qu'une main prendrait sous ce rayon : où poser la paume, et l'objet (null : onglet ou flèche) ; null s'il n'y a rien.</summary>
+        public Vector3? Target(Ray ray, out BagItem? item)
+        {
+            item = null;
+            if (!Over(ray)) return null;
+            var l = GridLocal(Point(ray));
+            int? serial = null;
+            if (Contents.Mode == GameMode.Creative)
+            {
+                var hit = CreativeBagLayout.Hit(new Vector2(l.x, -l.z), CurrentPage);
+                if (hit.Kind == CreativeHitKind.Tab) return TabCenter((BagPage)hit.Index);
+                if (hit.Kind == CreativeHitKind.Previous || hit.Kind == CreativeHitKind.Next) return ArrowCenter(hit.Kind == CreativeHitKind.Next);
+                var shown = ShownItems();
+                if (hit.Kind == CreativeHitKind.Tile && hit.Index < shown.Count) serial = shown[hit.Index].Serial;
+            }
+            else if (CellUnder(Point(ray), TakeReach) is Vector2Int cell) serial = Contents.SerialAt(cell.x, cell.y);
+            if (!serial.HasValue) return null;
+            item = Contents.Items.First(i => i.Serial == serial.Value);
+            return SlotCenter(serial.Value);
         }
 
         // ───────────── prendre ─────────────

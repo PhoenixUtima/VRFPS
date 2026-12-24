@@ -3,18 +3,24 @@
 Coché : essayé par l'utilisateur. Le reste n'a pas encore été essayé au casque. Note « ok » ou ce qui cloche, une ligne suffit.
 Lancer : « VRFPS à tester » sur le bureau (ou `tools\jouer.cmd`), puis « Jouer au casque » dans le jeu.
 
+## Troisième passe de corrections du 2026-12-24
+Détail : `docs/retours-2026-12-24.md`, points 25 à 29.
+- [ ] Tirer sans viser : plus de réticule, balles très dispersées ; en joue, précis. PC et téléphone.
+- [ ] Clavier, R : l'arme s'incline dans la main ; chargeur dehors, chargeur neuf, culasse. Fusil, précision, pistolet, pompe.
+- [ ] Clavier, I : même inclinaison, viseur à glisser.
+- [ ] Clavier, A : inventaire. Clic pour équiper, glisser pour déplacer. Il ne s'ouvre plus tout seul en tournant.
+- [ ] Clavier, 2 : le bras gauche sort l'arme et la passe à la main droite ; 2 encore : l'inverse.
+- [ ] Téléphone : bouton SAC.
+
 ## Deuxième passe de corrections du 2026-12-24
 Dans l'ordre d'une partie. Détail : `docs/retours-2026-12-24.md`, points 15 à 24.
-- [ ] Créer une partie (réseau local ou Internet, n'importe quel mode) : on arrive au stand, grand écran avec le code, on marche, on tire.
+- [x] Créer une partie (réseau local ou Internet, n'importe quel mode) : on arrive au stand, grand écran avec le code, on marche, on tire.
 - [ ] Prendre une arme au râtelier, un viseur au casier : l'écran dit avec quoi on part. Un seul pistolet en ville.
 - [ ] Pupitre : équipe, Prêt, Lancer (Entrée au clavier). Lisible et à portée au casque ?
 - [ ] Un ami entre avec le code : il apparaît sur l'écran ; l'hôte lance, les deux arrivent en ville ; retour au stand après la manche.
 - [ ] Vue qui bouge en marchant : assez au clavier ? Au casque, pas de nausée ?
 - [ ] Clavier, mains vides : bras le long du corps, à l'arrêt, en marchant, en courant.
 - [ ] Clavier : prendre et ranger l'arme du dos, par-dessus l'épaule.
-- [ ] Clavier, I : glisser le viseur dehors, puis un viseur de l'inventaire sur l'arme.
-- [ ] Clavier, R : retirer le chargeur, en mettre un, tirer la culasse. Fusil, précision, pistolet, pompe.
-- [ ] Tir en marchant, en courant, en joue : dispersion. Plus de point au centre.
 - [ ] Zone : jamais de départ juste à côté.
 - [ ] Montagne : la route, le sentier, la vue d'en haut ; bots qui y montent ; fluidité au casque.
 - [ ] Drapeau, zone, survie : jamais commentés.

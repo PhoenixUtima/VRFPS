@@ -49,6 +49,7 @@ namespace VRFPS.Desktop
             _gesture = null;
             _next = null;
             _auto = false;
+            _passing = false;
             _view = null;
             Reloading = false;
             Step = ReloadStep.None;
@@ -125,13 +126,24 @@ namespace VRFPS.Desktop
             var gun = GunHand;
             if (HoldsAnything(gun)) { Say("Main prise (G pour lâcher)"); yield break; }
             if (!_loadout.Inventory.At(holster).HasValue) { Say("Étui vide"); yield break; }
-            yield return ReachHolster(gun, holster);
-            _pad.SetGrip(gun, true);
+            var arm = ArmFor(holster, gun);
+            if (HoldsAnything(arm)) arm = gun; // ce bras porte un objet : l'autre passe par-dessus la tête
+            yield return ReachHolster(arm, holster);
+            _pad.SetGrip(arm, true);
             yield return null; // l'arme est dans la main avant que celle-ci reparte
-            if (_loadout.HandFree(gun)) yield break;
+            if (_loadout.HandFree(arm)) yield break;
             _home = holster;
             _homeOf = _loadout.SoleItem ?? ItemId.None;
-            yield return BringOut(gun, holster);
+            if (arm == gun) yield return BringOut(gun, holster);
+            else
+            {
+                _passing = true;
+                yield return BringOut(arm, holster, Passing(arm));
+                yield return PassTo(arm, gun);
+                _passing = false;
+                foreach (var h in Hands) Rest(h, 0.18f);
+                yield return Until(() => _reach[(int)gun].Elapsed > 0.1f, 0.3f);
+            }
             yield return Support();
         }
 
@@ -175,6 +187,16 @@ namespace VRFPS.Desktop
             if (!(FreeHolster(_view.Id) is WeaponLocation to)) { Say("Aucun étui libre (G pour lâcher)"); yield break; }
             var gun = GunHand;
             DropSupport();
+            var arm = ArmFor(to, gun);
+            if (arm != gun && !HoldsAnything(arm))
+            {
+                _passing = true;
+                _pad.SetGrip(arm, false);
+                SetGoal(gun, Passing(gun), 0.18f);
+                yield return PassTo(gun, arm);
+                _passing = false;
+                if (_loadout.SoleGrip?.GripHand == arm) { Rest(gun, 0.25f); gun = arm; }
+            }
             yield return PutBack(gun, to);
             _pad.SetGrip(gun, false);
             _home = null;
@@ -405,7 +427,7 @@ namespace VRFPS.Desktop
 
         // ---------- Prendre, poser ----------
 
-        /// <summary>E : tend la main vers ce qui est sous le réticule et le prend ; avec un objet en main, le pose.</summary>
+        /// <summary>E : tend la main vers ce qui est au milieu de l'image et le prend ; avec un objet en main, le pose.</summary>
         public void Interact()
         {
             if (!Ready || Later(Interact)) return;
@@ -414,8 +436,26 @@ namespace VRFPS.Desktop
             Begin(ReachOut());
         }
 
-        /// <summary>Point à toucher sous le réticule : arme, viseur ou chargeur à portée, sinon le décor ; null si trop loin.</summary>
-        Vector3? Target(out bool weapon)
+        float _hintAt;
+        bool _hint;
+
+        /// <summary>Quelque chose à prendre au milieu de l'image, à portée de main (l'écran n'a pas de réticule).</summary>
+        public bool CanTake
+        {
+            get
+            {
+                if (!Ready || Busy || Bagging || Inspecting || _frozen || CarriesObject(HandSide.Left) || CarriesObject(HandSide.Right)) return false;
+                if (Time.time < _hintAt) return _hint;
+                _hintAt = Time.time + 0.2f;
+                Target(out _, out _hint);
+                return _hint;
+            }
+        }
+
+        Vector3? Target(out bool weapon) => Target(out weapon, out _);
+
+        /// <summary>Point à toucher au milieu de l'image : arme, viseur ou chargeur à portée, sinon le décor ; null si trop loin.</summary>
+        Vector3? Target(out bool weapon, out bool thing)
         {
             var eye = Eye;
             var dir = eye.rotation * Vector3.forward;
@@ -440,6 +480,7 @@ namespace VRFPS.Desktop
             foreach (var m in DroppedMagazine.On(_avatar.NetworkManager)) Consider(m.Body ? m.Body.bounds.center : m.transform.position, false);
             foreach (var o in FindObjectsByType<VRFPS.Sights.DroppedOptic>(FindObjectsSortMode.None)) Consider(o.transform.position, false);
             weapon = bestWeapon;
+            thing = best.HasValue;
             if (best.HasValue) return best;
             return hit.collider ? hit.point : (Vector3?)null;
         }
@@ -471,7 +512,7 @@ namespace VRFPS.Desktop
             if (_loadout.SoleItem.HasValue) yield return Support();
         }
 
-        /// <summary>Objet en main : viseur sur le rail libre de l'arme, chargeur dans sa poche, sinon sous le réticule.</summary>
+        /// <summary>Objet en main : viseur sur le rail libre de l'arme, chargeur dans sa poche, sinon là où l'on regarde.</summary>
         IEnumerator PutAway(HandSide h)
         {
             if (_rail.Carried(h) is Optic optic && _view && _loadout.Inventory.Get(_view.Item).Optic == Optic.None

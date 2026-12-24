@@ -7,7 +7,7 @@ using VRFPS.Sights;
 
 namespace VRFPS.Desktop
 {
-    /// <summary>Arme regardée de près, souris libre : son viseur se glisse dehors (il va dans l'inventaire), un viseur de l'inventaire se glisse sur l'arme.</summary>
+    /// <summary>Arme inclinée dans la main, souris libre : son viseur se glisse dehors (il va dans l'inventaire), un viseur de l'inventaire se glisse sur l'arme.</summary>
     public partial class DesktopPlayer
     {
         const float InspectSeconds = 0.22f;
@@ -24,16 +24,35 @@ namespace VRFPS.Desktop
             Inspecting = true;
         }
 
-        /// <summary>De profil devant les yeux, le dessus un peu tourné vers soi. Rechargement : du côté du levier, ou dessous visible.</summary>
-        Pose InspectPose()
+        // ---------- Arme inclinée ----------
+
+        /// <summary>Poignée par rapport aux yeux (x du côté de la main) : l'arme reste dans la main, à sa droite, jamais devant le visage.</summary>
+        static readonly Vector3 TiltedLong = new Vector3(0.17f, -0.13f, 0.44f), TiltedShort = new Vector3(0.11f, -0.08f, 0.42f), Lowered = new Vector3(0.30f, -0.32f, 0.36f);
+        /// <summary>Canon vers la main libre et un peu levé (degrés) : elle voit le flanc et le puits du chargeur.</summary>
+        const float TiltYaw = 48f, TiltPitch = 18f;
+        /// <summary>Roulis : dessous vers la main libre (chargeur), dessus vers soi (viseur, culasse ; davantage pour un verrou, de l'autre côté).</summary>
+        const float CantMagazine = -14f, CantOptic = 14f, CantAction = 24f, CantBolt = 52f;
+        /// <summary>Culasse d'une arme longue : elle avance vers le milieu de l'image, son arrière sort du bord.</summary>
+        static readonly Vector3 ActionShift = new Vector3(-0.12f, 0.02f, 0.05f);
+        float _cant, _shift;
+
+        void StepCant(float dt)
+        {
+            float wanted = !Reloading ? CantOptic : Step != ReloadStep.Action ? CantMagazine : _view && ActionRules.BoltAction(_view.Id) ? CantBolt : CantAction;
+            _cant = _inspect <= 0f ? wanted : Mathf.MoveTowards(_cant, wanted, 220f * dt);
+            _shift = Mathf.MoveTowards(_shift, Reloading && Step == ReloadStep.Action && _view && WeaponCatalog.Get(_view.Id).LongGun ? 1f : 0f, 5f * dt);
+        }
+
+        /// <summary>L'arme s'incline dans la main (viseur, rechargement), comme on le fait en vrai ; inventaire ouvert, elle s'abaisse.</summary>
+        Pose TiltedPose()
         {
             var eye = Eye;
-            bool other = Reloading && ActionRules.BoltAction(_view.Id);
-            var rot = eye.rotation * Quaternion.Euler(Reloading ? -8f : -24f, 0f, 0f) * Quaternion.LookRotation(other ? Vector3.right : Vector3.left, Vector3.up);
-            var grip = _view.GripPoint.localPosition;
-            var middle = Vector3.Lerp(grip, _view.transform.InverseTransformPoint(_view.Muzzle.position), Reloading ? 0.2f : 0.35f);
-            float away = WeaponCatalog.Get(_view.Id).LongGun ? 0.52f : 0.4f;
-            return new Pose(eye.position + eye.rotation * new Vector3(0f, Reloading ? 0.05f : -0.03f, away) - rot * middle, rot);
+            float s = GunHand == HandSide.Right ? 1f : -1f;
+            var at = Bagging ? Lowered : WeaponCatalog.Get(_view.Id).LongGun ? TiltedLong : TiltedShort;
+            if (!Bagging) at += ActionShift * Mathf.SmoothStep(0f, 1f, _shift);
+            at.x *= s;
+            var rot = eye.rotation * (Bagging ? Quaternion.Euler(30f, -20f * s, 0f) : Quaternion.Euler(-TiltPitch, -TiltYaw * s, _cant * s));
+            return new Pose(eye.position + eye.rotation * at - rot * _view.GripPoint.localPosition, rot);
         }
 
         // ---------- Souris ----------
