@@ -73,6 +73,7 @@ make("Wood", "weathered_brown_planks", (118, 97, 74), hue=0.8, smooth=(0, 0.8))
 make("GrassDry", "Ground037", (110, 108, 68), contrast=1.0, sat=0.72, smooth=(0, 0.4))
 make("Dirt", "Ground103", (109, 88, 66), hue=0.5, smooth=(0, 0.5))
 make("Gravel", "Ground110", (122, 113, 100), hue=0.3, smooth=(0, 0.6))
+make("Rock", "Rock030", (128, 122, 113), hue=0.6, contrast=1.1, smooth=(0, 0.5))
 make("Bark", "Bark014", (90, 78, 66), sat=0.55, smooth=(0, 0.5))
 make("FloorTile", "Tiles141", (150, 143, 132), hue=0.5)
 make("PaintedSteel", "PaintedMetal012", (206, 204, 196), smooth=(-0.12, 0.8), relief=0.8,

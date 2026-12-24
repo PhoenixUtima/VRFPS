@@ -48,7 +48,7 @@ namespace VRFPS.UI
         RenderTexture _image;
         float _seen, _alpha, _target, _since, _progress, _shown;
         int _tipAt;
-        bool _skip, _closing, _menu, _headset;
+        bool _skip, _closing, _menu, _plain, _headset;
         Quaternion _facing;
         bool _faced;
 
@@ -58,6 +58,32 @@ namespace VRFPS.UI
             var s = Make();
             s.Describe(request);
             s.StartCoroutine(s.Run());
+        }
+
+        /// <summary>
+        /// D'un lieu à l'autre de la même partie. <paramref name="map"/> : le genre de ville où l'on va, avec son film ; null : rien que le noir (retour).
+        /// </summary>
+        public static void Pass(MatchMap? map, MatchMode mode, System.Func<bool> there)
+        {
+            var s = Make();
+            if (map.HasValue) s.Describe(new MatchRequest { Setup = new MatchSetup(Opposition.PlayersAndBots, MatchRules.MaxPlaces, MatchAccess.Solo, map.Value, mode) });
+            else s._plain = true;
+            s.StartCoroutine(s.Wait(there));
+        }
+
+        IEnumerator Wait(System.Func<bool> there)
+        {
+            _target = 1f;
+            while (_alpha < 1f) yield return null;
+            while (!there() && !_closing && _since < GiveUp)
+            {
+                _progress = Mathf.MoveTowards(_progress, 0.95f, Time.unscaledDeltaTime * 0.12f);
+                yield return null;
+            }
+            _progress = 1f;
+            float least = _plain ? 1f : MinSeconds;
+            while (_since < least && !_skip && !_closing) yield return null;
+            _closing = true;
         }
 
         /// <summary>Rien que le noir, le temps de revenir au menu.</summary>
@@ -267,7 +293,7 @@ namespace VRFPS.UI
             // Le noir vient d'abord et part en dernier ; l'image passe en fondu par-dessus.
             float cover = _closing ? _alpha : Mathf.Clamp01(_alpha * 2f), over = _closing ? _alpha * _alpha : Mathf.Clamp01(_alpha * 2f - 1f);
             Set(_black, Color.black, cover);
-            bool words = !_menu;
+            bool words = !_menu && !_plain;
             if (words && _image && _player.isPrepared && _player.frame > 0) _seen = Mathf.MoveTowards(_seen, 1f, Time.unscaledDeltaTime / 0.6f); // il arrive en fondu, prêt ou pas à temps
             Set(_film, Color.white, over * _seen);
             Set(_low, Color.black, words ? over : 0f);

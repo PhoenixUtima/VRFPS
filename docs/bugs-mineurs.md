@@ -49,3 +49,5 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 - 2026-12-23 (décor) : l'habillage n'arrête ni balles ni joueurs (cheminées, balcons, volets), sauf les lampadaires ; pas de vrai mobilier au milieu des pièces ; le relief lointain montre encore un peu la répétition de l'herbe.
 - 2026-12-24 (refonte) : le nom de l'application reste « 0VRFPS » sur PC (le changer déplacerait les réglages enregistrés).
 - 2026-12-24 (tests) : `LootDirectorTests.Keyboard_TakesWhatItLooksAt` a échoué une fois sur trois suites complètes (« Cartouches » pas prises, aucun message), puis réussi 3 fois sur 3 seul. Les objets sont posés au hasard ; cause probable, pas prouvée : le joueur du test aborde mal une caisse.
+- 2026-12-24 (jeu construit) : bloqué une fois sur l'écran de chargement (hôte, 1920 × 1080, tout premier lancement après la construction, son jeu ouvert à côté) ; journal arrêté après le film, aucune erreur. Pas reproduit aux trois lancements suivants. Cause inconnue.
+- 2026-12-24 (relief) : du sommet de la montagne, l'horizon montre une bande grise au-dessus de la campagne lointaine ; la répétition de l'herbe s'y voit aussi.

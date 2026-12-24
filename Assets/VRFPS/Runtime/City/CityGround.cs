@@ -8,7 +8,7 @@ namespace VRFPS.Urban
     public static class CityGround
     {
         const int Side = 5, Per = CityTerrain.Cells / Side;
-        enum Cover { Grass, Road, Sidewalk }
+        enum Cover { Grass, Road, Sidewalk, Path, Rock }
 
         static Cover At(CityPlan plan, float x, float z)
         {
@@ -24,7 +24,65 @@ namespace VRFPS.Urban
             return cover;
         }
 
-        /// <param name="materials">Herbe, chaussée, trottoir.</param>
+        /// <summary>Bords de la montagne en un point du sol : négatif sur le chemin ; négatif sur le rocher.</summary>
+        static Vector2 Edges(CityPlan plan, Vector3 at, Vector3 normal)
+        {
+            var p = new Vector2(at.x, at.z);
+            float ragged = CityTerrain.Noise(at.x, at.z, 3.1f, 71) - 0.5f;
+            return new Vector2(plan.Terrain.Mountain.PathEdge(p) + ragged * 0.7f, (normal.y - 0.79f) * 8f + ragged * 0.5f);
+        }
+
+        /// <summary>
+        /// Triangles d'un morceau de montagne, coupés le long du bord du chemin puis de celui du rocher : une matière par carré ferait des dents de scie.
+        /// </summary>
+        sealed class Cutter
+        {
+            public List<Vector3> V;
+            public List<Vector3> Normals;
+            public List<Vector2> Edge;
+            public List<int>[] Tris;
+            readonly Dictionary<(int, int, int), int> _cuts = new Dictionary<(int, int, int), int>();
+
+            /// <summary>Point de l'arête où ce bord vaut zéro, le même pour les deux triangles qui la partagent.</summary>
+            int Cut(int a, int b, int which)
+            {
+                if (a > b) (a, b) = (b, a);
+                if (_cuts.TryGetValue((a, b, which), out int k)) return k;
+                float fa = Edge[a][which], fb = Edge[b][which], t = fa / (fa - fb);
+                k = V.Count;
+                V.Add(Vector3.Lerp(V[a], V[b], t));
+                Normals.Add(Vector3.Lerp(Normals[a], Normals[b], t).normalized);
+                Edge.Add(Vector2.Lerp(Edge[a], Edge[b], t));
+                _cuts[(a, b, which)] = k;
+                return k;
+            }
+
+            public void Add(int a, int b, int c, int which = 0)
+            {
+                if (which > 1) { Put(Cover.Grass, a, b, c); return; }
+                bool ia = Edge[a][which] < 0f, ib = Edge[b][which] < 0f, ic = Edge[c][which] < 0f;
+                var cover = which == 0 ? Cover.Path : Cover.Rock;
+                if (ia && ib && ic) { Put(cover, a, b, c); return; }
+                if (!ia && !ib && !ic) { Add(a, b, c, which + 1); return; }
+                // Le sommet seul de son côté en premier.
+                if (ib != ia && ib != ic) (a, b, c, ia) = (b, c, a, ib);
+                else if (ic != ia && ic != ib) (a, b, c, ia) = (c, a, b, ic);
+                int ab = Cut(a, b, which), ac = Cut(a, c, which);
+                Side(ia, cover, which, a, ab, ac);
+                Side(!ia, cover, which, ab, b, c);
+                Side(!ia, cover, which, ab, c, ac);
+            }
+
+            void Side(bool inside, Cover cover, int which, int a, int b, int c)
+            {
+                if (inside) Put(cover, a, b, c);
+                else Add(a, b, c, which + 1);
+            }
+
+            void Put(Cover cover, int a, int b, int c) => Tris[(int)cover].AddRange(new[] { a, b, c });
+        }
+
+        /// <param name="materials">Herbe, chaussée, trottoir, chemin de montagne, rocher.</param>
         public static IEnumerable<GameObject> Build(CityPlan plan, Transform parent, Material[] materials, List<Object> owned)
         {
             var t = plan.Terrain;
@@ -46,15 +104,36 @@ namespace VRFPS.Urban
                             tangents[k] = new Vector4(1f, 0f, 0f, 1f);
                             uv[k] = new Vector2(x, z);
                         }
-                    var tris = new[] { new List<int>(), new List<int>(), new List<int>() };
+                    var tris = new[] { new List<int>(), new List<int>(), new List<int>(), new List<int>(), new List<int>() };
+                    Cutter cutter = null;
                     for (int j = 0; j < Per; j++)
                         for (int i = 0; i < Per; i++)
                         {
                             int a = j * n + i, b = a + 1, c = a + n, d = c + 1;
                             float half = CityTerrain.Step * 0.5f;
                             // Même diagonale que CityTerrain.Height.
+                            if (plan.StreetEnds(new Vector2(v[a].x + half, v[a].z + half)))
+                            {
+                                if (cutter == null)
+                                {
+                                    var edge = new List<Vector2>(v.Length);
+                                    for (int k = 0; k < v.Length; k++) edge.Add(Edges(plan, v[k], normals[k]));
+                                    cutter = new Cutter { V = new List<Vector3>(v), Normals = new List<Vector3>(normals), Edge = edge, Tris = tris };
+                                }
+                                cutter.Add(a, d, b);
+                                cutter.Add(a, c, d);
+                                continue;
+                            }
                             tris[(int)At(plan, v[a].x + half, v[a].z + half)].AddRange(new[] { a, d, b, a, c, d });
                         }
+                    if (cutter != null)
+                    {
+                        v = cutter.V.ToArray();
+                        normals = cutter.Normals.ToArray();
+                        tangents = new Vector4[v.Length];
+                        uv = new Vector2[v.Length];
+                        for (int k = 0; k < v.Length; k++) { tangents[k] = new Vector4(1f, 0f, 0f, 1f); uv[k] = new Vector2(v[k].x, v[k].z); }
+                    }
                     var mesh = new Mesh { name = $"Sol {cx} {cz}", vertices = v, normals = normals, tangents = tangents, uv = uv };
                     var used = new List<Material>();
                     var filled = new List<List<int>>();

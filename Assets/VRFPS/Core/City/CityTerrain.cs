@@ -25,15 +25,20 @@ namespace VRFPS.Core
         public const float Buildable = HalfSize - BermTop - BermSlope - 3f;
         /// <summary>Plat autour d'une emprise : tout triangle du sol qui la touche est à sa hauteur.</summary>
         public const float FlatMargin = 2.2f;
-        const float Blend = 10f, BlendWeight = 12f;
+        const float Blend = 19f, BlendWeight = 40f;
 
         readonly float[] _h = new float[(Cells + 1) * (Cells + 1)];
         readonly int _seed;
         /// <summary>Écart entre le creux et la bosse les plus forts, à peu près (m).</summary>
         public float Relief { get; }
+        /// <summary>Montagne, ou null ; quartier en hauteur (hauteur 0 : aucun).</summary>
+        public CityMountain Mountain { get; }
+        public CityRise Rise { get; }
 
-        public CityTerrain(int seed, float relief)
+        public CityTerrain(int seed, float relief, CityMountain mountain = null, CityRise rise = default)
         {
+            Mountain = mountain;
+            Rise = rise;
             _seed = seed;
             Relief = relief;
         }
@@ -67,8 +72,13 @@ namespace VRFPS.Core
         }
 
         /// <summary>Terrain d'origine, avant d'y poser quoi que ce soit.</summary>
-        public float Natural(float x, float z) =>
-            Relief * ((Noise(x, z, 95f, _seed) - 0.5f) + 0.22f * (Noise(x, z, 38f, _seed + 1) - 0.5f));
+        public float Natural(float x, float z, float shift = 0f)
+        {
+            float h = shift + Relief * ((Noise(x, z, 95f, _seed) - 0.5f) + 0.22f * (Noise(x, z, 38f, _seed + 1) - 0.5f));
+            var p = new Vector2(x, z);
+            if (Rise.Height > 0f) h += Rise.At(p);
+            return Mountain == null ? h : Mountain.Height(p, h);
+        }
 
         static float Berm(float x, float z)
         {
@@ -86,7 +96,7 @@ namespace VRFPS.Core
                 for (int j = i + 1; j < pads.Count; j++)
                 {
                     float gap = pads[i].Ground.Gap(pads[j].Ground);
-                    if (gap < 30f) near.Add((i, j, 0.3f * Mathf.Max(0f, gap - 2f * FlatMargin)));
+                    if (gap < 30f) near.Add((i, j, 0.26f * Mathf.Max(0f, gap - 2f * FlatMargin)));
                 }
             for (int pass = 0; pass < 200; pass++)
             {
@@ -109,10 +119,11 @@ namespace VRFPS.Core
             int n = Cells + 1;
             var sum = new float[n * n];
             var weight = new float[n * n];
+            var shift = Follow(pads);
             for (int j = 0; j < n; j++)
                 for (int i = 0; i < n; i++)
                 {
-                    sum[j * n + i] = Natural(Coord(i), Coord(j));
+                    sum[j * n + i] = Natural(Coord(i), Coord(j), shift[j * n + i]);
                     weight[j * n + i] = 1f;
                 }
             foreach (var p in pads)
@@ -135,6 +146,35 @@ namespace VRFPS.Core
             for (int j = 0; j < n; j++)
                 for (int i = 0; i < n; i++)
                     _h[j * n + i] = sum[j * n + i] / weight[j * n + i] + Berm(Coord(i), Coord(j));
+        }
+
+        /// <summary>
+        /// Le sol suit les plats que <see cref="Relax"/> a montés ou descendus : sinon un bourrelet reste entre deux maisons voisines.
+        /// </summary>
+        float[] Follow(IReadOnlyList<CityPad> pads)
+        {
+            const float wide = 13f, far = 36f, loose = 0.12f;
+            int n = Cells + 1;
+            var shift = new float[n * n];
+            var weight = new float[n * n];
+            foreach (var p in pads)
+            {
+                float moved = p.Height - Natural(p.Ground.Center.x, p.Ground.Center.y);
+                var reach = p.Ground.Extent + Vector2.one * far;
+                int i0 = Mathf.Max(0, Index(p.Ground.Center.x - reach.x)), i1 = Mathf.Min(Cells, Index(p.Ground.Center.x + reach.x) + 1);
+                int j0 = Mathf.Max(0, Index(p.Ground.Center.y - reach.y)), j1 = Mathf.Min(Cells, Index(p.Ground.Center.y + reach.y) + 1);
+                for (int j = j0; j <= j1; j++)
+                    for (int i = i0; i <= i1; i++)
+                    {
+                        float d = Mathf.Max(0f, p.Ground.Distance(new Vector2(Coord(i), Coord(j))));
+                        if (d >= far) continue;
+                        float edge = 1f - d / far, w = Mathf.Exp(-d * d / (2f * wide * wide)) * edge;
+                        shift[j * n + i] += w * moved;
+                        weight[j * n + i] += w;
+                    }
+            }
+            for (int k = 0; k < shift.Length; k++) shift[k] /= weight[k] + loose;
+            return shift;
         }
 
         static int Index(float x) => Mathf.FloorToInt((x + HalfSize) / Step);

@@ -109,20 +109,49 @@ namespace VRFPS.Tests
                 for (float x = -CityTerrain.Buildable; x < CityTerrain.Buildable; x += 1.5f)
                     for (float z = -CityTerrain.Buildable; z < CityTerrain.Buildable; z += 1.5f)
                     {
+                        if (p.Terrain.Mountain != null && p.Terrain.Mountain.Contains(new Vector2(x, z), 8f)) continue; // la montagne a ses propres règles
                         steepest = Mathf.Max(steepest, Vector3.Angle(p.Terrain.Normal(x, z, 0.7f), Vector3.up));
                         low = Mathf.Min(low, p.Terrain.Height(x, z));
                         high = Mathf.Max(high, p.Terrain.Height(x, z));
                     }
                 Assert.Less(steepest, 38f, Name(p) + " pente");
-                Assert.Greater(high - low, 0.8f, Name(p) + " dénivelé");
-                Assert.Less(high - low, 16f, Name(p) + " dénivelé");
+                Assert.Greater(high - low, 2.5f, Name(p) + " dénivelé");
+                Assert.Less(high - low, 30f, Name(p) + " dénivelé");
             }
+        }
+
+        [Test]
+        public void Mountain_HasARoad_ATrail_AndNothingBuiltOnIt()
+        {
+            Assert.That(Plans.Count(p => p.Terrain.Mountain != null), Is.InRange(8, 26), "parfois, pas toujours");
+            foreach (CityStyle style in System.Enum.GetValues(typeof(CityStyle)))
+                for (int seed = 3; seed < 6; seed++)
+                {
+                    var p = new CityPlan(seed * 104729, style, true);
+                    var m = p.Terrain.Mountain;
+                    Assert.Greater(p.Terrain.Height(m.Center) - p.Terrain.Height(m.Trail(CityMountain.Radius + 5f)), 38f, "haute");
+                    float before = p.Terrain.Height(m.Road(0f));
+                    for (float t = 0.01f; t <= 1f; t += 0.01f)
+                    {
+                        var at = m.Road(t);
+                        Assert.Less(Mathf.Max(Mathf.Abs(at.x), Mathf.Abs(at.y)), CityTerrain.Buildable + 0.5f, "la route reste sur la carte");
+                        float h = p.Terrain.Height(at), run = Vector2.Distance(m.Road(t - 0.01f), at);
+                        Assert.Less(Mathf.Atan2(Mathf.Abs(h - before), run) * Mathf.Rad2Deg, 26f, $"route douce à {t}");
+                        before = h;
+                    }
+                    for (float r = CityMountain.Radius; r > 3f; r -= 2f)
+                        Assert.Less(Mathf.Atan2(Mathf.Abs(p.Terrain.Height(m.Trail(r)) - p.Terrain.Height(m.Trail(r - 2f))), 2f) * Mathf.Rad2Deg, 42f, $"sentier à {r}");
+                    foreach (var b in p.Buildings) Assert.IsFalse(m.Contains(b.Ground.Center, b.Ground.Half.x), "rien de construit dessus");
+                    foreach (var s in p.Shelters) Assert.IsFalse(m.Contains(s.Center, 2f));
+                    foreach (var o in p.Props) Assert.IsFalse(m.OnPath(o.Ground.Center), "chemin libre");
+                    foreach (var tree in p.Trees) Assert.IsFalse(m.OnPath(new Vector2(tree.Position.x, tree.Position.z)), "chemin libre");
+                }
         }
 
         [Test]
         public void Berm_IsTooSteepToClimb()
         {
-            var t = Plans[0].Terrain;
+            var t = new CityPlan(7919, CityStyle.Clearing, false).Terrain;
             float middle = CityTerrain.HalfSize - CityTerrain.BermTop - CityTerrain.BermSlope * 0.5f;
             foreach (var at in new[] { new Vector2(middle, 0f), new Vector2(-middle, 40f), new Vector2(10f, middle), new Vector2(-30f, -middle) })
                 Assert.Greater(Vector3.Angle(t.Normal(at.x, at.y, 0.7f), Vector3.up), 48f);
@@ -138,14 +167,14 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Spawns_AreTen_AndFarApart()
+        public void Spawns_AreEnough_AndFarApart()
         {
             foreach (var p in Plans)
             {
                 Assert.AreEqual(CityPlan.SpawnCount, p.Spawns.Count);
                 for (int i = 0; i < p.Spawns.Count; i++)
                     for (int j = i + 1; j < p.Spawns.Count; j++)
-                        Assert.Greater(Vector3.Distance(p.Spawns[i].Position, p.Spawns[j].Position), 40f, Name(p));
+                        Assert.Greater(Vector3.Distance(p.Spawns[i].Position, p.Spawns[j].Position), 28f, Name(p));
             }
         }
 

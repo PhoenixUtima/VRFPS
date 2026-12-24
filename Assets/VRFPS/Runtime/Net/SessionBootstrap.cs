@@ -74,8 +74,29 @@ namespace VRFPS.Net
         static IEnumerator EnterCity(NetworkManager nm)
         {
             while (nm && nm.IsListening && City.Pending) yield return null;
-            if (City.Playing && PlayerAvatar.Local && !Combat.MatchDirector.Active) Settle(City.Current.Spawn(PlayerAvatar.Local.Spot));
+            if (City.Playing && !s_inCity) ToSpawn();
             Arrived = true;
+        }
+
+        static Pose s_stand;
+        static bool s_inCity;
+
+        /// <summary>Poste de tir de cette place, au stand.</summary>
+        public static Pose Stand(int spot) => new Pose(s_stand.position + SpawnSpots.Offset(spot), s_stand.rotation);
+
+        /// <summary>La ville vient de se dresser autour du joueur : à son abri. Une manche en cours le placera ensuite où il faut.</summary>
+        public static void ToSpawn()
+        {
+            if (!City.Playing || !PlayerAvatar.Local) return;
+            s_inCity = true;
+            Settle(City.Current.Spawn(PlayerAvatar.Local.Spot));
+        }
+
+        /// <summary>Retour à la salle de préparation.</summary>
+        public static void ToStand()
+        {
+            s_inCity = false;
+            if (PlayerAvatar.Local) Settle(Stand(PlayerAvatar.Local.Spot));
         }
 
         static SessionBootstrap s_current;
@@ -131,6 +152,8 @@ namespace VRFPS.Net
         {
             var start = FindAnyObjectByType<PlayerInputs>();
             Home = start ? start.transform.position : (Vector3?)null;
+            s_inCity = false;
+            if (start) s_stand = new Pose(start.transform.position, start.transform.rotation);
             if (!AutoStart) yield break;
             yield return HeadsetStart.Choose(gameObject);
             bool keyboard = DesktopMode.Keyboard == true;

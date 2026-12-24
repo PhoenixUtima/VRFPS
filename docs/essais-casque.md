@@ -3,21 +3,36 @@
 Coché : essayé par l'utilisateur. Le reste n'a pas encore été essayé au casque. Note « ok » ou ce qui cloche, une ligne suffit.
 Lancer : « VRFPS à tester » sur le bureau (ou `tools\jouer.cmd`), puis « Jouer au casque » dans le jeu.
 
+## Deuxième passe de corrections du 2026-12-24
+Dans l'ordre d'une partie. Détail : `docs/retours-2026-12-24.md`, points 15 à 24.
+- [ ] Créer une partie (réseau local ou Internet, n'importe quel mode) : on arrive au stand, grand écran avec le code, on marche, on tire.
+- [ ] Prendre une arme au râtelier, un viseur au casier : l'écran dit avec quoi on part. Un seul pistolet en ville.
+- [ ] Pupitre : équipe, Prêt, Lancer (Entrée au clavier). Lisible et à portée au casque ?
+- [ ] Un ami entre avec le code : il apparaît sur l'écran ; l'hôte lance, les deux arrivent en ville ; retour au stand après la manche.
+- [ ] Vue qui bouge en marchant : assez au clavier ? Au casque, pas de nausée ?
+- [ ] Clavier, mains vides : bras le long du corps, à l'arrêt, en marchant, en courant.
+- [ ] Clavier : prendre et ranger l'arme du dos, par-dessus l'épaule.
+- [ ] Clavier, I : glisser le viseur dehors, puis un viseur de l'inventaire sur l'arme.
+- [ ] Clavier, R : retirer le chargeur, en mettre un, tirer la culasse. Fusil, précision, pistolet, pompe.
+- [ ] Tir en marchant, en courant, en joue : dispersion. Plus de point au centre.
+- [ ] Zone : jamais de départ juste à côté.
+- [ ] Montagne : la route, le sentier, la vue d'en haut ; bots qui y montent ; fluidité au casque.
+- [ ] Drapeau, zone, survie : jamais commentés.
+
 ## Corrections du 2026-12-24 (l'après-midi)
 Dans l'ordre d'une partie. Le reste est validé : `docs/retours-2026-12-24.md`.
-- [ ] Le jeu s'ouvre en plein écran ; F11 et le bouton Réglages, Écran passent en fenêtre.
-- [ ] Mêlée : un panneau s'ouvre devant toi avant le départ ; choisir l'arme, puis Prêt. Bien placé au casque ?
-- [ ] Mêlée : les bots se battent entre eux, chacun sa couleur.
-- [ ] Équipes et battle royale : bleus contre rouges, choix de l'équipe au panneau.
-- [ ] Un combattant tombe : son arme et ses chargeurs restent au sol, on les ramasse. Au retour, on a l'arme choisie.
-- [ ] Bots : ils ne voient plus de trop loin sur les côtés, moins bien si on est accroupi ; ils se tournent vers un tir.
-- [ ] Marche : longs pas chez les autres ; son plus long ; aucun bruit accroupi.
+- [x] Le jeu s'ouvre en plein écran ; F11 et le bouton Réglages, Écran passent en fenêtre.
+- [x] Mêlée : les bots se battent entre eux, chacun sa couleur.
+- [x] Équipes et battle royale : bleus contre rouges, choix de l'équipe au panneau.
+- [x] Un combattant tombe : son arme et ses chargeurs restent au sol, on les ramasse. Au retour, on a l'arme choisie.
+- [x] Bots : ils ne voient plus de trop loin sur les côtés, moins bien si on est accroupi ; ils se tournent vers un tir.
+- [x] Marche : longs pas chez les autres ; son plus long ; aucun bruit accroupi.
 - [ ] Vue qui bouge en marchant : au clavier, puis au casque. Nausée : Réglages, Vue en marchant, Stable.
 - [ ] Main avant sur le canon, comme sur ta photo : toi au casque, toi au clavier, les bots.
 - [ ] Clavier, mains vides, regarder par terre : la main reste droite.
 - [ ] Clavier, touche I : arme de près, cliquer sur le viseur, puis sur un viseur de l'inventaire.
-- [ ] Mort : la tienne au ralenti, et celle des bots.
-- [ ] Départ : abri, maison écroulée ou bivouac.
+- [x] Mort : la tienne au ralenti, et celle des bots.
+- [x] Départ : abri, maison écroulée ou bivouac.
 
 ## Menu dans la planque, chargements, soldats (2026-12-24)
 - [x] Double-clic : le jeu s'ouvre directement. « Jouer au casque » : casque démarré (journal du 2026-12-24, 11 h 03).

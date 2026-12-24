@@ -32,6 +32,7 @@ namespace VRFPS.Weapons
         readonly HashSet<ItemId> _ownerLastHeld = new HashSet<ItemId>();
         readonly bool[] _triggerWasHeld = new bool[2];
         uint _seq;
+        readonly System.Random _scatter = new System.Random();
 
         /// <summary>Chez le propriétaire : un tir de cet exemplaire vient de partir.</summary>
         public event Action<ItemId, WeaponId> LocalShot;
@@ -178,6 +179,9 @@ namespace VRFPS.Weapons
             _triggerWasHeld[1] = _pressed[1];
         }
 
+        /// <summary>Propriétaire au clavier : demi-angle ajouté au hasard à chaque tir (degrés). Au casque 0 : ce sont les vraies mains qui bougent.</summary>
+        public float Scatter { get; set; }
+
         /// <summary>
         /// Propriétaire : prédit puis demande un tir de cet exemplaire (l'hôte refuse s'il n'est pas en main, et
         /// acquitte chaque numéro de tir, accepté ou refusé).
@@ -187,6 +191,7 @@ namespace VRFPS.Weapons
             if (!IsOwner) return;
             uint seq = _mags ? _mags.NextSeq() : ++_seq; // même suite que les manœuvres prédites
             if (_mags) _mags.PredictShot(item, seq);
+            if (Scatter > 0f) direction = Spread(direction.normalized, Scatter, _scatter);
             FireRpc(item.Value, origin, direction, seq);
             if (TryModelOf(item, out var model)) LocalShot?.Invoke(item, model);
         }

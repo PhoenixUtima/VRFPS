@@ -23,10 +23,10 @@ namespace VRFPS.Desktop
         public const float AimSeconds = 0.15f;
         const float ToastSeconds = 2.5f;
 
-        // Mains vides, par rapport aux yeux (x du côté de la main).
+        // Main qui porte un objet ou montre un écran, par rapport aux yeux (x du côté de la main).
         static readonly Vector3 FreeGunHand = new Vector3(0.20f, -0.28f, 0.42f), FreeOtherHand = new Vector3(0.22f, -0.38f, 0.32f);
 
-        /// <summary>Mains vides, penchées au plus (degrés).</summary>
+        /// <summary>La même, penchée au plus (degrés).</summary>
         const float FreeHandPitch = 30f;
 
         PlayerInputs _inputs;
@@ -47,6 +47,7 @@ namespace VRFPS.Desktop
         RailMount _rail;
         OpticMount _optics;
         MenuHands _menu;
+        WeaponFiring _firing;
 
         /// <summary>Où va une main : pose visée (monde), atteinte en <see cref="Seconds"/> depuis <see cref="From"/> (repère du rig).</summary>
         struct Reach { public Func<Pose> Goal; public Pose From; public float Elapsed, Seconds; }
@@ -61,6 +62,9 @@ namespace VRFPS.Desktop
         public const float MaxWallPush = 0.10f;
         const float RaiseSeconds = 0.15f, RaiseStep = 0.25f;
         Vector3 _supportLocal;
+        /// <summary>À l'écran, le balancement de la marche se sent moins qu'au casque : amplifié (de côté, en hauteur), et la vue penche (degrés par m).</summary>
+        static readonly Vector2 ScreenBob = new Vector2(1.9f, 1.8f);
+        const float BobRoll = 28f;
         /// <summary>Balancement de la tête au rythme des pas (m).</summary>
         Vector2 _bob;
         PlayerBody _body;
@@ -103,6 +107,7 @@ namespace VRFPS.Desktop
                 if (_frozen == value) return;
                 _frozen = value;
                 Inspecting = false;
+                _stopReload = true;
                 if (value) { _lookBefore = new Vector2(_yaw, _pitch); return; }
                 (_yaw, _pitch) = (_lookBefore.x, _lookBefore.y);
                 ApplyHead();
@@ -209,6 +214,7 @@ namespace VRFPS.Desktop
             _rail = local.GetComponent<RailMount>();
             _optics = local.GetComponent<OpticMount>();
             _menu = local.GetComponent<MenuHands>();
+            _firing = local.GetComponent<WeaponFiring>();
             _body = local.GetComponent<PlayerBody>();
             _bag = local.GetComponent<PlayerBag>();
         }
@@ -220,20 +226,23 @@ namespace VRFPS.Desktop
             FindPlayer();
             float dt = Time.deltaTime;
             _eyes = Mathf.MoveTowards(_eyes, Crouch ? CrouchedEyes : StandingEyes, CrouchSpeed * dt);
-            var bob = _avatar && !_frozen && !Preferences.Steady ? _body.Feet.Bob * Mathf.Lerp(1f, 0.35f, _aim) : Vector2.zero;
-            _bob = Vector2.MoveTowards(_bob, bob, 0.6f * dt);
+            var bob = _avatar && !_frozen && !Preferences.Steady ? Vector2.Scale(_body.Feet.Bob, ScreenBob) * Mathf.Lerp(1f, 0.2f, _aim) : Vector2.zero;
+            _bob = Vector2.MoveTowards(_bob, bob, 1.4f * dt);
+            StepArms(dt);
+            StepScatter(dt);
             ApplyHead();
             if (_frozen) return;
             _pad.Move = Vector2.ClampMagnitude(Move, 1f);
             _pad.Run = Sprint && !Crouch && !Aim;
             if (Inspecting && (!_view || Aim)) Inspecting = false;
-            _inspect = Mathf.MoveTowards(_inspect, Inspecting ? 1f : 0f, dt / InspectSeconds);
+            _inspect = Mathf.MoveTowards(_inspect, Inspecting || Reloading ? 1f : 0f, dt / InspectSeconds);
+            StepInspect();
             _aim = Mathf.MoveTowards(_aim, Aim && (!Busy || _auto) ? 1f : 0f, dt / AimSeconds);
             PoseWeapon();
             foreach (var h in Hands) StepHand(h, dt);
             var gun = GunHand;
             _pad.SetTrigger(Other(gun), false);
-            _pad.SetTrigger(gun, Fire && !Inspecting);
+            _pad.SetTrigger(gun, Fire && !Inspecting && !Reloading);
             if (!Ready) return;
             WatchAction();
             // L'objet tenu a disparu sans geste (nouvelle manche, prise refusée) : la main s'ouvre, sinon la prise suivante n'aurait pas lieu.
@@ -243,7 +252,7 @@ namespace VRFPS.Desktop
         void ApplyHead()
         {
             _inputs.Head.localPosition = new Vector3(0f, _eyes, 0f) + Quaternion.Euler(0f, _yaw, 0f) * (Vector3)_bob;
-            _inputs.Head.localRotation = Quaternion.Euler(_pitch, _yaw, 0f);
+            _inputs.Head.localRotation = Quaternion.Euler(_pitch, _yaw, -_bob.x * BobRoll);
         }
 
         void PoseWeapon()
@@ -381,7 +390,7 @@ namespace VRFPS.Desktop
 
         void Rest(HandSide h, float seconds = 0.15f) => SetGoal(h, () => Resting(h), seconds);
 
-        /// <summary>Main sans geste en cours : sur l'arme si elle la tient, sinon devant soi, pointée vers le réticule (laser).</summary>
+        /// <summary>Main sans geste en cours : sur l'arme si elle la tient, pointée vers l'écran regardé (laser), devant soi avec un objet, sinon le long du corps.</summary>
         Pose Resting(HandSide h)
         {
             if (_view && _loadout.SoleGrip is GripModel g)
@@ -398,6 +407,7 @@ namespace VRFPS.Desktop
                 var from = eye.position + eye.rotation * offset;
                 return new Pose(from, Upright(h, Quaternion.LookRotation(screen - from, eye.rotation * Vector3.up)));
             }
+            if (!_avatar || !CarriesObject(h)) return Hanging(h);
             // En regardant ses pieds ou le ciel, les mains restent devant la poitrine, avant-bras et poignet droits.
             float pitch = Mathf.Clamp(_pitch, -FreeHandPitch, FreeHandPitch);
             var chest = _rigRoot.rotation * Quaternion.Euler(pitch * 0.4f, _yaw, 0f);

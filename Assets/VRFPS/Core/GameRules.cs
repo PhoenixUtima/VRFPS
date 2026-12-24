@@ -119,6 +119,10 @@ namespace VRFPS.Core
         public Opposition Opposition { get; }
         public int Returns { get; }
 
+        /// <summary>Une seule manche, puis <see cref="Ended"/> : on repasse par la salle de préparation.</summary>
+        public bool Once { get; set; }
+        public bool Ended { get; private set; }
+
         /// <summary>Durée de la préparation de cette manche (s).</summary>
         public float Prepare { get; set; } = PrepareSeconds;
         public GamePhase Phase { get; private set; }
@@ -264,6 +268,32 @@ namespace VRFPS.Core
 
         public float Points(byte side) => side < _points.Length ? _points[side] : 0f;
 
+        // ---------- Départs ----------
+
+        /// <summary>Un départ est écarté tant que la zone, ou un adversaire debout, est plus près que cela (m).</summary>
+        public const float ZoneClear = 55f, EnemyClear = 22f;
+
+        /// <summary>
+        /// Départ d'un combattant dans la zone à tenir, parmi ceux-ci (rangés du sien au plus loin de sa base) : jamais près de la zone ni nez à nez
+        /// avec un adversaire ; deux alliés n'ont pas le même tant qu'il en reste. Tous écartés : le plus loin de la zone.
+        /// </summary>
+        public int StartAwayFromZone(Fighter f, IReadOnlyList<Vector3> spots)
+        {
+            int rank = 0, farthest = 0;
+            foreach (var o in _fighters) if (o != f && o.Side == f.Side && o.Seat < f.Seat) rank++;
+            var good = new List<int>();
+            for (int i = 0; i < spots.Count; i++)
+            {
+                if (Flat(spots[i], Zone) > Flat(spots[farthest], Zone)) farthest = i;
+                bool clear = Flat(spots[i], Zone) >= ZoneClear;
+                foreach (var o in _fighters) clear &= !(o.Here && o.Up && o.Side != f.Side && Phase == GamePhase.Play && Flat(o.At, spots[i]) < EnemyClear);
+                if (clear) good.Add(i);
+            }
+            return good.Count == 0 ? farthest : good[rank % good.Count];
+        }
+
+        static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
         // ---------- Déroulé ----------
 
         public void Start()
@@ -346,7 +376,8 @@ namespace VRFPS.Core
                     if (Mode == MatchMode.Survival) NextWave();
                     return;
                 case GamePhase.Over:
-                    if (PhaseSeconds >= OverSeconds) Start();
+                    if (PhaseSeconds < OverSeconds) return;
+                    if (Once) Ended = true; else Start();
                     return;
             }
             CountReturns(dt);

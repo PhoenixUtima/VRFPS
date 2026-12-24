@@ -46,6 +46,7 @@ namespace VRFPS.Combat
             if (!settings || !settings.IsSpawned || !settings.IsServer || !Prefab) return;
             _bots.RemoveAll(b => !b);
             int want = settings.Values.Get(SettingId.Bots);
+            if (City.Current && City.Current.IsLobby) { Clear(); return; } // les bots attendent la partie
             if (City.Pending) return; // le terrain n'est pas encore là
             if ((want > 0 || City.Playing) && !_ground.valid) BuildGround();
             if (_baking != null)
@@ -69,12 +70,26 @@ namespace VRFPS.Combat
             }
         }
 
+        /// <summary>Salle de préparation : ni bots, ni terrain de la ville d'avant.</summary>
+        void Clear()
+        {
+            foreach (var b in _bots) b.NetworkObject.Despawn();
+            _bots.Clear();
+            if (_baking != null && !_baking.isDone) return;
+            _baking = null;
+            if (!_ground.valid) return;
+            _ground.Remove();
+            _ground = default;
+            if (_data) Destroy(_data);
+            _rooms.Clear();
+        }
+
         void BuildGround()
         {
             bool city = City.Playing;
             if (city)
             {
-                Area = new Bounds(City.Center + Vector3.up * 14f, new Vector3(CityTerrain.Buildable * 2f, 60f, CityTerrain.Buildable * 2f));
+                Area = new Bounds(City.Center + Vector3.up * 24f, new Vector3(CityTerrain.Buildable * 2f, 90f, CityTerrain.Buildable * 2f));
                 foreach (var b in City.Current.Plan.Buildings)
                     foreach (var room in b.Rooms()) _rooms.Add(City.Center + b.ToCity(room));
             }

@@ -23,7 +23,8 @@ namespace VRFPS.Desktop
             var keys = Keyboard.current;
             var mouse = Mouse.current;
             if (keys == null || mouse == null || !Player) return;
-            if (Player.Inspecting) { Inspect(keys, mouse); return; }
+            if (Player.Inspecting || Player.Reloading) { Inspect(keys, mouse); return; }
+            if (_handsOn) { _handsOn = false; Player.PointerHeld = false; Cursor.lockState = CursorLockMode.Locked; } // vue refermée d'elle-même
             if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
             bool captured = Cursor.lockState == CursorLockMode.Locked && Application.isFocused;
             if (!captured)
@@ -37,20 +38,21 @@ namespace VRFPS.Desktop
             Read(keys, mouse);
         }
 
-        /// <summary>Arme regardée de près : on peut marcher, la souris montre et clique.</summary>
+        bool _handsOn;
+
+        /// <summary>Arme regardée de près ou rechargée : on peut marcher, la souris attrape et déplace.</summary>
         void Inspect(Keyboard keys, Mouse mouse)
         {
             Cursor.lockState = CursorLockMode.None;
+            _handsOn = true;
             Player.Fire = Player.Aim = Player.Sprint = false;
             Player.Move = new Vector2(Axis(keys.dKey, keys.aKey), Axis(keys.wKey, keys.sKey));
-            if (mouse.leftButton.wasPressedThisFrame)
-            {
-                var at = mouse.position.ReadValue();
-                Player.ClickInspect(new Vector2(at.x, Screen.height - at.y), Screen.width, Screen.height);
-            }
-            if (!keys.iKey.wasPressedThisFrame && !keys.escapeKey.wasPressedThisFrame && !mouse.rightButton.wasPressedThisFrame && !mouse.middleButton.wasPressedThisFrame) return;
-            Player.Inspect();
-            Cursor.lockState = CursorLockMode.Locked;
+            var at = mouse.position.ReadValue();
+            Player.Pointer = new Vector2(at.x, Screen.height - at.y);
+            Player.PointerHeld = mouse.leftButton.isPressed;
+            bool close = keys.escapeKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame || keys.iKey.wasPressedThisFrame;
+            if (Player.Reloading) { if (close || keys.rKey.wasPressedThisFrame) Player.StopReload(); }
+            else if (close) Player.Inspect();
         }
 
         /// <summary>Applique l'état des touches et de la souris de cette image au joueur.</summary>
@@ -72,7 +74,7 @@ namespace VRFPS.Desktop
             if (keys.digit1Key.wasPressedThisFrame) Player.Slot(WeaponLocation.BackRight);
             if (keys.digit2Key.wasPressedThisFrame) Player.Slot(WeaponLocation.BackLeft);
             if (keys.digit3Key.wasPressedThisFrame) Player.Slot(WeaponLocation.Thigh);
-            if (keys.rKey.wasPressedThisFrame) Player.Reload();
+            if (keys.rKey.wasPressedThisFrame) Player.ReloadByHand();
             if (keys.fKey.wasPressedThisFrame) Player.Cycle();
             if (keys.vKey.wasPressedThisFrame) Player.FireMode();
             if (keys.bKey.wasPressedThisFrame) Player.BoltCatch();

@@ -32,7 +32,7 @@ namespace VRFPS.Player
         void Awake() => _cc = GetComponent<CharacterController>();
 
         /// <summary>Au casque, part du balancement du corps que la vue suit : assez pour sentir ses pas, assez peu pour ne pas être malade.</summary>
-        const float HeadsetBob = 0.45f;
+        const float HeadsetBob = 0.65f;
         Transform _offset;
         Vector2 _bob;
 

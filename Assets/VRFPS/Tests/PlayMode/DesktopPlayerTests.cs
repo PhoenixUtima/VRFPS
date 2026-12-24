@@ -439,9 +439,151 @@ namespace VRFPS.Tests
             Assert.IsTrue(_loadout.SoleGrip.TwoHanded);
         }
 
-        /// <summary>Arme vue de près : un clic sur le viseur le range, un clic sur sa case le remonte.</summary>
+        /// <summary>La souris attrape à un endroit de l'image, glisse et lâche à un autre.</summary>
+        IEnumerator Drag(Vector2 from, Vector2 to, float seconds = 0.35f)
+        {
+            _p.Pointer = from;
+            yield return null;
+            _p.PointerHeld = true;
+            yield return null;
+            yield return new WaitForSeconds(0.3f); // la main arrive
+            for (float t = 0f; t < seconds; t += Time.deltaTime) { _p.Pointer = Vector2.Lerp(from, to, t / seconds); yield return null; }
+            _p.Pointer = to;
+            yield return new WaitForSeconds(0.35f);
+            _p.PointerHeld = false;
+            yield return null;
+        }
+
+        /// <summary>Rechargement à la souris : le chargeur sort et tombe, un autre entre, la culasse se tire, puis l'arme reprend sa place.</summary>
         [UnityTest]
-        public IEnumerator Inspect_ClickTheOptic_ThenTheOneInTheBag()
+        public IEnumerator Reload_ByHand_StepByStep([Values(WeaponId.Rifle, WeaponId.Sniper, WeaponId.Pistol)] WeaponId model)
+        {
+            yield return Draw(model);
+            yield return MakeReady();
+            _p.Look(new Vector2(0f, 20f));
+            yield return null;
+            for (int i = 0; i < 60 && Rounds > 0 && Chamber.Chambered; i++) { yield return Click(); yield return new WaitForSeconds(0.12f); yield return Idle(); if (i >= 2 && model != WeaponId.Pistol) break; }
+            var mode = _loadout.Inventory.Get(Item).Mode;
+            var old = Chamber.Inserted;
+            int spare = _p.Stock().Count;
+            _p.ReloadByHand();
+            yield return Wait(() => _p.Step == ReloadStep.TakeOut, 2f, "vue ouverte");
+            yield return new WaitForSeconds(0.3f);
+            var gun = View.transform;
+            Assert.Less(Mathf.Abs(Vector3.Dot(gun.forward, _p.Eye.rotation * Vector3.forward)), 0.2f, "de profil");
+            var cam = Camera.main;
+            float w = cam.pixelWidth, h = cam.pixelHeight;
+            var mag = _p.StepRect().Value;
+            Assert.IsTrue(new Rect(0f, 0f, w, h).Contains(mag.center), "chargeur à l'écran : " + mag);
+            yield return Drag(mag.center, mag.center + new Vector2(0f, h * 0.3f));
+            yield return Wait(() => _p.Step == ReloadStep.Insert, 3f, "chargeur sorti (" + _p.Toast + ")");
+            Assert.IsTrue(DroppedMagazine.On(NetworkManager.Singleton).Any(m => m.Mag == old), "il est tombé par terre");
+            Assert.AreEqual(spare, _p.Stock().Count, "les autres attendent");
+            yield return Drag(DesktopPlayer.StockRect(0, spare, w, h).center, _p.StepRect().Value.center);
+            yield return Wait(() => !Chamber.Inserted.IsNone && Chamber.Inserted != old, 3f, "chargeur neuf (" + _p.Toast + ")");
+            yield return null; yield return null;
+            if (!Chamber.ReadyToFire)
+            {
+                yield return Wait(() => _p.Step == ReloadStep.Action, 2f, "culasse à tirer");
+                yield return new WaitForSeconds(0.2f);
+                var at = _p.StepRect().Value.center;
+                var back = cam.WorldToScreenPoint(gun.position - gun.forward * 0.1f) - cam.WorldToScreenPoint(gun.position);
+                yield return Drag(at, at + new Vector2(back.x, -back.y).normalized * (h * 0.2f));
+            }
+            yield return Wait(() => !_p.Reloading, 4f, "revenue d'elle-même (" + _p.Step + ", " + _p.Toast + ")");
+            yield return Idle();
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsTrue(Chamber.ReadyToFire);
+            Assert.AreEqual(mode, _loadout.Inventory.Get(Item).Mode, "mode de tir rendu");
+            Assert.IsTrue(_loadout.SoleGrip.TwoHanded);
+            Assert.Greater(Vector3.Dot(gun.forward, _p.Eye.rotation * Vector3.forward), 0.9f, "de nouveau devant");
+        }
+
+        [UnityTest]
+        public IEnumerator Reload_ByHand_Shells_ThenThePump()
+        {
+            yield return TakeShotgun();
+            _p.Look(new Vector2(180f, 40f));
+            yield return new WaitForSeconds(0.3f);
+            yield return MakeReady();
+            for (int i = 0; i < 12 && (Chamber.TubeRounds > 0 || Chamber.ReadyToFire); i++)
+            {
+                yield return Click();
+                yield return new WaitForSeconds(0.4f);
+                yield return Idle();
+            }
+            Assert.AreEqual(0, Chamber.TubeRounds, "vidé");
+            _p.ReloadByHand();
+            yield return Wait(() => _p.Step == ReloadStep.Insert, 2f, "vue ouverte (" + _p.Toast + ")");
+            yield return new WaitForSeconds(0.3f);
+            var cam = Camera.main;
+            float w = cam.pixelWidth, h = cam.pixelHeight;
+            int full = MagazineLedger.TubeCapacity(WeaponId.Shotgun);
+            for (int before = Chamber.TubeRounds; before < full; before++)
+            {
+                yield return Drag(DesktopPlayer.StockRect(0, _p.Stock().Count, w, h).center, _p.StepRect().Value.center, 0.2f);
+                yield return Wait(() => Chamber.TubeRounds == before + 1, 2f, "cartouche " + before + " (" + _p.Toast + ")");
+                yield return new WaitForSeconds(0.1f);
+            }
+            if (!Chamber.Chambered)
+            {
+                yield return Wait(() => _p.Step == ReloadStep.Action, 2f, "pompe");
+                yield return new WaitForSeconds(0.2f);
+                var gun = View.transform;
+                var at = _p.StepRect().Value.center;
+                var back = cam.WorldToScreenPoint(gun.position - gun.forward * 0.1f) - cam.WorldToScreenPoint(gun.position);
+                yield return Drag(at, at + new Vector2(back.x, -back.y).normalized * (h * 0.2f));
+            }
+            yield return Wait(() => !_p.Reloading, 4f, "fini (" + _p.Step + ", " + _p.Toast + ")");
+            yield return Idle();
+            Assert.IsTrue(Chamber.Chambered);
+        }
+
+        /// <summary>L'arme du dos passe par-dessus l'épaule, dans la vue, jamais à travers la tête ni le buste.</summary>
+        [UnityTest]
+        public IEnumerator Draw_FromTheBack_GoesOverTheShoulder([Values(WeaponLocation.BackRight, WeaponLocation.BackLeft)] WeaponLocation from)
+        {
+            if (!_loadout.Inventory.At(from).HasValue) Assert.Ignore("rien à cet étui");
+            _p.Slot(from);
+            bool seen = false;
+            float nearest = 9f;
+            for (float t = 0f; t < 3f && _p.Busy; t += Time.deltaTime)
+            {
+                yield return null;
+                if (!_loadout.SoleItem.HasValue || !View) continue;
+                var eye = _p.Eye;
+                var grip = Quaternion.Inverse(eye.rotation) * (View.GripPoint.position - eye.position);
+                seen |= grip.y > 0f && grip.z > 0.2f && Mathf.Abs(grip.x) < grip.z * 1.2f;
+                // La ligne poignée-bouche ne coupe pas la tête (boule de 11 cm un peu derrière les yeux).
+                Vector3 a = View.GripPoint.position, ab = View.Muzzle.position - a, head = eye.position - eye.rotation * Vector3.forward * 0.06f;
+                nearest = Mathf.Min(nearest, Vector3.Distance(head, a + ab * Mathf.Clamp01(Vector3.Dot(head - a, ab) / ab.sqrMagnitude)));
+            }
+            Assert.IsTrue(seen, "poignée vue en haut de l'image");
+            Assert.Greater(nearest, 0.11f, "pas à travers la tête");
+        }
+
+        /// <summary>Pas de tir précis en marchant ; à l'arrêt et en joue, la balle va où l'arme pointe.</summary>
+        [UnityTest]
+        public IEnumerator Walking_WidensTheShots()
+        {
+            yield return Draw(WeaponId.Rifle);
+            yield return new WaitForSeconds(0.6f);
+            float still = _p.Dispersion;
+            _p.Look(new Vector2(-90f, 0f));
+            _p.Move = Vector2.up;
+            yield return new WaitForSeconds(0.7f);
+            Assert.Greater(_p.Dispersion, still + 1f);
+            Assert.Greater(PlayerAvatar.Local.GetComponent<WeaponFiring>().Scatter, 1f);
+            _p.Move = Vector2.zero;
+            _p.Aim = true;
+            yield return new WaitForSeconds(0.8f);
+            Assert.Less(PlayerAvatar.Local.GetComponent<WeaponFiring>().Scatter, 0.01f, "en joue, immobile");
+            _p.Aim = false;
+        }
+
+        /// <summary>Arme vue de près : son viseur se glisse dehors, un viseur de l'inventaire se glisse dessus.</summary>
+        [UnityTest]
+        public IEnumerator Inspect_DragTheOpticOff_ThenBackOn()
         {
             yield return Draw(WeaponId.Sniper);
             var optic = _loadout.Inventory.Get(Item).Optic;
@@ -454,23 +596,25 @@ namespace VRFPS.Tests
             Assert.Less(Mathf.Abs(Vector3.Dot(gun.forward, _p.Eye.rotation * Vector3.forward)), 0.2f, "de profil");
             var at = _p.MountedRect();
             Assert.IsTrue(at.HasValue && new Rect(0f, 0f, w, h).Contains(at.Value.center), "viseur à l'écran");
-            _p.ClickInspect(at.Value.center, w, h);
-            yield return null;
+            yield return Drag(at.Value.center, new Vector2(w * 0.1f, h * 0.15f));
+            Assert.IsNull(_p.Dragged);
             Assert.AreEqual(Optic.None, _loadout.Inventory.Get(Item).Optic, "rangé : " + _p.Toast);
             var choices = _p.InspectChoices();
             int i = choices.FindIndex(c => c.optic == optic);
             Assert.GreaterOrEqual(i, 0, "dans l'inventaire");
-            _p.ClickInspect(DesktopPlayer.ChoiceRect(i, choices.Count, w, h).center, w, h);
-            yield return null;
+            var box = DesktopPlayer.ChoiceRect(i, choices.Count, w, h).center;
+            yield return Drag(box, new Vector2(w * 0.1f, h * 0.15f));
+            Assert.AreEqual(Optic.None, _loadout.Inventory.Get(Item).Optic, "lâché à côté : pas monté");
+            yield return Drag(box, _p.WeaponRect().Value.center);
             Assert.AreEqual(optic, _loadout.Inventory.Get(Item).Optic, "remonté");
             _p.Inspect();
             yield return new WaitForSeconds(0.4f);
             Assert.Greater(Vector3.Dot(gun.forward, _p.Eye.rotation * Vector3.forward), 0.9f, "reprise en main");
         }
 
-        /// <summary>Mains vides, regard au sol : les mains restent devant soi, poignets droits.</summary>
+        /// <summary>Mains vides : les bras pendent de chaque côté du corps, où que l'on regarde.</summary>
         [UnityTest]
-        public IEnumerator EmptyHands_LookingDown_StayInFront()
+        public IEnumerator EmptyHands_HangAtTheSides()
         {
             _p.Look(new Vector2(0f, -80f));
             yield return new WaitForSeconds(0.4f);
@@ -478,9 +622,11 @@ namespace VRFPS.Tests
             {
                 var hand = _loadout.GetComponentsInChildren<VRFPS.Player.Hands.HandVisual>().First(v => v.Side == side).transform; // le gant affiché
                 var ahead = Vector3.ProjectOnPlane(_p.Eye.rotation * Vector3.up, Vector3.up).normalized;
-                Assert.Greater(Vector3.Dot(hand.position - _p.Eye.position, ahead), 0.15f, "devant la poitrine");
-                Assert.Greater(Vector3.Angle(hand.forward, Vector3.down), 50f, "pas vers le sol");
-                Assert.Greater(Vector3.Dot(hand.forward, ahead), 0.7f, "doigts vers l'avant");
+                var right = Vector3.Cross(Vector3.up, ahead) * (side == HandSide.Right ? 1f : -1f);
+                Assert.Less(Mathf.Abs(Vector3.Dot(hand.position - _p.Eye.position, ahead)), 0.25f, "pas devant");
+                Assert.Greater(Vector3.Dot(hand.position - _p.Eye.position, right), 0.12f, "de son côté");
+                Assert.Greater(_p.Eye.position.y - hand.position.y, 0.6f, "bras baissé");
+                Assert.Less(Vector3.Angle(hand.forward, Vector3.down), 45f, "doigts vers le sol");
             }
         }
 

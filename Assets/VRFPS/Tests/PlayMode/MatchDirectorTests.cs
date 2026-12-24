@@ -165,8 +165,11 @@ namespace VRFPS.Tests
             Blind();
             // Tous, et jusqu'au joueur : un détour peut d'abord les éloigner.
             Time.timeScale = 4f;
-            yield return Wait(() => Bots.All(b => Vector3.Distance(b.transform.position, Rig.position) < 25f), 60f, "ils viennent");
+            for (float end = Time.time + 240f; Time.time < end && !Bots.All(Near);) yield return null; // temps de jeu : un PC chargé avance moins vite
+            Assert.IsTrue(Bots.All(Near), "ils viennent vers " + Rig.position + " : " + string.Join(" ; ", Bots.Select(b => b.transform.position + (b.Down ? " à terre" : ""))));
         }
+
+        static bool Near(Bot b) => Vector3.Distance(b.transform.position, Rig.position) < 25f;
 
         [UnityTest]
         public IEnumerator Hold_BotsGoToTheZone()

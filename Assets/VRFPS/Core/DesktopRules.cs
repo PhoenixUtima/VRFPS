@@ -11,7 +11,7 @@ namespace VRFPS.Core
         /// <summary>Tag Multiplayer Play Mode : ce joueur virtuel garde le casque au lieu du clavier.</summary>
         public const string VrTag = "VR";
         public const string KeyboardArg = "-clavier", HostArg = "-heberger", JoinArg = "-rejoindre", PortArg = "-port", BotsArg = "-bots",
-            BridgeArg = "-pont", MeasureArg = "-mesure", MenuArg = "-menu", CodeArg = "-code", DirectoryArg = "-annuaire", OpenArg = "-ouvrir", CityArg = "-ville", ModeArg = "-mode";
+            BridgeArg = "-pont", MeasureArg = "-mesure", MenuArg = "-menu", CodeArg = "-code", DirectoryArg = "-annuaire", OpenArg = "-ouvrir", CityArg = "-ville", ModeArg = "-mode", LobbyArg = "-prepa";
 
         public bool Keyboard { get; }
         public bool Client { get; }
@@ -38,12 +38,15 @@ namespace VRFPS.Core
         public int? City { get; }
         /// <summary>Mode de jeu sans passer par le menu (« -mode equipes ») : <see cref="ModeWords"/>.</summary>
         public MatchMode Mode { get; }
+        /// <summary>Passer par la salle de préparation sans venir du menu (« -prepa ») ; plus de 0 : la partie se lance seule après tant de secondes. Null : non.</summary>
+        public int? Lobby { get; }
         public static readonly string[] ModeWords = { "libre", "melee", "equipes", "drapeau", "drapeaux", "zone", "survie", "royale" };
 
         public LaunchOptions(bool keyboard, bool client, string address = null, ushort? port = null, int bots = 0,
             bool bridge = false, int measureSeconds = 0, bool menu = false, string code = null, string directory = null,
-            MatchAccess access = MatchAccess.Solo, int? city = null, MatchMode mode = MatchMode.Free)
+            MatchAccess access = MatchAccess.Solo, int? city = null, MatchMode mode = MatchMode.Free, int? lobby = null)
         {
+            Lobby = lobby;
             Mode = mode;
             City = city;
             Access = access;
@@ -82,6 +85,7 @@ namespace VRFPS.Core
             int.TryParse(After(BotsArg), NumberStyles.None, CultureInfo.InvariantCulture, out int bots);
             int.TryParse(After(MeasureArg), NumberStyles.None, CultureInfo.InvariantCulture, out int measure);
             int.TryParse(After(CityArg), NumberStyles.None, CultureInfo.InvariantCulture, out int city);
+            int.TryParse(After(LobbyArg), NumberStyles.None, CultureInfo.InvariantCulture, out int lobby);
             var code = JoinCode.Clean(After(CodeArg));
             var open = After(OpenArg);
             var access = string.Equals(open, "internet", StringComparison.OrdinalIgnoreCase) ? MatchAccess.Internet
@@ -90,7 +94,7 @@ namespace VRFPS.Core
             return new LaunchOptions(keyboard, client, bridge ?? address, port, SessionRules.Clamp(SettingId.Bots, bots),
                 bridge != null || (!client && Has(BridgeArg)), measure,
                 menu, JoinCode.IsComplete(code) ? code : null, After(DirectoryArg), access, Has(CityArg) ? city : (int?)null,
-                (MatchMode)Mathf.Max(0, Array.IndexOf(ModeWords, After(ModeArg)?.ToLowerInvariant())));
+                (MatchMode)Mathf.Max(0, Array.IndexOf(ModeWords, After(ModeArg)?.ToLowerInvariant())), Has(LobbyArg) ? lobby : (int?)null);
         }
     }
 

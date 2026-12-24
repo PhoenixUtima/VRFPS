@@ -106,7 +106,7 @@ namespace VRFPS.EditorTools
             go.AddComponent<NetworkObject>();
             var city = go.AddComponent<City>();
             city.Materials = PieceMaterials();
-            city.GroundMaterials = new[] { Weather(Materials.Textured("CityGrass", "GrassDry", 6.5f, Bright(0.74f, 0.8f, 0.66f), normalScale: 0.5f), 61f, 0.5f), Weather(Materials.Textured("CityRoad", "Asphalt", 4f, Color.white), 27f), Materials.Concrete, Materials.Dirt, TreeAssets.LeafMaterial("Grass") };
+            city.GroundMaterials = new[] { Weather(Materials.Textured("CityGrass", "GrassDry", 6.5f, Bright(0.74f, 0.8f, 0.66f), normalScale: 0.5f), 61f, 0.5f), Weather(Materials.Textured("CityRoad", "Asphalt", 4f, Color.white), 27f), Materials.Concrete, Materials.Dirt, TreeAssets.LeafMaterial("Grass"), Weather(Materials.Textured("CityRock", "Rock", 7f, Bright(0.62f, 0.6f, 0.57f)), 47f, 0.5f) };
             city.Trees = TreeAssets.All();
             return city;
         }
@@ -136,6 +136,30 @@ namespace VRFPS.EditorTools
                 time.Apply(hour);
                 VisualPreview.Shoot(cam, from, City.Center + new Vector3(10f, 6f, 0f), "hour_" + hour, 75f, 1600, 900);
             }
+        }
+
+        /// <summary>La montagne vue du bourg, depuis la route, le sentier et le sommet, dans la vraie scène de jeu.</summary>
+        public static void CaptureMountain()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
+            foreach (var root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                if (root.name == "Decor" || root.name == "Range" || root.name == "AmbientDust") root.SetActive(false);
+            var city = Object.FindAnyObjectByType<City>();
+            var plan = new CityPlan(23757, CityStyle.Town, true);
+            city.BuildNow(plan);
+            var cam = VisualPreview.MakeCamera(Color.black);
+            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.farClipPlane = 2000f;
+            cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            var m = plan.Terrain.Mountain;
+            Vector3 On(Vector2 p, float up) => City.Center + new Vector3(p.x, plan.Terrain.Height(p) + up, p.y);
+            VisualPreview.Shoot(cam, City.Center + Vector3.up * 9f, City.Center + Vector3.forward, "warmup", 60f, 64, 64);
+            File.Delete(".superpowers/shots/warmup.png");
+            VisualPreview.Shoot(cam, City.Center + new Vector3(-m.Center.x * 2f, 70f, -m.Center.y * 2f), On(m.Center, -25f), "mont_vue", 60f, 1600, 900);
+            VisualPreview.Shoot(cam, On(-m.Center * 0.35f, 1.7f), On(m.Center, -20f), "mont_ville", 70f, 1600, 900);
+            VisualPreview.Shoot(cam, On(m.Road(0.35f), 1.7f), On(m.Road(0.45f), 1.5f), "mont_route", 75f, 1600, 900);
+            VisualPreview.Shoot(cam, On(m.Trail(CityMountain.Radius + 4f), 1.7f), On(m.Trail(20f), 1f), "mont_sentier", 75f, 1600, 900);
+            VisualPreview.Shoot(cam, On(m.Center - m.Center.normalized * 5f, 1.7f), City.Center - new Vector3(m.Center.x, 0f, m.Center.y), "mont_sommet", 80f, 1600, 900);
         }
 
         public static void Capture()

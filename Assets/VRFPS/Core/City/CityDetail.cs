@@ -531,6 +531,7 @@ namespace VRFPS.Core
             {
                 bool Crossing(float along, float margin)
                 {
+                    if (plan.StreetEnds(street.Point(along, 0f)) || plan.StreetEnds(street.Point(along - 3f, 0f)) || plan.StreetEnds(street.Point(along + 3f, 0f))) return true;
                     foreach (var o in plan.Streets) if (o.AlongX != street.AlongX && Mathf.Abs(o.At - along) < CityStreet.HalfRoad + margin) return true;
                     return false;
                 }

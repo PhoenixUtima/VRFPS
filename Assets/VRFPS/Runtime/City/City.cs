@@ -6,6 +6,7 @@ using Unity.Netcode;
 using UnityEngine;
 using VRFPS.Core;
 using VRFPS.Desktop;
+using VRFPS.Net;
 using VRFPS.Range;
 using VRFPS.Session;
 using Debug = UnityEngine.Debug;
@@ -26,7 +27,7 @@ namespace VRFPS.Urban
 
         [Tooltip("Un matériau par CityMat, dans l'ordre.")]
         public Material[] Materials;
-        [Tooltip("Herbe, rue goudronnée, trottoir, chemin de terre, touffes d'herbe.")]
+        [Tooltip("Herbe, rue goudronnée, trottoir, chemin de terre, touffes d'herbe, rocher.")]
         public Material[] GroundMaterials;
         [Tooltip("Arbres : TreeKind × CityPlan.TreeModels.")]
         public GameObject[] Trees;
@@ -43,8 +44,27 @@ namespace VRFPS.Urban
 
         readonly NetworkVariable<int> _seed = new NetworkVariable<int>();
         readonly NetworkVariable<uint> _print = new NetworkVariable<uint>();
+        /// <summary>Cette partie passe par la salle de préparation : au stand d'abord, la ville au lancement, puis retour.</summary>
+        readonly NetworkVariable<bool> _lobby = new NetworkVariable<bool>();
+        readonly NetworkVariable<byte> _map = new NetworkVariable<byte>();
+        /// <summary>Hôte : machines où cette ville est debout.</summary>
+        readonly HashSet<ulong> _standing = new HashSet<ulong>();
+        Coroutine _change;
         readonly List<Object> _owned = new List<Object>();
         Transform _root;
+
+        /// <summary>La partie se prépare au stand (la ville peut encore finir de disparaître).</summary>
+        public bool IsLobby => IsSpawned && _lobby.Value && Seed == 0;
+        /// <summary>On est dans la salle de préparation.</summary>
+        public static bool InLobby => Current && Current.IsLobby && !Current.Ready;
+        /// <summary>Cette partie revient à la salle de préparation après chaque manche.</summary>
+        public static bool FromLobby => Current && Current.IsSpawned && Current._lobby.Value;
+        /// <summary>Carte choisie par l'hôte.</summary>
+        public MatchMap LobbyMap => (MatchMap)_map.Value;
+
+        /// <summary>Hôte : se préparer d'abord. Pas pour un combat libre tout seul : rien à y choisir, personne à attendre.</summary>
+        static bool Prepares => DesktopMode.Launch.Lobby.HasValue
+            || (SessionBootstrap.Request != null && (SessionSettings.Match.Mode != MatchMode.Free || SessionSettings.Match.Access != MatchAccess.Solo));
 
         static bool Wanted => SessionSettings.Match.Map != MatchMap.Range || DesktopMode.Launch.City.HasValue;
 
@@ -55,11 +75,101 @@ namespace VRFPS.Urban
             Current = this;
             if (IsServer && Wanted)
             {
-                int asked = DesktopMode.Launch.City ?? 0;
-                _seed.Value = asked != 0 ? asked : CityPlan.SeedOf(Random.Range(1, int.MaxValue), MatchRules.Style(SessionSettings.Match.Map));
+                _lobby.Value = Prepares;
+                _map.Value = (byte)SessionSettings.Match.Map;
+                if (!Prepares) _seed.Value = NewSeed();
             }
-            if (Seed != 0) StartCoroutine(Raise(Seed));
+            _seed.OnValueChanged += OnSeed;
+            if (Seed != 0) _change = StartCoroutine(Raise(Seed));
         }
+
+        public override void OnNetworkDespawn() => _seed.OnValueChanged -= OnSeed;
+
+        static int NewSeed()
+        {
+            int asked = DesktopMode.Launch.City ?? 0;
+            return asked != 0 ? asked : CityPlan.SeedOf(Random.Range(1, int.MaxValue), MatchRules.Style(SessionSettings.Match.Map));
+        }
+
+        // ---------- De la préparation à la ville, et retour ----------
+
+        /// <summary>Hôte : tout le monde part en ville, une nouvelle à chaque fois.</summary>
+        public void ServerLaunch()
+        {
+            if (!IsServer || !InLobby) return;
+            _standing.Clear();
+            _print.Value = 0;
+            _seed.Value = NewSeed();
+        }
+
+        /// <summary>Hôte : la manche est finie, retour au stand.</summary>
+        public void ServerBack()
+        {
+            if (IsServer && _lobby.Value) _seed.Value = 0;
+        }
+
+        /// <summary>Hôte : la ville est debout chez ce joueur.</summary>
+        public bool StandsFor(ulong client) => _standing.Contains(client);
+
+        [Rpc(SendTo.Server)]
+        void StandingRpc(int seed, RpcParams rpc = default)
+        {
+            if (seed == Seed) _standing.Add(rpc.Receive.SenderClientId);
+        }
+
+        void OnSeed(int before, int now)
+        {
+            if (before == now) return; // déjà vue à l'arrivée
+            if (_change != null) StopCoroutine(_change);
+            if (now == 0) { _change = StartCoroutine(GoBack()); return; }
+            UI.LoadingScreen.Pass((MatchMap)((int)MatchMap.Clearing + (int)CityPlan.StyleOf(now)), Combat.MatchDirector.Current ? Combat.MatchDirector.Current.State.Mode : MatchMode.Free,
+                () => !this || Ready);
+            _change = StartCoroutine(Raise(now));
+        }
+
+        IEnumerator GoBack()
+        {
+            UI.LoadingScreen.Pass(null, MatchMode.Free, () => !this || !Ready);
+            for (float t = 0f; t < 0.4f; t += Time.unscaledDeltaTime) yield return null; // le noir d'abord
+            Lower();
+            SessionBootstrap.ToStand();
+        }
+
+        /// <summary>Fait disparaître la ville et rend le stand.</summary>
+        void Lower()
+        {
+            if (_root) Destroy(_root.gameObject);
+            _root = null;
+            foreach (var o in _owned) Destroy(o);
+            _owned.Clear();
+            Plan = null;
+            Ready = false;
+            foreach (var go in _off) if (go) go.SetActive(true);
+            _off.Clear();
+            foreach (var (what, at) in _moved) if (what) what.SetPositionAndRotation(at.position, at.rotation);
+            _moved.Clear();
+            var time = TimeOfDay.Current;
+            if (time)
+            {
+                time.Floodlights = _floodlights;
+                if (time.Probe && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) time.Probe.RenderProbe();
+            }
+            Physics.SyncTransforms();
+        }
+
+        // Ce que la ville a coupé ou déplacé au stand.
+        GameObject _floodlights;
+        readonly List<GameObject> _off = new List<GameObject>();
+        readonly List<(Transform, Pose)> _moved = new List<(Transform, Pose)>();
+
+        void TurnOff(GameObject go)
+        {
+            if (!go.activeSelf) return;
+            go.SetActive(false);
+            _off.Add(go);
+        }
+
+        void Moved(Transform t) { if (!_moved.Exists(m => m.Item1 == t)) _moved.Add((t, new Pose(t.position, t.rotation))); }
 
         public override void OnDestroy()
         {
@@ -72,6 +182,7 @@ namespace VRFPS.Urban
         IEnumerator Raise(int seed)
         {
             float asked = Time.realtimeSinceStartup;
+            if (Ready) Lower();
             var thinking = Task.Run(() => { var p = new CityPlan(seed); return (plan: p, grass: CityGrass.Places(p)); });
             while (!thinking.IsCompleted) yield return null;
             var clock = Stopwatch.StartNew();
@@ -84,6 +195,8 @@ namespace VRFPS.Urban
             HideStand();
             Physics.SyncTransforms();
             Ready = true;
+            SessionBootstrap.ToSpawn(); // dans la même image : le sol du stand n'est plus là
+            StandingRpc(seed);
             Debug.Log($"[VRFPS] ville {seed} ({Plan.Style}) : {Plan.Buildings.Count} bâtiments, {Plan.Props.Count} débris, {Plan.Trees.Count} arbres, {Time.realtimeSinceStartup - asked:F1} s");
             var print = Plan.Print();
             if (IsServer) _print.Value = print;
@@ -108,7 +221,7 @@ namespace VRFPS.Urban
             _root = new GameObject("Ville").transform;
             _root.SetParent(transform, false);
             _root.position = Center;
-            var ground = new[] { GroundMaterials[0], GroundMaterials[plan.Paved ? 1 : 3], GroundMaterials[2] };
+            var ground = new[] { GroundMaterials[0], GroundMaterials[plan.Paved ? 1 : 3], GroundMaterials[2], GroundMaterials[3], GroundMaterials[5] };
             foreach (var _ in CityGround.Build(plan, _root, ground, _owned)) yield return null;
 
             var mesher = new CityMesher();
@@ -222,14 +335,15 @@ namespace VRFPS.Urban
         {
             void Bring(Transform what, Vector3 at)
             {
+                Current.Moved(what);
                 var p = home.position + home.rotation * at;
                 what.SetPositionAndRotation(p, Quaternion.LookRotation(Vector3.ProjectOnPlane(p - home.position, Vector3.up)));
             }
             // Mode de jeu : tout se trouve en ville, l'abri est vide.
             if (Combat.MatchDirector.HasMode)
             {
-                foreach (var r in WeaponRack.All.ToArray()) r.gameObject.SetActive(false);
-                foreach (var l in OpticLocker.All.ToArray()) l.gameObject.SetActive(false);
+                foreach (var r in WeaponRack.All.ToArray()) Current.TurnOff(r.gameObject);
+                foreach (var l in OpticLocker.All.ToArray()) Current.TurnOff(l.gameObject);
                 return;
             }
             foreach (var r in WeaponRack.All) if (r) Bring(r.transform, CityShelter.Rack);
@@ -247,27 +361,30 @@ namespace VRFPS.Urban
             AmmoCrate kept = null;
             foreach (var root in scene.GetRootGameObjects())
             {
-                if (root.name == "AmbientDust") root.SetActive(false);
+                if (root.name == "AmbientDust") TurnOff(root);
                 if (root.name != "Decor" && root.name != "Range") continue;
                 foreach (Transform part in root.transform)
                 {
                     if (part.name == "Hills" || part.GetComponent<WeaponRack>() || part.GetComponent<OpticLocker>()) continue;
                     if (!kept && part.TryGetComponent(out kept)) continue;
-                    part.gameObject.SetActive(false);
+                    TurnOff(part.gameObject);
                 }
             }
             var time = TimeOfDay.Current;
             if (time)
             {
+                _floodlights = time.Floodlights;
                 time.Floodlights = null; // ils éclairaient les cibles
                 if (time.Probe)
                 {
+                    Moved(time.Probe.transform);
                     time.Probe.transform.position = Center + Vector3.up * (Plan.Terrain.Height(0f, 0f) + 25f);
                     if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) time.Probe.RenderProbe();
                 }
             }
             if (!kept) return;
-            if (Combat.MatchDirector.HasMode) { kept.gameObject.SetActive(false); return; }
+            if (Combat.MatchDirector.HasMode) { TurnOff(kept.gameObject); return; }
+            Moved(kept.transform);
             for (int i = 0; i < Plan.Spawns.Count; i++)
             {
                 var spawn = Spawn(i);

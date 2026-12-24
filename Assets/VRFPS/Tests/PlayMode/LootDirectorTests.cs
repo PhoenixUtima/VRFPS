@@ -142,17 +142,8 @@ namespace VRFPS.Tests
         {
             yield return Open(MatchMode.LastStanding, 2);
             yield return Wait(() => MatchDirector.Active, 10f, "manche ouverte");
-            var board = UnityEngine.Object.FindAnyObjectByType<VRFPS.UI.ReadyBoard>();
-            yield return Wait(() => board.Screen && board.Screen.gameObject.activeSelf, 5f, "panneau de préparation");
-            Assert.Less(Vector3.Distance(board.Screen.transform.position, Camera.main.transform.position), 1.6f);
+            yield return Wait(() => MatchDirector.Fighting, 15f, "la manche commence");
             Assert.IsTrue(_loadout.Inventory.FindModel(MatchDirector.FirstArm).HasValue);
-            Assert.IsTrue(board.Press("Fusil à pompe"));
-            yield return null; yield return null; yield return null;
-            Assert.IsTrue(_loadout.Inventory.FindModel(WeaponId.Shotgun).HasValue);
-            Assert.IsFalse(_loadout.Inventory.FindModel(MatchDirector.FirstArm).HasValue, "l'une ou l'autre");
-            Assert.AreEqual(BandolierLayout.Capacity, _mags.Server.ChestShells);
-            Assert.IsTrue(board.Press("Prêt"));
-            yield return Wait(() => MatchDirector.Fighting, 6f, "tout le monde est prêt : la manche commence vite");
 
             Assert.IsFalse(Items.Any(i => i.Loose && !i.Taken));
             var bot = Bots[0];
@@ -172,11 +163,11 @@ namespace VRFPS.Tests
             var me = PlayerAvatar.Local.GetComponent<PlayerHealth>();
             me.ServerHit(500f, me.Eyes.position + Vector3.back * 5f);
             yield return null;
-            Assert.IsTrue(Items.Any(i => i.Loose && !i.Taken && i.Kind == LootKind.Weapon && i.What == (byte)WeaponId.Shotgun), "son fusil à pompe");
-            Assert.IsTrue(Items.Any(i => i.Loose && !i.Taken && i.Kind == LootKind.Shells));
+            Assert.IsTrue(Items.Any(i => i.Loose && !i.Taken && i.Kind == LootKind.Weapon && i.What == (byte)WeaponId.Rifle), "son fusil");
+            Assert.IsTrue(Items.Any(i => i.Loose && !i.Taken && i.Kind == LootKind.Magazine && i.What == (byte)AmmoType.Rifle556));
             yield return Wait(() => !me.Out, 12f, "revenu");
             yield return null; yield return null; yield return null;
-            CollectionAssert.AreEquivalent(new[] { WeaponId.Pistol, WeaponId.Shotgun }, _loadout.Inventory.All.Select(i => _loadout.Inventory.Get(i).Model), "arme choisie, et rien d'autre");
+            CollectionAssert.AreEquivalent(new[] { WeaponId.Pistol, WeaponId.Rifle }, _loadout.Inventory.All.Select(i => _loadout.Inventory.Get(i).Model), "arme choisie, et rien d'autre");
         }
 
         /// <summary>En mêlée, les bots se battent entre eux, sans que le joueur y soit pour rien.</summary>

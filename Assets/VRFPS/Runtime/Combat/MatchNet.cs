@@ -52,6 +52,14 @@ namespace VRFPS.Combat
             Id == o.Id && Side == o.Side && Seat == o.Seat && Lives == o.Lives && Kills == o.Kills && Wait == o.Wait && Bot == o.Bot && Up == o.Up && Points == o.Points;
     }
 
+    public struct LobbyNet : INetworkSerializeByMemcpy, IEquatable<LobbyNet>
+    {
+        public ulong Id;
+        public byte Spot, Side;
+        public bool Host, Ready;
+        public bool Equals(LobbyNet o) => Id == o.Id && Spot == o.Spot && Side == o.Side && Host == o.Host && Ready == o.Ready;
+    }
+
     public struct FlagNet : INetworkSerializeByMemcpy, IEquatable<FlagNet>
     {
         public byte Side;

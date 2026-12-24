@@ -49,7 +49,7 @@ namespace VRFPS.EditorTools
         static readonly HashSet<string> Photographed = new HashSet<string>
         {
             "Asphalt", "Brick", "Concrete", "Plaster", "Tiles", "Wood", "GrassDry", "Dirt", "Gravel", "Bark", "FloorTile", "PaintedSteel", "Burlap",
-            "Anodized", "GunWorn", "BarrelSteel", "Rubber", "Camo", "Cordura", "PlasterWorn", "Grime",
+            "Anodized", "GunWorn", "BarrelSteel", "Rubber", "Camo", "Cordura", "PlasterWorn", "Grime", "Rock",
         };
 
         static readonly Dictionary<string, Set> s_sets = new Dictionary<string, Set>();

@@ -170,9 +170,9 @@ namespace VRFPS.Weapons
 
         /// <summary>
         /// Hôte, début de manche : ce joueur n'a plus qu'un pistolet à l'étui, sans viseur, et dans le dos l'arme choisie
-        /// (<paramref name="main"/>), avec de quoi la recharger.
+        /// (<paramref name="main"/>) avec le sien, et de quoi la recharger.
         /// </summary>
-        public void ServerStartKit(WeaponId main = WeaponId.Pistol)
+        public void ServerStartKit(WeaponId main = WeaponId.Pistol, Optic optic = Optic.None)
         {
             foreach (var w in DroppedWeapon.On(NetworkManager).ToArray())
                 if (w.Carrier == OwnerClientId) { ForgetAmmo(w.Item); w.NetworkObject.Despawn(true); }
@@ -180,7 +180,7 @@ namespace VRFPS.Weapons
                 if (o.OwnerPlayer == OwnerClientId) o.NetworkObject.Despawn(true);
             var mags = GetComponent<PlayerMagazines>();
             if (mags) mags.ServerStartKit();
-            StartKitRpc((byte)main);
+            StartKitRpc((byte)main, (byte)optic);
             if (!mags || main == WeaponId.Pistol) return;
             var ammo = WeaponCatalog.Get(main).Ammo;
             if (ammo == AmmoType.Shell12) mags.ServerGiveShells(BandolierLayout.Capacity);
@@ -189,7 +189,7 @@ namespace VRFPS.Weapons
         }
 
         [Rpc(SendTo.Owner)]
-        void StartKitRpc(byte main)
+        void StartKitRpc(byte main, byte optic)
         {
             var rail = GetComponent<VRFPS.Sights.RailMount>();
             foreach (var h in BothHands.Sides) if (rail && rail.Carried(h).HasValue) rail.CancelCarry(h);
@@ -211,7 +211,9 @@ namespace VRFPS.Weapons
                     Inventory.Stow(made.Item);
                     kept[i] = made.Item;
                 }
-                Inventory.Get(kept[i].Value).Optic = Optic.None;
+                var state = Inventory.Get(kept[i].Value);
+                state.Optic = Optic.None;
+                if (i == 1 && optic != (byte)Optic.None) OpticRules.TryAttach(state, (Optic)optic, WeaponCatalog.Get(kit[i]).RailDefault);
             }
             Publish();
         }

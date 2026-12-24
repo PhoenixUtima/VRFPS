@@ -37,17 +37,17 @@ namespace VRFPS.Tests
         {
             Assert.AreEqual(System.Enum.GetValues(typeof(CityMat)).Length, _city.Materials.Length);
             Assert.AreEqual(System.Enum.GetValues(typeof(TreeKind)).Length * CityPlan.TreeModels, _city.Trees.Length);
-            Assert.AreEqual(5, _city.GroundMaterials.Length);
+            Assert.AreEqual(6, _city.GroundMaterials.Length);
             foreach (var o in _city.Materials.Cast<Object>().Concat(_city.Trees).Concat(_city.GroundMaterials)) Assert.IsTrue(o);
         }
 
-        [TestCase(CityStyle.Hamlet, 11)]
-        [TestCase(CityStyle.Town, 12)]
-        [TestCase(CityStyle.Dense, 13)]
-        public void EveryRoomAndEveryStart_IsReachedOnFoot(CityStyle style, int seed)
+        [TestCase(CityStyle.Hamlet, 11, true)]
+        [TestCase(CityStyle.Town, 12, false)]
+        [TestCase(CityStyle.Dense, 13, true)]
+        public void EveryRoomAndEveryStart_IsReachedOnFoot(CityStyle style, int seed, bool mountain)
         {
-            _city.BuildNow(new CityPlan(seed, style));
-            var area = new Bounds(City.Center + Vector3.up * 14f, new Vector3(290f, 60f, 290f));
+            _city.BuildNow(new CityPlan(seed, style, mountain));
+            var area = new Bounds(City.Center + Vector3.up * 24f, new Vector3(290f, 90f, 290f));
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(area, Physics.DefaultRaycastLayers, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
             sources.RemoveAll(s => s.component is CharacterController);
@@ -59,6 +59,16 @@ namespace VRFPS.Tests
             bool Between(Vector3 from, Vector3 to) => NavMesh.SamplePosition(from, out var a, 0.6f, NavMesh.AllAreas)
                 && NavMesh.SamplePosition(to, out var hit, 0.6f, NavMesh.AllAreas) && NavMesh.CalculatePath(a.position, hit.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
             for (int i = 1; i < CityPlan.SpawnCount; i++) Assert.IsTrue(Reach(_city.Spawn(i).position), "départ " + i);
+            if (mountain)
+            {
+                // La route d'un bout à l'autre, puis le sentier, chacun par lui-même.
+                Vector3 On(Vector2 p) => City.Center + new Vector3(p.x, _city.Plan.Terrain.Height(p), p.y);
+                var m = _city.Plan.Terrain.Mountain;
+                Assert.IsTrue(Reach(On(m.Road(0f))), "pied de la route");
+                for (float t = 0f; t < 1f; t += 0.1f) Assert.IsTrue(Between(On(m.Road(t)), On(m.Road(t + 0.1f))), "route à " + t);
+                for (float r = CityMountain.Radius; r > 12f; r -= 10f) Assert.IsTrue(Between(On(m.Trail(r)), On(m.Trail(r - 10f))), "sentier à " + r);
+                Assert.IsTrue(Reach(On(m.Center)), "sommet");
+            }
             var closed = new List<string>();
             int rooms = 0;
             foreach (var b in _city.Plan.Buildings)

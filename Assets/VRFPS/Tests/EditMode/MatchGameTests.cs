@@ -8,6 +8,24 @@ namespace VRFPS.Tests
 {
     public class MatchGameTests
     {
+        [Test]
+        public void Zone_ClosesTheStartsNearIt()
+        {
+            var g = new MatchGame(MatchMode.Hold, Opposition.PlayersAndBots, 2) { Place = _ => new Vector3(100f, 4f, 0f) };
+            for (ulong id = 1; id <= 4; id++) g.Join(id, id > 1);
+            g.Start();
+            var spots = new List<Vector3> { new Vector3(90f, 0f, 0f), new Vector3(60f, 0f, 20f), new Vector3(0f, 0f, 0f), new Vector3(-60f, 0f, 0f), new Vector3(100f, 0f, 90f) };
+            var mates = g.Fighters.Where(f => f.Side == 0).ToList();
+            var got = mates.Select(f => g.StartAwayFromZone(f, spots)).ToList();
+            CollectionAssert.AreEqual(new[] { 2, 3 }, got, "les deux premiers assez loin, un chacun");
+            g.Hurry(0f);
+            g.Tick(0.1f);
+            Assert.AreEqual(GamePhase.Play, g.Phase);
+            foreach (var f in g.Fighters) f.At = f.Side == 0 ? spots[3] : spots[2] + Vector3.right * 5f;
+            Assert.AreEqual(3, g.StartAwayFromZone(mates[0], spots), "un adversaire attend au départ 2");
+            Assert.AreEqual(0, g.StartAwayFromZone(mates[0], new List<Vector3> { new Vector3(60f, 0f, 0f), new Vector3(90f, 0f, 0f) }), "tous trop près : le moins près");
+        }
+
         static MatchGame Play(MatchMode mode, int players, int bots, Opposition who = Opposition.PlayersAndBots, int returns = 2)
         {
             var g = new MatchGame(mode, who, returns)

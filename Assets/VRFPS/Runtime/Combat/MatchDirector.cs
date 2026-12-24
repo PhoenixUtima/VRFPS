@@ -4,6 +4,7 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
 using VRFPS.Core;
+using VRFPS.Desktop;
 using VRFPS.Net;
 using VRFPS.Session;
 using VRFPS.UI;
@@ -31,22 +32,24 @@ namespace VRFPS.Combat
         readonly NetworkVariable<MatchStateNet> _state = new NetworkVariable<MatchStateNet>();
         readonly NetworkList<FighterNet> _fighters = new NetworkList<FighterNet>();
         readonly NetworkList<FlagNet> _flags = new NetworkList<FlagNet>();
+        /// <summary>Salle de préparation : qui est là, son équipe voulue, s'il est prêt.</summary>
+        readonly NetworkList<LobbyNet> _lobby = new NetworkList<LobbyNet>();
 
         MatchGame _game;
         CircleSchedule _circle;
         int _circleSeed;
         float _nextBurn;
         readonly Dictionary<ulong, float> _seen = new Dictionary<ulong, float>();
-        /// <summary>Hôte : arme choisie par chaque joueur, et ceux qui se disent prêts.</summary>
-        readonly Dictionary<ulong, WeaponId> _arms = new Dictionary<ulong, WeaponId>();
-        readonly HashSet<ulong> _ready = new HashSet<ulong>();
-        /// <summary>Préparation (s) quand il y a quelque chose à choisir : première manche (seul, à plusieurs en équipes), puis les suivantes.</summary>
-        const float ChooseSeconds = 18f, TeamSeconds = 30f, AgainSeconds = 12f;
-        const byte Same = 255;
+        /// <summary>Hôte : arme longue et viseur que chaque joueur portait au lancement ; null : pistolet seul.</summary>
+        readonly Dictionary<ulong, (WeaponId? arm, Optic optic)> _arms = new Dictionary<ulong, (WeaponId?, Optic)>();
+        readonly Dictionary<ulong, byte> _sides = new Dictionary<ulong, byte>();
+        /// <summary>Machine trop lente à construire la ville : la manche commence sans l'attendre davantage (s).</summary>
+        const float SlowCity = 45f;
+        float _launchAt = -1f;
         /// <summary>Arme de départ tant qu'on n'a rien choisi.</summary>
         public const WeaponId FirstArm = WeaponId.Rifle;
         readonly List<int> _order = new List<int>();
-        readonly List<Vector3> _others = new List<Vector3>();
+        readonly List<Vector3> _others = new List<Vector3>(), _spots = new List<Vector3>();
 
         public MatchStateNet State => _state.Value;
         public NetworkList<FighterNet> Fighters => _fighters;
@@ -80,7 +83,6 @@ namespace VRFPS.Combat
             if (IsServer && Wanted) _state.Value = new MatchStateNet { Mode = SessionSettings.Match.Mode, Opposition = SessionSettings.Match.Opposition };
             gameObject.AddComponent<MatchScenery>().Director = this;
             gameObject.AddComponent<MatchHud>().Director = this;
-            gameObject.AddComponent<ReadyBoard>().Director = this;
         }
 
         public override void OnNetworkDespawn()
@@ -227,18 +229,17 @@ namespace VRFPS.Combat
 
         void Update()
         {
-            if (!IsSpawned || !IsServer || !Wanted || !City.Playing || !BotDirector.Ready || !LootDirector.Current || !LootDirector.Current.Placed) return;
+            if (!IsSpawned || !IsServer) return;
+            if (City.Current && City.Current.IsLobby) { Prepare(); return; }
+            if (!Wanted || !City.Playing || !BotDirector.Ready || !LootDirector.Current || !LootDirector.Current.Placed) return;
             Sync();
             if (_game.Phase == GamePhase.Off)
             {
                 if (_game.Fighters.Count < Ballistics.Combatants.Count) return; // tous à leur place d'abord
-                bool teams = MatchModes.TwoTeams(_game.Mode);
-                if (SessionBootstrap.Request != null && (teams || MatchModes.ChoosesWeapon(_game.Mode)))
-                    _game.Prepare = teams && SessionSettings.Match.Access != MatchAccess.Solo ? TeamSeconds : ChooseSeconds;
                 _game.Start();
             }
-            if (_game.Phase != GamePhase.Prepare) _game.Prepare = AgainSeconds;
             _game.Tick(Time.deltaTime);
+            if (_game.Ended) { BackToLobby(); return; }
             Burn();
             Publish();
         }
@@ -246,7 +247,7 @@ namespace VRFPS.Combat
         void Create()
         {
             var setup = SessionSettings.Match;
-            _game = new MatchGame(setup.Mode, setup.Opposition, setup.Returns) { Base = BaseOf, Place = PlaceOf };
+            _game = new MatchGame(setup.Mode, setup.Opposition, setup.Returns) { Base = BaseOf, Place = PlaceOf, Once = City.FromLobby };
             _game.RoundStarted += PlaceEveryone;
             _game.Returned += Return;
             _game.SideChanged += f => Body(f.Id)?.ServerReturn(ShelterOf(f));
@@ -255,6 +256,119 @@ namespace VRFPS.Combat
                 + (_game.Phase == GamePhase.Over ? $", gagne {_game.Winner}, après {_lastPhase:F0} s" : ""));
             OrderShelters();
         }
+
+        // ---------- Salle de préparation ----------
+
+        public NetworkList<LobbyNet> LobbyPlayers => _lobby;
+
+        public bool LobbyFind(ulong id, out LobbyNet found)
+        {
+            for (int i = 0; i < _lobby.Count; i++) if (_lobby[i].Id == id) { found = _lobby[i]; return true; }
+            found = default;
+            return false;
+        }
+
+        /// <summary>Hôte : tient la liste à jour ; chacun reçoit de quoi choisir (pistolet, et une arme à changer au râtelier).</summary>
+        void Prepare()
+        {
+            if (City.Current.Ready) return; // la ville d'avant s'efface
+            var all = Ballistics.Combatants;
+            for (int i = _lobby.Count - 1; i >= 0; i--) if (!Present(_lobby[i].Id)) _lobby.RemoveAt(i);
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].IsBot || LobbyFind(all[i].Id, out _)) continue;
+                if (!_seen.TryGetValue(all[i].Id, out float since)) _seen[all[i].Id] = since = Time.time;
+                if (Time.time < since + JoinDelay) continue;
+                var body = (NetworkBehaviour)all[i];
+                _lobby.Add(new LobbyNet
+                {
+                    Id = all[i].Id, Spot = (byte)body.GetComponent<PlayerAvatar>().Spot, Host = body.OwnerClientId == NetworkManager.ServerClientId,
+                    Side = _sides.TryGetValue(all[i].Id, out byte side) ? side : MatchModes.Nobody,
+                });
+                if (!MatchModes.ChoosesWeapon(SessionSettings.Match.Mode)) continue;
+                var (arm, optic) = _arms.TryGetValue(all[i].Id, out var before) ? before : (FirstArm, Optic.None);
+                body.GetComponent<Weapons.PlayerLoadout>().ServerStartKit(arm ?? WeaponId.Pistol, optic);
+            }
+            if (DesktopMode.Launch.Lobby is int wait && wait > 0 && _lobby.Count > 0)
+            {
+                if (_launchAt < 0f) _launchAt = Time.time + wait;
+                else if (Time.time >= _launchAt) Launch();
+            }
+        }
+
+        /// <summary>Hôte : tout le monde part en ville avec ce qu'il porte.</summary>
+        public void Launch()
+        {
+            if (!IsServer || !City.InLobby || _lobby.Count == 0) return;
+            _launchAt = -1f;
+            _arms.Clear();
+            _sides.Clear();
+            for (int i = 0; i < _lobby.Count; i++)
+            {
+                var p = _lobby[i];
+                _sides[p.Id] = p.Side;
+                if (Body(p.Id) is Component body && body.TryGetComponent(out Weapons.PlayerLoadout loadout))
+                {
+                    StartArm(loadout, out var arm, out var optic);
+                    _arms[p.Id] = (arm, optic);
+                }
+                if (p.Ready) { p.Ready = false; _lobby[i] = p; }
+            }
+            _seen.Clear();
+            City.Current.ServerLaunch();
+        }
+
+        /// <summary>Arme longue avec laquelle ce joueur partirait : celle en main, sinon au dos à droite, sinon à gauche.</summary>
+        public static void StartArm(Weapons.PlayerLoadout loadout, out WeaponId? arm, out Optic optic)
+        {
+            arm = null;
+            optic = Optic.None;
+            int best = 9;
+            var net = loadout.Loadout.Value;
+            for (int i = 0; i < net.Count; i++)
+            {
+                var e = net.Entry(i);
+                if (!WeaponCatalog.Get(e.Model).LongGun) continue;
+                int rank = WeaponInventory.IsHand(e.Location) ? 0 : e.Location == WeaponLocation.BackRight ? 1 : 2;
+                if (rank >= best) continue;
+                best = rank;
+                arm = e.Model;
+                optic = e.Slot.Optic;
+            }
+        }
+
+        /// <summary>La manche est finie : tout le monde revient se préparer.</summary>
+        void BackToLobby()
+        {
+            _game = null;
+            _circleSeed = 0;
+            _seen.Clear();
+            _fighters.Clear();
+            _flags.Clear();
+            _lobby.Clear();
+            _state.Value = new MatchStateNet { Mode = SessionSettings.Match.Mode, Opposition = SessionSettings.Match.Opposition };
+            var all = Ballistics.Combatants;
+            for (int i = all.Count - 1; i >= 0; i--)
+                if (all[i] is PlayerHealth p) p.ServerReturn(SessionBootstrap.Stand(p.GetComponent<PlayerAvatar>().Spot));
+            City.Current.ServerBack();
+        }
+
+        [Rpc(SendTo.Server)]
+        void ChooseRpc(byte side, bool ready, RpcParams rpc = default)
+        {
+            if (!NetworkManager.ConnectedClients.TryGetValue(rpc.Receive.SenderClientId, out var client) || !client.PlayerObject) return;
+            for (int i = 0; i < _lobby.Count; i++)
+            {
+                var p = _lobby[i];
+                if (p.Id != client.PlayerObject.NetworkObjectId) continue;
+                p.Side = side;
+                p.Ready = ready;
+                _lobby[i] = p;
+            }
+        }
+
+        public void ChooseSide(byte side) { if (LobbyFind(PlayerAvatar.Local.NetworkObjectId, out var me)) ChooseRpc(side, me.Ready); }
+        public void SayReady(bool on) { if (LobbyFind(PlayerAvatar.Local.NetworkObjectId, out var me)) ChooseRpc(me.Side, on); }
 
         float _lastPhase;
 
@@ -277,7 +391,10 @@ namespace VRFPS.Combat
                 {
                     if (!_seen.TryGetValue(c.Id, out float since)) _seen[c.Id] = since = Time.time;
                     if (!c.IsBot && _game.Phase != GamePhase.Off && Time.time < since + JoinDelay) continue;
+                    // Sa ville n'est pas encore debout : il tomberait dans le vide.
+                    if (c is NetworkBehaviour player && !c.IsBot && !City.Current.StandsFor(player.OwnerClientId) && Time.time < since + SlowCity) continue;
                     f = _game.Join(c.Id, c.IsBot);
+                    if (_sides.TryGetValue(c.Id, out byte side)) f.Wanted = side;
                     // Un joueur entre toujours debout ; un bot prend l'état de la place qu'il reprend.
                     if (!c.IsBot) f.Up = true;
                     if (_game.Phase == GamePhase.Off) continue;
@@ -298,7 +415,6 @@ namespace VRFPS.Combat
         void PlaceEveryone()
         {
             _circleSeed = 0;
-            _ready.Clear();
             LootDirector.Current.ServerRenew();
             foreach (var f in _game.Fighters)
             {
@@ -308,34 +424,13 @@ namespace VRFPS.Combat
             }
         }
 
-        /// <summary>Un joueur choisit au panneau de préparation : équipe, arme de départ, ou « prêt ». <see cref="Same"/> : inchangé.</summary>
-        [Rpc(SendTo.Server)]
-        void ChooseRpc(byte side, byte weapon, bool ready, RpcParams rpc = default)
-        {
-            if (_game == null || !NetworkManager.ConnectedClients.TryGetValue(rpc.Receive.SenderClientId, out var client) || !client.PlayerObject) return;
-            ulong id = client.PlayerObject.NetworkObjectId;
-            if (side != Same) _game.ChooseSide(id, side);
-            if (weapon <= (byte)WeaponId.Sniper && MatchModes.ChoosesWeapon(_game.Mode))
-            {
-                _arms[id] = (WeaponId)weapon;
-                if (_game.Phase == GamePhase.Prepare) Equip(Body(id));
-            }
-            if (!ready) return;
-            _ready.Add(id);
-            foreach (var f in _game.Fighters) if (f.Here && !f.Bot && !_ready.Contains(f.Id)) return;
-            _game.Hurry();
-        }
-
-        public void ChooseSide(byte side) => ChooseRpc(side, Same, false);
-        public void ChooseWeapon(WeaponId weapon) => ChooseRpc(Same, (byte)weapon, false);
-        public void SayReady() => ChooseRpc(Same, Same, true);
-
         /// <summary>Départ de manche, ou retour : un pistolet, et l'arme choisie si le mode en laisse choisir une.</summary>
         void Equip(ICombatant c)
         {
-            if (c is Bot bot) bot.ServerStartKit();
-            else if (c is Component player) player.GetComponent<Weapons.PlayerLoadout>().ServerStartKit(
-                !MatchModes.ChoosesWeapon(_game.Mode) ? WeaponId.Pistol : _arms.TryGetValue(c.Id, out var arm) ? arm : FirstArm);
+            if (c is Bot bot) { bot.ServerStartKit(); return; }
+            if (!(c is Component player)) return;
+            var (arm, optic) = !MatchModes.ChoosesWeapon(_game.Mode) ? (null, Optic.None) : _arms.TryGetValue(c.Id, out var kit) ? kit : (FirstArm, Optic.None);
+            player.GetComponent<Weapons.PlayerLoadout>().ServerStartKit(arm ?? WeaponId.Pistol, optic);
         }
 
         void Return(Fighter f)
@@ -380,6 +475,12 @@ namespace VRFPS.Combat
             int rank = 0;
             foreach (var o in _game.Fighters) if (o != f && o.Side == f.Side && o.Seat < f.Seat) rank++;
             rank %= n;
+            if (_game.Mode == MatchMode.Hold)
+            {
+                _spots.Clear();
+                for (int i = 0; i < n; i++) _spots.Add(City.Current.Spawn(_order[f.Side == 0 ? i : n - 1 - i]).position);
+                rank = _game.StartAwayFromZone(f, _spots);
+            }
             return City.Current.Spawn(_order[f.Side == 0 ? rank : n - 1 - rank]);
         }
 
@@ -411,6 +512,7 @@ namespace VRFPS.Combat
                 var p = OnGround(City.Center + new Vector3(off.x, 0f, off.y));
                 if (!NavMesh.SamplePosition(p, out var hit, 1f, NavMesh.AllAreas)) continue;
                 if (Physics.Raycast(hit.position + Vector3.up * 0.5f, Vector3.up, 60f)) continue;
+                if (City.Current.Plan.Terrain.Normal(off.x, off.y, 3f).y < 0.95f) continue; // à plat : on doit pouvoir s'y tenir
                 if (NavMesh.CalculatePath(from, hit.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete) return hit.position;
             }
             return OnGround(City.Center);

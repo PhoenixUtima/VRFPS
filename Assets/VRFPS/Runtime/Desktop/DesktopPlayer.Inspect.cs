@@ -3,10 +3,11 @@ using UnityEngine;
 using VRFPS.Audio;
 using VRFPS.Core;
 using VRFPS.Player;
+using VRFPS.Sights;
 
 namespace VRFPS.Desktop
 {
-    /// <summary>Arme regardée de près, souris libre : un clic sur son viseur le range, un clic sur un viseur de l'inventaire le monte.</summary>
+    /// <summary>Arme regardée de près, souris libre : son viseur se glisse dehors (il va dans l'inventaire), un viseur de l'inventaire se glisse sur l'arme.</summary>
     public partial class DesktopPlayer
     {
         const float InspectSeconds = 0.22f;
@@ -23,15 +24,16 @@ namespace VRFPS.Desktop
             Inspecting = true;
         }
 
-        /// <summary>De profil devant les yeux, le dessus un peu tourné vers soi.</summary>
+        /// <summary>De profil devant les yeux, le dessus un peu tourné vers soi. Rechargement : du côté du levier, ou dessous visible.</summary>
         Pose InspectPose()
         {
             var eye = Eye;
-            var rot = eye.rotation * Quaternion.Euler(-24f, 0f, 0f) * Quaternion.LookRotation(Vector3.left, Vector3.up);
+            bool other = Reloading && ActionRules.BoltAction(_view.Id);
+            var rot = eye.rotation * Quaternion.Euler(Reloading ? -8f : -24f, 0f, 0f) * Quaternion.LookRotation(other ? Vector3.right : Vector3.left, Vector3.up);
             var grip = _view.GripPoint.localPosition;
-            var middle = Vector3.Lerp(grip, _view.transform.InverseTransformPoint(_view.Muzzle.position), 0.35f);
+            var middle = Vector3.Lerp(grip, _view.transform.InverseTransformPoint(_view.Muzzle.position), Reloading ? 0.2f : 0.35f);
             float away = WeaponCatalog.Get(_view.Id).LongGun ? 0.52f : 0.4f;
-            return new Pose(eye.position + eye.rotation * new Vector3(0f, -0.03f, away) - rot * middle, rot);
+            return new Pose(eye.position + eye.rotation * new Vector3(0f, Reloading ? 0.05f : -0.03f, away) - rot * middle, rot);
         }
 
         // ---------- Souris ----------
@@ -61,10 +63,18 @@ namespace VRFPS.Desktop
         public Rect? MountedRect()
         {
             var optic = _view && _optics ? _optics.OpticOn(_view.Item) : null;
-            var cam = _inputs.Head.GetComponent<Camera>();
-            if (!optic || !cam) return null;
+            return optic ? ScreenRect(optic.transform, 8f) : null;
+        }
+
+        /// <summary>L'arme, à l'écran : un viseur lâché là s'y monte.</summary>
+        public Rect? WeaponRect() => _view ? ScreenRect(_view.transform, 24f) : null;
+
+        Rect? ScreenRect(Transform root, float margin)
+        {
+            var cam = Cam;
+            if (!root || !cam) return null;
             Vector2 min = Vector2.positiveInfinity, max = Vector2.negativeInfinity;
-            foreach (var r in optic.GetComponentsInChildren<MeshRenderer>())
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
             {
                 if (!r.enabled) continue;
                 var b = r.localBounds;
@@ -77,18 +87,74 @@ namespace VRFPS.Desktop
                 }
             }
             if (min.x > max.x) return null;
-            const float margin = 8f;
             return new Rect(min.x - margin, cam.pixelHeight - max.y - margin, max.x - min.x + 2f * margin, max.y - min.y + 2f * margin);
         }
 
-        /// <summary>Clic (pixels, y vers le bas, comme les cases).</summary>
-        public void ClickInspect(Vector2 at, float width, float height)
+        // ---------- Glisser ----------
+
+        /// <summary>Viseur que la souris déplace, déjà compté dans l'inventaire ; null : aucun.</summary>
+        public Optic? Dragged { get; private set; }
+        /// <summary>Lâché ici, il se monterait sur l'arme.</summary>
+        public bool OverWeapon { get; private set; }
+        GameObject _draggedView;
+        Vector3 _draggedCenter;
+        bool _heldBefore;
+
+        void StepInspect()
         {
-            if (!Inspecting || !_view) return;
-            var choices = InspectChoices();
-            for (int i = 0; i < choices.Count; i++)
-                if (ChoiceRect(i, choices.Count, width, height).Contains(at)) { MountOptic(choices[i].optic); return; }
-            if (MountedRect() is Rect r && r.Contains(at)) StowOptic();
+            bool pressed = PointerHeld && !_heldBefore, released = !PointerHeld && _heldBefore;
+            _heldBefore = PointerHeld;
+            if (!Inspecting || !_view) { EndDrag(); return; }
+            var cam = Cam;
+            if (pressed && Dragged == null && _inspect >= 1f)
+            {
+                var choices = InspectChoices();
+                for (int i = 0; i < choices.Count; i++)
+                    if (ChoiceRect(i, choices.Count, cam.pixelWidth, cam.pixelHeight).Contains(Pointer)) { StartDrag(choices[i].optic); break; }
+                var on = _loadout.Inventory.Get(_view.Item).Optic;
+                if (Dragged == null && on != Optic.None && MountedRect() is Rect r && r.Contains(Pointer) && StowOptic()) StartDrag(on);
+            }
+            if (Dragged == null) return;
+            OverWeapon = WeaponRect() is Rect gun && gun.Contains(Pointer);
+            if (released)
+            {
+                var optic = Dragged.Value;
+                bool mount = OverWeapon;
+                EndDrag();
+                if (mount) MountOptic(optic); else Sfx.Play2D(SoundId.WeaponRelease, 0.4f);
+                return;
+            }
+            if (!_draggedView) return;
+            // Près de l'arme, il se montre à sa place sur le rail ; ailleurs, sous la souris.
+            var rail = OpticMount.RailLocalPosition(_view, WeaponCatalog.Get(_view.Id).RailDefault);
+            var rot = _weapon.rotation;
+            var at = OverWeapon ? _weapon.position + _rig.WallShift(_view) + rot * (rail + Vector3.up * 0.012f) : UnderPointer(rail) - rot * _draggedCenter;
+            _draggedView.transform.SetPositionAndRotation(at, rot);
+        }
+
+        void StartDrag(Optic optic)
+        {
+            Dragged = optic;
+            var prefab = (int)optic < _optics.Prefabs.Length ? _optics.Prefabs[(int)optic] : null;
+            if (!prefab) return;
+            _draggedView = Instantiate(prefab.gameObject);
+            _draggedView.name = "Viseur glissé";
+            foreach (var c in _draggedView.GetComponentsInChildren<Collider>()) Destroy(c);
+            _draggedView.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            Bounds? all = null;
+            foreach (var r in _draggedView.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (all is Bounds b) { b.Encapsulate(r.bounds); all = b; } else all = r.bounds;
+            }
+            _draggedCenter = all?.center ?? Vector3.zero;
+        }
+
+        void EndDrag()
+        {
+            if (_draggedView) Destroy(_draggedView);
+            _draggedView = null;
+            Dragged = null;
+            OverWeapon = false;
         }
 
         /// <summary>Le viseur de l'arme va dans l'inventaire.</summary>

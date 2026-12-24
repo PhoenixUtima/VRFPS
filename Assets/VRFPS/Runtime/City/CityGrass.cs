@@ -39,7 +39,8 @@ namespace VRFPS.Urban
                     float thick = CityTerrain.Noise(p.x, p.y, 9f, 21);
                     if (!rng.Chance(Mathf.Clamp01(0.5f + thick * 0.7f))) continue;
                     bool free = true;
-                    foreach (var s in plan.Streets) free &= s.Distance(p) > road;
+                    if (plan.StreetEnds(p)) free = !plan.Terrain.Mountain.OnPath(p, 0.3f) && plan.Terrain.Normal(p.x, p.y).y > 0.8f;
+                    else foreach (var s in plan.Streets) free &= s.Distance(p) > road;
                     if (free && near.TryGetValue((Mathf.FloorToInt(p.x / 10f), Mathf.FloorToInt(p.y / 10f)), out var around))
                         foreach (var f in around) free &= f.Distance(p) > 0.22f;
                     if (free) list.Add(new Vector4(p.x, plan.Terrain.Height(p.x, p.y), p.y, rng.Range(0.16f, 0.34f)));

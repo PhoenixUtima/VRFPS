@@ -15,6 +15,7 @@ using VRFPS.Range;
 using TMPro;
 using Unity.Netcode.Components;
 using VRFPS.Core;
+using VRFPS.UI;
 
 namespace VRFPS.EditorTools
 {
@@ -192,6 +193,55 @@ namespace VRFPS.EditorTools
             BuildAmmoCrates(root);
             BuildRacks(root);
             BuildLockers(root);
+            BuildLobby(root);
+        }
+
+        /// <summary>
+        /// Salle de préparation d'une partie (<see cref="LobbyBoard"/>) : un grand écran sur un portique, au-dessus des cibles, et le boîtier d'un
+        /// pupitre que chaque machine pose sur l'établi de son joueur. Éteints quand on s'entraîne seul.
+        /// </summary>
+        static void BuildLobby(Transform parent)
+        {
+            var root = new GameObject("Lobby").transform;
+            root.SetParent(parent, false);
+            var board = root.gameObject.AddComponent<LobbyBoard>();
+            board.Panel = Materials.WithShader("MenuPanel", "VRFPS/Panel");
+            var mats = new[] { Materials.SteelGreen, Materials.GunPolymer };
+
+            var wall = new GameObject("GrandEcran").transform;
+            wall.SetParent(root, false);
+            wall.localPosition = new Vector3(1.2f, 3.8f, 8.6f); // poteaux entre deux couloirs, haut sous le bord de l'auvent
+            float w = LobbyBoard.WallSize.x, h = LobbyBoard.WallSize.y, x = w * 0.5f + 0.16f, foot = -3.8f;
+            var k = new MeshKit();
+            k.Box(1, new Vector3(0f, 0f, 0.07f), new Vector3(w + 0.1f, h + 0.1f, 0.12f), 0.02f);                                   // caisson
+            foreach (int s in new[] { -1, 1 })
+            {
+                k.Box(0, new Vector3(0f, s * (h * 0.5f + 0.06f), 0.06f), new Vector3(w + 0.24f, 0.1f, 0.2f), 0.012f);           // cadre
+                k.Box(0, new Vector3(s * (w * 0.5f + 0.06f), 0f, 0.06f), new Vector3(0.1f, h + 0.22f, 0.2f), 0.012f);
+                k.Box(0, new Vector3(s * x, (foot + h * 0.5f) * 0.5f, 0.22f), new Vector3(0.16f, h * 0.5f - foot, 0.16f), 0.012f); // poteaux
+                k.Box(0, new Vector3(s * x, foot + 0.02f, 0.22f), new Vector3(0.42f, 0.04f, 0.42f), 0.008f);
+                k.Box(0, new Vector3(s * x, foot + 1.35f, 0.62f), new Vector3(0.08f, 3.1f, 0.08f), 0.008f, Quaternion.Euler(-16f, 0f, 0f)); // jambe de force
+            }
+            foreach (float y in new[] { -0.6f, 0.6f }) k.Box(0, new Vector3(0f, y, 0.2f), new Vector3(w + 0.3f, 0.12f, 0.12f), 0.01f); // traverses
+            k.Build("Portique", wall, $"{RangeDecor.MeshDir}/LobbyWall.asset", mats);
+            foreach (int s in new[] { -1, 1 })
+            {
+                var post = wall.gameObject.AddComponent<BoxCollider>();
+                post.center = new Vector3(s * x, foot * 0.5f, 0.22f);
+                post.size = new Vector3(0.18f, -foot, 0.18f);
+            }
+            board.Wall = wall.gameObject;
+
+            var desk = new GameObject("Pupitre").transform;
+            desk.SetParent(root, false);
+            desk.localPosition = RigSpawn + new Vector3(-0.42f, 1.24f, 1.5f);
+            float dw = LobbyBoard.DeskSize.x, dh = LobbyBoard.DeskSize.y;
+            k = new MeshKit();
+            k.Box(0, new Vector3(0f, 0f, 0.030f), new Vector3(dw + 0.05f, dh + 0.05f, 0.044f), 0.012f);
+            k.Box(1, new Vector3(0f, -dh * 0.5f - 0.05f, 0.05f), new Vector3(0.12f, 0.16f, 0.05f), 0.01f);
+            k.Box(1, new Vector3(0f, -dh * 0.5f - 0.12f, 0.06f), new Vector3(0.42f, 0.03f, 0.22f), 0.008f);
+            k.Build("Boitier", desk, $"{RangeDecor.MeshDir}/LobbyDesk.asset", mats);
+            board.Desk = desk.gameObject;
         }
 
         /// <summary>

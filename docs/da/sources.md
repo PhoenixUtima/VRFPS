@@ -16,6 +16,7 @@ Fabrication : `python tools/matieres.py <dossier des sources>` et `python tools/
 | GrassDry | Ground037 | ambientCG |
 | Dirt | Ground103 | ambientCG |
 | Gravel | Ground110 | ambientCG |
+| Rock | Rock030 | ambientCG |
 | Bark | Bark014 | ambientCG |
 | FloorTile | Tiles141 | ambientCG |
 | PaintedSteel | PaintedMetal012 | ambientCG |

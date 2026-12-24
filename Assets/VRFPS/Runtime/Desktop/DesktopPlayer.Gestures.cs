@@ -50,6 +50,8 @@ namespace VRFPS.Desktop
             _next = null;
             _auto = false;
             _view = null;
+            Reloading = false;
+            Step = ReloadStep.None;
             foreach (var side in Hands)
             {
                 var h = side;
@@ -123,12 +125,14 @@ namespace VRFPS.Desktop
             var gun = GunHand;
             if (HoldsAnything(gun)) { Say("Main prise (G pour lâcher)"); yield break; }
             if (!_loadout.Inventory.At(holster).HasValue) { Say("Étui vide"); yield break; }
-            yield return MoveHand(gun, () => OnBody(_holsters.GrabPoint(holster)));
+            yield return ReachHolster(gun, holster);
             _pad.SetGrip(gun, true);
+            yield return null; // l'arme est dans la main avant que celle-ci reparte
             if (_loadout.HandFree(gun)) yield break;
             _home = holster;
             _homeOf = _loadout.SoleItem ?? ItemId.None;
-            yield return TakeInHands(gun);
+            yield return BringOut(gun, holster);
+            yield return Support();
         }
 
         /// <summary>L'arme vient d'arriver dans la main de tir : la mettre devant soi, puis la main de soutien.</summary>
@@ -171,7 +175,7 @@ namespace VRFPS.Desktop
             if (!(FreeHolster(_view.Id) is WeaponLocation to)) { Say("Aucun étui libre (G pour lâcher)"); yield break; }
             var gun = GunHand;
             DropSupport();
-            yield return MoveHand(gun, () => OnBody(_holsters.GrabPoint(to)));
+            yield return PutBack(gun, to);
             _pad.SetGrip(gun, false);
             _home = null;
             _homeOf = ItemId.None;
@@ -188,7 +192,7 @@ namespace VRFPS.Desktop
 
         // ---------- Recharger, armer ----------
 
-        /// <summary>R : change le chargeur, ou remplit le tube (clic gauche : s'arrête là).</summary>
+        /// <summary>Au doigt : change le chargeur, ou remplit le tube, tout seul (tirer : s'arrête là). Au clavier : <see cref="ReloadByHand"/>.</summary>
         public void Reload()
         {
             if (!_view || Later(Reload)) return;
@@ -250,20 +254,9 @@ namespace VRFPS.Desktop
             }
             var mag = _chest.HandMagView(h);
             if (!mag) { Say("Plus de chargeur"); yield break; }
-            // Le chargeur est fixe dans la main : la pose de la main s'en déduit.
-            var hand = _avatar.Hand(h);
-            var rel = new Pose(Quaternion.Inverse(hand.rotation) * (mag.transform.position - hand.position),
-                Quaternion.Inverse(hand.rotation) * mag.transform.rotation);
-            var well = view.transform.InverseTransformPoint(view.MagWell.position);
-            var wellRot = Quaternion.Inverse(view.transform.rotation) * view.MagWell.rotation;
-            Pose Below(float d)
-            {
-                var rot = _weapon.rotation * wellRot;
-                var handRot = rot * Quaternion.Inverse(rel.rotation);
-                return new Pose(_weapon.position + _rig.WallShift(view) + _weapon.rotation * well - rot * Vector3.up * d - handRot * rel.position, handRot);
-            }
-            yield return MoveHand(h, () => Below(0.13f));
-            yield return MoveHand(h, () => Below(0.01f), 0.12f);
+            var below = MagazineAt(view, h, mag);
+            yield return MoveHand(h, () => below(0.13f));
+            yield return MoveHand(h, () => below(0.01f), 0.12f);
             yield return Until(() => _wells.IsInserted(view.Item), 0.3f);
             _pad.SetGrip(h, false);
             if (!_wells.IsInserted(view.Item)) Say("Le chargeur n'est pas entré");

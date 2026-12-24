@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using VRFPS.Core;
 using VRFPS.Session;
+using VRFPS.Urban;
 using VRFPS.Weapons;
 
 namespace VRFPS.Combat
@@ -35,7 +36,7 @@ namespace VRFPS.Combat
         public static void Unregister(ICombatant c) => s_all.Remove(c);
 
         /// <summary>Les joueurs peuvent être blessés : partie de combat, ou bots au stand.</summary>
-        public static bool CombatOn => MatchDirector.Wanted ? MatchDirector.Fighting : MatchRules.Combat(SessionSettings.Match.Opposition, SessionSettings.CurrentValues.Get(SettingId.Bots));
+        public static bool CombatOn => !City.InLobby && (MatchDirector.Wanted ? MatchDirector.Fighting : MatchRules.Combat(SessionSettings.Match.Opposition, SessionSettings.CurrentValues.Get(SettingId.Bots)));
 
         /// <summary>Ces deux-là ne sont pas du même camp. <paramref name="shooter"/> null : tir sans auteur, il blesse tout le monde.</summary>
         public static bool Enemies(ICombatant shooter, ICombatant other) =>

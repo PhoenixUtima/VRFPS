@@ -81,13 +81,28 @@ namespace VRFPS.Urban
 
         void Update()
         {
-            if (!IsSpawned || !City.Playing) return;
+            if (!IsSpawned) return;
+            if (City.Current && City.Current.IsLobby) { Clear(); return; }
+            if (!City.Playing) return;
             if (IsServer)
             {
                 if (!Placed && !_placing && BotDirector.GroundReady) { _placing = true; StartCoroutine(PlaceAll()); }
                 if (Placed) BringBack();
             }
             if (Time.time >= _nextLook) { _nextLook = Time.time + 0.25f; Show(); }
+        }
+
+        /// <summary>La ville a disparu : ses objets aussi.</summary>
+        void Clear()
+        {
+            foreach (var l in _looks) if (l.Crate) Destroy(l.Crate);
+            _looks.Clear();
+            _hidden.Clear();
+            if (!IsServer || (!Placed && !_placing && _items.Count == 0)) return;
+            StopAllCoroutines();
+            Placed = _placing = false;
+            _items.Clear();
+            _backAt.Clear();
         }
 
         // ---------- Hôte : les places ----------

@@ -47,7 +47,8 @@ namespace VRFPS.Core
     /// </summary>
     public sealed class CityPlan
     {
-        public const int SpawnCount = MatchRules.MaxPlaces;
+        /// <summary>Plus de départs que de joueurs : ceux qui sont mal placés à un moment de la partie peuvent être écartés.</summary>
+        public const int SpawnCount = 16;
         /// <summary>Passage libre entre deux bâtiments, autour d'un bâtiment, et entre deux objets (m).</summary>
         public const float BuildingGap = 5.5f, WallGap = 1.6f, PropGap = 1.3f;
         /// <summary>Au-delà, un endroit découvert reçoit un abri (m).</summary>
@@ -97,7 +98,8 @@ namespace VRFPS.Core
         }
 
         /// <param name="style">Genre imposé (essais) ; null : tiré de la graine.</param>
-        public CityPlan(int seed, CityStyle? style)
+        /// <param name="withMountain">Montagne imposée, ou interdite ; null : tirée de la graine.</param>
+        public CityPlan(int seed, CityStyle? style, bool? withMountain = null)
         {
             Seed = seed;
             _rng = new CityRandom(seed);
@@ -111,22 +113,31 @@ namespace VRFPS.Core
             {
                 case CityStyle.Clearing:
                     (buildings, debris, trees, _tallest) = (_rng.Int(1, 3), _rng.Int(50, 100), _rng.Int(160, 300), 2);
-                    relief = _rng.Range(5f, 13f);
+                    relief = _rng.Range(8f, 15f);
                     break;
                 case CityStyle.Hamlet:
                     (buildings, debris, trees, _tallest) = (_rng.Int(6, 18), _rng.Int(45, 90), _rng.Int(80, 220), 3);
-                    relief = _rng.Range(4f, 12f);
+                    relief = _rng.Range(7f, 14f);
                     break;
                 case CityStyle.Town:
                     (buildings, debris, trees, _tallest) = (_rng.Int(24, 50), _rng.Int(40, 100), _rng.Int(20, 110), _rng.Int(3, 5));
-                    relief = _rng.Range(2f, 9f);
+                    relief = _rng.Range(5f, 12f);
                     break;
                 default:
                     (buildings, debris, trees, _tallest) = (_rng.Int(80, 170), _rng.Int(40, 110), _rng.Chance(0.35f) ? 0 : _rng.Int(10, 60), _rng.Int(4, 8));
-                    relief = _rng.Range(1.5f, 7f);
+                    relief = _rng.Range(4f, 10f);
                     break;
             }
-            Terrain = new CityTerrain(_rng.Int(1, 1 << 20), relief);
+            var ground = _rng.Int(1, 1 << 20);
+            // Tirés à part : ils ne changent rien au reste du tirage.
+            var high = new CityRandom(seed ^ 0x51a7);
+            CityMountain mountain = null;
+            var corner = new Vector2(high.Pick(-1f, 1f), high.Pick(-1f, 1f));
+            bool wanted = high.Chance(Style == CityStyle.Dense ? 0.4f : Style == CityStyle.Town ? 0.5f : 0.65f);
+            if (withMountain ?? wanted) mountain = new CityMountain(corner * (CityTerrain.Buildable - CityMountain.Radius), high.Int(1, 1 << 20), high.Pick(-1, 1));
+            // Le quartier haut, dans le coin d'en face.
+            var rise = !high.Chance(0.6f) ? default : new CityRise(new Vector2(-corner.x * high.Range(45f, 80f), -corner.y * high.Range(45f, 80f)), high.Range(7f, 11f));
+            Terrain = new CityTerrain(ground, relief, mountain, rise);
             LayStreets();
             LayBuildings(buildings);
             LaySpawns();
@@ -144,8 +155,12 @@ namespace VRFPS.Core
             return Mathf.Abs(f.Center.x) + e.x <= CityTerrain.Buildable && Mathf.Abs(f.Center.y) + e.y <= CityTerrain.Buildable;
         }
 
+        /// <summary>Les rues s'arrêtent au pied de la montagne.</summary>
+        public bool StreetEnds(Vector2 p) => Terrain.Mountain != null && Terrain.Mountain.Contains(p, 1f);
+
         bool OnStreet(in Footprint f, float margin)
         {
+            if (StreetEnds(f.Center)) return Terrain.Mountain.OnPath(f.Center, Mathf.Max(f.Extent.x, f.Extent.y) + 0.5f);
             foreach (var s in _streets)
                 if (s.Distance(f.Center) < (s.AlongX ? f.Extent.y : f.Extent.x) + margin) return true;
             return false;
@@ -155,6 +170,7 @@ namespace VRFPS.Core
         bool Free(in Footprint f, float fromBuildings, float fromProps)
         {
             if (!Inside(f)) return false;
+            if (Terrain.Mountain != null && Terrain.Mountain.OnPath(f.Center, Mathf.Max(f.Extent.x, f.Extent.y) + 0.4f)) return false;
             foreach (var b in _buildings) if (b.Ground.Gap(f) < fromBuildings) return false;
             foreach (var s in _shelters) if (s.Gap(f) < fromBuildings) return false;
             foreach (var p in _props) if (p.Ground.Gap(f) < fromProps) return false;
@@ -212,10 +228,12 @@ namespace VRFPS.Core
             }
         }
 
+        bool NearMountain(in Footprint f) => Terrain.Mountain != null && Terrain.Mountain.Contains(f.Center, CityMountain.Apart + f.Half.magnitude);
+
         bool TryBuild(BuildingKind kind, (int w, int d, int storeys) size, Vector2 at, float yaw)
         {
             var ground = new Footprint(at, CityBuilding.HalfSize(size.w, size.d), yaw);
-            if (!Free(ground, BuildingGap, 0f) || OnStreet(ground, CityStreet.HalfRoad + CityStreet.Sidewalk + 0.4f)) return false;
+            if (NearMountain(ground) || !Free(ground, BuildingGap, 0f) || OnStreet(ground, CityStreet.HalfRoad + CityStreet.Sidewalk + 0.4f)) return false;
             _buildings.Add(new CityBuilding(kind, ground, size.storeys, _rng.Chance(_ruins), _rng));
             return true;
         }
@@ -251,7 +269,7 @@ namespace VRFPS.Core
             }
         }
 
-        /// <summary>Dix abris de départ, chacun aussi loin que possible des autres.</summary>
+        /// <summary>Les départs, chacun aussi loin que possible des autres.</summary>
         void LaySpawns()
         {
             var free = new List<Vector2>();
@@ -259,7 +277,7 @@ namespace VRFPS.Core
             {
                 var at = Anywhere(2f);
                 var f = new Footprint(at, CityShelter.Half, 0f);
-                if (Free(new Footprint(at, CityShelter.Half * 1.42f, 0f), BuildingGap, 0f) && !OnStreet(f, CityStreet.HalfRoad + CityStreet.Sidewalk + 1f)) free.Add(at);
+                if (!NearMountain(f) && Free(new Footprint(at, CityShelter.Half * 1.42f, 0f), BuildingGap, 0f) && !OnStreet(f, CityStreet.HalfRoad + CityStreet.Sidewalk + 1f)) free.Add(at);
             }
             var chosen = new List<Vector2>();
             while (chosen.Count < SpawnCount)
@@ -309,6 +327,8 @@ namespace VRFPS.Core
 
         bool TryProp(PropKind kind, Vector2 at, float yaw)
         {
+            // Sur la montagne : ce qu'on y trouverait. Une voiture n'y tiendrait pas.
+            if (StreetEnds(at) && Terrain.Normal(at.x, at.y).y < 0.94f) kind = _rng.Pick(PropKind.Log, PropKind.Rubble, PropKind.Rubble);
             var ground = new Footprint(at, CityProp.HalfSize(kind), yaw);
             if (!Free(ground, WallGap, PropGap)) return false;
             _props.Add(new CityProp(kind, at, yaw, _rng) { Y = Terrain.Height(at), Up = Terrain.Normal(at.x, at.y) });
@@ -354,11 +374,14 @@ namespace VRFPS.Core
             {
                 var at = Anywhere();
                 float grove = CityTerrain.Noise(at.x, at.y, 34f, wood); // bosquets et trouées
+                bool slope = StreetEnds(at);
+                if (slope) grove += 0.15f;
                 if (_rng.Range(0f, 1f) > Mathf.Clamp01((grove - 0.3f) * 2.6f) + 0.06f) continue;
                 float r = _rng.Range(0f, 1f);
                 var kind = r < 0.2f ? TreeKind.Bush : r < 0.2f + dead ? TreeKind.Dead : conifers
                     ? (r < 0.8f ? TreeKind.Pine : r < 0.92f ? TreeKind.Birch : TreeKind.Oak)
                     : (r < 0.55f ? TreeKind.Oak : r < 0.78f ? TreeKind.Birch : r < 0.92f ? TreeKind.Poplar : TreeKind.Pine);
+                if (slope && kind != TreeKind.Bush && kind != TreeKind.Dead) kind = TreeKind.Pine;
                 TryTree(kind, at);
             }
         }
