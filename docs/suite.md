@@ -173,6 +173,7 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
 - Installateur pour les amis : `tools/installateur.sh <version> <ISCC.exe>` (Inno Setup en version portable), puis
   `gh release create` sur PhoenixUtima/VRFPS, **avec son accord à chaque publication**. v0.1.0 publiée le 2026-12-10, même
   construction que `Builds/Clavier` du dossier principal : reconstruire le jeu chez lui empêche de jouer avec ceux qui ont la v0.1.0.
+  Appli Android 0.3.1 mise en ligne le 2026-12-25 avec son accord (`android-essai-3`, pré-version, dépôt privé).
 - Mise à jour par le jeu : augmenter `bundleVersion`, construire PC et téléphone, `tools/paquet-maj.sh`, publier sous l'étiquette `v<version>` les
   fichiers `VRFPS-<version>-PC.zip` et `VRFPS-<version>.apk` (**avec son accord**). Le jeu lit la dernière version publiée, sans compte : il faut
   donc un dépôt public (`Updater.Depot`). Essai complet sans rien publier : `tools/essai-maj.sh <dossier vide> [abime]`.
