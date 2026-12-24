@@ -40,13 +40,19 @@ namespace VRFPS.Audio
         public static SoundId ShotSound(WeaponId id) => id switch
         {
             WeaponId.Pistol => SoundId.ShotPistol, WeaponId.Rifle => SoundId.ShotRifle,
-            WeaponId.Shotgun => SoundId.ShotShotgun, _ => SoundId.ShotSniper,
+            WeaponId.Smg => SoundId.ShotSmg, WeaponId.Shotgun => SoundId.ShotShotgun, _ => SoundId.ShotSniper,
         };
 
         public static SoundId FarShotSound(WeaponId id) => id switch
         {
             WeaponId.Pistol => SoundId.ShotPistolFar, WeaponId.Rifle => SoundId.ShotRifleFar,
-            WeaponId.Shotgun => SoundId.ShotShotgunFar, _ => SoundId.ShotSniperFar,
+            WeaponId.Smg => SoundId.ShotSmgFar, WeaponId.Shotgun => SoundId.ShotShotgunFar, _ => SoundId.ShotSniperFar,
+        };
+
+        /// <summary>Tir avec un silencieux.</summary>
+        public static SoundId QuietShotSound(WeaponId id) => id switch
+        {
+            WeaponId.Pistol or WeaponId.Smg => SoundId.ShotPistolQuiet, WeaponId.Sniper => SoundId.ShotSniperQuiet, _ => SoundId.ShotRifleQuiet,
         };
 
         public static SoundId CasingSound(WeaponId id) => id == WeaponId.Shotgun ? SoundId.CasingShell : SoundId.CasingBrass;
@@ -54,7 +60,7 @@ namespace VRFPS.Audio
         /// <summary>Hauteur relative de la douille : la .308 du fusil de précision est plus grosse, donc plus grave.</summary>
         public static float CasingPitch(WeaponId id) => id switch
         {
-            WeaponId.Pistol => 1.12f, WeaponId.Sniper => 0.82f, _ => 1f,
+            WeaponId.Pistol or WeaponId.Smg => 1.12f, WeaponId.Sniper => 0.82f, _ => 1f,
         };
     }
 

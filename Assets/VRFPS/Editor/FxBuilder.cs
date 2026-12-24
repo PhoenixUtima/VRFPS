@@ -65,7 +65,7 @@ namespace VRFPS.EditorTools
 
             // Prefabs.
             var lib = LoadOrCreateLibrary();
-            for (int w = 0; w < 4; w++)
+            for (int w = 0; w < WeaponCatalog.All.Count; w++)
             {
                 var id = (WeaponId)w;
                 var cone = SaveMesh(FlashCone(FxRules.Muzzle(id)), $"{MeshDir}/FlashCone_{id}.asset");
@@ -547,7 +547,7 @@ namespace VRFPS.EditorTools
                 lib = ScriptableObject.CreateInstance<FxLibrary>();
                 AssetDatabase.CreateAsset(lib, LibraryPath);
             }
-            if (lib.Flashes == null || lib.Flashes.Length != 4) lib.Flashes = new MuzzleFlashFx[4];
+            if (lib.Flashes == null || lib.Flashes.Length != WeaponCatalog.All.Count) lib.Flashes = new MuzzleFlashFx[WeaponCatalog.All.Count];
             return lib;
         }
 

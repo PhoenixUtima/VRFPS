@@ -19,9 +19,9 @@ namespace VRFPS.Range
         public static readonly List<WeaponRack> All = new List<WeaponRack>();
 
         /// <summary>Écart vertical entre deux emplacements (plus que <see cref="RackRules.ReturnReach"/>).</summary>
-        public const float SlotSpacing = 0.28f;
+        public const float SlotSpacing = 0.27f;
         /// <summary>Hauteur de la poignée la plus basse.</summary>
-        public const float LowestGrip = 0.72f;
+        public const float LowestGrip = 0.61f;
         /// <summary>Position x locale des poignées (le canon s'étend vers +x).</summary>
         public const float GripX = -0.35f;
         /// <summary>Largeur du cadre.</summary>
@@ -45,7 +45,7 @@ namespace VRFPS.Range
 
         /// <summary>
         /// Emplacements standards : poignées l'une au-dessus de l'autre en <see cref="GripX"/>, de
-        /// <see cref="LowestGrip"/> vers le haut (précision en bas, pistolet en haut), armes couchées canon vers +x,
+        /// <see cref="LowestGrip"/> vers le haut (mitraillette en bas, pistolet en haut), armes couchées canon vers +x,
         /// profil vers le tireur (côté −z local).
         /// </summary>
         public void CreateSlots()

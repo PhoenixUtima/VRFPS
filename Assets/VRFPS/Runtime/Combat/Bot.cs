@@ -26,7 +26,7 @@ namespace VRFPS.Combat
         /// <summary>Son corps reste à terre un peu après qu'il est reparti d'ailleurs (s, depuis la chute).</summary>
         const float CorpseSeconds = 10f;
         const float WalkSpeed = 2.2f, FightSpeed = 1.2f, TurnPerSecond = 240f, LookEvery = 0.15f, SearchSeconds = 8f;
-        static readonly WeaponId[] Arms = { WeaponId.Rifle, WeaponId.Pistol, WeaponId.Rifle, WeaponId.Shotgun };
+        static readonly WeaponId[] Arms = { WeaponId.Rifle, WeaponId.Pistol, WeaponId.Rifle, WeaponId.Shotgun, WeaponId.Smg };
         static readonly int[] Outfits = { 4, 5, 2, 1 }; // noir, bleu marine, sable, olive
 
         public Transform Visual;
@@ -245,9 +245,9 @@ namespace VRFPS.Combat
         float Visibility(ICombatant c) => (c.Eyes.position.y - c.FeetY < 1.25f ? _skill.CrouchFactor : 1f) * (ReferenceEquals(c, _target) ? 1.35f : 1f);
 
         /// <summary>Hôte : un adversaire vient de tirer de là. Occupé à rien, il se tourne et va voir.</summary>
-        public void ServerHears(Vector3 shot)
+        public void ServerHears(Vector3 shot, float loud = 1f)
         {
-            if (_down.Value || Blind || _target != null || (shot - transform.position).sqrMagnitude > _skill.HearShot * _skill.HearShot) return;
+            if (_down.Value || Blind || _target != null || (shot - transform.position).sqrMagnitude > _skill.HearShot * _skill.HearShot * loud * loud) return;
             _lastSeen = shot;
             _lastSeenAt = Time.time;
         }

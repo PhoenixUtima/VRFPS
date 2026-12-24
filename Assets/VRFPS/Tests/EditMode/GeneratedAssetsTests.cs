@@ -72,6 +72,7 @@ namespace VRFPS.Tests
             var l = prefab.GetComponent<VRFPS.Weapons.LooseRounds>();
             foreach (VRFPS.Core.AmmoType t in System.Enum.GetValues(typeof(VRFPS.Core.AmmoType)))
             {
+                if (VRFPS.Core.WeaponCatalog.RoundOf(t) != t) continue; // autre chargeur, même cartouche
                 Assert.IsNotNull(l.Rounds[(int)t], t.ToString());
                 Assert.IsNotNull(l.Rounds[(int)t].GetComponent<UnityEngine.Rigidbody>(), t + " : tombe");
             }
@@ -97,8 +98,8 @@ namespace VRFPS.Tests
         {
             var rig = Rig();
             Assert.IsNotNull(rig);
-            Assert.AreEqual(4, rig.Prefabs.Length);
-            for (int i = 0; i < 4; i++)
+            Assert.AreEqual(WeaponCatalog.All.Count, rig.Prefabs.Length);
+            for (int i = 0; i < WeaponCatalog.All.Count; i++)
             {
                 Assert.IsNotNull(rig.Prefabs[i], $"arme {(WeaponId)i} manquante");
                 Assert.AreEqual((WeaponId)i, rig.Prefabs[i].Id);

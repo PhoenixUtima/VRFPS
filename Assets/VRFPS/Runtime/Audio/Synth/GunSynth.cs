@@ -41,6 +41,15 @@ namespace VRFPS.Audio.Synth
             public float Duration, FarDuration;
         }
 
+        /// <summary>Tir avec silencieux : le même tir, étouffé et sans écho ; reste un souffle bref et le claquement de la culasse.</summary>
+        public static void RenderQuiet(float[] buf, WeaponId id, int variant, Rng rng)
+        {
+            var full = new float[Dsp.Samples(Params(id).Duration)];
+            Render(full, id, variant, rng, far: false);
+            var soft = Dsp.Filtered(full, Biquad.LowPass(1500), Biquad.LowPass(2600), Biquad.HighPass(90));
+            for (int i = 0; i < buf.Length && i < soft.Length; i++) buf[i] = soft[i] * Dsp.Decay(i / (double)Dsp.Rate, 0.055);
+        }
+
         /// <summary>
         /// Caractère de chaque arme : pistolet sec (claquement, corps très court, peu de grave) ; fusil d'assaut
         /// claquant et brillant ; fusil à pompe sourd et large (claquement faible, corps long et sombre, gros grave) ;
@@ -58,6 +67,17 @@ namespace VRFPS.Audio.Synth
                 MechGain = 0.1f, MechDelay = 0.032f, MechHz = 2600f, Drive = 1.6f,
                 Echo1Delay = 0.105f, Echo1Gain = 0.30f, Echo2Delay = 0.26f, Echo2Gain = 0.17f, Echo3Delay = 0.52f, Echo3Gain = 0.06f,
                 EchoHz = 2600f, RoomWet = 0.10f, Duration = 1.4f, FarDuration = 2f,
+            },
+            WeaponId.Smg => new GunParams
+            {
+                CrackGain = 0.75f, CrackHz = 2700f, CrackTau = 0.0007f, SpikeWidth = 0.0002f,
+                BodyGain = 1f, BodyTau = 0.007f, BodyHzStart = 9500f, BodyHzEnd = 2000f,
+                BlastGain = 0.45f, BlastHz = 1000f, BlastTau = 0.014f,
+                BoomGain = 0.10f, BoomHzStart = 200f, BoomHzEnd = 90f, BoomSweepTau = 0.010f, BoomTau = 0.024f,
+                TailGain = 0.2f, TailTau = 0.07f, TailHz = 1800f,
+                MechGain = 0.14f, MechDelay = 0.028f, MechHz = 2300f, Drive = 1.6f,
+                Echo1Delay = 0.105f, Echo1Gain = 0.27f, Echo2Delay = 0.26f, Echo2Gain = 0.15f, Echo3Delay = 0.52f, Echo3Gain = 0.05f,
+                EchoHz = 2700f, RoomWet = 0.10f, Duration = 1.2f, FarDuration = 1.9f,
             },
             WeaponId.Rifle => new GunParams
             {

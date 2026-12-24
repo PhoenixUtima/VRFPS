@@ -13,6 +13,8 @@ namespace VRFPS.Sights
     public class RailMount : MonoBehaviour
     {
         public const float GrabReach = 0.05f;
+        /// <summary>Du pied du silencieux tenu au bout du canon : à moins, il s'y visse (m).</summary>
+        public const float ScrewReach = 0.09f;
         public Material GhostMaterial;
 
         enum Mode { None, Sliding, Carrying }
@@ -77,6 +79,15 @@ namespace VRFPS.Sights
         {
             var s = _hands[(int)hand];
             if (s.Mode != Mode.None || !_loadout.HandFree(hand)) return false;
+            var suppressor = _mount.CurrentSuppressor;
+            if (suppressor && Distance(suppressor, palm) is float far && far <= GrabReach && _rig.BarrelDistance(hand) >= far
+                && _loadout.Inventory.Sole is ItemId gun && OpticRules.Unscrew(_loadout.Inventory.Get(gun)))
+            {
+                _loadout.Publish();
+                BeginCarry(hand, Optic.Suppressor);
+                s.Offset = suppressor.transform.position - palm;
+                return true;
+            }
             var optic = _mount.Current;
             if (!optic || !_rig.Current) return false;
             float d = Distance(optic, palm);
@@ -202,9 +213,10 @@ namespace VRFPS.Sights
                 if (s.Visual) s.Visual.transform.SetPositionAndRotation(point, hand.rotation);
 
                 var held = _loadout.Inventory.Sole;
-                s.SnapValid = view && held.HasValue && _loadout.Inventory.Get(held.Value).Optic == Optic.None // rail libre
-                              && WeaponCatalog.IsCompatible(view.Id, s.Optic)
-                              && RailMath.TrySnap(point, view.RailStart.position, view.RailEnd.position, out s.SnapPos);
+                bool muzzle = s.Optic == Optic.Suppressor;
+                s.SnapValid = view && held.HasValue && OpticRules.Fits(_loadout.Inventory.Get(held.Value), s.Optic) // place libre
+                              && (muzzle ? Vector3.Distance(point, view.transform.TransformPoint(view.BarrelEnd)) <= ScrewReach
+                                  : RailMath.TrySnap(point, view.RailStart.position, view.RailEnd.position, out s.SnapPos));
                 if (s.SnapValid)
                 {
                     var spec = WeaponCatalog.Get(view.Id);
@@ -214,7 +226,7 @@ namespace VRFPS.Sights
                     {
                         s.Ghost.gameObject.SetActive(true);
                         s.Ghost.transform.SetParent(view.transform, false);
-                        s.Ghost.transform.localPosition = OpticMount.RailLocalPosition(view, s.SnapPos);
+                        s.Ghost.transform.localPosition = muzzle ? view.BarrelEnd : OpticMount.RailLocalPosition(view, s.SnapPos);
                         s.Ghost.transform.localRotation = Quaternion.identity;
                     }
                 }

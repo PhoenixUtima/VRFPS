@@ -25,6 +25,7 @@ namespace VRFPS.Weapons
         /// <summary>Retrait ou insertion envoyé à l'hôte, affiché en attendant le miroir.</summary>
         ItemId _predItem = ItemId.None;
         bool _predInserted;
+        AmmoType _predType;
         float _predAt;
 
         /// <summary>
@@ -103,7 +104,7 @@ namespace VRFPS.Weapons
             _mags.RequestTakeFromWeapon(item, hand);
             Predict(item, false);
             _mustLeave[(int)hand] = true;
-            if (view.Magazine) view.Magazine.SetActive(false);
+            view.ShowMagazine(null);
             Haptics.Pulse(hand, 0.3f, 0.03f);
             ManeuverSounds.Play(this, MagOut(view.Id), palm, 0.8f);
             return true;
@@ -116,8 +117,8 @@ namespace VRFPS.Weapons
             if (IsOwner) UpdateWell(view);
             if (view && view.Magazine && !view.Item.IsNone)
             {
-                bool show = IsInserted(view.Item);
-                if (view.Magazine.activeSelf != show) view.Magazine.SetActive(show);
+                if (!IsInserted(view.Item)) view.ShowMagazine(null);
+                else view.ShowMagazine(_mags.Mirror.InsertedType(view.Item, view.Id) ?? (_predItem == view.Item ? _predType : WeaponCatalog.Get(view.Id).Ammo));
             }
         }
 
@@ -132,7 +133,7 @@ namespace VRFPS.Weapons
                 if (!w || w != view || IsInserted(w.Item)) continue;
                 var held = _chest.HandMagView(hand);
                 if (!held) _mustLeave[i] = false;
-                if (!held || held.Type != WeaponCatalog.Get(w.Id).Ammo) continue;
+                if (!held || !WeaponCatalog.Accepts(w.Id, held.Type)) continue;
                 var top = held.transform.position;
                 if (_mustLeave[i])
                 {
@@ -141,7 +142,8 @@ namespace VRFPS.Weapons
                 }
                 if (MagWellLayout.CanSeat(top, held.transform.up, w.MagWell.position, w.MagWell.up))
                 {
-                    if (_chest.HandOff(hand) == null) continue;
+                    if (!(_chest.HandOff(hand) is MagazineState seated)) continue;
+                    _predType = seated.Type;
                     _mags.RequestInsert(w.Item, hand);
                     Predict(w.Item, true);
                     lit = false;
@@ -159,6 +161,7 @@ namespace VRFPS.Weapons
         static SoundId MagOut(WeaponId id) => id switch
         {
             WeaponId.Pistol => SoundId.MagOutPistol,
+            WeaponId.Smg => SoundId.MagOutPistol,
             WeaponId.Sniper => SoundId.MagOutSniper,
             _ => SoundId.MagOutRifle,
         };
@@ -166,6 +169,7 @@ namespace VRFPS.Weapons
         static SoundId MagIn(WeaponId id) => id switch
         {
             WeaponId.Pistol => SoundId.MagInPistol,
+            WeaponId.Smg => SoundId.MagInPistol,
             WeaponId.Sniper => SoundId.MagInSniper,
             _ => SoundId.MagInRifle,
         };

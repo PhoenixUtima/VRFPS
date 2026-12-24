@@ -10,8 +10,8 @@ namespace VRFPS.Tests
         [Test]
         public void All_HasFourWeapons()
         {
-            Assert.AreEqual(4, WeaponCatalog.All.Count);
-            Assert.AreEqual(4, WeaponCatalog.All.Select(w => w.Id).Distinct().Count());
+            Assert.AreEqual(5, WeaponCatalog.All.Count);
+            Assert.AreEqual(5, WeaponCatalog.All.Select(w => w.Id).Distinct().Count());
         }
 
         /// <summary>Chaque arme a la SÉCU en premier cran et le coup par coup.</summary>
@@ -68,11 +68,33 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Rifle_TakesThreeMagazines_AllOfTheSameRound()
+        {
+            CollectionAssert.AreEqual(new[] { AmmoType.Rifle556, AmmoType.RifleShort, AmmoType.RifleDrum }, WeaponCatalog.MagazinesFor(WeaponId.Rifle));
+            Assert.AreEqual(30, WeaponCatalog.MagazineCapacity(AmmoType.Rifle556));
+            Assert.AreEqual(10, WeaponCatalog.MagazineCapacity(AmmoType.RifleShort));
+            Assert.AreEqual(60, WeaponCatalog.MagazineCapacity(AmmoType.RifleDrum));
+            foreach (var m in WeaponCatalog.MagazinesFor(WeaponId.Rifle)) Assert.AreEqual(AmmoType.Rifle556, WeaponCatalog.RoundOf(m));
+            Assert.IsFalse(WeaponCatalog.Accepts(WeaponId.Sniper, AmmoType.RifleShort));
+        }
+
+        [Test]
+        public void Smg_NineMillimetre_ButItsOwnMagazine()
+        {
+            var s = WeaponCatalog.Get(WeaponId.Smg);
+            Assert.AreEqual(32, s.MagazineSize);
+            Assert.AreEqual(AmmoType.Pistol9, WeaponCatalog.RoundOf(s.Ammo));
+            Assert.IsFalse(WeaponCatalog.Accepts(WeaponId.Smg, AmmoType.Pistol9));
+            Assert.IsFalse(WeaponCatalog.Accepts(WeaponId.Pistol, AmmoType.Smg9));
+            CollectionAssert.Contains(s.FireModes, FireMode.Auto);
+        }
+
+        [Test]
         public void Compatibility_EveryOpticOnEveryWeapon()
         {
             foreach (var w in WeaponCatalog.All)
                 foreach (Optic o in Enum.GetValues(typeof(Optic)))
-                    Assert.IsTrue(WeaponCatalog.IsCompatible(w.Id, o), $"{w.Id} + {o}");
+                    Assert.AreEqual(o != Optic.Suppressor || w.Id != WeaponId.Shotgun, WeaponCatalog.IsCompatible(w.Id, o), $"{w.Id} + {o}");
         }
 
         [Test]

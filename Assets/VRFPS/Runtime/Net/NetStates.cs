@@ -8,27 +8,29 @@ namespace VRFPS.Net
     /// <summary>Viseur monté, position sur le rail et mode de tir d'une arme.</summary>
     public struct WeaponSlotNet : INetworkSerializable, IEquatable<WeaponSlotNet>
     {
-        byte _optic; float _railPos; byte _mode;
+        byte _optic; float _railPos; byte _mode; bool _suppressed;
 
-        public WeaponSlotNet(Optic optic, float railPos, FireMode mode)
-        { _optic = (byte)optic; _railPos = railPos; _mode = (byte)mode; }
+        public WeaponSlotNet(Optic optic, float railPos, FireMode mode, bool suppressed = false)
+        { _optic = (byte)optic; _railPos = railPos; _mode = (byte)mode; _suppressed = suppressed; }
 
         public Optic Optic => (Optic)_optic;
         public float RailPos => _railPos;
         public FireMode Mode => (FireMode)_mode;
+        public bool Suppressed => _suppressed;
 
-        public static WeaponSlotNet From(WeaponState s) => new WeaponSlotNet(s.Optic, s.RailPos, s.Mode);
+        public static WeaponSlotNet From(WeaponState s) => new WeaponSlotNet(s.Optic, s.RailPos, s.Mode, s.Suppressed);
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref _optic);
             serializer.SerializeValue(ref _railPos);
             serializer.SerializeValue(ref _mode);
+            serializer.SerializeValue(ref _suppressed);
         }
 
-        public bool Equals(WeaponSlotNet o) => _optic == o._optic && _railPos.Equals(o._railPos) && _mode == o._mode;
+        public bool Equals(WeaponSlotNet o) => _optic == o._optic && _railPos.Equals(o._railPos) && _mode == o._mode && _suppressed == o._suppressed;
         public override bool Equals(object obj) => obj is WeaponSlotNet o && Equals(o);
-        public override int GetHashCode() => HashCode.Combine(_optic, _railPos, _mode);
+        public override int GetHashCode() => HashCode.Combine(_optic, _railPos, _mode, _suppressed);
     }
 
     /// <summary>Sérialisation d'un numéro d'objet (son entier de 32 bits).</summary>

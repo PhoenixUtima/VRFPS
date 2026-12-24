@@ -245,7 +245,8 @@ namespace VRFPS.Weapons
             for (int p = 0; p < spec.Pellets; p++)
             {
                 var dir = Spread(direction.normalized, spec.SpreadDeg, rng);
-                VRFPS.Combat.Ballistics.Pellet(spec, origin, dir, Health, OwnerClientId, points, normals, kinds);
+                VRFPS.Combat.Ballistics.Pellet(spec, origin, dir, Health, OwnerClientId, points, normals, kinds,
+                    _loadout.Loadout.Value.Get(item).Suppressed ? WeaponCatalog.SuppressedHearing : 1f);
             }
             ShotFxRpc((byte)id, origin, direction, points.ToArray(), normals.ToArray(), kinds.ToArray());
         }

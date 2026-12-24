@@ -17,7 +17,7 @@ namespace VRFPS.Weapons
     [DefaultExecutionOrder(100)]
     public class WeaponRig : NetworkBehaviour
     {
-        public WeaponView[] Prefabs = new WeaponView[4];
+        public WeaponView[] Prefabs = new WeaponView[WeaponCatalog.All.Count];
         public const float FlashSeconds = 0.05f;
         /// <summary>Enfoncement (m) au-delà duquel l'arme est considérée contre un mur.</summary>
         public const float WallContactEpsilon = 0.002f;
@@ -29,7 +29,7 @@ namespace VRFPS.Weapons
             public ItemId Item;
             public WeaponView View;
             public BoxCollider[] Body;
-            public OpticView BodyOptic;
+            public OpticView BodyOptic, BodySuppressor;
             public bool InWall, HasLast, TwoHanded;
             public float NextWallPulse, WallPush;
             public Vector3 LastPos, Velocity, Angular, WallShift;
@@ -183,7 +183,6 @@ namespace VRFPS.Weapons
                 _held.Add(new Held
                 {
                     Item = item, View = view, Body = WeaponDisplay.EnsureBody(view, true),
-                    BodyOptic = view.GetComponentInChildren<OpticView>(),
                 });
             }
             _views.Clear();
@@ -326,10 +325,10 @@ namespace VRFPS.Weapons
         {
             if (h.Body == null || h.Body.Length == 0) return Vector3.zero;
             // Viseur monté ou retiré depuis : l'enveloppe le suit (E12).
-            var optic = h.View.GetComponentInChildren<OpticView>();
-            if (optic != h.BodyOptic)
+            if (h.View.Sight != h.BodyOptic || h.View.Suppressor != h.BodySuppressor)
             {
-                h.BodyOptic = optic;
+                h.BodyOptic = h.View.Sight;
+                h.BodySuppressor = h.View.Suppressor;
                 h.Body = WeaponDisplay.EnsureBody(h.View, true);
             }
             var total = Vector3.zero;
@@ -498,7 +497,7 @@ namespace VRFPS.Weapons
         public void OnShot(ItemId item)
         {
             var h = Find(item);
-            if (h != null && h.View) h.Recoil.Kick(WeaponCatalog.Get(h.View.Id), h.TwoHanded);
+            if (h != null && h.View) h.Recoil.Kick(WeaponCatalog.Get(h.View.Id), h.TwoHanded, h.View.Suppressor);
         }
     }
 }

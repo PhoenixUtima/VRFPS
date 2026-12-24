@@ -610,6 +610,51 @@ namespace VRFPS.Tests
             return new Vector2(p.x, Camera.main.pixelHeight - p.y);
         }
 
+        /// <summary>Un tambour en poche : R le prend d'abord (le plus garni), il se voit sur l'arme, puis retourne en poche.</summary>
+        [UnityTest]
+        public IEnumerator Reload_WithADrum_LoadsSixtyRounds_AndShowsIt()
+        {
+            yield return Draw(WeaponId.Rifle);
+            yield return new WaitForSeconds(0.3f);
+            var mags = _loadout.GetComponent<PlayerMagazines>();
+            var view = _loadout.GetComponent<WeaponRig>().ViewOf(Item);
+            Assert.AreEqual(2, view.OtherMagazines.Length, "petit chargeur et tambour");
+            Assert.IsTrue(view.Magazine.activeSelf);
+            if (mags.Mirror.Settings.Mode == GameMode.Creative) Assert.Ignore("créatif : au choix");
+            Assert.IsTrue(mags.ServerGiveMag(AmmoType.RifleDrum));
+            yield return new WaitForSeconds(0.3f);
+            Assert.AreEqual((AmmoType.RifleDrum, 60), _p.StockMags()[0]);
+            _p.Reload();
+            yield return Idle();
+            yield return new WaitForSeconds(0.2f);
+            Assert.AreEqual(60, mags.Mirror.LoadedRounds(Item));
+            Assert.IsFalse(view.Magazine.activeSelf);
+            Assert.IsTrue(view.OtherMagazines.First(m => m.Type == AmmoType.RifleDrum).Model.activeSelf);
+        }
+
+        /// <summary>Arme vue de près : le silencieux de l'inventaire va au bout du canon, puis en revient ; le viseur reste.</summary>
+        [UnityTest]
+        public IEnumerator Suppressor_GoesOnAndOff_FromTheInventory()
+        {
+            yield return Draw(WeaponId.Rifle);
+            yield return new WaitForSeconds(0.3f);
+            var optic = _loadout.Inventory.Get(Item).Optic;
+            Assert.IsTrue(_loadout.GetComponent<VRFPS.Player.PlayerBag>().StoreOptic(Optic.Suppressor));
+            Assert.IsTrue(_p.InspectChoices().Any(c => c.optic == Optic.Suppressor));
+            _p.MountOptic(Optic.Suppressor);
+            yield return new WaitForSeconds(0.2f);
+            Assert.IsTrue(_loadout.Inventory.Get(Item).Suppressed);
+            Assert.AreEqual(optic, _loadout.Inventory.Get(Item).Optic);
+            _p.Inspect();
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsNotNull(_p.MufflerRect(), "à l'écran");
+            var at = _p.MufflerRect().Value;
+            yield return Drag(new Vector2(at.xMax - 0.2f * at.width, at.center.y), new Vector2(20f, 20f));
+            Assert.IsFalse(_loadout.Inventory.Get(Item).Suppressed, "glissé hors de l'arme");
+            Assert.AreEqual(optic, _loadout.Inventory.Get(Item).Optic);
+            Assert.IsTrue(_p.InspectChoices().Any(c => c.optic == Optic.Suppressor), "revenu dans l'inventaire");
+        }
+
         /// <summary>À la souris : un clic monte le viseur du sac sur l'arme ; glissé et relâché sur le sac, il y reste.</summary>
         [UnityTest]
         public IEnumerator Bag_ClickEquipsTheOptic_DragKeepsIt()

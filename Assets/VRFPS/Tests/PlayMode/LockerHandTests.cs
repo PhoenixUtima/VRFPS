@@ -147,6 +147,36 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Suppressor_ScrewsOnTheBarrel_ThenComesOff()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return Frames(2);
+            var item = Loadout.Inventory.Sole.Value;
+            var optic = Loadout.Inventory.Get(item).Optic;
+            yield return TakeAt(_locker, Optic.Suppressor, HandSide.Left);
+            Assert.AreEqual(Optic.Suppressor, Rail.Carried(HandSide.Left));
+            var view = PlayerObj.GetComponent<WeaponRig>().Current;
+            Vector3 bare = view.BarrelEnd;
+            yield return ReleaseLeftAt(view.transform.TransformPoint(bare) + Vector3.up * 0.02f);
+            Assert.IsTrue(Loadout.Inventory.Get(item).Suppressed);
+            Assert.AreEqual(optic, Loadout.Inventory.Get(item).Optic, "le viseur ne bouge pas");
+            Assert.AreEqual(0, OnGround);
+            Assert.IsTrue(view.Suppressor, "visible");
+            Assert.AreEqual(bare, view.BarrelEnd);
+            Assert.AreEqual(bare.z + view.Suppressor.TubeLength, view.Muzzle.localPosition.z, 1e-4f, "les balles partent de son bout");
+            var tip = view.Suppressor.transform.position + view.transform.forward * view.Suppressor.TubeLength * 0.7f;
+            Avatar.LeftHand.position = tip;
+            yield return null;
+            Hands.GripPressed(HandSide.Left);
+            yield return Frames(3);
+            Assert.IsFalse(Loadout.Inventory.Get(item).Suppressed, "dévissé");
+            Assert.AreEqual(Optic.Suppressor, Rail.Carried(HandSide.Left));
+            Assert.IsFalse(view.Suppressor);
+            Assert.AreEqual(bare.z, view.Muzzle.localPosition.z, 1e-4f);
+        }
+
+        [UnityTest]
         public IEnumerator OccupiedRail_NoGhost_ReleasedOptic_Drops()
         {
             yield return Stand();

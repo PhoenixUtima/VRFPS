@@ -9,7 +9,7 @@ namespace VRFPS.Range
 {
     /// <summary>
     /// Casier de viseurs d'un poste (R3, objet local, pas réseau) : une case par viseur (point rouge à thermique),
-    /// 2 colonnes sur 3 rangées (cases larges : les lunettes y tiennent couchées), ouvertes vers le tireur (côté −z local), une copie posée de profil dans chacune.
+    /// 2 colonnes sur 4 rangées, la dernière pour le silencieux (cases larges : les lunettes y tiennent couchées), ouvertes vers le tireur (côté −z local), une copie posée de profil dans chacune.
     /// Main libre fermée sur une case → ce viseur tenu (stock sans fin) ; viseur lâché devant la case de son type →
     /// rangé (il disparaît). Ailleurs, il tombe (<see cref="RailMount.Release"/>).
     /// </summary>
@@ -18,13 +18,13 @@ namespace VRFPS.Range
         public static readonly List<OpticLocker> All = new List<OpticLocker>();
 
         public const int Columns = 2;
-        public const int Rows = 3;
+        public const int Rows = 4;
         /// <summary>Largeur d'une case.</summary>
         public const float SlotSpacing = 0.55f;
         /// <summary>Hauteur du fond des cases du bas (dessus du meuble).</summary>
-        public const float LowerShelf = 0.95f;
+        public const float LowerShelf = 0.80f;
         /// <summary>Hauteur d'une case (plus que <see cref="RackRules.ReturnReach"/> : une seule case de ce type à portée).</summary>
-        public const float RowHeight = 0.27f;
+        public const float RowHeight = 0.26f;
         public const float Width = Columns * SlotSpacing + 0.04f;
         public const float Depth = 0.3f;
 
@@ -40,7 +40,7 @@ namespace VRFPS.Range
 
         public static int SlotCount => Enum.GetValues(typeof(Optic)).Length - 1;
 
-        /// <summary>Cases standards, de haut en bas : point rouge et holo ; lunettes ×4 et ×8 ; vision nocturne et thermique.</summary>
+        /// <summary>Cases standards, de haut en bas : point rouge et holo ; lunettes ×4 et ×8 ; vision nocturne et thermique ; silencieux.</summary>
         public void CreateSlots()
         {
             Slots = new Transform[SlotCount];
@@ -133,7 +133,7 @@ namespace VRFPS.Range
                 var copy = WeaponDisplay.BuildOpticCopy(prefab, Slots[i]);
                 copy.name = $"Copy {(Optic)(i + 1)}";
                 var b = WeaponDisplay.LocalBounds(copy.transform, Slots[i]); // centrée dans sa case, posée sur sa base
-                copy.transform.localPosition = new Vector3(-b.center.x, 0f, -b.center.z);
+                copy.transform.localPosition = new Vector3(-b.center.x, Mathf.Max(0f, -b.min.y - 0.006f), -b.center.z);
                 _copies[i] = copy;
             }
         }

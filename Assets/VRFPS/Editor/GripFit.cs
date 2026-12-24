@@ -280,6 +280,56 @@ namespace VRFPS.EditorTools
                 return new Solver(probe, view).Run(out log);
         }
 
+        /// <summary>
+        /// Comme <see cref="Solve"/>, mais reprend le résultat gardé dans Library quand rien n'a changé : ni la forme de l'arme, ni la main,
+        /// ni le calcul (environ une minute par arme).
+        /// </summary>
+        public static CrosseFit SolveOnce(WeaponView view, out string log)
+        {
+            string file = $"Library/VRFPS/calage-{Print(view)}.json";
+            if (System.IO.File.Exists(file))
+            {
+                log = $"[VRFPS] calage {view.name} : inchangé, repris de {file}";
+                return JsonUtility.FromJson<CrosseFit>(System.IO.File.ReadAllText(file));
+            }
+            var fit = Solve(view, out log);
+            if (fit == null) return null;
+            System.IO.Directory.CreateDirectory("Library/VRFPS");
+            System.IO.File.WriteAllText(file, JsonUtility.ToJson(fit));
+            return fit;
+        }
+
+        /// <summary>Empreinte de tout ce dont dépend le calage.</summary>
+        static string Print(WeaponView view)
+        {
+            using (var all = new System.IO.MemoryStream())
+            using (var w = new System.IO.BinaryWriter(all))
+            {
+                void Vec(Vector3 v) { w.Write(v.x); w.Write(v.y); w.Write(v.z); }
+                void At(Transform t)
+                {
+                    if (!t) return;
+                    var m = view.transform.worldToLocalMatrix * t.localToWorldMatrix;
+                    for (int i = 0; i < 16; i++) w.Write(m[i]);
+                }
+                foreach (var code in new[] { "Editor/GripFit.cs", "Core/HandPose.cs", "Runtime/Player/Hands/HandSkeleton.cs", "Runtime/Player/Hands/GloveMeshBuilder.cs" })
+                    w.Write(System.IO.File.ReadAllBytes("Assets/VRFPS/" + code));
+                At(view.GripPoint);
+                At(view.TriggerPoint);
+                foreach (var mf in view.GetComponentsInChildren<MeshFilter>())
+                {
+                    var r = mf.GetComponent<Renderer>();
+                    if (!mf.sharedMesh || !r || !r.enabled || !mf.gameObject.activeInHierarchy) continue; // comme GripProbe
+                    At(mf.transform);
+                    foreach (var v in mf.sharedMesh.vertices) Vec(v);
+                    foreach (int i in mf.sharedMesh.triangles) w.Write(i);
+                }
+                w.Flush();
+                using (var md5 = System.Security.Cryptography.MD5.Create())
+                    return BitConverter.ToString(md5.ComputeHash(all.ToArray())).Replace("-", "").ToLowerInvariant();
+            }
+        }
+
         sealed class Solver
         {
             const HandSide Side = HandSide.Right;

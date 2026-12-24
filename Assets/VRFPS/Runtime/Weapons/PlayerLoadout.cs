@@ -172,7 +172,7 @@ namespace VRFPS.Weapons
         /// Hôte, début de manche : ce joueur n'a plus qu'un pistolet à l'étui, sans viseur, et dans le dos l'arme choisie
         /// (<paramref name="main"/>) avec le sien, et de quoi la recharger.
         /// </summary>
-        public void ServerStartKit(WeaponId main = WeaponId.Pistol, Optic optic = Optic.None)
+        public void ServerStartKit(WeaponId main = WeaponId.Pistol, Optic optic = Optic.None, bool suppressed = false)
         {
             foreach (var w in DroppedWeapon.On(NetworkManager).ToArray())
                 if (w.Carrier == OwnerClientId) { ForgetAmmo(w.Item); w.NetworkObject.Despawn(true); }
@@ -180,7 +180,7 @@ namespace VRFPS.Weapons
                 if (o.OwnerPlayer == OwnerClientId) o.NetworkObject.Despawn(true);
             var mags = GetComponent<PlayerMagazines>();
             if (mags) mags.ServerStartKit();
-            StartKitRpc((byte)main, (byte)optic);
+            StartKitRpc((byte)main, (byte)optic, suppressed);
             if (!mags || main == WeaponId.Pistol) return;
             var ammo = WeaponCatalog.Get(main).Ammo;
             if (ammo == AmmoType.Shell12) mags.ServerGiveShells(BandolierLayout.Capacity);
@@ -189,7 +189,7 @@ namespace VRFPS.Weapons
         }
 
         [Rpc(SendTo.Owner)]
-        void StartKitRpc(byte main, byte optic)
+        void StartKitRpc(byte main, byte optic, bool suppressed)
         {
             var rail = GetComponent<VRFPS.Sights.RailMount>();
             foreach (var h in BothHands.Sides) if (rail && rail.Carried(h).HasValue) rail.CancelCarry(h);
@@ -213,6 +213,7 @@ namespace VRFPS.Weapons
                 }
                 var state = Inventory.Get(kept[i].Value);
                 state.Optic = Optic.None;
+                state.Suppressed = i == 1 && suppressed;
                 if (i == 1 && optic != (byte)Optic.None) OpticRules.TryAttach(state, (Optic)optic, WeaponCatalog.Get(kit[i]).RailDefault);
             }
             Publish();
@@ -285,6 +286,7 @@ namespace VRFPS.Weapons
             var state = WeaponState.CreateDefault(Ids.Next(), WeaponCatalog.Get(item.Model));
             state.Optic = item.Optic;
             state.RailPos = item.RailPos;
+            state.Suppressed = item.Suppressed;
             if (!Inventory.TryAdd(state, hand)) return false;
             Hold(state.Item, hand);
             return true;

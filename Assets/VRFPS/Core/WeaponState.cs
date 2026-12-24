@@ -11,6 +11,8 @@ namespace VRFPS.Core
         public FireMode Mode;
         public Optic Optic;
         public float RailPos;
+        /// <summary>Silencieux vissé au bout du canon (en plus du viseur).</summary>
+        public bool Suppressed;
 
         public WeaponState(ItemId item, WeaponId model) { Item = item; Model = model; }
 

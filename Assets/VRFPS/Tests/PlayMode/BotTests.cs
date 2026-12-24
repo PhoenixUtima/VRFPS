@@ -131,6 +131,9 @@ namespace VRFPS.Tests
             var chest = Chest(bot.Eyes.position);
             Assert.AreEqual((byte)ImpactSurface.Body, Fire(WeaponId.Sniper, chest + Vector3.back * 1.5f, chest).Single());
             yield return null;
+            Assert.IsFalse(bot.Down, "au corps, une balle ne suffit pas");
+            Fire(WeaponId.Sniper, chest + Vector3.back * 1.5f, chest);
+            yield return null;
             Assert.IsTrue(bot.Down);
             Assert.IsFalse(bot.Alive);
             Assert.IsFalse(Fire(WeaponId.Sniper, chest + Vector3.back * 1.5f, chest).Contains((byte)ImpactSurface.Body), "à terre, il ne compte plus");

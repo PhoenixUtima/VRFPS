@@ -41,7 +41,7 @@ namespace VRFPS.Combat
         float _nextBurn;
         readonly Dictionary<ulong, float> _seen = new Dictionary<ulong, float>();
         /// <summary>Hôte : arme longue et viseur que chaque joueur portait au lancement ; null : pistolet seul.</summary>
-        readonly Dictionary<ulong, (WeaponId? arm, Optic optic)> _arms = new Dictionary<ulong, (WeaponId?, Optic)>();
+        readonly Dictionary<ulong, (WeaponId? arm, Optic optic, bool quiet)> _arms = new Dictionary<ulong, (WeaponId?, Optic, bool)>();
         readonly Dictionary<ulong, byte> _sides = new Dictionary<ulong, byte>();
         /// <summary>Machine trop lente à construire la ville : la manche commence sans l'attendre davantage (s).</summary>
         const float SlowCity = 45f;
@@ -286,8 +286,8 @@ namespace VRFPS.Combat
                     Side = _sides.TryGetValue(all[i].Id, out byte side) ? side : MatchModes.Nobody,
                 });
                 if (!MatchModes.ChoosesWeapon(SessionSettings.Match.Mode)) continue;
-                var (arm, optic) = _arms.TryGetValue(all[i].Id, out var before) ? before : (FirstArm, Optic.None);
-                body.GetComponent<Weapons.PlayerLoadout>().ServerStartKit(arm ?? WeaponId.Pistol, optic);
+                var (arm, optic, quiet) = _arms.TryGetValue(all[i].Id, out var before) ? before : (FirstArm, Optic.None, false);
+                body.GetComponent<Weapons.PlayerLoadout>().ServerStartKit(arm ?? WeaponId.Pistol, optic, quiet);
             }
             if (DesktopMode.Launch.Lobby is int wait && wait > 0 && _lobby.Count > 0)
             {
@@ -309,8 +309,8 @@ namespace VRFPS.Combat
                 _sides[p.Id] = p.Side;
                 if (Body(p.Id) is Component body && body.TryGetComponent(out Weapons.PlayerLoadout loadout))
                 {
-                    StartArm(loadout, out var arm, out var optic);
-                    _arms[p.Id] = (arm, optic);
+                    StartArm(loadout, out var arm, out var optic, out bool quiet);
+                    _arms[p.Id] = (arm, optic, quiet);
                 }
                 if (p.Ready) { p.Ready = false; _lobby[i] = p; }
             }
@@ -319,10 +319,11 @@ namespace VRFPS.Combat
         }
 
         /// <summary>Arme longue avec laquelle ce joueur partirait : celle en main, sinon au dos à droite, sinon à gauche.</summary>
-        public static void StartArm(Weapons.PlayerLoadout loadout, out WeaponId? arm, out Optic optic)
+        public static void StartArm(Weapons.PlayerLoadout loadout, out WeaponId? arm, out Optic optic, out bool quiet)
         {
             arm = null;
             optic = Optic.None;
+            quiet = false;
             int best = 9;
             var net = loadout.Loadout.Value;
             for (int i = 0; i < net.Count; i++)
@@ -334,6 +335,7 @@ namespace VRFPS.Combat
                 best = rank;
                 arm = e.Model;
                 optic = e.Slot.Optic;
+                quiet = e.Slot.Suppressed;
             }
         }
 
@@ -429,8 +431,8 @@ namespace VRFPS.Combat
         {
             if (c is Bot bot) { bot.ServerStartKit(); return; }
             if (!(c is Component player)) return;
-            var (arm, optic) = !MatchModes.ChoosesWeapon(_game.Mode) ? (null, Optic.None) : _arms.TryGetValue(c.Id, out var kit) ? kit : (FirstArm, Optic.None);
-            player.GetComponent<Weapons.PlayerLoadout>().ServerStartKit(arm ?? WeaponId.Pistol, optic);
+            var (arm, optic, quiet) = !MatchModes.ChoosesWeapon(_game.Mode) ? (null, Optic.None, false) : _arms.TryGetValue(c.Id, out var kit) ? kit : (FirstArm, Optic.None, false);
+            player.GetComponent<Weapons.PlayerLoadout>().ServerStartKit(arm ?? WeaponId.Pistol, optic, quiet);
         }
 
         void Return(Fighter f)

@@ -18,7 +18,7 @@ namespace VRFPS.Core
         public GameMode Mode = GameMode.Real;
 
         /// <summary>Chargeurs au plastron au départ, en plus de celui inséré dans l'arme (mode réel).</summary>
-        public int PistolMags = 2, RifleMags = 3, SniperMags = 3;
+        public int PistolMags = 2, RifleMags = 3, SniperMags = 3, SmgMags = 2;
 
         /// <summary>Cartouches de fusil à pompe sur la cartouchière au départ.</summary>
         public int StartShells = 8;
@@ -35,7 +35,7 @@ namespace VRFPS.Core
         /// <summary>Reprend tous les réglages de <paramref name="o"/> (le ledger garde sa propre instance).</summary>
         public void CopyFrom(AmmoSettings o)
         {
-            Mode = o.Mode; PistolMags = o.PistolMags; RifleMags = o.RifleMags; SniperMags = o.SniperMags;
+            Mode = o.Mode; PistolMags = o.PistolMags; RifleMags = o.RifleMags; SniperMags = o.SniperMags; SmgMags = o.SmgMags;
             StartShells = o.StartShells; DroppedMags = o.DroppedMags; DroppedVanishSeconds = o.DroppedVanishSeconds;
         }
 
@@ -49,6 +49,7 @@ namespace VRFPS.Core
                 AmmoType.Pistol9 => PistolMags,
                 AmmoType.Rifle556 => RifleMags,
                 AmmoType.Sniper308 => SniperMags,
+                AmmoType.Smg9 => SmgMags, // petit chargeur et tambour : à trouver
                 _ => 0,
             };
             return Math.Min(MaxMagsPerType, Math.Max(0, n));

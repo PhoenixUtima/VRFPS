@@ -21,12 +21,10 @@ namespace VRFPS.Core
             {
                 switch (Kind)
                 {
-                    case LootKind.Weapon: return What == (byte)WeaponId.Pistol ? "Pistolet" : What == (byte)WeaponId.Rifle ? "Fusil d'assaut"
-                        : What == (byte)WeaponId.Shotgun ? "Fusil à pompe" : "Fusil de précision";
+                    case LootKind.Weapon: return WeaponCatalog.Get((WeaponId)What).DisplayName;
                     case LootKind.Shells: return "Cartouches";
-                    case LootKind.Magazine: return What == (byte)AmmoType.Pistol9 ? "Chargeur de pistolet"
-                        : What == (byte)AmmoType.Rifle556 ? "Chargeur de fusil d'assaut" : "Chargeur de précision";
-                    default: return "Viseur";
+                    case LootKind.Magazine: return WeaponCatalog.MagazineName((AmmoType)What);
+                    default: return What == (byte)Optic.Suppressor ? "Silencieux" : "Viseur";
                 }
             }
         }
@@ -58,11 +56,12 @@ namespace VRFPS.Core
         }
 
         public static List<LootItem> WeaponDeck(int count, CityRandom rng) => Deck(count, rng,
-            (LootItem.Of(WeaponId.Rifle), 5), (LootItem.Of(WeaponId.Shotgun), 4), (LootItem.Of(WeaponId.Sniper), 2), (LootItem.Of(WeaponId.Pistol), 2));
+            (LootItem.Of(WeaponId.Rifle), 5), (LootItem.Of(WeaponId.Shotgun), 4), (LootItem.Of(WeaponId.Sniper), 2), (LootItem.Of(WeaponId.Pistol), 2), (LootItem.Of(WeaponId.Smg), 4));
 
         public static List<LootItem> OtherDeck(int count, CityRandom rng) => Deck(count, rng,
             (LootItem.Of(AmmoType.Rifle556), 5), (LootItem.Of(AmmoType.Shell12), 4), (LootItem.Of(AmmoType.Pistol9), 4), (LootItem.Of(AmmoType.Sniper308), 2),
             (LootItem.Of(Optic.RedDot), 1), (LootItem.Of(Optic.Holo), 1), (LootItem.Of(Optic.Scope4x), 1), (LootItem.Of(Optic.Scope8x), 1),
-            (LootItem.Of(Optic.NightVision), 1), (LootItem.Of(Optic.Thermal), 1));
+            (LootItem.Of(Optic.NightVision), 1), (LootItem.Of(Optic.Thermal), 1), (LootItem.Of(Optic.Suppressor), 2),
+            (LootItem.Of(AmmoType.Smg9), 3), (LootItem.Of(AmmoType.RifleShort), 1), (LootItem.Of(AmmoType.RifleDrum), 2));
     }
 }

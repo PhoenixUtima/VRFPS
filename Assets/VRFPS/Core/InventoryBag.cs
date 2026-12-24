@@ -23,6 +23,7 @@ namespace VRFPS.Core
         public Optic Optic;
         public WeaponId Model;
         public float RailPos;
+        public bool Suppressed;
         /// <summary>Arme d'origine (rappel) : retirée du sac si l'hôte refuse le rappel.</summary>
         public ItemId Source;
         public int Serial;
@@ -31,8 +32,8 @@ namespace VRFPS.Core
         public static BagItem OfShell() => new BagItem { Kind = BagKind.Shell, Ammo = AmmoType.Shell12 };
         public static BagItem OfOptic(Optic optic) => new BagItem { Kind = BagKind.Optic, Optic = optic };
 
-        public static BagItem OfWeapon(WeaponId model, Optic optic, float railPos, ItemId source) =>
-            new BagItem { Kind = BagKind.Weapon, Model = model, Optic = optic, RailPos = railPos, Source = source };
+        public static BagItem OfWeapon(WeaponId model, Optic optic, float railPos, ItemId source, bool suppressed = false) =>
+            new BagItem { Kind = BagKind.Weapon, Model = model, Optic = optic, RailPos = railPos, Source = source, Suppressed = suppressed };
     }
 
     /// <summary>
@@ -64,6 +65,8 @@ namespace VRFPS.Core
                 case BagKind.Magazine:
                     return item.Ammo == AmmoType.Pistol9 ? new Vector2Int(1, 2)
                         : item.Ammo == AmmoType.Rifle556 ? new Vector2Int(2, 3)
+                        : item.Ammo == AmmoType.Smg9 ? new Vector2Int(1, 3)
+                        : item.Ammo == AmmoType.RifleDrum ? new Vector2Int(3, 3)
                         : new Vector2Int(2, 2);
                 case BagKind.Shell: return new Vector2Int(1, 1);
                 case BagKind.Optic:
@@ -73,6 +76,7 @@ namespace VRFPS.Core
                         case Optic.Holo: return new Vector2Int(2, 3);
                         case Optic.Scope4x: return new Vector2Int(2, 4);
                         case Optic.Scope8x: return new Vector2Int(2, 5);
+                        case Optic.Suppressor: return new Vector2Int(1, 4);
                         default: return new Vector2Int(3, 3);
                     }
                 default: return new Vector2Int(Columns, Rows); // arme : jamais dans le quadrillage

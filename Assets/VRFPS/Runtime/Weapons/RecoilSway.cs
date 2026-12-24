@@ -43,18 +43,18 @@ namespace VRFPS.Weapons
         /// <summary>Levée d'un coup isolé, arme tenue à deux mains (degrés).</summary>
         public static float KickDeg(WeaponId id) => id switch
         {
-            WeaponId.Pistol => 2.6f, WeaponId.Rifle => 1.1f, WeaponId.Shotgun => 7f, _ => 5.5f,
+            WeaponId.Pistol => 2.6f, WeaponId.Rifle => 1.1f, WeaponId.Shotgun => 7f, WeaponId.Smg => 0.75f, _ => 5.5f,
         };
 
         /// <summary>Recul de l'arme vers l'épaule pour un coup (m).</summary>
-        static float BackM(WeaponId id) => id switch { WeaponId.Pistol => 0.012f, WeaponId.Rifle => 0.010f, _ => 0.030f };
+        static float BackM(WeaponId id) => id switch { WeaponId.Pistol => 0.012f, WeaponId.Rifle => 0.010f, WeaponId.Smg => 0.007f, _ => 0.030f };
 
         public static float Factor(WeaponSpec spec, bool twoHanded) =>
-            twoHanded ? 1f : spec.LongGun ? OneHandLongGunFactor : OneHandFactor;
+            twoHanded ? 1f : spec.LongGun && spec.Id != WeaponId.Smg ? OneHandLongGunFactor : OneHandFactor;
 
-        public void Kick(WeaponSpec spec, bool twoHanded)
+        public void Kick(WeaponSpec spec, bool twoHanded, bool suppressed = false)
         {
-            float f = Factor(spec, twoHanded), rise = KickDeg(spec.Id) * f;
+            float f = Factor(spec, twoHanded) * (suppressed ? WeaponCatalog.SuppressedRecoil : 1f), rise = KickDeg(spec.Id) * f;
             _rise.Push(rise);
             // Suite fixe, la même à chaque rafale de cette arme : on peut l'apprendre.
             _side.Push(rise * SideShare * (Mathf.PerlinNoise(_shots++ * 0.73f, 0.5f + (int)spec.Id) * 2.4f - 1f));

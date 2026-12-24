@@ -6,6 +6,7 @@ Les sons « aucun » sont listés pour un deuxième tour ; les tirs lointains sa
 """
 import array
 import json
+import math
 import re
 import subprocess
 import sys
@@ -29,6 +30,7 @@ PEAK = {"WindLoop": 0.7}    # sinon 0.89 (-1 dBFS), comme SoundCatalog
 SILENT = {"WeaponGrab"}     # choix utilisateur : « rien » = aucun son
 FAR_OF = {"ShotPistolFar": "ShotPistol", "ShotRifleFar": "ShotRifle",
           "ShotShotgunFar": "ShotShotgun", "ShotSniperFar": "ShotSniper"}
+QUIET_OF = {"ShotPistolQuiet": "ShotPistol", "ShotRifleQuiet": "ShotRifle", "ShotSniperQuiet": "ShotSniper"}
 WIND_LOOP = 10.0            # durée de la boucle de vent (s)
 WIND_XFADE = 0.5
 
@@ -130,6 +132,49 @@ def far(near):
     return a
 
 
+def quiet(near):
+    """Tir avec silencieux : le même coup, étouffé, sans écho, éteint en un quart de seconde."""
+    top = max(range(len(near)), key=lambda i: abs(near[i]))
+    a = ffmpeg_filter(near[max(0, top - int(0.004 * RATE)):][:int(0.45 * RATE)], "highpass=f=90,lowpass=f=1700,lowpass=f=3000")
+    for i in range(len(a)):
+        a[i] *= math.exp(-i / RATE / 0.06)
+    return a
+
+
+def read(path):
+    with wave.open(str(path), "rb") as w:
+        return array.array("f", (x / 32768 for x in array.array("h", w.readframes(w.getnframes()))))
+
+
+def write_quiet(near, credits, report):
+    if "ShotPistol" in near:  # la mitraillette : même cartouche que le pistolet, plus sèche
+        a = ffmpeg_filter(near["ShotPistol"], "asetrate=51840,aresample=48000,highpass=f=110")
+        a = array.array("f", (x * math.exp(-max(0.0, i / RATE - 0.05) / 0.22) for i, x in enumerate(a)))
+        for sid, b, how in (("ShotSmg", normalize(fades(a, 0.05), 0.89), "un peu plus aigu, extinction plus rapide"),
+                            ("ShotSmgFar", normalize(fades(far(a), FADE), 0.89), "idem, passe-bas, un écho léger")):
+            write(OUT / f"{sid}_1.wav", b)
+            credits.append(f"| {sid}_1.wav | {sid} | dérivé de ShotPistol_1.wav | — | — | CC0 1.0 | {how} |")
+            report.append(f"{sid}_1.wav {len(b) / RATE:5.2f} s  dérivé de ShotPistol")
+    for sid, base in QUIET_OF.items():
+        if base not in near:
+            continue
+        a = normalize(fades(quiet(near[base]), 0.02), 0.89)
+        name = f"{sid}_1.wav"
+        write(OUT / name, a)
+        credits.append(f"| {name} | {sid} | dérivé de {base}_1.wav | — | — | CC0 1.0 | passe-bas, sans écho, extinction rapide (silencieux) |")
+        report.append(f"{name:22} {len(a) / RATE:5.2f} s  dérivé de {base}")
+
+
+def only_quiet():
+    """Les seuls tirs avec silencieux et de la mitraillette, d'après les tirs déjà choisis (rien d'autre n'est refait)."""
+    credits, report = [], []
+    write_quiet({b: read(OUT / f"{b}_1.wav") for b in QUIET_OF.values()}, credits, report)
+    f = OUT / "CREDITS.md"
+    old = [l for l in f.read_text(encoding="utf-8").rstrip("\n").split("\n") if "Quiet_1.wav" not in l and "ShotSmg" not in l]
+    f.write_text("\n".join(old + credits) + "\n", encoding="utf-8")
+    print("\n".join(report))
+
+
 def write(path, a):
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1)
@@ -206,6 +251,7 @@ def main(*texts):
         credits.append(f"| {name} | {sid} | dérivé de {base}_1.wav | — | — | CC0 1.0 | passe-bas, un écho léger, fondu de sortie |")
         report.append(f"{name:22} {len(a) / RATE:5.2f} s  dérivé de {base}")
         again.pop(sid, None)
+    write_quiet(near, credits, report)
     (OUT / "CREDITS.md").write_text(
         "# Sons enregistrés — crédits\n\nSource : Freesound (versions d'écoute HQ), licence CC0 1.0 "
         "(<https://creativecommons.org/publicdomain/zero/1.0/>) relue sur la page de chaque son. "
@@ -219,4 +265,4 @@ def main(*texts):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    only_quiet() if sys.argv[1:] == ["silencieux"] else main(*sys.argv[1:])

@@ -10,7 +10,7 @@ namespace VRFPS.Fx
         public const string ResourcePath = "VRFPS/FxLibrary";
 
         [Header("Bouche du canon (par WeaponId)")]
-        public MuzzleFlashFx[] Flashes = new MuzzleFlashFx[4];
+        public MuzzleFlashFx[] Flashes = new MuzzleFlashFx[VRFPS.Core.WeaponCatalog.All.Count];
 
         [Header("Systèmes partagés (espace monde, émis par code)")]
         public ParticleSystem Smoke;

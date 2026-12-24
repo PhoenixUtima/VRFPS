@@ -8,7 +8,7 @@ using static VRFPS.EditorTools.Profile;
 namespace VRFPS.EditorTools
 {
     /// <summary>
-    /// Les 4 armes, en maillages générés (volumes biseautés, détails), sans marque ni logo.
+    /// Les armes, en maillages générés (volumes biseautés, détails), sans marque ni logo.
     /// Repère : origine = paume sur la poignée, +Z = vers la bouche, +Y = dessus.
     /// Chaque arme a un maillage « Model » (un sous-maillage par matériau) et un maillage « IronSights »
     /// (mire, masquée quand un viseur est monté). Aucun collider solide : seules les zones de prise
@@ -30,6 +30,7 @@ namespace VRFPS.EditorTools
         {
             WeaponId.Pistol => new Shape { Rear = -0.04f, MuzzleZ = 0.16f, BodyH = 0.035f, BodyW = 0.028f, BarrelZ = 0.03f, BarrelLen = 0.09f, BarrelR = 0.035f, RailStartZ = 0.06f, Rake = 18f },
             WeaponId.Rifle => new Shape { Rear = -0.12f, MuzzleZ = 0.62f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.27f, BarrelLen = 0.22f, BarrelR = 0.035f, RailStartZ = -0.06f, Rake = 18f },
+            WeaponId.Smg => new Shape { Rear = -0.11f, MuzzleZ = 0.30f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.197f, BarrelLen = 0.10f, BarrelR = 0.035f, RailStartZ = -0.05f, Rake = 18f },
             WeaponId.Shotgun => new Shape { Rear = -0.10f, MuzzleZ = 0.70f, BodyH = 0.055f, BodyW = 0.045f, BarrelZ = 0.33f, BarrelLen = 0.18f, BarrelR = 0.04f, RailStartZ = -0.04f, Rake = 18f },
             _ => new Shape { Rear = -0.12f, MuzzleZ = 0.85f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.30f, BarrelLen = 0.24f, BarrelR = 0.035f, RailStartZ = -0.08f, Rake = 15f },
         };
@@ -52,7 +53,8 @@ namespace VRFPS.EditorTools
 
         public static WeaponView[] BuildAll()
         {
-            var views = new WeaponView[4];
+            s_magazines.Clear();
+            var views = new WeaponView[WeaponCatalog.All.Count];
             foreach (var spec in WeaponCatalog.All) views[(int)spec.Id] = Build(spec);
             return views;
         }
@@ -80,6 +82,7 @@ namespace VRFPS.EditorTools
             {
                 case WeaponId.Pistol: Pistol(model, irons, mag, slide, barrel, d); break;
                 case WeaponId.Rifle: Rifle(model, irons, mag, slide, d); break;
+                case WeaponId.Smg: Smg(model, irons, slide, d); break;
                 case WeaponId.Shotgun: Shotgun(model, irons, slide, d); break;
                 default: Sniper(model, irons, mag, slide, lift, d); break;
             }
@@ -130,14 +133,15 @@ namespace VRFPS.EditorTools
                 v.ChamberRound = ChamberRoundAt(AmmoType.Shell12, root.transform, new Vector3(0f, d.BoreY, EjectPortZ0 + EjectionPort.RoundSetback), 0.87f, 0.77f);
                 v.ChamberRoundRest = v.ChamberRound.transform.localPosition;
             }
-            if (spec.Id == WeaponId.Rifle)
+            if (spec.Id == WeaponId.Rifle || spec.Id == WeaponId.Smg) // même mécanisme ; à la mitraillette, le levier est un bouton à gauche
             {
                 // Levier d'armement en T (E10) : il ne suit que la main ; la culasse vue dans la fenêtre suit la course, le
                 // recul et le blocage. Zone (T des deux côtés) derrière le rail : pas sur un viseur monté en arrière.
                 v.ActionMoving = slide.Build("ChargingHandle", root.transform, $"{MeshDir}/{spec.Id}_Handle.asset", mats).transform;
                 v.ActionAxis = Vector3.back;
                 v.HandleStaysForward = true;
-                v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", new Vector3(0f, 0.0915f, -0.106f), new Vector3(0.045f, 0.025f, 0.030f));
+                v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", spec.Id == WeaponId.Smg ? new Vector3(-0.026f, 0.084f, 0.105f) : new Vector3(0f, 0.0915f, -0.106f),
+                    spec.Id == WeaponId.Smg ? new Vector3(0.036f, 0.030f, 0.040f) : new Vector3(0.045f, 0.025f, 0.030f));
                 var carrier = new MeshKit();
                 RifleCarrier(carrier, d);
                 v.EjectionBolt = Point(root, "EjectionBolt", new Vector3(0.0140f, RiflePortY, RiflePortZ0));
@@ -145,7 +149,7 @@ namespace VRFPS.EditorTools
                 v.EjectionPortLength = RiflePortLength;
                 // Balle de 5,56 dans l'axe du canon, dans la carcasse creuse : vue par la fenêtre au contrôle de chambre
                 // (étape 15.5 ; avant, plaquée devant un fond, elle passait devant la carcasse).
-                v.ChamberRound = ChamberRoundAt(AmmoType.Rifle556, root.transform, new Vector3(0f, d.BoreY, RiflePortZ0 + EjectionPort.RoundSetback));
+                v.ChamberRound = ChamberRoundAt(spec.Ammo, root.transform, new Vector3(0f, d.BoreY, RiflePortZ0 + EjectionPort.RoundSetback));
                 v.ChamberRoundRest = v.ChamberRound.transform.localPosition;
                 v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.020f, RiflePortY, RiflePortZ0 + RiflePortLength / 2f));
             }
@@ -181,8 +185,9 @@ namespace VRFPS.EditorTools
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
             if (spec.Id != WeaponId.Shotgun)
             {
-                v.Magazine = mag.Build("Magazine", root.transform, $"{MeshDir}/{spec.Id}_Magazine.asset", mats);
+                if (spec.Id != WeaponId.Smg) v.Magazine = mag.Build("Magazine", root.transform, $"{MeshDir}/{spec.Id}_Magazine.asset", mats);
                 MagWellParts(root, v, spec.Id, s);
+                if (spec.Id == WeaponId.Smg) v.Magazine = Seated(v, AmmoType.Smg9, 0.105f);
             }
 
             // Repères (inchangés : les mains, le recul et les viseurs s'y fient).
@@ -217,11 +222,34 @@ namespace VRFPS.EditorTools
             v.BodyParts = HullOf(v);
 
             GripFit.SnapTriggerPoint(v);
-            v.HandFit = GripFit.Solve(v, out var fitLog);
+            v.HandFit = GripFit.SolveOnce(v, out var fitLog);
             if (v.HandFit == null) Debug.LogWarning(fitLog + " | aucun calage trouvé : pose crosse par défaut");
             else Debug.Log(fitLog);
 
+            // Autres chargeurs du fusil d'assaut, éteints : hors de l'enveloppe et du calage de la main.
+            var others = new List<WeaponView.MagazineVariant>();
+            foreach (var type in WeaponCatalog.MagazinesFor(spec.Id))
+            {
+                if (type == spec.Ammo) continue;
+                var model2 = Seated(v, type, 0f);
+                model2.SetActive(false);
+                others.Add(new WeaponView.MagazineVariant { Type = type, Model = model2 });
+            }
+            v.OtherMagazines = others.ToArray();
+
             return PrefabBuilder.Save(root, $"{PrefabBuilder.PrefabDir}/Weapons/{spec.Id}.prefab").GetComponent<WeaponView>();
+        }
+
+        /// <summary>Le chargeur tel qu'on le tient en main, enfoncé de tant dans le puits de l'arme (m).</summary>
+        static GameObject Seated(WeaponView v, AmmoType type, float depth)
+        {
+            var from = BuildMagazine(type).transform.Find("Model");
+            var go = new GameObject("Magazine_" + type);
+            go.transform.SetParent(v.transform, false);
+            go.transform.SetPositionAndRotation(v.MagWell.position + v.MagWell.up * depth, v.MagWell.rotation);
+            go.AddComponent<MeshFilter>().sharedMesh = from.GetComponent<MeshFilter>().sharedMesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = from.GetComponent<MeshRenderer>().sharedMaterials;
+            return go;
         }
 
         static Vector3 P(float z, float y, float r = 0f) => new Vector3(z, y, r);
@@ -368,7 +396,7 @@ namespace VRFPS.EditorTools
         static GameObject ChamberRoundAt(AmmoType t, Transform root, Vector3 basePos, float scale = 1f, float lengthScale = 1f)
         {
             float half = RoundMeshes.Size(t).length / 2f * scale * lengthScale;
-            var go = RoundMeshes.Spawn(t, "ChamberRound", root, basePos + new Vector3(0f, 0f, half), Quaternion.identity);
+            var go = RoundMeshes.Spawn(WeaponCatalog.RoundOf(t), "ChamberRound", root, basePos + new Vector3(0f, 0f, half), Quaternion.identity);
             go.transform.localScale = new Vector3(scale, scale, scale * lengthScale);
             go.SetActive(false);
             return go;
@@ -455,6 +483,14 @@ namespace VRFPS.EditorTools
         /// </summary>
         public static MagazineView BuildMagazine(AmmoType type)
         {
+            if (s_magazines.TryGetValue(type, out var made) && made) return made;
+            return s_magazines[type] = MakeMagazine(type);
+        }
+
+        static readonly Dictionary<AmmoType, MagazineView> s_magazines = new Dictionary<AmmoType, MagazineView>();
+
+        static MagazineView MakeMagazine(AmmoType type)
+        {
             var k = new MeshKit();
             float height;
             // Haut ouvert (E11) : le corps s'arrête à « open » sous le haut ; parois avant, arrière et lèvres jusqu'au haut, les
@@ -486,6 +522,39 @@ namespace VRFPS.EditorTools
                     k.Box(Poly, p + foot * new Vector3(0f, -0.004f, 0f), new Vector3(0.064f, 0.008f, 0.027f), 0.002f, foot);
                     break;
                 }
+                case AmmoType.Smg9: // droit et long, 2,4 × 20 × 3,2 cm, trous de comptage
+                    height = 0.20f;
+                    k.Box(Met, new Vector3(0f, -0.098f - open / 2f, 0f), new Vector3(0.032f, 0.188f - open, 0.024f), 0.002f);
+                    FeedLips(k, Met, 0.032f, 0.024f, open);
+                    for (int i = 0; i < 6; i++)
+                        for (int sz = -1; sz <= 1; sz += 2)
+                            k.Box(Rub, new Vector3(-0.006f, -0.045f - i * 0.025f, sz * 0.0121f), new Vector3(0.004f, 0.004f, 0.0004f), 0f, Quaternion.Euler(0f, 0f, 45f));
+                    k.Box(Poly, new Vector3(0f, -0.196f, 0f), new Vector3(0.037f, 0.009f, 0.028f), 0.002f);
+                    break;
+                case AmmoType.RifleShort: // 5,56 court : droit, 6 × 9 cm, comme celui du fusil de précision
+                    height = 0.09f;
+                    k.Box(Met, new Vector3(0f, -0.045f - open / 2f, 0f), new Vector3(0.06f, 0.084f - open, 0.024f), 0.002f);
+                    FeedLips(k, Met, 0.06f, 0.024f, open);
+                    k.Box(Poly, new Vector3(0f, -0.088f, 0f), new Vector3(0.064f, 0.007f, 0.027f), 0.002f);
+                    break;
+                case AmmoType.RifleDrum: // tambour : col de chargeur, puis boîtier rond de 11 cm nervuré, clé au dos
+                {
+                    height = 0.17f;
+                    var hub = new Vector3(0.012f, -0.115f, 0f);
+                    k.Box(Met, new Vector3(0f, -0.038f - open / 2f, 0f), new Vector3(0.06f, 0.076f - open, 0.024f), 0.002f);
+                    FeedLips(k, Met, 0.06f, 0.024f, open);
+                    k.Lathe(Poly, hub, default, new[] { V(-0.021f, 0f), V(-0.021f, 0.030f), V(-0.018f, 0.050f), V(-0.014f, 0.055f), V(0.014f, 0.055f),
+                        V(0.018f, 0.050f), V(0.021f, 0.030f), V(0.021f, 0f) }, 48, 35f);
+                    for (int i = 0; i < 12; i++) // nervures du pourtour
+                    {
+                        var turn = Quaternion.Euler(0f, 0f, i * 30f);
+                        k.Box(Poly, hub + turn * new Vector3(0f, 0.0545f, 0f), new Vector3(0.005f, 0.004f, 0.026f), 0.001f, turn);
+                    }
+                    k.Tube(Worn, hub, default, 0.030f, 0.027f, -0.0218f, 0.0218f, 0.0005f, 40);
+                    k.Cylinder(Steel, hub, default, 0.008f, -0.0245f, 0.0245f, 0.001f, 20);
+                    k.Box(Met, hub + new Vector3(0f, 0f, -0.0250f), new Vector3(0.030f, 0.006f, 0.004f), 0.001f, default, Worn);
+                    break;
+                }
                 default: // 7,62 court 2,2 × 9 × 7 cm
                     height = 0.09f;
                     k.Box(Poly, new Vector3(0f, -0.045f - open / 2f, 0f), new Vector3(0.07f, 0.084f - open, 0.022f), 0.002f);
@@ -497,12 +566,12 @@ namespace VRFPS.EditorTools
             var v = root.AddComponent<MagazineView>();
             v.Type = type;
             k.Build("Model", root.transform, $"{AmmoMeshDir}/Magazine_{type}.asset",
-                Palette(type == AmmoType.Pistol9 ? WeaponId.Pistol : type == AmmoType.Sniper308 ? WeaponId.Sniper : WeaponId.Rifle));
+                Palette(type == AmmoType.Pistol9 || type == AmmoType.Smg9 ? WeaponId.Pistol : type == AmmoType.Sniper308 ? WeaponId.Sniper : WeaponId.Rifle));
             v.GripPoint = Point(root, "GripPoint", new Vector3(0f, -Mathf.Min(0.045f, height * 0.4f), 0f));
             v.GripPoint.localRotation = Quaternion.Euler(0f, 90f, 0f); // avant de la main (+z) = balles (+x)
             // Haut du chargeur (E11) : deux cartouches couchées, pointe vers l'avant (+x), sur deux rangs décalés (±z) ;
             // MagazineView place la plus haute selon le nombre de balles.
-            float wide = type == AmmoType.Pistol9 ? 0.032f : type == AmmoType.Rifle556 ? 0.06f : 0.07f;
+            float wide = WeaponCatalog.RoundOf(type) == AmmoType.Pistol9 ? 0.032f : WeaponCatalog.RoundOf(type) == AmmoType.Rifle556 ? 0.06f : 0.07f;
             // 7,62 : la cartouche (7,1 cm) était plus longue que le chargeur ; réduite de 10 % pour ne plus dépasser
             // des parois (retour casque 2026-12-10).
             float fit = type == AmmoType.Sniper308 ? 0.9f : 1f;
@@ -513,7 +582,7 @@ namespace VRFPS.EditorTools
             for (int i = 0; i < 2; i++)
             {
                 float z = (i == 0 ? -1f : 1f) * rad * (fit < 1f ? 0.78f : 0.86f);
-                v.TopRounds[i] = RoundMeshes.Spawn(type, "TopRound" + i, root.transform, new Vector3(cx, v.RoundTopY, z),
+                v.TopRounds[i] = RoundMeshes.Spawn(WeaponCatalog.RoundOf(type), "TopRound" + i, root.transform, new Vector3(cx, v.RoundTopY, z),
                     Quaternion.Euler(0f, 90f, 0f));
                 v.TopRounds[i].transform.localScale = Vector3.one * fit;
             }
@@ -1114,6 +1183,14 @@ namespace VRFPS.EditorTools
                     footprint = new Vector2(0.026f, 0.034f);
                     var pz = BoxZone(root, "MagZone", new Vector3(0f, -0.0735f, -0.030f), new Vector3(0.034f, 0.014f, 0.056f));
                     v.MagZone = pz;
+                    break;
+                case WeaponId.Smg: // le chargeur traverse la poignée et dépasse de 9 cm dessous
+                    mouth = new Vector3(0f, -0.076f, -0.0325f);
+                    insert = Quaternion.Euler(s.Rake, 0f, 0f) * Vector3.up;
+                    footprint = new Vector2(0.026f, 0.034f);
+                    var sz = BoxZone(root, "MagZone", mouth - insert * 0.052f, new Vector3(0.034f, 0.092f, 0.042f));
+                    sz.transform.localRotation = Quaternion.Euler(s.Rake, 0f, 0f);
+                    v.MagZone = sz;
                     break;
                 case WeaponId.Rifle:
                     mouth = new Vector3(0f, 0.030f, 0.084f);

@@ -100,6 +100,8 @@ namespace VRFPS.Fx
                 new Vector3(0.5f, 0.5f, 0.25f), 18f, CasingKind.Pistol),
             WeaponId.Rifle => new EjectionSpec(new Vector3(0.015f, 0.0765f, 0.03f), new Vector3(2.6f, 1.0f, -0.4f),
                 new Vector3(0.6f, 0.4f, 0.3f), 25f, CasingKind.Rifle),
+            WeaponId.Smg => new EjectionSpec(new Vector3(0.015f, 0.0765f, 0.03f), new Vector3(2.2f, 1.2f, -0.2f),
+                new Vector3(0.6f, 0.4f, 0.3f), 22f, CasingKind.Pistol),
             WeaponId.Shotgun => new EjectionSpec(new Vector3(0.017f, 0.071f, 0.04f), new Vector3(1.6f, 0.9f, -0.2f),
                 new Vector3(0.4f, 0.3f, 0.2f), 12f, CasingKind.Shell),
             _ => new EjectionSpec(new Vector3(0.016f, 0.079f, 0.025f), new Vector3(1.2f, 0.8f, -0.3f),
@@ -138,6 +140,7 @@ namespace VRFPS.Fx
             //                                     étoile  pétale  larg.  cône  nb  jets   lum.  portée fumée taille
             WeaponId.Pistol => new MuzzleProfile(0.07f, 0.07f, 0.035f, 7f, 3, false, 1.6f, 2.5f, 2, 0.045f),
             WeaponId.Rifle => new MuzzleProfile(0.10f, 0.15f, 0.05f, 8f, 4, false, 2.5f, 3.5f, 3, 0.055f),
+            WeaponId.Smg => new MuzzleProfile(0.08f, 0.09f, 0.04f, 8f, 3, false, 1.8f, 2.8f, 2, 0.045f),
             WeaponId.Shotgun => new MuzzleProfile(0.14f, 0.17f, 0.08f, 24f, 7, false, 3.5f, 4.5f, 4, 0.075f),
             _ => new MuzzleProfile(0.13f, 0.17f, 0.06f, 5f, 4, true, 4.0f, 5.0f, 4, 0.075f),
         };
@@ -157,7 +160,7 @@ namespace VRFPS.Fx
             if (surface == ImpactSurface.Steel)
                 return id switch
                 {
-                    WeaponId.Pistol => new ImpactRecipe(ImpactKind.Sparks, 8, 3, 0, 0, 0.10f, 0.018f, 9f),
+                    WeaponId.Pistol or WeaponId.Smg => new ImpactRecipe(ImpactKind.Sparks, 8, 3, 0, 0, 0.10f, 0.018f, 9f),
                     WeaponId.Rifle => new ImpactRecipe(ImpactKind.Sparks, 12, 4, 0, 0, 0.13f, 0.024f, 9f),
                     WeaponId.Shotgun => new ImpactRecipe(ImpactKind.Sparks, 3, 1, 0, 0, 0.07f, 0.011f, 9f),
                     _ => new ImpactRecipe(ImpactKind.Sparks, 18, 6, 0, 0, 0.18f, 0.030f, 9f),
@@ -166,7 +169,7 @@ namespace VRFPS.Fx
                 return new ImpactRecipe(ImpactKind.Dirt, 0, 0, id == WeaponId.Shotgun ? 1 : 3, 0, 0f, 0f, 0f);
             return id switch
             {
-                WeaponId.Pistol => new ImpactRecipe(ImpactKind.Dirt, 0, 0, 5, 4, 0f, 0.06f, 8f),
+                WeaponId.Pistol or WeaponId.Smg => new ImpactRecipe(ImpactKind.Dirt, 0, 0, 5, 4, 0f, 0.06f, 8f),
                 WeaponId.Rifle => new ImpactRecipe(ImpactKind.Dirt, 0, 0, 6, 5, 0f, 0.07f, 8f),
                 WeaponId.Shotgun => new ImpactRecipe(ImpactKind.Dirt, 0, 0, 2, 1, 0f, 0.035f, 8f),
                 _ => new ImpactRecipe(ImpactKind.Dirt, 0, 0, 8, 7, 0f, 0.09f, 8f),

@@ -28,7 +28,7 @@ namespace VRFPS.Tests
             templates.transform.position = new Vector3(0f, -100f, 0f);
             Object.DontDestroyOnLoad(templates);
             var rig = playerPrefab.GetComponent<WeaponRig>();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < WeaponCatalog.All.Count; i++)
             {
                 var go = new GameObject(((WeaponId)i).ToString());
                 go.transform.SetParent(templates.transform, false);
@@ -82,7 +82,7 @@ namespace VRFPS.Tests
                     v.ChamberRound.SetActive(false);
                     v.ChamberRoundRest = v.ChamberRound.transform.localPosition;
                 }
-                if ((WeaponId)i == WeaponId.Rifle)
+                if ((WeaponId)i == WeaponId.Rifle || (WeaponId)i == WeaponId.Smg)
                 {
                     // Levier d'armement en T (E10) : il ne suit que la main ; la culasse vue dans la fenêtre suit tout.
                     v.ActionMoving = Child(go.transform, "ChargingHandle", Vector3.zero);
@@ -147,8 +147,8 @@ namespace VRFPS.Tests
                 chest.Plate = Child(templates.transform, "ChestPlate", Vector3.zero).gameObject;
                 chest.Pouch = Child(templates.transform, "Pouch", Vector3.zero).gameObject;
                 Child(chest.Pouch.transform, "Glow", Vector3.zero).gameObject.SetActive(false);
-                chest.MagazinePrefabs = new MagazineView[4];
-                foreach (var t in new[] { AmmoType.Pistol9, AmmoType.Rifle556, AmmoType.Sniper308 })
+                chest.MagazinePrefabs = new MagazineView[System.Enum.GetValues(typeof(AmmoType)).Length];
+                foreach (var t in new[] { AmmoType.Pistol9, AmmoType.Rifle556, AmmoType.Sniper308, AmmoType.Smg9, AmmoType.RifleShort, AmmoType.RifleDrum })
                 {
                     var mv = Child(templates.transform, "Magazine " + t, Vector3.zero).gameObject.AddComponent<MagazineView>();
                     mv.Type = t;

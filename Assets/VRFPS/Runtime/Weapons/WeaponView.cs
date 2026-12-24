@@ -34,6 +34,37 @@ namespace VRFPS.Weapons
         public Collider MagZone;
         /// <summary>Chargeur engagé de l'arme (maillage à part), caché quand aucun chargeur n'est engagé.</summary>
         public GameObject Magazine;
+        /// <summary>Autres chargeurs que l'arme peut porter (tambour, petit chargeur), un modèle chacun, éteints.</summary>
+        public MagazineVariant[] OtherMagazines = new MagazineVariant[0];
+
+        [System.Serializable]
+        public struct MagazineVariant { public AmmoType Type; public GameObject Model; }
+
+        /// <summary>Le chargeur qu'on voit dans l'arme ; à défaut, celui d'origine.</summary>
+        public GameObject ShownMagazine
+        {
+            get
+            {
+                foreach (var o in OtherMagazines) if (o.Model && o.Model.activeSelf) return o.Model;
+                return Magazine;
+            }
+        }
+
+        /// <summary>Montre le chargeur engagé, ou aucun (null).</summary>
+        public void ShowMagazine(AmmoType? type)
+        {
+            bool other = false;
+            foreach (var o in OtherMagazines)
+            {
+                if (!o.Model) continue;
+                bool on = type == o.Type;
+                other |= on;
+                if (o.Model.activeSelf != on) o.Model.SetActive(on);
+            }
+            bool own = type.HasValue && !other;
+            if (Magazine && Magazine.activeSelf != own) Magazine.SetActive(own);
+        }
+
         /// <summary>Surbrillance de l'entrée du puits (Holo), allumée quand un chargeur compatible approche.</summary>
         public GameObject MagWellGlow;
 
@@ -101,6 +132,25 @@ namespace VRFPS.Weapons
         public Vector3 ChamberRoundRest;
         /// <summary>Longueur de la fenêtre d'éjection (m).</summary>
         public float EjectionPortLength;
+
+        /// <summary>Silencieux vissé sur cette arme affichée, viseur posé sur son rail ; null sans.</summary>
+        [System.NonSerialized] public VRFPS.Sights.OpticView Suppressor, Sight;
+        Vector3? _muzzleRest;
+
+        /// <summary>Bout du canon nu (repère de l'arme) : là où se visse un silencieux.</summary>
+        public Vector3 BarrelEnd => _muzzleRest ?? Muzzle.localPosition;
+
+        /// <summary>Visse (ou retire, null) ce silencieux : les balles partent de son bout.</summary>
+        public void Screw(VRFPS.Sights.OpticView suppressor)
+        {
+            _muzzleRest = BarrelEnd;
+            Suppressor = suppressor;
+            Muzzle.localPosition = BarrelEnd + Vector3.forward * (suppressor ? suppressor.TubeLength : 0f);
+            if (!suppressor) return;
+            suppressor.transform.SetParent(transform, false);
+            suppressor.transform.localPosition = BarrelEnd;
+            suppressor.transform.localRotation = Quaternion.identity;
+        }
 
         /// <summary>Crosse d'épaule : l'arme dépasse d'au moins cette longueur derrière sa poignée (m) ; le pistolet, non.</summary>
         const float StockLength = 0.15f;

@@ -227,14 +227,14 @@ namespace VRFPS.Desktop
             var view = _view;
             var item = view.Item;
             var h = FreeHand;
-            var ammo = WeaponCatalog.Get(view.Id).Ammo;
+            var ammo = FirstMag();
             DropSupport();
             if (HoldsAnything(h) && !_chest.Carries(h)) { Say("Main prise (E pour poser)"); yield break; }
             var mode = _loadout.Inventory.Get(item).Mode;
             if (_wells.IsInserted(item))
             {
                 int left = _mags.Mirror.LoadedRounds(item);
-                if (!Creative && _mags.Mirror.PouchMags(ammo).Count == 0) { Say("Plus de chargeur"); yield return Support(); yield break; }
+                if (!Creative && StockMags().Count == 0) { Say("Plus de chargeur"); yield return Support(); yield break; }
                 // Un chargeur encore plein ne sort qu'en sécurité.
                 for (int i = 0; i < 4 && left > 0 && _loadout.Inventory.Get(item).Mode != Core.FireMode.Safe; i++) { FireMode(); yield return null; }
                 Physics.SyncTransforms(); // même raison que dans WorkAction
@@ -244,7 +244,8 @@ namespace VRFPS.Desktop
                 yield return null;
                 if (_chest.Carries(h))
                 {
-                    if (left > 0) yield return MoveHand(h, () => OnBody(PouchPoint(ammo)));
+                    var old = _chest.CarriedMag(h).Type;
+                    if (left > 0) yield return MoveHand(h, () => OnBody(PouchPoint(old)));
                     else yield return MoveHand(h, () => OnShownWeapon(h, zone + Vector3.down * 0.25f)); // vide : il tombe
                     _pad.SetGrip(h, false);
                     yield return Until(() => !_chest.Carries(h) && _mags.Mirror.InHand(h) == null);
@@ -515,19 +516,18 @@ namespace VRFPS.Desktop
         /// <summary>Objet en main : viseur sur le rail libre de l'arme, chargeur dans sa poche, sinon là où l'on regarde.</summary>
         IEnumerator PutAway(HandSide h)
         {
-            if (_rail.Carried(h) is Optic optic && _view && _loadout.Inventory.Get(_view.Item).Optic == Optic.None
-                && WeaponCatalog.IsCompatible(_view.Id, optic))
+            if (_rail.Carried(h) is Optic optic && _view && OpticRules.Fits(_loadout.Inventory.Get(_view.Item), optic))
             {
                 var spec = WeaponCatalog.Get(_view.Id);
                 var rail = _view.RailStart.parent.TransformPoint(_view.RailStart.localPosition) + _view.transform.forward * spec.RailDefault;
-                var local = _view.transform.InverseTransformPoint(rail);
+                var local = optic == Optic.Suppressor ? _view.BarrelEnd : _view.transform.InverseTransformPoint(rail);
                 yield return MoveHand(h, () =>
                 {
                     var at = OnShownWeapon(h, local);
                     return new Pose(at.position - _rail.CarriedOffset(h), at.rotation);
                 });
             }
-            else if (_rail.Carried(h) is Optic spare && _bag.StoreOptic(spare)) { _rail.HandOff(h); Say("Viseur rangé (I : voir l'arme de près)"); }
+            else if (_rail.Carried(h) is Optic spare && _bag.StoreOptic(spare)) { _rail.HandOff(h); Say(DesktopOverlay.NameOf(spare) + " : rangé (I : voir l'arme de près)"); }
             else if (_chest.Carries(h)) { var type = _chest.CarriedMag(h).Type; yield return MoveHand(h, () => OnBody(PouchPoint(type))); }
             else if (Target(out _) is Vector3 p) yield return MoveHand(h, () => new Pose(p + Vector3.up * 0.05f, Eye.rotation));
             _pad.SetGrip(h, false);

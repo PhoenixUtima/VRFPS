@@ -32,6 +32,8 @@ namespace VRFPS.Weapons
                 o.transform.localPosition = OpticMount.RailLocalPosition(view, slot.RailPos);
             }
             if (view.IronSights) view.IronSights.SetActive(!opticPrefab);
+            if (slot.Suppressed && optics != null && (int)Optic.Suppressor < optics.Length && optics[(int)Optic.Suppressor])
+                view.Screw(BuildOpticCopy(optics[(int)Optic.Suppressor], view.transform));
             return view;
         }
 

@@ -17,15 +17,19 @@ namespace VRFPS.Tests
         [Test]
         public void Decks_HoldEverything_InFairShares([Values(1, 2, 3)] int seed)
         {
-            var arms = LootRules.WeaponDeck(26, new CityRandom(seed));
-            Assert.AreEqual(26, arms.Count);
+            var arms = LootRules.WeaponDeck(34, new CityRandom(seed));
+            Assert.AreEqual(34, arms.Count);
+            Assert.AreEqual(8, arms.Count(i => i.What == (byte)WeaponId.Smg));
             Assert.IsTrue(arms.All(i => i.Kind == LootKind.Weapon));
             Assert.AreEqual(10, arms.Count(i => i.What == (byte)WeaponId.Rifle));
             Assert.AreEqual(4, arms.Count(i => i.What == (byte)WeaponId.Sniper));
-            var rest = LootRules.OtherDeck(42, new CityRandom(seed));
+            var rest = LootRules.OtherDeck(58, new CityRandom(seed));
             Assert.IsFalse(rest.Any(i => i.Kind == LootKind.Weapon));
             Assert.AreEqual(2, rest.Count(i => i.Kind == LootKind.Optic && i.What == (byte)Optic.Thermal));
             Assert.AreEqual(8, rest.Count(i => i.Kind == LootKind.Shells));
+            Assert.AreEqual(4, rest.Count(i => i.Kind == LootKind.Optic && i.What == (byte)Optic.Suppressor));
+            Assert.AreEqual(4, rest.Count(i => i.Kind == LootKind.Magazine && i.What == (byte)AmmoType.RifleDrum));
+            foreach (var i in rest.Concat(arms)) Assert.IsNotEmpty(i.Name);
         }
 
         [Test]

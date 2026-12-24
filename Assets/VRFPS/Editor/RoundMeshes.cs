@@ -18,7 +18,7 @@ namespace VRFPS.EditorTools
         const int Sides = 28;
 
         /// <summary>Longueur totale et rayon maximal (culot) d'une cartouche, en mètres.</summary>
-        public static (float length, float radius) Size(AmmoType t) => t switch
+        public static (float length, float radius) Size(AmmoType t) => WeaponCatalog.RoundOf(t) switch
         {
             AmmoType.Pistol9 => (0.0297f, 0.00498f),
             AmmoType.Rifle556 => (0.0574f, 0.0048f),

@@ -470,6 +470,7 @@ MonoBehaviour:
   MagWell: {fileID: 5929904333413315962}
   MagZone: {fileID: 8334264614677238256}
   Magazine: {fileID: 3239598037949390656}
+  OtherMagazines: []
   MagWellGlow: {fileID: 6415443657322682607}
   ActionMoving: {fileID: 8503554998677321281}
   TiltingBarrel: {fileID: 0}

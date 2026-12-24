@@ -174,8 +174,13 @@ namespace VRFPS.Weapons
                     if (ChestLayout.IsCarried(net.Entry(i).Location)) carried.Add(net.Entry(i).Model);
             }
             var owned = new List<AmmoType>();
+            bool creative = Mirror.Settings.Mode == GameMode.Creative;
             foreach (var m in Mirror.Magazines)
+            {
+                // En créatif, il y a de tout : les chargeurs particuliers n'ont une poche que si une arme portée les prend.
+                if (creative && m.Where == MagLocation.Chest && m.Type > AmmoType.Sniper308 && !carried.Exists(w => WeaponCatalog.Accepts(w, m.Type))) continue;
                 if (m.Where == MagLocation.Chest || m.Where == MagLocation.Hand) owned.Add(m.Type);
+            }
             var pouches = ChestLayout.Pouches(ChestLayout.TypesShown(carried, owned));
             if (!SamePouches(pouches, _pouches)) _pouches = pouches;
         }
@@ -506,7 +511,7 @@ namespace VRFPS.Weapons
             {
                 if (ejectId == 0) ejectId = _hostEjectId++;
                 if (_hostEjectId == 0) _hostEjectId = HostEjectIds;
-                RoundEjectedRpc(weapon.Value, ejectId, (byte)spec.Ammo);
+                RoundEjectedRpc(weapon.Value, ejectId, (byte)WeaponCatalog.RoundOf(spec.Ammo));
                 return;
             }
             RackFxRpc(weapon.Value, r.EjectedSpent && !r.EjectedLive);

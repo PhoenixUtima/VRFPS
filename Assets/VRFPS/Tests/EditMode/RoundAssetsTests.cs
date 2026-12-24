@@ -35,7 +35,7 @@ namespace VRFPS.Tests
         {
             foreach (var v in Rig().Prefabs)
             {
-                var ammo = WeaponCatalog.Get(v.Id).Ammo;
+                var ammo = WeaponCatalog.RoundOf(WeaponCatalog.Get(v.Id).Ammo);
                 Assert.IsNotNull(v.ChamberRound, v.name);
                 Assert.AreEqual("Round_" + ammo, MeshOf(v.ChamberRound).name, v.name);
                 Assert.IsFalse(v.ChamberRound.activeSelf, v.name);

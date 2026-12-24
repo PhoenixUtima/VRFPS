@@ -55,8 +55,9 @@ namespace VRFPS.EditorTools
             loose.Rounds = new GameObject[4];
             foreach (var t in new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308, VRFPS.Core.AmmoType.Shell12 })
                 loose.Rounds[(int)t] = WeaponPrefabBuilder.BuildLooseRound(t);
-            chest.MagazinePrefabs = new MagazineView[4];
-            foreach (var t in new[] { VRFPS.Core.AmmoType.Pistol9, VRFPS.Core.AmmoType.Rifle556, VRFPS.Core.AmmoType.Sniper308 })
+            chest.MagazinePrefabs = new MagazineView[System.Enum.GetValues(typeof(VRFPS.Core.AmmoType)).Length];
+            foreach (VRFPS.Core.AmmoType t in System.Enum.GetValues(typeof(VRFPS.Core.AmmoType)))
+                if (t != VRFPS.Core.AmmoType.Shell12)
                 chest.MagazinePrefabs[(int)t] = WeaponPrefabBuilder.BuildMagazine(t);
             root.GetComponent<PlayerLoadout>().DroppedPrefab = BuildDropped();
             root.GetComponent<VRFPS.Sights.OpticDrops>().DroppedPrefab = BuildDroppedOptic();

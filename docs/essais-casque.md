@@ -123,3 +123,10 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - [ ] Visages de près au casque : yeux, peau, jointure du cou ; toujours fluide à plusieurs.
 - [ ] Accueil, bouton « Mise à jour » au casque : message lisible, page ouverte sur l'écran du PC.
 - [ ] Téléphone : recharger au doigt (fusil, pompe, précision, pistolet), marcher en même temps, FERMER, ACCROUPI.
+
+## Armes, chargeurs, silencieux (points 33 à 37)
+- [ ] Précision : tête = une balle, corps = deux.
+- [ ] Recul : une balle, puis une rafale, à une main et à deux. Trop fort, trop faible ?
+- [ ] Silencieux : le prendre au casier, l'approcher du bout du canon, tirer, le reprendre à la main.
+- [ ] Fusil d'assaut : tambour et petit chargeur au plastron (on prend bien celui qu'on vise ?), dans le puits, puis au sol.
+- [ ] Mitraillette : tenue (main sur la poignée), chargeur par-dessous, bouton d'armement à gauche, visée, à une main.

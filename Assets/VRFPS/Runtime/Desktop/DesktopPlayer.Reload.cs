@@ -42,19 +42,42 @@ namespace VRFPS.Desktop
         /// <summary>Balles des chargeurs qu'il reste (le premier est celui qu'on prendra), ou cartouches de la cartouchière, une entrée chacune.</summary>
         public List<int> Stock()
         {
+            if (!LoadsShells) return StockMags().ConvertAll(m => m.rounds);
             var all = new List<int>();
-            if (!_view) return all;
-            var spec = WeaponCatalog.Get(_view.Id);
-            if (spec.Feed == FeedKind.TubeShells)
-            {
-                int n = Creative ? 8 : Mathf.Min(16, _mags.Mirror.ChestShells);
-                for (int i = 0; i < n; i++) all.Add(1);
-                return all;
-            }
-            if (Creative) { all.Add(spec.MagazineSize); return all; }
-            foreach (var m in _mags.Mirror.PouchMags(spec.Ammo)) all.Add(m.Rounds);
-            all.Sort((a, b) => b.CompareTo(a));
+            int n = Creative ? 8 : Mathf.Min(16, _mags.Mirror.ChestShells);
+            for (int i = 0; i < n; i++) all.Add(1);
             return all;
+        }
+
+        /// <summary>Chargeurs qui vont dans cette arme, sorte et balles, les plus garnis d'abord (créatif : un de chaque, celui d'origine d'abord).</summary>
+        public List<(AmmoType type, int rounds)> StockMags()
+        {
+            var all = new List<(AmmoType type, int rounds)>();
+            if (!_view || LoadsShells) return all;
+            foreach (var type in WeaponCatalog.MagazinesFor(_view.Id))
+                if (Creative) all.Add((type, WeaponCatalog.MagazineCapacity(type)));
+                else foreach (var m in _mags.Mirror.PouchMags(type)) all.Add((type, m.Rounds));
+            if (!Creative) all.Sort((a, b) => b.rounds.CompareTo(a.rounds));
+            return all;
+        }
+
+        /// <summary>Le chargeur qu'on prend sans choisir.</summary>
+        AmmoType FirstMag()
+        {
+            var all = StockMags();
+            return all.Count > 0 ? all[0].type : WeaponCatalog.Get(_view.Id).Ammo;
+        }
+
+        /// <summary>Celui que montre la souris dans la rangée ; à défaut, le premier.</summary>
+        AmmoType PointedMag()
+        {
+            var all = StockMags();
+            for (int i = 0; i < all.Count; i++)
+            {
+                var r = StockRect(i, all.Count, Cam.pixelWidth, Cam.pixelHeight);
+                if (Pointer.x >= r.xMin - 3f && Pointer.x <= r.xMax + 3f) return all[i].type;
+            }
+            return FirstMag();
         }
 
         public bool LoadsShells => _view && WeaponCatalog.Get(_view.Id).Feed == FeedKind.TubeShells;
@@ -74,7 +97,7 @@ namespace VRFPS.Desktop
             if (!Reloading || !_view) return null;
             switch (Step)
             {
-                case ReloadStep.TakeOut: return Grown(ScreenRect(_view.Magazine ? _view.Magazine.transform : _view.MagWell, 4f));
+                case ReloadStep.TakeOut: return Grown(ScreenRect(_view.ShownMagazine ? _view.ShownMagazine.transform : _view.MagWell, 4f));
                 case ReloadStep.Insert: return Grown(PointRect(LoadsShells ? _view.LoadingPort.position : _view.MagWell.position));
                 case ReloadStep.Action: return Grown(LoadsShells || !_view.ActionZone ? PointRect(_view.transform.TransformPoint(_supportLocal)) : ZoneRect(_view.ActionZone));
                 default: return null;
@@ -151,7 +174,6 @@ namespace VRFPS.Desktop
             var item = view.Item;
             var h = FreeHand;
             bool tube = LoadsShells;
-            var ammo = WeaponCatalog.Get(view.Id).Ammo;
             _stopReload = false;
             DropSupport();
             if (HoldsAnything(h)) { Say("Main prise (E pour poser)"); yield return Support(); yield break; }
@@ -163,7 +185,7 @@ namespace VRFPS.Desktop
             WaitBelow(h);
             yield return Until(() => _inspect >= 1f, 1f);
             if (tube) yield return ShellsByHand(view, h);
-            else yield return MagazineByHand(view, h, ammo);
+            else yield return MagazineByHand(view, h);
             yield return Until(() => Chamber == null || tube || !Chamber.Inserted.IsNone, 0.5f);
             while (Going(view) && Chamber != null && !Chamber.ReadyToFire && (tube ? Chamber.TubeRounds > 0 : !Chamber.Inserted.IsNone && _mags.Mirror.LoadedRounds(item) > 0))
                 yield return PullByHand(view, h);
@@ -174,7 +196,7 @@ namespace VRFPS.Desktop
             yield return Support();
         }
 
-        IEnumerator MagazineByHand(WeaponView view, HandSide h, AmmoType ammo)
+        IEnumerator MagazineByHand(WeaponView view, HandSide h)
         {
             var item = view.Item;
             while (Going(view) && _wells.IsInserted(item))
@@ -206,6 +228,7 @@ namespace VRFPS.Desktop
                 if (Stock().Count == 0) { Say("Plus de chargeur"); _stopReload = true; yield break; }
                 yield return Press(view, FirstStock);
                 if (!Going(view)) yield break;
+                var ammo = PointedMag();
                 yield return MoveHand(h, () => OnBody(PouchPoint(ammo)), 0.12f);
                 _pad.SetGrip(h, true);
                 yield return Until(() => _chest.HandMagView(h), 0.5f);
@@ -241,7 +264,7 @@ namespace VRFPS.Desktop
         Rect? FirstStock()
         {
             var cam = Cam;
-            // Toute la rangée répond : on prend toujours le premier, le plus garni.
+            // Toute la rangée répond : celui qu'on touche (de cette sorte, le plus garni).
             int n = Stock().Count;
             if (n == 0) return null;
             Rect a = StockRect(0, n, cam.pixelWidth, cam.pixelHeight), b = StockRect(n - 1, n, cam.pixelWidth, cam.pixelHeight);

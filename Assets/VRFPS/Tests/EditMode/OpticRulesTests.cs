@@ -44,6 +44,26 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Suppressor_OnTheBarrel_LeavesTheSightAlone()
+        {
+            var rifle = New(WeaponId.Rifle);
+            Assert.IsTrue(OpticRules.Fits(rifle, Optic.Suppressor));
+            Assert.IsFalse(OpticRules.Fits(rifle, Optic.Scope4x), "rail déjà pris");
+            Assert.IsTrue(OpticRules.TryAttach(rifle, Optic.Suppressor, 0f));
+            Assert.IsTrue(rifle.Suppressed);
+            Assert.AreEqual(Optic.RedDot, rifle.Optic);
+            Assert.IsFalse(OpticRules.Fits(rifle, Optic.Suppressor));
+            Assert.AreEqual(Optic.RedDot, OpticRules.Detach(rifle));
+            Assert.IsTrue(rifle.Suppressed, "retirer le viseur laisse le silencieux");
+            var net = VRFPS.Net.WeaponSlotNet.From(rifle);
+            Assert.IsTrue(net.Suppressed);
+            Assert.IsTrue(OpticRules.Unscrew(rifle));
+            Assert.IsFalse(OpticRules.Unscrew(rifle));
+            Assert.AreNotEqual(net, VRFPS.Net.WeaponSlotNet.From(rifle), "les autres joueurs le voient");
+            Assert.IsFalse(OpticRules.TryAttach(New(WeaponId.Shotgun), Optic.Suppressor, 0f), "pas sur la pompe");
+        }
+
+        [Test]
         public void Names()
         {
             Assert.AreEqual("Vision nocturne", WeaponCatalog.OpticName(Optic.NightVision));

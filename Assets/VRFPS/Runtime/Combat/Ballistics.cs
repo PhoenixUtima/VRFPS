@@ -62,9 +62,9 @@ namespace VRFPS.Combat
 
         /// <summary>Une balle (ou un plomb) : blesse ce qu'elle touche en premier et note l'impact.</summary>
         public static void Pellet(WeaponSpec spec, Vector3 origin, Vector3 direction, ICombatant shooter, ulong shooterId,
-            List<Vector3> points, List<Vector3> normals, List<byte> kinds)
+            List<Vector3> points, List<Vector3> normals, List<byte> kinds, float loud = 1f)
         {
-            foreach (var c in s_all) if (c is Bot b && c != shooter && shooter != null && Enemies(shooter, c)) b.ServerHears(origin);
+            foreach (var c in s_all) if (c is Bot b && c != shooter && shooter != null && Enemies(shooter, c)) b.ServerHears(origin, loud);
             bool wall = Scenery(origin, direction, MaxRange, out var hit);
             float reach = wall ? hit.distance : MaxRange;
             ICombatant body = null;

@@ -66,11 +66,11 @@ namespace VRFPS.Audio.Synth
             var list = new List<SoundDef>();
 
             // ---------- Tirs ----------
-            foreach (var w in new[] { WeaponId.Pistol, WeaponId.Rifle, WeaponId.Shotgun, WeaponId.Sniper })
+            foreach (var w in new[] { WeaponId.Pistol, WeaponId.Rifle, WeaponId.Shotgun, WeaponId.Sniper, WeaponId.Smg })
             {
                 var p = GunSynth.Params(w);
                 var weapon = w;
-                float vol = w switch { WeaponId.Pistol => 0.8f, WeaponId.Rifle => 0.9f, _ => 1f };
+                float vol = w switch { WeaponId.Pistol => 0.8f, WeaponId.Smg => 0.8f, WeaponId.Rifle => 0.9f, _ => 1f };
                 list.Add(new SoundDef
                 {
                     Id = Acoustics.ShotSound(w), Folder = "Shots", Variants = 3, Duration = p.Duration,
@@ -82,6 +82,17 @@ namespace VRFPS.Audio.Synth
                     Id = Acoustics.FarShotSound(w), Folder = "Shots", Variants = 2, Duration = p.FarDuration,
                     Render = (b, v, r) => GunSynth.Render(b, weapon, v, r, far: true),
                     Volume = vol, MinDistance = 6f, MaxDistance = 600f, PitchJitter = 0.03f, VolumeJitter = 0.06f, Importance = 85, MaxInstances = 4,
+                });
+            }
+
+            foreach (var w in new[] { WeaponId.Pistol, WeaponId.Rifle, WeaponId.Sniper })
+            {
+                var weapon = w;
+                list.Add(new SoundDef
+                {
+                    Id = Acoustics.QuietShotSound(w), Folder = "Shots", Variants = 2, Duration = 0.5f,
+                    Render = (b, v, r) => GunSynth.RenderQuiet(b, weapon, v, r),
+                    Volume = 0.5f, MinDistance = 2f, MaxDistance = 90f, PitchJitter = 0.03f, VolumeJitter = 0.06f, Importance = 88, MaxInstances = 6,
                 });
             }
 

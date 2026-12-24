@@ -77,8 +77,8 @@ namespace VRFPS.EditorTools
             CaptureRange();
         }
 
-        /// <summary>Chaque arme et chaque viseur, de profil et de trois quarts, sur fond neutre.</summary>
-        public static void CaptureArmory()
+        /// <summary>Scène vide éclairée comme un atelier.</summary>
+        static Camera Studio()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
@@ -96,9 +96,45 @@ namespace VRFPS.EditorTools
             fill.intensity = 0.6f;
             fill.color = new Color(0.75f, 0.82f, 1f);
             fill.transform.rotation = Quaternion.Euler(20f, 60f, 0f);
-            var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+            return MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+        }
 
-            foreach (var name in new[] { "Pistol", "Rifle", "Shotgun", "Sniper" })
+        /// <summary>Mitraillette, chargeurs du fusil d'assaut, silencieux.</summary>
+        public static void CaptureNewArms()
+        {
+            var cam = Studio();
+            var muffler = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Optics/Suppressor.prefab");
+            void Gun(string name, VRFPS.Core.AmmoType? mag, bool quiet, string shot)
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{name}.prefab"));
+                var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
+                view.ShowMagazine(mag);
+                if (quiet)
+                {
+                    var m = (GameObject)PrefabUtility.InstantiatePrefab(muffler);
+                    m.transform.SetParent(view.transform, false);
+                    view.Screw(m.GetComponent<VRFPS.Sights.OpticView>());
+                }
+                var b = Bounds(go);
+                float dist = b.extents.magnitude / Mathf.Tan(15f * Mathf.Deg2Rad) * 0.85f;
+                Shoot(cam, b.center + new Vector3(dist, 0f, 0f), b.center, $"new_{shot}_side", 30f);
+                Shoot(cam, b.center + new Vector3(-0.55f, 0.35f, -0.6f).normalized * dist * 0.75f, b.center + new Vector3(0f, 0f, b.extents.z * 0.15f), $"new_{shot}_3q", 30f);
+                Object.DestroyImmediate(go);
+            }
+            Gun("Smg", VRFPS.Core.AmmoType.Smg9, false, "smg");
+            Gun("Smg", null, true, "smg_quiet_nomag");
+            Gun("Rifle", VRFPS.Core.AmmoType.RifleDrum, false, "rifle_drum");
+            Gun("Rifle", VRFPS.Core.AmmoType.RifleShort, true, "rifle_short_quiet");
+            Gun("Pistol", VRFPS.Core.AmmoType.Pistol9, true, "pistol_quiet");
+            Gun("Sniper", VRFPS.Core.AmmoType.Sniper308, true, "sniper_quiet");
+        }
+
+        /// <summary>Chaque arme et chaque viseur, de profil et de trois quarts, sur fond neutre.</summary>
+        public static void CaptureArmory()
+        {
+            var cam = Studio();
+
+            foreach (var name in new[] { "Pistol", "Rifle", "Shotgun", "Sniper", "Smg" })
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{name}.prefab");
                 if (!prefab) continue;
@@ -130,7 +166,7 @@ namespace VRFPS.EditorTools
                 }
                 Object.DestroyImmediate(h);
             }
-            foreach (var name in new[] { "RedDot", "Holo", "Scope4x", "Scope8x", "NightVision", "Thermal" })
+            foreach (var name in new[] { "RedDot", "Holo", "Scope4x", "Scope8x", "NightVision", "Thermal", "Suppressor" })
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{name}.prefab");
                 if (!prefab) continue;

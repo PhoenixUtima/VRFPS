@@ -246,7 +246,7 @@ namespace VRFPS.EditorTools
 
         /// <summary>
         /// Le casier de viseurs du coin équipement, derrière le joueur à son apparition, ouvert vers lui (R3) : meuble bas,
-        /// six cases (deux colonnes, trois rangées) (planches, cloisons, fond), le nom du viseur sous chaque case.
+        /// huit cases (deux colonnes, quatre rangées) (planches, cloisons, fond), le nom du viseur sous chaque case.
         /// </summary>
         static void BuildLockers(Transform parent)
         {
@@ -265,7 +265,7 @@ namespace VRFPS.EditorTools
                 float x = (c - OpticLocker.Columns * 0.5f) * OpticLocker.SlotSpacing;
                 k.Box(1, new Vector3(x, (low + top) * 0.5f, zc), new Vector3(0.015f, top - low, d - 0.02f), 0.002f);     // cloisons
             }
-            var names = new[] { "POINT ROUGE", "HOLO", "LUNETTE ×4", "LUNETTE ×8", "VISION NOCT.", "THERMIQUE" };
+            var names = new[] { "POINT ROUGE", "HOLO", "LUNETTE ×4", "LUNETTE ×8", "VISION NOCT.", "THERMIQUE", "SILENCIEUX" };
             {
                 var player = new Vector3(RigSpawn.x, 0f, RigSpawn.z);
                 var pos = player + new Vector3(0.2f, 0f, -1.2f);
@@ -307,7 +307,7 @@ namespace VRFPS.EditorTools
         {
             int n = System.Enum.GetValues(typeof(WeaponId)).Length;
             float width = WeaponRack.Width, top = WeaponRack.LowestGrip + (n - 1) * WeaponRack.SlotSpacing + 0.3f;
-            const float panelZ = 0.1f, panelBottom = 0.5f;
+            const float panelZ = 0.1f, panelBottom = 0.4f;
             var k = new MeshKit();
             k.Box(0, new Vector3(0f, 0.03f, 0.05f), new Vector3(width, 0.06f, 0.36f), 0.006f);                   // socle
             for (int sx = -1; sx <= 1; sx += 2)
@@ -319,7 +319,7 @@ namespace VRFPS.EditorTools
                 foreach (float x in new[] { WeaponRack.GripX - 0.18f, WeaponRack.GripX + 0.42f })
                     k.Box(1, new Vector3(x, y, panelZ * 0.5f), new Vector3(0.025f, 0.025f, panelZ), 0.003f);       // crochets
             }
-            var labels = new[] { "PISTOLET", "FUSIL", "POMPE", "PRÉCISION" };
+            var labels = new[] { "PISTOLET", "FUSIL", "POMPE", "PRÉCISION", "MITRAILLETTE" };
             {
                 float laneX = (EquipmentLane - 2) * LaneWidth;
                 var pos = new Vector3(laneX + 1.2f, 0f, -1.2f);

@@ -38,6 +38,8 @@ namespace VRFPS.Weapons
         {
             AmmoType.Pistol9 => new Bounds(new Vector3(0f, -0.06f, 0f), new Vector3(0.036f, 0.12f, 0.027f)),
             AmmoType.Rifle556 => new Bounds(new Vector3(0.02f, -0.095f, 0f), new Vector3(0.08f, 0.19f, 0.027f)),
+            AmmoType.Smg9 => new Bounds(new Vector3(0f, -0.1f, 0f), new Vector3(0.036f, 0.2f, 0.027f)),
+            AmmoType.RifleDrum => new Bounds(new Vector3(0.012f, -0.085f, 0f), new Vector3(0.11f, 0.17f, 0.046f)),
             _ => new Bounds(new Vector3(0f, -0.045f, 0f), new Vector3(0.074f, 0.09f, 0.025f)),
         };
 

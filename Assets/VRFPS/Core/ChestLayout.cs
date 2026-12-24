@@ -36,6 +36,8 @@ namespace VRFPS.Core
         public const float PlateForward = 0f;
         /// <summary>Écart entre deux poches voisines (m).</summary>
         public const float PouchPitch = 0.075f;
+        /// <summary>Largeur de la rangée au plus (m) : au-delà de cinq poches, elles se serrent.</summary>
+        public const float MaxRow = 0.34f;
         /// <summary>Chargeurs au plus dans une poche.</summary>
         public const int PouchCapacity = AmmoSettings.MaxMagsPerType;
         /// <summary>Distance de prise d'une poche par défaut (m) : main dedans ; réglable (BodyFit.PouchReach).</summary>
@@ -59,7 +61,7 @@ namespace VRFPS.Core
             WeaponInventory.IsHand(l) || l == WeaponLocation.BackLeft || l == WeaponLocation.BackRight || l == WeaponLocation.Thigh;
 
         static bool HasDetachableMag(AmmoType t) =>
-            WeaponCatalog.All.Any(s => s.Ammo == t && s.Feed == FeedKind.DetachableMag);
+            t != AmmoType.Shell12;
 
         /// <summary>
         /// Types qui ont une poche : ceux des armes portées et ceux des chargeurs possédés (en poche ou en main),
@@ -82,9 +84,9 @@ namespace VRFPS.Core
         public static IReadOnlyList<ChestPouch> Pouches(IReadOnlyList<AmmoType> types)
         {
             var pouches = new ChestPouch[types.Count];
-            float first = -(types.Count - 1) * 0.5f * PouchPitch;
+            float pitch = Mathf.Min(PouchPitch, MaxRow / Mathf.Max(1, types.Count - 1)), first = -(types.Count - 1) * 0.5f * pitch;
             for (int i = 0; i < types.Count; i++)
-                pouches[i] = new ChestPouch(types[i], new Vector3(first + i * PouchPitch, -PlateDrop, PlateForward));
+                pouches[i] = new ChestPouch(types[i], new Vector3(first + i * pitch, -PlateDrop, PlateForward));
             return pouches;
         }
 
@@ -113,6 +115,13 @@ namespace VRFPS.Core
             return -1;
         }
 
+        /// <summary>La main est plus près d'un autre chargeur qui va aussi dans cette arme (tambour, petit chargeur) : c'est celui-là qu'elle veut.</summary>
+        static bool Chosen(Vector3 palm, Vector3 head, Quaternion bodyYaw, IReadOnlyList<ChestPouch> pouches, Func<AmmoType, bool> hasMag, AmmoType preferred, float reach)
+        {
+            int near = TakeTarget(palm, head, bodyYaw, pouches, hasMag, null, reach);
+            return near >= 0 && WeaponCatalog.SameWell(pouches[near].Type, preferred);
+        }
+
         /// <summary>
         /// Poche où la main prend un chargeur, ou −1 : seulement une poche non vide à portée (main dedans). Si plusieurs
         /// le sont, celle de l'arme tenue (<paramref name="preferred"/>, P6), sinon la plus proche.
@@ -120,7 +129,7 @@ namespace VRFPS.Core
         public static int TakeTarget(Vector3 palm, Vector3 head, Quaternion bodyYaw, IReadOnlyList<ChestPouch> pouches,
             Func<AmmoType, bool> hasMag, AmmoType? preferred, float reach = PouchReach)
         {
-            if (preferred.HasValue)
+            if (preferred.HasValue && !Chosen(palm, head, bodyYaw, pouches, hasMag, preferred.Value, reach))
             {
                 int i = IndexOf(pouches, preferred.Value);
                 if (i >= 0 && hasMag(preferred.Value) && Vector3.Distance(palm, head + bodyYaw * pouches[i].Local) <= reach) return i;

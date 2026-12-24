@@ -166,7 +166,7 @@ namespace VRFPS.Weapons
             _strips++;
             _stripAt = Time.time;
             ushort id = NextId();
-            Spawn(id, m.Type, pos, rot, vel);
+            Spawn(id, WeaponCatalog.RoundOf(m.Type), pos, rot, vel);
             _mags.RequestStripRound(hand, id, pos, vel);
             Haptics.Pulse(hand, 0.2f, 0.02f);
             ManeuverSounds.Play(this, SoundId.SlideRelease, pos, 0.25f);
@@ -259,9 +259,10 @@ namespace VRFPS.Weapons
         {
             if (!IsOwner || !view) return 0;
             var spec = WeaponCatalog.Get(model);
-            if (!Prefab(spec.Ammo)) return 0;
+            var round = WeaponCatalog.RoundOf(spec.Ammo);
+            if (!Prefab(round)) return 0;
             ushort id = NextId();
-            SpawnAtPort(id, spec.Ammo, view, model);
+            SpawnAtPort(id, round, view, model);
             return id;
         }
 
@@ -328,7 +329,7 @@ namespace VRFPS.Weapons
             var v = _rig ? _rig.Current : null;
             if (!v || !v.ChamberPort || v.Item.IsNone || !HandHoldsWeapon(Other(hand)) || HandHoldsWeapon(hand)) return false;
             var spec = WeaponCatalog.Get(v.Id);
-            if (spec.Feed == FeedKind.TubeShells || spec.Ammo != type) return false;
+            if (spec.Feed == FeedKind.TubeShells || WeaponCatalog.RoundOf(spec.Ammo) != type) return false;
             var palm = _avatar.Hand(hand);
             if (!palm || Vector3.Distance(palm.position, v.ChamberPort.position) > ChamberReach) return false;
             var c = _mags.Mirror.Chamber(v.Item);
@@ -354,7 +355,7 @@ namespace VRFPS.Weapons
             }
             var m = _mags.Mirror.InHand(magHand);
             var view = _chest.HandMagView(magHand);
-            if (m == null || !view || m.Type != type || m.Rounds >= m.Capacity) return false;
+            if (m == null || !view || WeaponCatalog.RoundOf(m.Type) != type || m.Rounds >= m.Capacity) return false;
             var palm = _avatar.Hand(hand);
             if (!palm) return false;
             if (Vector3.Distance(palm.position, view.transform.position) > ReturnReach)

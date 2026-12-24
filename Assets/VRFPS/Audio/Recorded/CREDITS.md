@@ -55,3 +55,8 @@ Source : Freesound (versions d'écoute HQ), licence CC0 1.0 (<https://creativeco
 | ShotRifleFar_1.wav | ShotRifleFar | dérivé de ShotRifle_1.wav | — | — | CC0 1.0 | passe-bas, un écho léger, fondu de sortie |
 | ShotShotgunFar_1.wav | ShotShotgunFar | dérivé de ShotShotgun_1.wav | — | — | CC0 1.0 | passe-bas, un écho léger, fondu de sortie |
 | ShotSniperFar_1.wav | ShotSniperFar | dérivé de ShotSniper_1.wav | — | — | CC0 1.0 | passe-bas, un écho léger, fondu de sortie |
+| ShotSmg_1.wav | ShotSmg | dérivé de ShotPistol_1.wav | — | — | CC0 1.0 | un peu plus aigu, extinction plus rapide |
+| ShotSmgFar_1.wav | ShotSmgFar | dérivé de ShotPistol_1.wav | — | — | CC0 1.0 | idem, passe-bas, un écho léger |
+| ShotPistolQuiet_1.wav | ShotPistolQuiet | dérivé de ShotPistol_1.wav | — | — | CC0 1.0 | passe-bas, sans écho, extinction rapide (silencieux) |
+| ShotRifleQuiet_1.wav | ShotRifleQuiet | dérivé de ShotRifle_1.wav | — | — | CC0 1.0 | passe-bas, sans écho, extinction rapide (silencieux) |
+| ShotSniperQuiet_1.wav | ShotSniperQuiet | dérivé de ShotSniper_1.wav | — | — | CC0 1.0 | passe-bas, sans écho, extinction rapide (silencieux) |

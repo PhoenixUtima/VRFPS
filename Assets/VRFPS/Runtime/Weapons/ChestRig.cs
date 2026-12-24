@@ -32,7 +32,7 @@ namespace VRFPS.Weapons
         /// </summary>
         public GameObject Pouch;
         /// <summary>Modèles de chargeur, par <see cref="AmmoType"/> (Shell12 reste vide).</summary>
-        public MagazineView[] MagazinePrefabs = new MagazineView[4];
+        public MagazineView[] MagazinePrefabs = new MagazineView[System.Enum.GetValues(typeof(AmmoType)).Length];
 
         PlayerAvatar _avatar;
         HolsterRig _holsters;

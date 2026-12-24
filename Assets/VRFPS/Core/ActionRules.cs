@@ -58,6 +58,7 @@ namespace VRFPS.Core
         {
             WeaponId.Pistol => new ActionRule(0.040f, 0.045f),
             WeaponId.Rifle => new ActionRule(0.040f, 0.070f),
+            WeaponId.Smg => new ActionRule(0.040f, 0.065f),
             WeaponId.Shotgun => new ActionRule(0.060f, 0.085f),
             _ => new ActionRule(0.060f, 0.090f, 60f),
         };

@@ -356,7 +356,9 @@ namespace VRFPS.Audio
 
         void OnShot(WeaponFiring f, WeaponId weapon, Vector3 muzzle, Vector3 direction)
         {
-            PlayShot(weapon, muzzle, 1f);
+            var view = f ? f.ViewFor(weapon, muzzle) : null;
+            if (view && view.Suppressor) PlayPropagated(Acoustics.QuietShotSound(weapon), muzzle, 1f);
+            else PlayShot(weapon, muzzle, 1f);
             foreach (var c in ShotCycle.For(weapon)) AddWeaponCue(f, weapon, c.Time, c.Id);
             if (!Sfx.AutoCasings || !VRFPS.Fx.FxRules.EjectsOnShot(weapon)) return; // fusil à pompe : douille éjectée au pompage
 
@@ -439,6 +441,8 @@ namespace VRFPS.Audio
                     var before = _lastLoadout.Get(item).Optic;
                     var after = loadout.Get(item).Optic;
                     if (before != after) PlayNow(after == Optic.None ? SoundId.OpticDetach : SoundId.OpticAttach, RailPosition(item), 1f, true, 1f);
+                    bool quiet = loadout.Get(item).Suppressed;
+                    if (quiet != _lastLoadout.Get(item).Suppressed) PlayNow(quiet ? SoundId.OpticAttach : SoundId.OpticDetach, RailPosition(item), 1f, true, 0.85f);
                 }
                 _lastLoadout = loadout;
             }

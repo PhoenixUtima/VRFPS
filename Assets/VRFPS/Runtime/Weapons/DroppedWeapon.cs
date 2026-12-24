@@ -76,6 +76,7 @@ namespace VRFPS.Weapons
             s.Optic = w.Slot.Optic;
             s.RailPos = w.Slot.RailPos;
             s.Mode = w.Slot.Mode;
+            s.Suppressed = w.Slot.Suppressed;
             return s;
         }
 
@@ -163,8 +164,7 @@ namespace VRFPS.Weapons
             var chamber = _mags ? _mags.Mirror.Chamber(Item) : null;
             ActionAnimator.ShowAtRest(View, chamber);
             if (!View.Magazine) return;
-            bool inserted = chamber == null || !chamber.Inserted.IsNone;
-            if (View.Magazine.activeSelf != inserted) View.Magazine.SetActive(inserted);
+            View.ShowMagazine(_mags ? _mags.Mirror.InsertedType(Item, View.Id) : WeaponCatalog.Get(View.Id).Ammo);
         }
 
         /// <summary>Preneur, juste après l'avoir ramassée : cache la copie en attendant sa disparition.</summary>

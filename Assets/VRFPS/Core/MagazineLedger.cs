@@ -126,6 +126,8 @@ namespace VRFPS.Core
             foreach (AmmoType type in System.Enum.GetValues(typeof(AmmoType)))
             {
                 int n = Settings.StartMags(type);
+                // Arme qu'on n'a pas au départ : ses chargeurs seulement si on la porte (créatif : de tout).
+                if (type > AmmoType.Sniper308 && Settings.Mode != GameMode.Creative && !_chambers.Exists(c => WeaponCatalog.Accepts(c.Model, type))) n = 0;
                 int capacity = n > 0 ? WeaponCatalog.MagazineCapacity(type) : 0;
                 for (int i = 0; i < n; i++)
                 {
@@ -152,6 +154,14 @@ namespace VRFPS.Core
             int n = 0;
             foreach (var m in _mags) if (m.Where == MagLocation.Chest && m.Type == type) n += m.Rounds;
             return n;
+        }
+
+        /// <summary>Sorte du chargeur engagé dans cette arme ; null sans chargeur, celui d'origine pour une arme inconnue.</summary>
+        public AmmoType? InsertedType(ItemId weapon, WeaponId model)
+        {
+            var c = Chamber(weapon);
+            if (c == null) return WeaponCatalog.Get(model).Ammo;
+            return Mag(c.Inserted)?.Type ?? (c.Inserted.IsNone ? (AmmoType?)null : WeaponCatalog.Get(model).Ammo);
         }
 
         bool IsTube(ChamberState c) => WeaponCatalog.Get(c.Model).Feed == FeedKind.TubeShells;
@@ -236,7 +246,7 @@ namespace VRFPS.Core
         /// <summary>Balle chambrée éjectée par une manœuvre : cartouche au sol, ramassable (E11, pompe comprise).</summary>
         void EjectLoose(ChamberState c)
         {
-            _loose[(int)WeaponCatalog.Get(c.Model).Ammo]++;
+            _loose[(int)WeaponCatalog.RoundOf(WeaponCatalog.Get(c.Model).Ammo)]++;
         }
 
         /// <summary>
@@ -294,7 +304,7 @@ namespace VRFPS.Core
             var m = InHand(hand);
             var c = Chamber(weapon);
             if (m == null || c == null || IsTube(c) || !c.Inserted.IsNone) return false;
-            if (m.Type != WeaponCatalog.Get(c.Model).Ammo) return false;
+            if (!WeaponCatalog.Accepts(c.Model, m.Type)) return false;
             m.Where = MagLocation.InWeapon;
             m.Weapon = weapon;
             m.Slot = 0;
@@ -442,7 +452,7 @@ namespace VRFPS.Core
         public bool StripRound(HandSide hand, out AmmoType type)
         {
             var m = InHand(hand);
-            type = m?.Type ?? default;
+            type = m != null ? WeaponCatalog.RoundOf(m.Type) : default;
             if (m == null || m.Rounds <= 0) return false;
             m.Rounds--;
             _loose[(int)type]++;
@@ -473,7 +483,7 @@ namespace VRFPS.Core
             var c = Chamber(weapon);
             var t = RoundInHand(hand);
             if (c == null || !t.HasValue || IsTube(c) || !c.Inserted.IsNone || c.Chambered) return false;
-            if (WeaponCatalog.Get(c.Model).Ammo != t.Value) return false;
+            if (WeaponCatalog.RoundOf(WeaponCatalog.Get(c.Model).Ammo) != t.Value) return false;
             if (ActionRules.HasBoltCatch(c.Model) && !c.BoltLocked) return false;
             c.Chambered = true;
             c.Spent = false;
@@ -487,7 +497,7 @@ namespace VRFPS.Core
         {
             var t = RoundInHand(hand);
             var m = InHand(magHand);
-            if (!t.HasValue || m == null || m.Type != t.Value || m.Rounds >= m.Capacity) return false;
+            if (!t.HasValue || m == null || WeaponCatalog.RoundOf(m.Type) != t.Value || m.Rounds >= m.Capacity) return false;
             m.Rounds++;
             SetRound(hand, null);
             return true;
@@ -509,7 +519,9 @@ namespace VRFPS.Core
         {
             var c = Chamber(weapon);
             if (c == null) return default;
-            return new AmmoState(LoadedRounds(weapon), c.Chambered, ChestRounds(WeaponCatalog.Get(c.Model).Ammo));
+            int reserve = 0;
+            foreach (var type in WeaponCatalog.MagazinesFor(c.Model)) reserve += ChestRounds(type);
+            return new AmmoState(LoadedRounds(weapon), c.Chambered, reserve);
         }
 
         // ---------- E3 : plastron, main, sol ----------

@@ -7,8 +7,10 @@ namespace VRFPS.Audio
     public enum SoundId
     {
         // Tirs (proches, avec écho des buttes) et versions lointaines (pour les tireurs éloignés).
-        ShotPistol = 0, ShotRifle = 1, ShotShotgun = 2, ShotSniper = 3,
-        ShotPistolFar = 10, ShotRifleFar = 11, ShotShotgunFar = 12, ShotSniperFar = 13,
+        ShotPistol = 0, ShotRifle = 1, ShotShotgun = 2, ShotSniper = 3, ShotSmg = 4,
+        ShotPistolFar = 10, ShotRifleFar = 11, ShotShotgunFar = 12, ShotSniperFar = 13, ShotSmgFar = 17,
+        // Avec un silencieux : une seule version, qui porte peu.
+        ShotPistolQuiet = 14, ShotRifleQuiet = 15, ShotSniperQuiet = 16,
 
         // Mécanique des armes.
         MagOutPistol = 20, MagInPistol = 21, SlideRelease = 22,

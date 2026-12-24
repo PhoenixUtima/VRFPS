@@ -35,6 +35,7 @@ namespace VRFPS.UI
             Core.Optic.Scope8x => "Lunette ×8",
             Core.Optic.NightVision => "Vision nocturne ×4",
             Core.Optic.Thermal => "Thermique ×3",
+            Core.Optic.Suppressor => "Silencieux",
             _ => "Mire",
         };
 

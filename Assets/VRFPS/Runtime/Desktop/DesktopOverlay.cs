@@ -64,7 +64,7 @@ namespace VRFPS.Desktop
             if (_help && !TouchControls.Wanted) Label(new Rect(unit, unit, w - 2f * unit, unit * 7f), Help, _text);
         }
 
-        static readonly string[] OpticNames = { "", "Point rouge", "Holographique", "Lunette x4", "Lunette x8", "Vision nocturne", "Thermique" };
+        static readonly string[] OpticNames = { "", "Point rouge", "Holographique", "Lunette x4", "Lunette x8", "Vision nocturne", "Thermique", "Silencieux" };
         public static string NameOf(Core.Optic o) => (int)o < OpticNames.Length ? OpticNames[(int)o] : o.ToString();
 
         void ShowInspect(float w, float h)
@@ -72,6 +72,8 @@ namespace VRFPS.Desktop
             var at = Event.current.mousePosition;
             var choices = Player.InspectChoices();
             var mounted = Player.MountedRect();
+            var muffler = Player.MufflerRect();
+            if (muffler is Rect mr && mr.Contains(at) || !mounted.HasValue) mounted = muffler;
             bool on = mounted.HasValue && mounted.Value.Contains(at);
             for (int i = 0; i < choices.Count; i++)
             {
@@ -83,7 +85,7 @@ namespace VRFPS.Desktop
             if (Player.Dragged != null) { if (Player.OverWeapon && Player.WeaponRect() is Rect gun) Frame(gun, Amber); }
             else if (on) Frame(mounted.Value, Amber);
             string text = Player.Dragged != null ? Player.OverWeapon ? "Lâcher : le monter sur l'arme" : "Glisser sur l'arme pour le monter, lâcher ailleurs pour le ranger"
-                : mounted.HasValue ? "Glisser le viseur hors de l'arme" + (choices.Count > 0 ? ", ou un autre dessus" : "") : choices.Count > 0 ? "Glisser un viseur sur l'arme" : "Aucun viseur dans l'inventaire";
+                : mounted.HasValue ? "Glisser hors de l'arme" + (choices.Count > 0 ? ", ou un accessoire dessus" : "") : choices.Count > 0 ? "Glisser un accessoire sur l'arme" : "Aucun accessoire dans l'inventaire";
             Label(new Rect(0f, h * 0.755f, w, h * 0.05f), text + (TouchControls.Wanted ? "" : "        I  fermer"), _center);
         }
 
@@ -102,6 +104,7 @@ namespace VRFPS.Desktop
             var step = Player.Step;
             var stock = Player.Stock();
             bool shells = Player.LoadsShells;
+            var kinds = Player.StockMags();
             float beat = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 6f);
             var lit = new Color(Amber.r, Amber.g, Amber.b, beat);
             for (int i = 0; i < stock.Count; i++)
@@ -110,6 +113,8 @@ namespace VRFPS.Desktop
                 Fill(r, new Color(0.08f, 0.09f, 0.1f, 0.8f));
                 // Un petit chargeur (ou une cartouche) dessiné, et ses balles.
                 float bw = r.width * (shells ? 0.34f : 0.42f), bh = r.height * 0.56f;
+                if (!shells && kinds[i].type == Core.AmmoType.RifleDrum) bw = r.width * 0.8f;
+                if (!shells && kinds[i].type == Core.AmmoType.RifleShort) bh *= 0.5f;
                 var body = new Rect(r.center.x - bw * 0.5f, r.y + r.height * 0.08f, bw, bh);
                 Fill(body, shells ? new Color(0.62f, 0.16f, 0.10f) : new Color(0.36f, 0.38f, 0.40f));
                 Fill(shells ? new Rect(body.x, body.yMax - bh * 0.24f, bw, bh * 0.24f) : new Rect(body.x + bw * 0.12f, body.y - 3f, bw * 0.76f, 5f), new Color(0.85f, 0.66f, 0.32f));

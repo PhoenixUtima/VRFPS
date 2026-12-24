@@ -86,11 +86,11 @@ namespace VRFPS.UI
 
         // ---------- Contenu ----------
 
-        static string ArmText(WeaponId? arm, Optic optic)
+        static string ArmText(WeaponId? arm, Optic optic, bool quiet)
         {
             if (!(arm is WeaponId w)) return "Pistolet seul";
             string text = WeaponCatalog.Get(w).DisplayName;
-            return optic == Optic.None ? text : text + " + " + OpticName(optic);
+            return (optic == Optic.None ? text : text + " + " + OpticName(optic)) + (quiet ? " + silencieux" : "");
         }
 
         static string OpticName(Optic o) => o switch
@@ -127,8 +127,8 @@ namespace VRFPS.UI
                 list.Append("<color=#").Append(side).Append('>').Append(mine ? "Toi" : "Joueur " + (p.Spot + 1)).Append("</color>").Append(p.Host ? "  (hôte)" : "");
                 if (arms && Director.Body(p.Id) is Component body && body.TryGetComponent(out Weapons.PlayerLoadout loadout))
                 {
-                    MatchDirector.StartArm(loadout, out var arm, out var optic);
-                    list.Append("<color=#8D8A84>  ").Append(ArmText(arm, optic)).Append("</color>");
+                    MatchDirector.StartArm(loadout, out var arm, out var optic, out bool quiet);
+                    list.Append("<color=#8D8A84>  ").Append(ArmText(arm, optic, quiet)).Append("</color>");
                 }
                 if (!p.Host) list.Append(p.Ready ? "<color=#F08A24>  PRÊT</color>" : "<color=#8D8A84>  …</color>");
                 list.Append('\n');
@@ -140,8 +140,8 @@ namespace VRFPS.UI
             Set(_say, Host ? n > 1 ? $"{ready - 1} sur {n - 1} prêt{(ready > 2 ? "s" : "")}. Tu lances quand tu veux." : "Tu lances quand tu veux." : "L'hôte lancera la partie.");
             if (arms && PlayerAvatar.Local.TryGetComponent(out Weapons.PlayerLoadout own))
             {
-                MatchDirector.StartArm(own, out var arm, out var optic);
-                Set(_arm, "Tu pars avec : pistolet" + (arm.HasValue ? " et " + ArmText(arm, optic).ToLowerInvariant() : " seul") + "\n<size=80%><color=#8D8A84>Change d'arme au râtelier, de viseur au casier.</color></size>");
+                MatchDirector.StartArm(own, out var arm, out var optic, out bool quiet);
+                Set(_arm, "Tu pars avec : pistolet" + (arm.HasValue ? " et " + ArmText(arm, optic, quiet).ToLowerInvariant() : " seul") + "\n<size=80%><color=#8D8A84>Change d'arme au râtelier, de viseur au casier.</color></size>");
             }
             else Set(_arm, mode == MatchMode.Free ? "Tu gardes en ville ce que tu portes ici." : "Au départ : un pistolet. Le reste se trouve en ville.");
 

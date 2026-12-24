@@ -21,7 +21,7 @@ namespace VRFPS.Fx
         FxLibrary _lib;
         Transform _root;
         ParticleSystem _smoke, _sparks, _glow, _chips, _dust, _clods;
-        readonly FxPool<MuzzleFlashFx>[] _flashes = new FxPool<MuzzleFlashFx>[4];
+        readonly FxPool<MuzzleFlashFx>[] _flashes = new FxPool<MuzzleFlashFx>[WeaponCatalog.All.Count];
         FxPool<Casing> _casings;
         FxPool<ImpactMark> _marks;
         readonly Material[][] _casingMats = new Material[4][];
@@ -208,9 +208,10 @@ namespace VRFPS.Fx
             var right = muzzle ? muzzle.right : Vector3.Cross(Vector3.up, muzzleDir).normalized;
 
             var profile = FxRules.Muzzle(id);
-            PlayFlash(id, muzzle, muzzlePos, muzzleDir, now);
+            bool quiet = view && view.Suppressor; // silencieux : pas d'éclair, un peu de fumée
+            if (!quiet) PlayFlash(id, muzzle, muzzlePos, muzzleDir, now);
             // Une volute part plus tard, au moment où l'éclair cesse de suivre l'arme (voir LateUpdate).
-            EmitSmoke(profile, muzzlePos, muzzleDir, right, Mathf.Max(1, profile.SmokePuffs - 1), profile.SideJets);
+            EmitSmoke(profile, muzzlePos, muzzleDir, right, quiet ? 1 : Mathf.Max(1, profile.SmokePuffs - 1), !quiet && profile.SideJets);
             if (view && FxRules.EjectsOnShot(id)) EjectCasing(view, id, shooterRoot ? shooterRoot : view.transform.root, now);
         }
 

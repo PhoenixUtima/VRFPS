@@ -31,6 +31,9 @@ namespace VRFPS.Sights
         /// <summary>Optique montée sur cette arme tenue ; null sans optique ou si elle n'est pas tenue.</summary>
         public OpticView OpticOn(ItemId item) => _rig ? OpticOf(_rig.ViewOf(item)) : null;
 
+        /// <summary>Silencieux de la seule arme tenue, ou null.</summary>
+        public OpticView CurrentSuppressor => _rig && _rig.Current ? _rig.Current.Suppressor : null;
+
         OpticView OpticOf(WeaponView v) => v && _mounted.TryGetValue(v, out var m) ? m.view : null;
 
         void Awake()
@@ -68,7 +71,7 @@ namespace VRFPS.Sights
                 _mounted.TryGetValue(view, out var m);
                 if (!_mounted.ContainsKey(view) || m.type != optic)
                 {
-                    if (m.view) Destroy(m.view.gameObject);
+                    Remove(m.view);
                     m = (optic, null);
                     var prefab = optic != Optic.None && (int)optic < Prefabs.Length ? Prefabs[(int)optic] : null;
                     if (prefab)
@@ -78,6 +81,13 @@ namespace VRFPS.Sights
                         m.view.transform.localRotation = Quaternion.identity;
                     }
                     _mounted[view] = m;
+                    view.Sight = m.view;
+                }
+                if (slot.Suppressed != view.Suppressor)
+                {
+                    var prefab = slot.Suppressed && (int)Optic.Suppressor < Prefabs.Length ? Prefabs[(int)Optic.Suppressor] : null;
+                    Remove(view.Suppressor);
+                    if (prefab || view.Suppressor) view.Screw(prefab ? Instantiate(prefab) : null);
                 }
                 if (m.view)
                 {
@@ -91,6 +101,14 @@ namespace VRFPS.Sights
             var scope = ScopeToShow();
             if (scope) ScopeCamera.Local.Bind(scope);
             else if (ScopeCamera.HasLocal) ScopeCamera.Local.Unbind();
+        }
+
+        /// <summary>Retiré tout de suite de l'arme : l'enveloppe de celle-ci ne le compte plus.</summary>
+        static void Remove(OpticView v)
+        {
+            if (!v) return;
+            v.transform.SetParent(null);
+            Destroy(v.gameObject);
         }
 
         /// <summary>

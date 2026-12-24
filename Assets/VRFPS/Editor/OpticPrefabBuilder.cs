@@ -30,6 +30,7 @@ namespace VRFPS.EditorTools
             views[(int)Optic.Scope8x] = BuildScope(Optic.Scope8x);
             views[(int)Optic.NightVision] = BuildNightVision();
             views[(int)Optic.Thermal] = BuildThermal();
+            views[(int)Optic.Suppressor] = BuildSuppressor();
             return views;
         }
 
@@ -328,6 +329,29 @@ namespace VRFPS.EditorTools
             k.Box(Alu, new Vector3(-0.0175f, 0.002f, 0.007f), new Vector3(0.004f, 0.006f, 0.034f), 0.0012f, Quaternion.Euler(0f, 8f, 0f));
             k.Build("Body", root.transform, $"{MeshDir}/{Optic.Thermal}.asset", DigitalPalette(true));
             return DigitalView(root, Optic.Thermal, front, button);
+        }
+
+        /// <summary>Silencieux : tube de 17 cm, noix moletée côté canon, rainures de refroidissement, bout percé. Origine au bout du canon, +Z vers l'avant.</summary>
+        static OpticView BuildSuppressor()
+        {
+            var root = new GameObject(Optic.Suppressor.ToString());
+            var v = root.AddComponent<OpticView>();
+            v.Type = Optic.Suppressor;
+            const float len = 0.17f, r = 0.0165f, hole = 0.0052f;
+            var k = new MeshKit();
+            k.Lathe(Met, Vector3.zero, default, new[]
+            {
+                V(0.001f, 0f), V(0.001f, 0.0115f), V(0.018f, 0.0115f), V(0.021f, r - 0.001f), V(0.022f, r), V(0.052f, r), V(0.0535f, r - 0.0012f), V(0.0565f, r - 0.0012f), V(0.058f, r),
+                V(len - 0.030f, r), V(len - 0.0285f, r - 0.0012f), V(len - 0.0255f, r - 0.0012f), V(len - 0.024f, r),
+                V(len - 0.002f, r), V(len, r - 0.002f), V(len, hole + 0.001f), V(len - 0.001f, hole), V(len - 0.012f, hole), V(len - 0.012f, 0f),
+            }, 40, 35f);
+            k.Lathe(Rub, Vector3.zero, default, new[] { V(0.003f, 0f), V(0.003f, 0.0132f), V(0.016f, 0.0132f), V(0.016f, 0f) }, 48, 30f, 26, 0.07f);
+            for (int i = 0; i < 6; i++) // méplats
+                k.Box(Worn, Quaternion.Euler(0f, 0f, i * 60f) * new Vector3(0f, r - 0.0002f, len - 0.0125f), new Vector3(0.007f, 0.0009f, 0.014f), 0.0003f, Quaternion.Euler(0f, 0f, i * 60f));
+            k.Build("Body", root.transform, $"{MeshDir}/{Optic.Suppressor}.asset", Palette);
+            v.LensCenter = Point(root, "Axis", Vector3.zero);
+            v.TubeLength = len;
+            return Save(root, Optic.Suppressor);
         }
 
         static Vector3 P(float z, float y, float r = 0f) => new Vector3(z, y, r);
