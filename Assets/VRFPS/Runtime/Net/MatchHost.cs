@@ -84,7 +84,7 @@ namespace VRFPS.Net
             {
                 MatchStatus.Show(null, "Ouverture sur Internet…");
                 var program = BridgeHost.Find();
-                if (program == null) { MatchStatus.Show(null, BridgeHost.Missing); yield break; }
+                if (program == null) { MatchStatus.Show(null, UnityEngine.Application.isMobilePlatform ? BridgeHost.OnPhone : BridgeHost.Missing); yield break; }
                 Debug.Log("[VRFPS] pont : " + program);
                 try { _bridge = BridgeHost.Open(program, _port); }
                 catch (System.ComponentModel.Win32Exception e) { Debug.LogWarning("[VRFPS] pont : " + e.Message); }

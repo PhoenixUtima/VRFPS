@@ -16,7 +16,7 @@ namespace VRFPS.Desktop
         /// <summary>On joue au doigt : téléphone, ou « -tactile » sur PC (essais, écran tactile).</summary>
         public static bool Wanted
         {
-            get => s_forced ?? (Application.isMobilePlatform || Array.IndexOf(Environment.GetCommandLineArgs(), "-tactile") >= 0);
+            get => s_forced ?? (Application.isMobilePlatform || Array.IndexOf(Environment.GetCommandLineArgs() ?? Array.Empty<string>(), "-tactile") >= 0);
             set => s_forced = value; // tests
         }
         public static void Forget() => s_forced = null;

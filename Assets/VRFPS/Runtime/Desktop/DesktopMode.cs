@@ -33,7 +33,7 @@ namespace VRFPS.Desktop
 #if UNITY_EDITOR
             if (CurrentPlayer.IsMainEditor && EditorKeyboard) return new LaunchOptions(true, false); // héberge : Player 2 le rejoint
 #endif
-            return LaunchOptions.Parse(Environment.GetCommandLineArgs(), !CurrentPlayer.IsMainEditor && Application.isEditor,
+            return LaunchOptions.Parse(Environment.GetCommandLineArgs() ?? Array.Empty<string>(), !CurrentPlayer.IsMainEditor && Application.isEditor,
                 CurrentPlayer.ReadOnlyTags());
         }
 

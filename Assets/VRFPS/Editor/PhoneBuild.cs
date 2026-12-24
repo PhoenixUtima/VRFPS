@@ -26,6 +26,23 @@ namespace VRFPS.EditorTools
             PlayerSettings.allowedAutorotateToPortrait = PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = PlayerSettings.allowedAutorotateToLandscapeRight = true;
             Directory.CreateDirectory(Path.GetDirectoryName(Output));
+            var sdk = SdkPath();
+            var before = (string)sdk.GetValue(null);
+            var own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), OwnSdk);
+            if (Directory.Exists(own)) sdk.SetValue(null, own);
+            try { Make(); }
+            finally { sdk.SetValue(null, before); }
+        }
+
+        /// <summary>Outils Android avec CMake, absent de ceux installés avec Unity ; rendu au réglage d'avant après la construction.</summary>
+        const string OwnSdk = "UnityAndroid/pret/SDK";
+
+        /// <summary>Par son nom : ce réglage n'existe que si le module Android est installé.</summary>
+        static System.Reflection.PropertyInfo SdkPath() =>
+            AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("UnityEditor.Android.AndroidExternalToolsSettings")).First(t => t != null).GetProperty("sdkRootPath");
+
+        static void Make()
+        {
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),

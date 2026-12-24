@@ -18,6 +18,7 @@ namespace VRFPS.Net
     {
         public const float OpenSeconds = 40f;
         public const string Missing = "Le programme cloudflared manque à côté du jeu : réinstalle le jeu pour ouvrir une partie sur Internet.";
+        public const string OnPhone = "Un téléphone ne peut pas ouvrir de partie sur Internet : crée-la sur le PC, puis rejoins-la ici avec son code.";
         public const string Refused = "Cloudflare n'a pas ouvert le pont.";
 
         readonly Process _process;
