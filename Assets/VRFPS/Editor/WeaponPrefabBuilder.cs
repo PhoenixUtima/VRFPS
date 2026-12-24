@@ -537,22 +537,25 @@ namespace VRFPS.EditorTools
                     FeedLips(k, Met, 0.06f, 0.024f, open);
                     k.Box(Poly, new Vector3(0f, -0.088f, 0f), new Vector3(0.064f, 0.007f, 0.027f), 0.002f);
                     break;
-                case AmmoType.RifleDrum: // tambour : col de chargeur, puis boîtier rond de 11 cm nervuré, clé au dos
+                case AmmoType.RifleDrum: // tambour : col de chargeur, puis boîtier rond, face vers l'avant : les cartouches y sont couchées dans le sens du canon
                 {
-                    height = 0.17f;
-                    var hub = new Vector3(0.012f, -0.115f, 0f);
-                    k.Box(Met, new Vector3(0f, -0.038f - open / 2f, 0f), new Vector3(0.06f, 0.076f - open, 0.024f), 0.002f);
+                    height = 0.188f; // cotes d'un vrai tambour de 60 : 10,4 cm de large, 18,8 cm de haut
+                    var hub = new Vector3(0.002f, -0.136f, 0f);
+                    k.Box(Met, new Vector3(0f, -0.045f - open / 2f, 0f), new Vector3(0.06f, 0.090f - open, 0.024f), 0.002f);
                     FeedLips(k, Met, 0.06f, 0.024f, open);
-                    k.Lathe(Poly, hub, default, new[] { V(-0.021f, 0f), V(-0.021f, 0.030f), V(-0.018f, 0.050f), V(-0.014f, 0.055f), V(0.014f, 0.055f),
-                        V(0.018f, 0.050f), V(0.021f, 0.030f), V(0.021f, 0f) }, 48, 35f);
-                    for (int i = 0; i < 12; i++) // nervures du pourtour
+                    // Épaule entre le col et le rond.
+                    k.Box(Poly, new Vector3(0.002f, -0.088f, 0f), new Vector3(0.066f, 0.022f, 0.044f), 0.004f);
+                    k.Lathe(Poly, hub, AlongX, new[] { V(-0.036f, 0f), V(-0.036f, 0.040f), V(-0.033f, 0.047f), V(-0.028f, 0.0505f), V(0.028f, 0.0505f),
+                        V(0.033f, 0.047f), V(0.036f, 0.040f), V(0.036f, 0f) }, 48, 35f);
+                    for (int i = 0; i < 16; i++) // nervures du pourtour
                     {
-                        var turn = Quaternion.Euler(0f, 0f, i * 30f);
-                        k.Box(Poly, hub + turn * new Vector3(0f, 0.0545f, 0f), new Vector3(0.005f, 0.004f, 0.026f), 0.001f, turn);
+                        var turn = Quaternion.Euler(i * 22.5f, 0f, 0f);
+                        k.Box(Poly, hub + turn * new Vector3(0f, 0.0500f, 0f), new Vector3(0.050f, 0.004f, 0.006f), 0.001f, turn);
                     }
-                    k.Tube(Worn, hub, default, 0.030f, 0.027f, -0.0218f, 0.0218f, 0.0005f, 40);
-                    k.Cylinder(Steel, hub, default, 0.008f, -0.0245f, 0.0245f, 0.001f, 20);
-                    k.Box(Met, hub + new Vector3(0f, 0f, -0.0250f), new Vector3(0.030f, 0.006f, 0.004f), 0.001f, default, Worn);
+                    k.Tube(Worn, hub, AlongX, 0.034f, 0.031f, -0.0368f, 0.0368f, 0.0005f, 40);
+                    k.Cylinder(Steel, hub, AlongX, 0.008f, -0.0385f, 0.0385f, 0.001f, 20);
+                    // Manivelle de remontage, à l'avant.
+                    k.Box(Met, hub + new Vector3(0.0395f, 0.010f, 0f), new Vector3(0.004f, 0.034f, 0.009f), 0.001f, default, Worn);
                     break;
                 }
                 default: // 7,62 court 2,2 × 9 × 7 cm
