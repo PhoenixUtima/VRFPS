@@ -11,7 +11,7 @@ namespace VRFPS.Tests
     /// </summary>
     public class AppearanceSettingsTests
     {
-        static readonly SettingId[] Appearance = { SettingId.OutfitColor, SettingId.Helmet, SettingId.BodyShown };
+        static readonly SettingId[] Appearance = { SettingId.OutfitColor, SettingId.Helmet, SettingId.BodyShown, SettingId.Figure };
 
         [Test]
         public void AddedAtTheEnd_PersonalActive_Listed()
@@ -19,7 +19,8 @@ namespace VRFPS.Tests
             Assert.AreEqual((int)SettingId.BeltReach + 1, (int)SettingId.OutfitColor, "après les anciens réglages");
             Assert.AreEqual((int)SettingId.OutfitColor + 1, (int)SettingId.Helmet);
             Assert.AreEqual((int)SettingId.Helmet + 1, (int)SettingId.BodyShown);
-            Assert.AreEqual((int)SettingId.BodyShown + 1, SessionValues.Count);
+            Assert.AreEqual((int)SettingId.BodyShown + 1, (int)SettingId.Figure);
+            Assert.AreEqual((int)SettingId.Figure + 1, SessionValues.Count);
             foreach (var id in Appearance)
             {
                 Assert.IsTrue(SessionRules.IsPersonal(id), id + " personnel");

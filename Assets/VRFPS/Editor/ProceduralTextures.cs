@@ -636,7 +636,7 @@ namespace VRFPS.EditorTools
             ti.filterMode = FilterMode.Trilinear;
             ti.anisoLevel = 8;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
-            ti.maxTextureSize = 1024;
+            ti.maxTextureSize = name.StartsWith("Fighter") ? 2048 : 1024;
             ti.streamingMipmaps = false;
             if (name.EndsWith("_N"))
             {

@@ -553,6 +553,7 @@ namespace VRFPS.EditorTools
                 b.Gear = PrefabBuilder.BodyGear;
                 b.OutfitColor = VRFPS.Core.OutfitPalette.Color(i);
                 b.HelmetOn = i != 1;
+                b.Figure = i % 2;
                 var e = new Vector3((i - 3.5f) * 0.75f, VRFPS.Core.BodyDims.ReferenceEye, 0f);
                 VRFPS.Player.Hands.HandVisual l = null, r = null;
                 foreach (var hv in p.GetComponentsInChildren<VRFPS.Player.Hands.HandVisual>(true))

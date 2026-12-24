@@ -379,6 +379,7 @@ namespace VRFPS.Combat
         {
             _body = Visual.GetComponent<PlayerBody>();
             _body.OutfitColor = OutfitPalette.Color(Outfits[_number.Value % Outfits.Length]);
+            _body.Figure = _number.Value % 2;
             foreach (var h in Visual.GetComponentsInChildren<HandVisual>(true))
             {
                 h.enabled = false; // posés ici, pas d'après l'inventaire d'un joueur

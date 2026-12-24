@@ -38,5 +38,13 @@ Adresses : `https://ambientcg.com/a/<nom>` et `https://polyhaven.com/a/<nom>`.
 | Nuit de lune | qwantani_moon_noon_puresky |
 | Nuit noire | qwantani_night_puresky |
 
+## Combattants (CC0 1.0, grab3d.com)
+| Silhouette | Modèle | Adresse |
+|---|---|---|
+| Homme | Soldier | https://grab3d.com/models/characters/soldier/ |
+| Femme | Female Soldier | https://grab3d.com/models/characters/female-soldier/ |
+
+Découpés, allégés et préparés par `tools/combattants.py` (usage en tête du fichier).
+
 ## Logo
 Dessiné par `docs/da/logo.py` (polygones, aucune police).

@@ -36,6 +36,12 @@ namespace VRFPS.Tests
                 var p = (PlayerBody.Part)i;
                 if (!body.IsVisible(p)) continue;
                 var r = body.RendererOf(p);
+                if (r is SkinnedMeshRenderer)
+                {
+                    var (c, size) = PlayerBody.FallbackBox(p);
+                    if (new Bounds(c, size).Contains(body.Segment(p).InverseTransformPoint(point))) return p.ToString();
+                    continue;
+                }
                 var mesh = r.GetComponent<MeshFilter>().sharedMesh;
                 var local = r.transform.InverseTransformPoint(point);
                 if (mesh.bounds.Contains(local)) return p.ToString();

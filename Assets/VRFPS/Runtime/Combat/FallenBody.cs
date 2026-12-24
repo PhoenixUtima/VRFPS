@@ -237,10 +237,11 @@ namespace VRFPS.Combat
         void Dress(PlayerBody player, IEnumerable<WeaponView> held, Dictionary<PlayerBody.Part, Rigidbody> limbs, Rigidbody[] forearms)
         {
             var done = new HashSet<Renderer>();
+            Skin(player, limbs, done);
             foreach (var part in limbs)
             {
                 var r = player.RendererOf(part.Key);
-                done.Add(r);
+                if (!done.Add(r) && r is SkinnedMeshRenderer) continue; // déjà habillé d'un seul tenant
                 bool worn = part.Key == PlayerBody.Part.Helmet ? player.HelmetOn : r.gameObject.activeInHierarchy;
                 if (worn) Copy(r, part.Value); // même la tête, que le joueur ne voit pas d'ordinaire sur lui
             }
@@ -254,6 +255,37 @@ namespace VRFPS.Combat
                 if (view && guns.TryGetValue(view, out var gun)) { Copy(r, gun); continue; }
                 var glove = r.GetComponentInParent<HandVisual>();
                 Copy(r, glove ? forearms[(int)glove.Side] : Nearest(r.bounds.center));
+            }
+        }
+
+        /// <summary>Corps et tête articulés : la même peau, tirée par les os qui tombent.</summary>
+        void Skin(PlayerBody player, Dictionary<PlayerBody.Part, Rigidbody> limbs, HashSet<Renderer> done)
+        {
+            if (!player.BodySkin) return;
+            var bones = new Transform[PlayerBody.SkinParts.Length];
+            for (int i = 0; i < bones.Length; i++)
+            {
+                var part = PlayerBody.SkinParts[i];
+                var from = player.Segment(part);
+                var to = bones[i] = new GameObject(part.ToString()).transform;
+                to.SetPositionAndRotation(from.position, from.rotation);
+                to.localScale = from.lossyScale;
+                to.SetParent(limbs[part].transform, true);
+            }
+            foreach (var source in new[] { player.BodySkin, player.HeadSkin })
+            {
+                done.Add(source);
+                if (source == player.HeadSkin && !player.HelmetOn) continue;
+                var r = new GameObject(source.name) { layer = Layer }.AddComponent<SkinnedMeshRenderer>();
+                r.transform.SetParent(transform, false);
+                r.sharedMesh = source.sharedMesh;
+                r.sharedMaterials = source.sharedMaterials;
+                r.bones = bones;
+                r.rootBone = Torso.transform;
+                r.localBounds = source.localBounds;
+                r.quality = source.quality;
+                r.lightProbeUsage = source.lightProbeUsage;
+                Paint(source, r);
             }
         }
 
@@ -312,7 +344,12 @@ namespace VRFPS.Combat
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterials = source.sharedMaterials;
             r.lightProbeUsage = source.lightProbeUsage;
-            // Couleur de la tenue, chaleur pour la lunette thermique.
+            Paint(source, r);
+        }
+
+        /// <summary>Couleur de la tenue, chaleur pour la lunette thermique.</summary>
+        void Paint(Renderer source, Renderer r)
+        {
             if (!source.HasPropertyBlock()) return;
             source.GetPropertyBlock(_block);
             if (!_block.isEmpty) r.SetPropertyBlock(_block);

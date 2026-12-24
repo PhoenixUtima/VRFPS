@@ -191,10 +191,10 @@ namespace VRFPS.EditorTools
         {
             float bottom = -VRFPS.Core.BodyDims.RefNeckLength - 0.012f;
             var rs = new List<Ring>();
-            CapTop(rs, 0f, 0.062f, 0.068f, 0.035f, 5);
-            rs.Add(R(bottom * 0.45f, 0.068f, 0.073f));
-            rs.Add(R(bottom * 0.8f, 0.080f, 0.081f));
-            rs.Add(R(bottom, 0.082f, 0.083f));
+            CapTop(rs, 0f, 0.072f, 0.078f, 0.035f, 5);
+            rs.Add(R(bottom * 0.45f, 0.084f, 0.090f));
+            rs.Add(R(bottom * 0.8f, 0.100f, 0.104f));
+            rs.Add(R(bottom, 0.106f, 0.108f));
             rs.Add(Pole(bottom));
             Cloth(k, rs, 24, 18, 1f, 0.0075f, 7f, 75f, Gear, bottom * 0.6f);
         }

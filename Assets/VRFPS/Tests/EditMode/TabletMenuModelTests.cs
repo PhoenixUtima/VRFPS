@@ -103,7 +103,7 @@ namespace VRFPS.Tests
         public void EquipementPage_HolsterAndBandolier_EditableByAGuest()
         {
             CollectionAssert.AreEqual(new[] { SettingId.ThighHeight, SettingId.ThighSide, SettingId.ThighReach,
-                SettingId.BeltHeight, SettingId.BeltSide, SettingId.BeltReach }, TabletMenuModel.RowsOf(MenuPage.Equipement));
+                SettingId.BeltHeight, SettingId.BeltSide, SettingId.BeltReach, SettingId.Figure }, TabletMenuModel.RowsOf(MenuPage.Equipement));
             var m = new TabletMenuModel(false);
             m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Equipement), D, out _, out _);
             foreach (var r in m.Rows(D)) Assert.IsTrue(r.Editable, r.Label);

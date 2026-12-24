@@ -53,6 +53,34 @@ namespace VRFPS.Net
         [Tooltip("Chez soi : corps caché, mains seules (sans effet chez les autres).")]
         public bool HandsOnly;
 
+        /// <summary>Un combattant : corps et tête casquée, de près et de loin, articulés sur les pièces (<see cref="SkinParts"/>).</summary>
+        [System.Serializable]
+        public sealed class Fighter
+        {
+            public Mesh Body, Head, FarBody, FarHead;
+            public Material Material;
+            public bool Ready => Body && Head && Material;
+        }
+
+        [Header("Combattants (homme, femme) ; vide : les pièces simples")]
+        public Fighter[] Fighters = new Fighter[0];
+        [Tooltip("Lequel des combattants.")]
+        public int Figure;
+        /// <summary>Os des maillages articulés, dans l'ordre de leurs poids.</summary>
+        public static readonly Part[] SkinParts =
+        {
+            Part.Torso, Part.Pelvis, Part.UpperArmL, Part.UpperArmR, Part.ForearmL, Part.ForearmR, Part.ThighL, Part.ThighR,
+            Part.ShinL, Part.ShinR, Part.BootL, Part.BootR, Part.Neck, Part.Head,
+        };
+        /// <summary>Au-delà (m), le maillage léger ; plus tôt sur téléphone.</summary>
+        static float FarAt => Application.isMobilePlatform ? 5f : 14f;
+        SkinnedMeshRenderer _bodySkin, _headSkin;
+        int _wornFigure = -1;
+        bool _far;
+        /// <summary>Corps et tête articulés ; null : pièces simples.</summary>
+        public SkinnedMeshRenderer BodySkin => _bodySkin;
+        public SkinnedMeshRenderer HeadSkin => _headSkin;
+
         PlayerAvatar _avatar;
         HolsterRig _holsters;
         BodyHeight _height;
@@ -77,11 +105,18 @@ namespace VRFPS.Net
         public FeetState Feet => _feet;
         public bool Built => _root;
         public Transform Segment(Part p) => _segments[(int)p];
-        public MeshRenderer RendererOf(Part p) => _renderers[(int)p];
+        /// <summary>Ce qui montre cette pièce : le corps ou la tête articulés, sinon la pièce simple (sac, tête en cagoule sans casque).</summary>
+        public Renderer RendererOf(Part p)
+        {
+            if (!_bodySkin || p == Part.Backpack) return _renderers[(int)p];
+            if (p == Part.Helmet) return _headSkin;
+            if (p == Part.Head || p == Part.Neck) return HelmetOn ? _headSkin : (Renderer)_renderers[(int)p];
+            return _bodySkin;
+        }
         /// <summary>La pièce est rendue par une caméra (active, ni cachée ni réduite à son ombre).</summary>
         public bool IsVisible(Part p)
         {
-            var r = _renderers[(int)p];
+            var r = RendererOf(p);
             return r && r.enabled && r.gameObject.activeInHierarchy && r.shadowCastingMode != ShadowCastingMode.ShadowsOnly;
         }
 
@@ -106,6 +141,7 @@ namespace VRFPS.Net
                 OutfitColor = OutfitPalette.Color(_holsters.Personal(SettingId.OutfitColor));
                 HelmetOn = _holsters.Personal(SettingId.Helmet) != 0;
                 HandsOnly = _holsters.Personal(SettingId.BodyShown) != 0;
+                Figure = _holsters.Personal(SettingId.Figure);
             }
             var dims = _holsters ? _holsters.Dims : BodyDims.Reference;
             var yaw = _holsters ? _holsters.BodyYaw : Quaternion.Euler(0f, HolsterLayout.HeadYaw(_avatar.Head.rotation), 0f);
@@ -163,6 +199,7 @@ namespace VRFPS.Net
             if (!_root) Build();
             Pose = pose;
             Dims = dims;
+            Wear();
             Look(owner);
             if (_appliedColor != ShownColor) Tint();
 
@@ -197,6 +234,54 @@ namespace VRFPS.Net
             _renderers[(int)Part.Neck].shadowCastingMode = self;
             for (int i = 0; i < PartCount; i++) _renderers[i].enabled = !look.Item3;
             _renderers[(int)Part.Helmet].enabled = !look.Item3 && HelmetOn;
+            if (!_bodySkin) return;
+            for (int i = 0; i < PartCount; i++)
+                _renderers[i].enabled &= (Part)i == Part.Backpack || (!HelmetOn && ((Part)i == Part.Head || (Part)i == Part.Neck));
+            _bodySkin.enabled = !look.Item3;
+            _headSkin.enabled = !look.Item3 && HelmetOn;
+            _headSkin.shadowCastingMode = self;
+        }
+
+        /// <summary>Habille du bon combattant, au détail qui convient à la distance.</summary>
+        void Wear()
+        {
+            if (Fighters == null || Fighters.Length == 0) return;
+            int figure = Mathf.Clamp(Figure, 0, Fighters.Length - 1);
+            var f = Fighters[figure];
+            if (f == null || !f.Ready) return;
+            if (!_bodySkin)
+            {
+                _bodySkin = Skin("Corps");
+                _headSkin = Skin("Tête");
+                _appliedLook = null;
+            }
+            var eye = Camera.main;
+            float d = eye ? Vector3.Distance(eye.transform.position, Pose.Torso.position) : 0f;
+            bool far = f.FarBody && f.FarHead && d > (_far ? FarAt * 0.9f : FarAt);
+            if (figure == _wornFigure && far == _far) return;
+            bool changed = figure != _wornFigure;
+            _wornFigure = figure;
+            _far = far;
+            _bodySkin.sharedMesh = far ? f.FarBody : f.Body;
+            _headSkin.sharedMesh = far ? f.FarHead : f.Head;
+            if (!changed) return;
+            _bodySkin.sharedMaterial = _headSkin.sharedMaterial = f.Material;
+            Tint();
+        }
+
+        SkinnedMeshRenderer Skin(string name)
+        {
+            var r = new GameObject(name).AddComponent<SkinnedMeshRenderer>();
+            r.transform.SetParent(_root, false);
+            var bones = new Transform[SkinParts.Length];
+            for (int i = 0; i < bones.Length; i++) bones[i] = _segments[(int)SkinParts[i]];
+            r.bones = bones;
+            r.rootBone = _segments[(int)Part.Torso];
+            r.localBounds = new Bounds(new Vector3(0f, -0.45f, 0f), new Vector3(2f, 2.6f, 2f)); // toutes les poses y tiennent
+            r.quality = SkinQuality.Bone4;
+            r.forceMatrixRecalculationPerRender = !Application.isPlaying; // captures de l'éditeur : plusieurs poses dans la même image
+            r.lightProbeUsage = LightProbeUsage.BlendProbes;
+            return r;
         }
 
         void PlaceArm(Part upper, Part lower, ArmPose arm, float s)
@@ -315,6 +400,14 @@ namespace VRFPS.Net
                 _block.SetColor("_Color", ShownColor);
                 r.SetPropertyBlock(_block, 0);
             }
+            foreach (var r in new[] { _bodySkin, _headSkin })
+            {
+                if (!r) continue;
+                r.GetPropertyBlock(_block, 0);
+                if (_block.isEmpty) r.GetPropertyBlock(_block);
+                _block.SetColor("_BaseColor", ShownColor);
+                r.SetPropertyBlock(_block, 0);
+            }
         }
 
         static Mesh Cube()
@@ -365,6 +458,17 @@ namespace VRFPS.Net
             Shin = Load("Shin");
             Boot = Load("Boot");
             Backpack = Load("Backpack");
+            Fighters = new Fighter[2];
+            for (int i = 0; i < 2; i++)
+            {
+                var n = i == 0 ? "Man" : "Woman";
+                Fighters[i] = new Fighter
+                {
+                    Body = Load("Fighter" + n + "Body"), Head = Load("Fighter" + n + "Head"),
+                    FarBody = Load("Fighter" + n + "BodyFar"), FarHead = Load("Fighter" + n + "HeadFar"),
+                    Material = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/VRFPS/Materials/Fighter" + n + ".mat"),
+                };
+            }
         }
 #endif
     }

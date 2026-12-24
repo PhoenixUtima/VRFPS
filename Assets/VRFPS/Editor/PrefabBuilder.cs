@@ -24,6 +24,7 @@ namespace VRFPS.EditorTools
             FxBuilder.BuildAll(); // effets (particules, douilles, marques) : Prefabs/Fx, Resources/VRFPS/FxLibrary
             var weapons = WeaponPrefabBuilder.BuildAll();
             var optics = OpticPrefabBuilder.BuildAll();
+            FighterMeshes.Build(); // combattants articulés, avant les prefabs qui les portent
             BodyMeshBuilder.BuildMeshes(); // maillages du corps (Meshes/Body), chargés par PlayerBody dans BuildPlayer
             BuildPlayer(weapons, optics);
             BuildBot(weapons);
