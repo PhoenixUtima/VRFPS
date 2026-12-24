@@ -88,7 +88,7 @@ namespace VRFPS.UI
             _text.fontSize = 0.12f;
             _text.alignment = TextAlignmentOptions.Center;
             _text.textWrappingMode = TextWrappingModes.NoWrap;
-            _text.color = new Color(0.35f, 0.85f, 1f, 0f);
+            _text.color = new Color(0.94f, 0.60f, 0.22f, 0f);
             _screen.gameObject.SetActive(false);
         }
 

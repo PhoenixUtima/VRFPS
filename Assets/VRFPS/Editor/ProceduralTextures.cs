@@ -45,6 +45,13 @@ namespace VRFPS.EditorTools
         public static string NormalPath(string set) => $"{Dir}/{set}_N.png";
         public static string MaskPath(string set) => $"{Dir}/{set}_M.png";
 
+        /// <summary>Jeux venus de matières photographiées (CC0, tools/matieres.py) : leurs fichiers ne sont pas recalculés ici.</summary>
+        static readonly HashSet<string> Photographed = new HashSet<string>
+        {
+            "Asphalt", "Brick", "Concrete", "Plaster", "Tiles", "Wood", "GrassDry", "Dirt", "Gravel", "Bark", "FloorTile", "PaintedSteel", "Burlap",
+            "Anodized", "GunWorn", "BarrelSteel", "Rubber", "Camo", "Cordura", "PlasterWorn", "Grime",
+        };
+
         static readonly Dictionary<string, Set> s_sets = new Dictionary<string, Set>();
         static bool s_built;
 
@@ -63,7 +70,7 @@ namespace VRFPS.EditorTools
             if (s_built) return;
             Directory.CreateDirectory(Dir);
             var changed = new List<string>();
-            foreach (var set in All) changed.AddRange(Generate(set));
+            foreach (var set in All) if (!Photographed.Contains(set.Name)) changed.AddRange(Generate(set));
             AssetDatabase.StartAssetEditing();
             try
             {
@@ -576,7 +583,7 @@ namespace VRFPS.EditorTools
     /// <summary>Réglages d'import des textures générées, selon le suffixe du fichier.</summary>
     public class TextureImportRules : AssetPostprocessor
     {
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 7;
 
         void OnPreprocessTexture()
         {
@@ -584,7 +591,33 @@ namespace VRFPS.EditorTools
             if (assetPath.StartsWith(ProceduralTextures.Dir + "/Fx/")) return; // textures des particules : réglées par FxBuilder
             var ti = (TextureImporter)assetImporter;
             var name = Path.GetFileNameWithoutExtension(assetPath);
+            if (assetPath.StartsWith(SkyPhotos.Dir + "/"))
+            {
+                ti.textureType = TextureImporterType.Default;
+                ti.mipmapEnabled = false;
+                ti.wrapModeU = TextureWrapMode.Repeat;
+                ti.wrapModeV = TextureWrapMode.Clamp;
+                ti.maxTextureSize = 2048;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                ti.compressionQuality = 100;
+                ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Standalone", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.BC6H, compressionQuality = 100 });
+                ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.ASTC_HDR_6x6, compressionQuality = 100 });
+                return;
+            }
             ti.mipmapEnabled = true;
+            if (assetPath.StartsWith(Branding.Dir + "/"))
+            {
+                ti.textureType = TextureImporterType.Sprite;
+                ti.spriteImportMode = SpriteImportMode.Single;
+                ti.sRGBTexture = true;
+                ti.alphaIsTransparency = true;
+                ti.npotScale = TextureImporterNPOTScale.None;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.maxTextureSize = 2048;
+                ti.textureCompression = TextureImporterCompression.Uncompressed;
+                return;
+            }
             if (name.StartsWith("Leaves"))
             {
                 // Rameau découpé : la transparence garde sa surface de loin, sinon l'arbre maigrit.

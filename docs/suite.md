@@ -11,7 +11,8 @@ Tout reste sur `feat/ratelier` : rien de fusionné ni publié avant son essai. `
 - Étape 6 (décor) : faite. `CityDetail` (habillage tiré de la position de chaque bâtiment, sans effet sur les places ni les tirages), `CityGrass` (touffes), textures calculées, rien de téléchargé. Détails dessinés à moins de 60 m environ, intérieurs à moins de 120 m. Images : `CityAssets.Capture`.
 - Vérifié le 2026-12-23 : EditMode 1174/1174, PlayMode 458/458 ; essai à deux (1 invité, 8 bots, battle royale) sans erreur, image hôte 2,9 ms de médiane en 1080p.
 - Bots (sa demande, 2026-12-23) : ils commencent au pistolet et vont à pied chercher une arme dans sa caisse, qui se vide (`Bot.SeekArm`, `LootDirector.ServerWeaponFor`). Plus d'arme qui apparaît seule. Survie : à partir de la vague 3, détour de 60 m au plus.
-- Étape 7 (téléphone, sa demande) : le vrai jeu au doigt, mêmes parties que le casque et le PC. Fait : `TouchPad`, `TouchControls` (sur PC : `-tactile`), `PhoneQuality`, `PhoneBuild` (APK). **Bloqué : module Android d'Unity absent** (installation en administrateur dans Program Files). Limite connue : un téléphone rejoint par code ou joue seul contre des bots, il n'ouvre pas de partie sur Internet (cloudflared est un programme Windows). Jamais essayé sur un téléphone.
+- Étape 7 (téléphone, sa demande) : le vrai jeu au doigt, mêmes parties que le casque et le PC. Fait : `TouchPad`, `TouchControls` (sur PC : `-tactile`), `PhoneQuality`, `PhoneBuild` (APK). Module Android installé avec son accord, appli construite (`Builds/Telephone/VRFPS.apk`), outils pris dans `%USERPROFILE%/UnityAndroid/pret/SDK`. Limite connue : un téléphone rejoint par code ou joue seul contre des bots, il n'ouvre pas de partie sur Internet (cloudflared est un programme Windows). Jamais essayé sur un téléphone.
+- Étape 8 (refonte visuelle, sa demande du 2026-12-24 : « une vraie direction artistique », logo, « 0 question ») : règles dans `docs/da/direction-artistique.md`, sources CC0 dans `docs/da/sources.md`. Matières et ciels photographiés (`tools/matieres.py`, `tools/ciels.py`), combattants refaits, façades salies et chaînes d'angle, armes éclaircies, menu dans une ruine au crépuscule, logo et icône.
 - **Reste : ses essais** (`docs/essais-casque.md`, parties étapes 4, 5, 6), puis son accord pour fusionner. Aucun des trois n'a été vu au casque.
 - Choix faits sans lui, à confirmer : râtelier, casier et bac absents dans les modes ; objets repris reviennent après 75 s sauf en battle royale ; combat libre en ville : râtelier gardé ; l'habillage n'arrête pas les balles.
 
@@ -38,7 +39,8 @@ Sa demande (gardée telle quelle) : je pense avoir trouver la raison du beg, tu 
 | 4 | Modes : mêlée, équipes, drapeau, survie, zone à tenir, battle royale | opus | faite, à essayer |
 | 5 | Armes à l'intérieur, autres objets partout, départ pistolet + 1 chargeur | sonnet | faite, à essayer |
 | 6 | Maisons et décor réalistes | sonnet | faite, à essayer |
-| 7 | Application mobile : jouer au doigt | opus | commandes faites, appli Android à construire |
+| 7 | Application mobile : jouer au doigt | opus | appli construite, à essayer sur son téléphone |
+| 8 | Refonte visuelle, logo | opus | faite, à essayer |
 
 ### Étape 1 : résultat (2026-12-10)
 **Décision : on garde Cloudflare.** Deux fenêtres clavier sur ce PC, 4 bots, `tools/essai-pont.sh` :
@@ -131,6 +133,7 @@ Demande exacte de l'utilisateur et règles proposées : `docs/superpowers/specs/
 
 ## État du code (2026-12-10)
 - Tests : EditMode 1108, PlayMode 446, tous réussis (2026-12-23).
+- Pièges de la refonte : la moyenne de chaque texture est imposée dans `matieres.py`, les teintes des matériaux en dépendent ; `SkyPhotos` cale la rotation du ciel sur le soleil de `SunMath` ; un maillage refait par `PrefabBuilder` ne se voit sur les captures qu'au lancement suivant d'Unity.
 - Finis : armes, rechargements, sac, avatar, bots et santé, joueur clavier-souris, choix casque ou clavier, optimisation.
 - Essais au casque commencés (deux armes, sons et sac validés) : liste dans `docs/essais-casque.md`, remplie par l'utilisateur. Ses retours passent avant
   une nouvelle étape s'ils signalent un bug majeur. Bugs mineurs : `docs/bugs-mineurs.md`.

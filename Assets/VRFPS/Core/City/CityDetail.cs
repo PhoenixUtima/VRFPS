@@ -38,13 +38,13 @@ namespace VRFPS.Core
         }
 
         /// <summary>Boîte accrochée à une façade : s le long du mur, d vers l'extérieur depuis le nu du mur (négatif : dedans).</summary>
-        void On(int side, CityMat mat, float s0, float s1, float y0, float y1, float d0, float d1, bool fine = false, bool indoor = false, float roll = 0f)
+        void On(int side, CityMat mat, float s0, float s1, float y0, float y1, float d0, float d1, bool fine = false, bool indoor = false, float roll = 0f, CityShape shape = CityShape.Box)
         {
             float lo, hi;
             if (side == 0 || side == 2) { float face = side == 0 ? -_hz : -_hx; lo = face - d1; hi = face - d0; }
             else { float face = side == 1 ? _hz : _hx; lo = face + d0; hi = face + d1; }
-            if (side < 2) Box(mat, s0, s1, y0, y1, lo, hi, fine, indoor, euler: new Vector3(0f, 0f, roll));
-            else Box(mat, lo, hi, y0, y1, s0, s1, fine, indoor, euler: new Vector3(roll, 0f, 0f));
+            if (side < 2) Box(mat, s0, s1, y0, y1, lo, hi, fine, indoor, shape, euler: new Vector3(0f, 0f, roll));
+            else Box(mat, lo, hi, y0, y1, s0, s1, fine, indoor, shape, euler: new Vector3(roll, 0f, 0f));
         }
 
         // ---------- Bâtiments ----------
@@ -92,8 +92,10 @@ namespace VRFPS.Core
             for (int side = 0; side < 4; side++)
             {
                 float half = side < 2 ? _hx : _hz;
+                Grime(side, half, full, hangar);
                 if (hangar) { Ribs(side, half, top); continue; }
                 Skirt(side, half);
+                if (!tower) Quoins(side, half, full, trim);
                 if (!house)
                     for (int s = 1; s <= _b.Storeys - (_b.Ruined ? 1 : 0); s++)
                         On(side, trim, -half - 0.05f, half + 0.05f, s * h - 0.22f, s * h - 0.04f, 0f, 0.05f);
@@ -114,9 +116,35 @@ namespace VRFPS.Core
             }
         }
 
+        /// <summary>Boue rejaillie au pied des murs, et coulures sous le toit.</summary>
+        void Grime(int side, float half, float full, bool hangar)
+        {
+            float from = -half;
+            foreach (var o in Doors(side))
+            {
+                On(side, CityMat.Grime, from, o.At - o.Width * 0.5f - 0.13f, -0.05f, 0.95f, 0.036f, 0.04f, shape: CityShape.Stain);
+                from = o.At + o.Width * 0.5f + 0.13f;
+            }
+            On(side, CityMat.Grime, from, half, -0.05f, 0.95f, 0.036f, 0.04f, shape: CityShape.Stain);
+            if (!_b.Ruined) On(side, CityMat.Grime, -half, half, full - (hangar ? 1.4f : 0.8f), full - 0.04f, 0.001f, 0.004f, shape: CityShape.Drip);
+        }
+
+        /// <summary>Chaînes d'angle : pierres longues et courtes en alternance.</summary>
+        void Quoins(int side, float half, float full, CityMat stone)
+        {
+            const float tall = 0.3f;
+            for (int i = 0; 0.5f + (i + 1) * tall < full - 0.22f; i++)
+            {
+                float w = i % 2 == 0 == side < 2 ? 0.46f : 0.27f, y = 0.5f + i * tall;
+                On(side, stone, -half - 0.03f, -half + w, y + 0.01f, y + tall - 0.01f, 0f, 0.03f, true);
+                On(side, stone, half - w, half + 0.03f, y + 0.01f, y + tall - 0.01f, 0f, 0.03f, true);
+            }
+        }
+
         void Window(CityOpening o, float a, float z, CityMat trim, CityMat paint, bool shutters, bool balconies, bool tower)
         {
             On(o.Side, trim, a - 0.18f, z + 0.18f, o.Bottom - 0.09f, o.Bottom, -0.02f, 0.11f, true);
+            if (_rng.Chance(0.75f)) On(o.Side, CityMat.Grime, a - 0.16f, z + 0.16f, o.Bottom - 0.09f - _rng.Range(0.45f, 0.85f), o.Bottom - 0.09f, 0.036f, 0.04f, shape: CityShape.Drip);
             // Dormant, et deux battants ouverts vers l'intérieur.
             var frame = tower ? CityMat.Zinc : CityMat.PaintWhite;
             On(o.Side, frame, a, a + 0.05f, o.Bottom, o.Top, -0.15f, -0.08f, true);
@@ -218,15 +246,21 @@ namespace VRFPS.Core
         void Skirt(int side, float half)
         {
             float from = -half - 0.03f;
-            var doors = new List<CityOpening>();
-            foreach (var o in _b.Openings) if (o.Side == side && o.Storey == 0 && o.Kind == OpeningKind.Door) doors.Add(o);
-            doors.Sort((x, y) => x.At.CompareTo(y.At));
-            foreach (var o in doors)
+            foreach (var o in Doors(side))
             {
                 On(side, CityMat.Concrete, from, o.At - o.Width * 0.5f - 0.13f, -0.3f, 0.5f, 0f, 0.03f);
                 from = o.At + o.Width * 0.5f + 0.13f;
             }
             On(side, CityMat.Concrete, from, half + 0.03f, -0.3f, 0.5f, 0f, 0.03f);
+        }
+
+        /// <summary>Portes et portails de ce côté, de gauche à droite.</summary>
+        List<CityOpening> Doors(int side)
+        {
+            var doors = new List<CityOpening>();
+            foreach (var o in _b.Openings) if (o.Side == side && o.Storey == 0 && o.Kind != OpeningKind.Window) doors.Add(o);
+            doors.Sort((x, y) => x.At.CompareTo(y.At));
+            return doors;
         }
 
         // ---------- Toits ----------

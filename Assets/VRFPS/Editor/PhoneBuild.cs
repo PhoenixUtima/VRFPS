@@ -43,6 +43,9 @@ namespace VRFPS.EditorTools
 
         static void Make()
         {
+            Branding.Apply();
+            var name = PlayerSettings.productName;
+            PlayerSettings.productName = "VRFPS"; // sur PC le nom du dossier des réglages en dépend : il n'y change pas
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
@@ -50,6 +53,7 @@ namespace VRFPS.EditorTools
                 target = BuildTarget.Android,
                 options = BuildOptions.CompressWithLz4HC,
             });
+            PlayerSettings.productName = name;
             if (report.summary.result != BuildResult.Succeeded) throw new Exception("[VRFPS] appli Android : " + report.SummarizeErrors());
             Debug.Log($"[VRFPS] appli prête : {Output}, {report.summary.totalSize / 1048576} Mo");
         }

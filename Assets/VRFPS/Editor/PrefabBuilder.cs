@@ -68,9 +68,9 @@ namespace VRFPS.EditorTools
         }
 
         /// <summary>Tenue du corps : toile tramée blanche, teintée par <see cref="PlayerBody.OutfitColor"/> (kaki par défaut).</summary>
-        public static Material BodyOutfit => Materials.Textured("BodyOutfit", "Burlap", 0.18f, Color.white, smoothScale: 0.5f);
+        public static Material BodyOutfit => Materials.Textured("BodyOutfit", "Camo", 0.8f, Color.white, normalScale: 0.6f);
         /// <summary>Équipement du corps (casque, gilet, coudières, bottes) : polymère sombre.</summary>
-        public static Material BodyGear => Materials.Textured("BodyGear", "Polymer", 0.12f, new Color(0.12f, 0.12f, 0.11f));
+        public static Material BodyGear => Materials.Textured("BodyGear", "Cordura", 0.16f, new Color(0.30f, 0.29f, 0.25f), normalScale: 0.7f);
 
         /// <summary>
         /// Police du HUD de visée dessinée par-dessus tout : matériau de la police par défaut avec le shader Overlay,

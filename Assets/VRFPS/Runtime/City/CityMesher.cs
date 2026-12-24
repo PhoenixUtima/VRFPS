@@ -47,6 +47,7 @@ namespace VRFPS.Urban
             var own = Quaternion.Euler(piece.Euler);
             if (piece.Shape == CityShape.Prism) Prism(b, piece, origin, turn);
             else if (piece.Shape == CityShape.Box) Box(b, piece, origin + turn * piece.Center, turn * own);
+            else if (piece.Shape == CityShape.Stain || piece.Shape == CityShape.Drip) Veil(b, piece, origin, turn);
             else if (piece.Shape == CityShape.Wheel) Wheel(b, piece, origin + turn * piece.Center, turn * own);
             else Rings(b, piece, origin + turn * piece.Center, turn * own);
         }
@@ -167,6 +168,20 @@ namespace VRFPS.Urban
             }
         }
 
+        /// <summary>Voile : la seule face tournée vers l'extérieur du bâtiment ; u en mètres (4 m par image), v de 0 (sale) à 1 (propre).</summary>
+        static void Veil(Batch b, in CityPiece piece, Vector3 origin, Quaternion turn)
+        {
+            var half = piece.Size * 0.5f;
+            int k = piece.Size.x < piece.Size.z ? 0 : 2, u = 2 - k, first = b.V.Count;
+            float s = Mathf.Sign(piece.Center[k]);
+            foreach (var c in Corners)
+            {
+                var at = piece.Center + Axes[k] * (s * half[k]) + Axes[u] * (c.x * half[u]) + Vector3.up * (c.y * half.y);
+                Vertex(b, origin + turn * at, turn * (Axes[k] * s), turn * Axes[u], new Vector2((at[u] + piece.Center[k]) * 0.25f, (piece.Shape == CityShape.Stain ? c.y : -c.y) * 0.5f + 0.5f));
+            }
+            Fan(b, first, 4);
+        }
+
         static void Prism(Batch b, in CityPiece piece, Vector3 origin, Quaternion turn)
         {
             var h = piece.Size * 0.5f;
@@ -206,6 +221,7 @@ namespace VRFPS.Urban
                 mesh.UploadMeshData(true);
                 owned.Add(mesh);
                 var go = Show(mesh.name, parent, mesh, materials[(int)pair.Key.Item3]);
+                if (pair.Key.Item3 == CityMat.Grime) go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
                 if (pair.Key.Item4 != Always)
                 {
                     var block = (pair.Key.Item1, pair.Key.Item2, pair.Key.Item4);

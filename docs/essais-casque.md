@@ -3,6 +3,15 @@
 Coché : essayé par l'utilisateur. Le reste n'a pas encore été essayé au casque. Note « ok » ou ce qui cloche, une ligne suffit.
 Lancer : `tools\jouer.cmd`, choix casque.
 
+## Nouvelle apparence (2026-12-24)
+- [ ] Image toujours fluide au casque, au stand puis dans la ville dense (nouvelles textures, ombres de contact).
+- [ ] Menu : logo net, textes lisibles, décor agréable, pas gênant derrière le panneau.
+- [ ] Lumière de 17 h : trop dorée, trop sombre dans les pièces ? Essayer aussi midi et la nuit.
+- [ ] Les autres joueurs : silhouette crédible de près, couleur du joueur reconnaissable de loin malgré le camouflage.
+- [ ] Ses propres bras et jambes, vus de ses yeux, quand on tire et quand on s'accroupit.
+- [ ] Armes et balles en main : le métal fait-il vrai ?
+- [ ] Façades de près et de loin : pas de scintillement sur la crasse au pied des murs.
+
 ## Menu et parties (nouveau)
 - [ ] Panneau du menu : bonne distance, textes lisibles, laser des deux mains, gâchette. Bouton ≡ : le ramène devant toi.
 - [ ] Créer une partie, J vs J/Bots, 10 places : 9 bots, image fluide ?

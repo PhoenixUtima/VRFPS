@@ -25,6 +25,8 @@ namespace VRFPS.Range
         public Light Sun;
         public ReflectionProbe Probe;
         public Volume Volume;
+        [Tooltip("Ciel photographié de chaque heure, dans l'ordre de DayPreset ; vide : le ciel de la scène, assombri.")]
+        public Material[] Skies = new Material[0];
         [Tooltip("Plafonniers de l'auvent et lampes des cibles (sans ombre), allumés le soir et la nuit.")]
         public GameObject Floodlights;
 
@@ -82,7 +84,8 @@ namespace VRFPS.Range
             RenderSettings.ambientGroundColor = s.AmbientGround;
             RenderSettings.fogColor = s.FogColor;
 
-            ApplySky(s);
+            if ((int)preset < Skies.Length && Skies[(int)preset]) RenderSettings.skybox = Skies[(int)preset];
+            else ApplySky(s);
             ApplyExposure(s.PostExposure);
             if (Floodlights && Floodlights.activeSelf != s.FloodLights) Floodlights.SetActive(s.FloodLights);
             Shader.SetGlobalFloat(DarknessId, s.Darkness);

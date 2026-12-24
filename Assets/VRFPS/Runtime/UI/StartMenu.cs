@@ -21,12 +21,17 @@ namespace VRFPS.UI
         /// <summary>Distance du panneau au joueur, et hauteur de son centre par rapport aux yeux (m).</summary>
         const float Distance = 1.9f, BelowEyes = 0.1f;
         /// <summary>Plus près au clavier : le panneau remplit la fenêtre.</summary>
-        const float DesktopDistance = 1.08f;
+        const float DesktopDistance = 1.2f;
+        /// <summary>Éclat du bord d'un bouton que rien ne vise.</summary>
+        const float Rest = 0.12f;
         const float DesktopEyes = 1.65f, LaserLength = 3f;
-        static readonly Color LaserColor = new Color(0.35f, 0.8f, 1f, 0.8f);
+        static readonly Color LaserColor = new Color(0.94f, 0.54f, 0.14f, 0.8f);
 
         public PlayerInputs Inputs;
         public Material PanelMaterial;
+        /// <summary>Logo de la première page ; absent : le nom du jeu en lettres.</summary>
+        public Texture2D Logo;
+        Renderer _logo;
 
         public StartMenuModel Model { get; } = new StartMenuModel();
         /// <summary>Casque ou clavier choisi : le menu répond.</summary>
@@ -235,8 +240,17 @@ namespace VRFPS.UI
             var back = PanelKit.Quad("Fond", transform, Vector2.zero, StartMenuModel.PanelSize, 0.01f, PanelMaterial);
             Own(back.sharedMaterial);
             back.sharedMaterial.SetColor(PanelKit.ColorId, PanelKit.Back);
-            back.sharedMaterial.SetFloat(PanelKit.EdgeId, 0.006f);
+            back.sharedMaterial.SetFloat(PanelKit.EdgeId, 0.004f);
+            back.sharedMaterial.SetFloat(PanelKit.CutId, 0.07f);
+            back.sharedMaterial.SetFloat(PanelKit.AspectId, StartMenuModel.PanelSize.x / StartMenuModel.PanelSize.y);
             back.sharedMaterial.renderQueue = back.sharedMaterial.shader.renderQueue - 5; // toujours sous les boutons
+            if (!Logo) return;
+            _logo = PanelKit.Quad("Logo", transform, new Vector2(0f, 0.395f), new Vector2(0.84f, 0.84f * Logo.height / Logo.width), 0f, PanelMaterial);
+            Own(_logo.sharedMaterial);
+            _logo.sharedMaterial.SetTexture("_MainTex", Logo);
+            _logo.sharedMaterial.SetColor(PanelKit.ColorId, Color.white);
+            _logo.sharedMaterial.SetFloat(PanelKit.EdgeId, 0f);
+            _logo.sharedMaterial.SetFloat(PanelKit.GlowId, 0f);
         }
 
         Material Own(Material m)
@@ -251,6 +265,7 @@ namespace VRFPS.UI
             _shown = Model.Version;
             _hover = -1;
             var items = Model.Items;
+            if (_logo) _logo.gameObject.SetActive(Model.Page == StartPage.Home);
             for (int i = _texts.Count; i < items.Count; i++)
             {
                 var q = PanelKit.Quad("Bouton" + i, transform, Vector2.zero, Vector2.one, 0f, PanelMaterial);
@@ -260,7 +275,7 @@ namespace VRFPS.UI
             }
             for (int i = 0; i < _texts.Count; i++)
             {
-                bool used = i < items.Count;
+                bool used = i < items.Count && !(_logo && i == 0 && Model.Page == StartPage.Home); // le logo remplace le titre
                 _texts[i].gameObject.SetActive(used);
                 _quads[i].gameObject.SetActive(used && items[i].Button);
                 if (!used) continue;
@@ -271,6 +286,9 @@ namespace VRFPS.UI
                 t.textWrappingMode = it.Button ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
                 t.overflowMode = it.Button ? TextOverflowModes.Ellipsis : TextOverflowModes.Overflow;
                 t.text = it.Label;
+                bool title = it.FontSize >= 0.55f && it.Button && it.Label.Length > 1;
+                t.fontStyle = title ? FontStyles.UpperCase | FontStyles.Bold : FontStyles.Normal;
+                t.characterSpacing = title ? 1f : 0f;
                 t.fontSize = it.FontSize;
                 t.color = it.Enabled ? PanelKit.TextOn : PanelKit.TextOff;
                 if (!it.Button) continue;
@@ -279,14 +297,15 @@ namespace VRFPS.UI
                 _quads[i].sharedMaterial.SetFloat(PanelKit.AspectId, it.Size.x / it.Size.y);
                 _quads[i].sharedMaterial.SetColor(PanelKit.ColorId,
                     !it.Enabled ? PanelKit.ButtonOff : it.Selected ? PanelKit.Selected : PanelKit.ButtonOn);
-                _quads[i].sharedMaterial.SetFloat(PanelKit.GlowId, 0.35f);
+                _quads[i].sharedMaterial.SetFloat(PanelKit.CutId, it.Size.x > it.Size.y * 1.6f ? 0.24f : 0f);
+                _quads[i].sharedMaterial.SetFloat(PanelKit.GlowId, Rest);
             }
         }
 
         void Glow(int hover)
         {
             if (hover == _hover || _shown != Model.Version) return;
-            if (_hover >= 0) _quads[_hover].sharedMaterial.SetFloat(PanelKit.GlowId, 0.35f);
+            if (_hover >= 0) _quads[_hover].sharedMaterial.SetFloat(PanelKit.GlowId, Rest);
             if (hover >= 0) _quads[hover].sharedMaterial.SetFloat(PanelKit.GlowId, 1f);
             _hover = hover;
         }

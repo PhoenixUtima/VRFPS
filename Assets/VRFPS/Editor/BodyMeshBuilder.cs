@@ -84,87 +84,119 @@ namespace VRFPS.EditorTools
         // ---------- Casque ----------
 
         /// <summary>
-        /// Casque à rebord : coque (intérieur, rebord, extérieur en une révolution), centre de la tête 0,07 derrière et
-        /// 0,03 au-dessus des yeux ; bord à 2 cm au-dessus des yeux. Bandeau de tissu, support frontal, rails latéraux.
+        /// Casque enveloppant : bord juste au-dessus des yeux devant, qui descend devant les oreilles et couvre la nuque. Housse de tissu (Tenue),
+        /// jonc du bord, rails, support frontal, coque des oreilles et jugulaire (Équipement). Origine aux yeux.
         /// </summary>
         static void Helmet(MeshKit k)
         {
-            var shell = new List<Vector2>
+            // Hauteur du bord selon l'angle : devant +2,2 cm, oreilles -4,5 cm, nuque -7,5 cm.
+            float Rim(float a)
             {
-                new Vector2(0.104f, 0f),        // intérieur, du sommet vers le bord
-                new Vector2(0.098f, 0.034f),
-                new Vector2(0.082f, 0.066f),
-                new Vector2(0.055f, 0.090f),
-                new Vector2(0.020f, 0.100f),
-                new Vector2(0.000f, 0.101f),
-                new Vector2(-0.006f, 0.104f),   // dessous du rebord
-                new Vector2(-0.009f, 0.122f),
-                new Vector2(-0.004f, 0.126f),   // tranche du rebord
-                new Vector2(0.004f, 0.114f),    // dessus du rebord, puis extérieur jusqu'au sommet
-                new Vector2(0.030f, 0.113f),
-                new Vector2(0.062f, 0.100f),
-                new Vector2(0.090f, 0.075f),
-                new Vector2(0.108f, 0.042f),
-                new Vector2(0.116f, 0f),
-            };
-            // Axe de révolution vertical (local +Z → +Y), ovale : plus long d'avant en arrière.
-            const float baseY = 0.02f, cz = -0.07f, sx = 0.92f, sz = 1.08f;
-            k.At(new Vector3(0f, baseY, cz), Quaternion.Euler(-90f, 0f, 0f), new Vector3(sx, sz, 1f),
-                () => k.Lathe(Gear, Vector3.zero, Quaternion.identity, shell, 20, 40f));
-
-            // Bandeau de tissu autour du dôme (entre h 0,034 et 0,054 au-dessus du bord).
-            float rLo = 0.1114f, rHi = 0.1033f;
-            Loft(k, Outfit, new[]
+                float front = Mathf.Sin(a); // 1 devant, -1 derrière
+                return front > 0f ? Mathf.Lerp(-0.045f, 0.022f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((front - 0.25f) / 0.45f))) : Mathf.Lerp(-0.045f, -0.075f, -front);
+            }
+            Vector3 Shell(float u, float v, float grow)
             {
-                R(baseY + 0.054f, (rHi - 0.004f) * sx, (rHi - 0.004f) * sz, cz),
-                R(baseY + 0.054f, (rHi + 0.003f) * sx, (rHi + 0.003f) * sz, cz),
-                R(baseY + 0.034f, (rLo + 0.003f) * sx, (rLo + 0.003f) * sz, cz),
-                R(baseY + 0.034f, (rLo - 0.004f) * sx, (rLo - 0.004f) * sz, cz),
-            }, 20, 1f);
-
-            // Support frontal (vision nocturne) et rails latéraux.
-            k.Box(Gear, new Vector3(0f, 0.068f, 0.047f), new Vector3(0.045f, 0.035f, 0.012f), 0.003f, Quaternion.Euler(-20f, 0f, 0f));
+                float a = Angle(u), rim = Rim(a), t = v * 0.5f * Mathf.PI;
+                const float top = 0.142f;
+                float level = Mathf.Lerp(top, rim, 1f - Mathf.Cos(t));
+                // Le crâne s'élargit jusqu'à mi-hauteur puis reste droit.
+                float r = Mathf.Pow(Mathf.Sin(Mathf.Min(t * 1.18f, 0.5f * Mathf.PI)), 0.86f);
+                float flare = 0.006f * Mathf.Pow(v, 6f);
+                return new Vector3((0.112f + grow + flare) * r * Mathf.Cos(a), level + grow * Mathf.Cos(t), -0.072f + (0.134f + grow + flare) * r * Mathf.Sin(a));
+            }
+            Sheet(k, Outfit, 32, 14, 0.75f, 0.24f, (u, v) => Shell(u, v, 0.0012f * Wrinkle(v * 0.2f, Angle(u), 3f, 60f)));
+            Sheet(k, Gear, 32, 6, 0.7f, 0.1f, (u, v) => Shell(u, 1f - 0.45f * v, -0.009f)); // intérieur
+            Sheet(k, Gear, 32, 6, 0.75f, 0.03f, (u, v) =>                                       // jonc du bord
+            {
+                var p = Shell(u, 1f, 0f);
+                float w = 2f * Mathf.PI * v, a = Angle(u);
+                return p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (0.0045f * Mathf.Cos(w) - 0.003f) + Vector3.up * (0.0055f * Mathf.Sin(w));
+            });
+            k.Box(Gear, new Vector3(0f, 0.066f, 0.0585f), new Vector3(0.036f, 0.044f, 0.010f), 0.003f, Quaternion.Euler(-17f, 0f, 0f));
+            k.Box(Gear, new Vector3(0f, 0.076f, 0.064f), new Vector3(0.022f, 0.016f, 0.010f), 0.002f, Quaternion.Euler(-17f, 0f, 0f));
+            k.Box(Gear, new Vector3(0f, 0.045f, -0.209f), new Vector3(0.050f, 0.050f, 0.022f), 0.005f, Quaternion.Euler(14f, 0f, 0f)); // contrepoids
             for (int s = -1; s <= 1; s += 2)
-                k.Box(Gear, new Vector3(s * 0.101f, 0.052f, -0.065f), new Vector3(0.010f, 0.016f, 0.09f), 0.003f,
-                    Quaternion.Euler(0f, 0f, -s * 8f));
+            {
+                k.Box(Gear, new Vector3(s * 0.1155f, 0.012f, -0.075f), new Vector3(0.009f, 0.016f, 0.115f), 0.003f, Quaternion.Euler(4f, 0f, 0f));
+                k.Box(Gear, new Vector3(s * 0.1185f, 0.012f, -0.040f), new Vector3(0.007f, 0.022f, 0.022f), 0.002f, Quaternion.Euler(4f, 0f, 0f));
+                // Coque de protection de l'oreille, sous le bord.
+                var cup = new[] { new Vector2(0f, 0f), new Vector2(0f, 0.034f), new Vector2(0.012f, 0.033f), new Vector2(0.022f, 0.026f), new Vector2(0.025f, 0f) };
+                k.At(new Vector3(s * 0.080f, -0.040f, -0.078f), Quaternion.Euler(0f, s * 90f, 0f), new Vector3(0.85f, 1.15f, 1f), () => k.Lathe(Gear, Vector3.zero, Quaternion.identity, cup, 16, 40f));
+                // Jugulaire : de la tempe au menton.
+                Ribbon(k, Gear, 0.015f, 0.003f, new Vector3(s, 0f, 0.25f), new Vector3(s * 0.092f, -0.030f, -0.045f), new Vector3(s * 0.082f, -0.075f, -0.030f), new Vector3(s * 0.052f, -0.112f, -0.004f), new Vector3(0f, -0.124f, 0.012f));
+            }
         }
 
         // ---------- Tête ----------
 
         /// <summary>
-        /// Tête en cagoule sous le casque (sinon le casque flotte au-dessus du col chez les autres), pièce à part pour que
-        /// le casque puisse s'ôter (réglage « Casque ») : ellipsoïde de révolution du menton (y −0,12) au sommet (y +0,11),
-        /// centre 0,07 derrière les yeux, bandeau de lunettes devant les yeux. Origine aux yeux. Le cou est une pièce à part.
+        /// Tête en cagoule, sculptée (front, orbites, nez, pommettes, mâchoire, nuque), avec des lunettes de protection enveloppantes. Pièce à part :
+        /// le casque peut s'ôter (réglage « Casque »). Origine aux yeux, menton à y -0,12, sommet à +0,115.
         /// </summary>
         static void Head(MeshKit k)
         {
-            const float cz = -0.07f;
-            var head = new List<Vector2>();
-            for (int i = 0; i <= 10; i++)
+            Vector3 Face(float u, float v)
             {
-                float a = Mathf.PI * i / 10f; // du menton (bas) au sommet
-                head.Add(new Vector2(-0.005f - 0.115f * Mathf.Cos(a), 0.085f * Mathf.Sin(a)));
+                float a = Angle(u), y = 0.115f - 0.235f * (0.5f - 0.5f * Mathf.Cos(Mathf.PI * v));
+                float h = (y + 0.0025f) / 0.1175f;                              // -1 menton, 1 sommet
+                float round = Mathf.Pow(Mathf.Max(0f, 1f - Mathf.Pow(Mathf.Abs(h), 2.6f)), 0.5f);
+                float jaw = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((-y - 0.01f) / 0.10f));
+                float wide = 0.077f * (1f - 0.24f * jaw), deep = 0.097f * (1f - 0.10f * jaw);
+                float x = wide * round * SPow(Mathf.Cos(a), 0.92f), z = -0.082f + 0.014f * jaw + deep * round * SPow(Mathf.Sin(a), 0.94f);
+                float front = Mathf.Clamp01(Mathf.Sin(a));
+                float Bump(float cx, float cy, float wx, float wy) => Mathf.Exp(-Sq((x - cx) / wx) - Sq((y - cy) / wy)) * front;
+                z += 0.024f * Bump(0f, -0.034f, 0.011f, 0.017f) + 0.010f * Bump(0f, -0.012f, 0.009f, 0.020f);     // nez
+                z += 0.006f * Bump(0f, 0.022f, 0.050f, 0.010f);                                                   // arcade
+                z -= 0.011f * (Bump(0.031f, -0.002f, 0.017f, 0.012f) + Bump(-0.031f, -0.002f, 0.017f, 0.012f));   // orbites
+                z += 0.006f * (Bump(0.040f, -0.030f, 0.016f, 0.012f) + Bump(-0.040f, -0.030f, 0.016f, 0.012f));   // pommettes
+                z += 0.005f * Bump(0f, -0.068f, 0.022f, 0.010f) + 0.010f * Bump(0f, -0.104f, 0.020f, 0.014f);      // lèvres, menton
+                float fold = 0.0016f * Wrinkle(y, a, 5f, 95f) * Mathf.Clamp01((-y - 0.045f) / 0.03f);
+                return new Vector3(x * (1f + fold / 0.07f), y, z + fold * Mathf.Sin(a));
             }
-            k.At(new Vector3(0f, 0f, cz), Quaternion.Euler(-90f, 0f, 0f), new Vector3(0.88f, 1.08f, 1f),
-                () => k.Lathe(Outfit, Vector3.zero, Quaternion.identity, head, 18, 60f));
-            k.Box(Gear, new Vector3(0f, 0.004f, cz + 0.088f), new Vector3(0.13f, 0.032f, 0.022f), 0.006f);
+            Sheet(k, Gear, 36, 26, 0.5f, 0.27f, Face);
+            // Lunettes : masque galbé qui suit le visage, monture en relief autour de l'écran.
+            Vector3 Mask(float u, float v, float grow)
+            {
+                float a = Mathf.Lerp(178f, 2f, u) * Mathf.Deg2Rad;
+                float high = 0.026f - 0.010f * Mathf.Pow(Mathf.Abs(Mathf.Cos(a)), 3f);
+                float nose = 0.014f * Mathf.Exp(-Sq(Mathf.Cos(a) / 0.16f));
+                float y = Mathf.Lerp(0.006f + high + grow, 0.006f - high + nose - grow, v);
+                return new Vector3((0.080f + grow * 0.5f) * SPow(Mathf.Cos(a), 0.9f), y, -0.070f + (0.096f + grow) * SPow(Mathf.Sin(a), 0.8f));
+            }
+            Sheet(k, Gear, 24, 4, 0.2f, 0.05f, (u, v) => Mask(1f - u, v, 0.003f), closed: false);
+            for (int edge = 0; edge < 2; edge++)
+            {
+                int e = edge;
+                Sheet(k, Gear, 24, 6, 0.2f, 0.03f, (u, v) =>
+                {
+                    float w = 2f * Mathf.PI * v;
+                    var p = Mask(1f - u, e, 0.003f);
+                    var side = new Vector3(p.x, 0f, p.z + 0.070f).normalized;
+                    return p + side * (0.005f * Mathf.Cos(w)) + Vector3.up * (0.005f * Mathf.Sin(w));
+                }, closed: false);
+            }
+            Sheet(k, Gear, 28, 4, 0.5f, 0.03f, (u, v) => // sangle des lunettes
+            {
+                float a = Mathf.Lerp(-182f, 2f, u) * Mathf.Deg2Rad, w = v * 2f - 1f;
+                return new Vector3(0.0815f * Mathf.Cos(a), 0.008f - 0.011f * w, -0.079f + 0.101f * Mathf.Sin(a));
+            }, closed: false);
         }
 
         /// <summary>
-        /// Cou : origine au bas de la tête (<see cref="VRFPS.Core.BodyDims.RefNeckTopFromEyes"/>), le long de −y jusqu'à la base du cou
-        /// (0,10 plus bas, étiré par <see cref="VRFPS.Net.PlayerBody"/>), bas noyé dans le col, haut en dôme dans la tête : penché, il ne dépasse pas sous le menton.
+        /// Cou sous un tour de cou en tissu : origine au bas de la tête (<see cref="VRFPS.Core.BodyDims.RefNeckTopFromEyes"/>), le long de -y jusqu'à la base
+        /// (0,10 plus bas, étiré par <see cref="VRFPS.Net.PlayerBody"/>), bas noyé dans le col, haut en dôme dans la tête.
         /// </summary>
         static void Neck(MeshKit k)
         {
-            const float r = 0.050f, dome = 0.035f;
             float bottom = -VRFPS.Core.BodyDims.RefNeckLength - 0.012f;
-            var neck = new List<Vector2> { new Vector2(bottom, 0f), new Vector2(bottom, r) };
-            for (int i = 0; i <= 5; i++)
-            {
-                float a = Mathf.PI * 0.5f * i / 5f;
-                neck.Add(new Vector2(dome * Mathf.Sin(a), r * Mathf.Cos(a)));
-            }
-            k.Lathe(Outfit, Vector3.zero, Quaternion.Euler(-90f, 0f, 0f), neck, 14, 60f);
+            var rs = new List<Ring>();
+            CapTop(rs, 0f, 0.062f, 0.068f, 0.035f, 5);
+            rs.Add(R(bottom * 0.45f, 0.068f, 0.073f));
+            rs.Add(R(bottom * 0.8f, 0.080f, 0.081f));
+            rs.Add(R(bottom, 0.082f, 0.083f));
+            rs.Add(Pole(bottom));
+            Cloth(k, rs, 24, 18, 1f, 0.0075f, 7f, 75f, Gear, bottom * 0.6f);
         }
 
         // ---------- Torse ----------
@@ -177,21 +209,21 @@ namespace VRFPS.EditorTools
         /// </summary>
         static void Torso(MeshKit k)
         {
-            Loft(k, Outfit, new[]
+            Cloth(k, new List<Ring>
             {
-                Pole(0.006f, -0.010f),
-                R(0.006f, 0.100f, 0.065f, -0.010f),     // dessus des épaules, presque plat
-                R(-0.004f, 0.150f, 0.085f, -0.006f),
-                R(-0.018f, 0.172f, 0.096f, -0.002f),
-                R(-0.040f, 0.180f, 0.100f),             // largeur 0,36 à hauteur des épaules
-                R(-0.075f, 0.178f, 0.100f),
-                R(-0.140f, 0.174f, 0.100f),
-                R(-0.220f, 0.164f, 0.097f),
-                R(-0.300f, 0.155f, 0.094f),
-                R(-0.370f, 0.150f, 0.092f),
-                R(-0.430f, 0.140f, 0.085f),             // rentré dans le bassin (haut du bassin à y −0,40)
+                Pole(0.030f, -0.012f),
+                R(0.026f, 0.070f, 0.060f, -0.012f),     // trapèzes, sous le col
+                R(0.006f, 0.120f, 0.076f, -0.010f),
+                R(-0.016f, 0.168f, 0.090f, -0.004f),
+                R(-0.040f, 0.186f, 0.098f),             // épaules
+                R(-0.075f, 0.187f, 0.100f),
+                R(-0.140f, 0.180f, 0.100f),
+                R(-0.220f, 0.169f, 0.098f),
+                R(-0.300f, 0.161f, 0.096f),
+                R(-0.370f, 0.160f, 0.098f),
+                R(-0.430f, 0.150f, 0.090f),             // rentré dans le bassin (haut du bassin à y −0,40)
                 Pole(-0.430f),
-            }, 24, 0.6f);
+            }, 36, 40, 0.72f, 0.006f, 1f, 42f, Outfit, -0.37f, -0.08f);
 
             // Col du gilet autour de la base du cou (anneau : dessus, paroi extérieure, dessous noyé, paroi intérieure).
             Loft(k, Gear, new[]
@@ -223,6 +255,16 @@ namespace VRFPS.EditorTools
                 k.At(new Vector3(s * 0.115f, 0f, 0f), Quaternion.Euler(0f, 0f, -s * 11f),
                     () => k.Extrude(Gear, strap, -0.030f, 0.030f, 0.004f));
 
+            // Sangles de fixation cousues : dos et flancs (le devant reste plat pour le plastron du jeu).
+            for (int row = 0; row < 6; row++)
+            {
+                k.Box(Gear, new Vector3(0f, -0.115f - row * 0.038f, -0.1112f), new Vector3(0.270f, 0.022f, 0.004f), 0.0012f);
+                if (row < 3)
+                    for (int s = -1; s <= 1; s += 2) k.Box(Gear, new Vector3(s * 0.1762f, -0.238f - row * 0.038f, 0f), new Vector3(0.004f, 0.022f, 0.170f), 0.0012f);
+            }
+            // Radio dans sa poche, au dos à gauche, et son antenne.
+            k.Box(Gear, new Vector3(-0.105f, -0.175f, -0.126f), new Vector3(0.062f, 0.125f, 0.032f), 0.006f);
+            k.Cylinder(Gear, new Vector3(-0.122f, -0.112f, -0.126f), Quaternion.Euler(-90f, 0f, 0f), 0.0035f, 0f, 0.17f, 0.001f, 8);
             // Poignée de traîne en haut du panneau arrière.
             k.Box(Gear, new Vector3(0f, -0.065f, -0.115f), new Vector3(0.080f, 0.020f, 0.012f), 0.004f);
         }
@@ -233,18 +275,18 @@ namespace VRFPS.EditorTools
         static void Pelvis(MeshKit k)
         {
             const float e = 0.75f;
-            Loft(k, Outfit, new[]
+            Cloth(k, new List<Ring>
             {
                 Pole(0.030f, -0.004f),
                 R(0.030f, 0.140f, 0.084f, -0.004f),     // rentré dans le torse
-                R(0.000f, 0.158f, 0.096f),
-                R(-0.050f, 0.168f, 0.102f),
-                R(-0.100f, 0.166f, 0.100f),
-                R(-0.135f, 0.145f, 0.092f),
-                R(-0.155f, 0.095f, 0.075f),
-                R(-0.165f, 0.040f, 0.050f),
-                Pole(-0.168f),
-            }, 24, e);
+                R(0.000f, 0.160f, 0.098f),
+                R(-0.050f, 0.174f, 0.108f, -0.004f),
+                R(-0.100f, 0.180f, 0.112f, -0.008f),
+                R(-0.140f, 0.166f, 0.106f, -0.006f),
+                R(-0.170f, 0.110f, 0.086f),
+                R(-0.182f, 0.050f, 0.055f),
+                Pole(-0.186f),
+            }, 36, 24, 0.85f, 0.006f, 11f, 48f, Outfit, -0.13f);
 
             // Ceinturon (anneau : dessus, face, dessous ; le bord intérieur est noyé dans le tissu).
             Loft(k, Gear, new[]
@@ -267,13 +309,15 @@ namespace VRFPS.EditorTools
         {
             const float L = 0.30f;
             var rs = new List<Ring>();
-            CapTop(rs, 0f, 0.050f, 0.050f, 0.045f, 4);
-            rs.Add(R(-0.060f, 0.049f, 0.047f));
-            rs.Add(R(-0.150f, 0.045f, 0.043f));
-            rs.Add(R(-0.240f, 0.041f, 0.040f));
-            CapBottom(rs, -L, 0.040f, 0.040f, 0.040f, 4);
-            Loft(k, Outfit, rs, 16, 1f);
-            Strap(k, -0.088f, -0.106f, 0.0475f, 0.0455f, 16); // brassard
+            CapTop(rs, 0f, 0.062f, 0.066f, 0.058f, 5);
+            rs.Add(R(-0.060f, 0.063f, 0.067f));         // deltoïde
+            rs.Add(R(-0.130f, 0.057f, 0.062f, 0.002f));
+            rs.Add(R(-0.200f, 0.054f, 0.058f, 0.002f));
+            rs.Add(R(-0.260f, 0.050f, 0.053f));
+            CapBottom(rs, -L, 0.049f, 0.051f, 0.048f, 5);
+            Cloth(k, rs, 22, 40, 1f, 0.0055f, 17f, 62f, Outfit, -L, -0.03f);
+            k.Box(Outfit, new Vector3(0.062f, -0.105f, 0f), new Vector3(0.014f, 0.085f, 0.075f), 0.004f); // poche de manche
+            k.Box(Outfit, new Vector3(0.066f, -0.072f, 0f), new Vector3(0.012f, 0.022f, 0.080f), 0.003f);
         }
 
         /// <summary>
@@ -284,13 +328,14 @@ namespace VRFPS.EditorTools
         {
             const float L = 0.27f;
             var rs = new List<Ring>();
-            CapTop(rs, 0f, 0.040f, 0.040f, 0.040f, 4);
-            rs.Add(R(-0.050f, 0.042f, 0.040f));
-            rs.Add(R(-0.110f, 0.039f, 0.037f));
-            rs.Add(R(-0.180f, 0.033f, 0.031f));
-            rs.Add(R(-0.215f, 0.031f, 0.030f));
+            CapTop(rs, 0f, 0.048f, 0.050f, 0.048f, 5);
+            rs.Add(R(-0.050f, 0.051f, 0.051f));
+            rs.Add(R(-0.110f, 0.048f, 0.047f));
+            rs.Add(R(-0.170f, 0.042f, 0.041f));
+            rs.Add(R(-0.222f, 0.039f, 0.038f));
+            Cloth(k, rs, 22, 34, 1f, 0.005f, 23f, 70f, Outfit, -0.02f, -0.19f);
             // Manchette : épaulement, face, chanfrein, tranche, paroi intérieure, fond.
-            rs.Add(R(-0.222f, 0.040f, 0.039f));
+            rs = new List<Ring> { R(-0.214f, 0.034f, 0.033f), R(-0.216f, 0.0405f, 0.0395f) };
             rs.Add(R(-L + 0.003f, 0.040f, 0.039f));
             rs.Add(R(-L, 0.038f, 0.037f));
             rs.Add(R(-L, 0.034f, 0.034f));
@@ -300,9 +345,9 @@ namespace VRFPS.EditorTools
 
             // Coudière : palet bombé à l'arrière du coude, un peu sous l'articulation.
             var pad = new[] { new Vector2(0f, 0f), new Vector2(0f, 0.036f), new Vector2(0.008f, 0.034f), new Vector2(0.016f, 0.024f), new Vector2(0.019f, 0f) };
-            k.At(new Vector3(0f, -0.020f, -0.028f), Quaternion.Euler(0f, 180f, 0f), new Vector3(0.85f, 1.35f, 1f),
+            k.At(new Vector3(0f, -0.020f, -0.038f), Quaternion.Euler(0f, 180f, 0f), new Vector3(0.85f, 1.35f, 1f),
                 () => k.Lathe(Gear, Vector3.zero, Quaternion.identity, pad, 14, 40f));
-            Strap(k, -0.068f, -0.082f, 0.0405f, 0.0385f, 16);
+            Strap(k, -0.066f, -0.084f, 0.0520f, 0.0515f, 22);
         }
 
         // ---------- Jambe ----------
@@ -312,26 +357,25 @@ namespace VRFPS.EditorTools
         {
             const float L = 0.45f, e = 0.9f;
             var rs = new List<Ring>();
-            CapTop(rs, 0f, 0.078f, 0.080f, 0.070f, 4);
-            rs.Add(R(-0.080f, 0.079f, 0.081f));
-            rs.Add(R(-0.200f, 0.070f, 0.072f, 0.003f));
-            rs.Add(R(-0.320f, 0.060f, 0.062f));
-            rs.Add(R(-0.400f, 0.053f, 0.055f));
-            rs.Add(R(-L, 0.052f, 0.054f));
-            CapBottom(rs, -L, 0.052f, 0.054f, 0.052f, 4);
-            Loft(k, Outfit, rs, 18, e);
+            CapTop(rs, 0f, 0.090f, 0.096f, 0.080f, 5);
+            rs.Add(R(-0.070f, 0.092f, 0.098f));
+            rs.Add(R(-0.180f, 0.084f, 0.090f, 0.004f));
+            rs.Add(R(-0.300f, 0.073f, 0.078f, 0.004f));
+            rs.Add(R(-0.390f, 0.064f, 0.067f));
+            CapBottom(rs, -L, 0.062f, 0.065f, 0.060f, 5);
+            Cloth(k, rs, 26, 50, 0.95f, 0.007f, 31f, 46f, Outfit, -L, -0.02f);
 
             for (int s = -1; s <= 1; s += 2)
             {
-                k.Box(Outfit, new Vector3(s * 0.060f, -0.220f, 0.005f), new Vector3(0.030f, 0.120f, 0.090f), 0.005f);  // poche
-                k.Box(Outfit, new Vector3(s * 0.064f, -0.163f, 0.005f), new Vector3(0.026f, 0.022f, 0.096f), 0.004f);  // rabat
+                k.Box(Outfit, new Vector3(s * 0.080f, -0.225f, 0.005f), new Vector3(0.034f, 0.140f, 0.110f), 0.005f);  // poche
+                k.Box(Outfit, new Vector3(s * 0.085f, -0.160f, 0.005f), new Vector3(0.030f, 0.028f, 0.116f), 0.004f);  // rabat
             }
 
             // Genouillère : palet bombé devant le genou (à cheval sur l'articulation), sangle au-dessus.
             var pad = new[] { new Vector2(0f, 0f), new Vector2(0f, 0.045f), new Vector2(0.010f, 0.043f), new Vector2(0.020f, 0.032f), new Vector2(0.025f, 0f) };
-            k.At(new Vector3(0f, -0.455f, 0.038f), Quaternion.identity, new Vector3(0.9f, 1.3f, 1f),
+            k.At(new Vector3(0f, -0.455f, 0.050f), Quaternion.identity, new Vector3(1.05f, 1.45f, 1f),
                 () => k.Lathe(Gear, Vector3.zero, Quaternion.identity, pad, 16, 40f));
-            Strap(k, -0.405f, -0.420f, 0.054f, 0.056f, 18, e);
+            Strap(k, -0.402f, -0.422f, 0.0655f, 0.0685f, 26, e);
         }
 
         /// <summary>Tibia du genou (origine) à la cheville (y −0,44), mollet à l'arrière ; sangle basse de la genouillère.</summary>
@@ -339,16 +383,17 @@ namespace VRFPS.EditorTools
         {
             const float L = 0.44f, e = 0.9f;
             var rs = new List<Ring>();
-            CapTop(rs, 0f, 0.050f, 0.052f, 0.050f, 4);
-            rs.Add(R(-0.060f, 0.050f, 0.054f, -0.006f));
-            rs.Add(R(-0.130f, 0.049f, 0.055f, -0.010f));
-            rs.Add(R(-0.240f, 0.043f, 0.046f, -0.006f));
-            rs.Add(R(-0.340f, 0.036f, 0.038f, -0.002f));
-            rs.Add(R(-0.420f, 0.033f, 0.035f));
+            CapTop(rs, 0f, 0.060f, 0.063f, 0.058f, 5);
+            rs.Add(R(-0.060f, 0.061f, 0.066f, -0.006f));
+            rs.Add(R(-0.130f, 0.062f, 0.069f, -0.012f)); // mollet
+            rs.Add(R(-0.230f, 0.057f, 0.062f, -0.008f));
+            rs.Add(R(-0.310f, 0.059f, 0.063f, -0.005f)); // le tissu retombe sur la botte
+            rs.Add(R(-0.345f, 0.058f, 0.063f, -0.004f));
+            rs.Add(R(-0.365f, 0.044f, 0.050f, -0.004f));
             rs.Add(R(-L, 0.033f, 0.035f));
             rs.Add(Pole(-L));
-            Loft(k, Outfit, rs, 16, e);
-            Strap(k, -0.062f, -0.076f, 0.050f, 0.054f, 16, e, -0.006f);
+            Cloth(k, rs, 24, 48, 0.95f, 0.0065f, 41f, 52f, Outfit, -0.33f, -0.03f);
+            Strap(k, -0.062f, -0.080f, 0.0625f, 0.0675f, 24, e, -0.006f);
         }
 
         /// <summary>
@@ -376,14 +421,9 @@ namespace VRFPS.EditorTools
             // Tige (cylindre vertical ovale).
             k.At(new Vector3(0f, 0f, -0.004f), Quaternion.Euler(-90f, 0f, 0f), new Vector3(1f, 1.12f, 1f),
                 () => k.Cylinder(Gear, Vector3.zero, Quaternion.identity, 0.050f, -0.030f, 0.105f, 0.006f, 18));
-            // Bas du pantalon blousé sur la tige.
-            Loft(k, Outfit, new[]
-            {
-                R(0.140f, 0.040f, 0.042f, -0.002f),
-                R(0.110f, 0.057f, 0.063f, -0.004f),
-                R(0.085f, 0.055f, 0.061f, -0.004f),
-                R(0.080f, 0.045f, 0.050f, -0.004f),
-            }, 18, 1f);
+            // Lacets croisés sur le cou-de-pied et la tige.
+            for (int i = 0; i < 5; i++)
+                k.Box(Gear, new Vector3(0f, 0.012f + i * 0.019f, 0.083f - i * 0.0085f), new Vector3(0.040f, 0.0045f, 0.006f), 0.0015f, Quaternion.Euler(0f, 0f, i % 2 == 0 ? 11f : -11f));
         }
 
         // ---------- Musette ----------
@@ -455,6 +495,80 @@ namespace VRFPS.EditorTools
                 R(y1, ax + 0.004f, az + 0.004f, z),
                 R(y1, ax - 0.004f, az - 0.004f, z),
             }, nu, e);
+        }
+
+        static float Sq(float v) => v * v;
+        static float Angle(float u) => -0.5f * Mathf.PI + 2f * Mathf.PI * u;
+
+        /// <summary>Plis de tissu : crêtes fines et creux larges, qui tournent autour du membre sans se répéter (à peu près de -0,5 à 0,6).</summary>
+        static float Wrinkle(float y, float a, float seed, float per)
+        {
+            float one = Mathf.Sin(per * y + 1.7f * Mathf.Sin(a + seed) + 0.9f * Mathf.Sin(2f * a - 1.3f * seed));
+            float two = Mathf.Sin(per * 0.61f * y - 2.1f * Mathf.Sin(a - 0.7f * seed) + 0.6f * Mathf.Sin(3f * a + seed) + seed);
+            float three = Mathf.Sin(per * 1.9f * y + 2.6f * Mathf.Sin(a + 2f * seed));
+            return 0.6f * Sq(1f - Mathf.Abs(one)) + 0.45f * Sq(1f - Mathf.Abs(two)) + 0.12f * three - 0.35f;
+        }
+
+        /// <summary>Volume de tissu : les sections de <paramref name="rs"/>, lissées, plus des plis serrés près des hauteurs <paramref name="joints"/>.</summary>
+        static void Cloth(MeshKit k, List<Ring> rs, int nu, int nv, float e, float fold, float seed, float per, int sub, params float[] joints)
+        {
+            var at = new float[rs.Count];
+            for (int i = 1; i < rs.Count; i++)
+                at[i] = at[i - 1] + Vector2.Distance(new Vector2(rs[i - 1].Y, Mathf.Max(rs[i - 1].Ax, rs[i - 1].Az)), new Vector2(rs[i].Y, Mathf.Max(rs[i].Ax, rs[i].Az)));
+            float length = at[at.Length - 1], widest = 0f;
+            foreach (var r in rs) widest = Mathf.Max(widest, r.Ax + r.Az);
+            Ring Along(float v)
+            {
+                float d = Mathf.Clamp01(v) * length;
+                int i = 0;
+                while (i < rs.Count - 2 && at[i + 1] < d) i++;
+                float t = at[i + 1] > at[i] ? (d - at[i]) / (at[i + 1] - at[i]) : 0f;
+                return new Ring(Mathf.Lerp(rs[i].Y, rs[i + 1].Y, t), Mathf.Lerp(rs[i].Ax, rs[i + 1].Ax, t), Mathf.Lerp(rs[i].Az, rs[i + 1].Az, t), Mathf.Lerp(rs[i].Z, rs[i + 1].Z, t));
+            }
+            Sheet(k, sub, nu, nv, Mathf.PI * widest, length, (u, v) =>
+            {
+                Ring r = Along(v), up = Along(v - 0.02f), low = Along(v + 0.02f);
+                if (v > 0f && v < 1f) r = new Ring(r.Y, (r.Ax * 2f + up.Ax + low.Ax) / 4f, (r.Az * 2f + up.Az + low.Az) / 4f, r.Z);
+                float a = Angle(u), near = 0.4f;
+                foreach (var j in joints) near += Mathf.Exp(-Sq((r.Y - j) / 0.07f));
+                float size = widest > 0f ? Mathf.Clamp01(1.6f * (r.Ax + r.Az) / widest) : 0f;
+                float grow = fold * Mathf.Min(near, 1.1f) * size * Wrinkle(r.Y, a, seed, per);
+                return new Vector3((r.Ax + (r.Ax > 0f ? grow : 0f)) * SPow(Mathf.Cos(a), e), r.Y, r.Z + (r.Az + (r.Az > 0f ? grow : 0f)) * SPow(Mathf.Sin(a), e));
+            });
+        }
+
+        /// <summary>
+        /// Surface f(u, v), u autour (comme <see cref="Angle"/>) ou de gauche à droite, v du haut vers le bas ; normales mesurées sur la surface même.
+        /// w et h : sa taille en mètres pour la texture.
+        /// </summary>
+        static void Sheet(MeshKit k, int sub, int nu, int nv, float w, float h, System.Func<float, float, Vector3> f, bool closed = true)
+        {
+            var id = new int[(nu + 1) * (nv + 1)];
+            for (int j = 0; j <= nv; j++)
+                for (int i = 0; i <= nu; i++)
+                {
+                    float u = i / (float)nu, v = j / (float)nv, d = 0.35f / nu, g = 0.35f / nv;
+                    float at = Mathf.Clamp(v, 0.02f / nv, 1f - 0.02f / nv); // un pôle prend la normale d'à côté
+                    float u0 = closed ? u - d : Mathf.Max(0f, u - d), u1 = closed ? u + d : Mathf.Min(1f, u + d);
+                    var n = Vector3.Cross(f(u1, at) - f(u0, at), f(u, Mathf.Min(1f, at + g)) - f(u, Mathf.Max(0f, at - g)));
+                    id[j * (nu + 1) + i] = k.V(f(closed && i == nu ? 0f : u, v), n.sqrMagnitude > 1e-20f ? n.normalized : v < 0.5f ? Vector3.up : Vector3.down, new Vector2(u * w, v * h));
+                }
+            for (int j = 0; j < nv; j++)
+                for (int i = 0; i < nu; i++)
+                {
+                    int a = j * (nu + 1) + i, b = a + nu + 1;
+                    k.Quad(sub, id[a], id[a + 1], id[b + 1], id[b]);
+                }
+        }
+
+        /// <summary>Sangle plate le long de points, tournée vers <paramref name="outward"/>.</summary>
+        static void Ribbon(MeshKit k, int sub, float width, float thick, Vector3 outward, params Vector3[] path)
+        {
+            for (int i = 0; i + 1 < path.Length; i++)
+            {
+                var along = path[i + 1] - path[i];
+                k.Box(sub, (path[i] + path[i + 1]) * 0.5f, new Vector3(width, thick, along.magnitude + thick), thick * 0.3f, Quaternion.LookRotation(along, outward));
+            }
         }
 
         static float SPow(float v, float e) => v == 0f ? 0f : Mathf.Sign(v) * Mathf.Pow(Mathf.Abs(v), e);

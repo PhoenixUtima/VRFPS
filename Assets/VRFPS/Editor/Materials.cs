@@ -81,7 +81,7 @@ namespace VRFPS.EditorTools
         // Armes et viseurs (UV en mètres, tuiles de quelques centimètres).
         public static Material GunMetal => Textured("GunMetal", "Anodized", 0.2f, Color.white);
         public static Material GunWorn => Textured("GunWorn", "GunWorn", 0.2f, Color.white);
-        public static Material GunPolymer => Textured("GunPolymer", "Polymer", 0.12f, new Color(0.13f, 0.13f, 0.13f));
+        public static Material GunPolymer => Textured("GunPolymer", "Polymer", 0.12f, new Color(0.19f, 0.19f, 0.185f));
         public static Material GunPolymerTan => Textured("GunPolymer_Tan", "Polymer", 0.12f, new Color(0.62f, 0.52f, 0.38f));
         public static Material GunPolymerOd => Textured("GunPolymer_OD", "Polymer", 0.12f, new Color(0.30f, 0.33f, 0.24f));
         public static Material GunSteel => Textured("GunSteel", "BarrelSteel", 0.15f, Color.white);
@@ -98,7 +98,7 @@ namespace VRFPS.EditorTools
         public static Material Foliage => Textured("Foliage", "Foliage", 2f, new Color(0.78f, 0.8f, 0.68f));
         public static Material SteelWhite => Textured("TargetSteel", "PaintedSteel", 1f, Color.white, "White");
         public static Material SteelOrange => Textured("TargetOrange", "PaintedSteel", 1f, Color.white, "Orange");
-        public static Material SteelGreen => Textured("PaintedGreen", "PaintedSteel", 1f, Color.white, "Green");
+        public static Material SteelGreen => Textured("PaintedGreen", "PaintedSteel", 2.3f, Color.white, "Green");
         public static Material PaintWhite => Textured("LineWhite", "PaintedSteel", 0.6f, new Color(0.95f, 0.95f, 0.92f), "White", 0.5f);
         public static Material PaintYellow => Textured("LineYellow", "PaintedSteel", 0.6f, new Color(0.95f, 0.75f, 0.12f), "White", 0.5f);
         public static Material Sandbag => Textured("Sandbag", "Burlap", 0.5f, Color.white);

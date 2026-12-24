@@ -1,0 +1,42 @@
+# Sources des images (toutes CC0)
+
+Licence CC0 1.0 : usage libre, sans obligation de citer. Notées quand même, pour pouvoir le prouver et les retrouver.
+Fabrication : `python tools/matieres.py <dossier des sources>` et `python tools/ciels.py`. Aucune image n'est retouchée à la main.
+
+## Matières
+| Texture du jeu | Source | Site |
+|---|---|---|
+| Asphalt | Road012A | ambientCG |
+| Brick | Bricks097 | ambientCG |
+| Concrete | Concrete034 | ambientCG |
+| Plaster | Plaster003 | ambientCG |
+| PlasterWorn | worn_plaster_wall | Poly Haven |
+| Tiles | RoofingTiles014B | ambientCG |
+| Wood | weathered_brown_planks | Poly Haven |
+| GrassDry | Ground037 | ambientCG |
+| Dirt | Ground103 | ambientCG |
+| Gravel | Ground110 | ambientCG |
+| Bark | Bark014 | ambientCG |
+| FloorTile | Tiles141 | ambientCG |
+| PaintedSteel | PaintedMetal012 | ambientCG |
+| Burlap | hessian_230 | Poly Haven |
+| Anodized, GunWorn, BarrelSteel | Metal038, rayures de PaintedMetal004 | ambientCG |
+| Rubber | Rubber004 | ambientCG |
+| Camo, Cordura | denmin_fabric_02 (tissu) ; taches calculées | Poly Haven |
+
+Calculées par le jeu, sans source : Polymer, BirchBark, Weather, Foliage, Leaves*.
+
+Adresses : `https://ambientcg.com/a/<nom>` et `https://polyhaven.com/a/<nom>`.
+
+## Ciels (Poly Haven, 2K)
+| Heure | Source |
+|---|---|
+| Aube | kloppenheim_06_puresky |
+| Midi | kloofendal_48d_partly_cloudy_puresky |
+| Après-midi | table_mountain_2_puresky |
+| Crépuscule | belfast_sunset_puresky |
+| Nuit de lune | qwantani_moon_noon_puresky |
+| Nuit noire | qwantani_night_puresky |
+
+## Logo
+Dessiné par `docs/da/logo.py` (polygones, aucune police).

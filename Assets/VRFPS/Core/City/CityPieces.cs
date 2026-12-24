@@ -6,7 +6,7 @@ namespace VRFPS.Core
 {
     /// <summary>Matière d'une pièce ; un matériau par valeur, dans cet ordre (éditeur : CityAssets).</summary>
     public enum CityMat : byte { PlasterCream, PlasterOchre, PlasterGrey, Brick, Concrete, Roof, Wood, MetalGreen, MetalRust, MetalWhite, Rubble, Sandbag, Hay, Bark,
-        Trim, PaintBlue, PaintGreen, PaintRed, PaintWhite, Zinc, Dark, Glass, CarGlass, Paper, PlasterRose, Planks, Tiling, Rug }
+        Trim, PaintBlue, PaintGreen, PaintRed, PaintWhite, Zinc, Dark, Glass, CarGlass, Paper, PlasterRose, Planks, Tiling, Rug, Grime }
 
     public enum CityShape : byte
     {
@@ -18,7 +18,9 @@ namespace VRFPS.Core
         /// <summary>Boîte au dessus biseauté ; <see cref="Pillow"/> : dessus et dessous, comme un sac plein.</summary>
         Bevel, Pillow,
         /// <summary>Disque épais, axe z.</summary>
-        Wheel
+        Wheel,
+        /// <summary>Voile de crasse sur une façade, seulement sa face dehors : sale en bas ; <see cref="Drip"/> : sale en haut, il coule.</summary>
+        Stain, Drip
     }
 
     /// <summary>Pièce d'un bâtiment ou d'un objet, dans son repère (m, degrés). L'étape des décors réalistes changera l'apparence, pas les places.</summary>

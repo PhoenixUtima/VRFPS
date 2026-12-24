@@ -30,22 +30,22 @@ namespace VRFPS.Tests
 
         /// <summary>Non-régression : 17 h = la lumière d'avant l'heure de la journée, à l'identique.</summary>
         [Test]
-        public void Afternoon_MatchesThePreviousFixedLighting()
+        public void Afternoon_IsTheReferencePicture()
         {
             var s = SunMath.Get(DayPreset.Afternoon);
             Assert.Less(Quaternion.Angle(Quaternion.Euler(17f, 55f, 0f), s.LightRotation), 0.01f, "soleil bas, arrière gauche");
-            SameColor(new Color(1f, 0.84f, 0.66f), s.LightColor, "soleil");
-            Assert.AreEqual(2.1f, s.LightIntensity, 1e-4f);
+            SameColor(new Color(1f, 0.82f, 0.62f), s.LightColor, "soleil");
+            Assert.AreEqual(1.9f, s.LightIntensity, 1e-4f);
             Assert.IsTrue(s.Shadows);
-            Assert.AreEqual(0.85f, s.ShadowStrength, 1e-4f);
+            Assert.AreEqual(0.86f, s.ShadowStrength, 1e-4f);
             Assert.IsFalse(s.IsMoon);
-            SameColor(new Color(0.46f, 0.55f, 0.70f), s.AmbientSky, "ciel");
-            SameColor(new Color(0.60f, 0.56f, 0.50f), s.AmbientEquator, "horizon");
-            SameColor(new Color(0.27f, 0.24f, 0.20f), s.AmbientGround, "sol");
-            SameColor(new Color(0.71f, 0.72f, 0.72f), s.FogColor, "brouillard");
+            SameColor(new Color(0.60f, 0.70f, 0.86f), s.AmbientSky, "ciel");
+            SameColor(new Color(0.66f, 0.63f, 0.58f), s.AmbientEquator, "horizon");
+            SameColor(new Color(0.36f, 0.32f, 0.26f), s.AmbientGround, "sol");
+            SameColor(new Color(0.66f, 0.65f, 0.60f), s.FogColor, "brouillard");
             Assert.AreEqual(1.2f, s.SkyExposure, 1e-4f);
             Assert.IsTrue(s.SunDisk);
-            Assert.AreEqual(0.35f, s.PostExposure, 1e-4f);
+            Assert.AreEqual(0.1f, s.PostExposure, 1e-4f);
             Assert.IsFalse(s.FloodLights);
         }
 

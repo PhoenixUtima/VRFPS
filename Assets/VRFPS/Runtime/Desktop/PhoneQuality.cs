@@ -25,6 +25,11 @@ namespace VRFPS.Desktop
             urp.shadowCascadeCount = 1;
             urp.mainLightShadowmapResolution = 1024;
             urp.maxAdditionalLightsCount = 1;
+            // Ombres de contact : trop chères pour une puce de téléphone.
+            foreach (var data in urp.rendererDataList)
+                if (data)
+                    foreach (var feature in data.rendererFeatures)
+                        if (feature) feature.SetActive(false);
         }
     }
 }

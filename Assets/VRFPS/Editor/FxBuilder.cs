@@ -54,7 +54,7 @@ namespace VRFPS.EditorTools
             var mAmbient = ParticleMat("FxAmbientDust", UnlitParticles, disc, new Color(1f, 0.93f, 0.78f, 0.32f), additive: true);
             var mSteelMark = ParticleMat("FxMarkSteel", LitParticles, steelMark, new Color(1f, 1f, 1f, 0.95f), additive: false);
             var mDirtMark = ParticleMat("FxMarkGround", LitParticles, dirtMark, new Color(0.24f, 0.18f, 0.12f, 0.85f), additive: false);
-            var brass = LitMat("FxBrass", new Color(0.78f, 0.58f, 0.26f), 1f, 0.72f);
+            var brass = LitMat("FxBrass", new Color(0.76f, 0.57f, 0.31f), 1f, 0.66f);
             // Douille de chasse VIDE : gris anthracite roussi, bien distincte de la cartouche pleine rouge (RoundMeshes).
             var plastic = LitMat("FxShellPlastic", new Color(0.17f, 0.16f, 0.155f), 0f, 0.35f);
 

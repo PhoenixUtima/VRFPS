@@ -23,10 +23,10 @@ namespace VRFPS.EditorTools
             {
                 switch (m)
                 {
-                    case CityMat.PlasterCream: return Materials.Textured("CityCream", "Plaster", 4f, Bright(0.78f, 0.72f, 0.6f), normalScale: 0.45f);
-                    case CityMat.PlasterOchre: return Materials.Textured("CityOchre", "Plaster", 4f, Bright(0.7f, 0.55f, 0.38f), normalScale: 0.45f);
-                    case CityMat.PlasterGrey: return Materials.Textured("CityGrey", "Plaster", 4f, Bright(0.52f, 0.54f, 0.56f), normalScale: 0.45f);
-                    case CityMat.Brick: return Materials.Textured("CityBrick", "Brick", 1f, Bright(0.66f, 0.68f, 0.68f));
+                    case CityMat.PlasterCream: return Materials.Textured("CityCream", "Plaster", 4f, Bright(0.70f, 0.66f, 0.56f), normalScale: 0.3f);
+                    case CityMat.PlasterOchre: return Materials.Textured("CityOchre", "PlasterWorn", 4f, Bright(0.64f, 0.53f, 0.40f), normalScale: 0.3f);
+                    case CityMat.PlasterGrey: return Materials.Textured("CityGrey", "PlasterWorn", 4f, Bright(0.52f, 0.54f, 0.56f), normalScale: 0.25f);
+                    case CityMat.Brick: return Materials.Textured("CityBrick", "Brick", 1.25f, Bright(0.72f, 0.73f, 0.74f));
                     case CityMat.Concrete: return Materials.Concrete;
                     case CityMat.Roof: return Materials.Textured("CityRoof", "Tiles", 2f, Bright(0.72f, 0.68f, 0.66f));
                     case CityMat.Wood: return Materials.Wood;
@@ -36,7 +36,7 @@ namespace VRFPS.EditorTools
                     case CityMat.Rubble: return Materials.Gravel;
                     case CityMat.Sandbag: return Materials.Sandbag;
                     case CityMat.Hay: return Materials.Textured("CityHay", "Burlap", 0.8f, Bright(0.72f, 0.6f, 0.34f));
-                    case CityMat.Trim: return Materials.Textured("CityTrim", "Plaster", 3f, Bright(0.86f, 0.84f, 0.78f), normalScale: 0.45f);
+                    case CityMat.Trim: return Materials.Textured("CityTrim", "Plaster", 3f, Bright(0.86f, 0.84f, 0.78f), normalScale: 0.25f);
                     case CityMat.PaintBlue: return Materials.Textured("CityBlue", "PaintedSteel", 1.5f, Bright(0.2f, 0.33f, 0.45f), "White");
                     case CityMat.PaintGreen: return Materials.Textured("CityGreen", "PaintedSteel", 1.5f, Bright(0.24f, 0.36f, 0.26f), "White");
                     case CityMat.PaintRed: return Materials.Textured("CityRed", "PaintedSteel", 1.5f, Bright(0.5f, 0.14f, 0.11f), "White");
@@ -45,11 +45,15 @@ namespace VRFPS.EditorTools
                     case CityMat.Dark: return Materials.Textured("CityDark", "Rubber", 0.6f, Bright(0.75f, 0.75f, 0.78f));
                     case CityMat.Glass: return ClearGlass();
                     case CityMat.CarGlass: return Materials.Get("CityCarGlass", new Color(0.10f, 0.13f, 0.15f), smoothness: 0.93f);
-                    case CityMat.Paper: return Materials.Textured("CityPaper", "Plaster", 3f, Bright(0.62f, 0.68f, 0.6f), normalScale: 0.45f);
-                    case CityMat.PlasterRose: return Materials.Textured("CityRose", "Plaster", 3f, Bright(0.76f, 0.6f, 0.54f), normalScale: 0.45f);
+                    case CityMat.Paper: return Materials.Textured("CityPaper", "Plaster", 3f, Bright(0.62f, 0.68f, 0.6f), normalScale: 0.25f);
+                    case CityMat.PlasterRose: return Materials.Textured("CityRose", "Plaster", 3f, Bright(0.76f, 0.6f, 0.54f), normalScale: 0.25f);
                     case CityMat.Planks: return Materials.Textured("CityPlanks", "Wood", 1.2f, Bright(0.95f, 0.78f, 0.62f));
                     case CityMat.Tiling: return Materials.Textured("CityTiling", "FloorTile", 1.6f, Bright(0.85f, 0.83f, 0.8f));
                     case CityMat.Rug: return Materials.Textured("CityRug", "Burlap", 0.5f, Bright(0.85f, 0.42f, 0.34f));
+                    case CityMat.Grime:
+                        var grime = Materials.WithShader("CityGrime", "VRFPS/Grime");
+                        grime.SetTexture("_MainTex", ProceduralTextures.Albedo("Grime"));
+                        return grime;
                     default: return Materials.Bark;
                 }
             }
@@ -60,7 +64,7 @@ namespace VRFPS.EditorTools
         }
 
         /// <summary>Grandes taches d'usure par-dessus la texture, à une autre échelle : l'œil ne voit plus le motif se répéter.</summary>
-        static Material Weather(Material m, float metres, float force = 0.45f)
+        static Material Weather(Material m, float metres, float force = 0.8f)
         {
             m.SetTexture("_DetailAlbedoMap", ProceduralTextures.Albedo("Weather"));
             m.SetFloat("_DetailAlbedoMapScale", force);

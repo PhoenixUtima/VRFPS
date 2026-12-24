@@ -134,13 +134,13 @@ namespace VRFPS.Tests
             _scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<T>(true)).ToArray();
 
         [Test]
-        public void Scene_HasProceduralSky_AndLinearFog()
+        public void Scene_HasPhotographedSky_AndLinearFog()
         {
             var text = System.IO.File.ReadAllText(ScenePath);
             var sky = Regex.Match(text, @"m_SkyboxMaterial: \{fileID: \d+, guid: (\w+)");
             Assert.IsTrue(sky.Success, "ciel");
             var mat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(sky.Groups[1].Value));
-            Assert.AreEqual("Skybox/Procedural", mat.shader.name);
+            Assert.AreEqual("VRFPS/SkyPhoto", mat.shader.name);
             StringAssert.Contains("m_Fog: 1", text);
             StringAssert.Contains("m_FogMode: 1", text); // linéaire
         }

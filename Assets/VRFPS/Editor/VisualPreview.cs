@@ -16,6 +16,38 @@ namespace VRFPS.EditorTools
     {
         const string OutDir = ".superpowers/shots";
 
+        /// <summary>Lance à la suite les captures nommées dans .superpowers/voir.txt (Classe.Méthode).</summary>
+        public static void Listed()
+        {
+            foreach (var line in System.IO.File.ReadAllLines(".superpowers/voir.txt"))
+            {
+                var p = line.Trim().Split('.');
+                if (p.Length != 2) continue;
+                typeof(VisualPreview).Assembly.GetType("VRFPS.EditorTools." + p[0]).GetMethod(p[1]).Invoke(null, null);
+            }
+        }
+
+        /// <summary>Première page du menu dans son décor, comme au clavier puis comme au casque.</summary>
+        public static void CaptureMenu()
+        {
+            EditorSceneManager.OpenScene(SceneBuilder.MenuPath);
+            var menu = Object.FindAnyObjectByType<VRFPS.UI.StartMenu>();
+            var cam = menu.Inputs.Head.GetComponent<Camera>();
+            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(VRFPS.UI.StartMenu).GetMethod("Build", any).Invoke(menu, null);
+            var show = typeof(VRFPS.UI.StartMenu).GetMethod("Show", any);
+            show.Invoke(menu, null);
+            var eye = new Vector3(0f, 1.65f, 0f);
+            menu.transform.SetPositionAndRotation(eye + Vector3.forward * 1.2f, Quaternion.identity);
+            Shoot(cam, eye, eye + Vector3.forward, "menu_warmup", 60f, 64, 64);
+            Shoot(cam, eye, eye + Vector3.forward, "menu_home", 60f, 1600, 900);
+            menu.Model.Press(2);
+            show.Invoke(menu, null);
+            Shoot(cam, eye, eye + Vector3.forward, "menu_create", 60f, 1600, 900);
+            menu.transform.position = eye + new Vector3(0f, -0.1f, 1.9f);
+            Shoot(cam, eye, eye + Vector3.forward, "menu_vr", 85f, 1600, 1200);
+        }
+
         public static void CaptureAll()
         {
             CaptureArmory();

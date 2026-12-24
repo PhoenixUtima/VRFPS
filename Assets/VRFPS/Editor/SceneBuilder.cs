@@ -70,40 +70,126 @@ namespace VRFPS.EditorTools
         public static void BuildMenu()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var night = new Color(0.025f, 0.035f, 0.05f);
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.16f, 0.19f, 0.24f);
-            RenderSettings.skybox = null;
+            // Une ruine au crépuscule : le ciel par la brèche, une lampe de chantier sur les armes.
+            var sky = SkyPhotos.Build()[(int)VRFPS.Core.DayPreset.Dusk];
+            RenderSettings.skybox = sky;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.40f, 0.42f, 0.60f);
+            RenderSettings.ambientEquatorColor = new Color(0.52f, 0.40f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.18f, 0.15f, 0.14f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = night;
-            RenderSettings.fogStartDistance = 3f;
-            RenderSettings.fogEndDistance = 12f;
+            RenderSettings.fogColor = new Color(0.34f, 0.27f, 0.27f);
+            RenderSettings.fogStartDistance = 4f;
+            RenderSettings.fogEndDistance = 60f;
+            BuildMenuDecor();
 
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            floor.name = "Sol";
-            floor.transform.localScale = Vector3.one * 3f;
-            floor.GetComponent<Renderer>().sharedMaterial = Materials.Get("MenuFloor", new Color(0.09f, 0.10f, 0.12f), smoothness: 0.6f);
-
-            var lamp = new GameObject("Lampe").AddComponent<Light>();
-            lamp.type = LightType.Spot;
-            lamp.transform.SetPositionAndRotation(new Vector3(0f, 4f, 0.8f), Quaternion.Euler(90f, 0f, 0f));
-            lamp.spotAngle = 80f;
-            lamp.range = 8f;
-            lamp.intensity = 12f;
-            lamp.color = new Color(1f, 0.9f, 0.76f);
+            var dusk = new GameObject("Couchant").AddComponent<Light>();
+            dusk.type = LightType.Directional;
+            dusk.transform.rotation = Quaternion.Euler(9f, 205f, 0f); // de derrière le mur
+            dusk.intensity = 0.7f;
+            dusk.color = new Color(1f, 0.55f, 0.36f);
+            dusk.shadows = LightShadows.Soft;
+            RenderSettings.sun = dusk;
+            foreach (var (at, to, power) in new[] { (new Vector3(2.6f, 2.9f, 1.0f), new Vector3(1.75f, 1.0f, 2.3f), 26f), (new Vector3(-2.7f, 2.9f, 1.1f), new Vector3(-1.8f, 1.0f, 2.4f), 15f) })
+            {
+                var lamp = new GameObject("Lampe").AddComponent<Light>();
+                lamp.type = LightType.Spot;
+                lamp.transform.SetPositionAndRotation(at, Quaternion.LookRotation(to - at));
+                lamp.spotAngle = 75f;
+                lamp.innerSpotAngle = 30f;
+                lamp.range = 9f;
+                lamp.intensity = power;
+                lamp.color = new Color(1f, 0.80f, 0.56f);
+            }
+            var volume = new GameObject("PostProcess").AddComponent<UnityEngine.Rendering.Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = RangeLighting.BuildProfile();
 
             var inputs = BuildRig();
             inputs.transform.position = Vector3.zero;
             Object.DestroyImmediate(inputs.GetComponent<RigLocomotion>()); // on ne marche pas dans le menu
             var cam = inputs.Head.GetComponent<Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = night;
+            cam.clearFlags = CameraClearFlags.Skybox;
 
             var menu = new GameObject("StartMenu").AddComponent<VRFPS.UI.StartMenu>();
             menu.Inputs = inputs;
             menu.PanelMaterial = Materials.WithShader("MenuPanel", "VRFPS/Panel");
+            menu.Logo = Branding.Logo;
             EditorSceneManager.SaveScene(scene, MenuPath);
+        }
+
+        /// <summary>Décor du menu : mur éventré, gravats, sacs de sable, et sur les caisses un fusil, un pistolet et un casque.</summary>
+        static void BuildMenuDecor()
+        {
+            var decor = new GameObject("Décor").transform;
+            var k = new MeshKit();
+            var random = new System.Random(11);
+            float R(float a, float b) => a + (b - a) * (float)random.NextDouble();
+            k.Box(0, new Vector3(0f, -0.1f, 14f), new Vector3(40f, 0.2f, 34f), 0f);                 // dalle
+            float x = -7f;
+            while (x < 7f) // mur : pans de hauteurs inégales, brèche au milieu
+            {
+                float w = R(0.5f, 0.9f), gap = Mathf.Abs(x + w * 0.5f);
+                float h = gap < 1.5f ? R(0.35f, 0.8f) : Mathf.Min(3.4f, 1.1f + (gap - 1.5f) * 1.4f + R(-0.25f, 0.35f));
+                k.Box(1, new Vector3(x + w * 0.5f, h * 0.5f, 5.2f), new Vector3(w + 0.01f, h, 0.32f), 0.012f);
+                x += w;
+            }
+            for (int i = 0; i < 46; i++) // gravats
+            {
+                float s = R(0.05f, 0.24f);
+                k.Box(i % 3 == 0 ? 0 : 1, new Vector3(R(-3.4f, 3.4f), s * 0.3f, R(3.7f, 5.0f)), new Vector3(s * 1.5f, s * 0.8f, s), s * 0.12f, Quaternion.Euler(R(-25f, 25f), R(0f, 180f), R(-25f, 25f)));
+            }
+            for (int row = 0; row < 3; row++) // sacs de sable
+                for (int i = 0; i < 4 - row; i++)
+                    k.Box(3, new Vector3(-3.6f + i * 0.52f + row * 0.26f, 0.09f + row * 0.165f, 3.3f), new Vector3(0.52f, 0.18f, 0.30f), 0.075f, Quaternion.Euler(0f, R(-5f, 5f), R(-3f, 3f)));
+            void Crate(Vector3 at, float turn) => k.At(at, Quaternion.Euler(0f, turn, 0f), () =>
+            {
+                k.Box(2, new Vector3(0f, 0.26f, 0f), new Vector3(1.05f, 0.50f, 0.58f), 0.006f);
+                for (int s = -1; s <= 1; s += 2)
+                    for (int side = -1; side <= 1; side += 2) k.Box(2, new Vector3(s * 0.44f, 0.26f, side * 0.297f), new Vector3(0.09f, 0.52f, 0.02f), 0.004f);
+            });
+            Crate(new Vector3(1.85f, 0f, 2.35f), -14f); Crate(new Vector3(1.88f, 0.52f, 2.35f), -10f);
+            Crate(new Vector3(-1.9f, 0f, 2.45f), 13f); Crate(new Vector3(-1.92f, 0.52f, 2.45f), 17f);
+            k.Build("Ruine", decor, RangeDecor.MeshDir + "/MenuRuin.asset", new[] { Materials.Concrete, Materials.Textured("MenuBrick", "Brick", 1.25f, new Color(0.8f, 0.8f, 0.8f)), Materials.Wood, Materials.Sandbag });
+
+            Lay("Rifle", new Vector3(1.80f, 1.035f, 2.28f), Quaternion.Euler(0f, 74f, 90f));
+            Lay("Pistol", new Vector3(-2.12f, 1.035f, 2.38f), Quaternion.Euler(0f, 60f, 90f));
+            var helmet = new GameObject("Casque").transform;
+            helmet.SetParent(decor, false);
+            helmet.SetPositionAndRotation(new Vector3(-1.66f, 1.115f, 2.42f), Quaternion.Euler(0f, 150f, 0f));
+            helmet.gameObject.AddComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(BodyMeshBuilder.Folder + "/Helmet.asset");
+            var cloth = Materials.Textured("MenuHelmet", "Camo", 0.8f, new Color(0.46f, 0.44f, 0.30f), normalScale: 0.6f);
+            helmet.gameObject.AddComponent<MeshRenderer>().sharedMaterials = new[] { cloth, PrefabBuilder.BodyGear };
+
+            // Arme posée à plat : seulement son image, sans rien de ce qui la fait marcher.
+            void Lay(string name, Vector3 on, Quaternion turn)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{name}.prefab");
+                if (!prefab) return;
+                var pose = new GameObject(name).transform;
+                pose.SetParent(decor, false);
+                pose.rotation = turn;
+                Bounds? all = null;
+                foreach (var r in prefab.GetComponentsInChildren<MeshRenderer>())
+                {
+                    var mesh = r.GetComponent<MeshFilter>();
+                    if (!r.enabled || !mesh || !mesh.sharedMesh) continue;
+                    var part = new GameObject(r.name).transform;
+                    part.SetParent(pose, false);
+                    var local = prefab.transform.worldToLocalMatrix * r.transform.localToWorldMatrix;
+                    part.localPosition = local.GetPosition();
+                    part.localRotation = local.rotation;
+                    part.localScale = local.lossyScale;
+                    part.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
+                    var copy = part.gameObject.AddComponent<MeshRenderer>();
+                    copy.sharedMaterials = r.sharedMaterials;
+                    if (all == null) all = copy.bounds;
+                    else { var b = all.Value; b.Encapsulate(copy.bounds); all = b; }
+                }
+                if (all == null) return;
+                pose.position += on - new Vector3(all.Value.center.x, all.Value.min.y, all.Value.center.z);
+            }
         }
 
         /// <summary>
@@ -460,7 +546,7 @@ namespace VRFPS.EditorTools
             tmp.rectTransform.sizeDelta = new Vector2(0.64f, 0.3f);
             tmp.fontSize = 1f;
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = new Color(0.4f, 0.9f, 1f);
+            tmp.color = new Color(0.96f, 0.66f, 0.28f);
             tmp.text = "SCORE  0";
             board.Label = tmp;
             BuildScreenMenuButton(go.transform);
@@ -484,8 +570,8 @@ namespace VRFPS.EditorTools
             screen.HideWhenMenu = new[] { board.GetComponent<Scoreboard>().Label.gameObject, go };
 
             var mat = Materials.WithShader("ScreenButton", "VRFPS/Panel");
-            mat.SetColor("_Color", new Color(0.12f, 0.32f, 0.48f, 0.95f));
-            mat.SetColor("_EdgeColor", new Color(0.4f, 0.9f, 1f, 1f));
+            mat.SetColor("_Color", VRFPS.UI.PanelKit.Selected);
+            mat.SetColor("_EdgeColor", VRFPS.UI.PanelKit.Accent);
             mat.SetFloat("_Edge", 0.08f);
             mat.SetFloat("_EdgeGlow", 0.35f);
             EditorUtility.SetDirty(mat);
@@ -506,7 +592,7 @@ namespace VRFPS.EditorTools
             tmp.rectTransform.sizeDelta = button.Size;
             tmp.fontSize = 0.32f;
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = Color.white;
+            tmp.color = VRFPS.UI.PanelKit.TextOn;
             tmp.text = "MENU";
         }
 
@@ -536,7 +622,7 @@ namespace VRFPS.EditorTools
                 new[] { Materials.Get("ButtonRed", new Color(0.85f, 0.1f, 0.08f), emissive: true) });
             capGo.transform.localPosition = new Vector3(0f, 0.025f, 0f);
             button.Cap = capGo.transform;
-            Sign(go.transform, "RESET", new Vector3(0f, 0.002f, -0.1f), 0.12f, true);
+            Sign(go.transform, "RESET", new Vector3(0f, 0.002f, -0.115f), 0.05f, true);
         }
 
         /// <summary>Bac à munitions sur la gauche de chaque établi (dessus à 0,9 m) : caisse vert olive ouverte, cartouches debout.</summary>
@@ -571,7 +657,7 @@ namespace VRFPS.EditorTools
                 var col = go.AddComponent<BoxCollider>();
                 col.center = new Vector3(0f, h * 0.5f, 0f);
                 col.size = new Vector3(w, h, d);
-                Sign(go.transform, "MUNITIONS", new Vector3(0f, h * 0.55f, -d * 0.5f - 0.002f), 0.07f, true);
+                Sign(go.transform, "MUNITIONS", new Vector3(0f, h * 0.55f, -d * 0.5f - 0.002f), 0.042f, true);
                 go.transform.Find("Sign MUNITIONS").localRotation = Quaternion.identity; // sur la face avant, vers le tireur
             }
         }
@@ -583,10 +669,13 @@ namespace VRFPS.EditorTools
             if (local) go.transform.localPosition = pos; else go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(90f, 0f, 0f); // à plat, lisible depuis la ligne de tir
             var tmp = go.AddComponent<TextMeshPro>();
-            tmp.rectTransform.sizeDelta = new Vector2(size * 4f, size * 1.2f);
+            tmp.rectTransform.sizeDelta = new Vector2(size * 8f, size * 1.2f);
             tmp.fontSize = size * 10f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.characterSpacing = 4f;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = new Color(0.95f, 0.95f, 0.9f);
+            tmp.color = new Color(0.80f, 0.77f, 0.70f);
             tmp.text = text;
         }
 

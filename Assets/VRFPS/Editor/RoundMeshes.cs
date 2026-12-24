@@ -35,13 +35,13 @@ namespace VRFPS.EditorTools
                 return new[]
                 {
                     Plain(Materials.Get("ShellRed", new Color(0.62f, 0.07f, 0.05f), smoothness: 0.55f)),
-                    Metal(Materials.Get("ShellBrass", new Color(0.86f, 0.66f, 0.34f), smoothness: 0.78f), 0.95f),
+                    Metal(Materials.Get("ShellBrass", new Color(0.80f, 0.62f, 0.35f), smoothness: 0.68f), 1f),
                     primer,
                 };
             return new[]
             {
-                Metal(Materials.Get("RoundBrass", new Color(0.86f, 0.64f, 0.30f), smoothness: 0.8f), 0.95f),
-                Metal(Materials.Get("RoundCopper", new Color(0.80f, 0.42f, 0.26f), smoothness: 0.72f), 0.95f),
+                Metal(Materials.Get("RoundBrass", new Color(0.80f, 0.61f, 0.33f), smoothness: 0.70f), 1f),
+                Metal(Materials.Get("RoundCopper", new Color(0.74f, 0.42f, 0.29f), smoothness: 0.64f), 1f),
                 primer,
             };
         }

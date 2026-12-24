@@ -29,6 +29,7 @@ namespace VRFPS.EditorTools
         [MenuItem("VRFPS/Construire le jeu")]
         public static void Build()
         {
+            Branding.Apply();
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),

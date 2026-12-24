@@ -34,16 +34,8 @@ namespace VRFPS.EditorTools
             ConfigurePipeline();
             var day = SunMath.Get(SunMath.Default);
 
-            var sky = Materials.WithShader("Sky", "Skybox/Procedural");
-            sky.SetFloat("_SunDisk", 2f);
-            sky.SetFloat("_SunSize", 0.035f);
-            sky.SetFloat("_SunSizeConvergence", 6f);
-            sky.SetFloat("_AtmosphereThickness", 0.95f);
-            sky.SetColor("_SkyTint", new Color(0.5f, 0.53f, 0.58f));
-            sky.SetColor("_GroundColor", new Color(0.42f, 0.4f, 0.37f));
-            sky.SetFloat("_Exposure", day.SkyExposure);
-            EditorUtility.SetDirty(sky);
-            RenderSettings.skybox = sky;
+            var skies = SkyPhotos.Build();
+            RenderSettings.skybox = skies[(int)SunMath.Default];
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -69,8 +61,8 @@ namespace VRFPS.EditorTools
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = FogColor;
-            RenderSettings.fogStartDistance = 40f;
-            RenderSettings.fogEndDistance = 1100f;
+            RenderSettings.fogStartDistance = 15f;
+            RenderSettings.fogEndDistance = 950f;
 
             // Sonde de reflets temps réel couvrant tout le stand, rendue par TimeOfDay au chargement puis à chaque
             // changement d'heure, une face par image (pas d'à-coup en VR).
@@ -100,6 +92,7 @@ namespace VRFPS.EditorTools
             tod.Sun = sun;
             tod.Probe = probe;
             tod.Volume = volume;
+            tod.Skies = skies;
             return sun;
         }
 
@@ -209,18 +202,24 @@ namespace VRFPS.EditorTools
             tone.mode.Override(TonemappingMode.ACES);
 
             var bloom = Add<Bloom>(profile);
-            bloom.threshold.Override(1.1f);
+            bloom.threshold.Override(1.3f);
             bloom.intensity.Override(0.2f);
             bloom.scatter.Override(0.6f);
             bloom.highQualityFiltering.Override(false);
 
             var color = Add<ColorAdjustments>(profile);
             color.postExposure.Override(0.35f);
-            color.contrast.Override(8f);
-            color.saturation.Override(6f);
+            color.contrast.Override(-4f);
+            color.saturation.Override(-12f);
+
+            // Étalonnage « fin d'été » : ombres bleutées et jamais bouchées, hautes lumières chaudes.
+            var tones = Add<ShadowsMidtonesHighlights>(profile);
+            tones.shadows.Override(new Vector4(0.94f, 1f, 1.1f, 0.06f));
+            tones.midtones.Override(new Vector4(1f, 1f, 0.98f, 0f));
+            tones.highlights.Override(new Vector4(1.05f, 1f, 0.92f, -0.04f));
 
             var white = Add<WhiteBalance>(profile);
-            white.temperature.Override(6f);
+            white.temperature.Override(4f);
             white.tint.Override(0f);
 
             EditorUtility.SetDirty(profile);
@@ -270,9 +269,47 @@ namespace VRFPS.EditorTools
                 var so = new SerializedObject(renderer);
                 so.FindProperty("postProcessData").objectReferenceValue = post;
                 so.ApplyModifiedPropertiesWithoutUndo();
+                ContactShadows(renderer);
                 EditorUtility.SetDirty(renderer);
             }
             else Debug.LogWarning("[VRFPS] renderer URP ou données de post-traitement introuvables");
+        }
+
+        /// <summary>Occlusion ambiante : les coins, les pieds de mur et le dessous des objets s'assombrissent. Demi-résolution, tirée de la profondeur seule.</summary>
+        static void ContactShadows(UniversalRendererData renderer)
+        {
+            var type = typeof(UniversalRendererData).Assembly.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion");
+            var ao = renderer.rendererFeatures.Find(x => x && x.GetType() == type);
+            if (!ao)
+            {
+                ao = (ScriptableRendererFeature)ScriptableObject.CreateInstance(type);
+                ao.name = "ContactShadows";
+                AssetDatabase.AddObjectToAsset(ao, renderer);
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ao, out _, out long id);
+                var list = new SerializedObject(renderer);
+                var features = list.FindProperty("m_RendererFeatures");
+                features.arraySize++;
+                features.GetArrayElementAtIndex(features.arraySize - 1).objectReferenceValue = ao;
+                var map = list.FindProperty("m_RendererFeatureMap");
+                map.arraySize++;
+                map.GetArrayElementAtIndex(map.arraySize - 1).longValue = id;
+                list.ApplyModifiedPropertiesWithoutUndo();
+            }
+            var so = new SerializedObject(ao);
+            Set(so, "m_Settings.AOMethod", 1);       // bruit entrelacé
+            Set(so, "m_Settings.Downsample", 1);
+            Set(so, "m_Settings.AfterOpaque", 0);
+            Set(so, "m_Settings.Source", 0);         // profondeur
+            Set(so, "m_Settings.NormalSamples", 1);
+            Set(so, "m_Settings.Intensity", 0.7f);
+            Set(so, "m_Settings.DirectLightingStrength", 0.2f);
+            Set(so, "m_Settings.Radius", 0.3f);
+            Set(so, "m_Settings.Samples", 1);
+            Set(so, "m_Settings.BlurQuality", 1);
+            Set(so, "m_Settings.Falloff", 60f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(ao);
+            EditorUtility.SetDirty(renderer);
         }
 
         static void Set(SerializedObject so, string prop, int v)

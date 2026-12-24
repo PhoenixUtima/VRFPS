@@ -33,5 +33,5 @@ W = 482
 open(f"{here}/logo.svg", "w").write(svg(W, 100, word()))
 open(f"{here}/logo-fond.svg", "w").write(svg(W + 120, 220, f'<g transform="translate(60 60)">{word()}</g>', NUIT))
 # Icône : le V seul ; tout tient dans le rond du milieu (Android rogne les coins).
-open(f"{here}/icone.svg", "w").write(svg(256, 256, f'<g transform="translate(54 66) scale(1.255)">{v(0)}</g>', NUIT))
+open(f"{here}/icone.svg", "w").write(svg(256, 256, f'<g transform="translate(40 54) scale(1.49)">{v(0)}</g>', NUIT))
 open(f"{here}/icone-devant.svg", "w").write(svg(256, 256, f'<g transform="translate(72 80) scale(0.95)">{v(0)}</g>'))

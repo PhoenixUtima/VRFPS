@@ -26,6 +26,23 @@ namespace VRFPS.Tests
             CollectionAssert.AreEqual(a.Select(p => (p.Mat, p.Center, p.Size)).ToList(), b.Select(p => (p.Mat, p.Center, p.Size)).ToList());
         }
 
+        /// <summary>Un voile de crasse ne déborde pas de son mur, et chaque façade en porte.</summary>
+        [Test]
+        public void Grime_OnEveryFacade_InsideTheWalls([Values(1, 4, 9)] int seed)
+        {
+            foreach (var b in new CityPlan(seed, CityStyle.Town).Buildings)
+            {
+                var grime = CityDetail.Of(b).Where(p => p.Mat == CityMat.Grime).ToList();
+                Assert.GreaterOrEqual(grime.Count, 4, b.Kind.ToString());
+                foreach (var p in grime)
+                {
+                    Assert.IsTrue(p.Shape == CityShape.Stain || p.Shape == CityShape.Drip);
+                    Assert.LessOrEqual(Mathf.Abs(p.Center.x) + p.Size.x * 0.5f, b.Ground.Half.x + 0.06f);
+                    Assert.LessOrEqual(Mathf.Abs(p.Center.z) + p.Size.z * 0.5f, b.Ground.Half.y + 0.06f);
+                }
+            }
+        }
+
         /// <summary>Une fenêtre ouverte reste un trou : rien d'opaque en travers, pour que ce qui se voit soit ce qui se tire.</summary>
         [Test]
         public void Openings_StayClear([Values(1, 4, 9)] int seed)

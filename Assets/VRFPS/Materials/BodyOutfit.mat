@@ -42,11 +42,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: d8b09a5f9d2fc604aa7d0f9eefaa5cf1, type: 3}
-        m_Scale: {x: 5.5555553, y: 5.5555553}
+        m_Texture: {fileID: 2800000, guid: 75bf4ead6ab5d374eb5f8aa33bc1da26, type: 3}
+        m_Scale: {x: 1.25, y: 1.25}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: fa378f028de0ab844884c2315d346b10, type: 3}
+        m_Texture: {fileID: 2800000, guid: 0b78b5681827bc0499774602d8d759c1, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DetailAlbedoMap:
@@ -66,15 +66,15 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: d8b09a5f9d2fc604aa7d0f9eefaa5cf1, type: 3}
-        m_Scale: {x: 5.5555553, y: 5.5555553}
+        m_Texture: {fileID: 2800000, guid: 75bf4ead6ab5d374eb5f8aa33bc1da26, type: 3}
+        m_Scale: {x: 1.25, y: 1.25}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
-        m_Texture: {fileID: 2800000, guid: d6e501e6a593de3409beaf4c4b3f147a, type: 3}
+        m_Texture: {fileID: 2800000, guid: f0110d12816c9ac42b00ae741add0486, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
-        m_Texture: {fileID: 2800000, guid: d6e501e6a593de3409beaf4c4b3f147a, type: 3}
+        m_Texture: {fileID: 2800000, guid: f0110d12816c9ac42b00ae741add0486, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:
@@ -104,7 +104,7 @@ Material:
     - _AlphaToMask: 0
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
-    - _BumpScale: 1
+    - _BumpScale: 0.6
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 2
@@ -122,7 +122,7 @@ Material:
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
-    - _Smoothness: 0.5
+    - _Smoothness: 1
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SrcBlend: 1
