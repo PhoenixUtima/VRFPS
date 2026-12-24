@@ -214,7 +214,7 @@ namespace VRFPS.Desktop
 
         // ---------- Recharger, armer ----------
 
-        /// <summary>Au doigt : change le chargeur, ou remplit le tube, tout seul (tirer : s'arrête là). Au clavier : <see cref="ReloadByHand"/>.</summary>
+        /// <summary>Change le chargeur, ou remplit le tube, tout seul (tirer : s'arrête là). Les joueurs passent par <see cref="ReloadByHand"/>, au clavier comme au doigt.</summary>
         public void Reload()
         {
             if (!_view || Later(Reload)) return;

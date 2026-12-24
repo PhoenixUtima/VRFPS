@@ -81,11 +81,11 @@ namespace VRFPS.Desktop
             }
         }
 
-        /// <summary>Assez grande pour la souris.</summary>
+        /// <summary>Assez grande pour la souris, davantage pour un doigt.</summary>
         Rect? Grown(Rect? r)
         {
             if (!(r is Rect q)) return null;
-            float least = Cam.pixelHeight * 0.075f, w = Mathf.Max(q.width, least), h = Mathf.Max(q.height, least);
+            float least = Cam.pixelHeight * (TouchControls.Wanted ? 0.13f : 0.075f), w = Mathf.Max(q.width, least), h = Mathf.Max(q.height, least);
             return new Rect(q.center.x - w * 0.5f, q.center.y - h * 0.5f, w, h);
         }
 

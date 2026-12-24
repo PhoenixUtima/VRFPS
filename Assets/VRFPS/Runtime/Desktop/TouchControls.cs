@@ -27,11 +27,11 @@ namespace VRFPS.Desktop
 
         Texture2D _disc;
         GUIStyle _label;
-        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "BAS", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC" };
+        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC" };
 
         void Awake() => useGUILayout = false;
 
-        void OnApplicationPause(bool paused) { if (paused) Pad.Release(); }
+        void OnApplicationPause(bool paused) { if (!paused) return; Pad.Release(); if (_grabbing is int id) Up(id); }
 
         void OnDestroy() { if (_disc) Destroy(_disc); }
 
@@ -40,8 +40,6 @@ namespace VRFPS.Desktop
             if (!Player) return;
             Pad.Layout(Screen.safeArea);
             var screen = Touchscreen.current;
-            if (Player.Bagging) { if (screen != null) PointAt(screen.primaryTouch); return; }
-            if (_pointing) { _pointing = false; Player.PointerHeld = false; }
             if (screen != null)
                 foreach (var t in screen.touches)
                 {
@@ -49,29 +47,55 @@ namespace VRFPS.Desktop
                     var at = t.position.ReadValue();
                     switch (t.phase.ReadValue())
                     {
-                        case UnityEngine.InputSystem.TouchPhase.Began: if (t.press.wasPressedThisFrame) Pad.Down(id, at); break;
-                        case UnityEngine.InputSystem.TouchPhase.Moved: case UnityEngine.InputSystem.TouchPhase.Stationary: Pad.Drag(id, at); break;
-                        case UnityEngine.InputSystem.TouchPhase.Ended: case UnityEngine.InputSystem.TouchPhase.Canceled: Pad.Up(id); break;
+                        case UnityEngine.InputSystem.TouchPhase.Began: if (t.press.wasPressedThisFrame) Down(id, at); break;
+                        case UnityEngine.InputSystem.TouchPhase.Moved: case UnityEngine.InputSystem.TouchPhase.Stationary: Drag(id, at); break;
+                        case UnityEngine.InputSystem.TouchPhase.Ended: case UnityEngine.InputSystem.TouchPhase.Canceled: Up(id); break;
                     }
                 }
             Apply();
         }
 
-        bool _pointing;
+        // ---------- Doigt qui attrape (rechargement, viseur, inventaire) ----------
 
-        /// <summary>Inventaire ouvert : le doigt prend et glisse ; seul le bouton SAC répond encore.</summary>
-        void PointAt(UnityEngine.InputSystem.Controls.TouchControl touch)
+        /// <summary>Bord gauche et bas de l'écran où un doigt marche encore pendant ces gestes (parts de la largeur, de la hauteur).</summary>
+        const float WalkWidth = 0.28f, WalkHeight = 0.65f;
+        int? _grabbing;
+
+        /// <summary>FERMER : dans le coin du haut, à la place du pistolet, loin de l'arme et des chargeurs.</summary>
+        const TouchButton Closer = TouchButton.Thigh;
+
+        void Down(int id, Vector2 at)
         {
-            if (!_pointing) { _pointing = true; Pad.Release(); }
-            Player.Move = Vector2.zero;
-            Player.Fire = Player.Aim = Player.Sprint = false;
-            var at = touch.position.ReadValue();
-            if (touch.press.wasPressedThisFrame)
+            if (Player.HandsOn)
+            {
                 foreach (var s in Pad.Spots)
-                    if (s.Button == TouchButton.Bag && Vector2.Distance(at, s.Center) < s.Radius * 1.15f) { Player.ToggleBag(); return; }
-            Player.Pointer = new Vector2(at.x, Screen.height - at.y);
-            Player.PointerHeld = touch.press.isPressed;
+                    if (s.Button == Closer && Vector2.Distance(at, s.Center) < s.Radius * 1.15f) { Player.LeaveHands(); return; }
+                bool walks = at.x < Screen.width * WalkWidth && at.y < Screen.height * WalkHeight;
+                if (!walks)
+                {
+                    if (_grabbing.HasValue) return;
+                    _grabbing = id;
+                    PointAt(at);
+                    Player.PointerHeld = true;
+                    return;
+                }
+            }
+            Pad.Down(id, at);
         }
+
+        void Drag(int id, Vector2 at)
+        {
+            if (_grabbing == id) PointAt(at); else Pad.Drag(id, at);
+        }
+
+        void Up(int id)
+        {
+            if (_grabbing != id) { Pad.Up(id); return; }
+            _grabbing = null;
+            Player.PointerHeld = false;
+        }
+
+        void PointAt(Vector2 at) => Player.Pointer = new Vector2(at.x, Screen.height - at.y);
 
         /// <summary>Donne au joueur l'état des doigts de cette image.</summary>
         public void Apply()
@@ -85,6 +109,13 @@ namespace VRFPS.Desktop
                 return;
             }
             Player.Move = Pad.Move;
+            if (Player.HandsOn)
+            {
+                Pad.Aim = false;
+                Player.Fire = Player.Aim = Player.Sprint = false;
+                return;
+            }
+            if (_grabbing.HasValue) { _grabbing = null; Player.PointerHeld = false; } // geste fini de lui-même, doigt encore posé
             Player.Sprint = Pad.Run;
             Player.Fire = Pad.Fire;
             Player.Aim = Pad.Aim;
@@ -92,14 +123,14 @@ namespace VRFPS.Desktop
                 switch (b)
                 {
                     case TouchButton.Take: Player.Interact(); break;
-                    case TouchButton.Reload: Player.Reload(); break;
+                    case TouchButton.Reload: Player.ReloadByHand(); break;
                     case TouchButton.Cycle: Player.Cycle(); break;
                     case TouchButton.Crouch: Player.Crouch = !Player.Crouch; break;
                     case TouchButton.BackRight: Player.Slot(WeaponLocation.BackRight); break;
                     case TouchButton.BackLeft: Player.Slot(WeaponLocation.BackLeft); break;
                     case TouchButton.Thigh: Player.Slot(WeaponLocation.Thigh); break;
                     case TouchButton.Mode: Player.FireMode(); break;
-                    case TouchButton.Optic: Player.RemoveOptic(); break;
+                    case TouchButton.Optic: Player.Inspect(); break;
                     case TouchButton.Drop: Player.Drop(); break;
                     case TouchButton.Bag: Player.ToggleBag(); break;
                     case TouchButton.Menu: Player.Menu(); break;
@@ -113,16 +144,18 @@ namespace VRFPS.Desktop
             if (Event.current.type != EventType.Repaint || !Player || !Player.Ready || Player.Frozen || UI.LoadingScreen.Covering) return;
             if (!_disc) _disc = Disc();
             _label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
+            bool hands = Player.HandsOn;
             foreach (var s in Pad.Spots)
             {
-                if (Player.Bagging && s.Button != TouchButton.Bag) continue;
+                if (hands && s.Button != Closer) continue;
+                string name = hands ? "FERMER" : s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : Names[(int)s.Button];
                 bool lit = Pad.Holds(s.Button) || (s.Button == TouchButton.Aim && Pad.Aim) || (s.Button == TouchButton.Crouch && Player.Crouch);
                 var tint = s.Button == TouchButton.Fire ? new Color(0.75f, 0.12f, 0.08f) : new Color(0.05f, 0.07f, 0.09f);
                 Round(s.Center, s.Radius * 1.05f, new Color(1f, 1f, 1f, 0.22f)); // liseré clair : visible sur un fond sombre
                 Round(s.Center, s.Radius, lit ? new Color(0.95f, 0.72f, 0.2f, 0.6f) : new Color(tint.r, tint.g, tint.b, 0.42f));
-                _label.fontSize = Mathf.RoundToInt(s.Radius * Mathf.Min(0.46f, 2.3f / Names[(int)s.Button].Length)); // un mot long tient dans son rond
+                _label.fontSize = Mathf.RoundToInt(s.Radius * Mathf.Min(0.46f, 2.3f / name.Length)); // un mot long tient dans son rond
                 _label.normal.textColor = new Color(1f, 1f, 1f, 0.92f);
-                GUI.Label(Box(s.Center, s.Radius), Names[(int)s.Button], _label);
+                GUI.Label(Box(s.Center, s.Radius), name, _label);
             }
             if (Pad.Stick is (Vector2 center, Vector2 thumb))
             {

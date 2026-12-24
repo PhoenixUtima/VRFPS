@@ -59,8 +59,8 @@ namespace VRFPS.Core
             Right(TouchButton.Aim, 0.10f, 0.55f, 0.068f);
             Right(TouchButton.Take, 0.42f, 0.42f, 0.068f);
             Right(TouchButton.Reload, 0.42f, 0.22f, 0.068f);
-            Right(TouchButton.Crouch, 0.09f, 0.12f, 0.06f);
-            Right(TouchButton.Cycle, 0.29f, 0.10f, 0.06f);
+            Right(TouchButton.Crouch, 0.10f, 0.13f, 0.08f);
+            Right(TouchButton.Cycle, 0.28f, 0.10f, 0.06f);
             Right(TouchButton.Thigh, 0.09f, 0.90f, 0.06f);
             Right(TouchButton.BackLeft, 0.23f, 0.90f, 0.06f);
             Right(TouchButton.BackRight, 0.37f, 0.90f, 0.06f);

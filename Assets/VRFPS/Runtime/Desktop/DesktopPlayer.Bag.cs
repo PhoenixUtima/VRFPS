@@ -19,6 +19,17 @@ namespace VRFPS.Desktop
 
         /// <summary>L'inventaire est ouvert : la souris est libre.</summary>
         public bool Bagging => _bag && _bag.IsOpen;
+        /// <summary>La souris ou le doigt attrape des objets au lieu de regarder et de tirer.</summary>
+        public bool HandsOn => Inspecting || Reloading || Bagging;
+
+        /// <summary>Referme ce qui est ouvert.</summary>
+        public void LeaveHands()
+        {
+            if (Bagging) CloseBag();
+            else if (Reloading) StopReload();
+            else Inspecting = false;
+        }
+
         public bool BagEmpty => _bag && _bag.Contents.Items.Count == 0;
         bool _closeBag;
 

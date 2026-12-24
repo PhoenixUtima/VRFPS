@@ -23,7 +23,7 @@ namespace VRFPS.Desktop
             var keys = Keyboard.current;
             var mouse = Mouse.current;
             if (keys == null || mouse == null || !Player) return;
-            if (Player.Inspecting || Player.Reloading || Player.Bagging) { Inspect(keys, mouse); return; }
+            if (Player.HandsOn) { Inspect(keys, mouse); return; }
             if (_handsOn) { _handsOn = false; Player.PointerHeld = false; Cursor.lockState = CursorLockMode.Locked; } // vue refermée d'elle-même
             if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
             bool captured = Cursor.lockState == CursorLockMode.Locked && Application.isFocused;

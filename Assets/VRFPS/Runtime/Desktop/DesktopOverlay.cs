@@ -84,13 +84,13 @@ namespace VRFPS.Desktop
             else if (on) Frame(mounted.Value, Amber);
             string text = Player.Dragged != null ? Player.OverWeapon ? "Lâcher : le monter sur l'arme" : "Glisser sur l'arme pour le monter, lâcher ailleurs pour le ranger"
                 : mounted.HasValue ? "Glisser le viseur hors de l'arme" + (choices.Count > 0 ? ", ou un autre dessus" : "") : choices.Count > 0 ? "Glisser un viseur sur l'arme" : "Aucun viseur dans l'inventaire";
-            Label(new Rect(0f, h * 0.755f, w, h * 0.05f), text + "        I  fermer", _center);
+            Label(new Rect(0f, h * 0.755f, w, h * 0.05f), text + (TouchControls.Wanted ? "" : "        I  fermer"), _center);
         }
 
         void ShowBag(float w, float h, float unit)
         {
-            string close = TouchControls.Wanted ? "SAC  fermer" : "A  fermer";
-            Label(new Rect(0f, h * 0.86f, w, h * 0.05f), (Player.BagEmpty ? "Inventaire vide        " : "Clic : équiper        Tenir et glisser : déplacer        ") + close, _center);
+            string close = TouchControls.Wanted ? "" : "A  fermer";
+            Label(new Rect(0f, h * 0.86f, w, h * 0.05f), (Player.BagEmpty ? "Inventaire vide        " : (TouchControls.Wanted ? "Toucher" : "Clic") + " : équiper        Tenir et glisser : déplacer        ") + close, _center);
             if (Player.BagLabel is string name) Label(new Rect(Player.Pointer.x - w * 0.25f, Player.Pointer.y - unit * 2.2f, w * 0.5f, unit * 1.6f), name, _center);
         }
 
@@ -124,7 +124,7 @@ namespace VRFPS.Desktop
                 ReloadStep.Action => shells ? "Tire la pompe en arrière" : "Tire la culasse en arrière",
                 _ => "",
             };
-            Label(new Rect(0f, h * 0.76f, w, h * 0.05f), text + "        R  fermer", _center);
+            Label(new Rect(0f, h * 0.76f, w, h * 0.05f), text + (TouchControls.Wanted ? "" : "        R  fermer"), _center);
         }
 
         static void Frame(Rect m, Color c)
