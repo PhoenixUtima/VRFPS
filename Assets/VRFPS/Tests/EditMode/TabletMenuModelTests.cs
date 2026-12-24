@@ -137,6 +137,20 @@ namespace VRFPS.Tests
             Assert.AreEqual("Recalibrer la taille", TabletMenuModel.RecalibrateLabel);
         }
     
+        /// <summary>Toute arme du catalogue a un nom dans la liste des armes perdues (la mitraillette en manquait).</summary>
+        [Test]
+        public void ArmesPage_NamesEveryWeapon()
+        {
+            var m = new TabletMenuModel(true) { Creative = true };
+            var all = new RecallRow[WeaponCatalog.All.Count];
+            for (int i = 0; i < all.Length; i++) all[i] = new RecallRow(WeaponCatalog.All[i].Id, 12f, true);
+            m.Weapons = all;
+            m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Armes), D, out _, out _);
+            var names = new System.Collections.Generic.HashSet<string>();
+            foreach (var r in m.Rows(D)) Assert.IsTrue(!string.IsNullOrEmpty(r.Label) && names.Add(r.Label), r.Label);
+            Assert.AreEqual(all.Length, names.Count);
+        }
+
         [Test]
         public void ArmesPage_OnlyInCreative()
         {

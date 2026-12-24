@@ -161,6 +161,7 @@ namespace VRFPS.Desktop
             if (TouchControls.Wanted) inputs.gameObject.AddComponent<TouchControls>().Player = p;
             else inputs.gameObject.AddComponent<DesktopControls>().Player = p;
             inputs.gameObject.AddComponent<DesktopOverlay>().Player = p;
+            inputs.gameObject.AddComponent<FilmLook>().Player = p;
             return p;
         }
 
@@ -187,6 +188,9 @@ namespace VRFPS.Desktop
         }
 
         void OnDestroy() => HudEye.Centered = false;
+
+        /// <summary>On montre des objets à la souris ou au doigt : arme inspectée, rechargement, inventaire, menu de démarrage.</summary>
+        public bool Pointing => !_avatar || _frozen || Inspecting || Reloading || Bagging;
 
         static readonly HandSide[] Hands = { HandSide.Left, HandSide.Right };
         static HandSide Other(HandSide h) => h == HandSide.Left ? HandSide.Right : HandSide.Left;

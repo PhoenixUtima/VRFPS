@@ -21,7 +21,7 @@ Fabrication : `python tools/matieres.py <dossier des sources>` et `python tools/
 | FloorTile | Tiles141 | ambientCG |
 | PaintedSteel | PaintedMetal012 | ambientCG |
 | Burlap | hessian_230 | Poly Haven |
-| Anodized, GunWorn, BarrelSteel | Metal038, rayures de PaintedMetal004 | ambientCG |
+| Anodized, GunWorn, BarrelSteel | Metal038, rayures de PaintedMetal004 ; huile, poussière et petites rayures calculées | ambientCG |
 | Rubber | Rubber004 | ambientCG |
 | Camo, Cordura | denmin_fabric_02 (tissu) ; taches calculées | Poly Haven |
 

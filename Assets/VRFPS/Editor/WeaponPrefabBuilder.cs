@@ -29,10 +29,10 @@ namespace VRFPS.EditorTools
         static Shape For(WeaponId id) => id switch
         {
             WeaponId.Pistol => new Shape { Rear = -0.04f, MuzzleZ = 0.16f, BodyH = 0.035f, BodyW = 0.028f, BarrelZ = 0.03f, BarrelLen = 0.09f, BarrelR = 0.035f, RailStartZ = 0.06f, Rake = 18f },
-            WeaponId.Rifle => new Shape { Rear = -0.12f, MuzzleZ = 0.62f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.27f, BarrelLen = 0.22f, BarrelR = 0.035f, RailStartZ = -0.06f, Rake = 18f },
+            WeaponId.Rifle => new Shape { Rear = -0.12f, MuzzleZ = 0.533f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.27f, BarrelLen = 0.22f, BarrelR = 0.035f, RailStartZ = -0.06f, Rake = 18f },
             WeaponId.Smg => new Shape { Rear = -0.11f, MuzzleZ = 0.30f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.197f, BarrelLen = 0.10f, BarrelR = 0.035f, RailStartZ = -0.05f, Rake = 18f },
-            WeaponId.Shotgun => new Shape { Rear = -0.10f, MuzzleZ = 0.70f, BodyH = 0.055f, BodyW = 0.045f, BarrelZ = 0.33f, BarrelLen = 0.18f, BarrelR = 0.04f, RailStartZ = -0.04f, Rake = 18f },
-            _ => new Shape { Rear = -0.12f, MuzzleZ = 0.85f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.30f, BarrelLen = 0.24f, BarrelR = 0.035f, RailStartZ = -0.08f, Rake = 15f },
+            WeaponId.Shotgun => new Shape { Rear = -0.10f, MuzzleZ = 0.66f, BodyH = 0.055f, BodyW = 0.045f, BarrelZ = 0.33f, BarrelLen = 0.18f, BarrelR = 0.04f, RailStartZ = -0.04f, Rake = 18f },
+            _ => new Shape { Rear = -0.12f, MuzzleZ = 0.80f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.30f, BarrelLen = 0.24f, BarrelR = 0.035f, RailStartZ = -0.08f, Rake = 15f },
         };
 
         // Sous-maillages (dans l'ordre de la palette).
@@ -41,7 +41,7 @@ namespace VRFPS.EditorTools
         static Material[] Palette(WeaponId id) => new[]
         {
             Materials.GunMetal, Materials.GunWorn,
-            id == WeaponId.Shotgun ? Materials.GunPolymerOd : id == WeaponId.Sniper ? Materials.GunPolymerTan : Materials.GunPolymer,
+            id == WeaponId.Sniper ? Materials.GunPolymerTan : Materials.GunPolymer,
             Materials.GunSteel, Materials.GunRubber,
         };
 
@@ -81,7 +81,7 @@ namespace VRFPS.EditorTools
             switch (spec.Id)
             {
                 case WeaponId.Pistol: Pistol(model, irons, mag, slide, barrel, d); break;
-                case WeaponId.Rifle: Rifle(model, irons, mag, slide, d); break;
+                case WeaponId.Rifle: Rifle(model, irons, slide, d); break;
                 case WeaponId.Smg: Smg(model, irons, slide, d); break;
                 case WeaponId.Shotgun: Shotgun(model, irons, slide, d); break;
                 default: Sniper(model, irons, mag, slide, lift, d); break;
@@ -140,7 +140,7 @@ namespace VRFPS.EditorTools
                 v.ActionMoving = slide.Build("ChargingHandle", root.transform, $"{MeshDir}/{spec.Id}_Handle.asset", mats).transform;
                 v.ActionAxis = Vector3.back;
                 v.HandleStaysForward = true;
-                v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", spec.Id == WeaponId.Smg ? new Vector3(-0.026f, 0.084f, 0.105f) : new Vector3(0f, 0.0915f, -0.106f),
+                v.ActionZone = BoxZone(v.ActionMoving.gameObject, "ActionZone", spec.Id == WeaponId.Smg ? new Vector3(-0.026f, 0.084f, 0.105f) : new Vector3(0f, 0.0915f, -0.089f),
                     spec.Id == WeaponId.Smg ? new Vector3(0.036f, 0.030f, 0.040f) : new Vector3(0.045f, 0.025f, 0.030f));
                 var carrier = new MeshKit();
                 RifleCarrier(carrier, d);
@@ -185,9 +185,10 @@ namespace VRFPS.EditorTools
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
             if (spec.Id != WeaponId.Shotgun)
             {
-                if (spec.Id != WeaponId.Smg) v.Magazine = mag.Build("Magazine", root.transform, $"{MeshDir}/{spec.Id}_Magazine.asset", mats);
+                if (spec.Id != WeaponId.Smg && spec.Id != WeaponId.Rifle) v.Magazine = mag.Build("Magazine", root.transform, $"{MeshDir}/{spec.Id}_Magazine.asset", mats);
                 MagWellParts(root, v, spec.Id, s);
                 if (spec.Id == WeaponId.Smg) v.Magazine = Seated(v, AmmoType.Smg9, 0.105f);
+                if (spec.Id == WeaponId.Rifle) v.Magazine = Seated(v, AmmoType.Rifle556, RifleMagDepth);
             }
 
             // Repères (inchangés : les mains, le recul et les viseurs s'y fient).
@@ -231,7 +232,7 @@ namespace VRFPS.EditorTools
             foreach (var type in WeaponCatalog.MagazinesFor(spec.Id))
             {
                 if (type == spec.Ammo) continue;
-                var model2 = Seated(v, type, 0f);
+                var model2 = Seated(v, type, RifleMagDepth);
                 model2.SetActive(false);
                 others.Add(new WeaponView.MagazineVariant { Type = type, Model = model2 });
             }
@@ -302,15 +303,57 @@ namespace VRFPS.EditorTools
         /// <summary>Plaque 30 × 22 × 2 cm vert olive, origine au centre (mise à l'échelle en largeur par ChestRig).</summary>
         public static GameObject BuildChestPlate()
         {
+            const int Canvas = 0, Webbing = 1, Stitch = 2, Hard = 3;
+            const float w = ChestRig.PlateWidth, h = VRFPS.Core.ChestLayout.PlateHeight, d = VRFPS.Core.ChestLayout.PlateThickness;
             var k = new MeshKit();
-            k.Box(Poly, Vector3.zero, new Vector3(ChestRig.PlateWidth, VRFPS.Core.ChestLayout.PlateHeight, VRFPS.Core.ChestLayout.PlateThickness), 0.004f);
-            // Sangles d'épaule qui montent derrière la plaque.
+            // Panneau de toile rembourré, ourlet cousu.
+            k.Box(Canvas, Vector3.zero, new Vector3(w, h, d - 0.004f), 0.006f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                k.Box(Webbing, new Vector3(0f, s * (h / 2f - 0.006f), 0.0005f), new Vector3(w - 0.004f, 0.012f, d - 0.002f), 0.003f);
+                k.Box(Webbing, new Vector3(s * (w / 2f - 0.005f), 0f, 0.0005f), new Vector3(0.010f, h - 0.010f, d - 0.002f), 0.003f);
+                k.Box(Stitch, new Vector3(0f, s * (h / 2f - 0.014f), d / 2f - 0.0018f), new Vector3(w - 0.030f, 0.0008f, 0.0004f), 0f);
+            }
+            // Sangles de fixation, cousues tous les 38 mm.
+            for (int row = 0; row < 4; row++)
+            {
+                float y = 0.066f - row * 0.044f;
+                k.Box(Webbing, new Vector3(0f, y, d / 2f - 0.0010f), new Vector3(w - 0.024f, 0.024f, 0.0030f), 0.0010f);
+                for (int i = 0; i < 8; i++)
+                    k.Box(Stitch, new Vector3(-0.133f + i * 0.038f, y, d / 2f + 0.0006f), new Vector3(0.0016f, 0.020f, 0.0004f), 0f);
+            }
+            // Sangles d'épaule qui montent derrière la plaque, et leurs boucles.
             foreach (var x in new[] { -0.10f, 0.10f })
-                k.Box(Rub, new Vector3(x, 0.14f, -0.004f), new Vector3(0.035f, 0.07f, 0.008f), 0.002f);
+            {
+                k.Box(Webbing, new Vector3(x, 0.14f, -0.004f), new Vector3(0.035f, 0.07f, 0.006f), 0.002f);
+                k.Box(Hard, new Vector3(x, 0.118f, 0.001f), new Vector3(0.044f, 0.022f, 0.010f), 0.003f);
+                k.Box(Webbing, new Vector3(x, 0.118f, 0.0065f), new Vector3(0.030f, 0.007f, 0.003f), 0.001f);
+            }
             var root = new GameObject("ChestPlate");
-            k.Build("Model", root.transform, $"{AmmoMeshDir}/ChestPlate.asset", Palette(WeaponId.Shotgun));
+            k.Build("Model", root.transform, $"{AmmoMeshDir}/ChestPlate.asset", Webwork());
+            // Radio dans son étui, au bord gauche : à part, le plastron s'élargit avec le nombre de poches et elle garde sa taille.
+            var r = new MeshKit();
+            r.Box(Canvas, new Vector3(0f, -0.030f, 0f), new Vector3(0.060f, 0.100f, 0.036f), 0.006f);
+            r.Box(Webbing, new Vector3(0f, -0.010f, 0f), new Vector3(0.063f, 0.020f, 0.039f), 0.003f);
+            r.Box(Hard, new Vector3(0f, 0.035f, 0f), new Vector3(0.052f, 0.050f, 0.030f), 0.004f);
+            r.Cylinder(Hard, new Vector3(-0.014f, 0.058f, 0f), Quaternion.Euler(-90f, 0f, 0f), 0.0065f, 0f, 0.013f, 0.0015f, 14);
+            r.Cylinder(Hard, new Vector3(0.003f, 0.058f, 0f), Quaternion.Euler(-90f, 0f, 0f), 0.0050f, 0f, 0.009f, 0.0012f, 14);
+            r.Cylinder(Hard, new Vector3(0.018f, 0.058f, 0f), Quaternion.Euler(-90f, 0f, 0f), 0.0055f, 0f, 0.022f, 0.0012f, 12);
+            r.Cylinder(Hard, new Vector3(0.018f, 0.078f, 0f), Quaternion.Euler(-90f, 0f, 0f), 0.0034f, 0f, 0.110f, 0.0010f, 10);
+            for (int i = 0; i < 3; i++) r.Box(Stitch, new Vector3(-0.012f, 0.030f + i * 0.006f, 0.0151f), new Vector3(0.020f, 0.0016f, 0.0004f), 0f);
+            var radio = r.Build(ChestRig.RadioName, root.transform, $"{AmmoMeshDir}/ChestRadio.asset", Webwork());
+            radio.transform.localPosition = new Vector3(-w / 2f - 0.024f, 0.010f, -0.008f);
             return PrefabBuilder.Save(root, $"{AmmoPrefabDir}/ChestPlate.prefab");
         }
+
+        /// <summary>Matières de l'équipement porté : toile, sangle, couture, plastique dur.</summary>
+        static Material[] Webwork() => new[]
+        {
+            Materials.Textured("GearCanvas", "Burlap", 0.12f, new Color(0.46f, 0.53f, 0.56f)),
+            Materials.Textured("GearWebbing", "Burlap", 0.05f, new Color(0.32f, 0.37f, 0.40f)),
+            Materials.Get("GearStitch", new Color(0.36f, 0.37f, 0.30f)),
+            Materials.GunPolymer,
+        };
 
         /// <summary>
         /// Sac d'inventaire ouvert (R4), dans le repère de <see cref="VRFPS.Core.BagLayout.BagPose"/> : fond en toile vert
@@ -370,16 +413,33 @@ namespace VRFPS.EditorTools
         public static GameObject BuildPouch()
         {
             const float w = 0.072f, h = 0.12f, d = 0.04f, t = 0.003f, top = -MagAbovePouch;
+            const int Canvas = 0, Webbing = 1, Stitch = 2, Hard = 3;
             var k = new MeshKit();
-            float cy = top - h / 2f;
-            k.Box(Poly, new Vector3(0f, cy, d / 2f - t / 2f), new Vector3(w, h, t), 0.001f);          // devant
-            k.Box(Poly, new Vector3(0f, cy, -d / 2f + t / 2f), new Vector3(w, h, t), 0.001f);         // dos
+            float cy = top - h / 2f, low = h * 0.62f, lowY = top - h + low / 2f;
+            // Coque rigide ouverte ; toile épaisse sur les deux tiers du bas.
+            k.Box(Hard, new Vector3(0f, cy - 0.004f, d / 2f - t / 2f), new Vector3(w - 0.004f, h - 0.008f, t), 0.001f);
+            k.Box(Canvas, new Vector3(0f, cy, -d / 2f + t / 2f), new Vector3(w, h, t), 0.001f);
             for (int sx = -1; sx <= 1; sx += 2)
-                k.Box(Poly, new Vector3(sx * (w / 2f - t / 2f), cy, 0f), new Vector3(t, h, d - 2f * t), 0.001f);
-            k.Box(Poly, new Vector3(0f, top - h + t / 2f, 0f), new Vector3(w, t, d), 0.001f);         // fond
-            k.Box(Rub, new Vector3(0f, top - 0.004f, d / 2f + 0.001f), new Vector3(w + 0.002f, 0.008f, 0.003f), 0.001f); // élastique
+                k.Box(Hard, new Vector3(sx * (w / 2f - t / 2f), cy - 0.004f, 0f), new Vector3(t, h - 0.008f, d - 2f * t), 0.001f);
+            k.Box(Hard, new Vector3(0f, top - h + t / 2f, 0f), new Vector3(w, t, d), 0.001f);
+            k.Box(Canvas, new Vector3(0f, lowY, d / 2f + 0.0010f), new Vector3(w + 0.003f, low, 0.0040f), 0.0018f);
+            for (int sx = -1; sx <= 1; sx += 2)
+                k.Box(Canvas, new Vector3(sx * (w / 2f + 0.0005f), lowY, 0f), new Vector3(0.0035f, low, d), 0.0014f);
+            // Bord de la toile, sangles cousues, élastique et sa languette.
+            k.Box(Webbing, new Vector3(0f, top - h + low - 0.004f, d / 2f + 0.0018f), new Vector3(w + 0.005f, 0.009f, 0.0045f), 0.0015f);
+            for (int row = 0; row < 2; row++)
+            {
+                float y = top - h + 0.017f + row * 0.027f;
+                k.Box(Webbing, new Vector3(0f, y, d / 2f + 0.0036f), new Vector3(w - 0.002f, 0.017f, 0.0022f), 0.0008f);
+                foreach (float x in new[] { -0.030f, 0f, 0.030f })
+                    k.Box(Stitch, new Vector3(x, y, d / 2f + 0.0048f), new Vector3(0.0014f, 0.014f, 0.0004f), 0f);
+            }
+            for (int sx = -1; sx <= 1; sx += 2)
+                k.Box(Hard, new Vector3(sx * 0.024f, top - 0.024f, d / 2f + 0.0010f), new Vector3(0.0040f, 0.042f, 0.0026f), 0.0010f);
+            k.Box(Hard, new Vector3(0f, top - 0.0050f, d / 2f + 0.0010f), new Vector3(0.050f, 0.0040f, 0.0030f), 0.0012f);
+            k.Box(Webbing, new Vector3(0f, top - 0.0130f, d / 2f + 0.0022f), new Vector3(0.014f, 0.022f, 0.0026f), 0.0010f);
             var root = new GameObject("Pouch");
-            k.Build("Model", root.transform, $"{AmmoMeshDir}/Pouch.asset", Palette(WeaponId.Shotgun));
+            k.Build("Model", root.transform, $"{AmmoMeshDir}/Pouch.asset", Webwork());
 
             var glow = new MeshKit();
             glow.Box(0, new Vector3(0f, top, 0f), new Vector3(w + 0.012f, 0.006f, d + 0.012f), 0.002f);
@@ -505,23 +565,31 @@ namespace VRFPS.EditorTools
                     FeedLips(k, Met, 0.032f, 0.024f, open);
                     k.Box(Poly, new Vector3(0f, -0.116f, 0f), new Vector3(0.036f, 0.008f, 0.027f), 0.002f); // talon
                     break;
-                case AmmoType.Rifle556: // courbe : 3 tronçons inclinés de 6 × 6,5 × 2,4 cm
-                {
-                    height = 0.19f;
-                    FeedLips(k, Met, 0.06f, 0.024f, open);
-                    var p = new Vector3(0f, -open, 0f);
-                    float seg = (0.195f - open) / 3f;
-                    for (int i = 0; i < 3; i++)
+                case AmmoType.Rifle556: // 30 balles en polymère, 6,1 × 18 × 2,3 cm : droit en haut, courbé en bas
+                    height = 0.18f;
+                    FeedLips(k, Met, 0.06f, 0.023f, open);
+                    k.At(Vector3.zero, AlongX, () =>
                     {
-                        var rot = Quaternion.Euler(0f, 0f, 6f + i * 9f); // le bas part vers l'avant (+x)
-                        var c = p + rot * new Vector3(0f, -seg / 2f, 0f);
-                        k.Box(Met, c, new Vector3(0.06f, seg + 0.001f, 0.024f), 0.002f, rot);
-                        p += rot * new Vector3(0f, -seg, 0f);
-                    }
-                    var foot = Quaternion.Euler(0f, 0f, 24f);
-                    k.Box(Poly, p + foot * new Vector3(0f, -0.004f, 0f), new Vector3(0.064f, 0.008f, 0.027f), 0.002f, foot);
+                        // Axe droit jusqu'à 6 cm, puis arc de 39 cm de rayon ; f : vers l'avant depuis l'axe.
+                        const float R = 0.39f, flat = 0.060f, end = 0.115f;
+                        Vector2 On(float s, float f) { float a = Mathf.Max(0f, s) / R; return V(R * (1f - Mathf.Cos(a)) + f * Mathf.Cos(a), -flat - R * Mathf.Sin(a) + f * Mathf.Sin(a) - Mathf.Min(0f, s)); }
+                        var side = new List<Vector2> { V(-0.0305f, -open) };
+                        for (int i = 0; i <= 8; i++) side.Add(On(end * i / 8f, -0.0305f));
+                        for (int i = 8; i >= 0; i--) side.Add(On(end * i / 8f, 0.0305f));
+                        side.Add(V(0.0305f, -open));
+                        k.Extrude(Poly, side, -0.0112f, 0.0112f, 0.0020f, -1, 50f);
+                        // Talon débordant, nervures des flancs, arête du dos.
+                        k.Extrude(Poly, new[] { On(end - 0.003f, -0.0325f), On(end + 0.0065f, -0.0325f), On(end + 0.0065f, 0.0330f), On(end - 0.003f, 0.0330f) }, -0.0132f, 0.0132f, 0.0018f);
+                        for (int i = 0; i < 7; i++)
+                        {
+                            var c = On(0.006f + i * 0.0150f, 0.001f);
+                            k.Box(Poly, new Vector3(0f, c.y, c.x), new Vector3(0.0240f, 0.0055f, 0.045f), 0.0012f, Quaternion.Euler(-(0.006f + i * 0.0150f) / R * Mathf.Rad2Deg, 0f, 0f));
+                        }
+                        for (int sx = -1; sx <= 1; sx += 2) // repère du nombre de cartouches
+                            for (int i = 0; i < 2; i++)
+                                k.Box(Worn, new Vector3(sx * 0.01125f, -0.046f, -0.012f + i * 0.010f), new Vector3(0.0003f, 0.0040f, 0.0040f), 0f, Quaternion.Euler(45f, 0f, 0f));
+                    });
                     break;
-                }
                 case AmmoType.Smg9: // droit et long, 2,4 × 20 × 3,2 cm, trous de comptage
                     height = 0.20f;
                     k.Box(Met, new Vector3(0f, -0.098f - open / 2f, 0f), new Vector3(0.032f, 0.188f - open, 0.024f), 0.002f);
@@ -546,14 +614,14 @@ namespace VRFPS.EditorTools
                     // Épaule entre le col et le rond.
                     k.Box(Poly, new Vector3(0.002f, -0.088f, 0f), new Vector3(0.066f, 0.022f, 0.044f), 0.004f);
                     k.Lathe(Poly, hub, AlongX, new[] { V(-0.036f, 0f), V(-0.036f, 0.040f), V(-0.033f, 0.047f), V(-0.028f, 0.0505f), V(0.028f, 0.0505f),
-                        V(0.033f, 0.047f), V(0.036f, 0.040f), V(0.036f, 0f) }, 48, 35f);
+                        V(0.033f, 0.047f), V(0.036f, 0.040f), V(0.036f, 0f) }, 32, 35f);
                     for (int i = 0; i < 16; i++) // nervures du pourtour
                     {
                         var turn = Quaternion.Euler(i * 22.5f, 0f, 0f);
-                        k.Box(Poly, hub + turn * new Vector3(0f, 0.0500f, 0f), new Vector3(0.050f, 0.004f, 0.006f), 0.001f, turn);
+                        k.Box(Poly, hub + turn * new Vector3(0f, 0.0500f, 0f), new Vector3(0.050f, 0.004f, 0.006f), 0f, turn);
                     }
-                    k.Tube(Worn, hub, AlongX, 0.034f, 0.031f, -0.0368f, 0.0368f, 0.0005f, 40);
-                    k.Cylinder(Steel, hub, AlongX, 0.008f, -0.0385f, 0.0385f, 0.001f, 20);
+                    k.Tube(Worn, hub, AlongX, 0.034f, 0.031f, -0.0368f, 0.0368f, 0.0005f, 28);
+                    k.Cylinder(Steel, hub, AlongX, 0.008f, -0.0385f, 0.0385f, 0.001f, 14);
                     // Manivelle de remontage, à l'avant.
                     k.Box(Met, hub + new Vector3(0.0395f, 0.010f, 0f), new Vector3(0.004f, 0.034f, 0.009f), 0.001f, default, Worn);
                     break;
@@ -708,71 +776,6 @@ namespace VRFPS.EditorTools
 
         // ---------- Fusil d'assaut ----------
 
-        static void Rifle(MeshKit k, MeshKit ir, MeshKit mag, MeshKit handle, Dims d)
-        {
-            float by = d.BoreY;
-            // Carcasse supérieure (étape 15.5, comme la glissière du pistolet) : arrière plein, parois creuses percées à droite
-            // de la vraie fenêtre d'éjection (la culasse, pièce à part, s'y voit et la balle de chambre dedans), avant plein ;
-            // puis rail, déflecteur, assistance de fermeture.
-            RifleUpper(k);
-            Rail(k, Met, Worn, d.RailY, d.RailZ0 - 0.012f, d.RailZ1 + 0.012f, 0.0945f);
-            k.Extrude(Met, Fillet(3, P(-0.014f, 0.066f, 0.002f), P(0.002f, 0.066f, 0.002f), P(-0.004f, 0.092f, 0.004f), P(-0.014f, 0.092f, 0.002f)),
-                0.0110f, 0.0175f, 0.0012f, Worn);
-            k.Cylinder(Met, new Vector3(0.0150f, 0.084f, 0f), default, 0.0048f, -0.052f, -0.026f, 0.001f, 20);
-            // Levier d'armement en T (E10, mobile) : barre en T à l'arrière, tige sous le rail, loquet à gauche.
-            handle.Box(Met, new Vector3(0f, 0.0915f, -0.104f), new Vector3(0.036f, 0.006f, 0.010f), 0.0015f, default, Worn);
-            handle.Box(Met, new Vector3(0f, 0.0905f, -0.055f), new Vector3(0.008f, 0.005f, 0.090f), 0.0010f, default, Worn);
-            handle.Box(Steel, new Vector3(-0.0150f, 0.0925f, -0.101f), new Vector3(0.006f, 0.003f, 0.012f), 0.0008f);
-
-            // Carcasse inférieure avec puits de chargeur, axes, arrêtoir, sélecteur, bouton d'éjection du chargeur.
-            k.Extrude(Met, Fillet(3, P(-0.096f, 0.0615f), P(-0.096f, 0.047f, 0.006f), P(-0.030f, 0.034f, 0.004f), P(0.050f, 0.034f, 0.002f),
-                P(0.053f, 0.012f, 0.003f), P(0.114f, 0.012f, 0.003f), P(0.119f, 0.040f, 0.006f), P(0.122f, 0.0615f)), -0.011f, 0.011f, 0.0018f, Worn);
-            foreach (float z in new[] { -0.086f, 0.110f })
-                k.Cylinder(Steel, new Vector3(-0.0118f, 0.052f, z), AlongX, 0.0026f, 0f, 0.0236f, 0.0004f, 12);
-            k.Box(Met, new Vector3(-0.0118f, 0.050f, 0.050f), new Vector3(0.002f, 0.012f, 0.006f), 0.0006f, default, Worn);
-            k.Cylinder(Met, new Vector3(-0.0128f, 0.050f, -0.035f), AlongX, 0.0055f, 0f, 0.0018f, 0.0004f, 16);
-            k.Box(Met, new Vector3(-0.0132f, 0.050f, -0.030f), new Vector3(0.0015f, 0.0035f, 0.014f), 0.0005f, Quaternion.Euler(20f, 0f, 0f), Worn);
-            k.Cylinder(Steel, new Vector3(0.0108f, 0.042f, 0.045f), AlongX, 0.0035f, 0f, 0.0028f, 0.0005f, 14);
-
-            Grip(k, 0.0145f);
-            k.Extrude(Met, Band(new[] { V(0.018f, 0.024f), V(0.021f, 0.010f), V(0.046f, 0.008f), V(0.051f, 0.013f), V(0.052f, 0.034f) }, 0.004f),
-                -0.0055f, 0.0055f, 0.0012f, Worn);
-            Trigger(k, RifleTrigger);
-
-            // Chargeur courbe et son talon.
-            mag.Extrude(Poly, Fillet(3, P(0.058f, 0.030f), P(0.059f, 0.000f), P(0.062f, -0.030f), P(0.068f, -0.060f), P(0.077f, -0.090f),
-                P(0.084f, -0.108f, 0.004f), P(0.134f, -0.100f, 0.004f), P(0.128f, -0.083f), P(0.120f, -0.055f), P(0.114f, -0.025f),
-                P(0.111f, 0.005f), P(0.110f, 0.030f)), -0.0105f, 0.0105f, 0.0018f);
-            mag.Extrude(Poly, Fillet(3, P(0.081f, -0.105f, 0.002f), P(0.137f, -0.096f, 0.002f), P(0.139f, -0.104f, 0.002f), P(0.083f, -0.114f, 0.002f)),
-                -0.0122f, 0.0122f, 0.0015f);
-            for (int i = 0; i < 3; i++) // nervures
-            {
-                float y = -0.020f - i * 0.025f;
-                float z0 = 0.060f + i * 0.004f + (i == 2 ? 0.004f : 0f);
-                mag.Box(Poly, new Vector3(0f, y, z0 + 0.026f), new Vector3(0.0222f, 0.003f, 0.036f), 0.001f, Quaternion.Euler(-8f - i * 6f, 0f, 0f));
-            }
-
-            // Garde-main ajouré (octogone fait de bandes, fenêtres sur les flancs), canon, bloc de gaz, cache-flamme.
-            Handguard(k, 0.066f, 0.142f, 0.400f);
-            k.Tube(Steel, new Vector3(0f, by, 0f), default, 0.0175f, 0.009f, 0.136f, 0.146f, 0.001f, 24);
-            k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(0.140f, 0f), V(0.140f, 0.0095f), V(0.405f, 0.0095f), V(0.410f, 0.0085f), V(0.588f, 0.0085f), V(0.588f, 0f) }, 28);
-            k.Box(Met, new Vector3(0f, by + 0.001f, 0.425f), new Vector3(0.024f, 0.024f, 0.022f), 0.002f, default, Worn);
-            k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(0.586f, 0f), V(0.586f, 0.0105f), V(0.590f, 0.0115f), V(0.618f, 0.0115f), V(0.620f, 0.0105f), V(0.620f, 0.0055f), V(0.600f, 0.0055f), V(0.600f, 0f) }, 48, 40f, 6, 0.12f);
-
-            // Crosse : tube de crosse, écrou crénelé, corps, plaque de couche, levier de réglage.
-            k.Cylinder(Met, new Vector3(0f, 0.079f, 0f), default, 0.0145f, -0.290f, -0.098f, 0.0015f, 24);
-            k.Lathe(Met, new Vector3(0f, 0.079f, 0f), default, new[] { V(-0.106f, 0f), V(-0.106f, 0.0168f), V(-0.098f, 0.0168f), V(-0.098f, 0f) }, 32, 30f, 8, 0.1f);
-            k.Extrude(Poly, Fillet(4, P(-0.165f, 0.096f, 0.004f), P(-0.300f, 0.104f, 0.006f), P(-0.306f, -0.022f, 0.008f), P(-0.288f, -0.026f, 0.006f),
-                P(-0.220f, 0.048f, 0.02f), P(-0.172f, 0.062f, 0.004f)), -0.0195f, 0.0195f, 0.004f, -1, 45f);
-            k.Extrude(Rub, Fillet(3, P(-0.318f, -0.026f, 0.006f), P(-0.304f, -0.024f, 0.002f), P(-0.298f, 0.106f, 0.002f), P(-0.312f, 0.108f, 0.006f)),
-                -0.0205f, 0.0205f, 0.003f);
-            k.Box(Met, new Vector3(0f, 0.058f, -0.190f), new Vector3(0.008f, 0.006f, 0.030f), 0.0015f, default, Worn);
-
-            // Mire : œilleton sur l'arrière du rail, guidon sur le bloc de gaz.
-            RearAperture(ir, d.RailZ0 - 0.002f, d.RailY);
-            FrontPost(ir, 0.425f, by + 0.013f, d.RailY + 0.010f);
-        }
-
         // Fenêtre découpée dans le flanc droit de la carcasse supérieure (y), un peu plus haute que la culasse affichée :
         // la balle de chambre, dans l'axe du canon (y 0,074), s'y voit entière.
         const float RifleWinY0 = 0.0675f, RifleWinY1 = 0.0845f;
@@ -784,13 +787,13 @@ namespace VRFPS.EditorTools
         /// dans les parties pleines (comblent leurs chanfreins). Fond sombre contre la paroi gauche, cache de culasse ouvert
         /// sous la fenêtre.
         /// </summary>
-        static void RifleUpper(MeshKit k)
+        static void RifleUpper(MeshKit k, float zr = -0.100f, float zf = 0.145f)
         {
             const float W = 0.0115f, w = 0.0095f, yb = 0.061f, yt = 0.095f, yi = 0.091f, c = 0.0018f;
             const float pz0 = RiflePortZ0, pz1 = RiflePortZ0 + RiflePortLength;
             const float wz0 = pz0 - 0.010f, wz1 = pz1 + 0.010f;
-            k.Extrude(Met, Fillet(3, P(-0.100f, yb, 0.002f), P(wz0 + 0.0025f, yb), P(wz0 + 0.0025f, yt), P(-0.100f, yt, 0.003f)), -W, W, c, Worn);
-            k.Extrude(Met, Fillet(3, P(wz1 - 0.0025f, yb), P(0.145f, yb, 0.002f), P(0.145f, yt, 0.002f), P(wz1 - 0.0025f, yt)), -W, W, c, Worn);
+            k.Extrude(Met, Fillet(3, P(zr, yb, 0.002f), P(wz0 + 0.0025f, yb), P(wz0 + 0.0025f, yt), P(zr, yt, 0.003f)), -W, W, c, Worn);
+            k.Extrude(Met, Fillet(3, P(wz1 - 0.0025f, yb), P(zf, yb, 0.002f), P(zf, yt, 0.002f), P(wz1 - 0.0025f, yt)), -W, W, c, Worn);
             void Worn3(Vector2 a, Vector2 b, Vector2 e, float z0, float z1) => ExtrudeZ(k, Worn, new[] { a, b, e }, z0, z1);
             // Flanc gauche + dessus.
             ExtrudeZ(k, Met, new[] { V(-w, yb), V(-W + c, yb), V(-W + c, yb + c), V(-W, yb + c), V(-W, yt - c), V(-W + c, yt - c), V(-W + c, yt),
@@ -860,13 +863,21 @@ namespace VRFPS.EditorTools
                 -0.006f, 0.006f, 0.0015f);
             Trigger(k, ShotgunTrigger);
 
-            // Canon (bande ventilée), tube magasin, bouchon moleté, collier, pompe rainurée, barres d'action.
+            // Canon court sous un bouclier thermique ajouré, tube magasin, bouchon moleté, collier, pompe rainurée, barres d'action.
+            float mz = d.MuzzleZ;
             k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(0.140f, 0f), V(0.140f, 0.0125f), V(0.170f, 0.0125f), V(0.180f, 0.0115f),
-                V(0.700f, 0.0115f), V(0.700f, 0.0095f), V(0.690f, 0.0095f), V(0.690f, 0f) }, 32);
-            k.Box(Met, new Vector3(0f, by + 0.0125f, 0.43f), new Vector3(0.007f, 0.0025f, 0.52f), 0.0006f, default, Worn);
-            k.Cylinder(Steel, new Vector3(0f, 0.047f, 0f), default, 0.0105f, 0.140f, 0.640f, 0.001f, 24);
-            k.Lathe(Met, new Vector3(0f, 0.047f, 0f), default, new[] { V(0.640f, 0f), V(0.640f, 0.0125f), V(0.664f, 0.0125f), V(0.668f, 0.010f), V(0.668f, 0f) }, 48, 30f, 12, 0.08f);
-            k.Box(Met, new Vector3(0f, 0.059f, 0.600f), new Vector3(0.016f, 0.040f, 0.014f), 0.002f, default, Worn);
+                V(mz - 0.001f, 0.0115f), V(mz, 0.0105f), V(mz, 0.0093f), V(mz - 0.012f, 0.0093f), V(mz - 0.012f, 0f) }, 36);
+            ExtrudeZ(k, Met, RingSector(by, 0.0152f, 0.0138f, -12f, 192f, 26), 0.428f, 0.596f);
+            for (int i = 0; i < 6; i++)
+                foreach (float a in new[] { 25f, 65f, 115f, 155f })
+                {
+                    var turn = Quaternion.Euler(0f, 0f, a - 90f);
+                    k.Box(Rub, new Vector3(0f, by, 0.446f + i * 0.0265f) + turn * new Vector3(0f, 0.01515f, 0f), new Vector3(0.0050f, 0.0003f, 0.0170f), 0f, turn);
+                }
+            k.Cylinder(Steel, new Vector3(0f, 0.047f, 0f), default, 0.0105f, 0.140f, 0.606f, 0.001f, 24);
+            k.Lathe(Met, new Vector3(0f, 0.047f, 0f), default, new[] { V(0.606f, 0f), V(0.606f, 0.0125f), V(0.630f, 0.0125f), V(0.634f, 0.010f), V(0.634f, 0f) }, 48, 30f, 12, 0.08f);
+            k.Box(Met, new Vector3(0f, 0.059f, 0.604f), new Vector3(0.020f, 0.042f, 0.013f), 0.002f, default, Worn);
+            k.Cylinder(Steel, new Vector3(-0.0115f, 0.0585f, 0.604f), AlongX, 0.0028f, 0f, 0.0230f, 0.0005f, 12);
             var pump = new List<Vector2> { V(0.240f, 0f), V(0.240f, 0.0190f), V(0.246f, 0.0225f) };
             for (int i = 0; i < 8; i++)
             {
@@ -878,15 +889,12 @@ namespace VRFPS.EditorTools
             for (int sx = -1; sx <= 1; sx += 2)
                 k.Box(Steel, new Vector3(sx * 0.0095f, 0.046f, 0.19f), new Vector3(0.0018f, 0.004f, 0.10f), 0.0005f);
 
-            // Crosse fixe et plaque de couche.
-            k.Extrude(Poly, Fillet(5, P(-0.095f, 0.086f, 0.005f), P(-0.345f, 0.094f, 0.010f), P(-0.350f, -0.030f, 0.010f), P(-0.300f, -0.032f, 0.012f),
-                P(-0.180f, 0.028f, 0.03f), P(-0.100f, 0.042f, 0.006f)), -0.019f, 0.019f, 0.005f, -1, 45f);
-            k.Extrude(Rub, Fillet(3, P(-0.364f, -0.034f, 0.006f), P(-0.349f, -0.032f, 0.002f), P(-0.344f, 0.096f, 0.002f), P(-0.360f, 0.098f, 0.006f)),
-                -0.0195f, 0.0195f, 0.003f);
+            // Crosse réglable du fusil d'assaut.
+            Stock(k, 0.0600f, -0.100f); // sous l'axe : elle ne bouche pas la vue en joue
 
             // Mire : œilleton sur le rail, guidon sur le canon.
             RearAperture(ir, d.RailZ0, d.RailY);
-            FrontPost(ir, 0.675f, by + 0.0125f, d.RailY + 0.010f);
+            FrontPost(ir, mz - 0.022f, by + 0.0095f, d.RailY + 0.010f);
         }
 
         // Fenêtre découpée dans la boîte de culasse du fusil à pompe (y) : la cartouche de chambre (axe y 0,0708) s'y voit entière.
@@ -960,29 +968,49 @@ namespace VRFPS.EditorTools
             lift.Cylinder(Steel, a, rot, 0.0032f, 0f, dir.magnitude, 0.0005f, 12);
             lift.Lathe(Steel, b, rot, new[] { V(-0.010f, 0f), V(-0.009f, 0.005f), V(-0.006f, 0.0085f), V(0f, 0.0095f), V(0.006f, 0.0085f), V(0.009f, 0.005f), V(0.010f, 0f) }, 20, 60f);
 
-            // Canon lourd cannelé, frein de bouche ajouré.
+            // Canon lourd cannelé, frein de bouche à trois chambres.
+            float mz = d.MuzzleZ;
             k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(0.132f, 0f), V(0.132f, 0.0145f), V(0.180f, 0.0145f), V(0.240f, 0.0118f), V(0.245f, 0.0118f), V(0.245f, 0f) }, 32);
-            k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(0.244f, 0f), V(0.244f, 0.0118f), V(0.700f, 0.0102f), V(0.700f, 0f) }, 48, 40f, 6, 0.14f);
-            k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(0.699f, 0f), V(0.699f, 0.0102f), V(0.800f, 0.0095f), V(0.800f, 0f) }, 32);
-            foreach (var (z0, z1) in new[] { (0.796f, 0.812f), (0.822f, 0.832f), (0.842f, 0.850f) })
-                k.Box(Met, new Vector3(0f, by, (z0 + z1) / 2f), new Vector3(0.026f, 0.022f, z1 - z0), 0.002f, default, Worn);
+            k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(0.244f, 0f), V(0.244f, 0.0118f), V(0.660f, 0.0104f), V(0.660f, 0f) }, 48, 40f, 6, 0.14f);
+            k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(0.659f, 0f), V(0.659f, 0.0104f), V(mz - 0.050f, 0.0098f), V(mz - 0.050f, 0f) }, 32);
+            foreach (var (z0, z1) in new[] { (-0.056f, -0.038f), (-0.029f, -0.020f), (-0.009f, 0f) })
+                k.Box(Met, new Vector3(0f, by, mz + (z0 + z1) / 2f), new Vector3(0.026f, 0.022f, z1 - z0), 0.002f, default, Worn);
             for (int sy = -1; sy <= 1; sy += 2)
-                k.Box(Met, new Vector3(0f, by + sy * 0.009f, 0.823f), new Vector3(0.016f, 0.004f, 0.054f), 0.0012f, default, Worn);
-            k.Cylinder(Rub, new Vector3(0f, by, 0f), default, 0.0045f, 0.8455f, 0.8505f, 0f, 16);
+                k.Box(Met, new Vector3(0f, by + sy * 0.009f, mz - 0.028f), new Vector3(0.016f, 0.004f, 0.054f), 0.0012f, default, Worn);
+            k.Cylinder(Rub, new Vector3(0f, by, 0f), default, 0.0045f, mz - 0.0045f, mz + 0.0005f, 0f, 16);
 
-            // Crosse monobloc (garde-main, crosse), poignée inclinée affinée (une main en fait le tour) au dos creusé
-            // sous la crosse pour la base du pouce, busc en caoutchouc, plaque de couche.
+            // Poignée inclinée affinée (une main en fait le tour), au dos creusé pour la base du pouce.
             k.Extrude(Poly, Fillet(5, P(0.026f, 0.036f), P(0.022f, 0.026f, 0.004f), P(0.012f, -0.010f, 0.015f), P(-0.006f, -0.072f, 0.006f),
                 P(-0.048f, -0.072f, 0.008f), P(-0.033f, -0.004f, 0.03f), P(-0.030f, 0.016f, 0.006f), P(-0.036f, 0.034f)),
                 -0.0155f, 0.0155f, 0.005f, -1, 50f);
-            k.Extrude(Poly, Fillet(5, P(0.480f, 0.059f, 0.006f), P(0.480f, 0.030f, 0.010f), P(0.060f, 0.026f, 0.008f), P(0.022f, 0.026f, 0.004f),
-                P(-0.050f, 0.020f, 0.02f), P(-0.330f, -0.020f, 0.01f), P(-0.342f, -0.022f, 0.006f), P(-0.345f, 0.088f, 0.008f),
-                P(-0.200f, 0.086f, 0.02f), P(-0.130f, 0.064f, 0.01f), P(-0.120f, 0.059f), P(0.130f, 0.058f)), -0.019f, 0.019f, 0.006f, -1, 50f);
-            k.Extrude(Rub, Fillet(3, P(-0.300f, 0.084f), P(-0.175f, 0.084f), P(-0.180f, 0.100f, 0.006f), P(-0.295f, 0.103f, 0.006f)), -0.015f, 0.015f, 0.003f);
-            for (int i = 0; i < 2; i++)
-                k.Cylinder(Steel, new Vector3(0f, 0.080f, -0.270f + i * 0.08f), Quaternion.Euler(-90f, 0f, 0f), 0.003f, 0f, 0.012f, 0.0005f, 12);
-            k.Extrude(Rub, Fillet(3, P(-0.356f, -0.024f, 0.006f), P(-0.343f, -0.022f, 0.002f), P(-0.346f, 0.090f, 0.002f), P(-0.359f, 0.092f, 0.006f)),
-                -0.0195f, 0.0195f, 0.003f);
+            // Châssis : corps en aluminium teinté qui porte le boîtier, garde-main flottant à fentes.
+            k.Extrude(Poly, Fillet(4, P(0.146f, 0.059f, 0.003f), P(0.146f, 0.030f, 0.008f), P(0.136f, 0.021f, 0.004f), P(0.070f, 0.021f, 0.004f), P(0.062f, 0.026f, 0.004f), P(0.022f, 0.026f, 0.004f),
+                P(-0.050f, 0.020f, 0.020f), P(-0.124f, 0.034f, 0.006f), P(-0.124f, 0.058f, 0.003f)), -0.0178f, 0.0178f, 0.0060f, -1, 50f);
+            SlottedGuard(k, 0.0685f, 0.142f, 0.505f, Poly, -1);
+            Rail(k, Met, Worn, d.RailY, 0.440f, 0.503f, 0.0945f);
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                k.Box(Rub, new Vector3(sx * 0.01782f, 0.0430f, -0.080f), new Vector3(0.0004f, 0.0100f, 0.046f), 0f); // allégements du corps
+                k.Box(Rub, new Vector3(sx * 0.01782f, 0.0430f, 0.040f), new Vector3(0.0004f, 0.0080f, 0.040f), 0f);
+                foreach (float z in new[] { 0.068f, 0.136f })
+                    k.Cylinder(Steel, new Vector3(sx * 0.0179f - 0.0008f, 0.0480f, z), AlongX, 0.0030f, 0f, 0.0016f, 0.0004f, 14);
+            }
+
+            // Crosse squelette : charnière, poutre basse sous la course du verrou, montant, jambe oblique, appui-joue réglable, plaque de couche.
+            k.Box(Met, new Vector3(0f, 0.0455f, -0.128f), new Vector3(0.0330f, 0.0230f, 0.0120f), 0.0020f, default, Worn);
+            k.Cylinder(Steel, new Vector3(-0.0165f, 0.0455f, -0.1285f), Quaternion.Euler(-90f, 0f, 0f), 0.0050f, -0.0125f, 0.0125f, 0.0008f, 18);
+            k.Extrude(Poly, Fillet(4, P(-0.132f, 0.0565f, 0.002f), P(-0.215f, 0.0565f, 0.010f), P(-0.240f, 0.0700f, 0.010f), P(-0.345f, 0.0700f, 0.003f), P(-0.345f, 0.0440f, 0.003f),
+                P(-0.240f, 0.0400f, 0.020f), P(-0.132f, 0.0360f, 0.002f)), -0.0145f, 0.0145f, 0.0035f, -1, 45f);
+            k.Extrude(Poly, Fillet(4, P(-0.312f, 0.0480f), P(-0.345f, 0.0480f), P(-0.345f, -0.0240f, 0.004f), P(-0.318f, -0.0240f, 0.006f), P(-0.310f, -0.0050f, 0.008f)), -0.0150f, 0.0150f, 0.0035f, -1, 45f);
+            k.Extrude(Poly, Band(new[] { V(-0.196f, 0.0420f), V(-0.226f, 0.0300f), V(-0.318f, -0.0140f) }, 0.0110f), -0.0100f, 0.0100f, 0.0030f, -1, 45f);
+            foreach (float z in new[] { -0.308f, -0.266f })
+                k.Cylinder(Steel, new Vector3(0f, 0.066f, z), Quaternion.Euler(-90f, 0f, 0f), 0.0036f, 0f, 0.012f, 0.0005f, 14);
+            k.Extrude(Rub, Fillet(4, P(-0.328f, 0.0745f, 0.003f), P(-0.248f, 0.0745f, 0.003f), P(-0.254f, 0.0860f, 0.006f), P(-0.324f, 0.0880f, 0.005f)), -0.0150f, 0.0150f, 0.0055f, -1, 50f);
+            k.Lathe(Met, new Vector3(0.0140f, 0.0570f, -0.280f), AlongX, new[] { V(0f, 0f), V(0f, 0.0075f), V(0.0065f, 0.0075f), V(0.0075f, 0.0065f), V(0.0075f, 0f) }, 40, 30f, 10, 0.10f);
+            for (int i = 0; i < 3; i++) // cales de longueur devant la plaque de couche
+                k.Box(i % 2 == 0 ? Met : Rub, new Vector3(0f, 0.030f, -0.3465f - i * 0.0030f), new Vector3(0.0300f, 0.1040f, 0.0028f), 0.0008f);
+            k.Extrude(Rub, Fillet(4, P(-0.354f, 0.0900f, 0.002f), P(-0.365f, 0.0890f, 0.006f), P(-0.369f, 0.0330f, 0.06f), P(-0.365f, -0.0270f, 0.006f), P(-0.354f, -0.0280f, 0.002f)),
+                -0.0190f, 0.0190f, 0.0040f, -1, 50f);
 
             // Pontet, détente, chargeur amovible, vis d'action, grenadières.
             k.Extrude(Met, Band(new[] { V(0.018f, 0.022f), V(0.022f, 0.004f), V(0.060f, 0.003f), V(0.068f, 0.010f), V(0.070f, 0.026f) }, 0.0045f),
@@ -990,15 +1018,9 @@ namespace VRFPS.EditorTools
             Trigger(k, SniperTrigger);
             mag.Box(Met, new Vector3(0f, 0.016f, 0.104f), new Vector3(0.020f, 0.030f, 0.060f), 0.002f, default, Worn);
             k.Box(Met, new Vector3(0f, 0.022f, 0.138f), new Vector3(0.008f, 0.006f, 0.006f), 0.001f, default, Worn);
-            foreach (float z in new[] { 0.150f, -0.090f })
-                k.Cylinder(Steel, new Vector3(0f, 0.027f, z), Quaternion.Euler(90f, 0f, 0f), 0.004f, 0f, 0.0018f, 0.0004f, 16);
-            foreach (var (z, y) in new[] { (0.43f, 0.030f), (-0.29f, -0.012f) })
-                k.Cylinder(Steel, new Vector3(0f, y, z), Quaternion.Euler(90f, 0f, 0f), 0.0035f, 0f, 0.008f, 0.0006f, 12);
-
-            // Mire de secours : œilleton sur le rail, guidon sur un collier du canon.
+            // Mire de secours : œilleton sur le rail, guidon au bout du garde-main.
             RearAperture(ir, d.RailZ0 - 0.004f, d.RailY);
-            ir.Tube(Met, new Vector3(0f, by, 0f), default, 0.0125f, 0.0098f, 0.692f, 0.706f, 0.001f, 28);
-            FrontPost(ir, 0.699f, by + 0.0115f, d.RailY + 0.010f);
+            FrontPost(ir, 0.489f, d.RailY - 0.002f, d.RailY + 0.010f);
         }
 
         // Fenêtre du précision : secteur du tube (degrés, 0 = côté droit, 90 = dessus), sous le rail.
@@ -1111,7 +1133,22 @@ namespace VRFPS.EditorTools
             int count = Mathf.Max(1, Mathf.FloorToInt((len - tooth) / pitch) + 1);
             float start = midZ - (count - 1) * pitch / 2f;
             for (int i = 0; i < count; i++)
-                k.Box(sub, new Vector3(0f, yTop - toothH / 2f, start + i * pitch), new Vector3(width, toothH, tooth), 0.0008f, default, edge);
+                RailTooth(k, sub, edge, new Vector3(0f, yTop, start + i * pitch), new Vector3(width, toothH, tooth), 0.0008f);
+        }
+
+        /// <summary>Dent de rail posée sur le socle, dessus centré en top : arêtes du dessus chanfreinées, pas de dessous (caché).</summary>
+        static void RailTooth(MeshKit k, int sub, int edge, Vector3 top, Vector3 size, float c)
+        {
+            float x = size.x / 2f, z = size.z / 2f;
+            Vector3 At(float px, float py, float pz) => top + new Vector3(px, py, pz);
+            k.Face(sub, Vector3.up, At(-x + c, 0f, -z + c), At(x - c, 0f, -z + c), At(x - c, 0f, z - c), At(-x + c, 0f, z - c));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                k.Face(edge, new Vector3(s, 1f, 0f).normalized, At(s * x, -c, -z), At(s * x, -c, z), At(s * (x - c), 0f, z - c), At(s * (x - c), 0f, -z + c));
+                k.Face(edge, new Vector3(0f, 1f, s).normalized, At(-x, -c, s * z), At(x, -c, s * z), At(x - c, 0f, s * (z - c)), At(-x + c, 0f, s * (z - c)));
+                k.Face(sub, Vector3.right * s, At(s * x, -size.y, -z), At(s * x, -size.y, z), At(s * x, -c, z), At(s * x, -c, -z));
+                k.Face(sub, Vector3.forward * s, At(-x, -size.y, s * z), At(x, -size.y, s * z), At(x, -c, s * z), At(-x, -c, s * z));
+            }
         }
 
         /// <summary>Œilleton arrière posé sur le rail ; centre de l'œilleton à yRail + 10 mm.</summary>

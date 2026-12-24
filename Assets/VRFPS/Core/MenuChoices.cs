@@ -16,9 +16,12 @@ namespace VRFPS.Core
         public bool Window { get; }
         /// <summary>Image stable en marchant : elle ne suit pas le balancement des pas.</summary>
         public bool Steady { get; }
+        /// <summary>Image d'une caméra portée (bords courbés, grain, franges) : PC et téléphone, jamais au casque.</summary>
+        public bool Film { get; }
 
-        public MenuChoices(int volume, int mouse, int quality, bool window = false, bool steady = false)
+        public MenuChoices(int volume, int mouse, int quality, bool window = false, bool steady = false, bool film = true)
         {
+            Film = film;
             Steady = steady;
             Window = window;
             Volume = Math.Clamp(volume, 0, MaxVolume);
@@ -26,8 +29,8 @@ namespace VRFPS.Core
             Quality = Math.Clamp(quality, 0, QualityNames.Length - 1);
         }
 
-        public bool Equals(MenuChoices o) => Volume == o.Volume && Mouse == o.Mouse && Quality == o.Quality && Window == o.Window && Steady == o.Steady;
+        public bool Equals(MenuChoices o) => Volume == o.Volume && Mouse == o.Mouse && Quality == o.Quality && Window == o.Window && Steady == o.Steady && Film == o.Film;
         public override bool Equals(object o) => o is MenuChoices c && Equals(c);
-        public override int GetHashCode() => Volume * 1000 + Mouse * 10 + Quality + (Window ? 100000 : 0) + (Steady ? 200000 : 0);
+        public override int GetHashCode() => Volume * 1000 + Mouse * 10 + Quality + (Window ? 100000 : 0) + (Steady ? 200000 : 0) + (Film ? 400000 : 0);
     }
 }

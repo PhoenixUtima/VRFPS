@@ -71,7 +71,7 @@ namespace VRFPS.Core
         };
 
         public static readonly string[] PageNames = { "Partie", "Munitions", "Objets", "Joueur", "Équipement", "Armes" };
-        static readonly string[] WeaponNames = { "Pistolet", "Fusil", "Pompe", "Précision" };
+        static readonly string[] WeaponNames = { "Pistolet", "Fusil", "Pompe", "Précision", "Mitraillette" };
 
         /// <summary>Hôte : change les réglages de la partie. Les réglages personnels se changent toujours.</summary>
         public bool CanEdit { get; set; }

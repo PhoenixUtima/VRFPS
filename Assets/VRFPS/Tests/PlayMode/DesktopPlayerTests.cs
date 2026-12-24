@@ -123,6 +123,21 @@ namespace VRFPS.Tests
             Assert.AreEqual(DesktopPlayer.CrouchedEyes, _p.Eye.position.y - _p.transform.position.y, 0.02f);
         }
 
+        /// <summary>Rendu caméra : plein en jeu, éteint quand on montre des objets à la souris (l'image courbée fausserait le pointeur).</summary>
+        [UnityTest]
+        public IEnumerator FilmLook_On_ExceptWhilePointing()
+        {
+            var film = _p.GetComponent<FilmLook>();
+            Assert.IsTrue(film, "posé avec le joueur clavier, jamais au casque");
+            yield return Wait(() => film.Weight == 1f, 2f, "rendu caméra");
+            yield return Do(() => _p.Slot(HolsterOf(WeaponId.Rifle)));
+            _p.ReloadByHand();
+            yield return Wait(() => _p.Pointing, 3f, "rechargement à la main");
+            yield return Wait(() => film.Weight == 0f, 2f, "image nette pour pointer");
+            _p.StopReload();
+            yield return Wait(() => film.Weight == 1f, 6f, "retour du rendu caméra");
+        }
+
         [UnityTest]
         public IEnumerator Run_GoesTwiceAsFast_ButNotWhileAiming()
         {

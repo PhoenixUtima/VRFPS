@@ -1,11 +1,11 @@
 """Matières photographiées (CC0) -> textures du jeu, sous les noms qu'attendent les matériaux : _A couleur, _N relief, _M (métal, occlusion, 0, lissé).
-Usage : python tools/matieres.py <dossier des sources, un sous-dossier par matière>. La luminosité moyenne de chaque jeu est imposée ici : les teintes
+Usage : python tools/matieres.py <dossier des sources, un sous-dossier par matière> [matières à refaire ; toutes sinon]. La luminosité moyenne de chaque jeu est imposée ici : les teintes
 des matériaux multiplient la couleur, elles gardent donc leur sens. Sources et licences : docs/da/sources.md."""
 import glob, os, sys
 import numpy as np
 from PIL import Image
 
-SRC, OUT = sys.argv[1], "Assets/VRFPS/Textures"
+SRC, OUT, ONLY = sys.argv[1], os.environ.get("SORTIE", "Assets/VRFPS/Textures"), sys.argv[2:]
 
 def load(name, kind, size, gray=False):
     f = glob.glob(f"{SRC}/{name}/*_{kind}.jpg")
@@ -22,9 +22,10 @@ def turned(n):  # quart de tour de l'image : le relief tourne avec elle
     out[..., 0], out[..., 1] = 1 - r[..., 1], r[..., 0]
     return out
 
-def make(name, src, mean, size=1024, hue=1.0, contrast=1.0, relief=1.0, smooth=(0.0, 1.0), metal=None, turn=False, repeat=1, paint=None, scratches=None, sat=1.0):
+def make(name, src, mean, size=1024, hue=1.0, contrast=1.0, relief=1.0, smooth=(0.0, 1.0), metal=None, turn=False, repeat=1, paint=None, scratches=None, sat=1.0, used=0.0):
     """mean : couleur moyenne voulue (0-255). hue : 1 = teinte ramenée à cette moyenne, 0 = seulement la luminosité.
     smooth : (ajout, facteur) sur 1 - rugosité. repeat : la source se répète n fois dans une tuile."""
+    if ONLY and name not in ONLY: return
     s = size // repeat
     c, n = load(src, "Color", s), load(src, "NormalGL", s)
     rough, ao, met = (load(src, k, s, True) for k in ("Roughness", "AmbientOcclusion", "Metalness"))
@@ -45,6 +46,7 @@ def make(name, src, mean, size=1024, hue=1.0, contrast=1.0, relief=1.0, smooth=(
         c = c * (1 - k) + np.array([0.42, 0.41, 0.40]) * k
         sm = sm * (1 - scratches) + 0.62 * scratches
         met = np.maximum(met, scratches)
+    if used: c, sm, met = handled(c, sm, met, used)
     xy = (n[..., :2] * 2 - 1) * relief
     z = np.sqrt(np.clip(1 - (xy ** 2).sum(-1, keepdims=True), 0.05, 1))
     save(np.concatenate([xy, z], -1) * 0.5 + 0.5, f"{OUT}/{name}_N.png")
@@ -58,6 +60,38 @@ def make(name, src, mean, size=1024, hue=1.0, contrast=1.0, relief=1.0, smooth=(
             if v == "Green": coat = 1 - 0.5 * (1 - coat)  # charpente du stand : entretenue
             save(c * (1 - coat[..., None]) + c / lum(want) * np.array(rgb) / 255 * coat[..., None], f"{OUT}/{name}{v}_A.png")
     print(name, "<-", src)
+
+def clouds(size, seed, low, high):
+    """Nuages raccordés, moyenne 0, écart 1 ; low et high : nombre de motifs par tuile."""
+    f = np.hypot(*np.meshgrid(np.fft.fftfreq(size) * size, np.fft.fftfreq(size) * size, indexing="ij"))
+    k = np.where((f >= low) & (f <= high), 1 / np.maximum(f, 1) ** 1.3, 0)
+    x = np.fft.ifft2(np.fft.fft2(np.random.default_rng(seed).normal(size=(size, size))) * k).real
+    return (x / x.std()).astype(np.float32)
+
+def nicks(size, seed, count):
+    """Fines rayures raccordées (0 à 1), de longueur et de force variées, plutôt dans un sens."""
+    rng = np.random.default_rng(seed); out = np.zeros((size, size), np.float32)
+    for _ in range(count):
+        x, y = rng.uniform(0, size, 2); a = rng.normal(0.25, 0.55); n = int(min(rng.exponential(16) + 4, 90)); bend = rng.normal(0, 0.004); force = rng.uniform(0.15, 1) ** 2
+        for i in range(n * 2):
+            fade = force * np.sin(np.pi * (i + 0.5) / (n * 2)); px, py = int(x) % size, int(y) % size
+            out[py, px] = max(out[py, px], fade)
+            x += np.cos(a) * 0.5; y += np.sin(a) * 0.5; a += bend
+    return out
+
+def handled(c, sm, met, k):
+    """Métal qui a servi : huile et doigts (plus lisse), poussière (plus mat et plus clair), teinte passée par endroits, rayures à nu."""
+    size = c.shape[0]
+    oil = np.clip(clouds(size, 11, 2, 14) * 0.6 + clouds(size, 12, 10, 60) * 0.35 - 0.35, 0, 1.5) / 1.5
+    dust = np.clip(clouds(size, 13, 3, 40) * 0.7 - 0.5, 0, 1.5) / 1.5 * (1 - oil)
+    fade = clouds(size, 14, 2, 30)
+    c = c * (1 + 0.035 * k * fade)[..., None] * (1 - 0.07 * k * oil)[..., None]
+    c = c * (1 - 0.07 * k * dust)[..., None] + np.array([0.36, 0.33, 0.28]) * (0.07 * k * dust)[..., None]
+    sm = sm + 0.18 * k * oil - 0.14 * k * dust + 0.02 * clouds(size, 15, 60, 200)
+    met = met * (1 - 0.25 * k * dust)
+    nick = np.clip(nicks(size, 16, int(170 * k)), 0, 1)
+    c = c * (1 - 0.7 * nick)[..., None] + np.array([0.46, 0.45, 0.44]) * (0.7 * nick)[..., None]
+    return c, np.clip(sm, 0, 1), np.maximum(met, 0.9 * nick)
 
 def scratch(amount, size=512):
     c = load("PaintedMetal004", "Color", size)
@@ -79,10 +113,12 @@ make("FloorTile", "Tiles141", (150, 143, 132), hue=0.5)
 make("PaintedSteel", "PaintedMetal012", (206, 204, 196), smooth=(-0.12, 0.8), relief=0.8,
      paint={"White": (210, 208, 200), "Orange": (212, 100, 28), "Green": (82, 92, 72)})
 make("Burlap", "hessian_230", (136, 121, 90), size=512, smooth=(0, 0.4))
-make("Anodized", "Metal038", (50, 50, 51), size=512, metal=0.35, smooth=(0.02, 0.75), relief=0.6, scratches=scratch(0.05))
-make("GunWorn", "Metal038", (84, 83, 82), size=512, metal=0.85, smooth=(0.05, 0.8), relief=0.6, scratches=scratch(0.55))
-make("BarrelSteel", "Metal038", (62, 61, 60), size=512, metal=0.85, smooth=(0.0, 0.8), relief=0.5, scratches=scratch(0.14))
+make("Anodized", "Metal038", (50, 50, 51), size=512, metal=0.35, smooth=(0.02, 0.75), relief=0.6, scratches=scratch(0.05), used=1.0)
+make("GunWorn", "Metal038", (84, 83, 82), size=512, metal=0.85, smooth=(0.05, 0.8), relief=0.6, scratches=scratch(0.55), used=0.8)
+make("BarrelSteel", "Metal038", (62, 61, 60), size=512, metal=0.85, smooth=(0.0, 0.8), relief=0.5, scratches=scratch(0.14), used=0.8)
 make("Rubber", "Rubber004", (22, 22, 22), size=512, smooth=(0, 0.7), metal=0)
+
+if ONLY: sys.exit()  # la suite refait camouflage et salissures
 
 def camo(size=1024, seed=5):
     """Taches de camouflage en gris (le joueur choisit la couleur) : quatre tons, bords nets, raccord parfait."""

@@ -6,7 +6,7 @@ namespace VRFPS.Core
     public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
     public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update }
@@ -136,11 +136,12 @@ namespace VRFPS.Core
                 case StartAction.Keyboard: return StartOrder.Keyboard;
                 case StartAction.Update: return StartOrder.Update;
                 case StartAction.OpenSettings: Go(StartPage.Settings); break;
-                case StartAction.Volume: return Adjust(new MenuChoices(Choices.Volume + it.Index, Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady));
-                case StartAction.Mouse: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse + it.Index, Choices.Quality, Choices.Window, Choices.Steady));
-                case StartAction.Quality: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, it.Index, Choices.Window, Choices.Steady));
-                case StartAction.Screen: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, it.Index == 1, Choices.Steady));
-                case StartAction.Steady: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, Choices.Window, it.Index == 1));
+                case StartAction.Volume: return Adjust(new MenuChoices(Choices.Volume + it.Index, Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady, Choices.Film));
+                case StartAction.Mouse: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse + it.Index, Choices.Quality, Choices.Window, Choices.Steady, Choices.Film));
+                case StartAction.Quality: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, it.Index, Choices.Window, Choices.Steady, Choices.Film));
+                case StartAction.Screen: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, it.Index == 1, Choices.Steady, Choices.Film));
+                case StartAction.Steady: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, Choices.Window, it.Index == 1, Choices.Film));
+                case StartAction.Film: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady, it.Index == 1));
                 case StartAction.Opposition: // « Aucun » : pas de manche possible
                     var who = (Opposition)it.Index;
                     bool keeps = who != Opposition.Range && MatchModes.Fit(Setup.Mode, who) == who;
@@ -276,33 +277,39 @@ namespace VRFPS.Core
             void Stepper(StartAction a, string name, string value, float y, bool less, bool more)
             {
                 Words(name, -0.40f, y, 0.7f, 0.5f);
-                Button(a, "-", 0.14f, y, 0.13f, 0.11f, 0.7f, -1, enabled: less);
+                Button(a, "-", 0.14f, y, 0.13f, 0.095f, 0.7f, -1, enabled: less);
                 Words(value, 0.35f, y, 0.26f, 0.6f);
-                Button(a, "+", 0.56f, y, 0.13f, 0.11f, 0.7f, 1, enabled: more);
+                Button(a, "+", 0.56f, y, 0.13f, 0.095f, 0.7f, 1, enabled: more);
             }
             Words("Réglages", 0f, 0.43f, 1.5f, 0.75f);
-            Stepper(StartAction.Volume, "Volume", Choices.Volume * 10 + " %", 0.29f, Choices.Volume > 0, Choices.Volume < MenuChoices.MaxVolume);
+            Stepper(StartAction.Volume, "Volume", Choices.Volume * 10 + " %", 0.31f, Choices.Volume > 0, Choices.Volume < MenuChoices.MaxVolume);
             if (!InHeadset && !Touch)
-                Stepper(StartAction.Mouse, "Vitesse de la souris", Choices.Mouse.ToString(), 0.17f, Choices.Mouse > MenuChoices.MinMouse, Choices.Mouse < MenuChoices.MaxMouse);
+                Stepper(StartAction.Mouse, "Vitesse de la souris", Choices.Mouse.ToString(), 0.21f, Choices.Mouse > MenuChoices.MinMouse, Choices.Mouse < MenuChoices.MaxMouse);
             if (!Touch)
             {
-                Words("Image", -0.40f, 0.05f, 0.7f, 0.5f);
+                Words("Image", -0.40f, 0.11f, 0.7f, 0.5f);
                 for (int i = 0; i < 3; i++)
-                    Button(StartAction.Quality, MenuChoices.QualityNames[i], 0.02f + i * 0.30f, 0.05f, 0.28f, 0.095f, 0.42f, i, Choices.Quality == i);
-                Words("Écran", -0.40f, -0.06f, 0.7f, 0.5f);
-                Button(StartAction.Screen, "Plein écran", 0.06f, -0.06f, 0.36f, 0.095f, 0.42f, 0, !Choices.Window);
-                Button(StartAction.Screen, "Fenêtre", 0.46f, -0.06f, 0.36f, 0.095f, 0.42f, 1, Choices.Window);
+                    Button(StartAction.Quality, MenuChoices.QualityNames[i], 0.02f + i * 0.30f, 0.11f, 0.28f, 0.095f, 0.42f, i, Choices.Quality == i);
+                Words("Écran", -0.40f, 0.01f, 0.7f, 0.5f);
+                Button(StartAction.Screen, "Plein écran", 0.06f, 0.01f, 0.36f, 0.095f, 0.42f, 0, !Choices.Window);
+                Button(StartAction.Screen, "Fenêtre", 0.46f, 0.01f, 0.36f, 0.095f, 0.42f, 1, Choices.Window);
             }
-            Words("Vue en marchant", -0.40f, -0.17f, 0.7f, 0.5f);
-            Button(StartAction.Steady, "Vivante", 0.06f, -0.17f, 0.36f, 0.095f, 0.42f, 0, !Choices.Steady);
-            Button(StartAction.Steady, "Stable", 0.46f, -0.17f, 0.36f, 0.095f, 0.42f, 1, Choices.Steady);
+            Words("Vue en marchant", -0.40f, -0.09f, 0.7f, 0.5f);
+            Button(StartAction.Steady, "Vivante", 0.06f, -0.09f, 0.36f, 0.095f, 0.42f, 0, !Choices.Steady);
+            Button(StartAction.Steady, "Stable", 0.46f, -0.09f, 0.36f, 0.095f, 0.42f, 1, Choices.Steady);
+            if (!InHeadset)
+            {
+                Words("Rendu", -0.40f, -0.19f, 0.7f, 0.5f);
+                Button(StartAction.Film, "Caméra", 0.06f, -0.19f, 0.36f, 0.095f, 0.42f, 1, Choices.Film);
+                Button(StartAction.Film, "Net", 0.46f, -0.19f, 0.36f, 0.095f, 0.42f, 0, !Choices.Film);
+            }
             if (!Touch)
             {
-                Words("On joue", -0.40f, -0.28f, 0.7f, 0.5f);
-                Button(StartAction.Headset, "Au casque", 0.06f, -0.28f, 0.36f, 0.095f, 0.42f, selected: InHeadset, enabled: Headset != null || InHeadset);
-                Button(StartAction.Keyboard, "Au clavier", 0.46f, -0.28f, 0.36f, 0.095f, 0.42f, selected: !InHeadset);
+                Words("On joue", -0.40f, -0.29f, 0.7f, 0.5f);
+                Button(StartAction.Headset, "Au casque", 0.06f, -0.29f, 0.36f, 0.095f, 0.42f, selected: InHeadset, enabled: Headset != null || InHeadset);
+                Button(StartAction.Keyboard, "Au clavier", 0.46f, -0.29f, 0.36f, 0.095f, 0.42f, selected: !InHeadset);
             }
-            Button(StartAction.Back, "Retour", 0f, -0.41f, 0.6f, 0.11f, 0.6f);
+            Button(StartAction.Back, "Retour", 0f, -0.42f, 0.6f, 0.11f, 0.6f);
         }
 
         void LayoutJoin()

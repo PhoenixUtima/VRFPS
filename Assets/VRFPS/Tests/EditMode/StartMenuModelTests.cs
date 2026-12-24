@@ -101,6 +101,11 @@ namespace VRFPS.Tests
             Assert.AreEqual(new MenuChoices(8, 9, 2, true), m.Choices, "la fenêtre est gardée");
             Press(m, StartAction.Steady, 1);
             Assert.AreEqual(new MenuChoices(8, 9, 2, true, true), m.Choices);
+            Press(m, StartAction.Film, 0);
+            Assert.AreEqual(new MenuChoices(8, 9, 2, true, true, false), m.Choices, "image nette");
+            Press(m, StartAction.Volume, 1);
+            Assert.IsFalse(m.Choices.Film, "gardée");
+            Press(m, StartAction.Volume, -1);
             Assert.AreEqual(new MenuChoices(0, MenuChoices.MinMouse, 0), new MenuChoices(-4, -4, -4));
             Assert.AreEqual(new MenuChoices(MenuChoices.MaxVolume, MenuChoices.MaxMouse, 2), new MenuChoices(99, 99, 99));
             Press(m, StartAction.Back);

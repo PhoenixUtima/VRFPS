@@ -88,7 +88,7 @@ namespace VRFPS.Fx
             _dust = SpawnSystem(_lib ? _lib.Dust : null);
             _clods = SpawnSystem(_lib ? _lib.Clods : null);
 
-            for (int w = 0; w < 4; w++)
+            for (int w = 0; w < _flashes.Length; w++)
             {
                 int weapon = w;
                 _flashes[w] = new FxPool<MuzzleFlashFx>(FxRules.FlashesPerWeapon, () => CreateFlash(weapon), f => f != null);
@@ -619,7 +619,7 @@ namespace VRFPS.Fx
         void LateUpdate()
         {
             float now = Time.time;
-            for (int w = 0; w < 4; w++) TickFlashes(_flashes[w], now);
+            for (int w = 0; w < _flashes.Length; w++) TickFlashes(_flashes[w], now);
             TickCasings(now);
             TickMarks(now);
         }

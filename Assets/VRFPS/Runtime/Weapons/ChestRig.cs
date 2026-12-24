@@ -20,6 +20,8 @@ namespace VRFPS.Weapons
     {
         /// <summary>Largeur du modèle de la plaque (m), mise à l'échelle selon le nombre de poches.</summary>
         public const float PlateWidth = 0.30f;
+        /// <summary>Radio au bord du plastron : elle garde sa taille quand il s'élargit.</summary>
+        public const string RadioName = "Radio";
         /// <summary>Prise affichée sans confirmation de l'hôte au-delà de ce délai : abandonnée (refus).</summary>
         public const float PendingTimeout = 0.5f;
         /// <summary>Chargeur relâché encore tenu dans le miroir au-delà de ce délai : réaffiché.</summary>
@@ -375,6 +377,10 @@ namespace VRFPS.Weapons
             _plate.SetPositionAndRotation(center, yaw);
             float width = Mathf.Max(2, pouchCount) * ChestLayout.PouchPitch + 0.075f;
             _plate.localScale = new Vector3(width / PlateWidth, 1f, 1f);
+            var radio = _plate.Find(RadioName);
+            if (!radio) return;
+            radio.localScale = new Vector3(PlateWidth / width, 1f, 1f);
+            radio.localPosition = new Vector3((-width / 2f - 0.024f) * PlateWidth / width, radio.localPosition.y, radio.localPosition.z);
         }
 
         void RebuildPouches(IReadOnlyList<ChestPouch> pouches)

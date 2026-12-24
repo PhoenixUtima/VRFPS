@@ -130,3 +130,11 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - [ ] Silencieux : le prendre au casier, l'approcher du bout du canon, tirer, le reprendre à la main.
 - [ ] Fusil d'assaut : tambour et petit chargeur au plastron (on prend bien celui qu'on vise ?), dans le puits, puis au sol.
 - [ ] Mitraillette : tenue (main sur la poignée), chargeur par-dessous, bouton d'armement à gauche, visée, à une main.
+
+## Armes modernes, équipement, rendu caméra (points 38 à 42)
+- [ ] Fusil d'assaut, pompe, précision refaits : tenue des deux mains, visée, rechargement, levier et verrou au même endroit qu'avant ?
+- [ ] En joue sans viseur (pompe, précision) : la crosse ne gêne pas la vue.
+- [ ] Tambour : rond vu de face, facile à mettre et à retirer.
+- [ ] Plastron, poches, radio : rien ne gêne la prise des chargeurs ; antenne pas dans la vue.
+- [ ] PC et téléphone, Réglages, « Rendu : Caméra / Net » : trop fort, trop faible ? Fluide sur le téléphone ?
+- [ ] Au casque : aucune déformation d'image, et pas de ligne « Rendu » dans Réglages.

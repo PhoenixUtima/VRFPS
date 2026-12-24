@@ -100,6 +100,17 @@ namespace VRFPS.Tests
             Assert.AreEqual(0, Fx.ActiveFlashes(WeaponId.Rifle), "éclair rendu au pool");
         }
 
+        /// <summary>Chaque arme du catalogue a son éclair (la mitraillette n'en avait pas : chaque tir levait une exception).</summary>
+        [UnityTest]
+        public IEnumerator Shot_EveryWeapon_Flashes([ValueSource(nameof(AllWeapons))] WeaponId id)
+        {
+            Fx.Shot(null, id, new Vector3(0f, 1.3f, 0f), Vector3.forward);
+            yield return null;
+            Assert.AreEqual(1, Fx.ActiveFlashes(id));
+        }
+
+        static System.Collections.Generic.IEnumerable<WeaponId> AllWeapons() { foreach (var s in WeaponCatalog.All) yield return s.Id; }
+
         [UnityTest]
         public IEnumerator Shot_EjectsCasing_RightAndUp_FromPort()
         {
