@@ -24,7 +24,7 @@ namespace VRFPS.Core
                 SafeSemi, 8, 12f, 4f,
                 AllOptics, 0f, 0.12f, 0.05f),
             new WeaponSpec(WeaponId.Sniper, "Fusil de précision", true, 5, AmmoType.Sniper308, FeedKind.DetachableMag, 20, 40f, 2.5f,
-                SafeSemi, 1, 100f, 0f,
+                SafeSemi, 1, 75f, 0f, // tête : une balle ; ailleurs, même aux jambes : deux
                 AllOptics, 0f, 0.20f, 0.06f),
         };
 
