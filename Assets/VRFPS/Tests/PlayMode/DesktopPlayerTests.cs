@@ -439,6 +439,51 @@ namespace VRFPS.Tests
             Assert.IsTrue(_loadout.SoleGrip.TwoHanded);
         }
 
+        /// <summary>Arme vue de près : un clic sur le viseur le range, un clic sur sa case le remonte.</summary>
+        [UnityTest]
+        public IEnumerator Inspect_ClickTheOptic_ThenTheOneInTheBag()
+        {
+            yield return Draw(WeaponId.Sniper);
+            var optic = _loadout.Inventory.Get(Item).Optic;
+            _p.Inspect();
+            Assert.IsTrue(_p.Inspecting);
+            yield return new WaitForSeconds(0.6f);
+            var cam = Camera.main;
+            float w = cam.pixelWidth, h = cam.pixelHeight;
+            var gun = _loadout.GetComponent<WeaponRig>().Current.transform;
+            Assert.Less(Mathf.Abs(Vector3.Dot(gun.forward, _p.Eye.rotation * Vector3.forward)), 0.2f, "de profil");
+            var at = _p.MountedRect();
+            Assert.IsTrue(at.HasValue && new Rect(0f, 0f, w, h).Contains(at.Value.center), "viseur à l'écran");
+            _p.ClickInspect(at.Value.center, w, h);
+            yield return null;
+            Assert.AreEqual(Optic.None, _loadout.Inventory.Get(Item).Optic, "rangé : " + _p.Toast);
+            var choices = _p.InspectChoices();
+            int i = choices.FindIndex(c => c.optic == optic);
+            Assert.GreaterOrEqual(i, 0, "dans l'inventaire");
+            _p.ClickInspect(DesktopPlayer.ChoiceRect(i, choices.Count, w, h).center, w, h);
+            yield return null;
+            Assert.AreEqual(optic, _loadout.Inventory.Get(Item).Optic, "remonté");
+            _p.Inspect();
+            yield return new WaitForSeconds(0.4f);
+            Assert.Greater(Vector3.Dot(gun.forward, _p.Eye.rotation * Vector3.forward), 0.9f, "reprise en main");
+        }
+
+        /// <summary>Mains vides, regard au sol : les mains restent devant soi, poignets droits.</summary>
+        [UnityTest]
+        public IEnumerator EmptyHands_LookingDown_StayInFront()
+        {
+            _p.Look(new Vector2(0f, -80f));
+            yield return new WaitForSeconds(0.4f);
+            foreach (var side in new[] { HandSide.Left, HandSide.Right })
+            {
+                var hand = _loadout.GetComponentsInChildren<VRFPS.Player.Hands.HandVisual>().First(v => v.Side == side).transform; // le gant affiché
+                var ahead = Vector3.ProjectOnPlane(_p.Eye.rotation * Vector3.up, Vector3.up).normalized;
+                Assert.Greater(Vector3.Dot(hand.position - _p.Eye.position, ahead), 0.15f, "devant la poitrine");
+                Assert.Greater(Vector3.Angle(hand.forward, Vector3.down), 50f, "pas vers le sol");
+                Assert.Greater(Vector3.Dot(hand.forward, ahead), 0.7f, "doigts vers l'avant");
+            }
+        }
+
         [UnityTest]
         public IEnumerator Optic_FromTheLocker_GoesOnTheRail()
         {
@@ -454,7 +499,6 @@ namespace VRFPS.Tests
             Assert.AreEqual(WeaponId.Rifle, _loadout.SoleModel, "ramassé : " + _p.Toast);
             var slot = locker.Slots[(int)Optic.Holo - 1].position;
             yield return GoTo(slot - locker.transform.forward * 0.9f, slot);
-            yield return Do(_p.Interact);
             yield return Do(_p.Interact);
             Assert.AreNotEqual(Optic.None, _loadout.Inventory.Get(Item).Optic, "monté : " + _p.Toast);
         }

@@ -12,16 +12,22 @@ namespace VRFPS.Core
         public int Volume { get; }
         public int Mouse { get; }
         public int Quality { get; }
+        /// <summary>Dans une fenêtre, au lieu de tout l'écran.</summary>
+        public bool Window { get; }
+        /// <summary>Image stable en marchant : elle ne suit pas le balancement des pas.</summary>
+        public bool Steady { get; }
 
-        public MenuChoices(int volume, int mouse, int quality)
+        public MenuChoices(int volume, int mouse, int quality, bool window = false, bool steady = false)
         {
+            Steady = steady;
+            Window = window;
             Volume = Math.Clamp(volume, 0, MaxVolume);
             Mouse = Math.Clamp(mouse, MinMouse, MaxMouse);
             Quality = Math.Clamp(quality, 0, QualityNames.Length - 1);
         }
 
-        public bool Equals(MenuChoices o) => Volume == o.Volume && Mouse == o.Mouse && Quality == o.Quality;
+        public bool Equals(MenuChoices o) => Volume == o.Volume && Mouse == o.Mouse && Quality == o.Quality && Window == o.Window && Steady == o.Steady;
         public override bool Equals(object o) => o is MenuChoices c && Equals(c);
-        public override int GetHashCode() => Volume * 1000 + Mouse * 10 + Quality;
+        public override int GetHashCode() => Volume * 1000 + Mouse * 10 + Quality + (Window ? 100000 : 0) + (Steady ? 200000 : 0);
     }
 }

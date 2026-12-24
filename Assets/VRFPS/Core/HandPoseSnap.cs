@@ -17,41 +17,25 @@ namespace VRFPS.Core
         }
 
         /// <summary>
-        /// Pose collée : centre du poing sur le point de l'axe le plus proche de la main, axe du poing aligné sur le
-        /// canon dans le sens le plus proche de la main réelle (vers la bouche paume en haut, vers l'arrière paume en
-        /// bas), par rotation minimale : on garde le roulis du poignet autour du canon,
-        /// puis décalage <paramref name="radialOffset"/> vers le dos de la main (garde-main plus épais que le poing).
+        /// Prise du garde-main : la paume contre son flanc et un peu dessous (<see cref="ClampRoll"/>), la main presque dans le sens du
+        /// canon (<see cref="ClampTilt"/>) : pouce allongé devant sur le côté, doigts passés dessous, poignet droit dans l'axe de
+        /// l'avant-bras. Fixe par rapport à l'arme, à la hauteur du canon où est la main réelle.
         /// </summary>
+        /// <param name="radialOffset">Décalage vers le dos de la main (garde-main plus épais que le poing).</param>
         /// <param name="backSign">+1 main droite, −1 main gauche (dos de la main = backSign · X).</param>
-        public static Pose OnBarrel(Vector3 axisStart, Vector3 axisEnd, Vector3 handPos, Quaternion handRot,
-            float radialOffset, float backSign)
+        public static Pose Clamp(Vector3 axisStart, Vector3 axisEnd, Vector3 handPos, Quaternion weaponRot, float radialOffset, float backSign)
         {
-            bool reversed = Vector3.Dot(handRot * Vector3.up, axisEnd - axisStart) < 0f; // sans mémoire : côté réel
-            return OnBarrel(axisStart, axisEnd, handPos, handRot, radialOffset, backSign, ref reversed);
+            float r = ClampRoll * Mathf.Deg2Rad, k = ClampTilt * Mathf.Deg2Rad;
+            var palm = new Vector3(-backSign * Mathf.Cos(r), Mathf.Sin(r), 0f);
+            var down = new Vector3(-backSign * Mathf.Sin(r), -Mathf.Cos(r), 0f); // doigts, main en travers du canon
+            var fingers = down * Mathf.Cos(k) + Vector3.forward * Mathf.Sin(k);
+            var thumb = Vector3.forward * Mathf.Cos(k) - down * Mathf.Sin(k);
+            var rot = weaponRot * Quaternion.LookRotation(fingers, thumb);
+            return new Pose(ClosestOnSegment(axisStart, axisEnd, handPos) - weaponRot * palm * radialOffset, rot);
         }
 
-        /// <summary>Seuil d'hystérésis du retournement : poing presque perpendiculaire au canon → on garde le côté.</summary>
-        public const float FlipHysteresis = 0.25f;
-
-        /// <summary>
-        /// Comme ci-dessus, avec hystérésis : <paramref name="reversed"/> (gardé par l'appelant d'une image à l'autre)
-        /// ne change que quand le poing est franchement dans l'autre sens (|cos| ≥ <see cref="FlipHysteresis"/>), pour
-        /// qu'un poing tenu à la verticale (garde-main pris comme une poignée) ne bascule pas d'une image à l'autre.
-        /// </summary>
-        public static Pose OnBarrel(Vector3 axisStart, Vector3 axisEnd, Vector3 handPos, Quaternion handRot,
-            float radialOffset, float backSign, ref bool reversed)
-        {
-            var axis = axisEnd - axisStart;
-            var dir = axis.sqrMagnitude > 1e-12f ? axis.normalized : handRot * Vector3.up;
-            var up = handRot * Vector3.up;
-            float cos = Vector3.Dot(up, dir);
-            if (cos <= -FlipHysteresis) reversed = true;
-            else if (cos >= FlipHysteresis) reversed = false;
-            if (reversed) dir = -dir; // poignet retourné : le poing tient le canon à l'envers
-            var rot = Quaternion.FromToRotation(up, dir) * handRot;
-            var pos = ClosestOnSegment(axisStart, axisEnd, handPos) + rot * Vector3.right * (backSign * radialOffset);
-            return new Pose(pos, rot);
-        }
+        /// <summary>Paume tournée vers le haut (0 : contre le flanc, 90 : dessous), et main couchée le long du canon (0 : en travers), en degrés.</summary>
+        public static float ClampRoll = 42f, ClampTilt = 52f;
 
         /// <summary>
         /// Main de soutien sous la poignée d'un pistolet : axe du poing dans le sens du canon (vers la bouche), paume

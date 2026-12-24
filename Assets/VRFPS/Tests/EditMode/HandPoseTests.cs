@@ -355,16 +355,6 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void OnBarrel_FistAxisAlongBarrel_PointNearestToHand()
-        {
-            var start = new Vector3(0f, 1f, 0.2f); var end = new Vector3(0f, 1f, 0.5f);
-            var handRot = Quaternion.Euler(0f, 0f, 70f) * Quaternion.Euler(80f, 0f, 0f); // poing à peu près dans l'axe, roulé
-            var p = HandPoseSnap.OnBarrel(start, end, new Vector3(0.05f, 0.95f, 0.33f), handRot, radialOffset: 0f, backSign: 1f);
-            Assert.Less(Vector3.Distance(new Vector3(0f, 1f, 0.33f), p.position), 1e-4f);
-            Assert.Less(Vector3.Angle(p.rotation * Vector3.up, Vector3.forward), 0.01f, "axe du poing = axe du canon (vers la bouche)");
-        }
-
-        [Test]
         public void UnderGrip_PalmUp_FistAlongBarrel_FingersToOtherSide()
         {
             var weapon = Quaternion.Euler(10f, 30f, 0f);
@@ -379,78 +369,23 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void OnBarrel_NearPerpendicular_KeepsPreviousSide_NoFlicker()
+        public void Clamp_PalmOnTheFlank_ThumbForward_WristBehind_WhateverTheRealWrist()
         {
-            var start = new Vector3(0f, 1f, 0f); var end = new Vector3(0f, 1f, 0.4f);
-            // Poing presque perpendiculaire au canon : le signe du produit scalaire oscille autour de 0.
-            bool reversed = false;
-            Quaternion? last = null;
-            foreach (float tilt in new[] { 2f, -2f, 3f, -4f, 1f, -1f })
+            var weapon = Quaternion.Euler(-8f, 25f, 4f);
+            Vector3 start = new Vector3(0f, 1f, 0.2f), end = start + weapon * Vector3.forward * 0.3f;
+            foreach (float back in new[] { -1f, 1f })
             {
-                var handRot = Quaternion.Euler(90f + tilt, 0f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
-                var p = HandPoseSnap.OnBarrel(start, end, new Vector3(0f, 0.95f, 0.2f), handRot, 0f, 1f, ref reversed);
-                if (last.HasValue) Assert.Less(Quaternion.Angle(last.Value, p.rotation), 20f, $"pas de bascule à {tilt}°");
-                last = p.rotation;
+                var p = HandPoseSnap.Clamp(start, end, start + weapon * new Vector3(0.05f, -0.04f, 0.1f), weapon, 0.01f, back);
+                var inGun = Quaternion.Inverse(weapon) * p.rotation;
+                var palm = inGun * (Vector3.right * -back);
+                Assert.Greater(palm.x * -back, 0.4f, "paume contre le flanc de son côté");
+                Assert.Greater(palm.y, 0.3f, "un peu dessous");
+                Assert.Greater((inGun * Vector3.forward).z, 0.5f, "main dans le sens du canon : le poignet est derrière");
+                Assert.Greater((inGun * Vector3.up).z, 0.2f, "pouce vers la bouche");
+                var at = Quaternion.Inverse(weapon) * (p.position - start);
+                Assert.AreEqual(0.1f, at.z, 1e-3f, "là où est la main réelle, le long du canon");
+                Assert.AreEqual(0.01f, new Vector2(at.x, at.y).magnitude, 1e-3f, "décalée vers le dos de la main");
             }
-            Assert.IsFalse(reversed);
-            var down = Quaternion.LookRotation(Vector3.up, Vector3.back); // poing pointé vers l'arrière du canon
-            HandPoseSnap.OnBarrel(start, end, new Vector3(0f, 0.95f, 0.2f), down, 0f, 1f, ref reversed);
-            Assert.IsTrue(reversed, "franchement retourné : bascule");
-        }
-
-        [Test]
-        public void OnBarrel_OneShot_NearPerpendicular_FollowsTheActualSide()
-        {
-            var start = new Vector3(0f, 1f, 0f); var end = new Vector3(0f, 1f, 0.4f);
-            var handRot = Quaternion.Euler(-6f, 0f, 0f); // poing vertical, légèrement penché vers l'arrière (cos < 0)
-            var p = HandPoseSnap.OnBarrel(start, end, new Vector3(0f, 0.95f, 0.2f), handRot, 0f, 1f);
-            Assert.Less(Vector3.Dot(p.rotation * Vector3.up, (end - start).normalized), -0.9f,
-                "sans mémoire : le côté de la main réelle (retourné), pas un parti pris");
-        }
-
-        [Test]
-        public void OnBarrel_KeepsRollAroundBarrel()
-        {
-            var start = Vector3.zero; var end = new Vector3(0f, 0f, 0.3f);
-            // Main dont le poing est déjà dans l'axe : aucune rotation ne doit être ajoutée.
-            var handRot = Quaternion.LookRotation(new Vector3(1f, -1f, 0f).normalized, Vector3.forward);
-            var p = HandPoseSnap.OnBarrel(start, end, new Vector3(0f, 0f, 0.1f), handRot, 0f, 1f);
-            Assert.Less(Quaternion.Angle(handRot, p.rotation), 0.01f);
-        }
-
-        [Test]
-        public void OnBarrel_RadialOffset_AlongBackOfHand()
-        {
-            var start = Vector3.zero; var end = new Vector3(0f, 0f, 0.3f);
-            var handRot = Quaternion.LookRotation(Vector3.down, Vector3.forward); // dos de la main droite (+X) vers +X monde
-            var right = HandPoseSnap.OnBarrel(start, end, new Vector3(0f, 0f, 0.1f), handRot, 0.01f, 1f);
-            Assert.Less(Vector3.Distance(new Vector3(0.01f, 0f, 0.1f), right.position), 1e-4f);
-            var left = HandPoseSnap.OnBarrel(start, end, new Vector3(0f, 0f, 0.1f), handRot, 0.01f, -1f);
-            Assert.Less(Vector3.Distance(new Vector3(-0.01f, 0f, 0.1f), left.position), 1e-4f, "main gauche : dos de la main vers -X");
-        }
-
-        [Test]
-        public void OnBarrel_HandReversed_KeptReversed_WithoutNaN()
-        {
-            var start = Vector3.zero; var end = new Vector3(0f, 0f, 0.3f);
-            var handRot = Quaternion.LookRotation(Vector3.up, Vector3.back); // poing exactement à contresens (paume vers le bas)
-            var p = HandPoseSnap.OnBarrel(start, end, new Vector3(0f, 0f, 0.1f), handRot, 0f, 1f);
-            Assert.IsFalse(float.IsNaN(p.rotation.x));
-            Assert.Less(Quaternion.Angle(handRot, p.rotation), 0.5f, "la main reste comme elle est");
-        }
-
-        [TestCase(0f)]
-        [TestCase(35f)]
-        [TestCase(-60f)]
-        public void OnBarrel_PalmDown_WristRollIsKept(float roll)
-        {
-            // Poignet tourné de 180° (paume vers le bas) : le poing pointe vers l'arrière du canon, un peu de travers.
-            var start = Vector3.zero; var end = new Vector3(0f, 0f, 0.3f);
-            var fist = new Vector3(0.25f, 0.15f, -1f).normalized;
-            var handRot = Quaternion.AngleAxis(roll, fist) * Quaternion.FromToRotation(Vector3.up, fist) * Quaternion.Euler(0f, 180f, 0f);
-            var p = HandPoseSnap.OnBarrel(start, end, new Vector3(0f, 0f, 0.1f), handRot, 0f, 1f);
-            Assert.Less(Vector3.Angle(p.rotation * Vector3.up, Vector3.back), 0.5f, "poing dans l'axe, vers l'arrière");
-            Assert.Less(Quaternion.Angle(handRot, p.rotation), 20f, "rotation minimale : le dos de la main reste du même côté");
         }
 
         [Test]

@@ -15,6 +15,8 @@ namespace VRFPS.UI
         static readonly int GlowId = Shader.PropertyToID("_EdgeGlow");
         Material _material;
         public bool Hovered { get; private set; }
+        /// <summary>Ce que fait ce bouton, à la place d'<see cref="Action"/>.</summary>
+        public System.Action Pressed;
 
         public void SetHover(bool on)
         {

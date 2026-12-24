@@ -129,6 +129,21 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Notice_FarOnlyStraightAhead_LessWhenCrouched_AndNotAtOnce()
+        {
+            var s = new BotSkill();
+            var eyes = new Pose(Vector3.zero, Quaternion.identity);
+            Vector3 At(float degrees, float meters) => Quaternion.Euler(0f, degrees, 0f) * Vector3.forward * meters;
+            Assert.IsTrue(BotBrain.CanNotice(s, eyes, At(0f, 55f)), "en face");
+            Assert.IsFalse(BotBrain.CanNotice(s, eyes, At(0f, 75f)), "trop loin");
+            Assert.IsFalse(BotBrain.CanNotice(s, eyes, At(50f, 45f)), "loin, du coin de l'œil");
+            Assert.IsTrue(BotBrain.CanNotice(s, eyes, At(50f, 18f)));
+            Assert.IsFalse(BotBrain.CanNotice(s, eyes, At(0f, 45f), s.CrouchFactor), "accroupi");
+            Assert.Less(BotBrain.NoticeSeconds(s, 5f), 0.2f);
+            Assert.Greater(BotBrain.NoticeSeconds(s, 55f), 1f);
+        }
+
+        [Test]
         public void Menu_BotsFromNoneToFour()
         {
             Assert.IsTrue(SessionRules.IsActive(SettingId.Bots));

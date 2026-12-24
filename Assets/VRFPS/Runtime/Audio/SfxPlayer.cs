@@ -96,6 +96,7 @@ namespace VRFPS.Audio
         AudioListener _listener;
         float _nextListenerSearch, _nextBird;
         readonly FootstepTracker _steps = new FootstepTracker();
+        Player.BodyHeight _height;
         readonly List<(float time, Vector3 pos, ImpactSurface surface)> _recentImpacts = new List<(float, Vector3, ImpactSurface)>();
 
         PlayerAvatar _obsAvatar;
@@ -489,7 +490,8 @@ namespace VRFPS.Audio
             var avatar = PlayerAvatar.Local;
             var head = avatar ? avatar.Head : null;
             if (!head) { _steps.Reset(); return; }
-            if (_steps.Feed(head.position, Time.deltaTime))
+            if (!_height || _height.gameObject != avatar.gameObject) _height = avatar.GetComponent<Player.BodyHeight>();
+            if (_steps.Feed(head.position, Time.deltaTime) && !FootstepSound.Quiet(_height))
                 Footstep(head.position + Vector3.down * HeadToFloor);
         }
 

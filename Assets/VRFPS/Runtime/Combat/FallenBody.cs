@@ -18,9 +18,12 @@ namespace VRFPS.Combat
         /// <summary>« Ignore Raycast » : ni les balles ni les mains ne le rencontrent.</summary>
         const int Layer = 2;
         /// <summary>Élan donné au buste par la balle (m/s).</summary>
-        const float Push = 1.9f;
+        const float Push = 2.3f;
         /// <summary>Un corps retient un peu sa chute : pesanteur allégée d'autant, le temps de s'écrouler (s).</summary>
         const float Hold = 0.5f, HoldSeconds = 1.3f;
+
+        /// <summary>Sa propre chute se voit au ralenti (le jeu, lui, continue) : vitesses multipliées d'autant.</summary>
+        const float OwnSlow = 0.62f;
 
         readonly List<Rigidbody> _bones = new List<Rigidbody>();
         readonly List<Collider> _colliders = new List<Collider>();
@@ -28,7 +31,8 @@ namespace VRFPS.Combat
         MaterialPropertyBlock _block;
         Rigidbody _pelvis;
         Vector3 _way;
-        float _fallsAt, _spin;
+        float _fallsAt, _spin, _force, _slow = 1f;
+        bool _landed;
 
         public Rigidbody Torso { get; private set; }
         public Rigidbody Head { get; private set; }
@@ -46,6 +50,7 @@ namespace VRFPS.Combat
             var f = new GameObject("FallenBody").AddComponent<FallenBody>();
             f.Build(player, held, from);
             f._fallsAt = Time.time + wait;
+            if (wait > 0f) f._slow = OwnSlow;
             return f;
         }
 
@@ -60,6 +65,7 @@ namespace VRFPS.Combat
             var pose = player.Pose;
             var d = player.Dims;
             float s = d.Factor;
+            _floor = pose.FloorY;
 
             var pelvis = _pelvis = Bone("Pelvis", pose.Pelvis, 12f);
             Box(pelvis, new Vector3(0f, -d.PelvisHeight / 2f, 0f), new Vector3(d.PelvisWidth * 0.85f, d.PelvisHeight, d.PelvisDepth * 0.85f));
@@ -113,7 +119,11 @@ namespace VRFPS.Combat
             // La balle pousse le haut du corps ; les genoux cèdent tout seuls.
             var way = Vector3.ProjectOnPlane(pose.Torso.position - from, Vector3.up);
             _way = way.sqrMagnitude > 1e-4f ? way.normalized : -(pose.Torso.rotation * Vector3.forward);
-            _spin = Random.Range(-1.6f, 1.6f); // un léger tour, différent à chaque fois
+            // Jamais deux fois la même chute : il s'affaisse, part en arrière, ou tourne sur lui-même.
+            float kind = Random.value;
+            _force = kind < 0.35f ? 0.55f : kind < 0.75f ? 1.35f : 0.95f;
+            _spin = Random.Range(1f, kind >= 0.75f ? 5f : 2f) * (Random.value < 0.5f ? -1f : 1f);
+            VRFPS.Fx.FxManager.Ensure().BodyHit(pose.Torso.position + Vector3.down * 0.15f, _way);
             foreach (var b in _bones) b.isKinematic = true;
         }
 
@@ -124,12 +134,29 @@ namespace VRFPS.Combat
             if (Torso.isKinematic)
             {
                 foreach (var b in _bones) b.isKinematic = false;
-                Torso.linearVelocity = Head.linearVelocity = _way * Push;
-                _pelvis.linearVelocity = _way * (Push * 0.4f);
-                Torso.angularVelocity = Vector3.up * _spin;
+                float push = Push * _force * _slow;
+                Torso.linearVelocity = Head.linearVelocity = _way * push + Vector3.up * (0.35f * push);
+                _pelvis.linearVelocity = _way * (push * 0.45f);
+                Torso.angularVelocity = Vector3.up * (_spin * _slow);
+                foreach (var b in _bones) // les bras s'ouvrent
+                    if (b.name.StartsWith("Forearm") || b.name.StartsWith("UpperArm"))
+                        b.linearVelocity = Torso.linearVelocity + (Vector3.up * 1.3f + Random.insideUnitSphere) * (1.1f * _slow);
             }
-            if (since > HoldSeconds) return;
-            foreach (var b in _bones) b.AddForce(Physics.gravity * -Hold, ForceMode.Acceleration);
+            if (!_landed && since > 0.2f && Torso.position.y - _floor < 0.42f) Land();
+            if (since > HoldSeconds / _slow) return;
+            float hold = 1f - (1f - Hold) * _slow * _slow; // au ralenti, tout tombe moins vite d'autant
+            foreach (var b in _bones) b.AddForce(Physics.gravity * -hold, ForceMode.Acceleration);
+        }
+
+        float _floor;
+
+        /// <summary>Le corps touche le sol : poussière et bruit sourd.</summary>
+        void Land()
+        {
+            _landed = true;
+            var at = new Vector3(Torso.position.x, _floor, Torso.position.z);
+            VRFPS.Fx.FxManager.Ensure().TargetDust(at, true);
+            Audio.Sfx.Play(Audio.SoundId.TargetFall, at, 0.7f);
         }
 
         // ---------- Os et articulations ----------

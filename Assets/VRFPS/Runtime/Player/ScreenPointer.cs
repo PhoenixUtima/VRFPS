@@ -100,7 +100,8 @@ namespace VRFPS.Player
             var h = _avatar.Hand(side);
             if (!h) return false;
             origin = h.position;
-            dir = h.rotation * HandLaserTilt * Vector3.forward;
+            // Au clavier, la main vide pointe comme le gant ; au casque, comme la manette.
+            dir = HudEye.Centered ? _avatar.GripFrame(side).forward : h.rotation * HandLaserTilt * Vector3.forward;
             return true;
         }
 
@@ -167,6 +168,7 @@ namespace VRFPS.Player
             Sfx.Play2D(SoundId.MenuSelect);
             var hand = LaserHand;
             if (hand.HasValue) Haptics.Pulse(hand.Value, 0.3f, 0.03f);
+            if (b.Pressed != null) { b.Pressed(); return; }
             switch (b.Action)
             {
                 case ScreenAction.OpenMenu:

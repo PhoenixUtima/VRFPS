@@ -570,6 +570,27 @@ namespace VRFPS.Fx
         // ---------- Cibles ----------
 
         /// <summary>Bouffée de poussière au pied d'une cible qui tombe, petit nuage quand elle se relève.</summary>
+        /// <summary>Balle dans un combattant qui tombe : brume rouge et gouttes, dans le sens du tir.</summary>
+        public void BodyHit(Vector3 point, Vector3 way)
+        {
+            void Puff(ParticleSystem system, int count, float speed, float size, float life, Color color)
+            {
+                if (!system) return;
+                for (int i = 0; i < count; i++)
+                    system.Emit(new ParticleSystem.EmitParams
+                    {
+                        position = point + Random.insideUnitSphere * 0.05f,
+                        velocity = (way + Random.insideUnitSphere * 0.55f + Vector3.up * 0.25f) * (speed * Random.Range(0.4f, 1.2f)),
+                        startSize = size * Random.Range(0.6f, 1.3f),
+                        startLifetime = life * Random.Range(0.6f, 1.2f),
+                        rotation = Random.Range(0f, 360f),
+                        startColor = color,
+                    }, 1);
+            }
+            Puff(_dust, 9, 1.3f, 0.22f, 0.7f, new Color(0.3f, 0.02f, 0.02f, 0.55f));
+            Puff(_chips, 22, 3.2f, 0.014f, 0.8f, new Color(0.28f, 0.01f, 0.01f, 1f));
+        }
+
         public void TargetDust(Vector3 foot, bool down)
         {
             if (!_dust) return;

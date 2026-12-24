@@ -156,7 +156,8 @@ namespace VRFPS.Tests
             Physics.SyncTransforms();
             Assert.Less(WeaponView.SurfaceDistance(zone, h.transform.position), 0.001f, "centre du poing dans la zone du canon");
             var axis = zone.transform.forward;
-            Assert.Less(Vector3.Angle(h.transform.up, axis), 1f, "axe du poing dans l'axe du canon");
+            Assert.Greater(Vector3.Dot(h.transform.forward, axis), 0.5f, "main dans le sens du canon, poignet derrière");
+            Assert.Greater(Vector3.Dot(h.transform.right, zone.transform.right), 0.4f, "paume contre le flanc gauche");
             // Le point collé est le plus proche de la manette sur l'axe (à l'écart radial près).
             HandPoseSnap.CapsuleAxis(zone.center, zone.direction, zone.height, zone.radius, out var a, out var b);
             var expected = HandPoseSnap.ClosestOnSegment(zone.transform.TransformPoint(a), zone.transform.TransformPoint(b), avatar.LeftGrip.position);

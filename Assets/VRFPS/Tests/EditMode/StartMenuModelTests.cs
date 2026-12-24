@@ -95,6 +95,12 @@ namespace VRFPS.Tests
             Press(m, StartAction.Mouse, 1);
             Press(m, StartAction.Quality, 2);
             Assert.AreEqual(new MenuChoices(9, 9, 2), m.Choices);
+            Press(m, StartAction.Screen, 1);
+            Assert.IsTrue(m.Choices.Window);
+            Press(m, StartAction.Volume, -1);
+            Assert.AreEqual(new MenuChoices(8, 9, 2, true), m.Choices, "la fenêtre est gardée");
+            Press(m, StartAction.Steady, 1);
+            Assert.AreEqual(new MenuChoices(8, 9, 2, true, true), m.Choices);
             Assert.AreEqual(new MenuChoices(0, MenuChoices.MinMouse, 0), new MenuChoices(-4, -4, -4));
             Assert.AreEqual(new MenuChoices(MenuChoices.MaxVolume, MenuChoices.MaxMouse, 2), new MenuChoices(99, 99, 99));
             Press(m, StartAction.Back);
@@ -135,10 +141,13 @@ namespace VRFPS.Tests
             Assert.AreEqual(Opposition.PlayersAndBots, m.Setup.Opposition);
             Press(m, StartAction.Mode, (int)MatchMode.Survival);
             Assert.AreEqual(Opposition.PlayersVsBots, m.Setup.Opposition);
+            Assert.IsFalse(m.Items.Any(i => i.Action == StartAction.Opposition), "la survie sans bots n'existe pas");
+            Press(m, StartAction.Mode, (int)MatchMode.LastStanding);
+            Assert.AreEqual(Opposition.PlayersAndBots, m.Setup.Opposition, "en mêlée, chacun pour soi");
             Press(m, StartAction.Opposition, (int)Opposition.PlayersOnly);
-            Assert.AreEqual(MatchMode.Free, m.Setup.Mode, "la survie sans bots n'existe pas");
-            Assert.AreEqual(Opposition.PlayersOnly, m.Setup.Opposition);
+            Assert.AreEqual(MatchMode.LastStanding, m.Setup.Mode);
             Press(m, StartAction.Mode, (int)MatchMode.Hold);
+            Assert.AreEqual(Opposition.PlayersOnly, m.Setup.Opposition, "sans bots, gardé");
             Press(m, StartAction.Map, (int)MatchMap.Range);
             Assert.AreEqual(MatchMode.Free, m.Setup.Mode, "au stand, pas de manche");
         }

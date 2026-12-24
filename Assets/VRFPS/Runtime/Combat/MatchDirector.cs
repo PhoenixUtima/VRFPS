@@ -37,6 +37,14 @@ namespace VRFPS.Combat
         int _circleSeed;
         float _nextBurn;
         readonly Dictionary<ulong, float> _seen = new Dictionary<ulong, float>();
+        /// <summary>Hôte : arme choisie par chaque joueur, et ceux qui se disent prêts.</summary>
+        readonly Dictionary<ulong, WeaponId> _arms = new Dictionary<ulong, WeaponId>();
+        readonly HashSet<ulong> _ready = new HashSet<ulong>();
+        /// <summary>Préparation (s) quand il y a quelque chose à choisir : première manche (seul, à plusieurs en équipes), puis les suivantes.</summary>
+        const float ChooseSeconds = 18f, TeamSeconds = 30f, AgainSeconds = 12f;
+        const byte Same = 255;
+        /// <summary>Arme de départ tant qu'on n'a rien choisi.</summary>
+        public const WeaponId FirstArm = WeaponId.Rifle;
         readonly List<int> _order = new List<int>();
         readonly List<Vector3> _others = new List<Vector3>();
 
@@ -57,6 +65,9 @@ namespace VRFPS.Combat
         /// <summary>Hôte : on peut se blesser.</summary>
         public static bool Fighting => Current && Current._game != null && Current._game.Phase == GamePhase.Play;
 
+        /// <summary>Celui qui tombe maintenant laisse ses armes au sol (vu de n'importe quelle machine).</summary>
+        public static bool Drops => Active && Current.State.Phase == GamePhase.Play && MatchModes.DropsAll(Current.State.Mode);
+
         /// <summary>Heure de l'hôte (s).</summary>
         double Now => NetworkManager.ServerTime.Time;
         public float PhaseSeconds => Mathf.Max(0f, (float)(Now - State.Since));
@@ -69,6 +80,7 @@ namespace VRFPS.Combat
             if (IsServer && Wanted) _state.Value = new MatchStateNet { Mode = SessionSettings.Match.Mode, Opposition = SessionSettings.Match.Opposition };
             gameObject.AddComponent<MatchScenery>().Director = this;
             gameObject.AddComponent<MatchHud>().Director = this;
+            gameObject.AddComponent<ReadyBoard>().Director = this;
         }
 
         public override void OnNetworkDespawn()
@@ -142,7 +154,9 @@ namespace VRFPS.Combat
 
         public static void ServerDown(ICombatant who, ICombatant shooter)
         {
-            if (Current && Current._game != null) Current._game.Down(who.Id, shooter?.Id);
+            if (!Current || Current._game == null) return;
+            if (Drops && LootDirector.Current) LootDirector.Current.ServerDrop(who);
+            Current._game.Down(who.Id, shooter?.Id);
         }
 
         /// <summary>Ce point est encore dans le jeu (battle royale : dans le prochain cercle).</summary>
@@ -218,8 +232,12 @@ namespace VRFPS.Combat
             if (_game.Phase == GamePhase.Off)
             {
                 if (_game.Fighters.Count < Ballistics.Combatants.Count) return; // tous à leur place d'abord
+                bool teams = MatchModes.TwoTeams(_game.Mode);
+                if (SessionBootstrap.Request != null && (teams || MatchModes.ChoosesWeapon(_game.Mode)))
+                    _game.Prepare = teams && SessionSettings.Match.Access != MatchAccess.Solo ? TeamSeconds : ChooseSeconds;
                 _game.Start();
             }
+            if (_game.Phase != GamePhase.Prepare) _game.Prepare = AgainSeconds;
             _game.Tick(Time.deltaTime);
             Burn();
             Publish();
@@ -231,6 +249,7 @@ namespace VRFPS.Combat
             _game = new MatchGame(setup.Mode, setup.Opposition, setup.Returns) { Base = BaseOf, Place = PlaceOf };
             _game.RoundStarted += PlaceEveryone;
             _game.Returned += Return;
+            _game.SideChanged += f => Body(f.Id)?.ServerReturn(ShelterOf(f));
             _game.Said += s => SayRpc(new FixedString64Bytes(s));
             _game.PhaseChanged += () => Debug.Log($"[VRFPS] manche {_game.Round} ({_game.Mode}) : {_game.Phase}"
                 + (_game.Phase == GamePhase.Over ? $", gagne {_game.Winner}, après {_lastPhase:F0} s" : ""));
@@ -279,6 +298,7 @@ namespace VRFPS.Combat
         void PlaceEveryone()
         {
             _circleSeed = 0;
+            _ready.Clear();
             LootDirector.Current.ServerRenew();
             foreach (var f in _game.Fighters)
             {
@@ -288,18 +308,42 @@ namespace VRFPS.Combat
             }
         }
 
-        /// <summary>Départ de manche : un pistolet, un chargeur.</summary>
-        static void Equip(ICombatant c)
+        /// <summary>Un joueur choisit au panneau de préparation : équipe, arme de départ, ou « prêt ». <see cref="Same"/> : inchangé.</summary>
+        [Rpc(SendTo.Server)]
+        void ChooseRpc(byte side, byte weapon, bool ready, RpcParams rpc = default)
+        {
+            if (_game == null || !NetworkManager.ConnectedClients.TryGetValue(rpc.Receive.SenderClientId, out var client) || !client.PlayerObject) return;
+            ulong id = client.PlayerObject.NetworkObjectId;
+            if (side != Same) _game.ChooseSide(id, side);
+            if (weapon <= (byte)WeaponId.Sniper && MatchModes.ChoosesWeapon(_game.Mode))
+            {
+                _arms[id] = (WeaponId)weapon;
+                if (_game.Phase == GamePhase.Prepare) Equip(Body(id));
+            }
+            if (!ready) return;
+            _ready.Add(id);
+            foreach (var f in _game.Fighters) if (f.Here && !f.Bot && !_ready.Contains(f.Id)) return;
+            _game.Hurry();
+        }
+
+        public void ChooseSide(byte side) => ChooseRpc(side, Same, false);
+        public void ChooseWeapon(WeaponId weapon) => ChooseRpc(Same, (byte)weapon, false);
+        public void SayReady() => ChooseRpc(Same, Same, true);
+
+        /// <summary>Départ de manche, ou retour : un pistolet, et l'arme choisie si le mode en laisse choisir une.</summary>
+        void Equip(ICombatant c)
         {
             if (c is Bot bot) bot.ServerStartKit();
-            else if (c is Component player) player.GetComponent<Weapons.PlayerLoadout>().ServerStartKit();
+            else if (c is Component player) player.GetComponent<Weapons.PlayerLoadout>().ServerStartKit(
+                !MatchModes.ChoosesWeapon(_game.Mode) ? WeaponId.Pistol : _arms.TryGetValue(c.Id, out var arm) ? arm : FirstArm);
         }
 
         void Return(Fighter f)
         {
             var c = Body(f.Id);
             if (c == null) return;
-            if (!c.IsBot) // au moins de quoi tirer
+            if (MatchModes.DropsAll(_game.Mode)) Equip(c); // ses affaires sont restées où il est tombé
+            else if (!c.IsBot) // au moins de quoi tirer
             {
                 var mags = ((Component)c).GetComponent<Weapons.PlayerMagazines>();
                 if (mags.Server != null && mags.Server.PouchCount(AmmoType.Pistol9) == 0) mags.ServerGiveMag(AmmoType.Pistol9);
@@ -395,7 +439,7 @@ namespace VRFPS.Combat
             var next = new MatchStateNet
             {
                 Mode = _game.Mode, Opposition = _game.Opposition, Phase = _game.Phase, Winner = _game.Winner, Wave = (byte)_game.Wave,
-                ZoneSide = _game.ZoneSide, Round = (ushort)_game.Round, WaveLeft = (ushort)_game.WaveLeft, Lonely = _game.Lonely, Zone = _game.Zone,
+                ZoneSide = _game.ZoneSide, Round = (ushort)_game.Round, WaveLeft = (ushort)_game.WaveLeft, Lonely = _game.Lonely, Prepare = _game.Prepare, Zone = _game.Zone,
                 Since = s.Phase == _game.Phase && s.Round == _game.Round ? s.Since : Now - _game.PhaseSeconds,
                 NextWaveAt = _game.Break <= 0f ? 0 : s.NextWaveAt > 0 ? s.NextWaveAt : Now + _game.Break,
                 CircleSeed = _game.Mode != MatchMode.BattleRoyale ? 0 : s.Round == _game.Round ? s.CircleSeed : Random.Range(1, int.MaxValue),

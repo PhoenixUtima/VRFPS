@@ -26,6 +26,9 @@ namespace VRFPS.Desktop
         // Mains vides, par rapport aux yeux (x du côté de la main).
         static readonly Vector3 FreeGunHand = new Vector3(0.20f, -0.28f, 0.42f), FreeOtherHand = new Vector3(0.22f, -0.38f, 0.32f);
 
+        /// <summary>Mains vides, penchées au plus (degrés).</summary>
+        const float FreeHandPitch = 30f;
+
         PlayerInputs _inputs;
         PlayerInputs.VirtualHands _pad;
         Transform _rigRoot;
@@ -58,6 +61,9 @@ namespace VRFPS.Desktop
         public const float MaxWallPush = 0.10f;
         const float RaiseSeconds = 0.15f, RaiseStep = 0.25f;
         Vector3 _supportLocal;
+        /// <summary>Balancement de la tête au rythme des pas (m).</summary>
+        Vector2 _bob;
+        PlayerBody _body;
         string _toast;
         float _toastUntil;
 
@@ -96,6 +102,7 @@ namespace VRFPS.Desktop
             {
                 if (_frozen == value) return;
                 _frozen = value;
+                Inspecting = false;
                 if (value) { _lookBefore = new Vector2(_yaw, _pitch); return; }
                 (_yaw, _pitch) = (_lookBefore.x, _lookBefore.y);
                 ApplyHead();
@@ -202,6 +209,8 @@ namespace VRFPS.Desktop
             _rail = local.GetComponent<RailMount>();
             _optics = local.GetComponent<OpticMount>();
             _menu = local.GetComponent<MenuHands>();
+            _body = local.GetComponent<PlayerBody>();
+            _bag = local.GetComponent<PlayerBag>();
         }
 
         // ---------- Chaque image ----------
@@ -211,16 +220,20 @@ namespace VRFPS.Desktop
             FindPlayer();
             float dt = Time.deltaTime;
             _eyes = Mathf.MoveTowards(_eyes, Crouch ? CrouchedEyes : StandingEyes, CrouchSpeed * dt);
+            var bob = _avatar && !_frozen && !Preferences.Steady ? _body.Feet.Bob * Mathf.Lerp(1f, 0.35f, _aim) : Vector2.zero;
+            _bob = Vector2.MoveTowards(_bob, bob, 0.6f * dt);
             ApplyHead();
             if (_frozen) return;
             _pad.Move = Vector2.ClampMagnitude(Move, 1f);
             _pad.Run = Sprint && !Crouch && !Aim;
+            if (Inspecting && (!_view || Aim)) Inspecting = false;
+            _inspect = Mathf.MoveTowards(_inspect, Inspecting ? 1f : 0f, dt / InspectSeconds);
             _aim = Mathf.MoveTowards(_aim, Aim && (!Busy || _auto) ? 1f : 0f, dt / AimSeconds);
             PoseWeapon();
             foreach (var h in Hands) StepHand(h, dt);
             var gun = GunHand;
             _pad.SetTrigger(Other(gun), false);
-            _pad.SetTrigger(gun, Fire);
+            _pad.SetTrigger(gun, Fire && !Inspecting);
             if (!Ready) return;
             WatchAction();
             // L'objet tenu a disparu sans geste (nouvelle manche, prise refusée) : la main s'ouvre, sinon la prise suivante n'aurait pas lieu.
@@ -229,14 +242,22 @@ namespace VRFPS.Desktop
 
         void ApplyHead()
         {
-            _inputs.Head.localPosition = new Vector3(0f, _eyes, 0f);
+            _inputs.Head.localPosition = new Vector3(0f, _eyes, 0f) + Quaternion.Euler(0f, _yaw, 0f) * (Vector3)_bob;
             _inputs.Head.localRotation = Quaternion.Euler(_pitch, _yaw, 0f);
         }
 
         void PoseWeapon()
         {
             AimWeapon();
-            if (!_view) { _raise = 0f; return; }
+            if (!_view) { _raise = _inspect = 0f; return; }
+            if (_inspect > 0f)
+            {
+                var near = InspectPose();
+                float k = Mathf.SmoothStep(0f, 1f, _inspect);
+                _weapon = new Pose(Vector3.Lerp(_weapon.position, near.position, k), Quaternion.Slerp(_weapon.rotation, near.rotation, k));
+                _raise = 0f;
+                return;
+            }
             _raise = Mathf.MoveTowards(_raise, RaiseNeeded(), Time.deltaTime / RaiseSeconds);
             _weapon = Raised(_weapon, _raise);
         }
@@ -371,9 +392,21 @@ namespace VRFPS.Desktop
             var eye = Eye;
             var offset = h == GunHand ? FreeGunHand : FreeOtherHand;
             if (h == HandSide.Left) offset.x = -offset.x;
-            var pos = eye.position + eye.rotation * offset;
-            return new Pose(pos, Quaternion.LookRotation(LookPoint() - pos, eye.rotation * Vector3.up));
+            var ahead = eye.rotation * Vector3.forward;
+            if (ScreenPoint(eye.position, ahead) is Vector3 screen)
+            {
+                var from = eye.position + eye.rotation * offset;
+                return new Pose(from, Upright(h, Quaternion.LookRotation(screen - from, eye.rotation * Vector3.up)));
+            }
+            // En regardant ses pieds ou le ciel, les mains restent devant la poitrine, avant-bras et poignet droits.
+            float pitch = Mathf.Clamp(_pitch, -FreeHandPitch, FreeHandPitch);
+            var chest = _rigRoot.rotation * Quaternion.Euler(pitch * 0.4f, _yaw, 0f);
+            return new Pose(eye.position + chest * offset, Upright(h, _rigRoot.rotation * Quaternion.Euler(pitch, _yaw, 0f)));
         }
+
+        /// <summary>Rotation de la main pour que le gant, lui, pointe ainsi : il est monté de travers sur la manette (<see cref="PlayerAvatar.GripEuler"/>).</summary>
+        Quaternion Upright(HandSide h, Quaternion glove) =>
+            _avatar ? glove * Quaternion.Inverse(Quaternion.Inverse(_avatar.Hand(h).rotation) * _avatar.GripFrame(h).rotation) : glove;
 
         /// <summary>Pose de la main pour que son repère de prise soit à cette pose.</summary>
         Pose HandForFrame(HandSide h, Pose frame)
@@ -402,7 +435,7 @@ namespace VRFPS.Desktop
         Pose OnBody(Vector3 shown)
         {
             var eye = Eye;
-            return new Pose(eye.position + (shown - _avatar.Head.position), eye.rotation);
+            return new Pose(eye.position + (shown - _avatar.Head.position), Upright(GunHand, eye.rotation));
         }
     }
 }

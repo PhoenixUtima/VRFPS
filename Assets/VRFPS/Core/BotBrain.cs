@@ -14,7 +14,18 @@ namespace VRFPS.Core
         public int BurstMin = 2, BurstMax = 4;
         public float PauseMin = 0.7f, PauseMax = 1.6f;
         /// <summary>Portée de vue (m) et demi-angle de vue (degrés) ; de plus près, il entend dans tous les sens.</summary>
-        public float Sight = 90f, HalfView = 75f, HearDistance = 5f;
+        public float Sight = 60f, HalfView = 70f, HearDistance = 5f;
+        /// <summary>Il voit à <see cref="Sight"/> droit devant (à tant de degrés près), et seulement à <see cref="SideSight"/> (m) du coin de l'œil.</summary>
+        public float Straight = 12f, SideSight = 20f;
+        /// <summary>Accroupi, on se voit et s'entend de moins loin.</summary>
+        public float CrouchFactor = 0.55f;
+        /// <summary>Temps en vue avant d'être remarqué (s) : de tout près, et à la limite de sa vue.</summary>
+        public float NoticeNear = 0.1f, NoticeFar = 1.4f;
+        /// <summary>Un tir s'entend jusque-là (m) : il va voir.</summary>
+        public float HearShot = 55f;
+
+        /// <summary>Jusqu'où il remarque quelqu'un à tant de degrés de son regard (m).</summary>
+        public float SightAt(float angle) => angle > HalfView ? 0f : Mathf.Lerp(Sight, SideSight, Mathf.InverseLerp(Straight, HalfView, angle));
     }
 
     /// <summary>Décide quand un bot tire et avec quelle erreur. Pur : l'hôte lui dit ce qu'il voit.</summary>
@@ -42,12 +53,17 @@ namespace VRFPS.Core
         }
 
         /// <summary>Ce bot peut-il voir un point : assez près, devant lui (ou tout près). Le décor est vérifié à part.</summary>
-        public static bool CanNotice(BotSkill skill, Pose eyes, Vector3 point)
+        /// <param name="factor">Portée multipliée d'autant : cible accroupie, ou déjà repérée.</param>
+        public static bool CanNotice(BotSkill skill, Pose eyes, Vector3 point, float factor = 1f)
         {
             var to = point - eyes.position;
             float d = to.magnitude;
-            return d <= skill.HearDistance || (d <= skill.Sight && Vector3.Angle(eyes.rotation * Vector3.forward, to) <= skill.HalfView);
+            return d <= skill.HearDistance * Mathf.Min(1f, factor) || d <= skill.SightAt(Vector3.Angle(eyes.rotation * Vector3.forward, to)) * factor;
         }
+
+        /// <summary>Temps à rester en vue avant qu'il réagisse (s).</summary>
+        public static float NoticeSeconds(BotSkill skill, float distance) =>
+            Mathf.Lerp(skill.NoticeNear, skill.NoticeFar, Mathf.InverseLerp(skill.HearDistance, skill.Sight, distance));
 
         /// <summary>Erreur de visée actuelle (degrés).</summary>
         public float Error(float now) => _seenSince < 0f ? _skill.FirstError

@@ -3,6 +3,22 @@
 Coché : essayé par l'utilisateur. Le reste n'a pas encore été essayé au casque. Note « ok » ou ce qui cloche, une ligne suffit.
 Lancer : « VRFPS à tester » sur le bureau (ou `tools\jouer.cmd`), puis « Jouer au casque » dans le jeu.
 
+## Corrections du 2026-12-24 (l'après-midi)
+Dans l'ordre d'une partie. Le reste est validé : `docs/retours-2026-12-24.md`.
+- [ ] Le jeu s'ouvre en plein écran ; F11 et le bouton Réglages, Écran passent en fenêtre.
+- [ ] Mêlée : un panneau s'ouvre devant toi avant le départ ; choisir l'arme, puis Prêt. Bien placé au casque ?
+- [ ] Mêlée : les bots se battent entre eux, chacun sa couleur.
+- [ ] Équipes et battle royale : bleus contre rouges, choix de l'équipe au panneau.
+- [ ] Un combattant tombe : son arme et ses chargeurs restent au sol, on les ramasse. Au retour, on a l'arme choisie.
+- [ ] Bots : ils ne voient plus de trop loin sur les côtés, moins bien si on est accroupi ; ils se tournent vers un tir.
+- [ ] Marche : longs pas chez les autres ; son plus long ; aucun bruit accroupi.
+- [ ] Vue qui bouge en marchant : au clavier, puis au casque. Nausée : Réglages, Vue en marchant, Stable.
+- [ ] Main avant sur le canon, comme sur ta photo : toi au casque, toi au clavier, les bots.
+- [ ] Clavier, mains vides, regarder par terre : la main reste droite.
+- [ ] Clavier, touche I : arme de près, cliquer sur le viseur, puis sur un viseur de l'inventaire.
+- [ ] Mort : la tienne au ralenti, et celle des bots.
+- [ ] Départ : abri, maison écroulée ou bivouac.
+
 ## Menu dans la planque, chargements, soldats (2026-12-24)
 - [x] Double-clic : le jeu s'ouvre directement. « Jouer au casque » : casque démarré (journal du 2026-12-24, 11 h 03).
 - [ ] Logiciel Meta bloqué : le jeu se rouvre au clavier après 45 s et le dit. (2026-12-24 : marche, vu dans son journal, avec 20 s ; le casque a démarré au deuxième essai)

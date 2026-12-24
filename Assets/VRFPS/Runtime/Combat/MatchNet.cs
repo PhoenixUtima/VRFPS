@@ -15,6 +15,8 @@ namespace VRFPS.Combat
         public ushort Round, WaveLeft;
         /// <summary>Il manque un adversaire pour commencer.</summary>
         public bool Lonely;
+        /// <summary>Durée de la préparation (s).</summary>
+        public float Prepare;
         /// <summary>Début de la phase, et de la prochaine vague (0 : vague en cours), à l'heure de l'hôte (s).</summary>
         public double Since, NextWaveAt;
         public Vector3 Zone;
@@ -22,7 +24,7 @@ namespace VRFPS.Combat
 
         public bool Equals(MatchStateNet o) =>
             Mode == o.Mode && Opposition == o.Opposition && Phase == o.Phase && Winner == o.Winner && Wave == o.Wave && ZoneSide == o.ZoneSide
-            && Round == o.Round && WaveLeft == o.WaveLeft && Lonely == o.Lonely && Since == o.Since && NextWaveAt == o.NextWaveAt
+            && Round == o.Round && WaveLeft == o.WaveLeft && Lonely == o.Lonely && Prepare == o.Prepare && Since == o.Since && NextWaveAt == o.NextWaveAt
             && Zone == o.Zone && CircleSeed == o.CircleSeed;
     }
 

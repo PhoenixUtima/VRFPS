@@ -78,7 +78,7 @@ namespace VRFPS.UI
         {
             string name = MatchModes.LongName(s.Mode);
             if (s.Phase == GamePhase.Prepare)
-                return s.Lonely ? name + " : en attente d'un adversaire" : $"{name} : début dans {Mathf.CeilToInt(Mathf.Max(0f, MatchGame.PrepareSeconds - Director.PhaseSeconds))}";
+                return s.Lonely ? name + " : en attente d'un adversaire" : $"{name} : début dans {Mathf.CeilToInt(Mathf.Max(0f, s.Prepare - Director.PhaseSeconds))}";
             if (s.Phase == GamePhase.Over) return $"{name} : manche suivante dans {Mathf.CeilToInt(Mathf.Max(0f, MatchGame.OverSeconds - Director.PhaseSeconds))}";
             float limit = MatchModes.TimeLimit(s.Mode);
             string left = limit > 0f ? "  -  " + Clock(limit - Director.PhaseSeconds) : "";
@@ -86,13 +86,12 @@ namespace VRFPS.UI
             {
                 case MatchMode.Survival:
                     return s.NextWaveAt > 0 ? $"Vague {s.Wave + 1} dans {Mathf.CeilToInt(Director.BreakSeconds)}" : $"Vague {s.Wave} sur 10  -  encore {s.WaveLeft} bots";
-                case MatchMode.Teams: return $"{Team(s, 0)} : {Standing(0)} debout  -  {Team(s, 1)} : {Standing(1)} debout{left}";
-                case MatchMode.LastStanding: case MatchMode.BattleRoyale:
+                case MatchMode.LastStanding: case MatchMode.BattleRoyale: case MatchMode.Teams:
                     int alive = 0;
                     for (int i = 0; i < Director.Fighters.Count; i++) if (Director.Fighters[i].InPlay) alive++;
                     if (s.Mode == MatchMode.BattleRoyale && Director.Circle(out _, out _, out float moves))
                         left = moves > 0f ? "  -  le cercle bouge dans " + Clock(moves) : "  -  le cercle se referme";
-                    return $"{alive} en vie{left}";
+                    return s.Mode == MatchMode.LastStanding ? $"{alive} en vie{left}" : $"{Team(s, 0)} : {Standing(0)} debout  -  {Team(s, 1)} : {Standing(1)} debout{left}";
                 default:
                     if (me.Side < MatchModes.FirstSolo) return $"{Team(s, 0)} {PointsOf(0)}  -  {PointsOf(1)} {Team(s, 1)}{left}";
                     int best = 0;

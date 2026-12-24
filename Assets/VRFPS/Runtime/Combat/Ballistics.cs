@@ -63,6 +63,7 @@ namespace VRFPS.Combat
         public static void Pellet(WeaponSpec spec, Vector3 origin, Vector3 direction, ICombatant shooter, ulong shooterId,
             List<Vector3> points, List<Vector3> normals, List<byte> kinds)
         {
+            foreach (var c in s_all) if (c is Bot b && c != shooter && shooter != null && Enemies(shooter, c)) b.ServerHears(origin);
             bool wall = Scenery(origin, direction, MaxRange, out var hit);
             float reach = wall ? hit.distance : MaxRange;
             ICombatant body = null;

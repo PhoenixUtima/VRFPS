@@ -68,7 +68,7 @@ namespace VRFPS.Core
         static readonly float[] SupportWrap = { 58f, 72f, 40f, 62f, 74f, 40f, 66f, 76f, 42f };
         static readonly float[] SupportIndexRest = { 50f, 62f, 36f };
         static readonly float[] SupportIndexPulled = { 58f, 76f, 46f };
-        static readonly float[] SupportThumb = { 35f, -25f, 0f, 2f };
+        static readonly float[] SupportThumb = { 14f, -10f, 4f, 6f };
 
         public static void Solve(HandPoseMode mode, HandFlex flex, float[] angles, CrosseFit fit = null)
         {

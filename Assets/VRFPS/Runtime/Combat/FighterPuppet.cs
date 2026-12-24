@@ -53,6 +53,7 @@ namespace VRFPS.Combat
 
         public void Pose(Pose eyes, Quaternion yaw, float armed, float dt)
         {
+            eyes.position += yaw * (Vector3)_feet.Bob; // le corps monte et descend au rythme de ses pas
             PoseGun(eyes, yaw, armed);
             var dims = BodyDims.Reference;
             PoseGlove(_right, HandVisual.CrossePose(Gun, HandSide.Right), HandPoseMode.Crosse);
@@ -60,7 +61,7 @@ namespace VRFPS.Combat
             var (idealL, idealR) = BodySolver.IdealAnkles(eyes, yaw, BodyDims.ReferenceEye, dims, Vector3.zero);
             _feet = FootPlanter.Update(_feet, idealL, idealR, yaw.eulerAngles.y, dt, dims.Factor);
             Body.Apply(BodySolver.Solve(eyes, yaw, BodyDims.ReferenceEye, dims, PlayerBody.GloveWrist(_left), PlayerBody.GloveWrist(_right),
-                Vector3.zero, FeetInput.From(_feet, dims.Factor)), dims, false, false);
+                Vector3.zero, FeetInput.From(_feet, dims.Factor), _feet.Bob.x * 300f), dims, false, false);
         }
 
         /// <summary>Arme au repos (canon vers le sol, en travers), ou levée vers ce qu'il regarde.</summary>
@@ -82,7 +83,7 @@ namespace VRFPS.Combat
         Pose SupportHand()
         {
             if (Gun.SupportHold) return new Pose(Gun.SupportHold.position, HandPoseSnap.UnderGrip(Gun.transform.rotation, -1f));
-            if (Gun.BarrelZone is CapsuleCollider zone) return _left.SupportPose(zone, _support);
+            if (Gun.BarrelZone is CapsuleCollider zone) return _left.SupportPose(zone, _support.position);
             return new Pose(_support.position, Gun.transform.rotation);
         }
 

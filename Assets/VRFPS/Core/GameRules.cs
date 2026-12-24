@@ -22,13 +22,13 @@ namespace VRFPS.Core
         static readonly string[] Goals =
         {
             "On se bat sans fin, sans gagnant.",
-            "Le dernier en vie gagne. « Retours » : combien de fois on revient.",
+            "Tous contre tous, bots compris. « Retours » : combien de fois on revient.",
             "Mets toute l'équipe adverse à terre en même temps.",
-            "Un drapeau au centre : rapporte-le 3 fois à ton abri.",
+            "Tous contre tous : rapporte 3 fois le drapeau du centre à ton abri.",
             "Vole le drapeau adverse et rapporte-le 3 fois à ta base.",
             "Reste seul dans la zone pour marquer. 100 points gagnent.",
             "Tous ensemble contre 10 vagues de bots.",
-            "Une seule vie, et le cercle se referme.",
+            "Deux équipes, une seule vie, et le cercle se referme.",
         };
 
         public static string Name(MatchMode m) => Names[(int)m];
@@ -36,7 +36,15 @@ namespace VRFPS.Core
         public static string Goal(MatchMode m) => Goals[(int)m];
 
         /// <summary>Deux équipes, même sans bots en face.</summary>
-        public static bool TwoTeams(MatchMode m) => m == MatchMode.Teams || m == MatchMode.FlagTeams || m == MatchMode.Hold;
+        public static bool TwoTeams(MatchMode m) => m == MatchMode.Teams || m == MatchMode.FlagTeams || m == MatchMode.Hold || m == MatchMode.BattleRoyale;
+
+        /// <summary>On choisit son arme avant le début, et on la retrouve à chaque retour.</summary>
+        public static bool ChoosesWeapon(MatchMode m) => m != MatchMode.Free && m != MatchMode.Survival && m != MatchMode.BattleRoyale;
+        /// <summary>Celui qui tombe laisse au sol ses armes et ses munitions. Libre et survie : il garde tout.</summary>
+        public static bool DropsAll(MatchMode m) => m != MatchMode.Free && m != MatchMode.Survival;
+        /// <summary>Le nombre de camps vient du mode, pas des adversaires choisis : seule la survie met les bots tous ensemble.</summary>
+        public static Opposition Fit(MatchMode m, Opposition o) => m == MatchMode.Free ? o : m == MatchMode.Survival ? Opposition.PlayersVsBots
+            : o == Opposition.PlayersOnly ? o : Opposition.PlayersAndBots;
         public static bool HasFlags(MatchMode m) => m == MatchMode.FlagSolo || m == MatchMode.FlagTeams;
 
         /// <summary>Points qui font gagner ; 0 : pas de points.</summary>
@@ -63,6 +71,8 @@ namespace VRFPS.Core
         /// <summary>Numéro de place, stable toute la manche : abri de départ, camp en solo.</summary>
         public int Seat;
         public bool Up = true;
+        /// <summary>Équipe choisie, gardée d'une manche à l'autre ; <see cref="MatchModes.Nobody"/> : pas de préférence.</summary>
+        public byte Wanted = MatchModes.Nobody;
         /// <summary>Retours qui lui restent (mêlée).</summary>
         public int Lives;
         public int Deaths, Kills;
@@ -109,6 +119,8 @@ namespace VRFPS.Core
         public Opposition Opposition { get; }
         public int Returns { get; }
 
+        /// <summary>Durée de la préparation de cette manche (s).</summary>
+        public float Prepare { get; set; } = PrepareSeconds;
         public GamePhase Phase { get; private set; }
         public float PhaseSeconds { get; private set; }
         public int Round { get; private set; }
@@ -128,6 +140,8 @@ namespace VRFPS.Core
         /// <summary>Nouvelle manche : tout le monde est à remettre à sa place, en pleine santé.</summary>
         public event Action RoundStarted;
         public event Action PhaseChanged;
+        /// <summary>Ce combattant a changé d'équipe pendant la préparation : à remettre à sa place.</summary>
+        public event Action<Fighter> SideChanged;
         /// <summary>Ce combattant revient.</summary>
         public event Action<Fighter> Returned;
         /// <summary>À annoncer à tous.</summary>
@@ -146,7 +160,7 @@ namespace VRFPS.Core
         public MatchGame(MatchMode mode, Opposition opposition, int returns)
         {
             Mode = mode;
-            Opposition = mode == MatchMode.Survival ? Opposition.PlayersVsBots : opposition;
+            Opposition = MatchModes.Fit(mode, opposition);
             Returns = returns;
         }
 
@@ -202,10 +216,48 @@ namespace VRFPS.Core
                 foreach (var f in _fighters) f.Side = SideFor(f);
                 return;
             }
-            int n = Round; // les équipes changent d'une manche à l'autre
+            // L'équipe demandée d'abord, puis les autres joueurs, puis les bots : chacun dans la moins nombreuse.
+            int blue = 0, red = 0, n = Round; // à égalité, on change d'une manche à l'autre
+            void Put(Fighter f, byte side)
+            {
+                f.Side = side;
+                if (side == 0) blue++; else red++;
+            }
+            foreach (var f in _fighters) if (!f.Bot && f.Wanted < 2) Put(f, f.Wanted);
             foreach (bool bots in new[] { false, true })
                 foreach (var f in _fighters)
-                    if (f.Bot == bots) f.Side = (byte)(n++ % 2);
+                    if (f.Bot == bots && (bots || f.Wanted >= 2)) Put(f, blue == red ? (byte)(n++ % 2) : (byte)(blue < red ? 0 : 1));
+        }
+
+        /// <summary>Un joueur choisit son équipe : tout de suite pendant la préparation, sinon pour la manche suivante.</summary>
+        public bool ChooseSide(ulong id, byte side)
+        {
+            var f = Find(id);
+            if (f == null || f.Bot || side > 1 || !MatchModes.TwoTeams(Mode)) return false;
+            f.Wanted = side;
+            if (Phase != GamePhase.Prepare || f.Side == side) return true;
+            f.Side = side;
+            SideChanged?.Invoke(f);
+            // Un bot de cette équipe prend sa place en face, si les équipes en deviennent plus égales.
+            int here = 0, there = 0;
+            Fighter bot = null;
+            foreach (var o in _fighters)
+            {
+                if (!o.Here) continue;
+                if (o.Side != side) { there++; continue; }
+                here++;
+                if (o.Bot) bot = o;
+            }
+            if (bot == null || here - there < 2) return true;
+            bot.Side = (byte)(1 - side);
+            SideChanged?.Invoke(bot);
+            return true;
+        }
+
+        /// <summary>Tout le monde est prêt : plus que quelques secondes.</summary>
+        public void Hurry(float left = 3f)
+        {
+            if (Phase == GamePhase.Prepare) PhaseSeconds = Mathf.Max(PhaseSeconds, Prepare - left);
         }
 
         public static bool Enemies(byte a, byte b) => a != b;
@@ -289,7 +341,7 @@ namespace VRFPS.Core
             switch (Phase)
             {
                 case GamePhase.Prepare:
-                    if (PhaseSeconds < PrepareSeconds || Lonely) return;
+                    if (PhaseSeconds < Prepare || Lonely) return;
                     Enter(GamePhase.Play);
                     if (Mode == MatchMode.Survival) NextWave();
                     return;

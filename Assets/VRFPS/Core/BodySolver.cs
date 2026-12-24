@@ -27,9 +27,16 @@ namespace VRFPS.Core
         public Vector3 RightAnkle { get; }
         public float LeftYaw { get; }
         public float RightYaw { get; }
+        /// <summary>Bottes penchées (degrés, + talon levé), et bassin descendu pour allonger la foulée (m).</summary>
+        public float LeftPitch { get; }
+        public float RightPitch { get; }
+        public float Drop { get; }
 
-        public FeetInput(Vector3 leftAnkle, Vector3 rightAnkle, float leftYaw, float rightYaw)
+        public FeetInput(Vector3 leftAnkle, Vector3 rightAnkle, float leftYaw, float rightYaw, float leftPitch = 0f, float rightPitch = 0f, float drop = 0f)
         {
+            LeftPitch = leftPitch;
+            RightPitch = rightPitch;
+            Drop = drop;
             LeftAnkle = leftAnkle;
             RightAnkle = rightAnkle;
             LeftYaw = leftYaw;
@@ -37,7 +44,8 @@ namespace VRFPS.Core
         }
 
         public static FeetInput From(in FeetState s, float scale) => new FeetInput(
-            FootPlanter.Ankle(s.Left, scale), FootPlanter.Ankle(s.Right, scale), FootPlanter.FootYaw(s.Left), FootPlanter.FootYaw(s.Right));
+            FootPlanter.Ankle(s.Left, scale), FootPlanter.Ankle(s.Right, scale), FootPlanter.FootYaw(s.Left), FootPlanter.FootYaw(s.Right),
+            s.Left.Pitch, s.Right.Pitch, FootPlanter.HipDrop(s, scale) * scale);
     }
 
     /// <summary>Crosse d'une arme longue tenue : plaque de couche (monde), direction du canon et main forte.</summary>
@@ -213,6 +221,11 @@ namespace VRFPS.Core
             var eyes = head.position;
             Vector3 W(Vector3 local) => eyes + bodyYaw * local;
             var trunk = SolveTrunk(head, bodyYaw, eyeHeight, dims, shoulderTurn, PlatePush(chestOffset));
+            if (feet.HasValue)
+            {
+                trunk.Neck.y -= feet.Value.Drop;
+                trunk.Pelvis.y -= feet.Value.Drop;
+            }
 
             var pose = new BodyPose { Head = head, Lean = trunk.Lean, FloorY = eyes.y - eyeHeight * dims.Factor };
             var torsoRot = bodyYaw * trunk.TorsoRot;
@@ -232,8 +245,8 @@ namespace VRFPS.Core
             float yawDeg = bodyYaw.eulerAngles.y;
             var ideal = feet.HasValue ? default : IdealAnkles(head, bodyYaw, eyeHeight, dims, chestOffset);
             var input = feet ?? new FeetInput(ideal.left, ideal.right, yawDeg, yawDeg);
-            pose.LeftLeg = Leg(-1f, pose.Pelvis, input.LeftAnkle, yawDeg, input.LeftYaw, dims);
-            pose.RightLeg = Leg(1f, pose.Pelvis, input.RightAnkle, yawDeg, input.RightYaw, dims);
+            pose.LeftLeg = Leg(-1f, pose.Pelvis, input.LeftAnkle, yawDeg, input.LeftYaw, input.LeftPitch, dims);
+            pose.RightLeg = Leg(1f, pose.Pelvis, input.RightAnkle, yawDeg, input.RightYaw, input.RightPitch, dims);
             return pose;
         }
 
@@ -400,7 +413,7 @@ namespace VRFPS.Core
             };
         }
 
-        static LegPose Leg(float side, Pose pelvis, Vector3 ankle, float bodyYaw, float footYaw, BodyDims dims)
+        static LegPose Leg(float side, Pose pelvis, Vector3 ankle, float bodyYaw, float footYaw, float footPitch, BodyDims dims)
         {
             var mirror = new Vector3(side, 1f, 1f);
             var hip = pelvis.position + pelvis.rotation * Vector3.Scale(dims.HipFromPelvisTop, mirror);
@@ -414,7 +427,7 @@ namespace VRFPS.Core
                 Hip = hip, Knee = ik.Joint, Ankle = ik.End,
                 Upper = Segment(hip, ik.Joint, pole, forward),
                 Lower = Segment(ik.Joint, ik.End, pole, forward),
-                Foot = Quaternion.Euler(0f, footYaw, 0f),
+                Foot = Quaternion.Euler(footPitch, footYaw, 0f),
             };
         }
 

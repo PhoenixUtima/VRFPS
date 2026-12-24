@@ -12,6 +12,8 @@ namespace VRFPS.Tests
     {
         const float Dt = 1f / 72f;
         const float Ankle = 0.08f;
+        /// <summary>Un pied posé ne traîne jamais plus loin de sa place (m) : jambe tendue, talon levé.</summary>
+        const float Reach = 0.56f;
         static readonly Vector3 HipL = new Vector3(-0.10f, 0f, 0f), HipR = new Vector3(0.10f, 0f, 0f);
 
         /// <summary>Places idéales des chevilles pour un bassin en <paramref name="at"/> (au sol), corps tourné de <paramref name="yaw"/>.</summary>
@@ -75,7 +77,7 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Step_IsAnArc_Of6cm_Lasting025s()
+        public void Step_IsAnArc_Of6cm_OneStepTime()
         {
             var s = Run(default, Vector3.zero, 0f);
             var to = new Vector3(0.40f, 0f, 0f);
@@ -88,7 +90,7 @@ namespace VRFPS.Tests
                 if (s.Left.Stepping) airTime += Dt;
             }
             Assert.AreEqual(FootPlanter.StepLift, maxLift, 0.005f, "levée de 6 cm");
-            Assert.AreEqual(FootPlanter.StepTime, airTime, 2f * Dt, "un pas dure 0,25 s");
+            Assert.AreEqual(FootPlanter.StepTime, airTime, 2f * Dt, "durée d'un pas");
         }
 
         /// <summary>
@@ -118,7 +120,7 @@ namespace VRFPS.Tests
 
         /// <summary>
         /// Stick poussé d'un coup à fond depuis l'arrêt (ou en courant de côté) : aucun pied posé ne reste au-delà de la
-        /// portée de la jambe (±33 cm sous la hanche), dès le premier pas.
+        /// portée de la jambe (<see cref="Reach"/>, talon levé), dès le premier pas.
         /// </summary>
         [Test]
         public void SuddenStart_PlantedFeet_StayWithinLegReach([Values(0.5f, 1f, 2f, 3f, RunRules.Run)] float speed, [Values(0f, 90f)] float heading)
@@ -130,8 +132,8 @@ namespace VRFPS.Tests
                 var at = dir * (speed * t);
                 s = Run(s, at, 0f);
                 var (l, r) = Ideal(at, 0f);
-                if (!s.Left.Stepping) Assert.Less(Flat(FootPlanter.Ankle(s.Left, 1f) - l), 0.33f, $"pied gauche posé trop loin à {t:0.00} s");
-                if (!s.Right.Stepping) Assert.Less(Flat(FootPlanter.Ankle(s.Right, 1f) - r), 0.33f, $"pied droit posé trop loin à {t:0.00} s");
+                if (!s.Left.Stepping) Assert.Less(Flat(s.Left.Planted - l), Reach, $"pied gauche posé trop loin à {t:0.00} s");
+                if (!s.Right.Stepping) Assert.Less(Flat(s.Right.Planted - r), Reach, $"pied droit posé trop loin à {t:0.00} s");
             }
         }
 
@@ -145,15 +147,15 @@ namespace VRFPS.Tests
                 var at = new Vector3(0f, 0f, 2f * t);
                 s = Run(s, at, 0f);
                 var (l, r) = Ideal(at, 0f);
-                // En marche établie (après le démarrage), chaque pied posé reste à portée de jambe (±33 cm sous la hanche).
-                if (t < 0.6f) { plantedL = s.Left.Stepping ? (Vector3?)null : FootPlanter.Ankle(s.Left, 1f); continue; }
-                if (!s.Left.Stepping) Assert.Less(Flat(FootPlanter.Ankle(s.Left, 1f) - l), 0.33f, $"pied gauche trop loin à {t:0.00} s");
-                if (!s.Right.Stepping) Assert.Less(Flat(FootPlanter.Ankle(s.Right, 1f) - r), 0.33f, $"pied droit trop loin à {t:0.00} s");
+                // En marche établie (après le démarrage), chaque pied posé reste à portée de jambe (<see cref="Reach"/>, talon levé).
+                if (t < 0.6f) { plantedL = s.Left.Stepping ? (Vector3?)null : s.Left.Planted; continue; }
+                if (!s.Left.Stepping) Assert.Less(Flat(s.Left.Planted - l), Reach, $"pied gauche trop loin à {t:0.00} s");
+                if (!s.Right.Stepping) Assert.Less(Flat(s.Right.Planted - r), Reach, $"pied droit trop loin à {t:0.00} s");
                 // Un pied posé ne glisse pas : il garde sa place jusqu'à son pas suivant.
                 if (s.Left.Stepping) plantedL = null;
                 else
                 {
-                    var p = FootPlanter.Ankle(s.Left, 1f);
+                    var p = s.Left.Planted;
                     if (plantedL.HasValue) Assert.Less(Vector3.Distance(p, plantedL.Value), 1e-5f, "pied gauche qui glisse");
                     plantedL = p;
                 }
@@ -178,6 +180,49 @@ namespace VRFPS.Tests
             Assert.Less(Vector3.Distance(FootPlanter.Ankle(s.Left, 1f), l), 1e-4f);
             Assert.Less(Vector3.Distance(FootPlanter.Ankle(s.Right, 1f), r), 1e-4f);
             Assert.IsFalse(s.Left.Stepping || s.Right.Stepping);
+        }
+
+        /// <summary>De vraies foulées, pas des petits pas : longues, alternées, talon levé derrière et pointe levée devant.</summary>
+        [TestCase(2f, 0.55f, 0.85f)]
+        [TestCase(RunRules.Run, 0.75f, 1.2f)]
+        public void Strides_AreLong_Alternate_AndRollTheFoot(float speed, float least, float most)
+        {
+            var s = Run(default, Vector3.zero, 0f);
+            float maxPitch = 0f, minPitch = 0f, up = 0f, down = 0f;
+            var landed = new System.Collections.Generic.List<(bool left, float z)>();
+            bool l = false, r = false;
+            for (float t = 0f; t < 5f; t += Dt)
+            {
+                s = Run(s, new Vector3(0f, 0f, speed * t), 0f);
+                if (t > 1.5f)
+                {
+                    if (l && !s.Left.Stepping) landed.Add((true, s.Left.Planted.z));
+                    if (r && !s.Right.Stepping) landed.Add((false, s.Right.Planted.z));
+                    maxPitch = Mathf.Max(maxPitch, s.Left.Pitch);
+                    minPitch = Mathf.Min(minPitch, s.Left.Pitch);
+                    up = Mathf.Max(up, s.Bob.y);
+                    down = Mathf.Min(down, s.Bob.y);
+                }
+                (l, r) = (s.Left.Stepping, s.Right.Stepping);
+            }
+            Assert.Greater(landed.Count, 6);
+            for (int i = 1; i < landed.Count; i++)
+            {
+                Assert.AreNotEqual(landed[i - 1].left, landed[i].left, "un pied puis l'autre");
+                Assert.That(landed[i].z - landed[i - 1].z, Is.InRange(least, most), "longueur du pas");
+            }
+            Assert.Greater(maxPitch, 20f, "talon levé en poussant");
+            Assert.Less(minPitch, -8f, "pose du talon");
+            Assert.That(up - down, Is.InRange(0.02f, 0.08f), "le corps monte et descend");
+        }
+
+        [Test]
+        public void Bob_StopsWithTheWalk()
+        {
+            var s = Run(default, Vector3.zero, 0f);
+            for (float t = 0f; t < 2f; t += Dt) s = Run(s, new Vector3(0f, 0f, 2f * t), 0f);
+            s = Run(s, new Vector3(0f, 0f, 4f), 0f, 1.5f);
+            Assert.Less(s.Bob.magnitude, 0.002f);
         }
 
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;

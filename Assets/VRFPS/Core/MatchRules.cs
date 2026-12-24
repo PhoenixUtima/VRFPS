@@ -32,8 +32,7 @@ namespace VRFPS.Core
             if (mode != MatchMode.Free)
             {
                 if (map == MatchMap.Range) map = MatchMap.AnyCity;
-                if (mode == MatchMode.Survival) opposition = Opposition.PlayersVsBots;
-                else if (opposition == Opposition.Range) opposition = Opposition.PlayersAndBots;
+                opposition = MatchModes.Fit(mode, opposition);
             }
             Mode = mode;
             Returns = Math.Max(0, Math.Min(MatchModes.MaxReturns, returns));
@@ -60,7 +59,7 @@ namespace VRFPS.Core
     {
         public const int MinPlaces = 2, MaxPlaces = 10;
 
-        static readonly string[] OppositionNames = { "Aucun", "J vs Bots", "J vs J/Bots", "J vs J" };
+        static readonly string[] OppositionNames = { "Aucun", "Contre les bots", "Chacun pour soi", "Sans bots" };
         static readonly string[] AccessNames = { "Moi seul", "Réseau local", "Internet" };
 
         static readonly string[] MapNames = { "Stand", "Au hasard", "Clairière", "Hameau", "Bourg", "Dense" };

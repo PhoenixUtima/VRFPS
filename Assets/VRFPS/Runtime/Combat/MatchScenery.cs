@@ -272,6 +272,9 @@ namespace VRFPS.Combat
 
         readonly Dictionary<TextMeshPro, int> _shown = new Dictionary<TextMeshPro, int>();
 
+        /// <summary>Chacun pour soi : chaque bot a sa couleur ; les joueurs gardent leur tenue.</summary>
+        public static Color SoloColor(int seat) => Color.HSVToRGB(seat * 0.381966f % 1f, 0.5f, seat % 2 == 0 ? 0.72f : 0.5f);
+
         void Dress()
         {
             for (int i = 0; i < Director.Fighters.Count; i++)
@@ -279,7 +282,8 @@ namespace VRFPS.Combat
                 var f = Director.Fighters[i];
                 if (!(Director.Body(f.Id) is Component c)) continue;
                 var body = c.GetComponentInChildren<PlayerBody>(true);
-                if (body) body.TeamColor = f.Side < MatchModes.FirstSolo ? Color.Lerp(SideColor(f.Side), Color.gray, 0.25f) : (Color?)null;
+                if (body) body.TeamColor = f.Side < MatchModes.FirstSolo ? Color.Lerp(SideColor(f.Side), Color.gray, 0.25f)
+                    : f.Bot ? SoloColor(f.Seat) : (Color?)null;
             }
         }
     }

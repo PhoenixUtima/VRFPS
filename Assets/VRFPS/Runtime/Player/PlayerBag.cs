@@ -388,6 +388,35 @@ namespace VRFPS.Player
             return true;
         }
 
+        /// <summary>Propriétaire : range ce viseur, sac ouvert ou non ; faux s'il n'y a plus de place.</summary>
+        public bool StoreOptic(Optic optic)
+        {
+            var item = BagItem.OfOptic(optic);
+            if (!IsOwner || optic == Optic.None || !Contents.TryAdd(ref item)) return false;
+            if (IsOpen) RefreshViews();
+            return true;
+        }
+
+        /// <summary>Propriétaire : sort un viseur de cette sorte ; faux s'il n'y en a pas.</summary>
+        public bool TakeOptic(Optic optic)
+        {
+            foreach (var i in Contents.Items)
+            {
+                if (i.Kind != BagKind.Optic || i.Optic != optic) continue;
+                Contents.Remove(i.Serial);
+                if (IsOpen) RefreshViews();
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Début de manche ou retour : plus aucun viseur rangé.</summary>
+        public void DropOptics()
+        {
+            foreach (var i in Contents.Items.Where(i => i.Kind == BagKind.Optic).ToArray()) Contents.Remove(i.Serial);
+            if (IsOpen) RefreshViews();
+        }
+
         /// <summary>Créatif : la page de l'objet rangé s'affiche, à son dernier rang (là où il vient d'arriver).</summary>
         void ShowPageOf(BagItem item)
         {

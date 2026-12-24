@@ -83,7 +83,7 @@ namespace VRFPS.Tests
             yield return Wait(() =>
             {
                 foreach (var (p, _) in LootDirector.Near(Camera.main.transform.position))
-                    if (Vector3.Distance(p, n.At + Vector3.up * LootDirector.CrateHeight) < 0.45f) at = p;
+                    if (Vector3.Distance(p, n.At + Vector3.up * (n.Loose ? 0f : LootDirector.CrateHeight)) < 0.45f) at = p;
                 return at.HasValue;
             }, 5f, "objet affiché " + n.Item.Name);
             found(at.Value);
@@ -92,7 +92,7 @@ namespace VRFPS.Tests
         [UnityTest]
         public IEnumerator Mode_StartsWithAPistol_AndEverythingIsFound()
         {
-            yield return Open(MatchMode.LastStanding, 2);
+            yield return Open(MatchMode.BattleRoyale, 2);
             yield return Wait(() => MatchDirector.Active, 10f, "manche ouverte");
             yield return new WaitForSeconds(0.5f);
 
@@ -134,6 +134,63 @@ namespace VRFPS.Tests
             yield return GoTo(optic, p => at = p);
             Assert.IsTrue(LootDirector.TryTake(HandSide.Left, at, _loadout, rail, _mags));
             Assert.AreEqual((Optic)items[optic].What, rail.Carried(HandSide.Left));
+        }
+
+        /// <summary>Tomber laisse tout au sol, à prendre ; revenir rend l'arme choisie.</summary>
+        [UnityTest]
+        public IEnumerator Fallen_LeavesHisThings_AndComesBackWithTheChosenGun()
+        {
+            yield return Open(MatchMode.LastStanding, 2);
+            yield return Wait(() => MatchDirector.Active, 10f, "manche ouverte");
+            var board = UnityEngine.Object.FindAnyObjectByType<VRFPS.UI.ReadyBoard>();
+            yield return Wait(() => board.Screen && board.Screen.gameObject.activeSelf, 5f, "panneau de préparation");
+            Assert.Less(Vector3.Distance(board.Screen.transform.position, Camera.main.transform.position), 1.6f);
+            Assert.IsTrue(_loadout.Inventory.FindModel(MatchDirector.FirstArm).HasValue);
+            Assert.IsTrue(board.Press("Fusil à pompe"));
+            yield return null; yield return null; yield return null;
+            Assert.IsTrue(_loadout.Inventory.FindModel(WeaponId.Shotgun).HasValue);
+            Assert.IsFalse(_loadout.Inventory.FindModel(MatchDirector.FirstArm).HasValue, "l'une ou l'autre");
+            Assert.AreEqual(BandolierLayout.Capacity, _mags.Server.ChestShells);
+            Assert.IsTrue(board.Press("Prêt"));
+            yield return Wait(() => MatchDirector.Fighting, 6f, "tout le monde est prêt : la manche commence vite");
+
+            Assert.IsFalse(Items.Any(i => i.Loose && !i.Taken));
+            var bot = Bots[0];
+            var at = bot.transform.position;
+            bot.ServerHit(500f, bot.Eyes.position + Vector3.back * 5f);
+            yield return null;
+            var left = Items.Where(i => i.Loose && !i.Taken).ToList();
+            CollectionAssert.AreEquivalent(new[] { LootKind.Weapon, LootKind.Magazine }, left.Select(i => i.Kind));
+            foreach (var i in left) Assert.Less(Vector3.Distance(i.At, at), 1.5f, "à ses pieds");
+            int gun = Items.FindIndex(i => i.Loose && !i.Taken && i.Kind == LootKind.Weapon);
+            Vector3 grab = default;
+            yield return GoTo(gun, p => grab = p);
+            Assert.IsTrue(LootDirector.TryTake(HandSide.Right, grab, _loadout, PlayerAvatar.Local.GetComponent<RailMount>(), _mags));
+            yield return null; yield return null;
+            Assert.IsTrue(Items[gun].Taken);
+
+            var me = PlayerAvatar.Local.GetComponent<PlayerHealth>();
+            me.ServerHit(500f, me.Eyes.position + Vector3.back * 5f);
+            yield return null;
+            Assert.IsTrue(Items.Any(i => i.Loose && !i.Taken && i.Kind == LootKind.Weapon && i.What == (byte)WeaponId.Shotgun), "son fusil à pompe");
+            Assert.IsTrue(Items.Any(i => i.Loose && !i.Taken && i.Kind == LootKind.Shells));
+            yield return Wait(() => !me.Out, 12f, "revenu");
+            yield return null; yield return null; yield return null;
+            CollectionAssert.AreEquivalent(new[] { WeaponId.Pistol, WeaponId.Shotgun }, _loadout.Inventory.All.Select(i => _loadout.Inventory.Get(i).Model), "arme choisie, et rien d'autre");
+        }
+
+        /// <summary>En mêlée, les bots se battent entre eux, sans que le joueur y soit pour rien.</summary>
+        [UnityTest]
+        public IEnumerator Melee_BotsFightEachOther()
+        {
+            yield return Open(MatchMode.LastStanding, 7);
+            yield return Wait(() => MatchDirector.Fighting, 25f, "manche commencée");
+            foreach (var b in Bots) b.Blind = false;
+            float before = Time.timeScale;
+            Time.timeScale = 5f;
+            var game = MatchDirector.Current.Game;
+            yield return Wait(() => game.Fighters.Any(f => f.Bot && f.Kills > 0 && game.Fighters.Any(o => o.Bot && o.Deaths > 0)), 60f, "un bot en abat un autre");
+            Time.timeScale = before;
         }
 
         /// <summary>Le chemin complet du clavier : viser, touche E.</summary>

@@ -23,6 +23,7 @@ namespace VRFPS.Desktop
             var keys = Keyboard.current;
             var mouse = Mouse.current;
             if (keys == null || mouse == null || !Player) return;
+            if (Player.Inspecting) { Inspect(keys, mouse); return; }
             if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
             bool captured = Cursor.lockState == CursorLockMode.Locked && Application.isFocused;
             if (!captured)
@@ -34,6 +35,22 @@ namespace VRFPS.Desktop
                 return;
             }
             Read(keys, mouse);
+        }
+
+        /// <summary>Arme regardée de près : on peut marcher, la souris montre et clique.</summary>
+        void Inspect(Keyboard keys, Mouse mouse)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Player.Fire = Player.Aim = Player.Sprint = false;
+            Player.Move = new Vector2(Axis(keys.dKey, keys.aKey), Axis(keys.wKey, keys.sKey));
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                var at = mouse.position.ReadValue();
+                Player.ClickInspect(new Vector2(at.x, Screen.height - at.y), Screen.width, Screen.height);
+            }
+            if (!keys.iKey.wasPressedThisFrame && !keys.escapeKey.wasPressedThisFrame && !mouse.rightButton.wasPressedThisFrame && !mouse.middleButton.wasPressedThisFrame) return;
+            Player.Inspect();
+            Cursor.lockState = CursorLockMode.Locked;
         }
 
         /// <summary>Applique l'état des touches et de la souris de cette image au joueur.</summary>
@@ -61,6 +78,7 @@ namespace VRFPS.Desktop
             if (keys.bKey.wasPressedThisFrame) Player.BoltCatch();
             if (keys.eKey.wasPressedThisFrame) Player.Interact();
             if (keys.tKey.wasPressedThisFrame) Player.RemoveOptic();
+            if (keys.iKey.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame) Player.Inspect();
             if (keys.gKey.wasPressedThisFrame) Player.Drop();
             if (keys.tabKey.wasPressedThisFrame) Player.Menu();
         }

@@ -8,7 +8,10 @@ namespace VRFPS.Desktop
     /// <summary>Réglages de cette machine (page Réglages du menu) : gardés d'une fois sur l'autre, appliqués au démarrage.</summary>
     public static class Preferences
     {
-        const string VolumeKey = "VRFPS.Volume", MouseKey = "VRFPS.Souris", QualityKey = "VRFPS.Image", HeadsetKey = "VRFPS.Casque";
+        const string VolumeKey = "VRFPS.Volume", MouseKey = "VRFPS.Souris", QualityKey = "VRFPS.Image", HeadsetKey = "VRFPS.Casque", WindowKey = "VRFPS.Fenetre", SteadyKey = "VRFPS.Stable";
+
+        /// <summary>L'image ne suit pas le balancement des pas.</summary>
+        public static bool Steady { get; private set; }
 
         /// <summary>Dernier choix : casque, clavier, ou jamais choisi (null).</summary>
         public static bool? Headset
@@ -18,13 +21,16 @@ namespace VRFPS.Desktop
         }
 
         public static MenuChoices Load() => new MenuChoices(PlayerPrefs.GetInt(VolumeKey, MenuChoices.Default.Volume),
-            PlayerPrefs.GetInt(MouseKey, MenuChoices.Default.Mouse), PlayerPrefs.GetInt(QualityKey, MenuChoices.Default.Quality));
+            PlayerPrefs.GetInt(MouseKey, MenuChoices.Default.Mouse), PlayerPrefs.GetInt(QualityKey, MenuChoices.Default.Quality), PlayerPrefs.GetInt(WindowKey, 0) == 1,
+            PlayerPrefs.GetInt(SteadyKey, 0) == 1);
 
         public static void Save(MenuChoices c)
         {
             PlayerPrefs.SetInt(VolumeKey, c.Volume);
             PlayerPrefs.SetInt(MouseKey, c.Mouse);
             PlayerPrefs.SetInt(QualityKey, c.Quality);
+            PlayerPrefs.SetInt(WindowKey, c.Window ? 1 : 0);
+            PlayerPrefs.SetInt(SteadyKey, c.Steady ? 1 : 0);
             PlayerPrefs.Save();
             Apply(c);
         }
@@ -36,8 +42,32 @@ namespace VRFPS.Desktop
         static void Start()
         {
             s_scale = -1f;
-            if (!Application.isEditor) Apply(Load());
+            if (Application.isEditor) return;
+            Apply(Load());
+            if (!Application.isMobilePlatform && !Application.isBatchMode) new GameObject("Plein écran").AddComponent<FullScreenKey>();
         }
+
+        /// <summary>La ligne de commande impose la taille de l'image (essais côte à côte) : ne pas y toucher.</summary>
+        static readonly bool s_sized = System.Array.Exists(System.Environment.GetCommandLineArgs(), a => a.StartsWith("-screen-"));
+
+        /// <summary>
+        /// Dit au système plein écran ou fenêtre à chaque lancement : Unity rouvrirait sinon le jeu comme il l'a laissé, même après un essai
+        /// en fenêtre.
+        /// </summary>
+        static void Frame(bool window)
+        {
+            var d = Display.main;
+            if (window) UnityEngine.Screen.SetResolution(d.systemWidth * 3 / 4, d.systemHeight * 3 / 4, FullScreenMode.Windowed);
+            else UnityEngine.Screen.SetResolution(d.systemWidth, d.systemHeight, FullScreenMode.FullScreenWindow);
+        }
+
+        public static void ToggleWindow()
+        {
+            var c = Load();
+            Save(new MenuChoices(c.Volume, c.Mouse, c.Quality, !c.Window, c.Steady));
+        }
+
+        static bool? s_window;
 
         static float s_scale = -1f, s_shadows;
         static int s_msaa;
@@ -45,8 +75,11 @@ namespace VRFPS.Desktop
         static void Apply(MenuChoices c)
         {
             AudioListener.volume = c.Volume / 10f;
+            Steady = c.Steady;
             // L'éditeur garderait ces valeurs dans le réglage du projet.
             if (Application.isEditor || Application.isMobilePlatform || GraphicsSettings.currentRenderPipeline is not UniversalRenderPipelineAsset urp) return;
+            if (s_window != c.Window && !(s_sized && s_window == null)) Frame(c.Window);
+            s_window = c.Window;
             if (s_scale < 0f) (s_scale, s_shadows, s_msaa) = (urp.renderScale, urp.shadowDistance, urp.msaaSampleCount);
             urp.renderScale = s_scale * (c.Quality == 0 ? 0.75f : 1f);
             urp.shadowDistance = s_shadows * (c.Quality == 0 ? 0.55f : c.Quality == 2 ? 1.5f : 1f);

@@ -137,7 +137,7 @@ namespace VRFPS.Urban
                 Dress(CityDetail.Of(p), at, turn);
                 yield return null;
             }
-            foreach (var s in plan.Spawns) Put("Départ", CityShelter.Pieces, s.Position, Quaternion.Euler(0f, s.Yaw, 0f));
+            for (int i = 0; i < plan.Spawns.Count; i++) Put("Départ", CityShelter.Of(plan.Seed + i), plan.Spawns[i].Position, Quaternion.Euler(0f, plan.Spawns[i].Yaw, 0f));
             Put("Rues", CityDetail.Streets(plan), Vector3.zero, Quaternion.identity);
             yield return null;
             foreach (var _ in mesher.Build(_root, Materials, _owned)) yield return null;

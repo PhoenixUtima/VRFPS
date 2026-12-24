@@ -255,7 +255,8 @@ namespace VRFPS.Tests
             }
             Assert.Less(_health.Fallen.Torso.position.y, 0.75f, "à terre");
             Assert.Less(_health.Fallen.Head.position.y, 0.75f, "à terre");
-            Assert.Less(Vector3.Distance(eye, _p.Eye.position), 0.01f, "la vue ne bouge pas");
+            Assert.AreEqual(eye.y, _p.Eye.position.y, 0.01f, "la vue ne monte ni ne tombe");
+            Assert.Less(Vector3.Distance(eye, _p.Eye.position), 1.2f, "elle tourne lentement autour du corps");
             Assert.Less(_health.Veil, 0.3f, "image claire");
             yield return Wait(() => !_health.Out, PlayerHealth.OutSeconds + 1f, "revenu");
             yield return null;

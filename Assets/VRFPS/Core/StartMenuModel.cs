@@ -6,7 +6,7 @@ namespace VRFPS.Core
     public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
     public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings }
@@ -131,12 +131,14 @@ namespace VRFPS.Core
                 case StartAction.Headset: return StartOrder.Headset;
                 case StartAction.Keyboard: return StartOrder.Keyboard;
                 case StartAction.OpenSettings: Go(StartPage.Settings); break;
-                case StartAction.Volume: return Adjust(new MenuChoices(Choices.Volume + it.Index, Choices.Mouse, Choices.Quality));
-                case StartAction.Mouse: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse + it.Index, Choices.Quality));
-                case StartAction.Quality: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, it.Index));
-                case StartAction.Opposition: // « Aucun » : pas de manche possible ; la survie n'a que des bots en face
+                case StartAction.Volume: return Adjust(new MenuChoices(Choices.Volume + it.Index, Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady));
+                case StartAction.Mouse: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse + it.Index, Choices.Quality, Choices.Window, Choices.Steady));
+                case StartAction.Quality: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, it.Index, Choices.Window, Choices.Steady));
+                case StartAction.Screen: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, it.Index == 1, Choices.Steady));
+                case StartAction.Steady: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, Choices.Window, it.Index == 1));
+                case StartAction.Opposition: // « Aucun » : pas de manche possible
                     var who = (Opposition)it.Index;
-                    bool keeps = who != Opposition.Range && (Setup.Mode != MatchMode.Survival || who == Opposition.PlayersVsBots);
+                    bool keeps = who != Opposition.Range && MatchModes.Fit(Setup.Mode, who) == who;
                     Change(Setup.With(who, mode: keeps ? Setup.Mode : MatchMode.Free));
                     break;
                 case StartAction.Places: Change(Setup.With(places: Setup.Places + it.Index)); break;
@@ -228,8 +230,16 @@ namespace VRFPS.Core
             for (int i = 0; i < 6; i++)
                 Button(StartAction.Map, MatchRules.Name((MatchMap)i), -0.675f + i * 0.27f, 0.375f, PhotoSize.x, PhotoSize.y, 0.36f, i, (int)Setup.Map == i);
             Words("Adversaires", LabelX, 0.19f, 0.34f, 0.45f);
-            for (int i = 0; i < 4; i++)
-                Button(StartAction.Opposition, MatchRules.Name((Opposition)i), -0.33f + i * 0.33f, 0.19f, 0.31f, h, 0.42f, i, (int)Setup.Opposition == i);
+            if (Setup.Mode == MatchMode.Free)
+                for (int i = 0; i < 4; i++)
+                    Button(StartAction.Opposition, MatchRules.Name((Opposition)i), -0.33f + i * 0.33f, 0.19f, 0.31f, h, 0.38f, i, (int)Setup.Opposition == i);
+            else if (Setup.Mode == MatchMode.Survival) Words("les bots, par vagues", 0.17f, 0.19f, 1.2f, 0.42f);
+            else
+            {
+                // Qui se bat contre qui vient du mode ; reste à dire si des bots complètent.
+                Button(StartAction.Opposition, "Joueurs et bots", -0.165f, 0.19f, 0.64f, h, 0.42f, (int)Opposition.PlayersAndBots, Setup.Opposition == Opposition.PlayersAndBots);
+                Button(StartAction.Opposition, "Joueurs seulement", 0.495f, 0.19f, 0.64f, h, 0.42f, (int)Opposition.PlayersOnly, Setup.Opposition == Opposition.PlayersOnly);
+            }
             Words("Mode", LabelX, 0.09f, 0.34f, 0.45f);
             for (int i = 0; i < MatchModes.Count; i++)
                 Button(StartAction.Mode, MatchModes.Name((MatchMode)i), -0.33f + i % 4 * 0.33f, 0.09f - i / 4 * 0.098f, 0.31f, h, 0.42f, i, (int)Setup.Mode == i);
@@ -265,19 +275,28 @@ namespace VRFPS.Core
                 Button(a, "+", 0.56f, y, 0.13f, 0.11f, 0.7f, 1, enabled: more);
             }
             Words("Réglages", 0f, 0.43f, 1.5f, 0.75f);
-            Stepper(StartAction.Volume, "Volume", Choices.Volume * 10 + " %", 0.27f, Choices.Volume > 0, Choices.Volume < MenuChoices.MaxVolume);
+            Stepper(StartAction.Volume, "Volume", Choices.Volume * 10 + " %", 0.29f, Choices.Volume > 0, Choices.Volume < MenuChoices.MaxVolume);
             if (!InHeadset && !Touch)
-                Stepper(StartAction.Mouse, "Vitesse de la souris", Choices.Mouse.ToString(), 0.13f, Choices.Mouse > MenuChoices.MinMouse, Choices.Mouse < MenuChoices.MaxMouse);
+                Stepper(StartAction.Mouse, "Vitesse de la souris", Choices.Mouse.ToString(), 0.17f, Choices.Mouse > MenuChoices.MinMouse, Choices.Mouse < MenuChoices.MaxMouse);
             if (!Touch)
             {
-                Words("Image", -0.40f, -0.01f, 0.7f, 0.5f);
+                Words("Image", -0.40f, 0.05f, 0.7f, 0.5f);
                 for (int i = 0; i < 3; i++)
-                    Button(StartAction.Quality, MenuChoices.QualityNames[i], 0.02f + i * 0.30f, -0.01f, 0.28f, 0.11f, 0.42f, i, Choices.Quality == i);
-                Words("On joue", -0.40f, -0.15f, 0.7f, 0.5f);
-                Button(StartAction.Headset, "Au casque", 0.06f, -0.15f, 0.36f, 0.11f, 0.42f, selected: InHeadset, enabled: Headset != null || InHeadset);
-                Button(StartAction.Keyboard, "Au clavier", 0.46f, -0.15f, 0.36f, 0.11f, 0.42f, selected: !InHeadset);
+                    Button(StartAction.Quality, MenuChoices.QualityNames[i], 0.02f + i * 0.30f, 0.05f, 0.28f, 0.095f, 0.42f, i, Choices.Quality == i);
+                Words("Écran", -0.40f, -0.06f, 0.7f, 0.5f);
+                Button(StartAction.Screen, "Plein écran", 0.06f, -0.06f, 0.36f, 0.095f, 0.42f, 0, !Choices.Window);
+                Button(StartAction.Screen, "Fenêtre", 0.46f, -0.06f, 0.36f, 0.095f, 0.42f, 1, Choices.Window);
             }
-            Button(StartAction.Back, "Retour", 0f, -0.40f, 0.6f, 0.12f, 0.6f);
+            Words("Vue en marchant", -0.40f, -0.17f, 0.7f, 0.5f);
+            Button(StartAction.Steady, "Vivante", 0.06f, -0.17f, 0.36f, 0.095f, 0.42f, 0, !Choices.Steady);
+            Button(StartAction.Steady, "Stable", 0.46f, -0.17f, 0.36f, 0.095f, 0.42f, 1, Choices.Steady);
+            if (!Touch)
+            {
+                Words("On joue", -0.40f, -0.28f, 0.7f, 0.5f);
+                Button(StartAction.Headset, "Au casque", 0.06f, -0.28f, 0.36f, 0.095f, 0.42f, selected: InHeadset, enabled: Headset != null || InHeadset);
+                Button(StartAction.Keyboard, "Au clavier", 0.46f, -0.28f, 0.36f, 0.095f, 0.42f, selected: !InHeadset);
+            }
+            Button(StartAction.Back, "Retour", 0f, -0.41f, 0.6f, 0.11f, 0.6f);
         }
 
         void LayoutJoin()

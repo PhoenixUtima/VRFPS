@@ -395,7 +395,10 @@ namespace VRFPS.Core
         /// <summary>Dessus de la table, et place du bac, du râtelier et du casier par rapport au joueur (comme au stand).</summary>
         public static readonly Vector3 Crate = new Vector3(-1.35f, 0.9f, 1.3f), Rack = new Vector3(0.8f, 0f, -0.2f), Locker = new Vector3(0.2f, 0f, -1.2f);
 
-        public static readonly CityPiece[] Pieces =
+        /// <summary>Trois sortes de départ : l'abri, la maison écroulée, le bivouac entre un conteneur et des sacs de sable.</summary>
+        public static CityPiece[] Of(int style) => style % 3 == 0 ? Shelter : style % 3 == 1 ? Ruin : Camp;
+
+        static readonly CityPiece[] Shelter =
         {
             Box(CityMat.Concrete, -2.1f, 2.1f, -1.2f, 0f, -2.1f, 2.1f),
             Box(CityMat.Concrete, -2.1f, 2.1f, 0f, 2.4f, -2.1f, -1.9f),
@@ -407,6 +410,44 @@ namespace VRFPS.Core
             Box(CityMat.Wood, -1.86f, -1.78f, 0f, 0.82f, 1.02f, 1.58f),
             Box(CityMat.Wood, -0.9f, -0.82f, 0f, 0.82f, 1.02f, 1.58f),
         };
+
+        static readonly CityPiece[] Table =
+        {
+            Box(CityMat.Wood, -1.88f, -0.8f, 0.82f, 0.9f, 1f, 1.6f),
+            Box(CityMat.Wood, -1.86f, -1.78f, 0f, 0.82f, 1.02f, 1.58f),
+            Box(CityMat.Wood, -0.9f, -0.82f, 0f, 0.82f, 1.02f, 1.58f),
+        };
+
+        static readonly CityPiece[] Ruin = With(
+            Box(CityMat.Concrete, -2.1f, 2.1f, -1.2f, 0f, -2.1f, 2.1f),
+            Box(CityMat.Brick, -2.1f, -0.7f, 0f, 2.3f, -2.1f, -1.85f),
+            Box(CityMat.Brick, -0.7f, 0.5f, 0f, 1.5f, -2.1f, -1.85f),
+            Box(CityMat.Brick, 0.5f, 2.1f, 0f, 0.8f, -2.1f, -1.85f),
+            Box(CityMat.Brick, -2.1f, -1.88f, 0f, 1.9f, -1.85f, -0.4f),
+            Box(CityMat.Brick, -2.1f, -1.88f, 0f, 1.1f, -0.4f, 0.8f),
+            Box(CityMat.Brick, 1.88f, 2.1f, 0f, 1.2f, -1.85f, -0.6f),
+            new CityPiece(CityMat.Wood, new Vector3(-0.9f, 1.55f, -1.2f), new Vector3(0.14f, 0.14f, 2f), new Vector3(38f, 14f, 0f), solid: false),
+            new CityPiece(CityMat.Rubble, new Vector3(1.5f, 0.16f, -1.35f), new Vector3(0.9f, 0.34f, 0.8f), new Vector3(0f, 25f, 0f), shape: CityShape.Taper),
+            new CityPiece(CityMat.Rubble, new Vector3(-0.2f, 0.12f, -1.65f), new Vector3(0.7f, 0.24f, 0.4f), new Vector3(0f, -12f, 0f), shape: CityShape.Taper));
+
+        static readonly CityPiece[] Camp = With(
+            Box(CityMat.Concrete, -2.1f, 2.1f, -1.2f, 0f, -2.1f, 2.1f),
+            Box(CityMat.MetalRust, -2.1f, 2.1f, 0f, 2.3f, -2.1f, -1.75f),
+            Bag(-1.95f, 0.13f, -1f, 0f), Bag(-1.95f, 0.13f, 0.1f, 0f), Bag(-1.95f, 0.38f, -0.45f, 0f), Bag(-1.95f, 0.38f, -1.3f, 0f), Bag(-1.95f, 0.63f, -0.9f, 0f),
+            Bag(1.95f, 0.13f, -1.1f, 0f), Bag(1.95f, 0.13f, 0f, 0f), Bag(1.95f, 0.38f, -0.6f, 0f),
+            Box(CityMat.Planks, 1.1f, 1.75f, 0f, 0.6f, 1.2f, 1.85f),
+            new CityPiece(CityMat.Planks, new Vector3(1.4f, 0.8f, 1.5f), new Vector3(0.45f, 0.4f, 0.45f), new Vector3(0f, 20f, 0f)));
+
+        static CityPiece Bag(float x, float y, float z, float yaw) =>
+            new CityPiece(CityMat.Sandbag, new Vector3(x, y, z), new Vector3(0.36f, 0.26f, 1f), new Vector3(0f, yaw, 0f), shape: CityShape.Pillow);
+
+        static CityPiece[] With(params CityPiece[] pieces)
+        {
+            var all = new CityPiece[pieces.Length + Table.Length];
+            pieces.CopyTo(all, 0);
+            Table.CopyTo(all, pieces.Length);
+            return all;
+        }
 
         static CityPiece Box(CityMat m, float x0, float x1, float y0, float y1, float z0, float z1) =>
             new CityPiece(m, new Vector3(x0 + x1, y0 + y1, z0 + z1) * 0.5f, new Vector3(x1 - x0, y1 - y0, z1 - z0));

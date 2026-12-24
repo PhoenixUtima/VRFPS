@@ -32,13 +32,58 @@ namespace VRFPS.Tests
         // ---------- Camps ----------
 
         [Test]
-        public void VsBots_PlayersTogether_InEveryMode()
+        public void SidesComeFromTheMode_WhateverTheOppositionAsked()
         {
-            for (var m = MatchMode.LastStanding; m <= MatchMode.BattleRoyale; m++)
-            {
-                var g = Play(m, 3, 4, Opposition.PlayersVsBots);
-                Assert.IsTrue(g.Fighters.All(f => f.Side == (f.Bot ? 1 : 0)), m.ToString());
-            }
+            foreach (var who in new[] { Opposition.PlayersVsBots, Opposition.PlayersAndBots })
+                for (var m = MatchMode.LastStanding; m <= MatchMode.BattleRoyale; m++)
+                {
+                    var g = Play(m, 1, 7, who);
+                    if (m == MatchMode.Survival) Assert.IsTrue(g.Fighters.All(f => f.Side == (f.Bot ? 1 : 0)), "survie : ensemble contre les bots");
+                    else if (MatchModes.TwoTeams(m))
+                    {
+                        Assert.AreEqual(4, g.Fighters.Count(f => f.Side == 0), m + " : deux équipes égales");
+                        Assert.AreEqual(4, g.Fighters.Count(f => f.Side == 1), m.ToString());
+                    }
+                    else Assert.AreEqual(8, g.Fighters.Select(f => f.Side).Distinct().Count(), m + " : tous contre tous, bots compris");
+                }
+        }
+
+        [Test]
+        public void ChosenTeam_IsKept_AndBotsEvenOut()
+        {
+            var g = new MatchGame(MatchMode.Teams, Opposition.PlayersAndBots, 0);
+            for (ulong i = 1; i <= 3; i++) g.Join(i, false);
+            for (ulong i = 100; i < 105; i++) g.Join(i, true);
+            g.Start();
+            var moved = new List<ulong>();
+            g.SideChanged += f => moved.Add(f.Id);
+            for (ulong i = 1; i <= 3; i++) Assert.IsTrue(g.ChooseSide(i, 1));
+            Assert.IsTrue(g.Fighters.Where(f => !f.Bot).All(f => f.Side == 1), "tous les trois chez les rouges");
+            Assert.AreEqual(4, g.Fighters.Count(f => f.Side == 0), "les bots rééquilibrent");
+            Assert.IsNotEmpty(moved, "ceux qui changent sont replacés");
+            Run(g, MatchGame.PrepareSeconds + 0.2f);
+            Assert.IsTrue(g.ChooseSide(1, 0));
+            Assert.AreEqual(1, g.Find(1).Side, "pas en pleine manche");
+            foreach (var f in g.Fighters.Where(f => f.Side == 0).ToArray()) g.Down(f.Id, null);
+            Run(g, MatchGame.OverSeconds + 0.4f);
+            Assert.AreEqual(2, g.Round);
+            Assert.AreEqual(0, g.Find(1).Side, "à la manche suivante");
+            Assert.AreEqual(1, g.Find(2).Side, "choix gardé");
+            Assert.AreEqual(4, g.Fighters.Count(f => f.Side == 0));
+        }
+
+        [Test]
+        public void EveryoneReady_StartsSoon()
+        {
+            var g = new MatchGame(MatchMode.Teams, Opposition.PlayersAndBots, 0) { Prepare = 30f };
+            g.Join(1, false);
+            g.Join(100, true);
+            g.Start();
+            Run(g, 1f);
+            Assert.AreEqual(GamePhase.Prepare, g.Phase);
+            g.Hurry();
+            Run(g, 3.2f);
+            Assert.AreEqual(GamePhase.Play, g.Phase);
         }
 
         [Test]

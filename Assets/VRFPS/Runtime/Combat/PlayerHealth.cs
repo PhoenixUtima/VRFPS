@@ -133,7 +133,7 @@ namespace VRFPS.Combat
             if (Fallen) Destroy(Fallen.gameObject);
             var rig = GetComponent<Weapons.WeaponRig>();
             if (_body && _body.Built)
-                Fallen = FallenBody.Create(_body, new[] { rig.ViewIn(HandSide.Left), rig.ViewIn(HandSide.Right) }, _shotFrom.Value, IsOwner ? DeathRules.FallDelay : 0f);
+                Fallen = FallenBody.Create(_body, MatchDirector.Drops ? new Weapons.WeaponView[0] : new[] { rig.ViewIn(HandSide.Left), rig.ViewIn(HandSide.Right) }, _shotFrom.Value, IsOwner ? DeathRules.FallDelay : 0f);
             Hide(true);
             if (!IsOwner) return;
             _fellAt = _cutAt = Time.time;
@@ -237,7 +237,18 @@ namespace VRFPS.Combat
                 _volume.priority = 50f;
                 _volume.sharedProfile = _profile;
             }
-            _color.colorFilter.Override(dark > 0f || Out ? Dark : Hurt);
+            if (Out)
+            {
+                // Couleurs éteintes et contraste dur, dès que l'image revient.
+                _color.colorFilter.Override(Color.Lerp(Color.white, Dark, Veil));
+                _color.saturation.Override(-65f);
+                _color.contrast.Override(22f);
+                _volume.weight = 1f;
+                return;
+            }
+            _color.saturation.Override(0f);
+            _color.contrast.Override(0f);
+            _color.colorFilter.Override(dark > 0f ? Dark : Hurt);
             _volume.weight = Veil;
         }
     }

@@ -530,7 +530,7 @@ namespace VRFPS.EditorTools
                         var frame = left.transform.parent;
                         frame.SetPositionAndRotation(zone.transform.TransformPoint(zone.center) + new Vector3(-0.03f, -0.04f, 0f),
                             Quaternion.LookRotation(Vector3.forward, Vector3.up));
-                        var sp = left.SupportPose(zone, frame);
+                        var sp = left.SupportPose(zone, frame.position);
                         left.transform.SetPositionAndRotation(sp.position, sp.rotation);
                     }
                     VRFPS.Core.HandPoses.Solve(VRFPS.Core.HandPoseMode.Support, new VRFPS.Core.HandFlex(1f, 1f, 1f), angles);
@@ -599,6 +599,72 @@ namespace VRFPS.EditorTools
             Shoot(cam, rowMid + new Vector3(0.4f, 0.4f, 5.6f), rowMid, "body_colors", 40f, 1800, 800);
             foreach (var p in crowd) Object.DestroyImmediate(p);
             Debug.Log("[VRFPS] captures corps OK");
+        }
+
+        /// <summary>Tenue à deux mains : bras, poignet et doigts de la main avant, vus des yeux et de près ; puis une foulée en six images.</summary>
+        public static void CaptureSupport()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.45f, 0.46f, 0.48f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.6f;
+            sun.transform.rotation = Quaternion.Euler(40f, 60f, 0f);
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.transform.localScale = Vector3.one * 3f;
+            ground.GetComponent<Renderer>().sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.5f, 0.5f, 0.48f) };
+            var cam = MakeCamera(new Color(0.42f, 0.44f, 0.47f));
+            var bot = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.BotPath).GetComponent<VRFPS.Combat.Bot>();
+            var one = new VRFPS.Combat.FighterPuppet(Object.Instantiate(bot.Visual.gameObject).transform);
+            foreach (var hand in one.Visual.GetComponentsInChildren<VRFPS.Player.Hands.HandVisual>(true)) hand.Skin.forceMatrixRecalculationPerRender = true;
+            float roll = VRFPS.Core.HandPoseSnap.ClampRoll, tilt = VRFPS.Core.HandPoseSnap.ClampTilt;
+            foreach (var (id, r, k) in SupportShots(roll, tilt))
+            {
+                VRFPS.Core.HandPoseSnap.ClampRoll = r;
+                VRFPS.Core.HandPoseSnap.ClampTilt = k;
+                one.Arm(bot.WeaponPrefabs[(int)id]);
+                for (int i = 0; i < 3; i++) one.Pose(Vector3.zero, Vector2.zero, 1f, 1f / 30f);
+                var at = one.Gun.BarrelZone.transform.TransformPoint(((CapsuleCollider)one.Gun.BarrelZone).center);
+                string name = $"support_{id}_{r:0}_{k:0}";
+                Shoot(cam, at + new Vector3(0f, 0f, 3f), at, "support_essai", 30f);
+                Shoot(cam, new Vector3(0.02f, 1.68f, 0.06f), at + new Vector3(-0.03f, 0f, 0f), name + "_yeux", 62f, 900, 700);
+                Shoot(cam, at + new Vector3(-0.42f, 0.06f, -0.05f), at, name + "_gauche", 42f, 900, 700);
+                Shoot(cam, at + new Vector3(0.38f, -0.16f, 0.12f), at, name + "_droite", 42f, 900, 700);
+                Shoot(cam, at + new Vector3(-1.1f, 0.3f, 1.3f), at + new Vector3(0f, -0.1f, -0.2f), name + "_bras", 40f, 900, 700);
+            }
+            VRFPS.Core.HandPoseSnap.ClampRoll = roll;
+            VRFPS.Core.HandPoseSnap.ClampTilt = tilt;
+
+            one.Arm(bot.WeaponPrefabs[(int)VRFPS.Core.WeaponId.Rifle]);
+            foreach (var (speed, name) in new[] { (2f, "marche"), (4f, "course") })
+            {
+                const float dt = 1f / 60f;
+                for (int i = 0; i < 162; i++)
+                {
+                    var feet = new Vector3(0f, 0f, speed * dt * i - 5f);
+                    one.Pose(feet, Vector2.zero, 0f, dt);
+                    if (i >= 126 && (i - 126) % 6 == 0)
+                        Shoot(cam, feet + new Vector3(3f, 1f, 0.1f), feet + new Vector3(0f, 0.85f, 0.1f), $"pas_{name}_{(i - 126) / 6}", 38f, 600, 800);
+                }
+                one.Plant();
+            }
+            Object.DestroyImmediate(one.Visual.gameObject);
+            Debug.Log("[VRFPS] captures tenue OK");
+        }
+
+        /// <summary>« .superpowers/tenue.txt » (lignes « tour inclinaison ») : réglages à comparer ; sinon les trois armes longues.</summary>
+        static IEnumerable<(VRFPS.Core.WeaponId, float, float)> SupportShots(float roll, float tilt)
+        {
+            const string tries = ".superpowers/tenue.txt";
+            if (File.Exists(tries))
+                foreach (var line in File.ReadAllLines(tries))
+                {
+                    var p = line.Split(' ');
+                    yield return (VRFPS.Core.WeaponId.Rifle, float.Parse(p[0]), float.Parse(p[1]));
+                }
+            else
+                foreach (var id in new[] { VRFPS.Core.WeaponId.Rifle, VRFPS.Core.WeaponId.Shotgun, VRFPS.Core.WeaponId.Sniper }) yield return (id, roll, tilt);
         }
 
         /// <summary>Fusil à pompe (E8) : pompe au repos puis tirée de 8,5 cm, fenêtre de chargement vue de dessous.</summary>

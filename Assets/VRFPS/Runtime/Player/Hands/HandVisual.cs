@@ -101,7 +101,6 @@ namespace VRFPS.Player.Hands
                 if (grip.GripHand == Side && view.GripPoint) mode = HandPoseMode.Crosse;
                 else if (grip.BarrelHand == Side && (view.SupportHold || view.BarrelZone is CapsuleCollider)) mode = HandPoseMode.Support;
             }
-            if (mode != HandPoseMode.Support) _barrelSideKnown = false; // prochaine prise : côté de la main réelle
 
             var frame = transform.parent;
             if (mode != HandPoseMode.Free && frame)
@@ -109,7 +108,7 @@ namespace VRFPS.Player.Hands
                 var world = mode == HandPoseMode.Crosse ? CrossePose(view, Side)
                     : view.SupportHold // pistolet : poing sous la poignée, fixe par rapport à l'arme
                         ? new Pose(view.SupportHold.position, HandPoseSnap.UnderGrip(view.transform.rotation, Side == HandSide.Right ? 1f : -1f))
-                        : SupportPose((CapsuleCollider)view.BarrelZone, frame);
+                        : SupportPose((CapsuleCollider)view.BarrelZone, frame.position);
                 _attachedPos = frame.InverseTransformPoint(world.position);
                 _attachedRot = Quaternion.Inverse(frame.rotation) * world.rotation;
             }
@@ -156,23 +155,15 @@ namespace VRFPS.Player.Hands
             return new Pose(view.GripPoint.position + rot * CrosseFit.OffsetFor(view.HandFit, side), rot);
         }
 
-        bool _barrelReversed, _barrelSideKnown;
-
-        /// <summary>Pose de soutien : collée au point de l'axe du garde-main le plus proche de la manette.</summary>
-        public Pose SupportPose(CapsuleCollider zone, Transform frame)
+        /// <summary>Pose de soutien : au point de l'axe du garde-main le plus proche de <paramref name="near"/> (la manette).</summary>
+        public Pose SupportPose(CapsuleCollider zone, Vector3 near)
         {
             HandPoseSnap.CapsuleAxis(zone.center, zone.direction, zone.height, zone.radius, out var a, out var b);
             var zt = zone.transform;
             var s = zt.lossyScale;
             float radius = zone.radius * Mathf.Max(Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y)), Mathf.Abs(s.z));
-            if (!_barrelSideKnown)
-            {
-                _barrelReversed = Vector3.Dot(frame.up, zt.TransformDirection(b - a)) < 0f;
-                _barrelSideKnown = true;
-            }
-            return HandPoseSnap.OnBarrel(zt.TransformPoint(a), zt.TransformPoint(b), frame.position, frame.rotation,
-                Mathf.Max(0f, radius * SupportRadiusFactor - HandPoses.FistRadius), Side == HandSide.Right ? 1f : -1f,
-                ref _barrelReversed);
+            return HandPoseSnap.Clamp(zt.TransformPoint(a), zt.TransformPoint(b), near, zt.rotation,
+                Mathf.Max(0f, radius * SupportRadiusFactor - HandPoses.FistRadius), Side == HandSide.Right ? 1f : -1f);
         }
 
         /// <summary>Oriente les os d'après des angles de pose (<see cref="HandJoint"/>).</summary>

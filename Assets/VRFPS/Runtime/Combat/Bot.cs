@@ -51,7 +51,8 @@ namespace VRFPS.Combat
         BotBrain _brain;
         NavMeshAgent _agent;
         FighterPuppet _puppet;
-        ICombatant _target;
+        ICombatant _target, _glimpsed;
+        float _glimpsedFor;
         Vector3 _lastSeen;
         float _lastSeenAt = float.NegativeInfinity, _nextLook, _nextMove, _upAt;
         Vector2 _shownLook;
@@ -141,7 +142,7 @@ namespace VRFPS.Combat
             if (down && !_benched.Value && _puppet.Body.Built)
             {
                 if (Fallen) Destroy(Fallen.gameObject);
-                Fallen = FallenBody.Create(_puppet.Body, new[] { Gun }, _shotFrom.Value, 0f);
+                Fallen = FallenBody.Create(_puppet.Body, MatchDirector.Drops ? new WeaponView[0] : new[] { Gun }, _shotFrom.Value, 0f);
                 Destroy(Fallen.gameObject, CorpseSeconds);
             }
             Visual.gameObject.SetActive(!down);
@@ -165,7 +166,11 @@ namespace VRFPS.Combat
 
         public void ServerHit(float damage, Vector3 from, ICombatant shooter = null)
         {
-            if (!_vitality.Hit(damage, Time.time)) return;
+            if (!_vitality.Hit(damage, Time.time))
+            {
+                if (shooter != null) ServerHears(from);
+                return;
+            }
             _shotFrom.Value = from;
             _benched.Value = false;
             Stop();
@@ -219,16 +224,33 @@ namespace VRFPS.Combat
             else if (now >= _nextLook)
             {
                 _nextLook = now + LookEvery;
-                _target = Nearest();
+                var seen = Nearest();
+                _glimpsedFor = seen != null && ReferenceEquals(seen, _glimpsed) ? _glimpsedFor + LookEvery : 0f;
+                _glimpsed = seen;
+                // De loin, il lui faut un moment pour remarquer quelqu'un ; celui qu'il vise déjà, il ne le perd pas.
+                _target = seen != null && (ReferenceEquals(seen, _target)
+                    || _glimpsedFor >= BotBrain.NoticeSeconds(_skill, Vector3.Distance(seen.Eyes.position, Eyes.position))) ? seen : null;
             }
             if (_target != null && !_target.Alive) _target = null;
             if (_target != null) { _lastSeen = Chest(_target); _lastSeenAt = now; }
+            else if (!Blind && _glimpsed != null && _glimpsed.Alive) { _lastSeen = Chest(_glimpsed); _lastSeenAt = now; } // quelque chose a bougé là : il s'y tourne
             Walk(now);
             Look();
             if (_brain.Tick(now, _target != null)) Shoot(now);
         }
 
         static Vector3 Chest(ICombatant c) => c.Eyes.position + Vector3.down * 0.4f;
+
+        /// <summary>Accroupi on se voit moins ; quelqu'un de déjà visé se suit de plus loin.</summary>
+        float Visibility(ICombatant c) => (c.Eyes.position.y - c.FeetY < 1.25f ? _skill.CrouchFactor : 1f) * (ReferenceEquals(c, _target) ? 1.35f : 1f);
+
+        /// <summary>Hôte : un adversaire vient de tirer de là. Occupé à rien, il se tourne et va voir.</summary>
+        public void ServerHears(Vector3 shot)
+        {
+            if (_down.Value || Blind || _target != null || (shot - transform.position).sqrMagnitude > _skill.HearShot * _skill.HearShot) return;
+            _lastSeen = shot;
+            _lastSeenAt = Time.time;
+        }
 
         ICombatant Nearest()
         {
@@ -239,7 +261,7 @@ namespace VRFPS.Combat
             {
                 if (ReferenceEquals(c, this) || !c.Alive || !Ballistics.Enemies(this, c)) continue;
                 float d = Vector3.Distance(c.Eyes.position, eyes.position);
-                if (d >= bestDistance || !BotBrain.CanNotice(_skill, eyes, c.Eyes.position)) continue;
+                if (d >= bestDistance || !BotBrain.CanNotice(_skill, eyes, c.Eyes.position, Visibility(c))) continue;
                 if (!Ballistics.Clear(eyes.position, Chest(c)) && !Ballistics.Clear(eyes.position, c.Eyes.position)) continue;
                 best = c;
                 bestDistance = d;
@@ -331,6 +353,7 @@ namespace VRFPS.Combat
             Vector3 to;
             if (armed) to = _lastSeen - Eyes.position;
             else if (Seeking >= 0 && _takeAt > 0f && LootDirector.Current) to = LootDirector.Current[Seeking].At + Vector3.up * LootDirector.CrateHeight - Eyes.position;
+            else if (Time.time - _lastSeenAt < 1.5f) to = _lastSeen - Eyes.position; // d'où vient ce tir ?
             else if (_agent.velocity.sqrMagnitude > 0.05f) to = Vector3.ProjectOnPlane(_agent.velocity, Vector3.up);
             else return;
             var want = Quaternion.LookRotation(to).eulerAngles;

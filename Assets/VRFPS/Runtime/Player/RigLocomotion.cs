@@ -31,6 +31,32 @@ namespace VRFPS.Player
 
         void Awake() => _cc = GetComponent<CharacterController>();
 
+        /// <summary>Au casque, part du balancement du corps que la vue suit : assez pour sentir ses pas, assez peu pour ne pas être malade.</summary>
+        const float HeadsetBob = 0.45f;
+        Transform _offset;
+        Vector2 _bob;
+
+        void LateUpdate()
+        {
+            if (!Head || VRFPS.UI.HudEye.Centered) return; // au clavier : DesktopPlayer s'en charge
+            if (!_offset)
+            {
+                var origin = GetComponent<Unity.XR.CoreUtils.XROrigin>();
+                if (!origin || !origin.CameraFloorOffsetObject) return;
+                _offset = origin.CameraFloorOffsetObject.transform;
+            }
+            // Seulement en marchant au joystick : dans sa pièce, la vraie tête bouge déjà.
+            var me = VRFPS.Net.PlayerAvatar.Local;
+            bool walks = me && Inputs && !Inputs.Suspended && !VRFPS.Desktop.Preferences.Steady && Inputs.Move.magnitude >= Deadzone;
+            var wanted = walks ? me.GetComponent<VRFPS.Net.PlayerBody>().Feet.Bob * HeadsetBob : Vector2.zero;
+            if (wanted == _bob) return;
+            var next = Vector2.MoveTowards(_bob, wanted, 0.2f * Time.deltaTime);
+            var turn = Quaternion.Euler(0f, _heading.Yaw - transform.eulerAngles.y, 0f);
+            _offset.localPosition += turn * (Vector3)(next - _bob);
+            if (next == Vector2.zero) _offset.localPosition = new Vector3(0f, _offset.localPosition.y, 0f);
+            _bob = next;
+        }
+
         void Update()
         {
             if (!Inputs || !Head || Inputs.Suspended) return;

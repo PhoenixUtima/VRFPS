@@ -168,8 +168,11 @@ namespace VRFPS.Weapons
             RackRefusedRpc(item.Value);
         }
 
-        /// <summary>Hôte, début de manche : ce joueur n'a plus qu'un pistolet à l'étui, sans viseur.</summary>
-        public void ServerStartKit()
+        /// <summary>
+        /// Hôte, début de manche : ce joueur n'a plus qu'un pistolet à l'étui, sans viseur, et dans le dos l'arme choisie
+        /// (<paramref name="main"/>), avec de quoi la recharger.
+        /// </summary>
+        public void ServerStartKit(WeaponId main = WeaponId.Pistol)
         {
             foreach (var w in DroppedWeapon.On(NetworkManager).ToArray())
                 if (w.Carrier == OwnerClientId) { ForgetAmmo(w.Item); w.NetworkObject.Despawn(true); }
@@ -177,29 +180,39 @@ namespace VRFPS.Weapons
                 if (o.OwnerPlayer == OwnerClientId) o.NetworkObject.Despawn(true);
             var mags = GetComponent<PlayerMagazines>();
             if (mags) mags.ServerStartKit();
-            StartKitRpc();
+            StartKitRpc((byte)main);
+            if (!mags || main == WeaponId.Pistol) return;
+            var ammo = WeaponCatalog.Get(main).Ammo;
+            if (ammo == AmmoType.Shell12) mags.ServerGiveShells(BandolierLayout.Capacity);
+            else for (int i = 0; i < 2; i++) mags.ServerGiveMag(ammo);
+            mags.ServerGiveMag(AmmoType.Pistol9);
         }
 
         [Rpc(SendTo.Owner)]
-        void StartKitRpc()
+        void StartKitRpc(byte main)
         {
             var rail = GetComponent<VRFPS.Sights.RailMount>();
             foreach (var h in BothHands.Sides) if (rail && rail.Carried(h).HasValue) rail.CancelCarry(h);
-            var pistol = Inventory.FindModel(WeaponId.Pistol);
+            GetComponent<VRFPS.Player.PlayerBag>()?.DropOptics();
+            var kit = main == (byte)WeaponId.Pistol ? new[] { WeaponId.Pistol } : new[] { WeaponId.Pistol, (WeaponId)main };
+            var kept = kit.Select(Inventory.FindModel).ToArray();
             foreach (var item in Inventory.All.ToArray())
             {
                 Held.Remove(item);
-                if (item != pistol) { Inventory.Remove(item); ReturnedToRackRpc(item.Value); }
+                if (!kept.Contains(item)) { Inventory.Remove(item); ReturnedToRackRpc(item.Value); }
                 else Inventory.Stow(item);
             }
-            if (!pistol.HasValue)
+            for (int i = 0; i < kit.Length; i++)
             {
-                var made = WeaponState.CreateDefault(Ids.Next(), WeaponCatalog.Get(WeaponId.Pistol));
-                Inventory.TryAdd(made, HandSide.Right);
-                Inventory.Stow(made.Item);
-                pistol = made.Item;
+                if (!kept[i].HasValue)
+                {
+                    var made = WeaponState.CreateDefault(Ids.Next(), WeaponCatalog.Get(kit[i]));
+                    Inventory.TryAdd(made, HandSide.Right);
+                    Inventory.Stow(made.Item);
+                    kept[i] = made.Item;
+                }
+                Inventory.Get(kept[i].Value).Optic = Optic.None;
             }
-            Inventory.Get(pistol.Value).Optic = Optic.None;
             Publish();
         }
 

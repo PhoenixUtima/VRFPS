@@ -461,7 +461,7 @@ namespace VRFPS.Desktop
             }
             var h = _loadout.SoleItem.HasValue ? FreeHand : GunHand;
             if (_loadout.SoleItem.HasValue) DropSupport();
-            yield return MoveHand(h, () => new Pose(point, Eye.rotation), 0.2f);
+            yield return MoveHand(h, () => new Pose(point, Upright(h, Eye.rotation)), 0.2f);
             _pad.SetGrip(h, true);
             yield return null;
             if (!_loadout.HandFree(h))
@@ -471,7 +471,8 @@ namespace VRFPS.Desktop
                 yield return TakeInHands(h);
                 yield break;
             }
-            if (HoldsAnything(h)) { Say("E : poser ou monter"); yield break; }
+            if (_rail.Carried(h).HasValue) { yield return PutAway(h); yield break; } // monté si l'arme n'en a pas, sinon rangé
+            if (HoldsAnything(h)) { Say("E : poser"); yield break; }
             _pad.SetGrip(h, false);
             yield return new WaitForSeconds(0.15f); // bouton ou caisse : le contact suffit
             if (_loadout.SoleItem.HasValue) yield return Support();
@@ -492,6 +493,7 @@ namespace VRFPS.Desktop
                     return new Pose(at.position - _rail.CarriedOffset(h), at.rotation);
                 });
             }
+            else if (_rail.Carried(h) is Optic spare && _bag.StoreOptic(spare)) { _rail.HandOff(h); Say("Viseur rangé (I : voir l'arme de près)"); }
             else if (_chest.Carries(h)) { var type = _chest.CarriedMag(h).Type; yield return MoveHand(h, () => OnBody(PouchPoint(type))); }
             else if (Target(out _) is Vector3 p) yield return MoveHand(h, () => new Pose(p + Vector3.up * 0.05f, Eye.rotation));
             _pad.SetGrip(h, false);
@@ -518,7 +520,7 @@ namespace VRFPS.Desktop
             yield return null;
             if (!_rail.Busy(h)) { _pad.SetGrip(h, false); Say("Viseur hors d'atteinte"); yield return Support(); yield break; }
             yield return MoveHand(h, () => OnShownWeapon(h, at + Vector3.up * 0.25f), 0.2f);
-            Say("E : poser ou monter");
+            Say("E : remonter ou ranger");
         }
     }
 }

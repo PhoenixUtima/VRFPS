@@ -8,7 +8,7 @@ using VRFPS.UI;
 namespace VRFPS.Combat
 {
     /// <summary>
-    /// Vue à la troisième personne de celui qui tombe : posée d'un coup, fixe, à quelques mètres de son corps, avec le tireur
+    /// Vue à la troisième personne de celui qui tombe : posée d'un coup, à hauteur fixe, à quelques mètres de son corps, avec le tireur
     /// indiqué. La vue ne tombe jamais elle-même (nausée au casque) ; le joueur garde la tête libre, ses commandes sont suspendues.
     /// </summary>
     public sealed class DeathView : MonoBehaviour
@@ -36,6 +36,7 @@ namespace VRFPS.Combat
         {
             _inputs = inputs;
             _from = from;
+            _feet = feet;
             _inputs.Suspended = true;
             _walker = inputs.GetComponent<CharacterController>();
             if (_walker) _walker.enabled = false;
@@ -90,8 +91,23 @@ namespace VRFPS.Combat
         static float Room(Vector3 from, Vector3 way, float length) =>
             Physics.SphereCast(from, 0.25f, way, out var hit, length, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.distance : length;
 
+        /// <summary>À l'écran, la vue tourne lentement autour du corps ; au casque elle reste fixe (nausée).</summary>
+        const float OrbitPerSecond = 5f;
+        Vector3 _feet;
+
+        void Orbit()
+        {
+            if (!_desktop || !_inputs || Watching) return;
+            var rig = _inputs.transform;
+            var eye = _inputs.Head.position;
+            var to = Quaternion.Euler(0f, OrbitPerSecond * Time.deltaTime, 0f) * (eye - _feet) + _feet - eye;
+            if (Room(eye, to.normalized, 0.3f) < 0.3f) return; // un mur
+            rig.RotateAround(_feet, Vector3.up, OrbitPerSecond * Time.deltaTime);
+        }
+
         void LateUpdate()
         {
+            Orbit();
             if (!_label || !_inputs) return;
             var eye = _inputs.Head.position;
             var to = _from + Vector3.up * 0.4f - eye;
