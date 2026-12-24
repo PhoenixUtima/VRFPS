@@ -202,8 +202,11 @@ namespace VRFPS.Tests
                 yield return null;
                 yield return Wait(() => !player.Busy, 5f, "geste précédent fini");
                 player.LookAt(at);
+                yield return null;
+                var eye = player.Eye;
+                string seen = $" ; proposé {player.CanTake}, à {Vector3.Distance(eye.position, at):0.00} m, écart {Vector3.Angle(eye.forward, at - eye.position):0}°, joueur à terre {MatchDirector.Current && !MatchDirector.Active}";
                 player.Interact();
-                yield return Wait(() => Items[i].Taken, 4f, "pris au clavier : " + items[i].Item.Name + ", " + player.Toast);
+                yield return Wait(() => Items[i].Taken, 4f, "pris au clavier : " + items[i].Item.Name + ", " + player.Toast + seen);
             }
             Assert.AreEqual((WeaponId)items.First(n => n.Kind == LootKind.Weapon).What, _loadout.SoleModel);
             Assert.AreEqual(LootRules.ShellsPerBox, _mags.Server.ChestShells);
