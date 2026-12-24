@@ -29,7 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Exposure: 0.012
+    - _Exposure: 0.03
     - _Haze: 0.05
     - _Max: 20
     - _Rotation: 13.120008

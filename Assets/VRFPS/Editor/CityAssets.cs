@@ -114,6 +114,30 @@ namespace VRFPS.EditorTools
         // ---------- Captures ----------
 
         /// <summary>Arbres côte à côte, puis quatre villes : vue du ciel, vue oblique et à hauteur d'homme. Écrit dans .superpowers/shots.</summary>
+        /// <summary>La même rue aux six heures du jour, dans la vraie scène de jeu.</summary>
+        public static void CaptureHours()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
+            foreach (var root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                if (root.name == "Decor" || root.name == "Range" || root.name == "AmbientDust") root.SetActive(false);
+            var city = Object.FindAnyObjectByType<City>();
+            var plan = new CityPlan(4 + (int)CityStyle.Dense, CityStyle.Dense);
+            city.BuildNow(plan);
+            var time = Object.FindAnyObjectByType<VRFPS.Range.TimeOfDay>();
+            time.Floodlights = null;
+            var cam = VisualPreview.MakeCamera(Color.black);
+            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.farClipPlane = 2000f;
+            cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            var from = City.Center + new Vector3(4f, plan.Terrain.Height(4f, -70f) + 9f, -70f);
+            VisualPreview.Shoot(cam, from, from + Vector3.forward, "warmup", 60f, 64, 64);
+            foreach (VRFPS.Core.DayPreset hour in System.Enum.GetValues(typeof(VRFPS.Core.DayPreset)))
+            {
+                time.Apply(hour);
+                VisualPreview.Shoot(cam, from, City.Center + new Vector3(10f, 6f, 0f), "hour_" + hour, 75f, 1600, 900);
+            }
+        }
+
         public static void Capture()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

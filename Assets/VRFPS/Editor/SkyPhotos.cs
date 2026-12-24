@@ -16,8 +16,8 @@ namespace VRFPS.EditorTools
             DayPreset.Dawn => (0.6130f, 0.3f, 34f, 0.10f),
             DayPreset.Noon => (0.5950f, 1.1f, 24f, 0.09f),
             DayPreset.Dusk => (0.6047f, 0.36f, 29f, 0.06f),
-            DayPreset.MoonNight => (0.6013f, 0.10f, 40f, 0.10f),
-            DayPreset.DarkNight => (0.7830f, 0.012f, 20f, 0.05f),
+            DayPreset.MoonNight => (0.6013f, 0.30f, 40f, 0.10f),
+            DayPreset.DarkNight => (0.7830f, 0.03f, 20f, 0.05f),
             _ => (0.6384f, 1.25f, 40f, 0.07f),
         };
 
