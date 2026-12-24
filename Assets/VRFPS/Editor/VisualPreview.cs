@@ -597,6 +597,14 @@ namespace VRFPS.EditorTools
             }
             var rowMid = new Vector3(0f, 0.95f, 0f);
             Shoot(cam, rowMid + new Vector3(0.4f, 0.4f, 5.6f), rowMid, "body_colors", 40f, 1800, 800);
+            for (int i = 2; i < 4; i++) // visages, de face et de trois quarts, à portée de main puis à 2 m
+            {
+                var face = new Vector3((i - 3.5f) * 0.75f, VRFPS.Core.BodyDims.ReferenceEye - 0.02f, 0f);
+                var who = i == 2 ? "face_man" : "face_woman";
+                Shoot(cam, face + new Vector3(0f, 0.02f, 0.75f), face, who, 26f, 900, 900);
+                Shoot(cam, face + new Vector3(0.45f, 0.05f, 0.6f), face, who + "_3q", 26f, 900, 900);
+                Shoot(cam, face + new Vector3(0.3f, 0f, 2f), face, who + "_2m", 26f, 900, 900);
+            }
             foreach (var p in crowd) Object.DestroyImmediate(p);
             Debug.Log("[VRFPS] captures corps OK");
         }

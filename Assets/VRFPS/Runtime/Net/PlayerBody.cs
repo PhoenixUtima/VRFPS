@@ -59,6 +59,8 @@ namespace VRFPS.Net
         {
             public Mesh Body, Head, FarBody, FarHead;
             public Material Material;
+            [Tooltip("Tête et casque : texture à eux, plus fine ; vide : celle du corps.")]
+            public Material HeadMaterial;
             public bool Ready => Body && Head && Material;
         }
 
@@ -265,7 +267,8 @@ namespace VRFPS.Net
             _bodySkin.sharedMesh = far ? f.FarBody : f.Body;
             _headSkin.sharedMesh = far ? f.FarHead : f.Head;
             if (!changed) return;
-            _bodySkin.sharedMaterial = _headSkin.sharedMaterial = f.Material;
+            _bodySkin.sharedMaterial = f.Material;
+            _headSkin.sharedMaterial = f.HeadMaterial ? f.HeadMaterial : f.Material;
             Tint();
         }
 
@@ -467,6 +470,7 @@ namespace VRFPS.Net
                     Body = Load("Fighter" + n + "Body"), Head = Load("Fighter" + n + "Head"),
                     FarBody = Load("Fighter" + n + "BodyFar"), FarHead = Load("Fighter" + n + "HeadFar"),
                     Material = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/VRFPS/Materials/Fighter" + n + ".mat"),
+                    HeadMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/VRFPS/Materials/Fighter" + n + "Head.mat"),
                 };
             }
         }

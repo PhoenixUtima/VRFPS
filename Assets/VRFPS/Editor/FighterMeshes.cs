@@ -26,6 +26,7 @@ namespace VRFPS.EditorTools
                     for (int i = 0; i < 16; i++) binds[b][i / 4, i % 4] = r.ReadSingle();
                 for (int m = 0; m < meshes; m++) MeshKit.Save(Read(r, binds, "Fighter" + n + Groups[m]), $"{BodyMeshBuilder.Folder}/Fighter{n}{Groups[m]}.asset");
                 Material(n);
+                Material(n + "Head");
             }
             AssetDatabase.SaveAssets();
         }

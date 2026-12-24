@@ -1922,6 +1922,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   BagPrefab: {fileID: 6103415407639939785, guid: b0ef7d90efeb9bc488948b4878174069, type: 3}
   HoldSeconds: 3
+  ByGesture: 1
 --- !u!114 &1075015138926420868
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2063,11 +2064,13 @@ MonoBehaviour:
     FarBody: {fileID: 4300000, guid: b8babbe4502e9a549abd99b3e4d3b033, type: 2}
     FarHead: {fileID: 4300000, guid: 5fae123affec5b54e84618a309e6f578, type: 2}
     Material: {fileID: 2100000, guid: d3a3a1886efcfa74380f0bb4007e873f, type: 2}
+    HeadMaterial: {fileID: 2100000, guid: e0bdea2d257c13f4faf507bf18cbe2a0, type: 2}
   - Body: {fileID: 4300000, guid: 2e71d9fd45eb98642bbbf3d8ab7cd968, type: 2}
     Head: {fileID: 4300000, guid: 1eb5c5e1043191b4d832a5c4c8cb220f, type: 2}
     FarBody: {fileID: 4300000, guid: 5397d9ff97145a34687ef5915e3fdb4a, type: 2}
     FarHead: {fileID: 4300000, guid: 4e7dffc366d4e9c49ad747bb20dff2d6, type: 2}
     Material: {fileID: 2100000, guid: 9b09cec051fdd9448ac808708a278534, type: 2}
+    HeadMaterial: {fileID: 2100000, guid: eb2c0f8c3bfaa3947bea8626ad6f1cc1, type: 2}
   Figure: 0
 --- !u!114 &5662429748124562257
 MonoBehaviour:

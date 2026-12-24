@@ -45,6 +45,7 @@ Adresses : `https://ambientcg.com/a/<nom>` et `https://polyhaven.com/a/<nom>`.
 | Homme | Soldier | https://grab3d.com/models/characters/soldier/ |
 | Femme | Female Soldier | https://grab3d.com/models/characters/female-soldier/ |
 
+Deux fichiers par silhouette : le modèle articulé (corps) et le modèle complet, textures 4096 (tête et casque).
 Découpés, allégés et préparés par `tools/combattants.py` (usage en tête du fichier).
 
 ## Logo
