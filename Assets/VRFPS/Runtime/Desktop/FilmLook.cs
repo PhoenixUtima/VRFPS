@@ -26,7 +26,7 @@ namespace VRFPS.Desktop
             lens.intensity.Override(-0.24f);
             lens.scale.Override(1.04f);
             var fringe = _profile.Add<ChromaticAberration>();
-            fringe.intensity.Override(Application.isMobilePlatform ? 0f : 0.22f); // trois lectures de l'image : trop cher sur téléphone
+            fringe.intensity.Override(Application.isMobilePlatform ? 0f : 0.09f); // trois lectures de l'image : trop cher sur téléphone
             var grain = _profile.Add<FilmGrain>();
             grain.type.Override(FilmGrainLookup.Medium1);
             grain.intensity.Override(0.28f);
