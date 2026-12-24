@@ -118,3 +118,8 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 ## Bots et à deux
 - [ ] 4 bots : difficulté, voile rouge quand tu es touché, retour au poste.
 - [ ] Toi au casque qui héberges, une deuxième fenêtre au clavier (`tools\clavier.cmd`) : chacun voit l'autre bouger et tirer.
+
+## Visages et mise à jour (points 30 à 32)
+- [ ] Visages de près au casque : yeux, peau, jointure du cou ; toujours fluide à plusieurs.
+- [ ] Accueil, bouton « Mise à jour » au casque : message lisible, page ouverte sur l'écran du PC.
+- [ ] Téléphone : recharger au doigt (fusil, pompe, précision, pistolet), marcher en même temps, FERMER, ACCROUPI.

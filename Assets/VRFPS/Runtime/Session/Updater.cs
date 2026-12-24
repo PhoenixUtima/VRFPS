@@ -37,6 +37,9 @@ namespace VRFPS.Session
             }
         }
 
+        /// <summary>Essai demandé : la mise à jour part toute seule à l'ouverture du menu.</summary>
+        public static bool Rehearsal => Local != null;
+
         public readonly struct Answer
         {
             /// <summary>Version plus récente que celle-ci ; null : aucune.</summary>

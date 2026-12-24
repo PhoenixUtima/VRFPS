@@ -396,6 +396,7 @@ namespace VRFPS.UI
                 s_update = ask.Result.Found;
             }
             if (s_update != null) Model.OfferUpdate(s_update.Version);
+            if (s_update != null && Updater.Rehearsal) Do(StartOrder.Update);
         }
 
         IEnumerator RunUpdate()
