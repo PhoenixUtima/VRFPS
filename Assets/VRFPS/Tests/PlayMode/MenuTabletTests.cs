@@ -92,6 +92,8 @@ namespace VRFPS.Tests
         /// <summary>Vise ce bouton au laser et donne un coup de gâchette.</summary>
         static IEnumerator Press(GameObject player, TabletButton b)
         {
+            // D'une page à l'autre, on repasse par l'écran de départ.
+            if (b.Kind == TabletButtonKind.Tab && !player.GetComponent<MenuHands>().Tablet.Model.AtHome) yield return Press(player, new TabletButton(TabletButtonKind.Home, 0));
             Aim(player, b);
             yield return null;
             var pointer = player.GetComponent<ScreenPointer>();
@@ -125,6 +127,34 @@ namespace VRFPS.Tests
             Assert.Less(Vector3.Distance(before, t.position), 1e-4f, "fixe dans le monde");
             hands.Toggle();
             Assert.IsFalse(hands.Tablet.IsOpen, "≡ referme");
+        }
+
+        [UnityTest]
+        public IEnumerator Page_GrowsFromItsButton_AndGoesBackIntoIt()
+        {
+            yield return Ready();
+            var tablet = OpenHost();
+            Transform home = tablet.transform.Find("Window/Home"), page = tablet.transform.Find("Window/Page");
+            Assert.IsTrue(home.gameObject.activeSelf && !page.gameObject.activeSelf, "s'ouvre sur l'écran de départ");
+            var card = tablet.transform.InverseTransformPoint(tablet.ButtonCenter(Tab(MenuPage.Objets)));
+            yield return Press(HostObj, Tab(MenuPage.Objets));
+            yield return WaitForConditionOrTimeOut(() => page.gameObject.activeSelf);
+            Assert.Less(page.localScale.x, 0.95f, "encore petite");
+            Assert.Greater(Vector2.Dot(page.localPosition, card), 0f, "elle sort de son bouton");
+            yield return WaitForConditionOrTimeOut(() => page.localScale.x > 0.999f);
+            Assert.Less(page.localPosition.magnitude, 1e-3f);
+            Assert.IsFalse(home.gameObject.activeSelf);
+            yield return Press(HostObj, new TabletButton(TabletButtonKind.Home, 0));
+            yield return WaitForConditionOrTimeOut(() => home.gameObject.activeSelf && Mathf.Abs(home.localScale.x - 1f) < 1e-3f);
+            Assert.IsFalse(page.gameObject.activeSelf);
+            Assert.IsFalse(tablet.TryHit(tablet.ButtonCenter(new TabletButton(TabletButtonKind.Plus, 6)), out var hit, out _) && hit.Kind == TabletButtonKind.Plus, "lignes de la page hors d'atteinte");
+        }
+
+        MenuTablet OpenHost()
+        {
+            var hands = HostObj.GetComponent<MenuHands>();
+            hands.Toggle();
+            return hands.Tablet;
         }
 
         [UnityTest]

@@ -17,6 +17,9 @@ namespace VRFPS.UI
         [Tooltip("Caméra du joueur au clavier ou au doigt.")]
         public Transform View;
 
+        [Tooltip("Dans le dos du joueur : au casque, ces pages restent là où l'on est.")]
+        public bool ScreenOnly;
+
         public bool Has(StartPage page) => Array.IndexOf(Pages, page) >= 0;
     }
 }

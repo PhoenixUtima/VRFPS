@@ -48,10 +48,12 @@ namespace VRFPS.Tests
         public void Home_OffersTheUpdate()
         {
             var m = new StartMenuModel();
-            StartItem Item() => m.Items.First(i => i.Action == StartAction.Update);
+            StartItem Item() => m.Items.First(i => i.Action == StartAction.OpenUpdate);
             Assert.AreEqual("Mise à jour", Item().Label);
             m.OfferUpdate("0.3.0");
             StringAssert.Contains("0.3.0", Item().Label);
+            m.Press(m.Items.ToList().FindIndex(i => i.Action == StartAction.OpenUpdate));
+            Assert.IsTrue(m.Items.Any(i => i.Label.Contains("0.3.0")), "la page dit laquelle");
             Assert.AreEqual(StartOrder.Update, m.Press(m.Items.ToList().FindIndex(i => i.Action == StartAction.Update)));
         }
     }

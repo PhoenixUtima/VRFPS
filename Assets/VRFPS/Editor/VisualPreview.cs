@@ -58,6 +58,12 @@ namespace VRFPS.EditorTools
             Page("join", VRFPS.Core.StartAction.OpenJoin);
             menu.Model.ShowHome();
             Page("settings", VRFPS.Core.StartAction.OpenSettings);
+            Page("controls", VRFPS.Core.StartAction.OpenControls);
+            menu.Model.ShowHome();
+            Page("update", VRFPS.Core.StartAction.OpenUpdate);
+            menu.Model.ShowHome();
+            Page("quit", VRFPS.Core.StartAction.OpenQuit);
+            menu.Model.ShowHome();
             menu.Model.ShowBusy("Démarrage du casque…\nCela peut prendre jusqu'à une minute.");
             Page("busy", null);
             menu.Model.AskHow(5);
@@ -243,9 +249,10 @@ namespace VRFPS.EditorTools
             {
                 Shader.SetGlobalFloat(VRFPS.Range.TimeOfDay.DarknessId, night ? 1f : 0f);
                 if (night) cam.backgroundColor = new Color(0.02f, 0.03f, 0.05f);
-                foreach (var (page, edit) in new[] { (VRFPS.Core.MenuPage.Partie, true), (VRFPS.Core.MenuPage.Munitions, false), (VRFPS.Core.MenuPage.Joueur, false), (VRFPS.Core.MenuPage.Equipement, false), (VRFPS.Core.MenuPage.Armes, false) })
+                foreach (var (page, edit) in new[] { (VRFPS.Core.MenuPage.Partie, true), (VRFPS.Core.MenuPage.Munitions, false), (VRFPS.Core.MenuPage.Objets, true), (VRFPS.Core.MenuPage.Joueur, false), (VRFPS.Core.MenuPage.Equipement, false), (VRFPS.Core.MenuPage.Armes, false) })
                 {
                     tablet.OpenAt(new Pose(Vector3.zero, Quaternion.identity));
+                    if (page == VRFPS.Core.MenuPage.Partie) Shoot(cam, new Vector3(0f, 0f, -0.30f), Vector3.zero, $"menu_tablet_home_{tag}", 60f);
                     tablet.Model.CanEdit = edit;
                     tablet.Model.Press(new VRFPS.Core.TabletButton(VRFPS.Core.TabletButtonKind.Tab, (int)page), VRFPS.Core.SessionValues.Defaults, out _, out _);
                     tablet.SendMessage("Refresh");

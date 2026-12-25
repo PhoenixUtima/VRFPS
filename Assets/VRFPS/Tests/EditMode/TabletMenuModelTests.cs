@@ -20,6 +20,27 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Home_LeadsToEachPage_AndBack()
+        {
+            var m = new TabletMenuModel(true) { CanLeave = true };
+            foreach (var page in new[] { MenuPage.Munitions, MenuPage.Joueur })
+            {
+                m.ShowHome();
+                Assert.IsTrue(m.LeaveShown, "« Retour au menu » dès l'écran de départ");
+                Assert.IsFalse(m.RecalibrateShown);
+                m.Press(new TabletButton(TabletButtonKind.Tab, (int)page), D, out _, out _);
+                Assert.IsFalse(m.AtHome);
+                Assert.AreEqual(page, m.Page);
+                Assert.IsFalse(m.LeaveShown);
+                m.Press(new TabletButton(TabletButtonKind.Home, 0), D, out _, out _);
+                Assert.IsTrue(m.AtHome);
+                Assert.AreEqual(page, m.Page, "le retour rentre dans le bon bouton");
+            }
+            m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Armes), D, out _, out _);
+            Assert.IsTrue(m.AtHome, "page cachée hors créatif");
+        }
+
+        [Test]
         public void Plus_OnEditableRow_RequestsNextValue()
         {
             var m = new TabletMenuModel(true);

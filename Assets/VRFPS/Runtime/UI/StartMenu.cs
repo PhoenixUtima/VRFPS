@@ -25,7 +25,11 @@ namespace VRFPS.UI
         /// <summary>Éclat du bord d'un bouton que rien ne vise.</summary>
         const float Rest = 0.12f;
         /// <summary>Trajet de la caméra d'une page à l'autre (s).</summary>
-        const float GlideSeconds = 0.9f;
+        const float GlideSeconds = 1.1f;
+        /// <summary>En route, la vue s'élargit de cette part puis se resserre ; la page grandit depuis cette part de sa taille.</summary>
+        const float WideOnTheWay = 0.30f, PageFrom = 0.55f;
+        /// <summary>Page qui change sans que l'on bouge, ou au casque : temps pour grandir (s).</summary>
+        const float PageSeconds = 0.35f;
         /// <summary>Le casque choisi la dernière fois repart tout seul après tant de secondes.</summary>
         const int AutoSeconds = 5;
         /// <summary>Bout des doigts devant la manette (m).</summary>
@@ -44,7 +48,9 @@ namespace VRFPS.UI
         static readonly Color Ink = new Color(0.13f, 0.10f, 0.08f), InkOff = new Color(0.45f, 0.40f, 0.33f), InkRed = new Color(0.62f, 0.17f, 0.06f);
         MenuStation _station;
         Pose _from;
-        float _glide = 1f;
+        float _glide = 1f, _pop = 1f;
+        bool _popWithGlide;
+        StartPage? _shownPage;
         readonly float[] _depth = { -1f, -1f };
         bool _opening;
 
@@ -79,6 +85,7 @@ namespace VRFPS.UI
             SessionBootstrap.Request = null;
             Model.Headset = XrStart.Software;
             Model.Touch = TouchControls.Wanted;
+            Model.Installed = Application.version;
             Model.KeyName = i => KeyMap.NameOf((GameKey)i);
             Model.Remember(Preferences.Load());
             if (DesktopMode.Keyboard == false) UseHeadset();
@@ -203,7 +210,7 @@ namespace VRFPS.UI
 
         MenuStation StationOf(StartPage page)
         {
-            foreach (var s in Stations) if (s.Has(page)) return s;
+            foreach (var s in Stations) if (s.Has(page) && (_keyboard || !s.ScreenOnly)) return s;
             return _station ?? (Stations.Length > 0 ? Stations[0] : null); // attente, message : là où l'on est
         }
 
@@ -225,16 +232,33 @@ namespace VRFPS.UI
         void GoToStation()
         {
             var next = StationOf(Model.Page);
-            if (next == null || next == _station) return;
+            if (next == null) return;
+            if (_shownPage != Model.Page)
+            {
+                bool grows = _shownPage.HasValue && Application.isPlaying;
+                _shownPage = Model.Page;
+                _pop = grows ? 0f : 1f;
+                _popWithGlide = _keyboard && next != _station;
+            }
+            if (next == _station) { Pop(0f); return; }
             bool first = _station == null;
             _station = next;
             transform.SetPositionAndRotation(next.Page.position, next.Page.rotation);
-            transform.localScale = next.Page.lossyScale;
+            if (_keyboard) _glide = first ? 1f : 0f; // avant la taille de la page : elle suit le trajet
+            Pop(0f);
             _depth[0] = _depth[1] = -1f;
             if (!_keyboard) return;
             _from = new Pose(Inputs.Head.position, Inputs.Head.rotation);
-            _glide = first ? 1f : 0f;
             if (first) Inputs.Head.SetPositionAndRotation(next.View.position, next.View.rotation);
+        }
+
+        /// <summary>La page sort de sa place en grandissant : avec la caméra qui arrive, ou tout de suite si l'on ne bouge pas.</summary>
+        void Pop(float dt)
+        {
+            if (_station == null) return;
+            _pop = _popWithGlide ? Mathf.Max(_pop, Mathf.Clamp01((_glide - 0.3f) / 0.7f)) : Mathf.Min(1f, _pop + dt / PageSeconds);
+            float u = _pop - 1f;
+            transform.localScale = _station.Page.lossyScale * Mathf.LerpUnclamped(PageFrom, 1f, 1f + 1.9f * u * u * u + 0.9f * u * u);
         }
 
         void Glide()
@@ -246,7 +270,9 @@ namespace VRFPS.UI
             Inputs.Head.SetPositionAndRotation(Vector3.Lerp(_from.position, _station.View.position, k) + _station.View.rotation * sway,
                 Quaternion.Slerp(_from.rotation, _station.View.rotation, k));
             var eye = Inputs.Head.GetComponent<Camera>();
-            if (eye) eye.fieldOfView = eye.aspect >= 1.6f ? 60f : 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(30f * Mathf.Deg2Rad) * 1.6f / eye.aspect);
+            if (!eye) return;
+            float wide = Mathf.Tan(30f * Mathf.Deg2Rad) * Mathf.Max(1f, 1.6f / eye.aspect) * (1f + WideOnTheWay * Mathf.Sin(Mathf.PI * _glide)); // on recule, on plonge
+            eye.fieldOfView = 2f * Mathf.Rad2Deg * Mathf.Atan(wide);
         }
 
         // ---------- Pointeurs ----------
@@ -290,6 +316,7 @@ namespace VRFPS.UI
         void Update()
         {
             Glide();
+            if (_pop < 1f) Pop(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
             if (Model.Version != _shown && _placed) Show();
             if (!Ready) return;
             bool heard = Listen();

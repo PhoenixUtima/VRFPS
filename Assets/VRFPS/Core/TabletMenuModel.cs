@@ -4,7 +4,7 @@ namespace VRFPS.Core
 {
     public enum MenuPage : byte { Partie, Munitions, Objets, Joueur, Equipement, Armes }
 
-    public enum TabletButtonKind : byte { Tab, Minus, Plus, Close, Recall, Recalibrate, Leave }
+    public enum TabletButtonKind : byte { Tab, Minus, Plus, Close, Recall, Recalibrate, Leave, Home }
 
     /// <summary>Bouton de la tablette. <see cref="Index"/> : page pour un onglet, rang de la ligne pour − et +.</summary>
     public readonly struct TabletButton
@@ -76,6 +76,9 @@ namespace VRFPS.Core
         /// <summary>Hôte : change les réglages de la partie. Les réglages personnels se changent toujours.</summary>
         public bool CanEdit { get; set; }
         public MenuPage Page { get; private set; }
+        /// <summary>Écran de départ : un gros bouton par page. <see cref="Page"/> garde alors la dernière page vue.</summary>
+        public bool AtHome { get; private set; }
+        public void ShowHome() => AtHome = true;
         public bool CloseRequested { get; private set; }
 
         /// <summary>Partie en créatif : la page « Armes » (rappel) existe.</summary>
@@ -88,15 +91,15 @@ namespace VRFPS.Core
         public bool PageVisible(MenuPage page) => page != MenuPage.Armes || Creative;
 
         /// <summary>Bouton « Recalibrer la taille » (une action, pas un réglage) : page Joueur, avec les réglages du corps.</summary>
-        public bool RecalibrateShown => Page == MenuPage.Joueur;
+        public bool RecalibrateShown => !AtHome && Page == MenuPage.Joueur;
         public const string RecalibrateLabel = "Recalibrer la taille";
 
         /// <summary>La partie met les bots aux places vides : le réglage ne fait que les compter.</summary>
         public bool BotsFixed { get; set; }
 
-        /// <summary>On peut revenir au menu de démarrage : bouton de la page Partie, en deux appuis.</summary>
+        /// <summary>On peut revenir au menu de démarrage : bouton de l'écran de départ et de la page Partie, en deux appuis.</summary>
         public bool CanLeave { get; set; }
-        public bool LeaveShown => Page == MenuPage.Partie && CanLeave;
+        public bool LeaveShown => (AtHome || Page == MenuPage.Partie) && CanLeave;
         bool _leaveAsked;
         public string LeaveLabel => _leaveAsked ? (CanEdit ? "Fermer la partie ?" : "Quitter ?") : "Retour au menu";
 
@@ -165,7 +168,14 @@ namespace VRFPS.Core
             switch (b.Kind)
             {
                 case TabletButtonKind.Tab:
-                    if (b.Index >= 0 && b.Index < PageCount && PageVisible((MenuPage)b.Index)) Page = (MenuPage)b.Index;
+                    if (b.Index >= 0 && b.Index < PageCount && PageVisible((MenuPage)b.Index))
+                    {
+                        Page = (MenuPage)b.Index;
+                        AtHome = false;
+                    }
+                    return false;
+                case TabletButtonKind.Home:
+                    AtHome = true;
                     return false;
                 case TabletButtonKind.Close:
                     CloseRequested = true;

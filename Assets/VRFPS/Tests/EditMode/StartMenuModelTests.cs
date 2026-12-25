@@ -24,7 +24,7 @@ namespace VRFPS.Tests
             {
                 () => { }, () => Press(m, StartAction.OpenCreate), () => { Press(m, StartAction.Back); Press(m, StartAction.OpenJoin); },
                 () => m.ShowBusy("…"), () => m.ShowMessage("…"),
-                () => { m.ShowHome(); Press(m, StartAction.OpenSettings); }, () => Press(m, StartAction.OpenControls), () => Press(m, StartAction.Bind, 3), () => Press(m, StartAction.Back), () => m.InHeadset = true, () => m.Remember(MenuChoices.Default), () => m.Touch = true,
+                () => { m.ShowHome(); Press(m, StartAction.OpenSettings); }, () => Press(m, StartAction.OpenControls), () => Press(m, StartAction.Bind, 3), () => Press(m, StartAction.Back), () => { m.ShowHome(); Press(m, StartAction.OpenUpdate); }, () => { m.ShowHome(); m.OfferUpdate("9.9.9"); Press(m, StartAction.OpenUpdate); }, () => { m.ShowHome(); Press(m, StartAction.OpenQuit); }, () => { m.ShowHome(); Press(m, StartAction.OpenSettings); }, () => m.InHeadset = true, () => m.Remember(MenuChoices.Default), () => m.Touch = true,
                 () => m.Remember(MenuChoices.Default), () => m.AskHow(), () => { m.Headset = "Meta Quest Link"; m.AskHow(5); },
             };
             foreach (var go in pages)
@@ -83,6 +83,22 @@ namespace VRFPS.Tests
             Press(m, StartAction.OpenSettings);
             m.ShowBusy("…");
             Assert.IsTrue(m.Items.All(i => i.Center.x == 0f));
+        }
+
+        [Test]
+        public void Update_AndQuit_HaveTheirOwnPage()
+        {
+            var m = new StartMenuModel { Installed = "1.2.3" };
+            Assert.AreEqual(StartOrder.None, Press(m, StartAction.OpenUpdate), "ne cherche rien tout seul");
+            Assert.AreEqual(StartPage.Update, m.Page);
+            Assert.IsTrue(m.Items.Any(i => i.Label.Contains("1.2.3")));
+            Assert.AreEqual(StartOrder.Update, Press(m, StartAction.Update));
+            Press(m, StartAction.Back);
+            Assert.AreEqual(StartOrder.None, Press(m, StartAction.OpenQuit), "demande d'abord");
+            Assert.AreEqual(StartPage.Quit, m.Page);
+            Assert.AreEqual(StartOrder.Quit, Press(m, StartAction.Quit));
+            Press(m, StartAction.Back);
+            Assert.AreEqual(StartPage.Home, m.Page);
         }
 
         [Test]

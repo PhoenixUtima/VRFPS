@@ -149,3 +149,7 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - [ ] Le menu grandit en s'ouvrant, sans gêner ; ses boutons répondent tout de suite.
 - [ ] Rien n'est ajouté à la visée au casque : l'arme suit les mains comme avant.
 - [ ] Les bots épaulent leur arme ; en marchant ils tirent moins juste.
+
+## Menus à zoom (2026-12-25, 0.3.4)
+- [ ] Menu ≡ : l'écran de départ se vise bien au laser ; la page qui grandit ne gêne pas.
+- [ ] Accueil : la page grandit sans donner la nausée ; Mise à jour et Quitter s'affichent devant soi.

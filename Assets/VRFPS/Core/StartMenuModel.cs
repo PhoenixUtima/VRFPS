@@ -3,10 +3,10 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls }
+    public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
     public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys }
@@ -77,6 +77,8 @@ namespace VRFPS.Core
 
         /// <summary>Version plus récente trouvée, à installer ; null : aucune connue.</summary>
         public string Update { get; private set; }
+        /// <summary>Version de ce jeu, écrite sur la page Mise à jour.</summary>
+        public string Installed { get; set; } = "";
         public void OfferUpdate(string version) { Update = version; Layout(); }
 
         /// <summary>Première page : au casque ou au clavier ?</summary>
@@ -90,7 +92,9 @@ namespace VRFPS.Core
         void Go(StartPage page)
         {
             // Attente et message s'affichent là où l'on est : au milieu d'une plaque, ou à gauche à l'accueil.
-            if (page == StartPage.Home || page == StartPage.Gate) _middle = -0.28f;
+            // Au casque, quitter et mettre à jour restent à l'accueil : leurs places sont dans le dos.
+            bool behind = page == StartPage.Update || page == StartPage.Quit;
+            if (page == StartPage.Home || page == StartPage.Gate || behind && InHeadset) _middle = -0.28f;
             else if (page != StartPage.Busy && page != StartPage.Message) _middle = 0f;
             Page = page;
             Listening = -1;
@@ -144,6 +148,8 @@ namespace VRFPS.Core
                 case StartAction.Keyboard: return StartOrder.Keyboard;
                 case StartAction.Update: return StartOrder.Update;
                 case StartAction.OpenSettings: Go(StartPage.Settings); break;
+                case StartAction.OpenUpdate: Go(StartPage.Update); break;
+                case StartAction.OpenQuit: Go(StartPage.Quit); break;
                 case StartAction.OpenControls: Go(StartPage.Controls); break;
                 case StartAction.Bind:
                     Listening = it.Index;
@@ -221,8 +227,19 @@ namespace VRFPS.Core
                     Line(StartAction.OpenJoin, "Rejoindre", 0.00f);
                     Line(StartAction.Range, "Stand de tir", -0.14f);
                     Line(StartAction.OpenSettings, "Réglages", -0.265f, 0.09f, 0.5f);
-                    Button(StartAction.Update, Update == null ? "Mise à jour" : "Mise à jour prête : " + Update, _middle, -0.36f, 1.1f, 0.09f, 0.5f, selected: Update != null);
-                    Line(StartAction.Quit, "Quitter", -0.455f, 0.09f, 0.5f);
+                    Button(StartAction.OpenUpdate, Update == null ? "Mise à jour" : "Mise à jour prête : " + Update, _middle, -0.36f, 1.1f, 0.09f, 0.5f, selected: Update != null);
+                    Line(StartAction.OpenQuit, "Quitter", -0.455f, 0.09f, 0.5f);
+                    break;
+                case StartPage.Update:
+                    Note(Update == null ? "Mise à jour" : "La version " + Update + " est prête", 0.14f, 0.7f);
+                    Note("Version installée : " + Installed, 0.03f, 0.45f);
+                    Line(StartAction.Update, Update == null ? "Chercher" : "Installer", -0.13f);
+                    Line(StartAction.Back, "Retour", -0.30f, 0.10f, 0.5f);
+                    break;
+                case StartPage.Quit:
+                    Note("Quitter le jeu ?", 0.14f, 0.7f);
+                    Line(StartAction.Quit, "Quitter", -0.06f);
+                    Line(StartAction.Back, "Rester", -0.23f);
                     break;
                 case StartPage.Create: LayoutCreate(); break;
                 case StartPage.Join: LayoutJoin(); break;

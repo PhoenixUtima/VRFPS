@@ -76,6 +76,13 @@ namespace VRFPS.Tests
             return kinds;
         }
 
+        /// <summary>Au milieu du terrain : là où il apparaît, au hasard, une cible peut se trouver entre le tireur et lui.</summary>
+        Bot InTheOpen(Bot bot)
+        {
+            bot.ServerPlace(_p.transform.position + new Vector3(0f, 0f, 14f), 180f);
+            return bot;
+        }
+
         static Vector3 Chest(Vector3 eyes) => eyes + Vector3.down * 0.45f;
 
         [UnityTest]
@@ -127,7 +134,7 @@ namespace VRFPS.Tests
         public IEnumerator Bot_TakesHits_Falls_AndComesBack()
         {
             yield return SetBots(1, true);
-            var bot = Bots[0];
+            var bot = InTheOpen(Bots[0]);
             var chest = Chest(bot.Eyes.position);
             Assert.AreEqual((byte)ImpactSurface.Body, Fire(WeaponId.Sniper, chest + Vector3.back * 1.5f, chest).Single());
             yield return null;
@@ -151,7 +158,7 @@ namespace VRFPS.Tests
         public IEnumerator Wall_StopsTheShot()
         {
             yield return SetBots(1, true);
-            var bot = Bots[0];
+            var bot = InTheOpen(Bots[0]);
             var chest = Chest(bot.Eyes.position);
             var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
             wall.transform.position = chest + Vector3.back * 0.8f;

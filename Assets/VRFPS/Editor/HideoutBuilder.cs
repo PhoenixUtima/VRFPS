@@ -48,7 +48,7 @@ namespace VRFPS.EditorTools
             {
                 Station("Accueil", MenuSurface.Air, new Pose(new Vector3(-0.72f, 1.62f, 2.2f), Quaternion.identity), 1.55f, new Vector3(0f, 1.65f, -0.1f), Quaternion.identity,
                     StartPage.Home, StartPage.Gate),
-                Table(decor), Radio(decor), Panel(decor),
+                Table(decor), Radio(decor), Panel(decor), Sheet(decor), Terminal(decor), Door(decor),
             };
 
             Fighter("Guetteur", new Vector3(1.62f, 0f, 3.0f), 222f, WeaponId.Rifle, 0, 0, cam.transform);
@@ -205,6 +205,8 @@ namespace VRFPS.EditorTools
             Lamp(new Vector3(0.75f, 2.5f, 1.55f), new Vector3(1.6f, 1.2f, 2.95f), 70f, 5.5f, 0.05f);    // le guetteur
             Lamp(new Vector3(0.2f, 2.4f, -0.1f), new Vector3(1.4f, 1.1f, 0.6f), 62f, 6f, 0.10f);       // la radio
             Lamp(new Vector3(-1.2f, 2.5f, 0.2f), new Vector3(Left, 1.4f, 0.7f), 78f, 4f, 0.06f);      // le tableau
+            Lamp(new Vector3(-1.45f, 2.55f, 2.2f), new Vector3(Left, 1.5f, 2.42f), 74f, 1.5f, 0.05f);  // la feuille des touches
+            Lamp(new Vector3(0f, 2.5f, -0.9f), new Vector3(0f, 1.35f, Back), 95f, 4f, 0.08f);          // la porte et la liaison
 
             var volume = new GameObject("PostProcess").AddComponent<UnityEngine.Rendering.Volume>();
             volume.isGlobal = true;
@@ -282,7 +284,63 @@ namespace VRFPS.EditorTools
                 foreach (int s in new[] { -1, 1 }) foreach (int u in new[] { -1, 1 }) k.Cylinder(Black, new Vector3(s * 0.90f, u * 0.58f, 0f), Quaternion.identity, 0.012f, 0.012f, 0.03f, 0.002f, 6);
             });
             k.Build("Tableau", decor, RangeDecor.MeshDir + "/MenuBoard.asset", Stuff);
-            return Facing("Tableau", MenuSurface.Metal, page, scale, StartPage.Settings, StartPage.Controls);
+            return Facing("Tableau", MenuSurface.Metal, page, scale, StartPage.Settings);
+        }
+
+        /// <summary>Touches : une feuille punaisée sur une planche, plus loin sur le mur de gauche.</summary>
+        static MenuStation Sheet(Transform decor)
+        {
+            const float scale = 0.7f;
+            var page = new Pose(new Vector3(Left + 0.10f, 1.55f, 2.42f), Quaternion.Euler(0f, -90f, 0f));
+            var k = new MeshKit();
+            k.At(page.position, page.rotation, () =>
+            {
+                k.Box(Wood, new Vector3(0f, 0f, 0.045f), new Vector3(1.32f, 0.86f, 0.05f), 0.006f);
+                foreach (int s in new[] { -1, 1 }) foreach (int u in new[] { -1, 1 })
+                    k.Cylinder(Metal, new Vector3(s * 0.585f, u * 0.365f, 0.005f), Quaternion.identity, 0.011f, -0.006f, 0.008f, 0.002f, 12); // punaises
+            });
+            k.Build("Planche", decor, RangeDecor.MeshDir + "/MenuSheet.asset", Stuff);
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            q.name = "Feuille";
+            Object.DestroyImmediate(q.GetComponent<Collider>());
+            q.transform.SetParent(decor, false);
+            q.transform.SetPositionAndRotation(page.position + page.rotation * Vector3.forward * 0.012f, page.rotation);
+            q.transform.localScale = new Vector3(1.22f, 0.77f, 1f);
+            q.GetComponent<MeshRenderer>().sharedMaterial = Materials.Get("MenuSheet", new Color(0.80f, 0.74f, 0.62f), smoothness: 0.06f);
+            return Facing("Feuille", MenuSurface.Paper, page, scale, StartPage.Controls);
+        }
+
+        /// <summary>Mise à jour : un poste de liaison au mur du fond.</summary>
+        static MenuStation Terminal(Transform decor)
+        {
+            const float scale = 0.5f;
+            var page = new Pose(new Vector3(-0.95f, 1.5f, Back + 0.25f), Quaternion.Euler(0f, 180f, 0f));
+            var k = new MeshKit();
+            k.At(page.position, page.rotation, () =>
+            {
+                k.Box(Metal, new Vector3(0f, -0.04f, 0.14f), new Vector3(1.02f, 0.78f, 0.22f), 0.02f);
+                k.Box(Black, new Vector3(0f, 0f, 0.018f), new Vector3(0.88f, 0.56f, 0.020f), 0.006f);
+                for (int i = 0; i < 12; i++) k.Box(Black, new Vector3(-0.36f + i * 0.045f, -0.36f, 0.026f), new Vector3(0.030f, 0.030f, 0.014f), 0.004f); // touches
+                foreach (float x in new[] { 0.30f, 0.38f }) k.Cylinder(Black, new Vector3(x, -0.36f, 0.02f), Quaternion.identity, 0.022f, -0.01f, 0.02f, 0.003f, 16);
+                foreach (float x in new[] { -0.3f, -0.2f, 0.34f }) k.Cylinder(Black, new Vector3(x, 0.34f, 0.16f), Quaternion.Euler(-90f, 0f, 0f), 0.014f, 0f, 1.1f, 0f, 10); // câbles
+            });
+            k.Build("Liaison", decor, RangeDecor.MeshDir + "/MenuTerminal.asset", Stuff);
+            var s = Facing("Liaison", MenuSurface.Metal, page, scale, StartPage.Update);
+            s.ScreenOnly = true;
+            return s;
+        }
+
+        /// <summary>Quitter : la porte.</summary>
+        static MenuStation Door(Transform decor)
+        {
+            const float scale = 0.5f;
+            var page = new Pose(new Vector3(0.9f, 1.42f, Back + 0.13f), Quaternion.Euler(0f, 180f, 0f));
+            var k = new MeshKit();
+            k.At(page.position, page.rotation, () => k.Box(Black, new Vector3(0f, -0.01f, 0.025f), new Vector3(0.70f, 0.40f, 0.030f), 0.006f));
+            k.Build("Écriteau", decor, RangeDecor.MeshDir + "/MenuDoorSign.asset", Stuff);
+            var s = Facing("Porte", MenuSurface.Metal, page, scale, StartPage.Quit);
+            s.ScreenOnly = true;
+            return s;
         }
 
         // ---------- Combattants, armes ----------

@@ -81,10 +81,11 @@ namespace VRFPS.Tests
             var camera = eye.GetComponent<Camera>();
             Assert.Less(Vector3.Angle(eye.forward, _menu.transform.position - eye.position), 25f, "l'accueil est à gauche, la planque à droite");
             var half = StartMenuModel.PanelSize * 0.5f;
-            foreach (var page in new[] { StartAction.OpenCreate, StartAction.Back, StartAction.OpenJoin, StartAction.Back, StartAction.OpenSettings })
+            foreach (var page in new[] { StartAction.OpenCreate, StartAction.Back, StartAction.OpenJoin, StartAction.Back, StartAction.OpenSettings, StartAction.OpenControls, StartAction.Back, StartAction.Back,
+                StartAction.OpenUpdate, StartAction.Back, StartAction.OpenQuit })
             {
                 Press(page);
-                yield return new WaitForSecondsRealtime(1.2f); // la caméra y va
+                yield return new WaitForSecondsRealtime(1.4f); // la caméra y va
                 foreach (var i in _menu.Model.Items.Where(i => i.Button))
                     foreach (int s in new[] { -1, 1 })
                     {
@@ -93,6 +94,32 @@ namespace VRFPS.Tests
                     }
                 foreach (var i in _menu.Model.Items)
                     Assert.IsTrue(Mathf.Abs(i.Center.x) + i.Size.x * 0.5f <= half.x && Mathf.Abs(i.Center.y) + i.Size.y * 0.5f <= half.y, i.Label);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EachButton_HasItsOwnPlace_TheViewWidensThenDives()
+        {
+            var eye = _menu.Inputs.Head.GetComponent<Camera>();
+            float rest = eye.fieldOfView;
+            var places = new System.Collections.Generic.List<Vector3> { _menu.transform.position };
+            foreach (var open in new[] { StartAction.OpenCreate, StartAction.OpenJoin, StartAction.OpenSettings, StartAction.OpenUpdate, StartAction.OpenQuit })
+            {
+                Press(open);
+                float widest = 0f, smallest = 9f;
+                for (float end = Time.realtimeSinceStartup + 1.4f; Time.realtimeSinceStartup < end;)
+                {
+                    yield return null;
+                    widest = Mathf.Max(widest, eye.fieldOfView);
+                    smallest = Mathf.Min(smallest, _menu.transform.localScale.x);
+                }
+                Assert.Greater(widest, rest + 5f, open + " : la vue s'élargit en route");
+                Assert.AreEqual(rest, eye.fieldOfView, 0.1f, open + " : puis se resserre");
+                Assert.Less(smallest, _menu.transform.localScale.x * 0.8f, open + " : la page grandit");
+                foreach (var p in places) Assert.Greater(Vector3.Distance(p, _menu.transform.position), 0.5f, open + " : sa propre place");
+                places.Add(_menu.transform.position);
+                Press(StartAction.Back);
+                yield return new WaitForSecondsRealtime(1.3f);
             }
         }
 
