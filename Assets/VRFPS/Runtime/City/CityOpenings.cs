@@ -440,7 +440,7 @@ namespace VRFPS.Urban
             for (int i = 0; i < Current._all.Count; i++)
             {
                 var p = Current._all[i];
-                if (p.Kind != OpeningKind.Window || (World(p.Foot) - feet).sqrMagnitude > 9f || !VaultRules.Aims(p, feet - City.Center, toward, out var landing)) continue;
+                if (p.Kind != OpeningKind.Window || Barricades.Blocks(i) || (World(p.Foot) - feet).sqrMagnitude > 9f || !VaultRules.Aims(p, feet - City.Center, toward, out var landing)) continue;
                 float sill = World(p.Foot).y;
                 var to = World(landing);
                 if (!Ballistics.Scenery(new Vector3(to.x, sill + 0.3f, to.z), Vector3.down, 80f, out var ground) || ground.point.y - feet.y > 0.6f) return false;

@@ -91,6 +91,12 @@ namespace VRFPS.Combat
                     reach += 0.01f;
                     continue;
                 }
+                if (wall && door < 0 && s_doors.Count < 8 && Barricades.Of(hit.collider, out int board))
+                {
+                    s_doors.Add((-2 - board, reach, hit.point, hit.normal, BoardRules.Through, ImpactSurface.Wood));
+                    reach += 0.035f;
+                    continue;
+                }
                 if (door < 0 || s_doors.Count >= 6) break;
                 s_doors.Add((door, reach, hit.point, hit.normal, CityPassages.ThroughWood, ImpactSurface.Wood));
                 reach += 0.08f;
@@ -112,6 +118,7 @@ namespace VRFPS.Combat
                 normals.Add(normal);
                 kinds.Add((byte)kind);
                 if (door >= 0) CityOpenings.ServerPierce(door, spec.DamagePerPellet * force, point);
+                else if (door <= -2) Barricades.ServerPierce(-2 - door, spec.DamagePerPellet * force);
                 force *= through;
             }
             CityOpenings.ServerShootGlass(origin, direction, reach);

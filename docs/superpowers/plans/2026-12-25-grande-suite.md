@@ -16,7 +16,7 @@
 | 0.3.8 | Meubles à déplacer ou renverser pour s'abriter (ils réduisent les dégâts) ; chargeurs et munitions en pagaille dans les appartements ; boîtes de munitions vidées balle par balle, chargeur vide regarni à la main ; une arme par main et regarnissage aussi au PC et au téléphone | faite (2026-12-25), à essayer |
 | 0.3.9 | Grenade (vraie explosion, traces qui restent sur le décor) et fumigène (cache des bots ; la vision thermique voit au travers) ; essoufflement (sans barre : plus on court, plus on l'entend, jusqu'à un plafond ; ensuite c'est le temps de récupération qui s'allonge) ; bots qui entendent souffle, pas et tirs | faite (2026-12-25), à essayer |
 | 0.4.0 | Relever un coéquipier (casque : zone où poser la main ; PC, téléphone : une touche tenue) ; soins ; plaques de protection à trouver et à poser ; santé affichée sans gêner (casque : au poignet ; PC, téléphone : discrète, dans un coin) | faite (2026-12-25), à essayer |
-| 0.4.1 | Survie : plusieurs types de bots, barricades à fabriquer et réparer avec des matériaux ramassés (casque : vraie planche, vrais coups de marteau ; PC, téléphone : même durée) ; priorités des bots revues | à faire |
+| 0.4.1 | Survie : plusieurs types de bots, barricades à fabriquer et réparer avec des matériaux ramassés (casque : vraie planche, vrais coups de marteau ; PC, téléphone : même durée) ; priorités des bots revues | faite (2026-12-25), à essayer |
 | 0.4.2 | Météo : pluie, brouillard, orage ; gouttes réalistes sur l'image de la caméra, qui coulent et partent avec les mouvements rapides (PC, téléphone ; au casque, seulement si ça ne gêne pas) | à faire |
 | 0.5.0 | Magasin où l'on se déplace, toutes plateformes : points gagnés en partie, armes nouvelles, équipement de départ, textures d'arme, peinture de l'arme, tenue changée devant une glace. **Progression gardée d'une version à l'autre** : fichier versionné hors du jeu installé, avec copie de secours | à faire |
 | 0.5.1 | Voix de proximité ; les bots entendent la voix. Micro jamais allumé sans accord affiché du joueur ; rien d'enregistré | à faire |
@@ -26,3 +26,8 @@ Refusé par lui : donner des ordres aux bots alliés (n° 7). Seulement revoir l
 Points à trancher en route, sans lui : la monnaie est propre à chaque appareil (pas de compte en ligne) ; un joueur seul à terre meurt comme aujourd'hui.
 
 **Publication (décidé par lui le 2026-12-25 au soir : « Suivant on poussera a la fin »)** : ne plus proposer de mettre chaque APK en ligne ; une seule publication à la fin de la suite, en lui redemandant à ce moment-là.
+
+## Ajouté en route
+> Pour la vue sur casque il faut voir pour laisser la possibilité d'avoir la même immersion que sur PC a la volonté du joueur.
+
+Fait en 0.4.2 : réglage « Caméra au casque » (Net, Léger, Complet), Net au départ, à l'accueil et dans le menu ≡. Sans la courbure de l'image ni le balancement de la vue. À voir au casque.

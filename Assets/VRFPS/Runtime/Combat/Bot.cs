@@ -39,13 +39,15 @@ namespace VRFPS.Combat
         /// <summary>Hors du terrain (survie : pas encore son tour), sans corps à terre. Avant <see cref="_down"/>, même raison.</summary>
         readonly NetworkVariable<bool> _benched = new NetworkVariable<bool>();
         readonly NetworkVariable<bool> _down = new NetworkVariable<bool>();
+        /// <summary>Survie : sa sorte. Se reconnaît à la tenue.</summary>
+        readonly NetworkVariable<byte> _kind = new NetworkVariable<byte>();
         /// <summary>Regard : (lacet, tangage) en degrés.</summary>
         readonly NetworkVariable<Vector2> _look = new NetworkVariable<Vector2>();
         /// <summary>Arme levée vers la cible (sinon canon vers le sol).</summary>
         readonly NetworkVariable<bool> _armed = new NetworkVariable<bool>();
 
         readonly Vitality _vitality = new Vitality();
-        readonly BotSkill _skill = new BotSkill();
+        BotSkill _skill = new BotSkill();
         readonly List<Vector3> _points = new List<Vector3>(), _normals = new List<Vector3>();
         readonly List<byte> _kinds = new List<byte>();
         BotBrain _brain;
@@ -75,6 +77,7 @@ namespace VRFPS.Combat
         float _seekSince, _takeAt, _nextSeek;
         /// <summary>Temps d'arrêt devant la caisse, et temps au bout duquel il renonce (s).</summary>
         const float TakeSeconds = 0.9f, GiveUpSeconds = 90f;
+        public BotKind Kind => (BotKind)_kind.Value;
         public bool Down => _down.Value;
         /// <summary>Son dernier corps à terre, sur cette machine.</summary>
         public FallenBody Fallen { get; private set; }
@@ -95,14 +98,35 @@ namespace VRFPS.Combat
         /// <summary>Hôte, début de manche : un pistolet. Il va chercher mieux dans les bâtiments (<see cref="SeekArm"/>).</summary>
         public void ServerStartKit()
         {
-            Take(WeaponId.Pistol);
+            ServerBecome(BotKind.Soldier);
+        }
+
+        /// <summary>Hôte, avant qu'il (re)vienne : il change de sorte, d'arme et d'adresse.</summary>
+        public void ServerBecome(BotKind kind)
+        {
+            if (_kind.Value != (byte)kind || _brain == null)
+            {
+                _kind.Value = (byte)kind;
+                _skill = BotKinds.Skill(kind);
+                _brain = null;
+            }
+            Take(BotKinds.Arm(kind));
             _given.Clear();
             Seeking = -1;
         }
 
+        /// <summary>Santé et plaques de sa sorte, à son arrivée.</summary>
+        void Refill()
+        {
+            _vitality.Restore();
+            if (BotKinds.Health(Kind) < Vitality.Max) _vitality.Raise(BotKinds.Health(Kind));
+            for (int i = 0; i < BotKinds.Plates(Kind); i++) _vitality.AddPlate();
+            _healed = false;
+        }
+
         void Take(WeaponId weapon)
         {
-            if (Weapon == weapon) return;
+            if (Weapon == weapon && _brain != null) return;
             _gun.Value = (byte)weapon;
             _brain = new BotBrain(WeaponCatalog.Get(weapon), _skill, 31 * _number.Value + 7);
         }
@@ -112,6 +136,7 @@ namespace VRFPS.Combat
             BuildVisual();
             _down.OnValueChanged += OnDown;
             _gun.OnValueChanged += OnGun;
+            _kind.OnValueChanged += OnKind;
             if (_down.Value) Visual.gameObject.SetActive(false); // arrivé pendant qu'il est à terre
             _shownLook = _look.Value;
             VRFPS.Audio.FootstepSound.Attach(gameObject, transform, 0f);
@@ -133,6 +158,7 @@ namespace VRFPS.Combat
             Ballistics.Unregister(this);
             _down.OnValueChanged -= OnDown;
             _gun.OnValueChanged -= OnGun;
+            _kind.OnValueChanged -= OnKind;
             if (Fallen) Destroy(Fallen.gameObject);
         }
 
@@ -163,10 +189,14 @@ namespace VRFPS.Combat
             _target = null;
             _lastSeenAt = float.NegativeInfinity;
             _nextMove = 0f;
+            _rescuing = 0;
+            _healUntil = 0f;
         }
 
         public void ServerHit(float damage, Vector3 from, ICombatant shooter = null, bool vest = false)
         {
+            _hurtAt = Time.time;
+            _healUntil = 0f;
             if (!_vitality.Hit(damage, Time.time, vest))
             {
                 if (shooter != null) ServerHears(from);
@@ -190,7 +220,7 @@ namespace VRFPS.Combat
         public void ServerReturn(Pose at, float health = Vitality.Max)
         {
             ServerPlace(at.position, at.rotation.eulerAngles.y);
-            if (health < Vitality.Max) _vitality.Raise(health); else _vitality.Restore();
+            if (health < Vitality.Max) _vitality.Raise(health); else Refill();
             _down.Value = false;
         }
 
@@ -199,6 +229,7 @@ namespace VRFPS.Combat
             _down.Value = true;
             _armed.Value = false;
             _target = null;
+            _rescuing = 0;
             _upAt = MatchDirector.Wanted ? float.PositiveInfinity : Time.time + DownSeconds;
             if (_agent.isOnNavMesh)
             {
@@ -217,7 +248,7 @@ namespace VRFPS.Combat
             {
                 if (now < _upAt) return;
                 ServerPlace(BotDirector.FreeSpot(this), Random.Range(0f, 360f));
-                _vitality.Restore();
+                Refill();
                 _down.Value = false;
                 return;
             }
@@ -236,6 +267,7 @@ namespace VRFPS.Combat
             if (_target != null) { _lastSeen = Chest(_target); _lastSeenAt = now; }
             else if (!Blind && _glimpsed != null && _glimpsed.Alive) { _lastSeen = Chest(_glimpsed); _lastSeenAt = now; } // quelque chose a bougé là : il s'y tourne
             Walk(now);
+            BreakThrough(now);
             Look();
             if (_brain.Tick(now, _target != null)) Shoot(now);
         }
@@ -304,6 +336,18 @@ namespace VRFPS.Combat
                 Go(transform.position + (away.sqrMagnitude > 0.01f ? away.normalized : transform.forward) * 9f, 5f);
             }
             if (now < _fleeUntil) return;
+            float pace = BotKinds.Pace(Kind);
+            if (_target != null && Kind == BotKind.Runner && !MatchDirector.Hurries(this))
+            {
+                // Il court dessus en zigzag, et ne s'arrête qu'au contact.
+                _agent.speed = WalkSpeed * _cityPace * pace;
+                if (now < _nextMove) return;
+                _nextMove = now + 0.6f;
+                var gap = Vector3.ProjectOnPlane(_lastSeen - transform.position, Vector3.up);
+                Go(gap.magnitude < 3f ? transform.position + Vector3.Cross(Vector3.up, gap.normalized) * Random.Range(-2f, 2f)
+                    : _lastSeen - gap.normalized * 2f + Vector3.Cross(Vector3.up, gap.normalized) * Random.Range(-3f, 3f), 3f);
+                return;
+            }
             if (_target != null && !MatchDirector.Hurries(this))
             {
                 // En combat : petits déplacements de côté, sans foncer.
@@ -314,7 +358,17 @@ namespace VRFPS.Combat
                 Go(transform.position + side * Random.Range(-4f, 4f), 1.5f);
                 return;
             }
-            _agent.speed = WalkSpeed * _cityPace;
+            _agent.speed = WalkSpeed * _cityPace * pace;
+            if (Rescue(now) || Heal(now)) return;
+            float heard = Vector3.Distance(_lastSeen, transform.position);
+            if (now - _lastSeenAt < SearchSeconds && heard < BotNeeds.NoiseWithin && heard > 2f && Kind != BotKind.Marksman && !MatchDirector.Hurries(this))
+            {
+                // Un bruit tout près passe avant le reste.
+                if (now < _nextMove) return;
+                _nextMove = now + 1f;
+                Go(_lastSeen, 4f);
+                return;
+            }
             if (SeekArm(now)) return;
             if (now < _nextMove) return;
             if (MatchDirector.GoalFor(this) is Vector3 goal)
@@ -371,6 +425,68 @@ namespace VRFPS.Combat
             Seeking = -1;
             _nextMove = 0f;
             return true;
+        }
+
+        // ---------- Alliés, soins, planches ----------
+
+        ulong _rescuing;
+        float _hurtAt = float.NegativeInfinity, _healUntil, _nextKick;
+        bool _healed, _stopped;
+
+        /// <summary>Hôte : un autre bot s'occupe déjà de cet allié.</summary>
+        public static bool Rescued(ulong id, Bot than)
+        {
+            foreach (var c in Ballistics.Combatants) if (c is Bot b && b != than && b._rescuing == id && b.Alive) return true;
+            return false;
+        }
+
+        /// <summary>Allié à terre tout près : il y va et le relève, dans le même temps qu'un joueur.</summary>
+        bool Rescue(float now)
+        {
+            _rescuing = 0;
+            if (Blind || MatchDirector.Hurries(this) || !(MatchDirector.FallenAlly(this, BotNeeds.RescueWithin) is Fighter f)) return false;
+            _rescuing = f.Id;
+            var gap = f.Fell - transform.position;
+            if (new Vector2(gap.x, gap.z).sqrMagnitude > 1.4f * 1.4f)
+            {
+                _agent.speed *= 1.3f;
+                if (now < _nextMove && _agent.hasPath) return true;
+                _nextMove = now + 1f;
+                Go(f.Fell, 2f);
+                return true;
+            }
+            _agent.ResetPath();
+            MatchDirector.ServerHelp(this, f.Id, Time.deltaTime);
+            return true;
+        }
+
+        /// <summary>Presque à terre et tranquille : il s'arrête et se soigne, une fois par vie.</summary>
+        bool Heal(float now)
+        {
+            if (_healUntil > 0f)
+            {
+                if (now < _healUntil) return true;
+                _healUntil = 0f;
+                _healed = true;
+                _vitality.Raise(BotNeeds.HealTo);
+                return false;
+            }
+            if (Blind || !BotNeeds.Heals(_vitality.Health, _healed, now - _hurtAt) || MatchDirector.Hurries(this)) return false;
+            _healUntil = now + BotNeeds.HealSeconds;
+            _agent.ResetPath();
+            return true;
+        }
+
+        /// <summary>Des planches barrent son chemin : il s'arrête devant et les casse à coups de pied.</summary>
+        void BreakThrough(float now)
+        {
+            int at = _agent.isOnNavMesh && _agent.hasPath ? Barricades.InWay(transform.position, _agent.steeringTarget - transform.position) : -1;
+            if (_stopped != at >= 0) { _stopped = at >= 0; if (_agent.isOnNavMesh) _agent.isStopped = _stopped; if (_stopped) _nextKick = now + 0.4f; }
+            if (at < 0) return;
+            _agent.velocity = Vector3.zero;
+            if (now < _nextKick) return;
+            _nextKick = now + BoardRules.KickEvery;
+            Barricades.ServerKick(at, BoardRules.Kick * BotKinds.KickFactor(Kind));
         }
 
         void Go(Vector3 to, float tolerance)
@@ -430,11 +546,18 @@ namespace VRFPS.Combat
         void BuildVisual()
         {
             _puppet = new FighterPuppet(Visual);
-            _puppet.Body.OutfitColor = OutfitPalette.Color(Outfits[_number.Value % Outfits.Length]);
+            Dress();
             _puppet.Body.Figure = _number.Value % 2;
             BuildGun();
         }
 
+        void Dress()
+        {
+            int own = BotKinds.Outfit(Kind);
+            _puppet.Body.OutfitColor = OutfitPalette.Color(own >= 0 ? own : Outfits[_number.Value % Outfits.Length]);
+        }
+
+        void OnKind(byte before, byte now) => Dress();
         void OnGun(byte before, byte now) => BuildGun();
 
         void BuildGun()

@@ -217,7 +217,11 @@ namespace VRFPS.Combat
                     Fighter near = null;
                     foreach (var f in g.Fighters)
                         if (f.Up && f.Side != me.Side && (near == null || (f.At - me.At).sqrMagnitude < (near.At - me.At).sqrMagnitude)) near = f;
-                    return near == null ? (Vector3?)null : Around(near.At, 9f);
+                    if (near == null) return null;
+                    float stays = who is Bot b ? BotKinds.Stays(b.Kind) : 9f;
+                    if (stays <= 9f) return Around(near.At, stays);
+                    var apart = Vector3.ProjectOnPlane(me.At - near.At, Vector3.up); // tireur : à sa distance, de son côté
+                    return Around(near.At + (apart.sqrMagnitude > 1f ? apart.normalized : Vector3.forward) * stays, 8f);
                 case MatchMode.BattleRoyale:
                     if (!Current.Circle(out _, out var next, out _) || next.Contains(me.At)) return null;
                     return Around(new Vector3(next.Center.x, 0f, next.Center.y), next.Radius * 0.7f);
@@ -446,6 +450,8 @@ namespace VRFPS.Combat
             LootDirector.Current.ServerRenew();
             CityOpenings.ServerRenew();
             FurnitureMover.ServerRenew();
+            Barricades.ServerRenew();
+            _waveSeen = _waveNumber = 0;
             foreach (var f in _game.Fighters)
             {
                 var c = Body(f.Id);
@@ -474,8 +480,40 @@ namespace VRFPS.Combat
                 if (mags.Server != null && mags.Server.PouchCount(AmmoType.Pistol9) == 0) mags.ServerGiveMag(AmmoType.Pistol9);
             }
             if (!c.IsBot) ((Component)c).GetComponent<Weapons.PlayerCare>().ServerSpare();
+            if (c is Bot soldier && _game.Mode == MatchMode.Survival)
+            {
+                if (_waveSeen != _game.Wave) (_waveSeen, _waveNumber) = (_game.Wave, 0);
+                soldier.ServerBecome(BotKinds.At(_game.Wave, _waveNumber++));
+            }
             c.ServerReturn(ReturnPlace(f));
         }
+
+        /// <summary>Survie : combien de cette vague sont déjà arrivés.</summary>
+        int _waveSeen, _waveNumber;
+
+        /// <summary>
+        /// Hôte : allié à terre que ce bot peut aller relever, pas plus loin que ça ; null : aucun, ou un autre bot y va. Joueurs d'abord.
+        /// </summary>
+        public static Fighter FallenAlly(Bot who, float within)
+        {
+            if (!Fighting || !(Current._game.Find(who.Id) is Fighter me)) return null;
+            Fighter best = null;
+            float least = float.PositiveInfinity;
+            var all = Current._game.Fighters;
+            for (int i = 0; i < all.Count; i++) // pas de foreach : appelé à chaque image
+            {
+                var f = all[i];
+                if (f == me || !f.Here || f.Up || f.Rescue <= 0f || f.Side != me.Side) continue;
+                float far = Vector3.Distance(f.Fell, me.At);
+                if (far > within || !InsideCircle(f.Fell) || Bot.Rescued(f.Id, who)) continue;
+                if (f.Bot) far += 1000f;
+                if (far < least) { least = far; best = f; }
+            }
+            return best;
+        }
+
+        /// <summary>Hôte : ce bot a la main sur cet allié à terre.</summary>
+        public static void ServerHelp(Bot who, ulong id, float dt) => Current._game.Help(who.Id, id, dt);
 
         // ---------- Lieux ----------
 

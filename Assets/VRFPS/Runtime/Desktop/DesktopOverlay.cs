@@ -35,6 +35,7 @@ namespace VRFPS.Desktop
             if (Player.Toast == null && Player.CanRaise) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("relever"), _center); }
             else if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "PRENDRE" : PressTo("prendre"), _center);
             else if (Player.Toast == null && !TouchControls.Wanted && Player.DoorHint is string door) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo(door), _center);
+            else if (Player.Toast == null && !TouchControls.Wanted && !Player.Nailing && Player.CanNail) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("clouer"), _center);
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
             if (!Player.Frozen && Player.WeaponLine is string weapon) Label(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, _center);
             if (!Player.Frozen && !TouchControls.Wanted && !Weapons.PlayerGrenades.Endless) ShowGrenades(w, h, unit);
@@ -84,11 +85,11 @@ namespace VRFPS.Desktop
             }
             if (Player.CareShare > 0f) Fill(new Rect(x, y + tall + unit * 0.12f, wide * Player.CareShare, Mathf.Max(2f, tall * 0.4f)), Amber);
             if (touch) return; // les boutons disent ce qui reste
-            int bandages = Player.CareLeft(Core.CareKind.Bandage), plates = Player.CareLeft(Core.CareKind.Plate);
-            if (bandages * 16 + plates != _careLeft)
+            int bandages = Player.CareLeft(Core.CareKind.Bandage), plates = Player.CareLeft(Core.CareKind.Plate), planks = Player.PlanksLeft;
+            if (bandages * 16 + plates + planks * 256 != _careLeft)
             {
-                _careLeft = bandages * 16 + plates;
-                _careLine = (bandages > 0 ? $"Bandage {bandages}   " : "") + (plates > 0 ? $"Plaque {plates}" : "");
+                _careLeft = bandages * 16 + plates + planks * 256;
+                _careLine = (bandages > 0 ? $"Bandage {bandages}   " : "") + (plates > 0 ? $"Plaque {plates}   " : "") + (planks > 0 ? $"Planche {planks}" : "");
             }
             if (!Weapons.PlayerGrenades.Endless && _careLine.Length > 0) Label(new Rect(x, y - unit * (armor > 0f ? 2.3f : 1.8f), w * 0.3f, unit * 1.6f), _careLine, _text);
         }

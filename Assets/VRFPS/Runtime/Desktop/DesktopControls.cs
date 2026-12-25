@@ -36,7 +36,7 @@ namespace VRFPS.Desktop
             {
                 // Souris libre : rien ne bouge ; un clic dans la fenêtre la reprend (sans tirer).
                 Player.Arms[0] = Player.Arms[1] = null;
-                Player.FireOther = false; Player.Throw = null; Player.Care = null; Player.Raising = false;
+                Player.FireOther = false; Player.Throw = null; Player.Care = null; Player.Raising = Player.Nailing = false;
                 Player.Move = Vector2.zero;
                 Player.Fire = Player.Aim = Player.Sprint = false;
                 if (Application.isFocused && mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
@@ -53,7 +53,7 @@ namespace VRFPS.Desktop
             Cursor.lockState = CursorLockMode.None;
             _handsOn = true;
             Player.Arms[0] = Player.Arms[1] = null;
-            Player.FireOther = false; Player.Throw = null; Player.Care = null; Player.Raising = false;
+            Player.FireOther = false; Player.Throw = null; Player.Care = null; Player.Raising = Player.Nailing = false;
             Player.Fire = Player.Aim = Player.Sprint = false;
             Player.Move = Walk(keys, mouse);
             var at = mouse.position.ReadValue();
@@ -78,7 +78,7 @@ namespace VRFPS.Desktop
             if (Player.Frozen)
             {
                 Player.Move = Vector2.zero;
-                Player.Fire = Player.FireOther = Player.Aim = Player.Sprint = false; Player.Throw = null; Player.Care = null; Player.Raising = false;
+                Player.Fire = Player.FireOther = Player.Aim = Player.Sprint = false; Player.Throw = null; Player.Care = null; Player.Raising = Player.Nailing = false;
                 return;
             }
             Player.Move = Walk(keys, mouse);
@@ -121,6 +121,9 @@ namespace VRFPS.Desktop
                     // Un allié à terre : la touche tenue le relève, et ne prend rien d'autre.
                     Player.Raising = held && Player.CanRaise && (_since[1] >= 0f || Player.Raising);
                     if (Player.Raising) { _since[1] = -1f; Player.Arms[1] = null; continue; }
+                    // Devant une ouverture, avec des planches : un appui court ouvre ou ferme, un appui tenu cloue.
+                    Player.Nailing = held && (Player.Nailing || (_since[1] >= 0f && Time.unscaledTime - _since[1] > ArmAfter)) && Player.CanNail;
+                    if (Player.Nailing) { _since[1] = -1f; Player.Arms[1] = null; continue; }
                 }
                 bool arm = held && _since[i] >= 0f && Time.unscaledTime - _since[i] > ArmAfter;
                 if (arm) Player.Arms[i] = _slid[i] = Vector2.ClampMagnitude(_slid[i] + (Player.Pushing ? Vector2.zero : moved) * (Sensitivity / 0.08f / 900f), 0.6f);

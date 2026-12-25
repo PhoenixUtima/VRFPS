@@ -196,3 +196,11 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - [ ] Santé au poignet gauche : lisible en levant la main, invisible sinon.
 - [ ] Clavier : H bandage, J plaque, E tenu pour relever. Téléphone : SOIN, PLAQUE, RELEVER.
 - [ ] Explosion : la boule de feu orange se voit bien en plein soleil.
+
+## Barricades et bots (2026-12-25, 0.4.1)
+- [ ] Planches (à ramasser) : une main en tient une contre l'ouverture, elle se cale ; l'autre prend le marteau à la ceinture et tape. Quatre bons coups. Amusant, pas fatigant ; le coup se sent dans la main.
+- [ ] Prendre le marteau ou une planche sans attraper autre chose à la ceinture.
+- [ ] Un bot arrêté par les planches les casse à coups de pied ; on a le temps de réagir. On tire entre deux planches.
+- [ ] Survie : coureur, tireur et blindé se reconnaissent de loin ; le blindé n'est pas interminable.
+- [ ] Battle royale : à terre, un bot allié vient relever.
+- [ ] Clavier : E tenu devant une porte, planches en poche, cloue ; appui court ouvre toujours. Téléphone : CLOUER.

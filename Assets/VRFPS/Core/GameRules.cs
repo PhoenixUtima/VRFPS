@@ -433,10 +433,10 @@ namespace VRFPS.Core
             else Lose(f);
         }
 
-        /// <summary>Un joueur de son camp est debout.</summary>
+        /// <summary>Quelqu'un de son camp est debout pour le relever. En survie, les vagues ne se relèvent pas.</summary>
         bool HasRescuer(Fighter f)
         {
-            foreach (var o in _fighters) if (o != f && !o.Bot && o.Here && o.Up && o.Side == f.Side) return true;
+            foreach (var o in _fighters) if (o != f && (!o.Bot || Mode != MatchMode.Survival) && o.Here && o.Up && o.Side == f.Side) return true;
             return false;
         }
 

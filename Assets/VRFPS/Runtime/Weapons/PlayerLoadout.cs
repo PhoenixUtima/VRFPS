@@ -182,6 +182,7 @@ namespace VRFPS.Weapons
             if (mags) mags.ServerStartKit();
             if (TryGetComponent<PlayerGrenades>(out var grenades)) grenades.ServerStartKit();
             if (TryGetComponent<PlayerCare>(out var care)) care.ServerStartKit();
+            if (TryGetComponent<PlayerBoards>(out var boards)) boards.ServerStartKit();
             StartKitRpc((byte)main, (byte)optic, suppressed);
             if (!mags || main == WeaponId.Pistol) return;
             var ammo = WeaponCatalog.Get(main).Ammo;

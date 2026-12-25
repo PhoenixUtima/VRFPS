@@ -53,6 +53,7 @@ namespace VRFPS.Combat
             }
             foreach (var way in Ways()) CityOpenings.ServerShootGlass(at, way, ShardReach); // vitres des voitures aussi
             FurnitureMover.ServerBlast(at, GrenadeRules.FurnitureBlast);
+            Barricades.ServerBlast(at, GrenadeRules.FurnitureBlast);
             int n = Physics.OverlapSphereNonAlloc(at, GrenadeRules.Blast * 0.6f, s_near, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             var hit = new HashSet<IShootable>();
             for (int i = 0; i < n; i++)

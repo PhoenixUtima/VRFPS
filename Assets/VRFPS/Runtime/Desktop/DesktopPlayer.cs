@@ -273,6 +273,7 @@ namespace VRFPS.Desktop
             _loose = local.GetComponent<LooseRounds>();
             _grenades = local.GetComponent<PlayerGrenades>();
             _care = local.GetComponent<PlayerCare>();
+            _boards = local.GetComponent<PlayerBoards>();
             _life = local.GetComponent<VRFPS.Combat.PlayerHealth>();
             _rescuer = local.GetComponent<VRFPS.Combat.Rescuer>();
             UseBagByKey();
@@ -312,6 +313,7 @@ namespace VRFPS.Desktop
             StepThrow();
             StepCare();
             StepRaise();
+            StepNail();
             // L'objet tenu a disparu sans geste (nouvelle manche, prise refusée) : la main s'ouvre, sinon la prise suivante n'aurait pas lieu.
             if (!Busy) foreach (var h in Hands) if (!HoldsAnything(h)) _pad.SetGrip(h, false);
         }

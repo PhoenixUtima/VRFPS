@@ -190,6 +190,7 @@ namespace VRFPS.Desktop
 
         /// <summary>L'appui sur PRENDRE a servi à relever quelqu'un : le lever ne prend rien.</summary>
         bool _raised;
+        float _takeAt;
 
         /// <summary>Donne au joueur l'état des doigts de cette image.</summary>
         public void Apply()
@@ -199,8 +200,10 @@ namespace VRFPS.Desktop
             bool free = !Player.Frozen && !Player.HandsOn;
             Player.Arms[0] = free ? Pad.Arm(TouchButton.LeftHand) : null;
             Player.Raising = free && Player.CanRaise && Pad.Holds(TouchButton.Take);
+            if (!Pad.Holds(TouchButton.Take)) _takeAt = Time.unscaledTime;
+            Player.Nailing = free && Pad.Holds(TouchButton.Take) && (Player.Nailing || (!_raised && Time.unscaledTime - _takeAt > DesktopControls.ArmAfter)) && Player.CanNail;
             bool spent = _raised;
-            _raised = Player.Raising || (_raised && Pad.Holds(TouchButton.Take));
+            _raised = Player.Raising || Player.Nailing || (_raised && Pad.Holds(TouchButton.Take));
             Player.Arms[1] = free && !_raised ? Pad.Arm(TouchButton.Take) : null;
             Player.FireOther = free && Pad.Holds(TouchButton.LeftFire);
             Player.Throw = !free ? (GrenadeKind?)null : Pad.Holds(TouchButton.Frag) ? GrenadeKind.Frag : Pad.Holds(TouchButton.Smoke) ? GrenadeKind.Smoke : (GrenadeKind?)null;
@@ -258,7 +261,7 @@ namespace VRFPS.Desktop
             else foreach (var s in Pad.Spots)
             {
                 if (Pad.Hidden(s.Button)) continue;
-                string name = s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.CanRaise ? "RELEVER" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : Names[(int)s.Button];
+                string name = s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.CanRaise ? "RELEVER" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : s.Button == TouchButton.Take && !Player.CanTake && Player.CanNail ? "CLOUER" : Names[(int)s.Button];
                 bool lit = Pad.Holds(s.Button) || (s.Button == TouchButton.Aim && Pad.Aim) || (s.Button == TouchButton.Crouch && Player.Crouch);
                 Draw(s, name, lit);
             }

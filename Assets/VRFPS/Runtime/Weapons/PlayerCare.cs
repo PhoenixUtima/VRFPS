@@ -30,6 +30,7 @@ namespace VRFPS.Weapons
         RailMount _rail;
         PlayerGrenades _grenades;
         PlayerHealth _health;
+        PlayerBoards _boards;
 
         readonly float[] _held = new float[2];
         readonly float[] _pulseAt = new float[2];
@@ -50,6 +51,7 @@ namespace VRFPS.Weapons
             _rail = GetComponent<RailMount>();
             _grenades = GetComponent<PlayerGrenades>();
             _health = GetComponent<PlayerHealth>();
+            _boards = GetComponent<PlayerBoards>();
             if (TryGetComponent<HandInteraction>(out var touch)) touch.Register(GrabOrder.Care, HandGrab.Of(TryTake, (h, _) => Release(h)));
         }
 
@@ -116,7 +118,7 @@ namespace VRFPS.Weapons
         // ---------- Mains (propriétaire) ----------
 
         bool Free(HandSide h) => !Holds(h) && _loadout.HandFree(h) && !(_chest && _chest.Carries(h)) && !(_shells && _shells.Holds(h)) && !(_rounds && _rounds.Holds(h))
-            && !(_rail && _rail.Busy(h)) && !(_grenades && _grenades.Holds(h));
+            && !(_rail && _rail.Busy(h)) && !(_grenades && _grenades.Holds(h)) && !(_boards && _boards.Holds(h));
 
         public bool TryTake(HandSide hand, Vector3 palm)
         {

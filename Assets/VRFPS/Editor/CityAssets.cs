@@ -131,6 +131,7 @@ namespace VRFPS.EditorTools
             var city = go.AddComponent<City>();
             go.AddComponent<CityOpenings>();
             go.AddComponent<FurnitureMover>();
+            go.AddComponent<Barricades>();
             SkyMeshes.Fill(go.AddComponent<CitySky>());
             city.Materials = PieceMaterials();
             city.GroundMaterials = new[] { Weather(Materials.Textured("CityGrass", "GrassDry", 6.5f, Bright(0.74f, 0.8f, 0.66f), normalScale: 0.5f), 61f, 0.5f), Weather(Materials.Textured("CityRoad", "Asphalt", 4f, Color.white), 27f), Materials.Concrete, Materials.Dirt, TreeAssets.LeafMaterial("Grass"), Weather(Materials.Textured("CityRock", "Rock", 7f, Bright(0.62f, 0.6f, 0.57f)), 47f, 0.5f) };

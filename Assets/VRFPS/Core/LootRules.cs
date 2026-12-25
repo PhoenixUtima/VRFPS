@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum LootKind : byte { Weapon, Magazine, Shells, Optic, Rounds, Grenade, Care }
+    public enum LootKind : byte { Weapon, Magazine, Shells, Optic, Rounds, Grenade, Care, Planks }
 
     /// <summary>Un objet à trouver : sorte, et modèle (arme, munition ou viseur selon la sorte).</summary>
     public readonly struct LootItem
@@ -19,6 +19,8 @@ namespace VRFPS.Core
 
         public static LootItem Of(CareKind c) => new LootItem(LootKind.Care, (byte)c);
 
+        public static LootItem PlankPile => new LootItem(LootKind.Planks, 0);
+
         /// <summary>Boîte ouverte de cartouches à l'unité.</summary>
         public static LootItem Box(AmmoType round) => new LootItem(LootKind.Rounds, (byte)round);
 
@@ -32,6 +34,7 @@ namespace VRFPS.Core
                     case LootKind.Shells: return "Cartouches";
                     case LootKind.Rounds: return "Boîte de cartouches";
                     case LootKind.Grenade: return GrenadeRules.Name((GrenadeKind)What);
+                    case LootKind.Planks: return "Planches";
                     case LootKind.Care: return CareRules.Name((CareKind)What);
                     case LootKind.Magazine: return WeaponCatalog.MagazineName((AmmoType)What);
                     default: return What == (byte)Optic.Suppressor ? "Silencieux" : "Viseur";
@@ -56,7 +59,7 @@ namespace VRFPS.Core
         {
             LootItem.Of(WeaponId.Rifle), LootItem.Of(AmmoType.Rifle556), LootItem.Of(Optic.RedDot), LootItem.Of(WeaponId.Shotgun), LootItem.Of(AmmoType.Shell12), LootItem.Of(Optic.Holo),
             LootItem.Of(WeaponId.Sniper), LootItem.Of(AmmoType.Sniper308), LootItem.Of(Optic.Scope4x), LootItem.Of(WeaponId.Smg), LootItem.Of(AmmoType.Smg9), LootItem.Of(Optic.Suppressor), LootItem.Of(AmmoType.Pistol9),
-            LootItem.Of(GrenadeKind.Frag), LootItem.Of(GrenadeKind.Smoke), LootItem.Of(CareKind.Bandage), LootItem.Of(CareKind.Plate),
+            LootItem.Of(GrenadeKind.Frag), LootItem.Of(GrenadeKind.Smoke), LootItem.Of(CareKind.Bandage), LootItem.Of(CareKind.Plate), LootItem.PlankPile,
         };
 
         /// <summary>Voitures où une arme attend sur la banquette : une sur trois, six au plus.</summary>
@@ -110,6 +113,6 @@ namespace VRFPS.Core
             (LootItem.Of(Optic.NightVision), 1), (LootItem.Of(Optic.Thermal), 1), (LootItem.Of(Optic.Suppressor), 2),
             (LootItem.Of(AmmoType.Smg9), 3), (LootItem.Of(AmmoType.RifleShort), 1), (LootItem.Of(AmmoType.RifleDrum), 2),
             (LootItem.Of(GrenadeKind.Frag), 4), (LootItem.Of(GrenadeKind.Smoke), 3),
-            (LootItem.Of(CareKind.Bandage), 5), (LootItem.Of(CareKind.Plate), 4));
+            (LootItem.Of(CareKind.Bandage), 5), (LootItem.Of(CareKind.Plate), 4), (LootItem.PlankPile, 6));
     }
 }

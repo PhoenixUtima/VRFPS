@@ -485,6 +485,7 @@ namespace VRFPS.Urban
                 if (mags.Server.ChestShells >= LootRules.ShellsPerBox / 2) all.Add(LootItem.Of(AmmoType.Shell12));
                 if (c.TryGetComponent<PlayerCare>(out var care))
                     for (int k = 0; k < CareRules.Kinds; k++) if (care.Left((CareKind)k) > 0) all.Add(LootItem.Of((CareKind)k));
+                if (c.TryGetComponent<PlayerBoards>(out var boards) && boards.Left > 0) all.Add(LootItem.PlankPile);
             }
             float turn = Random.Range(0f, 360f);
             for (int k = 0; k < all.Count; k++)
@@ -608,6 +609,9 @@ namespace VRFPS.Urban
                 case LootKind.Grenade:
                     ok = loadout.TryGetComponent<PlayerGrenades>(out var pouch) && pouch.HasRoom((GrenadeKind)item.What);
                     break;
+                case LootKind.Planks:
+                    ok = loadout.TryGetComponent<PlayerBoards>(out var boards) && boards.HasRoom;
+                    break;
                 case LootKind.Care:
                     ok = loadout.TryGetComponent<PlayerCare>(out var care) && care.HasRoom((CareKind)item.What);
                     break;
@@ -643,6 +647,7 @@ namespace VRFPS.Urban
             if (n.Kind == LootKind.Rounds) return;
             if (n.Kind == LootKind.Grenade && !client.PlayerObject.GetComponent<PlayerGrenades>().ServerGive((GrenadeKind)n.What)) return;
             if (n.Kind == LootKind.Care && !client.PlayerObject.GetComponent<PlayerCare>().ServerGive((CareKind)n.What)) return;
+            if (n.Kind == LootKind.Planks && !client.PlayerObject.GetComponent<PlayerBoards>().ServerGive(BoardRules.Pile)) return;
             if (n.Kind == LootKind.Magazine && !mags.ServerGiveMag((AmmoType)n.What, bagRoom > 0, n.Left)) return;
             if (n.Kind == LootKind.Shells && !mags.ServerGiveShells(LootRules.ShellsPerBox, Mathf.Min(bagRoom, LootRules.ShellsPerBox))) return;
             n.Taken = true;
@@ -829,6 +834,7 @@ namespace VRFPS.Urban
                     body = CareModel.Build((CareKind)n.What, root.transform);
                     if (n.What == (byte)CareKind.Plate) body.localRotation = Quaternion.Euler(90f, 0f, 0f);
                     break;
+                case LootKind.Planks: body = Pile(root.transform); break;
                 case LootKind.Grenade: body = GrenadeModel.Build((GrenadeKind)n.What, root.transform); break;
                 default: body = Box("Boîte", _red, Vector3.zero, new Vector3(0.17f, 0.07f, 0.12f), root.transform, false).transform; break;
             }
@@ -840,6 +846,24 @@ namespace VRFPS.Urban
             body.position += new Vector3(goal.x - look.Bounds.center.x, goal.y - look.Bounds.min.y, goal.z - look.Bounds.center.z);
             look.Bounds = Measure(body);
             if (n.Loose) root.AddComponent<LootFall>();
+        }
+
+        /// <summary>Trois planches en tas, un peu de travers.</summary>
+        static Transform Pile(Transform parent)
+        {
+            var body = new GameObject("Planches").transform;
+            body.SetParent(parent, false);
+            var mesh = Barricades.Current.Plank(1.38f, out var paint);
+            for (int i = 0; i < BoardRules.Pile; i++)
+            {
+                var one = new GameObject("Planche").transform;
+                one.SetParent(body, false);
+                one.SetLocalPositionAndRotation(new Vector3(0.02f * (i - 1), i * 0.031f, 0f), Quaternion.Euler(90f, (i - 1) * 7f, 0f));
+                one.localScale = new Vector3(0.6f, 0.75f, 1f);
+                one.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                one.gameObject.AddComponent<MeshRenderer>().sharedMaterials = paint;
+            }
+            return body;
         }
 
         /// <summary>Petite boîte en carton ouverte, ses cartouches debout en rangs : autant qu'il en reste.</summary>
