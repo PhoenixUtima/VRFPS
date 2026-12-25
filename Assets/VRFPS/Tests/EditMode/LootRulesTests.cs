@@ -60,5 +60,28 @@ namespace VRFPS.Tests
             Assert.AreEqual(BandolierLayout.Capacity, l.ChestShells);
             Assert.IsFalse(l.GiveShells(5));
         }
+
+        /// <summary>Plastron plein : la suite va dans l'inventaire, tant qu'il a la place.</summary>
+        [Test]
+        public void Given_GoesToTheBag_WhenTheChestIsFull()
+        {
+            var l = new MagazineLedger(new AmmoSettings(), new ItemIdAllocator(0, ItemCreator.Host));
+            Assert.IsTrue(l.GiveMag(AmmoType.Rifle556, true));
+            Assert.AreEqual(1, l.PouchCount(AmmoType.Rifle556), "la poche d'abord");
+            for (int i = 1; i < ChestLayout.PouchCapacity; i++) l.GiveMag(AmmoType.Rifle556);
+            Assert.IsFalse(l.GiveMag(AmmoType.Rifle556), "sac plein aussi");
+            Assert.IsTrue(l.GiveMag(AmmoType.Rifle556, true));
+            var last = l.Magazines[l.Magazines.Count - 1];
+            Assert.AreEqual(MagLocation.Bag, last.Where);
+            Assert.AreEqual(WeaponCatalog.MagazineCapacity(AmmoType.Rifle556), last.Rounds);
+            Assert.AreEqual(ChestLayout.PouchCapacity, l.PouchCount(AmmoType.Rifle556));
+
+            Assert.IsTrue(l.GiveShells(BandolierLayout.Capacity - 2));
+            Assert.IsTrue(l.GiveShells(5, 5));
+            Assert.AreEqual(BandolierLayout.Capacity, l.ChestShells);
+            Assert.AreEqual(3, l.BagShells);
+            Assert.IsTrue(l.GiveShells(5, 1));
+            Assert.AreEqual(4, l.BagShells, "ce qui entre");
+        }
     }
 }

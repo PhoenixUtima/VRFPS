@@ -83,7 +83,7 @@ namespace VRFPS.Tests
             yield return Wait(() =>
             {
                 foreach (var (p, _) in LootDirector.Near(Camera.main.transform.position))
-                    if (Vector3.Distance(p, n.At + Vector3.up * (n.Loose ? 0f : LootDirector.CrateHeight)) < 0.45f) at = p;
+                    if (Vector3.Distance(p, n.At + Vector3.up * (n.Bare ? 0f : LootDirector.CrateHeight)) < 0.45f) at = p;
                 return at.HasValue;
             }, 5f, "objet affiché " + n.Item.Name);
             found(at.Value);
@@ -98,8 +98,8 @@ namespace VRFPS.Tests
 
             var items = Items;
             var arms = items.Where(i => i.Kind == LootKind.Weapon).ToList();
-            Assert.That(arms.Count, Is.InRange(14, 40));
-            foreach (var w in arms) Assert.IsTrue(Physics.Raycast(w.At + Vector3.up * 1f, Vector3.up, 8f), "arme sous un plafond : " + w.At);
+            Assert.That(arms.Count, Is.InRange(14, 40 + LootRules.CarsMax));
+            foreach (var w in arms.Where(a => a.Car == 0)) Assert.IsTrue(Physics.Raycast(w.At + Vector3.up * 1f, Vector3.up, 8f), "arme sous un plafond : " + w.At);
             Assert.Greater(items.Count, 80);
             foreach (LootKind k in Enum.GetValues(typeof(LootKind))) Assert.IsTrue(items.Any(i => i.Kind == k), "il y a : " + k);
 
@@ -321,9 +321,84 @@ namespace VRFPS.Tests
         public IEnumerator Survival_FirstWaves_ComeWithPistols()
         {
             yield return Open(MatchMode.Survival, 3);
+            yield return Wait(() => MatchDirector.Active, 10f, "manche ouverte");
+            MatchDirector.Current.Game.Hurry(1f);
             yield return Wait(() => MatchDirector.Fighting && Bots.Count(b => !b.Down) == 3, 25f, "première vague");
             yield return new WaitForSeconds(2f);
             Assert.IsTrue(Bots.All(b => b.Weapon == WeaponId.Pistol && b.Seeking < 0));
+        }
+
+        /// <summary>Survie : on commence au centre des armes ; elles partent avec la première vague, et reviennent entre deux vagues.</summary>
+        [UnityTest]
+        public IEnumerator Survival_ArmsInTheMiddle_LeaveWithTheWave_AndComeBack()
+        {
+            yield return Open(MatchMode.Survival, 2);
+            yield return Wait(() => MatchDirector.Active, 10f, "manche ouverte");
+            yield return new WaitForSeconds(0.6f);
+            var game = MatchDirector.Current.Game;
+            Assert.Greater(game.Prepare - game.PhaseSeconds, 20f, "une trentaine de secondes");
+            var middle = LootDirector.Current.ArmoryPlace(0).Value.position;
+            var ring = Enumerable.Range(0, Items.Count).Where(i => Items[i].Car == 0 && Vector3.Distance(Items[i].At, middle) < LootRules.ArmoryRadius + 0.8f).ToArray();
+            Assert.GreaterOrEqual(ring.Length, 8, "plusieurs armes au choix");
+            Assert.Greater(ring.Count(i => Items[i].Kind == LootKind.Weapon), 2);
+            Vector3 Me() => PlayerAvatar.Local.GetComponent<PlayerHealth>().Eyes.position;
+            Assert.Less(Vector3.Distance(Vector3.ProjectOnPlane(Me(), Vector3.up), Vector3.ProjectOnPlane(middle, Vector3.up)), 1.2f, "au centre");
+            int gun = ring.First(i => Items[i].Kind == LootKind.Weapon);
+            Vector3 at = default;
+            yield return GoTo(gun, p => at = p);
+            var rail = PlayerAvatar.Local.GetComponent<RailMount>();
+            Assert.IsTrue(LootDirector.TryTake(HandSide.Right, at, _loadout, rail, _mags));
+
+            game.Hurry(0.5f);
+            yield return Wait(() => MatchDirector.Fighting && ring.All(i => Items[i].Gone && Items[i].Taken), 5f, "tout est parti");
+            for (float end = Time.realtimeSinceStartup + 60f; Time.realtimeSinceStartup < end && game.Break <= 0f;)
+            {
+                foreach (var b in Bots) if (!b.Down) b.ServerHit(500f, b.Eyes.position + Vector3.back * 5f);
+                yield return null;
+            }
+            Assert.Greater(game.Break, 25f, "trente secondes entre deux vagues");
+            yield return Wait(() => ring.All(i => !Items[i].Gone && !Items[i].Taken), 5f, "tout est revenu");
+        }
+
+        /// <summary>Plastron plein : le chargeur trouvé va dans l'inventaire et s'y voit.</summary>
+        [UnityTest]
+        public IEnumerator Magazine_GoesToTheBag_WhenThePouchIsFull()
+        {
+            yield return Open(MatchMode.LastStanding, 0);
+            yield return new WaitForSeconds(0.5f);
+            int mag = Items.FindIndex(i => i.Kind == LootKind.Magazine && i.What == (byte)AmmoType.Rifle556);
+            for (int i = 0; i < 20 && _mags.ServerGiveMag(AmmoType.Rifle556); i++) { }
+            Assert.AreEqual(ChestLayout.PouchCapacity, _mags.Server.PouchCount(AmmoType.Rifle556));
+            yield return null; yield return null;
+            var bag = PlayerAvatar.Local.GetComponent<Player.PlayerBag>();
+            int before = bag.Contents.Items.Count();
+            Vector3 at = default;
+            yield return GoTo(mag, p => at = p);
+            Assert.IsTrue(LootDirector.TryTake(HandSide.Left, at, _loadout, PlayerAvatar.Local.GetComponent<RailMount>(), _mags));
+            yield return null; yield return null; yield return null;
+            Assert.IsTrue(Items[mag].Taken);
+            Assert.AreEqual(1, _mags.Server.Magazines.Count(m => m.Where == MagLocation.Bag));
+            Assert.AreEqual(before + 1, bag.Contents.Items.Count(), "rangé dans la grille");
+        }
+
+        /// <summary>Une arme sur la banquette : on la prend par la vitre, qui se brise.</summary>
+        [UnityTest]
+        public IEnumerator Car_HoldsAWeapon_BehindItsGlass()
+        {
+            yield return Open(MatchMode.LastStanding, 0);
+            yield return new WaitForSeconds(0.5f);
+            int i = Items.FindIndex(n => n.Car > 0 && n.Kind == LootKind.Weapon);
+            Assert.GreaterOrEqual(i, 0, "au moins une arme en voiture");
+            var car = Items[i];
+            int Whole() => UnityEngine.Object.FindObjectsByType<CarPane>(FindObjectsSortMode.None).Count(p => p.Index / CarShape.Panes == car.Car - 1 && p.Look && p.Look.enabled);
+            int had = Whole();
+            Assert.Greater(had, 1);
+            Vector3 at = default;
+            yield return GoTo(i, p => at = p);
+            Assert.IsTrue(LootDirector.TryTake(HandSide.Right, at, _loadout, PlayerAvatar.Local.GetComponent<RailMount>(), _mags));
+            yield return null; yield return null;
+            Assert.IsTrue(Items[i].Taken);
+            Assert.AreEqual(had - 1, Whole(), "la vitre la plus proche est brisée");
         }
 
         [UnityTest]

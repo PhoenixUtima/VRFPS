@@ -121,6 +121,7 @@ namespace VRFPS.Weapons
         bool PouchFull(AmmoType t) =>
             _mags.Mirror.Settings.Mode != GameMode.Creative && _mags.Mirror.PouchCount(t) >= ChestLayout.PouchCapacity;
 
+        static readonly System.Func<AmmoType, bool> s_never = _ => false;
         System.Func<AmmoType, bool> _hasMag, _pouchFull; // gardés : demandés à chaque image
 
         /// <summary>Type de chargeur de l'arme tenue par l'autre main (P6), s'il est amovible.</summary>
@@ -253,6 +254,13 @@ namespace VRFPS.Weapons
             var palm = _avatar.Hand(hand) ? _avatar.Hand(hand).position : transform.position;
             var chest = _avatar.Head ? ChestOrigin() : default;
             bool onChest = _avatar.Head && ChestLayout.StoreTarget(palm, chest.position, chest.rotation, _mags.Pouches, m.Type, _pouchFull) >= 0;
+            // Sa poche est pleine : le chargeur continue dans le sac.
+            if (!onChest && _avatar.Head && PouchFull(m.Type) && ChestLayout.StoreTarget(palm, chest.position, chest.rotation, _mags.Pouches, m.Type, s_never) >= 0
+                && TryGetComponent<Player.PlayerBag>(out var bag) && bag.StoreHeldMag(hand))
+            {
+                if (Combat.MatchDirector.Current) Combat.MatchDirector.Current.Tell(WeaponCatalog.MagazineName(m.Type) + " : dans l'inventaire");
+                return true;
+            }
             var pose = _magViews.TryGetValue(m.Id, out var v) && v
                 ? new Pose(v.transform.position, v.transform.rotation)
                 : new Pose(palm, _avatar.GripFrame(hand).rotation);

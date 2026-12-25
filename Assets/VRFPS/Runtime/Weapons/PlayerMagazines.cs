@@ -274,8 +274,8 @@ namespace VRFPS.Weapons
             if (IsSpawned) RoundsClearedRpc();
         }
 
-        public bool ServerGiveMag(AmmoType type) => ServerApply(l => l.GiveMag(type));
-        public bool ServerGiveShells(int count) => ServerApply(l => l.GiveShells(count));
+        public bool ServerGiveMag(AmmoType type, bool bagRoom = false) => ServerApply(l => l.GiveMag(type, bagRoom));
+        public bool ServerGiveShells(int count, int bagRoom = 0) => ServerApply(l => l.GiveShells(count, bagRoom));
 
         /// <summary>Hôte : nouveaux réglages du menu. Mode et chargeurs au sol valent tout de suite, la dotation au prochain remplissage.</summary>
         public void ServerApplySettings(AmmoSettings s)

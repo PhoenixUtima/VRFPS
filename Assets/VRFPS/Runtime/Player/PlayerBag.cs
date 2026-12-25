@@ -401,7 +401,21 @@ namespace VRFPS.Player
         {
             if (!IsOwner || !IsOpen || !_avatar.Hand(hand)) return false;
             var palm = _avatar.Hand(hand).position;
-            if (!OverGrid(palm, StoreReach)) return false;
+            return OverGrid(palm, StoreReach) && Store(hand, palm);
+        }
+
+        /// <summary>Propriétaire : le sac, ouvert ou non, a la place d'un chargeur de cette sorte.</summary>
+        public bool RoomFor(AmmoType type) => Contents.CanAdd(BagItem.OfMag(default, type));
+
+        /// <summary>Propriétaire : poche du plastron pleine, le chargeur de cette main va dans le sac, ouvert ou non ; faux s'il n'y entre pas.</summary>
+        public bool StoreHeldMag(HandSide hand)
+        {
+            var mag = IsOwner && _chest ? _chest.CarriedMag(hand) : null;
+            return mag != null && RoomFor(mag.Type) && _avatar.Hand(hand) && Store(hand, _avatar.Hand(hand).position);
+        }
+
+        bool Store(HandSide hand, Vector3 palm)
+        {
             BagItem item;
             var mag = _chest ? _chest.CarriedMag(hand) : null;
             if (mag != null) item = BagItem.OfMag(mag.Id, mag.Type);
@@ -430,8 +444,7 @@ namespace VRFPS.Player
                     _rail.HandOff(hand);
                     break;
             }
-            ShowPageOf(item);
-            RefreshViews();
+            if (IsOpen) { ShowPageOf(item); RefreshViews(); }
             Haptics.Pulse(hand, 0.25f, 0.03f);
             ManeuverSounds.Play(this, SoundId.WeaponRelease, palm, 0.4f);
             return true;

@@ -474,7 +474,7 @@ namespace VRFPS.Core
         {
             var d = new CityDetail { _rng = new CityRandom(plan.Seed ^ 0x2c1b) };
             if (!plan.Paved) return d._out;
-            const float reach = CityTerrain.Buildable;
+            const float reach = CityTerrain.HalfSize; // elles passent sous les barrages et continuent
             foreach (var street in plan.Streets)
             {
                 bool Crossing(float along, float margin)

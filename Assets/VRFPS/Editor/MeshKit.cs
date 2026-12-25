@@ -93,6 +93,16 @@ namespace VRFPS.EditorTools
             Tri(sub, a, c, d);
         }
 
+        /// <summary>Retire les triangles que ce test désigne (trois sommets, en place) ; combien.</summary>
+        public int Cut(int sub, System.Func<Vector3, Vector3, Vector3, bool> gone)
+        {
+            var list = Sub(sub);
+            int cut = 0;
+            for (int t = list.Count - 3; t >= 0; t -= 3)
+                if (gone(_v[list[t]], _v[list[t + 1]], _v[list[t + 2]])) { list.RemoveRange(t, 3); cut++; }
+            return cut;
+        }
+
         /// <summary>Face plane convexe (polygone en éventail), normale imposée.</summary>
         public void Face(int sub, Vector3 n, params Vector3[] pts)
         {

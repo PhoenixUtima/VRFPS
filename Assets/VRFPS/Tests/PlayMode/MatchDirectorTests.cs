@@ -159,6 +159,7 @@ namespace VRFPS.Tests
             yield return null;
             Assert.IsTrue(Bots.All(b => b.Down), "personne avant la première vague");
             Assert.IsTrue(Bots.All(b => !b.Fallen), "et pas de corps");
+            Game.Hurry(1f);
             yield return Playing();
             yield return Wait(() => Bots.Count(b => !b.Down) == 3, 8f, "la vague arrive");
             Assert.AreEqual(1, Game.Wave);

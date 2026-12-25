@@ -318,7 +318,7 @@ namespace VRFPS.UI
             Glide();
             if (_pop < 1f) Pop(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
             if (Model.Version != _shown && _placed) Show();
-            if (!Ready) return;
+            if (!Ready || TouchEditor.Open) return;
             bool heard = Listen();
             int hover = -1;
             if (_keyboard)
@@ -416,6 +416,9 @@ namespace VRFPS.UI
                 case StartOrder.ResetKeys:
                     KeyMap.Reset();
                     Model.StopListening();
+                    break;
+                case StartOrder.TouchKeys:
+                    TouchEditor.Begin();
                     break;
                 case StartOrder.Update:
                     _search = StartCoroutine(RunUpdate());

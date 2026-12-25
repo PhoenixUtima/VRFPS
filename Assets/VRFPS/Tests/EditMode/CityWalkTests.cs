@@ -51,6 +51,7 @@ namespace VRFPS.Tests
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(area, Physics.DefaultRaycastLayers, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
             sources.RemoveAll(BotDirector.Moves);
+            _city.CloseGround(sources);
             _ground = NavMesh.AddNavMeshData(NavMeshBuilder.BuildNavMeshData(BotDirector.CitySettings(), sources, area, Vector3.zero, Quaternion.identity));
 
             Assert.IsTrue(NavMesh.SamplePosition(_city.Spawn(0).position, out var start, 1f, NavMesh.AllAreas), "départ 0");
@@ -80,7 +81,16 @@ namespace VRFPS.Tests
                     if (r.y <= 0f ? !Reach(to) : !Between(to + Vector3.down * b.StoreyHeight, to)) closed.Add($"{b.Kind} {b.Ground.Half * 2f} ruine {b.Ruined}, toit {b.RoofAccess}, étages {b.Storeys}, à y = {r.y}");
                 }
             Assert.IsEmpty(closed, $"{closed.Count} sur {rooms} :\n" + string.Join("\n", closed.Take(12)));
-            Assert.IsFalse(Reach(City.Center + new Vector3(CityTerrain.HalfSize - 1.8f, 7f, 0f)), "le talus ne se monte pas");
+            // Derrière les barrages : on n'y va pas à pied, et un mur invisible tient partout.
+            for (int i = 0; i < CityEdge.Count; i += 4)
+            {
+                Vector2 a = _city.Plan.Edge.At(i), b = _city.Plan.Edge.At(i + 1), mid = (a + b) * 0.5f, side = b - a;
+                var out_ = new Vector2(side.y, -side.x).normalized;
+                if (_city.Plan.Edge.Contains(mid + out_)) out_ = -out_;
+                Vector3 Up(Vector2 p, float h) => City.Center + new Vector3(p.x, _city.Plan.Terrain.Height(p) + h, p.y);
+                Assert.IsFalse(Reach(Up(mid + out_ * 3.5f, 0f)), "derrière le barrage " + i);
+                foreach (float h in new[] { 1f, 4f }) Assert.IsTrue(Physics.Linecast(Up(mid - out_ * 4f, h), Up(mid + out_ * 4f, h), ~0, QueryTriggerInteraction.Ignore), $"mur {i} à {h} m");
+            }
         }
     }
 }

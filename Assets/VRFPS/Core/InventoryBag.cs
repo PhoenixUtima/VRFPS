@@ -103,6 +103,9 @@ namespace VRFPS.Core
         public bool CanAdd(BagItem item) =>
             Mode == GameMode.Creative || (item.Kind != BagKind.Weapon && FindFree(Footprint(item)).HasValue);
 
+        /// <summary>Places vides du quadrillage : autant de cartouches de chasse.</summary>
+        public int FreeCells => Mode == GameMode.Creative ? Columns * Rows : Columns * Rows - _cells.Values.Sum(r => r.width * r.height);
+
         /// <summary>Ajoute l'objet (numéro local donné ici) ; refusé en réel pour une arme ou sans place.</summary>
         public bool TryAdd(ref BagItem item)
         {

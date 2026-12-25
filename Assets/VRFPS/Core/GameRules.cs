@@ -27,7 +27,7 @@ namespace VRFPS.Core
             "Tous contre tous : rapporte 3 fois le drapeau du centre à ton abri.",
             "Vole le drapeau adverse et rapporte-le 3 fois à ta base.",
             "Reste seul dans la zone pour marquer. 100 points gagnent.",
-            "Tous ensemble contre 10 vagues de bots.",
+            "Choisissez vos armes au centre, puis tenez 10 vagues de bots.",
             "Deux équipes, une seule vie, et le cercle se referme.",
         };
 
@@ -110,10 +110,12 @@ namespace VRFPS.Core
     /// </summary>
     public sealed class MatchGame
     {
-        public const float PrepareSeconds = 8f, OverSeconds = 10f, SeatSeconds = 3f;
+        /// <summary>Préparation ; en survie, le temps de choisir ses armes au centre.</summary>
+        public const float PrepareSeconds = 8f, ArmingSeconds = 30f, OverSeconds = 10f, SeatSeconds = 3f;
         public const float FlagReach = 1.8f, BaseReach = 3.5f, FlagSeconds = 25f;
         public const float ZoneRadius = 8f, ZoneSeconds = 90f;
-        public const float BreakSeconds = 12f;
+        /// <summary>Entre deux vagues : les armes du centre reviennent, le temps d'en changer et de refaire le plein.</summary>
+        public const float BreakSeconds = 30f;
 
         public MatchMode Mode { get; }
         public Opposition Opposition { get; }
@@ -124,7 +126,7 @@ namespace VRFPS.Core
         public bool Ended { get; private set; }
 
         /// <summary>Durée de la préparation de cette manche (s).</summary>
-        public float Prepare { get; set; } = PrepareSeconds;
+        public float Prepare { get; set; }
         public GamePhase Phase { get; private set; }
         public float PhaseSeconds { get; private set; }
         public int Round { get; private set; }
@@ -140,6 +142,8 @@ namespace VRFPS.Core
         public int WaveLeft { get; private set; }
         /// <summary>Pause avant la vague suivante (s) ; 0 : vague en cours.</summary>
         public float Break { get; private set; }
+        /// <summary>Survie : les armes du centre sont sorties (avant la première vague, puis entre deux vagues).</summary>
+        public bool ArmsOut => Mode == MatchMode.Survival && (Phase == GamePhase.Prepare || (Phase == GamePhase.Play && Break > 0f));
 
         /// <summary>Nouvelle manche : tout le monde est à remettre à sa place, en pleine santé.</summary>
         public event Action RoundStarted;
@@ -164,6 +168,7 @@ namespace VRFPS.Core
         public MatchGame(MatchMode mode, Opposition opposition, int returns)
         {
             Mode = mode;
+            Prepare = mode == MatchMode.Survival ? ArmingSeconds : PrepareSeconds;
             Opposition = MatchModes.Fit(mode, opposition);
             Returns = returns;
         }
@@ -571,7 +576,7 @@ namespace VRFPS.Core
             _points[0] = Wave;
             if (Wave >= MatchModes.Target(Mode)) { Finish(0); return; }
             Break = BreakSeconds;
-            Said?.Invoke($"Vague {Wave} repoussée");
+            Said?.Invoke($"Vague {Wave} repoussée : armes au centre");
             foreach (var f in _fighters)
                 if (f.Bot) Bench(f);
                 else if (!f.Up && f.Here) Bring(f);

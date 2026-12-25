@@ -159,3 +159,9 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - [ ] Franchir une fenêtre en courant : 0,7 s, sans nausée ; sinon, le dire (à remplacer par un passage plus lent ou un fondu).
 - [ ] Avions et chute : volume sonore supportable, fluidité pendant le feu.
 - [ ] Écran de chargement : les trois mises en page se lisent sur l'écran fixe.
+
+## Bords, voitures, survie (2026-12-25, 0.3.6)
+- [ ] Survie : on commence au milieu des caisses ; 30 s suffisent pour s'équiper à la main ; elles reviennent entre les vagues.
+- [ ] Poche pleine : lâcher un chargeur dessus le range dans le sac.
+- [ ] Prendre l'arme posée sur la banquette d'une voiture, à travers la vitre.
+- [ ] Barrages : on bute dessus sans secousse ; les montagnes au loin ne scintillent pas.

@@ -26,6 +26,15 @@ namespace VRFPS.Urban
     /// <summary>Collision d'un battant fermé : dit de quelle ouverture il s'agit.</summary>
     public sealed class PassageCollider : MonoBehaviour { public int Index; }
 
+    /// <summary>Vitre d'une voiture garée. Elle arrête un corps, même brisée : on passe la main, pas plus.</summary>
+    public sealed class CarPane : MonoBehaviour
+    {
+        /// <summary>Numéro du véhicule dans le plan × nombre de vitres + place de celle-ci.</summary>
+        public int Index;
+        public Renderer Look;
+        public Vector2 Size;
+    }
+
     /// <summary>
     /// Portes, fenêtres et portails de la ville : on les ouvre, on les ferme, on les casse. L'hôte décide et ne partage que ce qui a changé ; les
     /// battants sont dessinés par lots. Une vitre fermée arrête un corps, pas le regard ni une balle (couche « Ignore Raycast ») ; une porte cache.
@@ -38,6 +47,9 @@ namespace VRFPS.Urban
         public static CityOpenings Current { get; private set; }
 
         readonly NetworkList<PassageNet> _changes = new NetworkList<PassageNet>();
+        /// <summary>Vitres de voiture brisées.</summary>
+        readonly NetworkList<ushort> _carGlass = new NetworkList<ushort>();
+        readonly Dictionary<int, CarPane> _panes = new Dictionary<int, CarPane>();
 
         /// <summary>Un modèle de battant, et toutes ses copies à dessiner.</summary>
         sealed class Look
@@ -72,9 +84,14 @@ namespace VRFPS.Urban
         {
             Current = this;
             _changes.OnListChanged += OnChange;
+            _carGlass.OnListChanged += OnCarGlass;
         }
 
-        public override void OnNetworkDespawn() => _changes.OnListChanged -= OnChange;
+        public override void OnNetworkDespawn()
+        {
+            _changes.OnListChanged -= OnChange;
+            _carGlass.OnListChanged -= OnCarGlass;
+        }
 
         public override void OnDestroy()
         {
@@ -91,6 +108,7 @@ namespace VRFPS.Urban
         {
             Current = this;
             if (IsSpawned && IsServer && _changes.Count > 0) _changes.Clear();
+            if (IsSpawned && IsServer && _carGlass.Count > 0) _carGlass.Clear();
             _all = CityPassages.Of(plan);
             _state = new LeafState[_all.Count];
             _swing = new float[_all.Count];
@@ -114,6 +132,7 @@ namespace VRFPS.Urban
                 if (i % 40 == 39) yield return true;
             }
             _root = root;
+            if (IsSpawned) foreach (var i in _carGlass) Clear(i, false);
             if (IsSpawned) foreach (var c in _changes) if (c.Index < _state.Length) _state[c.Index] = c.State;
             for (int i = 0; i < _all.Count; i++) Settle(i);
             _nextGather = 0f;
@@ -191,6 +210,7 @@ namespace VRFPS.Urban
             var c = Current;
             if (!Up || !c.IsServer) return;
             c._damage.Clear();
+            if (c._carGlass.Count > 0) c._carGlass.Clear();
             for (int k = 0; k < c._changes.Count; k++)
             {
                 var n = c._changes[k];
@@ -248,7 +268,7 @@ namespace VRFPS.Urban
             if (had >= CityPassages.DoorHealth) ServerSmash(i, at);
         }
 
-        static readonly RaycastHit[] s_panes = new RaycastHit[16];
+        static readonly RaycastHit[] s_panes = new RaycastHit[24];
 
         /// <summary>Hôte : les vitres sur le trajet volent en éclats.</summary>
         public static void ServerShootGlass(Vector3 from, Vector3 direction, float reach)
@@ -256,7 +276,50 @@ namespace VRFPS.Urban
             if (!Up || !Current.IsServer) return;
             int n = Physics.RaycastNonAlloc(from, direction, s_panes, reach, 1 << GlassLayer, QueryTriggerInteraction.Ignore);
             for (int k = 0; k < n; k++)
+            {
                 if (s_panes[k].collider.TryGetComponent<PassageCollider>(out var p)) ServerSmash(p.Index, s_panes[k].point);
+                else if (s_panes[k].collider.TryGetComponent<CarPane>(out var pane)) ServerSmash(pane);
+            }
+        }
+
+        // ---------- Vitres des voitures ----------
+
+        /// <summary>Oublie les vitres de la ville d'avant.</summary>
+        public void ForgetCars() => _panes.Clear();
+
+        public void AddCar(CarPane pane) => _panes[pane.Index] = pane;
+
+        static void ServerSmash(CarPane pane)
+        {
+            if (!pane.Look || !pane.Look.enabled || Current._carGlass.Contains((ushort)pane.Index)) return;
+            Current._carGlass.Add((ushort)pane.Index);
+            foreach (var c in Ballistics.Combatants) if (c is Bot b) b.ServerHears(pane.transform.position, 0.3f);
+        }
+
+        /// <summary>Hôte : ce joueur prend quelque chose dans cette voiture ; la vitre de côté la plus proche de lui se brise.</summary>
+        public static void ServerSmashCar(int car, Vector3 from)
+        {
+            if (!Up || !Current.IsServer) return;
+            CarPane near = null;
+            for (int k = 2; k < CarShape.Panes; k++)
+                if (Current._panes.TryGetValue(car * CarShape.Panes + k, out var p) && p && (!near || (p.transform.position - from).sqrMagnitude < (near.transform.position - from).sqrMagnitude)) near = p;
+            if (near) ServerSmash(near);
+        }
+
+        void OnCarGlass(NetworkListEvent<ushort> e)
+        {
+            if (e.Type == NetworkListEvent<ushort>.EventType.Clear) { foreach (var p in _panes.Values) if (p && p.Look) p.Look.enabled = true; }
+            else if (e.Type == NetworkListEvent<ushort>.EventType.Add) Clear(e.Value, true);
+        }
+
+        void Clear(int index, bool loud)
+        {
+            if (!_panes.TryGetValue(index, out var p) || !p || !p.Look) return;
+            p.Look.enabled = false;
+            if (!loud) return;
+            Sfx.PlayPropagated(SoundId.GlassBreak, p.transform.position);
+            bool across = index % CarShape.Panes < 2; // devant et derrière : en travers de la voiture
+            if (FxManager.Instance) FxManager.Instance.Shatter(p.transform.position, p.transform.rotation * Quaternion.Euler(0f, across ? 90f : 0f, 0f), p.Size, true);
         }
 
         // ---------- Viser, toucher ----------

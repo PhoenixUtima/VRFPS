@@ -145,7 +145,8 @@ namespace VRFPS.Tests
             Assert.AreEqual(StartPage.Settings, m.Page);
             m.Touch = true;
             m.Remember(MenuChoices.Default);
-            Assert.IsFalse(m.Items.Any(i => i.Action == StartAction.OpenControls), "pas de touches au doigt");
+            Assert.AreEqual(StartOrder.TouchKeys, Press(m, StartAction.OpenControls), "au doigt : on déplace les boutons");
+            Assert.AreEqual(StartPage.Settings, m.Page);
         }
 
         [Test]

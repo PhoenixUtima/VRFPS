@@ -341,24 +341,28 @@ namespace VRFPS.Core
             System.Array.Clear(_loose, 0, _loose.Length);
         }
 
-        /// <summary>Un chargeur plein trouvé va dans sa poche ; refusé si elle est pleine. Créatif : rien à ranger.</summary>
-        public bool GiveMag(AmmoType type)
+        /// <summary>Un chargeur plein trouvé va dans sa poche ; poche pleine : dans le sac s'il y a la place, sinon refusé. Créatif : rien à ranger.</summary>
+        public bool GiveMag(AmmoType type, bool bagRoom = false)
         {
             if (Settings.Mode == GameMode.Creative) return true;
             int n = PouchCount(type);
-            if (_ids == null || n >= ChestLayout.PouchCapacity) return false;
+            bool full = n >= ChestLayout.PouchCapacity;
+            if (_ids == null || (full && !bagRoom)) return false;
             var m = NewMag(type, WeaponCatalog.MagazineCapacity(type));
-            m.Where = MagLocation.Chest;
-            m.Slot = n;
+            m.Where = full ? MagLocation.Bag : MagLocation.Chest;
+            m.Slot = full ? 0 : n;
             return true;
         }
 
-        /// <summary>Cartouches trouvées : complètent la cartouchière ; refusées si elle est pleine.</summary>
-        public bool GiveShells(int count)
+        /// <summary>Cartouches trouvées : complètent la cartouchière, le reste va dans les places libres du sac ; refusées si rien n'entre.</summary>
+        public bool GiveShells(int count, int bagRoom = 0)
         {
             if (Settings.Mode == GameMode.Creative) return true;
-            if (ChestShells >= BandolierLayout.Capacity) return false;
-            ChestShells = System.Math.Min(BandolierLayout.Capacity, ChestShells + count);
+            int chest = System.Math.Min(count, BandolierLayout.Capacity - ChestShells), bag = System.Math.Min(count - System.Math.Max(0, chest), bagRoom);
+            chest = System.Math.Max(0, chest);
+            if (chest + bag <= 0) return false;
+            ChestShells += chest;
+            BagShells += System.Math.Max(0, bag);
             return true;
         }
 

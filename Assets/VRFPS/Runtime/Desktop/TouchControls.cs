@@ -26,20 +26,42 @@ namespace VRFPS.Desktop
         public DesktopPlayer Player;
         public readonly TouchPad Pad = new TouchPad();
 
-        Texture2D _disc;
-        GUIStyle _label;
-        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC" };
+        static Texture2D s_disc;
+        static GUIStyle s_label;
+        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER" };
+        internal static string NameOf(TouchButton b) => Names[(int)b];
+        const string PrefKey = "VRFPS.Boutons";
+        static TouchLayout s_layout;
+        /// <summary>Places choisies sur ce téléphone.</summary>
+        public static TouchLayout Choice => s_layout ??= TouchLayout.Parse(PlayerPrefs.GetString(PrefKey, ""));
+        static int s_version;
+        int _version;
+
+        /// <summary>Garde les places choisies et les montre tout de suite.</summary>
+        public static void Keep()
+        {
+            PlayerPrefs.SetString(PrefKey, Choice.ToString());
+            PlayerPrefs.Save();
+            s_version++;
+        }
 
         void Awake() => useGUILayout = false;
 
         void OnApplicationPause(bool paused) { if (!paused) return; Pad.Release(); if (_grabbing is int id) Up(id); }
 
-        void OnDestroy() { if (_disc) Destroy(_disc); }
-
         void Update()
         {
             if (!Player) { _following = false; return; }
-            Pad.Layout(Screen.safeArea);
+            Pad.Layout(Screen.safeArea, Choice, _version != s_version);
+            _version = s_version;
+            if (TouchEditor.Open)
+            {
+                Pad.Release();
+                _following = false;
+                Player.Move = Vector2.zero;
+                Player.Fire = Player.Sprint = false;
+                return;
+            }
             FollowFingers(Touchscreen.current);
             Apply();
         }
@@ -93,15 +115,16 @@ namespace VRFPS.Desktop
         const float WalkWidth = 0.28f, WalkHeight = 0.65f;
         int? _grabbing;
 
-        /// <summary>FERMER : dans le coin du haut, à la place du pistolet, loin de l'arme et des chargeurs.</summary>
-        const TouchButton Closer = TouchButton.Thigh;
+        /// <summary>Menu ouvert : de quoi changer la place des boutons, en bas à gauche.</summary>
+        static Rect EditRect => new Rect(Screen.safeArea.xMin + Screen.height * 0.03f, Screen.height * 0.87f, Screen.height * 0.34f, Screen.height * 0.1f);
 
         void Down(int id, Vector2 at)
         {
+            if (Player.Frozen && EditRect.Contains(new Vector2(at.x, Screen.height - at.y))) { TouchEditor.Begin(); return; }
             if (Player.HandsOn)
             {
-                foreach (var s in Pad.Spots)
-                    if (s.Button == Closer && Vector2.Distance(at, s.Center) < s.Radius * 1.15f) { Player.LeaveHands(); return; }
+                // FERMER : dans le coin du haut, loin de l'arme et des chargeurs, où que soient les autres boutons.
+                if (Vector2.Distance(at, Pad.Corner.Center) < Pad.Corner.Radius * 1.15f) { Player.LeaveHands(); return; }
                 bool walks = at.x < Screen.width * WalkWidth && at.y < Screen.height * WalkHeight;
                 if (!walks)
                 {
@@ -165,6 +188,8 @@ namespace VRFPS.Desktop
                     case TouchButton.Optic: Player.Inspect(); break;
                     case TouchButton.Drop: Player.Drop(); break;
                     case TouchButton.Bag: Player.ToggleBag(); break;
+                    case TouchButton.Catch: Player.BoltCatch(); break;
+                    case TouchButton.Unmount: Player.RemoveOptic(); break;
                     case TouchButton.Menu: Player.Menu(); break;
                 }
         }
@@ -173,21 +198,18 @@ namespace VRFPS.Desktop
 
         void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || !Player || !Player.Ready || Player.Frozen || UI.LoadingScreen.Covering) return;
-            if (!_disc) _disc = Disc();
-            _label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-            bool hands = Player.HandsOn;
-            foreach (var s in Pad.Spots)
+            if (Event.current.type != EventType.Repaint || !Player || !Player.Ready || UI.LoadingScreen.Covering || TouchEditor.Open) return;
+            if (Player.Frozen)
             {
-                if (hands && s.Button != Closer) continue;
-                string name = hands ? "FERMER" : s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : Names[(int)s.Button];
+                TouchEditor.Plate(EditRect, "Boutons", false);
+                return;
+            }
+            if (Player.HandsOn) Draw(Pad.Corner, "FERMER", false);
+            else foreach (var s in Pad.Spots)
+            {
+                string name = s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : Names[(int)s.Button];
                 bool lit = Pad.Holds(s.Button) || (s.Button == TouchButton.Aim && Pad.Aim) || (s.Button == TouchButton.Crouch && Player.Crouch);
-                var tint = s.Button == TouchButton.Fire ? new Color(0.75f, 0.12f, 0.08f) : new Color(0.05f, 0.07f, 0.09f);
-                Round(s.Center, s.Radius * 1.05f, new Color(1f, 1f, 1f, 0.22f)); // liseré clair : visible sur un fond sombre
-                Round(s.Center, s.Radius, lit ? new Color(0.95f, 0.72f, 0.2f, 0.6f) : new Color(tint.r, tint.g, tint.b, 0.42f));
-                _label.fontSize = Mathf.RoundToInt(s.Radius * Mathf.Min(0.46f, 2.3f / name.Length)); // un mot long tient dans son rond
-                _label.normal.textColor = new Color(1f, 1f, 1f, 0.92f);
-                GUI.Label(Box(s.Center, s.Radius), name, _label);
+                Draw(s, name, lit);
             }
             if (Pad.Stick is (Vector2 center, Vector2 thumb))
             {
@@ -197,13 +219,26 @@ namespace VRFPS.Desktop
             }
         }
 
+        /// <summary>Un bouton rond et son nom.</summary>
+        internal static void Draw(in TouchPad.Spot s, string name, bool lit)
+        {
+            s_label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
+            var tint = s.Button == TouchButton.Fire ? new Color(0.75f, 0.12f, 0.08f) : new Color(0.05f, 0.07f, 0.09f);
+            Round(s.Center, s.Radius * 1.05f, new Color(1f, 1f, 1f, 0.22f)); // liseré clair : visible sur un fond sombre
+            Round(s.Center, s.Radius, lit ? new Color(0.95f, 0.72f, 0.2f, 0.6f) : new Color(tint.r, tint.g, tint.b, 0.42f));
+            s_label.fontSize = Mathf.RoundToInt(s.Radius * Mathf.Min(0.46f, 2.3f / name.Length)); // un mot long tient dans son rond
+            s_label.normal.textColor = new Color(1f, 1f, 1f, 0.92f);
+            GUI.Label(Box(s.Center, s.Radius), name, s_label);
+        }
+
         static Rect Box(Vector2 center, float r) => new Rect(center.x - r, Screen.height - center.y - r, 2f * r, 2f * r);
 
-        void Round(Vector2 center, float r, Color c)
+        static void Round(Vector2 center, float r, Color c)
         {
+            if (!s_disc) s_disc = Disc();
             var was = GUI.color;
             GUI.color = c;
-            GUI.DrawTexture(Box(center, r), _disc);
+            GUI.DrawTexture(Box(center, r), s_disc);
             GUI.color = was;
         }
 

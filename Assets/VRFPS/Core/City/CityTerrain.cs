@@ -12,17 +12,15 @@ namespace VRFPS.Core
     }
 
     /// <summary>
-    /// Sol de la ville : grille de hauteurs de 1,5 m, bosses douces, aplati sous les bâtiments, bordé d'un talus trop raide pour être monté.
+    /// Sol de la ville : grille de hauteurs de 1,5 m, bosses douces, aplati sous les bâtiments. Le contour jouable (CityEdge) est dedans.
     /// Repère de la ville : centre en zéro.
     /// </summary>
     public sealed class CityTerrain
     {
         public const float Size = 300f, HalfSize = Size * 0.5f, Step = 1.5f;
         public const int Cells = 200;
-        /// <summary>Talus du bord : largeur du plat du haut, de la pente, et hauteur (m).</summary>
-        public const float BermTop = 3f, BermSlope = 5f, BermHeight = 7f;
         /// <summary>Limite de ce qu'on peut poser et des places de départ (m depuis le centre).</summary>
-        public const float Buildable = HalfSize - BermTop - BermSlope - 3f;
+        public const float Buildable = HalfSize - 11f;
         /// <summary>Plat autour d'une emprise : tout triangle du sol qui la touche est à sa hauteur.</summary>
         public const float FlatMargin = 2.2f;
         const float Blend = 19f, BlendWeight = 40f;
@@ -78,12 +76,6 @@ namespace VRFPS.Core
             var p = new Vector2(x, z);
             if (Rise.Height > 0f) h += Rise.At(p);
             return Mountain == null ? h : Mountain.Height(p, h);
-        }
-
-        static float Berm(float x, float z)
-        {
-            float edge = HalfSize - Mathf.Max(Mathf.Abs(x), Mathf.Abs(z));
-            return BermHeight * Mathf.Clamp01((BermTop + BermSlope - edge) / BermSlope);
         }
 
         /// <summary>
@@ -145,7 +137,7 @@ namespace VRFPS.Core
             }
             for (int j = 0; j < n; j++)
                 for (int i = 0; i < n; i++)
-                    _h[j * n + i] = sum[j * n + i] / weight[j * n + i] + Berm(Coord(i), Coord(j));
+                    _h[j * n + i] = sum[j * n + i] / weight[j * n + i];
         }
 
         /// <summary>

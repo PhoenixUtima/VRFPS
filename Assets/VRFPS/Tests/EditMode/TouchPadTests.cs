@@ -114,5 +114,46 @@ namespace VRFPS.Tests
             Assert.AreEqual(Vector2.zero, _pad.Move);
             Assert.IsFalse(_pad.Fire);
         }
+
+        static readonly Rect Safe = new Rect(80f, 0f, 2240f, 1080f);
+
+        [Test]
+        public void Button_IsMoved_Resized_AndRemembered()
+        {
+            var mine = new TouchLayout();
+            var to = new Vector2(1000f, 200f);
+            Assert.IsTrue(TouchPad.TryMove(mine, Safe, TouchButton.Reload, to, 1.3f));
+            float before = _pad.Find(TouchButton.Reload).Radius;
+            var again = TouchLayout.Parse(mine.ToString());
+            _pad.Layout(Safe, again);
+            Assert.Less(Vector2.Distance(to, At(TouchButton.Reload)), 1f);
+            Assert.AreEqual(before * 1.3f, _pad.Find(TouchButton.Reload).Radius, 0.1f);
+            _pad.Down(4, to);
+            CollectionAssert.AreEqual(new[] { TouchButton.Reload }, _pad.TakePressed());
+
+            // Sur un autre écran, tout reste dedans.
+            var small = new Rect(0f, 0f, 1280f, 720f);
+            _pad.Layout(small, again);
+            foreach (var s in _pad.Spots) Assert.IsTrue(small.Contains(s.Center), s.Button.ToString());
+            mine.Clear();
+            Assert.AreEqual("", mine.ToString());
+        }
+
+        [Test]
+        public void Button_NeverLandsOnAnother_NorOutside()
+        {
+            var mine = new TouchLayout();
+            Assert.IsFalse(TouchPad.TryMove(mine, Safe, TouchButton.Reload, At(TouchButton.Fire), 1f));
+            Assert.IsFalse(mine.Changed);
+            Assert.IsTrue(TouchPad.TryMove(mine, Safe, TouchButton.Reload, new Vector2(1100f, -500f), 9f));
+            _pad.Layout(Safe, mine);
+            var s = _pad.Find(TouchButton.Reload);
+            Assert.GreaterOrEqual(s.Center.y - s.Radius, -0.5f);
+            Assert.AreEqual(TouchLayout.MaxSize, mine[TouchButton.Reload].z, 1e-3f);
+        }
+
+        [TestCase(null)]
+        [TestCase("n'importe quoi;1:2;999:0:0:1;3:NaN:0:1")]
+        public void DamagedChoice_IsIgnored(string text) => Assert.IsFalse(TouchLayout.Parse(text).Changed);
     }
 }

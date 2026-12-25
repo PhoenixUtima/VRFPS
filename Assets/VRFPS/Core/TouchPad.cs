@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum TouchButton : byte { Fire, Aim, Take, Reload, Cycle, Crouch, BackRight, BackLeft, Thigh, Mode, Optic, Drop, Menu, Bag }
+    public enum TouchButton : byte { Fire, Aim, Take, Reload, Cycle, Crouch, BackRight, BackLeft, Thigh, Mode, Optic, Drop, Menu, Bag, Catch, Unmount }
 
     /// <summary>
     /// Commandes au doigt (calculs purs). Moitié gauche : un manche naît sous le pouce. À droite : le regard, partout où il n'y a pas de bouton.
@@ -31,6 +31,9 @@ namespace VRFPS.Core
         readonly List<Spot> _spots = new List<Spot>();
         readonly List<TouchButton> _pressed = new List<TouchButton>();
         Rect _area;
+        TouchLayout _choice;
+        /// <summary>Coin du haut à droite, toujours au même endroit : « FERMER » pendant les gestes de près.</summary>
+        public Spot Corner { get; private set; }
         float _height = 1f;
         Vector2 _look;
 
@@ -45,16 +48,29 @@ namespace VRFPS.Core
         public (Vector2 center, Vector2 thumb)? Stick { get; private set; }
 
         /// <summary>Place les boutons dans la zone sûre de l'écran (hors encoche et coins ronds).</summary>
-        public void Layout(Rect safe)
+        /// <param name="choice">Places choisies par le joueur ; null : d'origine.</param>
+        /// <param name="again">Elles viennent de changer.</param>
+        public void Layout(Rect safe, TouchLayout choice = null, bool again = false)
         {
-            if (safe == _area) return;
+            if (safe == _area && choice == _choice && !again) return;
             _area = safe;
+            _choice = choice;
             _height = safe.height;
             Release();
             _spots.Clear();
             // x depuis le bord droit, y depuis le bas ; parts de la hauteur.
-            void Right(TouchButton b, float x, float y, float r) => _spots.Add(new Spot(b, new Vector2(safe.xMax - x * _height, safe.yMin + y * _height), r * _height));
-            void Left(TouchButton b, float x, float y, float r) => _spots.Add(new Spot(b, new Vector2(safe.xMin + x * _height, safe.yMin + y * _height), r * _height));
+            void Put(TouchButton b, Vector2 at, float r)
+            {
+                var own = choice != null ? choice[b] : Vector3.forward;
+                r *= own.z;
+                at += new Vector2(own.x, own.y) * _height;
+                // Autre écran, autre taille : jamais dehors.
+                at = new Vector2(Mathf.Clamp(at.x, safe.xMin + r, safe.xMax - r), Mathf.Clamp(at.y, safe.yMin + r, safe.yMax - r));
+                _spots.Add(new Spot(b, at, r));
+            }
+            void Right(TouchButton b, float x, float y, float r) => Put(b, new Vector2(safe.xMax - x * _height, safe.yMin + y * _height), r * _height);
+            void Left(TouchButton b, float x, float y, float r) => Put(b, new Vector2(safe.xMin + x * _height, safe.yMin + y * _height), r * _height);
+            Corner = new Spot(TouchButton.Thigh, new Vector2(safe.xMax - 0.09f * _height, safe.yMin + 0.9f * _height), 0.06f * _height);
             Right(TouchButton.Fire, 0.21f, 0.33f, 0.105f);
             Right(TouchButton.Aim, 0.10f, 0.55f, 0.068f);
             Right(TouchButton.Take, 0.42f, 0.42f, 0.068f);
@@ -67,8 +83,34 @@ namespace VRFPS.Core
             Right(TouchButton.Mode, 0.09f, 0.745f, 0.05f);
             Right(TouchButton.Optic, 0.21f, 0.745f, 0.05f);
             Right(TouchButton.Drop, 0.33f, 0.745f, 0.05f);
+            Right(TouchButton.Catch, 0.45f, 0.745f, 0.05f);
+            Right(TouchButton.Unmount, 0.57f, 0.745f, 0.05f);
             Left(TouchButton.Menu, 0.09f, 0.90f, 0.06f);
             Left(TouchButton.Bag, 0.23f, 0.90f, 0.06f);
+        }
+
+        /// <summary>
+        /// Déplace un bouton (page « Boutons ») : il reste à l'écran et ne se pose jamais sur un autre. Faux : rien n'a changé.
+        /// </summary>
+        public static bool TryMove(TouchLayout choice, Rect safe, TouchButton b, Vector2 at, float size)
+        {
+            var pad = new TouchPad();
+            pad.Layout(safe, choice);
+            size = Mathf.Clamp(size, TouchLayout.MinSize, TouchLayout.MaxSize);
+            var plain = new TouchPad();
+            plain.Layout(safe);
+            var from = plain.Find(b).Center;
+            float r = plain.Find(b).Radius * size;
+            at = new Vector2(Mathf.Clamp(at.x, safe.xMin + r, safe.xMax - r), Mathf.Clamp(at.y, safe.yMin + r, safe.yMax - r));
+            foreach (var s in pad._spots) if (s.Button != b && Vector2.Distance(s.Center, at) < s.Radius + r + 1f) return false;
+            choice.Set(b, (at - from) / safe.height, size);
+            return true;
+        }
+
+        public Spot Find(TouchButton b)
+        {
+            foreach (var s in _spots) if (s.Button == b) return s;
+            return default;
         }
 
         public void Down(int finger, Vector2 at)

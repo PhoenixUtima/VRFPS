@@ -107,6 +107,7 @@ namespace VRFPS.Combat
                 _ground = NavMesh.AddNavMeshData(_data);
                 return;
             }
+            City.Current.CloseGround(sources);
             // 300 m et des étages : calculé en arrière-plan pendant que la partie tourne.
             _data = new NavMeshData(0);
             _ground = NavMesh.AddNavMeshData(_data);
@@ -145,7 +146,7 @@ namespace VRFPS.Combat
                 else if (r < 0.7f && _rooms.Count > 0) p = _rooms[Random.Range(0, _rooms.Count)];
                 else p = Area.center + new Vector3(Random.Range(-Area.extents.x, Area.extents.x), 0f, Random.Range(-Area.extents.z, Area.extents.z));
                 if (r < 0.45f || r >= 0.7f) p.y = City.Center.y + plan.Terrain.Height(p.x - City.Center.x, p.z - City.Center.z);
-                if (MatchDirector.Allows(p) && NavMesh.SamplePosition(p, out var hit, 1.5f, NavMesh.AllAreas)) return hit.position;
+                if (City.Inside(p, 2f) && MatchDirector.Allows(p) && NavMesh.SamplePosition(p, out var hit, 1.5f, NavMesh.AllAreas)) return hit.position;
             }
             return City.Current.Spawn(Random.Range(0, plan.Spawns.Count)).position;
         }

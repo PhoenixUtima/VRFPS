@@ -246,18 +246,36 @@ namespace VRFPS.Urban
                 Dress(CityDetail.Of(b), b.ToCity(Vector3.zero), turn);
                 yield return null;
             }
-            foreach (var p in plan.Props)
+            if (TryGetComponent<CityOpenings>(out var glazier)) glazier.ForgetCars();
+            for (int i = 0; i < plan.Props.Count; i++)
             {
+                var p = plan.Props[i];
                 var at = new Vector3(p.Ground.Center.x, p.Y, p.Ground.Center.y);
-                var turn = Quaternion.FromToRotation(Vector3.up, p.Up) * Quaternion.Euler(0f, p.Ground.Yaw, 0f);
+                var turn = CarShape.Turn(p);
                 Put(p.Kind.ToString(), p.Pieces, at, turn, !CityDetail.Replaces(p.Kind));
-                if (p.Kind == PropKind.Car || p.Kind == PropKind.Van) Park(p, at, turn);
+                if (CarShape.Is(p.Kind)) Park(p, i, at, turn, glazier);
                 else Dress(CityDetail.Of(p), at, turn);
                 yield return null;
             }
             for (int i = 0; i < plan.Spawns.Count; i++) Put("Départ", CityShelter.Of(plan.Seed + i), plan.Spawns[i].Position, Quaternion.Euler(0f, plan.Spawns[i].Yaw, 0f));
             Put("Rues", CityDetail.Streets(plan), Vector3.zero, Quaternion.identity);
             yield return null;
+            // Les barrages, par tranches : il y en a tout autour.
+            var barriers = CityBarrier.Of(plan);
+            for (int i = 0; i < barriers.Count; i += 120)
+            {
+                Put("Barrages", barriers.GetRange(i, Mathf.Min(120, barriers.Count - i)), Vector3.zero, Quaternion.identity);
+                yield return null;
+            }
+            // Au-delà : des maisons qu'on ne fait que voir.
+            foreach (var b in plan.Beyond.Buildings)
+            {
+                var turn = Quaternion.Euler(0f, b.Ground.Yaw, 0f);
+                foreach (var piece in b.Pieces) if (!piece.Indoor) mesher.Add(piece, b.ToCity(Vector3.zero), turn);
+                foreach (var piece in CityDetail.Of(b)) if (!piece.Indoor && !piece.Fine) mesher.Add(piece, b.ToCity(Vector3.zero), turn);
+                Dress(CityPassages.Panels(b), Vector3.zero, Quaternion.identity);
+                yield return null;
+            }
             if (TryGetComponent<CityOpenings>(out var openings)) foreach (var _ in openings.Raise(plan, _root)) yield return null;
             foreach (var _ in mesher.Build(_root, Materials, _owned)) yield return null;
             foreach (var _ in CityGrass.Build(grass, _root, GroundMaterials[4], _owned)) yield return null;
@@ -266,18 +284,41 @@ namespace VRFPS.Urban
                 Plant(t);
                 yield return null;
             }
-            foreach (var t in Horizon(plan.Seed)) Plant(t);
+            foreach (var t in plan.Beyond.Trees)
+            {
+                Plant(t, false);
+                yield return null;
+            }
             Fence();
         }
 
-        void Park(CityProp p, Vector3 at, Quaternion turn)
+        void Park(CityProp p, int number, Vector3 at, Quaternion turn, CityOpenings glazier)
         {
             var (model, paint) = CityDetail.CarLook(p);
             var go = Instantiate(Cars[(p.Kind == PropKind.Van ? CityDetail.CarModels : 0) + model], _root);
             go.transform.localPosition = at;
             go.transform.localRotation = turn;
+            // Les vitres : dessinées à part, et une collision chacune qui n'arrête que les corps.
+            var glass = CarShape.Glass(p);
+            for (int k = 0; k < glass.Length; k++)
+            {
+                var look = go.transform.Find("Vitre " + k);
+                var drawn = look ? look.GetComponent<MeshRenderer>() : null;
+                if (drawn && paint < 0) drawn.enabled = false; // brûlée : plus de vitres
+                if (glass[k].size == Vector3.zero) continue;
+                var body = new GameObject("Vitre") { layer = 2 };
+                body.transform.SetParent(go.transform, false);
+                body.transform.localPosition = glass[k].at;
+                body.AddComponent<BoxCollider>().size = glass[k].size;
+                var pane = body.AddComponent<CarPane>();
+                pane.Index = number * CarShape.Panes + k;
+                pane.Look = drawn;
+                pane.Size = new Vector2(k < 2 ? glass[k].size.z : glass[k].size.x, glass[k].size.y);
+                if (glazier) glazier.AddCar(pane);
+            }
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
             {
+                if (r.name.StartsWith("Vitre")) continue;
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
                     if (paint < 0) mats[i] = Burnt;
@@ -286,48 +327,55 @@ namespace VRFPS.Urban
             }
         }
 
-        void Plant(CityTree t)
+        void Plant(CityTree t, bool near = true)
         {
             var go = Instantiate(Trees[(int)t.Kind * CityPlan.TreeModels + t.Model], _root);
             go.transform.localPosition = t.Position;
             go.transform.localRotation = Quaternion.Euler(0f, t.Yaw, 0f);
             go.transform.localScale = Vector3.one * t.Scale;
-            if (t.TrunkRadius <= 0f) return;
+            if (t.TrunkRadius <= 0f || !near) return;
             var trunk = go.AddComponent<CapsuleCollider>();
             trunk.radius = t.TrunkRadius / t.Scale;
             trunk.height = 6f;
             trunk.center = Vector3.up * 2.7f;
         }
 
-        /// <summary>Quelques bois derrière le talus, vus des étages ; personne ne les approche.</summary>
-        static IEnumerable<CityTree> Horizon(int seed)
+        /// <summary>
+        /// Murs invisibles le long des barrages : ni joueur ni arme lancée ne sort de la carte. Une balle et le regard passent (« Ignore Raycast »).
+        /// </summary>
+        void Fence()
         {
-            var rng = new CityRandom(seed ^ 0x5bd1);
-            for (int i = 0; i < 70; i++)
+            var go = new GameObject("Limites");
+            go.transform.SetParent(_root, false);
+            for (int i = 0; i < CityEdge.Count; i++)
             {
-                float turn = rng.Range(0f, 360f) * Mathf.Deg2Rad, far = rng.Range(225f, 330f);
-                var at = new Vector3(Mathf.Cos(turn) * far, 0f, Mathf.Sin(turn) * far);
-                at.y = -3.5f + 5f * CityTerrain.Noise(at.x, at.z, 130f, 5);
-                yield return new CityTree(rng.Chance(0.6f) ? TreeKind.Pine : TreeKind.Poplar, i % CityPlan.TreeModels, at, rng.Range(0f, 360f), rng.Range(1f, 1.7f));
+                Vector2 a = Plan.Edge.At(i), b = Plan.Edge.At(i + 1), m = (a + b) * 0.5f;
+                var wall = new GameObject("Mur") { layer = 2 };
+                wall.transform.SetParent(go.transform, false);
+                wall.transform.SetLocalPositionAndRotation(new Vector3(m.x, 45f, m.y), Quaternion.LookRotation(new Vector3(b.x - a.x, 0f, b.y - a.y)));
+                wall.AddComponent<BoxCollider>().size = new Vector3(0.5f, 130f, Vector2.Distance(a, b) + 0.5f);
             }
         }
 
-        /// <summary>Murs invisibles en haut du talus : rien ne sort de la carte, ni joueur ni arme lancée.</summary>
-        void Fence()
+        /// <summary>Terrain de marche des bots : il s'arrête aux barrages, rien au-delà.</summary>
+        public void CloseGround(List<UnityEngine.AI.NavMeshBuildSource> sources)
         {
-            const float h = CityTerrain.HalfSize - 1f;
-            var go = new GameObject("Limites");
-            go.transform.SetParent(_root, false);
-            for (int s = -1; s <= 1; s += 2)
+            for (int i = 0; i < CityEdge.Count; i++)
             {
-                var x = go.AddComponent<BoxCollider>();
-                x.center = new Vector3(s * h, 20f, 0f);
-                x.size = new Vector3(1f, 80f, CityTerrain.Size);
-                var z = go.AddComponent<BoxCollider>();
-                z.center = new Vector3(0f, 20f, s * h);
-                z.size = new Vector3(CityTerrain.Size, 80f, 1f);
+                Vector2 a = Plan.Edge.At(i), b = Plan.Edge.At(i + 1), m = (a + b) * 0.5f, way = m.normalized;
+                const float deep = 110f;
+                float width = Vector2.Distance(a, b) * (m.magnitude + deep) / m.magnitude + 1f;
+                var at = m + way * (deep * 0.5f);
+                sources.Add(new UnityEngine.AI.NavMeshBuildSource
+                {
+                    shape = UnityEngine.AI.NavMeshBuildSourceShape.ModifierBox, area = 1, size = new Vector3(width, 200f, deep),
+                    transform = Matrix4x4.TRS(Center + new Vector3(at.x, 30f, at.y), Quaternion.LookRotation(new Vector3(way.x, 0f, way.y)), Vector3.one),
+                });
             }
         }
+
+        /// <summary>Ce point du monde est à l'intérieur des barrages.</summary>
+        public static bool Inside(Vector3 p, float margin = 0f) => !Current || Current.Plan == null || Current.Plan.Edge.Contains(new Vector2(p.x - Center.x, p.z - Center.z), margin);
 
         // ---------- Places de départ ----------
 
@@ -375,7 +423,7 @@ namespace VRFPS.Urban
         // ---------- Le stand s'efface ----------
 
         /// <summary>
-        /// Le stand est coupé, sauf ce qui sert en ville : râtelier, casier, un bac à munitions (dédoublé dans chaque abri), les collines.
+        /// Le stand est coupé, sauf ce qui sert en ville : râtelier, casier, un bac à munitions (dédoublé dans chaque abri).
         /// </summary>
         void HideStand()
         {
@@ -387,7 +435,7 @@ namespace VRFPS.Urban
                 if (root.name != "Decor" && root.name != "Range") continue;
                 foreach (Transform part in root.transform)
                 {
-                    if (part.name == "Hills" || part.GetComponent<WeaponRack>() || part.GetComponent<OpticLocker>()) continue;
+                    if (part.GetComponent<WeaponRack>() || part.GetComponent<OpticLocker>()) continue;
                     if (!kept && part.TryGetComponent(out kept)) continue;
                     TurnOff(part.gameObject);
                 }

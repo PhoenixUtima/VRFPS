@@ -16,7 +16,7 @@ namespace VRFPS.Urban
             var rng = new CityRandom(plan.Seed ^ 0x3f7);
             var list = new List<Vector4>();
             float road = CityStreet.HalfRoad + (plan.Paved ? CityStreet.Sidewalk : 0f) + 0.25f;
-            const float reach = CityTerrain.Buildable + 6f;
+            const float reach = CityTerrain.HalfSize - 1f;
             // Les obstacles par case de 10 m : chaque touffe n'en regarde que quelques-uns.
             var near = new Dictionary<(int, int), List<Footprint>>();
             void Block_(Footprint f)
@@ -30,6 +30,7 @@ namespace VRFPS.Urban
                     }
             }
             foreach (var b in plan.Buildings) Block_(b.Ground);
+            foreach (var b in plan.Beyond.Buildings) Block_(b.Ground);
             foreach (var p in plan.Props) Block_(p.Ground);
             foreach (var s in plan.Shelters) Block_(s);
             for (float x = -reach; x < reach; x += Every)

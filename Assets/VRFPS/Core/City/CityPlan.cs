@@ -59,6 +59,9 @@ namespace VRFPS.Core
         public int Seed { get; }
         public CityStyle Style { get; }
         public CityTerrain Terrain { get; }
+        /// <summary>Contour de la carte, et le décor au-delà.</summary>
+        public CityEdge Edge { get; }
+        public CityBeyond Beyond { get; }
         public IReadOnlyList<CityStreet> Streets => _streets;
         /// <summary>Rues goudronnées avec trottoirs ; sinon chemins de terre.</summary>
         public bool Paved { get; }
@@ -138,10 +141,13 @@ namespace VRFPS.Core
             // Le quartier haut, dans le coin d'en face.
             var rise = !high.Chance(0.6f) ? default : new CityRise(new Vector2(-corner.x * high.Range(45f, 80f), -corner.y * high.Range(45f, 80f)), high.Range(7f, 11f));
             Terrain = new CityTerrain(ground, relief, mountain, rise);
+            Edge = new CityEdge(seed, mountain);
             LayStreets();
             LayBuildings(buildings);
             LaySpawns();
-            ShapeGround();
+            var houses = CityBeyond.Houses(this);
+            ShapeGround(houses);
+            Beyond = new CityBeyond(this, houses);
             LayProps(debris);
             LayTrees(trees);
             LayCover();
@@ -149,11 +155,7 @@ namespace VRFPS.Core
 
         // ---------- Place libre ----------
 
-        static bool Inside(in Footprint f)
-        {
-            var e = f.Extent;
-            return Mathf.Abs(f.Center.x) + e.x <= CityTerrain.Buildable && Mathf.Abs(f.Center.y) + e.y <= CityTerrain.Buildable;
-        }
+        bool Inside(in Footprint f) => Edge.Contains(f);
 
         /// <summary>Les rues s'arrêtent au pied de la montagne.</summary>
         public bool StreetEnds(Vector2 p) => Terrain.Mountain != null && Terrain.Mountain.Contains(p, 1f);
@@ -181,7 +183,13 @@ namespace VRFPS.Core
         Vector2 Anywhere(float margin = 0f)
         {
             float r = CityTerrain.Buildable - margin;
-            return new Vector2(_rng.Range(-r, r), _rng.Range(-r, r));
+            var p = Vector2.zero;
+            for (int i = 0; i < 30; i++)
+            {
+                p = new Vector2(_rng.Range(-r, r), _rng.Range(-r, r));
+                if (Edge.Contains(p, CityEdge.Margin + margin)) break;
+            }
+            return p;
         }
 
         // ---------- Rues et bâtiments ----------
@@ -300,14 +308,16 @@ namespace VRFPS.Core
             }
         }
 
-        void ShapeGround()
+        void ShapeGround(List<CityBuilding> houses)
         {
             var pads = new List<CityPad>();
             foreach (var b in _buildings) pads.Add(new CityPad { Ground = b.Ground, Height = Terrain.Natural(b.Ground.Center.x, b.Ground.Center.y) });
             foreach (var s in _shelters) pads.Add(new CityPad { Ground = s, Height = Terrain.Natural(s.Center.x, s.Center.y) });
+            foreach (var b in houses) pads.Add(new CityPad { Ground = b.Ground, Height = Terrain.Natural(b.Ground.Center.x, b.Ground.Center.y) });
             CityTerrain.Relax(pads);
             Terrain.Shape(pads);
             for (int i = 0; i < _buildings.Count; i++) _buildings[i].FloorY = pads[i].Height + CityBuilding.FloorLift;
+            for (int i = 0; i < houses.Count; i++) houses[i].FloorY = pads[_buildings.Count + _shelters.Count + i].Height + CityBuilding.FloorLift;
             for (int i = 0; i < _shelters.Count; i++)
             {
                 var s = _shelters[i];
@@ -357,6 +367,7 @@ namespace VRFPS.Core
             float room = kind == TreeKind.Bush ? 1.3f : kind == TreeKind.Oak ? 3.6f : 2.4f; // le feuillage n'entre pas chez les gens
             var trunk = new Footprint(at, new Vector2(0.3f, 0.3f), 0f);
             if (!Inside(trunk) || OnStreet(trunk, CityStreet.HalfRoad + (Paved ? 0.3f : 0.8f))) return false;
+            if (Terrain.Mountain != null && Terrain.Mountain.OnPath(at, 0.6f)) return false;
             foreach (var b in _buildings) if (b.Ground.Distance(at) < room) return false;
             foreach (var s in _shelters) if (s.Distance(at) < room) return false;
             foreach (var p in _props) if (p.Ground.Distance(at) < 1f) return false;
@@ -405,6 +416,7 @@ namespace VRFPS.Core
                 for (float z = -CityTerrain.Buildable + 2f; z <= CityTerrain.Buildable - 2f; z += step)
                 {
                     var at = new Vector2(x, z);
+                    if (!Edge.Contains(at, CityEdge.Margin)) continue;
                     for (int tries = 0; tries < 8 && CoverDistance(at) > CoverReach; tries++)
                     {
                         var near = at + new Vector2(_rng.Range(-3f, 3f), _rng.Range(-3f, 3f));

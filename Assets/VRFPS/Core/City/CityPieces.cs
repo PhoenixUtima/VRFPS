@@ -350,16 +350,8 @@ namespace VRFPS.Core
                     if (rng.Chance(0.5f)) Add(CityMat.Wood, -2f, 0.15f, -0.6f, 0.9f, 0.9f, 0.9f);
                     break;
                 case PropKind.Car:
-                    var paint = rng.Pick(CityMat.MetalRust, CityMat.MetalWhite, CityMat.MetalGreen);
-                    Wheels(1.35f, 0.8f);
-                    Add(paint, 0f, 0.3f, 0f, 4.3f, 0.6f, 1.8f);
-                    Add(paint, -0.25f, 0.9f, 0f, 2.1f, 0.5f, 1.6f);
-                    break;
                 case PropKind.Van:
-                    var body = rng.Pick(CityMat.MetalWhite, CityMat.MetalRust, CityMat.MetalGreen);
-                    Wheels(2f, 0.95f);
-                    Add(body, -0.6f, 0.35f, 0f, 4.8f, 2f, 2.15f);
-                    Add(body, 2.35f, 0.35f, 0f, 1.1f, 1f, 2.05f);
+                    _pieces.AddRange(CarShape.Solids(this));
                     break;
                 case PropKind.Rubble:
                     var stone = rng.Pick(CityMat.Brick, CityMat.Concrete, CityMat.Rubble);
@@ -381,11 +373,6 @@ namespace VRFPS.Core
             }
         }
 
-        void Wheels(float x, float z)
-        {
-            foreach (float sx in new[] { -x, x })
-                foreach (float sz in new[] { -z, z }) Add(CityMat.Rubble, sx, 0f, sz, 0.62f, 0.62f, 0.22f);
-        }
     }
 
     /// <summary>Abri où un joueur commence : trois murs, un toit, une table pour les munitions. Devant = +z, ouvert à droite.</summary>

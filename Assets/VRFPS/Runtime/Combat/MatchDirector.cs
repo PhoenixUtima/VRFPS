@@ -68,6 +68,9 @@ namespace VRFPS.Combat
         /// <summary>Hôte : on peut se blesser.</summary>
         public static bool Fighting => Current && Current._game != null && Current._game.Phase == GamePhase.Play;
 
+        /// <summary>Hôte : en survie, les armes du centre sont sorties.</summary>
+        public static bool ArmsOut => Current && Current._game != null && Current._game.ArmsOut;
+
         /// <summary>Celui qui tombe maintenant laisse ses armes au sol (vu de n'importe quelle machine).</summary>
         public static bool Drops => Active && Current.State.Phase == GamePhase.Play && MatchModes.DropsAll(Current.State.Mode);
 
@@ -473,6 +476,8 @@ namespace VRFPS.Combat
         /// <summary>Abri d'un combattant : près de la base de son camp, ou le sien pour toute la manche.</summary>
         Pose ShelterOf(Fighter f)
         {
+            // Survie : tous au milieu des armes tant que la vague suivante n'est pas là.
+            if (!f.Bot && _game.ArmsOut && LootDirector.Current.ArmoryPlace(f.Seat) is Pose among) return among;
             int n = _order.Count;
             if (f.Side >= MatchModes.FirstSolo) return City.Current.Spawn(_order[(f.Seat + _game.Round * 3) % n]);
             int rank = 0;

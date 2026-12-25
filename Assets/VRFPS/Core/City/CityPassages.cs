@@ -46,10 +46,21 @@ namespace VRFPS.Core
 
         public static bool Breaks(OpeningKind kind) => kind != OpeningKind.Gate;
 
-        public static List<CityPassage> Of(CityPlan plan)
+        /// <summary>Maisons au-delà des barrages : tout y est fermé, personne n'y entre ; de simples panneaux.</summary>
+        public static List<CityPiece> Panels(CityBuilding b)
+        {
+            var all = new List<CityPiece>();
+            foreach (var p in Of(new[] { b }))
+                all.Add(new CityPiece(p.Kind == OpeningKind.Window ? CityMat.CarGlass : p.Mat, p.At(0f, p.Height * 0.5f, -0.12f), new Vector3(p.Width, p.Height, 0.04f), new Vector3(0f, p.Turn.eulerAngles.y, 0f), solid: false));
+            return all;
+        }
+
+        public static List<CityPassage> Of(CityPlan plan) => Of(plan.Buildings);
+
+        static List<CityPassage> Of(IReadOnlyList<CityBuilding> buildings)
         {
             var all = new List<CityPassage>();
-            foreach (var b in plan.Buildings)
+            foreach (var b in buildings)
             {
                 var (_, paint) = CityDetail.Palette(b);
                 var turn = Quaternion.Euler(0f, b.Ground.Yaw, 0f);

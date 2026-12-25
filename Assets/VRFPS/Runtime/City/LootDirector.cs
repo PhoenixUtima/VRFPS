@@ -23,10 +23,15 @@ namespace VRFPS.Urban
         public bool Taken;
         /// <summary>Tombé d'un combattant : posé par terre, sans caisse, il ne revient pas.</summary>
         public bool Loose;
+        /// <summary>Parti avec sa caisse : l'armurerie de la survie, une fois la manche commencée.</summary>
+        public bool Gone;
+        /// <summary>Sur la banquette d'une voiture, sans caisse ; numéro du véhicule + 1.</summary>
+        public byte Car;
+        public bool Bare => Loose || Car > 0;
         public Vector3 At;
         public float Yaw;
         public LootItem Item => new LootItem(Kind, What);
-        public bool Equals(LootNet o) => Kind == o.Kind && What == o.What && Taken == o.Taken && Loose == o.Loose && At == o.At && Yaw == o.Yaw;
+        public bool Equals(LootNet o) => Kind == o.Kind && What == o.What && Taken == o.Taken && Loose == o.Loose && Gone == o.Gone && Car == o.Car && At == o.At && Yaw == o.Yaw;
     }
 
     /// <summary>
@@ -50,6 +55,11 @@ namespace VRFPS.Urban
         const int LooseSpots = 40;
         const float LooseSeconds = 90f;
         int _firstLoose, _nextLoose;
+        /// <summary>Armurerie de la survie : de là à là dans la liste ; milieu du cercle.</summary>
+        int _armory, _armoryEnd;
+        Vector3? _middle;
+        bool _open;
+        float _nextArmory;
         bool _placing;
 
         sealed class Look { public GameObject Crate, Item; public Bounds Bounds; public LootItem Of; public Vector3 At; }
@@ -87,7 +97,7 @@ namespace VRFPS.Urban
             if (IsServer)
             {
                 if (!Placed && !_placing && BotDirector.GroundReady) { _placing = true; StartCoroutine(PlaceAll()); }
-                if (Placed) BringBack();
+                if (Placed) { Armory(); BringBack(); }
             }
             if (Time.time >= _nextLook) { _nextLook = Time.time + 0.25f; Show(); }
         }
@@ -100,7 +110,8 @@ namespace VRFPS.Urban
             _hidden.Clear();
             if (!IsServer || (!Placed && !_placing && _items.Count == 0)) return;
             StopAllCoroutines();
-            Placed = _placing = false;
+            Placed = _placing = _open = false;
+            _middle = null;
             _items.Clear();
             _backAt.Clear();
         }
@@ -113,6 +124,8 @@ namespace VRFPS.Urban
             int floors = 0;
             foreach (var b in plan.Buildings) floors += b.Storeys;
             var spots = new List<(Vector3 at, float yaw, bool weapon)>();
+            var arsenal = new List<Vector3>();
+            if (Session.SessionSettings.Match.Mode == MatchMode.Survival) foreach (var _ in FindArmory(plan, arsenal)) yield return null;
             int weapons = LootRules.Weapons(floors), tries = 0;
             for (int n = 0; n < weapons + LootRules.Indoor && tries < 4000; tries++)
             {
@@ -126,11 +139,13 @@ namespace VRFPS.Urban
             for (int i = 0; i < LootRules.Grid * LootRules.Grid; i++)
             {
                 yield return null;
-                for (int t = 0; t < 40; t++)
+                for (int t = 0; t < 70; t++)
                 {
                     float x = -half + (i % LootRules.Grid + Random.value) * cell, z = -half + (i / LootRules.Grid + Random.value) * cell;
+                    if (t >= 40) (x, z) = (Random.Range(-half, half), Random.Range(-half, half)); // case hors du contour : ailleurs
+                    if (!plan.Edge.Contains(new Vector2(x, z), 2.5f)) continue;
                     var p = City.Center + new Vector3(x, plan.Terrain.Height(x, z), z);
-                    if (!Reachable(p, 1f, out var at) || Crowded(spots, at, 5f) || !Room(at, Quaternion.identity)) continue;
+                    if (!Reachable(p, 1f, out var at) || Crowded(spots, at, 5f) || NearArmory(at) || !Room(at, Quaternion.identity)) continue;
                     spots.Add((at, Random.Range(0f, 360f), false));
                     break;
                 }
@@ -147,12 +162,107 @@ namespace VRFPS.Urban
                     arms.Add(new LootNet { At = home.position + home.rotation * new Vector3(-1.35f, 0f, -1.2f), Yaw = home.rotation.eulerAngles.y + 90f,
                         Kind = LootKind.Magazine, What = (byte)AmmoType.Pistol9 });
                 }
+            _armory = arms.Count;
+            for (int i = 0; i < arsenal.Count; i++)
+            {
+                var item = LootRules.Armory[i % LootRules.Armory.Length];
+                arms.Add(new LootNet { At = arsenal[i], Yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(_middle.Value - arsenal[i], Vector3.up)).eulerAngles.y, Kind = item.Kind, What = item.What });
+            }
+            _armoryEnd = arms.Count;
+            _open = _armoryEnd > _armory;
+            InCars(plan, arms);
             _firstLoose = arms.Count;
             if (MatchDirector.Wanted && MatchModes.DropsAll(Session.SessionSettings.Match.Mode))
                 for (int i = 0; i < LooseSpots; i++) arms.Add(new LootNet { Kind = LootKind.Magazine, Loose = true, Taken = true, At = City.Center + Vector3.down * 50f });
             foreach (var a in arms) { _items.Add(a); _backAt.Add(0f); }
             Placed = true;
             Debug.Log($"[VRFPS] objets : {_firstLoose} posés, dont {CountWeapons(arms)} armes");
+        }
+
+        // ---------- Survie : l'armurerie du centre ----------
+
+        bool NearArmory(Vector3 p) => _middle.HasValue && (_middle.Value - p).sqrMagnitude < (LootRules.ArmoryRadius + 3f) * (LootRules.ArmoryRadius + 3f);
+
+        /// <summary>Un cercle de caisses à ciel ouvert, le plus près possible du centre ; s'il manque de place partout, là où il en tient le plus.</summary>
+        IEnumerable<bool> FindArmory(CityPlan plan, List<Vector3> best)
+        {
+            int want = LootRules.Armory.Length;
+            var ring = new List<Vector3>();
+            for (int i = 0; i < 260 && best.Count < want; i++)
+            {
+                if (i % 4 == 3) yield return true;
+                var off = Random.insideUnitCircle * (6f + i * 0.35f);
+                if (!plan.Edge.Contains(off, 12f) || plan.Terrain.Normal(off.x, off.y, 4f).y < 0.985f) continue;
+                var middle = City.Center + new Vector3(off.x, plan.Terrain.Height(off), off.y);
+                if (!Reachable(middle, 0.6f, out middle) || Physics.Raycast(middle + Vector3.up * 0.5f, Vector3.up, 60f)) continue;
+                ring.Clear();
+                for (int k = 0; k < want; k++)
+                {
+                    float a = 360f * k / want;
+                    var p = middle + Quaternion.Euler(0f, a, 0f) * Vector3.forward * LootRules.ArmoryRadius;
+                    p.y = City.Center.y + plan.Terrain.Height(p.x - City.Center.x, p.z - City.Center.z);
+                    if (NavMesh.SamplePosition(p, out var hit, 0.4f, NavMesh.AllAreas) && !NavMesh.Raycast(middle, hit.position, out _, NavMesh.AllAreas) && Room(hit.position, Quaternion.Euler(0f, a + 180f, 0f))) ring.Add(hit.position);
+                }
+                if (ring.Count <= best.Count) continue;
+                best.Clear();
+                best.AddRange(ring);
+                _middle = middle;
+            }
+        }
+
+        /// <summary>Survie : où ce joueur commence, au milieu des armes et tourné vers elles ; null : pas d'armurerie ouverte.</summary>
+        public Pose? ArmoryPlace(int seat)
+        {
+            if (_armoryEnd <= _armory || !_middle.HasValue) return null;
+            var turn = Quaternion.Euler(0f, seat * 137.5f, 0f); // chacun son angle, quel que soit leur nombre
+            var p = _middle.Value + turn * Vector3.forward * (seat == 0 ? 0f : LootRules.ArmoryStand);
+            if (NavMesh.SamplePosition(p, out var hit, 0.8f, NavMesh.AllAreas)) p = hit.position;
+            return new Pose(p, turn);
+        }
+
+        /// <summary>Les armes du centre et leurs caisses s'en vont quand une vague commence, et reviennent entre deux vagues.</summary>
+        void Armory()
+        {
+            if (_armoryEnd <= _armory || Time.time < _nextArmory) return;
+            _nextArmory = Time.time + 0.25f;
+            bool open = MatchDirector.ArmsOut || !MatchDirector.Active;
+            if (open == _open && !open) return;
+            _open = open;
+            for (int i = _armory; i < _armoryEnd; i++)
+            {
+                var n = _items[i];
+                if (n.Gone == !open || (open && Occupied(n.At))) continue; // jamais une caisse sous les pieds de quelqu'un
+                n.Taken = n.Gone = !open;
+                _items[i] = n;
+            }
+        }
+
+        static bool Occupied(Vector3 p)
+        {
+            foreach (var c in Ballistics.Combatants) if (c.Alive && (new Vector3(c.Eyes.position.x, c.FeetY, c.Eyes.position.z) - p).sqrMagnitude < 0.36f) return true;
+            return false;
+        }
+
+        // ---------- Dans les voitures ----------
+
+        /// <summary>Quelques banquettes portent une arme : on la voit par la vitre.</summary>
+        static void InCars(CityPlan plan, List<LootNet> into)
+        {
+            var cars = new List<int>();
+            for (int i = 0; i < plan.Props.Count && i < 250; i++)
+                if (CarShape.Seat(plan.Props[i]).HasValue) cars.Add(i);
+            var rng = new CityRandom(Random.Range(1, int.MaxValue));
+            rng.Shuffle(cars);
+            int count = Mathf.Min(LootRules.CarsMax, Mathf.CeilToInt(cars.Count * LootRules.CarShare));
+            var arms = LootRules.WeaponDeck(count, rng);
+            for (int k = 0; k < count; k++)
+            {
+                var p = plan.Props[cars[k]];
+                var seat = CarShape.Seat(p).Value;
+                seat.z *= rng.Pick(-1f, 1f); // plus près d'une portière que de l'autre
+                into.Add(new LootNet { Kind = arms[k].Kind, What = arms[k].What, Car = (byte)(cars[k] + 1), Yaw = p.Ground.Yaw + 90f,
+                    At = City.Center + new Vector3(p.Ground.Center.x, p.Y, p.Ground.Center.y) + CarShape.Turn(p) * seat });
+            }
         }
 
         static int CountWeapons(List<LootNet> items)
@@ -233,9 +343,11 @@ namespace VRFPS.Urban
             {
                 var n = list[i];
                 n.Taken = n.Loose;
+                n.Gone = false;
                 if (!_items[i].Equals(n)) _items[i] = n;
                 _backAt[i] = 0f;
             }
+            _open = _armoryEnd > _armory;
         }
 
         void BringBack()
@@ -252,11 +364,13 @@ namespace VRFPS.Urban
             for (int i = 0; i < _firstLoose; i++)
             {
                 var n = _items[i];
-                if (!n.Taken || Time.time < _backAt[i] || SomeoneNear(n.At)) continue;
+                if (!n.Taken || n.Gone || Time.time < _backAt[i] || (!InArmory(i) && SomeoneNear(n.At))) continue;
                 n.Taken = false;
                 _items[i] = n;
             }
         }
+
+        bool InArmory(int i) => i >= _armory && i < _armoryEnd;
 
         // ---------- Ce que laisse un combattant ----------
 
@@ -328,7 +442,10 @@ namespace VRFPS.Urban
             if (best < 0) return false;
             var item = d._items[best].Item;
             uint made = 0;
-            bool ok;
+            bool ok, toBag = false;
+            // Plastron plein : le reste va dans le sac, tant qu'il y a la place.
+            var bag = loadout.GetComponent<Player.PlayerBag>();
+            int room = 0;
             switch (item.Kind)
             {
                 case LootKind.Weapon:
@@ -339,20 +456,28 @@ namespace VRFPS.Urban
                     ok = rail;
                     if (ok) rail.BeginCarry(hand, (Optic)item.What);
                     break;
-                case LootKind.Shells: ok = mags && mags.Mirror.ChestShells < BandolierLayout.Capacity; break;
-                default: ok = mags && mags.Mirror.PouchCount((AmmoType)item.What) < ChestLayout.PouchCapacity; break;
+                case LootKind.Shells:
+                    if (bag) room = Mathf.Min(LootRules.ShellsPerBox, bag.Contents.FreeCells);
+                    toBag = mags && mags.Mirror.ChestShells >= BandolierLayout.Capacity;
+                    ok = mags && (!toBag || room > 0);
+                    break;
+                default:
+                    room = bag && bag.RoomFor((AmmoType)item.What) ? 1 : 0;
+                    toBag = mags && mags.Mirror.PouchCount((AmmoType)item.What) >= ChestLayout.PouchCapacity;
+                    ok = mags && (!toBag || room > 0);
+                    break;
             }
             Haptics.Pulse(hand, ok ? 0.35f : 0.1f, ok ? 0.04f : 0.02f);
-            if (MatchDirector.Current) MatchDirector.Current.Tell(ok ? item.Name : item.Name + " : plus de place");
+            if (MatchDirector.Current) MatchDirector.Current.Tell(!ok ? item.Name + " : plus de place" : toBag ? item.Name + " : dans l'inventaire" : item.Name);
             if (!ok) return false;
             d._hidden[best] = Time.time + 1f; // le temps que l'hôte réponde
             d._looks[best].Item.SetActive(false);
-            d.TakeRpc((ushort)best, made);
+            d.TakeRpc((ushort)best, made, (byte)room);
             return true;
         }
 
         [Rpc(SendTo.Server)]
-        void TakeRpc(ushort index, uint made, RpcParams rpc = default)
+        void TakeRpc(ushort index, uint made, byte bagRoom, RpcParams rpc = default)
         {
             if (!NetworkManager.ConnectedClients.TryGetValue(rpc.Receive.SenderClientId, out var client) || !client.PlayerObject) return;
             var loadout = client.PlayerObject.GetComponent<PlayerLoadout>();
@@ -365,11 +490,12 @@ namespace VRFPS.Urban
             }
             var n = _items[index];
             var mags = client.PlayerObject.GetComponent<PlayerMagazines>();
-            if (n.Kind == LootKind.Magazine && !mags.ServerGiveMag((AmmoType)n.What)) return;
-            if (n.Kind == LootKind.Shells && !mags.ServerGiveShells(LootRules.ShellsPerBox)) return;
+            if (n.Kind == LootKind.Magazine && !mags.ServerGiveMag((AmmoType)n.What, bagRoom > 0)) return;
+            if (n.Kind == LootKind.Shells && !mags.ServerGiveShells(LootRules.ShellsPerBox, Mathf.Min(bagRoom, LootRules.ShellsPerBox))) return;
             n.Taken = true;
             _items[index] = n;
-            _backAt[index] = Time.time + LootRules.BackAfter;
+            _backAt[index] = Time.time + (InArmory(index) ? LootRules.ArmoryBack : LootRules.BackAfter);
+            if (n.Car > 0) CityOpenings.ServerSmashCar(n.Car - 1, avatar.Head.position); // la main passe par la vitre
         }
 
         // ---------- Bots (hôte) ----------
@@ -392,7 +518,7 @@ namespace VRFPS.Urban
             for (int i = 0; i < _items.Count; i++)
             {
                 var n = _items[i];
-                if (n.Taken || n.Kind != LootKind.Weapon || n.What == (byte)WeaponId.Pistol || given.Contains(i) || !MatchDirector.InsideCircle(n.At)) continue;
+                if (n.Taken || n.Car > 0 || n.Kind != LootKind.Weapon || n.What == (byte)WeaponId.Pistol || given.Contains(i) || !MatchDirector.InsideCircle(n.At)) continue;
                 var gap = n.At - bot.transform.position;
                 float far = new Vector2(gap.x, gap.z).magnitude + Mathf.Abs(gap.y) * 3f;
                 if (far >= least || Sought(i, bot)) continue;
@@ -465,12 +591,19 @@ namespace VRFPS.Urban
             if (!local || !eye || _items.Count == 0) return;
             if (!_root) Prepare();
             var from = eye.transform.position;
+            bool settled = _looks.Count == _items.Count;
             for (int i = 0; i < _items.Count; i++)
             {
                 if (i == _looks.Count) _looks.Add(new Look());
                 var look = _looks[i];
                 var n = _items[i];
                 float far = (n.At - from).sqrMagnitude;
+                if (n.Gone)
+                {
+                    if (look.Crate) LootSink.Take(look.Crate, settled);
+                    look.Crate = look.Item = null;
+                    continue;
+                }
                 bool crate = far < ShowCrate * ShowCrate, item = far < ShowItem * ShowItem && !n.Taken && !(_hidden.TryGetValue(i, out float until) && Time.time < until);
                 if (look.Crate && (look.Of.Kind != n.Kind || look.Of.What != n.What || look.At != n.At))
                 {
@@ -492,7 +625,7 @@ namespace VRFPS.Urban
             look.Crate = new GameObject("Caisse " + n.Item.Name);
             look.Crate.transform.SetParent(_root, false);
             look.Crate.transform.SetPositionAndRotation(n.At, Quaternion.Euler(0f, n.Yaw, 0f));
-            if (n.Loose) return;
+            if (n.Bare) return;
             var half = Vector3.up * CrateHeight * 0.5f;
             Box("Bois", _wood, half, CrateSize, look.Crate.transform, true);
             var band = n.Kind == LootKind.Weapon ? _red : n.Kind == LootKind.Optic ? _blue : _yellow;
@@ -510,7 +643,7 @@ namespace VRFPS.Urban
         {
             var root = look.Item = new GameObject(n.Item.Name);
             root.transform.SetParent(look.Crate.transform, false);
-            root.transform.localPosition = Vector3.up * (n.Loose ? 0.01f : CrateHeight);
+            root.transform.localPosition = Vector3.up * (n.Bare ? 0.01f : CrateHeight);
             Transform body = null;
             switch (n.Kind)
             {

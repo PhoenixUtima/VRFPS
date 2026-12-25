@@ -162,6 +162,24 @@ namespace VRFPS.Tests
             Assert.AreEqual(LeafState.Broken, CityOpenings.StateOf(i));
         }
 
+        /// <summary>Voiture : la balle brise la vitre et passe ; plus bas, la portière l'arrête.</summary>
+        [UnityTest]
+        public IEnumerator Bullet_GoesThroughACar_ByItsWindows()
+        {
+            yield return Open();
+            var pane = UnityEngine.Object.FindObjectsByType<CarPane>(FindObjectsSortMode.None).First(p => p.Look && p.Look.enabled && p.Index % CarShape.Panes >= 2);
+            var other = UnityEngine.Object.FindObjectsByType<CarPane>(FindObjectsSortMode.None).Single(p => p.Index == (pane.Index ^ 1));
+            var across = (other.transform.position - pane.transform.position).normalized;
+            Assert.IsTrue(pane.Look.enabled && other.Look.enabled);
+            CityOpenings.ServerShootGlass(pane.transform.position - across * 1f, across, 4f);
+            yield return null; yield return null;
+            Assert.IsFalse(pane.Look.enabled, "brisée");
+            Assert.IsFalse(other.Look.enabled, "l'autre côté aussi : la balle a traversé");
+            CityOpenings.ServerRenew();
+            yield return null; yield return null;
+            Assert.IsTrue(pane.Look.enabled, "neuve à la manche suivante");
+        }
+
         [UnityTest]
         public IEnumerator Bot_PushesAClosedDoor()
         {

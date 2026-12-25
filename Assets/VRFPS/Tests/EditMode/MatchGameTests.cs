@@ -37,7 +37,15 @@ namespace VRFPS.Tests
             for (int i = 0; i < bots; i++) g.Join((ulong)(100 + i), true);
             g.Start();
             foreach (var f in g.Fighters) f.At = new Vector3(500f + 20f * f.Seat, 0f, 500f);
-            Run(g, MatchGame.PrepareSeconds + 0.2f);
+            if (mode == MatchMode.Survival)
+            {
+                Run(g, 25f);
+                Assert.AreEqual(GamePhase.Prepare, g.Phase, "le temps de choisir ses armes");
+                Assert.IsTrue(g.ArmsOut);
+                Run(g, 5.2f);
+            }
+            else Run(g, g.Prepare + 0.2f);
+            Assert.IsFalse(g.ArmsOut);
             Assert.AreEqual(GamePhase.Play, g.Phase);
             return g;
         }
@@ -352,7 +360,9 @@ namespace VRFPS.Tests
                     foreach (var b in g.Fighters.Where(f => f.Bot && f.Up).Take(1).ToArray()) { g.Down(b.Id, 1); killed++; }
                 }
                 Assert.AreEqual(MatchGame.WaveSize(wave), killed, "vague " + wave);
-                Run(g, wave < 10 ? MatchGame.BreakSeconds + 0.3f : 0.2f);
+                g.Tick(0.1f);
+                Assert.AreEqual(wave < 10, g.ArmsOut, "les armes reviennent entre deux vagues");
+                Run(g, wave < 10 ? MatchGame.BreakSeconds + 0.2f : 0.1f);
             }
             Assert.AreEqual(GamePhase.Over, g.Phase);
             Assert.AreEqual(0, g.Winner);

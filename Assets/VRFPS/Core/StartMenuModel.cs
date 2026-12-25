@@ -9,7 +9,7 @@ namespace VRFPS.Core
     public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
-    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys }
+    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys }
 
     /// <summary>Un texte ou un bouton du panneau (m, panneau centré sur zéro).</summary>
     public readonly struct StartItem
@@ -150,7 +150,10 @@ namespace VRFPS.Core
                 case StartAction.OpenSettings: Go(StartPage.Settings); break;
                 case StartAction.OpenUpdate: Go(StartPage.Update); break;
                 case StartAction.OpenQuit: Go(StartPage.Quit); break;
-                case StartAction.OpenControls: Go(StartPage.Controls); break;
+                case StartAction.OpenControls:
+                    if (Touch) return StartOrder.TouchKeys; // au doigt : les boutons se déplacent, sur l'image elle-même
+                    Go(StartPage.Controls);
+                    break;
                 case StartAction.Bind:
                     Listening = it.Index;
                     Layout();
@@ -343,8 +346,8 @@ namespace VRFPS.Core
                 Button(StartAction.Headset, "Au casque", 0.06f, -0.29f, 0.36f, 0.095f, 0.42f, selected: InHeadset, enabled: Headset != null || InHeadset);
                 Button(StartAction.Keyboard, "Au clavier", 0.46f, -0.29f, 0.36f, 0.095f, 0.42f, selected: !InHeadset);
             }
-            bool keys = !InHeadset && !Touch;
-            if (keys) Button(StartAction.OpenControls, "Touches", 0.36f, -0.42f, 0.6f, 0.11f, 0.6f);
+            bool keys = !InHeadset;
+            if (keys) Button(StartAction.OpenControls, Touch ? "Boutons" : "Touches", 0.36f, -0.42f, 0.6f, 0.11f, 0.6f);
             Button(StartAction.Back, "Retour", keys ? -0.36f : 0f, -0.42f, 0.6f, 0.11f, 0.6f);
         }
 

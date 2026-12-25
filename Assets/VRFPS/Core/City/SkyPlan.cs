@@ -146,6 +146,7 @@ namespace VRFPS.Core
 
         static bool Clear(CityPlan plan, Vector2 p, float room)
         {
+            if (!plan.Edge.Contains(p, room + 2f)) return false;
             foreach (var b in plan.Buildings) if (b.Ground.Distance(p) < room) return false;
             foreach (var o in plan.Props) if (o.Ground.Distance(p) < room - 2.5f) return false;
             foreach (var s in plan.Spawns) if ((new Vector2(s.Position.x, s.Position.z) - p).magnitude < Blast + 5f) return false;

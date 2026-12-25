@@ -38,6 +38,20 @@ namespace VRFPS.Core
         public const float BackAfter = 75f, Alone = 12f;
         public const int ShellsPerBox = 8;
 
+        /// <summary>Survie : le cercle d'armes du centre. Un objet pris y revient vite : chacun a le choix.</summary>
+        public const float ArmoryRadius = 4.2f, ArmoryBack = 1.5f, ArmoryStand = 1.7f;
+
+        /// <summary>Ce qu'on y trouve, dans l'ordre du cercle : chaque arme a ses munitions à côté.</summary>
+        public static readonly LootItem[] Armory =
+        {
+            LootItem.Of(WeaponId.Rifle), LootItem.Of(AmmoType.Rifle556), LootItem.Of(Optic.RedDot), LootItem.Of(WeaponId.Shotgun), LootItem.Of(AmmoType.Shell12), LootItem.Of(Optic.Holo),
+            LootItem.Of(WeaponId.Sniper), LootItem.Of(AmmoType.Sniper308), LootItem.Of(Optic.Scope4x), LootItem.Of(WeaponId.Smg), LootItem.Of(AmmoType.Smg9), LootItem.Of(Optic.Suppressor), LootItem.Of(AmmoType.Pistol9),
+        };
+
+        /// <summary>Voitures où une arme attend sur la banquette : une sur trois, six au plus.</summary>
+        public const float CarShare = 0.34f;
+        public const int CarsMax = 6;
+
         /// <summary>Armes à poser dans une ville de tant d'étages (toutes maisons réunies).</summary>
         public static int Weapons(int floors) => Mathf.Clamp(Mathf.RoundToInt(floors * 0.4f), 14, 40);
 

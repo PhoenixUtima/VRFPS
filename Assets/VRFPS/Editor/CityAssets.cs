@@ -82,9 +82,14 @@ namespace VRFPS.EditorTools
             return m;
         }
 
-        static Material ClearGlass()
+        static Material ClearGlass() => ClearGlass("CityGlass", new Color(0.55f, 0.68f, 0.7f, 0.22f));
+
+        /// <summary>Vitre de voiture : un peu plus teintée, on voit quand même les sièges et ce qui est posé dessus.</summary>
+        internal static Material CarGlass() => ClearGlass("CarGlassClear", new Color(0.16f, 0.2f, 0.21f, 0.34f));
+
+        static Material ClearGlass(string name, Color color)
         {
-            var m = Materials.Textured("CityGlass", "PaintedSteel", 1f, new Color(0.55f, 0.68f, 0.7f, 0.22f), "White");
+            var m = Materials.Textured(name, "PaintedSteel", 1f, color, "White");
             m.SetTexture("_BaseMap", null);
             m.SetTexture("_MainTex", null);
             m.SetTexture("_BumpMap", null);
@@ -198,11 +203,20 @@ namespace VRFPS.EditorTools
                 var mats = r.sharedMaterials;
                 mats[0] = city.CarPaints[i];
                 r.sharedMaterials = mats;
+                foreach (var pane in car.GetComponentsInChildren<MeshRenderer>()) if (pane != r) Debug.Log($"[VRFPS]   {pane.name} : {pane.bounds.size}");
                 Debug.Log($"[VRFPS] {car.name} : {r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3} triangles, {r.bounds.size}");
             }
             VisualPreview.Shoot(cam, stage + new Vector3(0f, 2.6f, -11f), stage + new Vector3(0f, 0.6f, 0f), "autos_avant", 62f, 2000, 800);
             VisualPreview.Shoot(cam, stage + new Vector3(0f, 2.6f, 11f), stage + new Vector3(0f, 0.6f, 0f), "autos_arriere", 62f, 2000, 800);
             VisualPreview.Shoot(cam, stage + new Vector3(-9.5f, 1.5f, -4.4f), stage + new Vector3(-11f, 0.7f, 0f), "autos_pres", 55f, 1500, 900);
+            for (int i = 0; i < city.Cars.Length; i++)
+            {
+                var place = stage + new Vector3(i * 5.4f - 11f, 0f, 0f);
+                var turn = Quaternion.Euler(0f, 60f, 0f);
+                bool tall = i >= 3;
+                VisualPreview.Shoot(cam, place + turn * new Vector3(0.2f, tall ? 2.1f : 1.6f, 2.2f), place + turn * new Vector3(0f, tall ? 1.4f : 0.9f, 0f), "auto_vitre" + i, 70f, 1200, 800);
+            }
+            VisualPreview.Shoot(cam, stage + new Vector3(-11f, 0f, 0f) + Quaternion.Euler(0f, 60f, 0f) * new Vector3(-0.95f, 1.2f, 0.35f), stage + new Vector3(-11f, 0f, 0f) + Quaternion.Euler(0f, 60f, 0f) * new Vector3(1f, 1f, -0.1f), "auto_dedans", 80f, 1200, 800);
             var sky = city.GetComponent<CitySky>();
             var jet = Object.Instantiate(sky.Jet, stage + Vector3.up * 30f, Quaternion.Euler(-8f, 140f, 35f));
             VisualPreview.Shoot(cam, stage + new Vector3(8f, 27f, -16f), jet.transform.position, "avion_chasse", 50f, 1500, 900);
@@ -222,6 +236,44 @@ namespace VRFPS.EditorTools
                 float far = kind == OpeningKind.Gate ? 7f : 2.6f;
                 VisualPreview.Shoot(cam, City.Center + p.At(0.9f, p.Height * 0.6f, far), City.Center + p.At(0f, p.Height * 0.45f, 0f), name, 60f, 900, 900);
                 if (kind == OpeningKind.Door) VisualPreview.Shoot(cam, City.Center + p.At(-0.7f, 1.5f, -2.8f), City.Center + p.At(0f, 1f, 0f), name + "_dedans", 70f, 900, 900);
+            }
+        }
+
+        /// <summary>Photos des bords de carte : barrages vus de l'intérieur, contour vu du ciel, montagnes lointaines.</summary>
+        public static void CaptureEdges()
+        {
+            foreach (var (style, seed, mountain) in new[] { (CityStyle.Town, 6, false), (CityStyle.Hamlet, 11, true), (CityStyle.Clearing, 5, false) })
+            {
+                EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
+                foreach (var root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                    if (root.name == "Decor" || root.name == "Range" || root.name == "AmbientDust") root.SetActive(false);
+                var city = Object.FindAnyObjectByType<City>();
+                var cam = VisualPreview.MakeCamera(Color.black);
+                cam.clearFlags = CameraClearFlags.Skybox;
+                cam.farClipPlane = 2500f;
+                cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+                var plan = new CityPlan(seed, style, mountain);
+                city.BuildNow(plan);
+                VisualPreview.Shoot(cam, City.Center + Vector3.up * 9f, City.Center + Vector3.forward, "warmup", 60f, 64, 64);
+                bool fog = RenderSettings.fog;
+                RenderSettings.fog = false;
+                VisualPreview.Shoot(cam, City.Center + Vector3.up * 460f, City.Center + Vector3.forward * 0.01f, $"bord_{style}_carte", 45f, 1300, 1300);
+                RenderSettings.fog = fog;
+                VisualPreview.Shoot(cam, City.Center + new Vector3(-90f, 60f, -110f), City.Center + new Vector3(80f, 5f, 90f), $"bord_{style}_vue", 65f, 1700, 900);
+                var kinds = CityBarrier.Kinds(plan);
+                foreach (CityBarrier.Kind kind in System.Enum.GetValues(typeof(CityBarrier.Kind)))
+                {
+                    if (style != CityStyle.Town && kind != CityBarrier.Kind.Fence && kind != CityBarrier.Kind.Road) continue;
+                    int i = System.Array.IndexOf(kinds, kind);
+                    if (i < 0) { Debug.Log($"[VRFPS] {style} : pas de {kind}"); continue; }
+                    Vector2 mid = (plan.Edge.At(i) + plan.Edge.At(i + 1)) * 0.5f, inside = mid - mid.normalized * 9f + new Vector2(-mid.normalized.y, mid.normalized.x) * 3f;
+                    Vector3 Up(Vector2 q, float h) => City.Center + new Vector3(q.x, plan.Terrain.Height(q) + h, q.y);
+                    VisualPreview.Shoot(cam, Up(inside, 1.7f), Up(mid, 1.9f), $"bord_{style}_{kind}", 75f, 1500, 850);
+                }
+                long tris = 0; int draws = 0;
+                foreach (var f in city.GetComponentsInChildren<MeshFilter>())
+                    for (int k = 0; k < f.sharedMesh.subMeshCount; k++) { tris += f.sharedMesh.GetIndexCount(k) / 3; draws++; }
+                Debug.Log($"[VRFPS] {style} : {tris} triangles, {draws} dessins en tout");
             }
         }
 

@@ -86,14 +86,11 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Everything_IsInsideTheBerm()
+        public void Everything_IsInsideTheEdge()
         {
             foreach (var p in Plans)
                 foreach (var f in p.Buildings.Select(b => b.Ground).Concat(p.Props.Select(o => o.Ground)).Concat(p.Shelters))
-                {
-                    Assert.LessOrEqual(Mathf.Abs(f.Center.x) + f.Extent.x, CityTerrain.Buildable + 0.01f, Name(p));
-                    Assert.LessOrEqual(Mathf.Abs(f.Center.y) + f.Extent.y, CityTerrain.Buildable + 0.01f, Name(p));
-                }
+                    Assert.IsTrue(p.Edge.Contains(f, 1f), Name(p) + " en " + f.Center);
         }
 
         [Test]
@@ -109,6 +106,7 @@ namespace VRFPS.Tests
                 for (float x = -CityTerrain.Buildable; x < CityTerrain.Buildable; x += 1.5f)
                     for (float z = -CityTerrain.Buildable; z < CityTerrain.Buildable; z += 1.5f)
                     {
+                        if (!p.Edge.Contains(new Vector2(x, z))) continue;
                         if (p.Terrain.Mountain != null && p.Terrain.Mountain.Contains(new Vector2(x, z), 8f)) continue; // la montagne a ses propres règles
                         steepest = Mathf.Max(steepest, Vector3.Angle(p.Terrain.Normal(x, z, 0.7f), Vector3.up));
                         low = Mathf.Min(low, p.Terrain.Height(x, z));
@@ -134,7 +132,7 @@ namespace VRFPS.Tests
                     for (float t = 0.01f; t <= 1f; t += 0.01f)
                     {
                         var at = m.Road(t);
-                        Assert.Less(Mathf.Max(Mathf.Abs(at.x), Mathf.Abs(at.y)), CityTerrain.Buildable + 0.5f, "la route reste sur la carte");
+                        Assert.IsTrue(p.Edge.Contains(at, 1f), "la route reste sur la carte");
                         float h = p.Terrain.Height(at), run = Vector2.Distance(m.Road(t - 0.01f), at);
                         Assert.Less(Mathf.Atan2(Mathf.Abs(h - before), run) * Mathf.Rad2Deg, 26f, $"route douce à {t}");
                         before = h;
@@ -148,13 +146,65 @@ namespace VRFPS.Tests
                 }
         }
 
+        /// <summary>Pas un carré : une forme différente à chaque ville, assez grande, la montagne dedans.</summary>
         [Test]
-        public void Berm_IsTooSteepToClimb()
+        public void Edge_IsIrregular_AndHoldsTheMountain()
         {
-            var t = new CityPlan(7919, CityStyle.Clearing, false).Terrain;
-            float middle = CityTerrain.HalfSize - CityTerrain.BermTop - CityTerrain.BermSlope * 0.5f;
-            foreach (var at in new[] { new Vector2(middle, 0f), new Vector2(-middle, 40f), new Vector2(10f, middle), new Vector2(-30f, -middle) })
-                Assert.Greater(Vector3.Angle(t.Normal(at.x, at.y, 0.7f), Vector3.up), 48f);
+            var shapes = new HashSet<string>();
+            foreach (var p in Plans)
+            {
+                var far = p.Edge.Points.Select(q => q.magnitude).ToList();
+                Assert.Greater(far.Min(), 95f, Name(p));
+                Assert.Greater(far.Max() - far.Min(), 12f, Name(p) + " irrégulier");
+                foreach (var q in p.Edge.Points) Assert.Less(Mathf.Max(Mathf.Abs(q.x), Mathf.Abs(q.y)), CityTerrain.HalfSize, Name(p));
+                Assert.IsTrue(p.Edge.Contains(Vector2.zero) && !p.Edge.Contains(new Vector2(CityTerrain.HalfSize, CityTerrain.HalfSize)));
+                var m = p.Terrain.Mountain;
+                if (m != null) for (float t = 0f; t <= 1f; t += 0.05f) Assert.IsTrue(p.Edge.Contains(m.Road(t), 1f), $"{Name(p)} route à {t}");
+                shapes.Add(string.Join(",", p.Edge.Points.Select(q => q.ToString())));
+            }
+            Assert.GreaterOrEqual(shapes.Count, Plans.Select(p => p.Seed).Distinct().Count(), "une par graine");
+        }
+
+        /// <summary>Le barrage fait tout le tour, sans trou, et chaque rue a le sien.</summary>
+        [Test]
+        public void Barriers_GoAllAround()
+        {
+            foreach (var p in Plans.Where((_, i) => i % 4 == 0))
+            {
+                var solid = CityBarrier.Of(p).Where(q => q.Solid).Select(q => new Vector2(q.Center.x, q.Center.z)).ToList();
+                for (int i = 0; i < CityEdge.Count; i++)
+                    for (float t = 0f; t < 1f; t += 0.25f)
+                    {
+                        var at = Vector2.Lerp(p.Edge.At(i), p.Edge.At(i + 1), t);
+                        Assert.IsTrue(solid.Any(q => Vector2.Distance(q, at) < 2.2f), $"{Name(p)} trou en {at}");
+                    }
+                Assert.Greater(CityBarrier.Kinds(p).Distinct().Count(), 3, Name(p) + " varié");
+                if (p.Streets.Count > 0) CollectionAssert.Contains(CityBarrier.Kinds(p), CityBarrier.Kind.Road, Name(p));
+            }
+        }
+
+        /// <summary>Les vitres d'une voiture laissent passer la balle ; la tôle, non ; la banquette où l'on pose une arme est libre.</summary>
+        [Test]
+        public void Car_IsOpenAtItsWindows_AndSolidBelow()
+        {
+            bool Hit(CityProp p, Vector3 from, Vector3 to)
+            {
+                foreach (var q in p.Pieces.Where(q => q.Solid))
+                {
+                    var back = Quaternion.Inverse(Quaternion.Euler(q.Euler));
+                    if (new Bounds(Vector3.zero, q.Size).IntersectRay(new Ray(back * (from - q.Center), back * (to - from).normalized), out float d) && d < Vector3.Distance(from, to)) return true;
+                }
+                return false;
+            }
+            var cars = Plans.SelectMany(p => p.Props).Where(o => CarShape.Is(o.Kind)).ToList();
+            Assert.IsTrue(cars.Any(c => c.Kind == PropKind.Car) && cars.Any(c => c.Kind == PropKind.Van));
+            foreach (var c in cars)
+            {
+                float y = c.Kind == PropKind.Car ? 1.27f : 1.85f, x = c.Kind == PropKind.Car ? 0.15f : 1.1f;
+                Assert.IsFalse(Hit(c, new Vector3(x, y, -3f), new Vector3(x, y, 3f)), c.Kind + " : à travers les deux vitres avant");
+                Assert.IsTrue(Hit(c, new Vector3(x, 0.7f, -3f), new Vector3(x, 0.7f, 3f)), c.Kind + " : portière");
+                if (CarShape.Seat(c) is Vector3 seat) Assert.IsFalse(Hit(c, seat + Vector3.up * 0.06f, seat + Vector3.up * 0.3f), c.Kind + " : banquette libre");
+            }
         }
 
         [Test]
@@ -163,7 +213,7 @@ namespace VRFPS.Tests
             foreach (var p in Plans)
                 for (float x = -CityTerrain.Buildable + 3f; x <= CityTerrain.Buildable - 3f; x += 5f)
                     for (float z = -CityTerrain.Buildable + 3f; z <= CityTerrain.Buildable - 3f; z += 5f)
-                        Assert.Less(p.CoverDistance(new Vector2(x, z)), CityPlan.CoverReach + 5f, $"{Name(p)} en {x}, {z}");
+                        if (p.Edge.Contains(new Vector2(x, z), 6f)) Assert.Less(p.CoverDistance(new Vector2(x, z)), CityPlan.CoverReach + 5f, $"{Name(p)} en {x}, {z}");
         }
 
         [Test]
@@ -174,7 +224,7 @@ namespace VRFPS.Tests
                 Assert.AreEqual(CityPlan.SpawnCount, p.Spawns.Count);
                 for (int i = 0; i < p.Spawns.Count; i++)
                     for (int j = i + 1; j < p.Spawns.Count; j++)
-                        Assert.Greater(Vector3.Distance(p.Spawns[i].Position, p.Spawns[j].Position), 28f, Name(p));
+                        Assert.Greater(Vector3.Distance(p.Spawns[i].Position, p.Spawns[j].Position), 24f, Name(p)); // une ville très dense, avec sa montagne, a moins de place libre
             }
         }
 
