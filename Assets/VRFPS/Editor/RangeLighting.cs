@@ -214,7 +214,7 @@ namespace VRFPS.EditorTools
 
             // Étalonnage « fin d'été » : ombres bleutées et jamais bouchées, hautes lumières chaudes.
             var tones = Add<ShadowsMidtonesHighlights>(profile);
-            tones.shadows.Override(new Vector4(0.94f, 1f, 1.1f, 0.06f));
+            tones.shadows.Override(new Vector4(0.95f, 1f, 1.08f, 0.10f));
             tones.midtones.Override(new Vector4(1f, 1f, 0.98f, 0f));
             tones.highlights.Override(new Vector4(1.05f, 1f, 0.92f, -0.04f));
 
@@ -301,9 +301,9 @@ namespace VRFPS.EditorTools
             Set(so, "m_Settings.AfterOpaque", 0);
             Set(so, "m_Settings.Source", 0);         // profondeur
             Set(so, "m_Settings.NormalSamples", 1);
-            Set(so, "m_Settings.Intensity", 0.7f);
+            Set(so, "m_Settings.Intensity", 0.9f);
             Set(so, "m_Settings.DirectLightingStrength", 0.2f);
-            Set(so, "m_Settings.Radius", 0.3f);
+            Set(so, "m_Settings.Radius", 0.4f);
             Set(so, "m_Settings.Samples", 1);
             Set(so, "m_Settings.BlurQuality", 1);
             Set(so, "m_Settings.Falloff", 60f);

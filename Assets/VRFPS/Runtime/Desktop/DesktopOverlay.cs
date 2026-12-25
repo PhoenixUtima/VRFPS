@@ -18,7 +18,7 @@ namespace VRFPS.Desktop
 
         public DesktopPlayer Player;
         static bool _help = true; // gardé d'une reconnexion à l'autre
-        GUIStyle _text, _center, _big;
+        GUIStyle _text, _center, _big, _small;
 
         void Awake() => useGUILayout = false; // tout est placé à la main : pas de passe de mise en page
 
@@ -44,6 +44,7 @@ namespace VRFPS.Desktop
                 Label(new Rect(0f, h * 0.5f - unit, w, unit * 2f), host ? "Démarrage…" : "Connexion à la partie…", _center);
                 return;
             }
+            if (Preferences.Film && !Player.Pointing) ShowStamp(w, h, unit);
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
             if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "PRENDRE" : "E  prendre", _center);
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
@@ -62,6 +63,23 @@ namespace VRFPS.Desktop
                 Label(new Rect(0f, h * 0.22f, w, unit * 3f), hud.Big, _big);
             }
             if (_help && !TouchControls.Wanted) Label(new Rect(unit, unit, w - 2f * unit, unit * 7f), Help, _text);
+        }
+
+        string _stamp;
+        int _stampSecond = -1;
+
+        /// <summary>Incrustation de la caméra portée : point rouge qui bat, date et heure. En haut à droite ; au doigt, entre le sac et le milieu.</summary>
+        void ShowStamp(float w, float h, float unit)
+        {
+            var now = System.DateTime.Now;
+            if (now.Second != _stampSecond) { _stampSecond = now.Second; _stamp = now.ToString("yyyy-MM-dd  HH:mm:ss") + "\nCAM 07   VRFPS"; }
+            _small ??= new GUIStyle(_text) { alignment = TextAnchor.UpperLeft, fontStyle = FontStyle.Bold };
+            _small.fontSize = Mathf.RoundToInt(unit * (TouchControls.Wanted ? 0.55f : 0.72f));
+            float wide = _small.fontSize * 12.5f, dot = _small.fontSize * 0.6f;
+            var safe = Screen.safeArea;
+            float x = TouchControls.Wanted ? safe.xMin + 0.34f * safe.height : w - wide - unit * 2f, y = unit * (TouchControls.Wanted ? 0.5f : 1.5f);
+            if (now.Millisecond < 600) Fill(new Rect(x - dot * 1.7f, y + _small.fontSize * 0.42f, dot, dot), new Color(0.9f, 0.08f, 0.05f, 0.95f));
+            Label(new Rect(x, y, wide, unit * 2.4f), _stamp, _small);
         }
 
         static readonly string[] OpticNames = { "", "Point rouge", "Holographique", "Lunette x4", "Lunette x8", "Vision nocturne", "Thermique", "Silencieux" };

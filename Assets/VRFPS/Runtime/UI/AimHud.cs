@@ -81,7 +81,8 @@ namespace VRFPS.UI
 
             var aimed = _rig && !(_health && _health.Out) ? _rig.Aimed : null;
             var v = aimed.HasValue ? _rig.ViewOf(aimed.Value) : null;
-            bool aiming = v && _loadout.Inventory.Contains(v.Item) && _loadout.Inventory.IsHeld(v.Item);
+            // À l'écran, arme et munitions sont déjà en bas : rien par-dessus le viseur.
+            bool aiming = !HudEye.Centered && v && _loadout.Inventory.Contains(v.Item) && _loadout.Inventory.IsHeld(v.Item);
             Opacity = HudFade.Step(Opacity, aiming, Time.deltaTime);
             _root.gameObject.SetActive(Opacity > 0f);
             if (Opacity <= 0f || !aiming) return; // fondu de sortie : les textes restent ceux de la dernière arme

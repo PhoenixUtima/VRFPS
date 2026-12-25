@@ -88,8 +88,18 @@ namespace VRFPS.Core
                 if (f.Button == TouchButton.Aim) Aim = !Aim;
                 else if (f.Button != TouchButton.Fire) _pressed.Add(f.Button);
             }
-            else if (at.x < _area.center.x && !Stick.HasValue)
+            else if (at.x < _area.center.x)
             {
+                // Le dernier doigt posé prend le manche : un doigt perdu par le téléphone ne peut pas le garder.
+                foreach (var id in new List<int>(_fingers.Keys))
+                {
+                    var old = _fingers[id];
+                    if (old.Role != Role.Stick) continue;
+                    old.Role = Role.Look;
+                    _fingers[id] = old;
+                }
+                Move = Vector2.zero;
+                Run = false;
                 f.Role = Role.Stick;
                 Stick = (at, at);
             }

@@ -138,3 +138,9 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - [ ] Plastron, poches, radio : rien ne gêne la prise des chargeurs ; antenne pas dans la vue.
 - [ ] PC et téléphone, Réglages, « Rendu : Caméra / Net » : trop fort, trop faible ? Fluide sur le téléphone ?
 - [ ] Au casque : aucune déformation d'image, et pas de ligne « Rendu » dans Réglages.
+
+## Lunettes et ombres (2026-12-25, 0.3.2)
+- Lunettes ×4 et ×8 : réticule lisible, centre rouge, image stable, pas d'ombre qui gêne quand l'œil bouge.
+- Vision nocturne et thermique : grain sans rayures, croix claire dans la thermique.
+- Holo : toute la vitre est dégagée ; le bouton de réglage a baissé de 2,5 mm avec le boîtier.
+- Fluidité inchangée (réglage d'ombres du casque non modifié).

@@ -181,5 +181,60 @@ namespace VRFPS.Tests
             yield return Tap(TouchButton.Thigh);
             yield return Wait(() => !Player.Bagging && !Player.Busy, 3f, "sac fermé");
         }
+
+        /// <summary>
+        /// Pouce levé et doigt posé ailleurs dans la même image : l'écran réutilise la place du pouce et ne dit jamais qu'il s'est levé.
+        /// Le manche ne doit pas rester coincé, ni le nouvel appui se perdre.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ThumbLiftedWhileAnotherFingerLands_DoesNotLeaveTheStickStuck()
+        {
+            var thumb = new Vector2(Screen.width * 0.2f, Screen.height * 0.3f);
+            var side = Vector2.right * Screen.height * TouchPad.StickReach;
+            for (int round = 0; round < 2; round++)
+            {
+                _id++;
+                Send(TouchPhase.Began, thumb);
+                yield return null; yield return null;
+                Send(TouchPhase.Moved, thumb + side);
+                yield return null; yield return null;
+                Assert.Greater(Player.Move.x, 0.5f, "il marche de côté, passage " + round);
+                Send(TouchPhase.Ended, thumb + side);
+                _id++;
+                Send(TouchPhase.Began, At(TouchButton.Fire));
+                yield return null; yield return null;
+                Assert.AreEqual(Vector2.zero, Player.Move, "le pouce est levé");
+                Assert.IsTrue(_touch.Pad.Fire, "l'appui sur TIRER compte");
+                Send(TouchPhase.Ended, At(TouchButton.Fire));
+                yield return null; yield return null;
+                Assert.IsFalse(_touch.Pad.Fire);
+            }
+        }
+
+        /// <summary>Le téléphone qui rame longtemps allège ses ombres ; un chargement ou un court ralenti, non.</summary>
+        [Test]
+        public void SlowPhone_LightensShadows_OnlyWhenItLasts()
+        {
+            var guard = new GameObject("garde").AddComponent<PhoneSmoothness>();
+            guard.enabled = false;
+            bool Runs(float dt, float seconds) { for (float t = 0f; t < seconds; t += dt) if (guard.Step(dt)) return true; return false; }
+            Assert.IsFalse(Runs(1f / 60f, 20f), "fluide");
+            Assert.IsFalse(guard.Step(2f), "chargement");
+            Assert.IsFalse(Runs(1f / 25f, 4f), "court ralenti");
+            Assert.IsFalse(Runs(1f / 60f, 5f), "fluide à nouveau");
+            Assert.IsTrue(Runs(1f / 25f, 9f), "il rame");
+            UnityEngine.Object.Destroy(guard.gameObject);
+        }
+
+        /// <summary>Appui plus court qu'une image (téléphone qui rame) : il compte une fois.</summary>
+        [UnityTest]
+        public IEnumerator TapShorterThanAFrame_CountsOnce()
+        {
+            _id++;
+            Send(TouchPhase.Began, At(TouchButton.Crouch));
+            Send(TouchPhase.Ended, At(TouchButton.Crouch));
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.IsTrue(Player.Crouch);
+        }
     }
 }

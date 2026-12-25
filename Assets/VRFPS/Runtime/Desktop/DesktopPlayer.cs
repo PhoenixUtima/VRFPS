@@ -67,6 +67,39 @@ namespace VRFPS.Desktop
         const float BobRoll = 28f;
         /// <summary>Balancement de la tête au rythme des pas (m).</summary>
         Vector2 _bob;
+        /// <summary>
+        /// Champ de l'image (degrés) : au repos, avec la caméra portée, en joue, l'œil collé à une lunette. En joue, on se concentre sur le viseur :
+        /// un écran montre bien moins large que l'œil. Le grossissement de la lunette elle-même ne change pas.
+        /// </summary>
+        public const float PlainFov = 70f, FilmFov = 78f, SightFov = 58f, ScopeFov = 46f;
+        Camera _camera;
+        /// <summary>Penchement de la caméra portée (degrés), et le cap de l'image d'avant.</summary>
+        float _lean, _leanSpeed, _lastYaw;
+        /// <summary>L'œil est à la lunette : 0 à 1.</summary>
+        public float Scoping { get; private set; }
+
+        /// <summary>
+        /// Caméra portée sur le corps : elle penche dans les virages et les pas de côté, et respire un peu. Autour de l'axe du regard seulement :
+        /// la visée ne bouge pas.
+        /// </summary>
+        void StepView(float dt)
+        {
+            bool film = Preferences.Film && !Pointing;
+            float turn = dt > 0f ? Mathf.DeltaAngle(_lastYaw, _yaw) / dt : 0f;
+            _lastYaw = _yaw;
+            float t = Time.time;
+            float goal = film && !Preferences.Steady
+                ? (-1.8f * Mathf.Clamp(Move.x, -1f, 1f) - Mathf.Clamp(turn * 0.014f, -2.6f, 2.6f) + (Mathf.PerlinNoise(t * 0.45f, 3f) - 0.5f) * 1.6f) * Mathf.Lerp(1f, 0.25f, _aim)
+                : 0f;
+            _lean = Mathf.SmoothDamp(_lean, goal, ref _leanSpeed, 0.16f, 200f, Mathf.Max(dt, 1e-4f));
+            var optic = _aim > 0f && _view && _optics ? _optics.OpticOn(_view.Item) : null;
+            Scoping = optic && optic.IsScope ? _aim : 0f;
+            if (!_camera) return;
+            float rest = film ? FilmFov : PlainFov;
+            float fov = Pointing || !_view ? rest : Mathf.Lerp(rest, optic && optic.IsScope ? ScopeFov : SightFov, Mathf.SmoothStep(0f, 1f, _aim));
+            _camera.fieldOfView = Mathf.MoveTowards(_camera.fieldOfView, fov, 220f * dt);
+        }
+
         PlayerBody _body;
         string _toast;
         float _toastUntil;
@@ -170,6 +203,7 @@ namespace VRFPS.Desktop
             _inputs = inputs;
             _pad = inputs.UseVirtual();
             HudEye.Centered = true;
+            Preferences.OnScreen();
             _rigRoot = inputs.transform;
             var origin = inputs.GetComponent<XROrigin>();
             if (origin)
@@ -177,7 +211,7 @@ namespace VRFPS.Desktop
                 // Sans casque, XROrigin remonterait la caméra de sa hauteur par défaut.
                 origin.enabled = false;
                 if (origin.CameraFloorOffsetObject) origin.CameraFloorOffsetObject.transform.localPosition = Vector3.zero;
-                if (origin.Camera) origin.Camera.fieldOfView = 70f;
+                if (origin.Camera) (_camera = origin.Camera).fieldOfView = PlainFov;
             }
             ApplyHead();
             foreach (var h in Hands)
@@ -236,6 +270,7 @@ namespace VRFPS.Desktop
             _bob = Vector2.MoveTowards(_bob, bob, 1.4f * dt);
             StepArms(dt);
             StepScatter(dt);
+            StepView(dt);
             ApplyHead();
             if (_frozen) return;
             _pad.Move = Vector2.ClampMagnitude(Move, 1f);
@@ -259,7 +294,7 @@ namespace VRFPS.Desktop
         void ApplyHead()
         {
             _inputs.Head.localPosition = new Vector3(0f, _eyes, 0f) + Quaternion.Euler(0f, _yaw, 0f) * (Vector3)_bob;
-            _inputs.Head.localRotation = Quaternion.Euler(_pitch, _yaw, -_bob.x * BobRoll);
+            _inputs.Head.localRotation = Quaternion.Euler(_pitch, _yaw, -_bob.x * BobRoll + _lean);
         }
 
         void PoseWeapon()

@@ -37,6 +37,9 @@ namespace VRFPS.Core
         /// <summary>Dégagement oculaire de référence (m) : l'image de la lunette est calculée pour lui, quelle que soit la position réelle de l'œil.</summary>
         public const float NominalEyeRelief = 0.08f;
 
+        /// <summary>Un millième (1 m à 1000 m) dans l'image, en rayons de lentille : les graduations du réticule sont justes.</summary>
+        public static float MilInLens(float lensRadius, float magnification) => 0.001f * magnification * NominalEyeRelief / lensRadius;
+
         /// <summary>Champ fixe de la lunette (image stable, comme un écran filmé au bout du viseur).</summary>
         public static float FixedFovDeg(float lensRadius, float magnification) =>
             CameraFovDeg(lensRadius, NominalEyeRelief, magnification);

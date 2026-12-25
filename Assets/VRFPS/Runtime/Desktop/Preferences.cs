@@ -76,6 +76,12 @@ namespace VRFPS.Desktop
         static float s_scale = -1f, s_shadows;
         static int s_msaa;
 
+        /// <summary>On joue à l'écran, pas au casque : l'image peut être plus fine.</summary>
+        public static void OnScreen()
+        {
+            if (!Application.isEditor) Apply(Load());
+        }
+
         static void Apply(MenuChoices c)
         {
             AudioListener.volume = c.Volume / 10f;
@@ -87,7 +93,10 @@ namespace VRFPS.Desktop
             s_window = c.Window;
             if (s_scale < 0f) (s_scale, s_shadows, s_msaa) = (urp.renderScale, urp.shadowDistance, urp.msaaSampleCount);
             urp.renderScale = s_scale * (c.Quality == 0 ? 0.75f : 1f);
-            urp.shadowDistance = s_shadows * (c.Quality == 0 ? 0.55f : c.Quality == 2 ? 1.5f : 1f);
+            // À l'écran, une carte d'ombres deux fois plus fine et plus lointaine ; au casque, tout est dessiné deux fois : on garde la sienne.
+            bool flat = UI.HudEye.Centered;
+            urp.shadowDistance = s_shadows * (c.Quality == 0 ? 0.55f : c.Quality == 2 ? 1.6f : flat ? 1.25f : 1f);
+            urp.mainLightShadowmapResolution = flat && c.Quality > 0 ? 4096 : 2048;
             urp.msaaSampleCount = c.Quality == 0 ? Mathf.Min(2, s_msaa) : c.Quality == 2 ? Mathf.Max(8, s_msaa) : s_msaa;
         }
     }

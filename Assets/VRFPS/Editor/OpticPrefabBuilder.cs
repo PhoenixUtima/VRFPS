@@ -38,7 +38,8 @@ namespace VRFPS.EditorTools
         {
             bool holo = type == Optic.Holo;
             var mat = Materials.WithShader("Reflex_" + type, "VRFPS/ReflexSight");
-            mat.SetFloat("_DotRadiusDeg", 0.1f);
+            mat.SetFloat("_DotRadiusDeg", 0.11f);
+            mat.SetFloat("_Intensity", 5f);
             // Réticule par défaut ; chaque exemplaire monté reçoit ses propres réglages (SightTuning, bloc de propriétés).
             var look = SightReticles.Default(type);
             mat.SetFloat("_ReticleType", (int)look.Reticle);
@@ -78,9 +79,9 @@ namespace VRFPS.EditorTools
             if (holo)
             {
                 // Boîtier arrière (électronique), boutons, bouchon de pile moleté.
-                k.Box(Met, new Vector3(0f, 0.021f, -0.024f), new Vector3(0.028f, 0.018f, 0.036f), 0.003f, default, Worn);
+                k.Box(Met, new Vector3(0f, 0.0165f, -0.024f), new Vector3(0.028f, 0.0115f, 0.036f), 0.003f, default, Worn);
                 for (int i = 0; i < 3; i++)
-                    k.Box(Rub, new Vector3(-0.007f + i * 0.007f, 0.019f, -0.0425f), new Vector3(0.005f, 0.006f, 0.002f), 0.0008f);
+                    k.Box(Rub, new Vector3(-0.007f + i * 0.007f, 0.0165f, -0.0425f), new Vector3(0.005f, 0.006f, 0.002f), 0.0008f);
                 k.Lathe(Met, new Vector3(0.016f, 0.011f, 0.032f), Quaternion.Euler(0f, 90f, 0f),
                     new[] { V(0f, 0f), V(0f, 0.0075f), V(0.008f, 0.0075f), V(0.009f, 0.006f), V(0.009f, 0f) }, 32, 30f, 16, 0.08f);
             }
@@ -96,7 +97,7 @@ namespace VRFPS.EditorTools
             v.LensRadius = Mathf.Min(w, h) / 2f;
             v.Lens = Quad(v.LensCenter, "Glass", new Vector3(w, h, 1f), mat);
             // Bouton de réglage : celui du milieu à l'arrière (holo), le bouton latéral droit (point rouge).
-            v.Button = Point(root, "Button", holo ? new Vector3(0f, 0.019f, -0.0435f) : new Vector3(bw / 2f + 0.0015f, 0.006f, -0.005f));
+            v.Button = Point(root, "Button", holo ? new Vector3(0f, 0.0165f, -0.0435f) : new Vector3(bw / 2f + 0.0015f, 0.006f, -0.005f));
             return Save(root, type);
         }
 
@@ -109,6 +110,7 @@ namespace VRFPS.EditorTools
             mat.SetFloat("_ReliefTol", p.ReliefTolerance);
             mat.SetFloat("_EyeRadius", p.Radius);
             mat.SetFloat("_EyeMaskRadius", 0.025f); // l'autre œil (≈ 3 cm) ne voit pas l'image
+            mat.SetFloat("_ReticleStyle", x8 ? 1f : 0f);
 
             var root = new GameObject(type.ToString());
             var v = root.AddComponent<OpticView>();

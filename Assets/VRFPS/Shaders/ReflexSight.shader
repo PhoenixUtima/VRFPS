@@ -57,6 +57,7 @@ Shader "VRFPS/ReflexSight"
                 float3 axisWS : TEXCOORD1;
                 float3 rightWS : TEXCOORD2;
                 float3 upWS : TEXCOORD3;
+                float2 glass : TEXCOORD4;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -68,6 +69,7 @@ Shader "VRFPS/ReflexSight"
                 VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
                 o.positionCS = p.positionCS;
                 o.positionWS = p.positionWS;
+                o.glass = v.positionOS.xy;
                 o.axisWS = TransformObjectToWorldDir(float3(0, 0, 1));
                 o.rightWS = TransformObjectToWorldDir(float3(1, 0, 0));
                 o.upWS = TransformObjectToWorldDir(float3(0, 1, 0));
@@ -143,8 +145,17 @@ Shader "VRFPS/ReflexSight"
                     reticle = max(reticle, Fill(d, lineW, aa));
                 }
 
-                half3 col = lerp(_GlassTint.rgb, _ReticleColor.rgb * _Intensity, reticle);
-                return half4(col, max(_GlassTint.a, reticle));
+                // Halo de la diode autour du point : il se trouve d'un coup d'œil, même sur un petit écran.
+                float glow = (type == 2 || type == 4) ? 0 : 0.42 * exp(-max(0, r - _DotRadiusDeg) / 0.11);
+                float lit = max(reticle, glow);
+                // Traitement de la vitre : reflet bleuté en haut, ambré en bas, bord plus dense.
+                float2 g = i.glass;
+                float edge = smoothstep(0.36, 0.5, max(abs(g.x), abs(g.y)));
+                half3 coat = lerp(half3(1.0, 0.72, 0.42), half3(0.42, 0.66, 1.0), saturate(g.y + 0.5));
+                half3 glassCol = lerp(_GlassTint.rgb, coat, 0.6) * (0.35 + 0.65 * saturate(unity_AmbientSky.rgb * 1.6));
+                float glassA = saturate(_GlassTint.a + 0.16 * edge + 0.05 * saturate(g.y + g.x));
+                half3 col = lerp(glassCol, _ReticleColor.rgb * _Intensity, lit);
+                return half4(col, max(glassA, lit));
             }
             ENDHLSL
         }

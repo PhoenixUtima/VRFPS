@@ -105,6 +105,30 @@ namespace VRFPS.Tests
                 Assert.GreaterOrEqual(s.FindPropertyIndex(prop), 0, prop);
         }
 
+        /// <summary>Un millième vaut 1 m à 1000 m : le champ de la caméra et les graduations doivent dire la même chose.</summary>
+        [TestCase(Optic.Scope4x)]
+        [TestCase(Optic.Scope8x)]
+        public void ScopeMarks_MatchTheCameraField(Optic o)
+        {
+            var v = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{o}.prefab").GetComponent<OpticView>();
+            float mag = ScopeOptics.Magnification(o);
+            float half = Mathf.Tan(ScopeOptics.FixedFovDeg(v.LensRadius, mag) * 0.5f * Mathf.Deg2Rad);
+            Assert.AreEqual(0.001f / half, ScopeOptics.MilInLens(v.LensRadius, mag), 1e-5f);
+            Assert.AreEqual(o == Optic.Scope8x ? 1f : 0f, v.Lens.sharedMaterial.GetFloat("_ReticleStyle"));
+        }
+
+        /// <summary>Le boîtier du viseur holographique reste sous sa vitre.</summary>
+        [Test]
+        public void Holo_BoxStaysBelowTheWindow()
+        {
+            var v = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Optics/Holo.prefab").GetComponent<OpticView>();
+            float bottom = v.LensCenter.localPosition.y - 0.013f;
+            foreach (var f in v.GetComponentsInChildren<MeshFilter>())
+                if (f.name == "Body")
+                    foreach (var p in f.sharedMesh.vertices)
+                        if (p.z < -0.008f && Mathf.Abs(p.x) < 0.016f) Assert.Less(p.y, bottom + 0.002f);
+        }
+
         [TestCase(Optic.NightVision)]
         [TestCase(Optic.Thermal)]
         public void DigitalScopes_HaveTheirLensMode_AndAButton(Optic o)

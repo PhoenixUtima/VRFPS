@@ -53,6 +53,23 @@ namespace VRFPS.Tests
             Assert.IsFalse(_pad.Run);
         }
 
+        /// <summary>Doigt que le téléphone n'a jamais dit levé : en reposer un à gauche rend le manche.</summary>
+        [Test]
+        public void NewLeftThumb_TakesTheStick_FromALostFinger()
+        {
+            _pad.Down(1, new Vector2(400f, 300f));
+            _pad.Drag(1, new Vector2(600f, 300f));
+            Assert.AreEqual(1f, _pad.Move.x, 0.01f);
+            _pad.Down(2, new Vector2(300f, 400f));
+            Assert.AreEqual(Vector2.zero, _pad.Move);
+            _pad.Drag(2, new Vector2(300f, 600f));
+            Assert.AreEqual(1f, _pad.Move.y, 0.01f);
+            _pad.Up(1);
+            Assert.AreEqual(1f, _pad.Move.y, 0.01f, "l'ancien doigt n'y touche plus");
+            _pad.Up(2);
+            Assert.AreEqual(Vector2.zero, _pad.Move);
+        }
+
         [Test]
         public void MoveLookAndFire_TogetherWithThreeFingers()
         {

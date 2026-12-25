@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using VRFPS.Core;
@@ -37,22 +38,53 @@ namespace VRFPS.Desktop
 
         void Update()
         {
-            if (!Player) return;
+            if (!Player) { _following = false; return; }
             Pad.Layout(Screen.safeArea);
-            var screen = Touchscreen.current;
-            if (screen != null)
-                foreach (var t in screen.touches)
-                {
-                    int id = t.touchId.ReadValue();
-                    var at = t.position.ReadValue();
-                    switch (t.phase.ReadValue())
-                    {
-                        case UnityEngine.InputSystem.TouchPhase.Began: if (t.press.wasPressedThisFrame) Down(id, at); break;
-                        case UnityEngine.InputSystem.TouchPhase.Moved: case UnityEngine.InputSystem.TouchPhase.Stationary: Drag(id, at); break;
-                        case UnityEngine.InputSystem.TouchPhase.Ended: case UnityEngine.InputSystem.TouchPhase.Canceled: Up(id); break;
-                    }
-                }
+            FollowFingers(Touchscreen.current);
             Apply();
+        }
+
+        // ---------- Doigts posés sur l'écran ----------
+
+        /// <summary>Dernier doigt vu à chaque place de l'écran ; doigts que l'on suit ; doigts encore posés cette image.</summary>
+        readonly List<int> _places = new List<int>();
+        readonly HashSet<int> _down = new HashSet<int>(), _live = new HashSet<int>();
+        bool _following;
+
+        /// <summary>
+        /// Suit les doigts par leur numéro, jamais par l'annonce « levé » : l'écran réutilise aussitôt la place d'un doigt levé, et l'annonce se
+        /// perd si un autre se pose dans la même image (manche coincé). Un doigt qu'on ne voit plus est levé ; un numéro nouveau est un doigt posé,
+        /// même déjà relevé : il compte alors une image. Ceux déjà là au début ne comptent pas (ils ont touché le menu).
+        /// </summary>
+        void FollowFingers(Touchscreen screen)
+        {
+            _live.Clear();
+            for (int i = 0; screen != null && i < screen.touches.Count; i++)
+            {
+                var t = screen.touches[i];
+                if (i == _places.Count) _places.Add(0);
+                int id = t.touchId.ReadValue();
+                var phase = t.phase.ReadValue();
+                if (id == 0 || phase == UnityEngine.InputSystem.TouchPhase.None) continue;
+                var at = t.position.ReadValue();
+                if (id != _places[i])
+                {
+                    _places[i] = id;
+                    if (!_following) continue;
+                    _down.Add(id);
+                    _live.Add(id);
+                    Down(id, at);
+                }
+                else if (_down.Contains(id) && phase != UnityEngine.InputSystem.TouchPhase.Ended && phase != UnityEngine.InputSystem.TouchPhase.Canceled)
+                {
+                    _live.Add(id);
+                    Drag(id, at);
+                }
+            }
+            _following = true;
+            if (_down.SetEquals(_live)) return;
+            foreach (int id in _down) if (!_live.Contains(id)) Up(id);
+            _down.IntersectWith(_live);
         }
 
         // ---------- Doigt qui attrape (rechargement, viseur, inventaire) ----------

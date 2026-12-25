@@ -138,6 +138,25 @@ namespace VRFPS.Tests
             yield return Wait(() => film.Weight == 1f, 6f, "retour du rendu caméra");
         }
 
+        /// <summary>En joue, l'image se resserre ; la caméra portée penche dans les virages sans déplacer le point visé.</summary>
+        [UnityTest]
+        public IEnumerator Aiming_NarrowsTheView_AndLeaningKeepsTheAim()
+        {
+            var cam = Camera.main;
+            yield return Do(() => _p.Slot(HolsterOf(WeaponId.Rifle)));
+            yield return Wait(() => Mathf.Abs(cam.fieldOfView - DesktopPlayer.FilmFov) < 0.1f, 2f, "champ au repos");
+            var ahead = _p.Eye.rotation * Vector3.forward;
+            _p.Move = Vector2.right;
+            yield return new WaitForSeconds(0.6f);
+            Assert.Greater(Vector3.Angle(_p.Eye.rotation * Vector3.up, Quaternion.LookRotation(ahead) * Vector3.up), 0.8f, "la vue penche");
+            Assert.Less(Vector3.Angle(ahead, _p.Eye.rotation * Vector3.forward), 0.05f, "le point visé ne bouge pas");
+            _p.Move = Vector2.zero;
+            _p.Aim = true;
+            yield return Wait(() => cam.fieldOfView < DesktopPlayer.SightFov + 0.1f, 2f, "champ en joue");
+            _p.Aim = false;
+            yield return Wait(() => Mathf.Abs(cam.fieldOfView - DesktopPlayer.FilmFov) < 0.1f, 2f, "champ rendu");
+        }
+
         [UnityTest]
         public IEnumerator Run_GoesTwiceAsFast_ButNotWhileAiming()
         {

@@ -23,6 +23,8 @@ namespace VRFPS.Sights
         static readonly int ScopeTexId = Shader.PropertyToID("_ScopeTex");
         static readonly int ActiveId = Shader.PropertyToID("_Active");
         static readonly int MipsId = Shader.PropertyToID("_ScopeMips");
+        static readonly int MilId = Shader.PropertyToID("_MilUnits");
+        static readonly int FlatId = Shader.PropertyToID("_FlatScreen");
 
         static ScopeCamera s_local;
         public static bool HasLocal => s_local;
@@ -95,7 +97,7 @@ namespace VRFPS.Sights
                 if (_rt) { Camera.targetTexture = null; _rt.Release(); Destroy(_rt); }
                 _rt = new RenderTexture(size, size, 24, format)
                 {
-                    name = "ScopeRT", antiAliasing = mips ? 1 : 2, useMipMap = mips, autoGenerateMips = mips,
+                    name = "ScopeRT", antiAliasing = mips ? 1 : Application.isMobilePlatform ? 2 : 4, useMipMap = mips, autoGenerateMips = mips,
                 };
             }
             Camera.targetTexture = _rt;
@@ -151,6 +153,9 @@ namespace VRFPS.Sights
                 _block.SetFloat(MipsId, _rt.useMipMap ? _rt.mipmapCount - 1 : 0f);
             }
             _block.SetFloat(ActiveId, active ? 1f : 0f);
+            _block.SetFloat(MilId, ScopeOptics.MilInLens(Bound.LensRadius, ScopeOptics.Magnification(Bound.Type)));
+            // Au casque, l'œil bouge vraiment : pas d'ombre qui le punisse (choix de l'utilisateur). À l'écran, elle suit le recul.
+            _block.SetFloat(FlatId, UI.HudEye.Centered ? 1f : 0f);
             r.SetPropertyBlock(_block);
         }
 

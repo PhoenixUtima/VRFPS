@@ -1,13 +1,15 @@
-// Lentille de lunette (oculaire). Affiche l'image de la caméra
-// de lunette (_ScopeTex) en image fixe dans le disque de la lentille : pas d'ombre ni de décalage selon
-// la position de l'œil (choix de l'utilisateur : visée plus simple). Léger assombrissement du bord.
-// Masque par œil (sans décalage d'image) : l'œil qui n'est pas dans l'axe (à plus de _EyeMaskRadius sur le côté,
-// l'autre œil en VR) voit la lentille noire, sinon les deux yeux fixent une image collée à 8 cm (diplopie).
-// Seule la lunette grossit, quand on vise dans l'axe (choix de l'utilisateur).
-// Réticule « duplex ».
+// Lentille de lunette (oculaire). Affiche l'image de la caméra de lunette (_ScopeTex) dans le disque de la lentille.
+// Comme dans un vrai verre : image à peine déformée et frangée de couleur vers le bord, bague noire (diaphragme) au bord franc,
+// reflet du traitement. Le milieu n'est jamais déplacé : le réticule dit vrai.
+// À l'écran (_FlatScreen = 1), l'ombre de pupille glisse quand l'arme sort de l'axe (recul, mise en joue). Au casque, jamais (choix de
+// l'utilisateur : visée plus simple).
+// Masque par œil : l'œil qui n'est pas dans l'axe (à plus de _EyeMaskRadius sur le côté, l'autre œil en VR) voit la lentille noire, sinon les
+// deux yeux fixent une image collée à 8 cm (diplopie). Seule la lunette grossit, quand on vise dans l'axe (choix de l'utilisateur).
+// _ReticleStyle : 0 = croix à repères de chute (×4), 1 = croix graduée en millièmes (×8) ; centre rouge éclairé. _MilUnits (ScopeCamera) = un
+// millième en rayons de lentille : les graduations sont justes.
 // _Mode 1 = vision nocturne : luminance × gain automatique (luminance moyenne lue dans le dernier mipmap), halo des
 // lumières (mipmap flou), grain animé, phosphore vert ou blanc (_Palette). _Mode 2 = thermique : l'image filmée par le
-// renderer de chaleur porte la chaleur dans le rouge ; léger flou (mipmap 1), bruit, blanc-chaud ou noir-chaud (_Palette).
+// renderer de chaleur porte la chaleur dans le rouge ; points du capteur, bruit, blanc-chaud ou noir-chaud (_Palette), croix claire cernée.
 // _ScopeMips (bloc de propriétés, ScopeCamera) = nombre de mipmaps - 1.
 Shader "VRFPS/ScopeLens"
 {
@@ -32,6 +34,9 @@ Shader "VRFPS/ScopeLens"
         _HaloStrength ("NV Halo Strength", Float) = 0.6
         _GrainAmount ("Grain Amount", Float) = 0.12
         _ScopeMips ("Scope Texture Mip Count - 1", Float) = 0
+        _MilUnits ("One Mil (lens units)", Float) = 0.0188
+        _ReticleStyle ("Reticle (0 drop marks, 1 mil scale)", Float) = 0
+        _FlatScreen ("On A Flat Screen", Float) = 0
     }
     SubShader
     {
@@ -70,15 +75,19 @@ Shader "VRFPS/ScopeLens"
                 float _HaloStrength;
                 float _GrainAmount;
                 float _ScopeMips;
+                float _MilUnits;
+                float _ReticleStyle;
+                float _FlatScreen;
             CBUFFER_END
 
             static const half3 LumW = half3(0.2126, 0.7152, 0.0722);
 
+            // Sans rayures ni quadrillage, même avec de grands nombres entiers.
             float Hash(float2 p)
             {
-                p = frac(p * float2(123.34, 456.21));
-                p += dot(p, p + 45.32);
-                return frac(p.x * p.y);
+                float3 q = frac(float3(p.xyx) * 0.1031);
+                q += dot(q, q.yzx + 33.33);
+                return frac((q.x + q.y) * q.z);
             }
 
             half3 SampleLod(float2 uv, float lod) { return SAMPLE_TEXTURE2D_LOD(_ScopeTex, sampler_ScopeTex, uv, lod).rgb; }
@@ -120,51 +129,114 @@ Shader "VRFPS/ScopeLens"
                 float2 p = i.uv * 2 - 1;             // disque de la lentille, rayon 1
                 if (dot(p, p) > 1) discard;
 
-                // Image fixe, bord légèrement assombri.
-                float vis = 1 - 0.55 * smoothstep(0.82, 1.0, length(p));
+                float r = length(p);
 
                 // Écart latéral de cet œil à l'axe de la lentille (par œil en stéréo instanciée).
                 float3 d = GetCameraPositionWS() - TransformObjectToWorld(float3(0, 0, 0));
                 float3 right = normalize(TransformObjectToWorldDir(float3(1, 0, 0)));
                 float3 up = normalize(TransformObjectToWorldDir(float3(0, 1, 0)));
-                float lat = length(float2(dot(d, right), dot(d, up)));
-                vis *= 1 - smoothstep(_EyeMaskRadius * 0.75, _EyeMaskRadius, lat);
+                float2 off = float2(dot(d, right), dot(d, up));
+
+                // Bague noire au bord net, puis l'ombre de pupille : douce, décalée du côté où l'œil sort.
+                float aa = max(fwidth(r), 1e-4);
+                float vis = 1 - smoothstep(0.955 - aa, 0.955 + aa, r);
+                vis *= 1 - 0.45 * smoothstep(0.70, 0.96, r);
+                float2 slip = off / _EyeRadius * _ShadowShift * _FlatScreen;
+                vis *= 1 - smoothstep(0.88, 1.12, length(p + slip)) * _FlatScreen;
+                vis *= 1 - smoothstep(_EyeMaskRadius * 0.75, _EyeMaskRadius, length(off));
+
                 float2 q = p;
-                float2 uv = q * 0.5 + 0.5;
-                half3 img = _Active > 0.5
-                    ? SAMPLE_TEXTURE2D(_ScopeTex, sampler_ScopeTex, uv).rgb
-                    : _IdleColor.rgb;
-                if (_Active > 0.5 && _Mode > 0.5)
+                float r2 = r * r;
+                float2 bent = q * (1 - 0.045 * r2);
+                float2 uv = bent * 0.5 + 0.5;
+                half3 img = _IdleColor.rgb;
+                if (_Active > 0.5 && _Mode < 0.5)
                 {
-                    float noise = Hash(floor(uv * 256) + floor(_Time.y * 30) * float2(17.0, 31.0)) - 0.5;
+                    float2 split = bent * r2 * 0.0035;
+                    img.r = SAMPLE_TEXTURE2D(_ScopeTex, sampler_ScopeTex, uv + split).r;
+                    img.g = SAMPLE_TEXTURE2D(_ScopeTex, sampler_ScopeTex, uv).g;
+                    img.b = SAMPLE_TEXTURE2D(_ScopeTex, sampler_ScopeTex, uv - split).b;
+                    // Traitement des verres : un voile bleu-vert au bord, aussi clair que le ciel (rien la nuit).
+                    img = img * half3(0.98, 1.0, 0.97) + unity_AmbientSky.rgb * half3(0.05, 0.11, 0.12) * smoothstep(0.45, 1.0, r) * saturate(0.6 + 0.6 * q.y);
+                }
+                else if (_Active > 0.5)
+                {
+                    float2 tick = floor(_Time.y * 30 % 97) * float2(17.0, 31.0);
+                    float noise = Hash(floor(uv * 300) + tick) - 0.5;
                     if (_Mode < 1.5)
                     {
-                        // Vision nocturne.
+                        // Vision nocturne : nette au milieu, plus molle et plus sombre au bord.
+                        img = SampleLod(uv, min(r2 * 1.8, _ScopeMips));
                         float avg = max(dot(SampleLod(float2(0.5, 0.5), _ScopeMips), LumW), 1e-4);
                         float gain = clamp(_NvTarget / avg, _GainMin, _GainMax);
                         float l = dot(img, LumW) * gain;
                         l += max(0, dot(SampleLod(uv, min(4, _ScopeMips)), LumW) * gain - 1) * _HaloStrength;
-                        l = saturate(l + noise * _GrainAmount);
-                        half3 phosphor = _Palette > 0.5 ? half3(0.85, 0.93, 1.0) : half3(0.3, 1.0, 0.4);
-                        img = l * phosphor;
+                        float dark = saturate(gain / _GainMax);
+                        l += noise * _GrainAmount * (0.6 + 1.6 * dark);
+                        l += step(0.9985 - 0.002 * dark, Hash(floor(uv * 150) + tick * 1.7)) * 0.5; // étincelles du tube
+                        l = saturate(l) * (1 - 0.35 * r2);
+                        half3 deep = _Palette > 0.5 ? half3(0.42, 0.55, 0.72) : half3(0.06, 0.62, 0.16);
+                        half3 bright = _Palette > 0.5 ? half3(0.92, 0.97, 1.0) : half3(0.62, 1.0, 0.60);
+                        img = l * lerp(deep, bright, l);
                     }
                     else
                     {
-                        // Thermique.
-                        float t = lerp(img.r, SampleLod(uv, min(1, _ScopeMips)).r, 0.5);
-                        t = saturate(t + noise * _GrainAmount * 0.5);
+                        // Thermique : les points du capteur, une trame à peine visible.
+                        const float cells = 300;
+                        float2 cell = (floor(uv * cells) + 0.5) / cells;
+                        float t = lerp(SampleLod(cell, 0).r, SampleLod(uv, min(1.5, _ScopeMips)).r, 0.45);
+                        t = saturate((t - 0.04) * 1.12 + noise * _GrainAmount * 0.45);
+                        t += (Hash(float2(floor(uv.x * cells), 7)) - 0.5) * 0.018;
                         if (_Palette > 0.5) t = 1 - t;
-                        img = t * half3(1.0, 0.98, 0.94);
+                        img = saturate(t) * half3(0.97, 0.99, 1.0);
                     }
                 }
 
-                // Réticule « duplex » : croix fine au centre, épaississements vers le bord.
-                float thick = _LineWidth * 3.5;
-                float reticle = max(Band(q.y, _LineWidth), Band(q.x, _LineWidth));
-                reticle = max(reticle, Band(q.y, thick) * step(0.45, abs(q.x)));
-                reticle = max(reticle, Band(q.x, thick) * step(0.45, abs(q.y)));
-                half3 col = lerp(img, _ReticleColor.rgb, reticle * _ReticleColor.a * step(0.5, _Active));
-                return half4(col * vis, 1);
+                if (_Active > 0.5)
+                {
+                    float2 aq = abs(q);
+                    float line_ = _LineWidth;
+                    if (_Mode > 1.5)
+                    {
+                        // Croix de l'écran : claire, cernée de noir, le milieu libre autour d'un point.
+                        float arm = step(0.07, max(aq.x, aq.y)) * step(max(aq.x, aq.y), 0.5);
+                        float cross_ = max(max(Band(q.x, line_ * 1.3), Band(q.y, line_ * 1.3)) * arm, 1 - smoothstep(0.010, 0.016, r));
+                        float rim = max(max(Band(q.x, line_ * 3.2), Band(q.y, line_ * 3.2)) * arm, 1 - smoothstep(0.022, 0.030, r));
+                        img = lerp(lerp(img, half3(0, 0, 0), rim * 0.8), half3(1, 1, 1), cross_);
+                    }
+                    else
+                    {
+                        // Croix gravée : fils fins, branches épaisses à gauche, à droite et en bas.
+                        float thick = line_ * 4;
+                        float reticle = max(Band(q.y, line_), Band(q.x, line_));
+                        reticle = max(reticle, Band(q.y, thick) * step(0.52, aq.x));
+                        reticle = max(reticle, Band(q.x, thick) * step(0.52, -q.y));
+                        float mil = _MilUnits;
+                        if (_ReticleStyle > 0.5)
+                        {
+                            // Un trait par millième, plus long tous les cinq.
+                            float2 n = round(q / mil);
+                            float2 far = step(0.5, abs(n)) * step(aq, 0.5);
+                            float2 len = lerp(0.010, 0.026, step(abs(fmod(abs(n), 5)), 0.5));
+                            float2 at = abs(q - n * mil);
+                            float w = max(fwidth(q.x), 1e-5);
+                            float2 tickm = 1 - smoothstep(line_ * 0.8 - w, line_ * 0.8 + w, at);
+                            reticle = max(reticle, tickm.x * far.x * step(aq.y, len.x));
+                            reticle = max(reticle, tickm.y * far.y * step(aq.x, len.y));
+                        }
+                        else
+                        {
+                            // Repères de chute sous le centre, de plus en plus étroits.
+                            for (int k = 1; k <= 4; k++)
+                                reticle = max(reticle, Band(q.y + mil * 5 * k, line_) * step(aq.x, 0.075 - 0.013 * k));
+                        }
+                        img = lerp(img, _ReticleColor.rgb, reticle * _ReticleColor.a);
+                        // Centre éclairé.
+                        float lit = max(Band(q.x, line_ * 1.4) * step(aq.y, 0.05), Band(q.y, line_ * 1.4) * step(aq.x, 0.05));
+                        if (_Mode < 0.5) img = lerp(img, half3(1.6, 0.10, 0.05), lit) + half3(0.35, 0.02, 0.01) * exp(-r / 0.022);
+                    }
+                }
+                return half4(img * vis, 1);
             }
             ENDHLSL
         }
