@@ -19,103 +19,8 @@ using VRFPS.Weapons;
 namespace VRFPS.Tests
 {
     /// <summary>Grenades, fumigènes, souffle et ouïe des bots, dans une vraie ville avec un joueur au clavier.</summary>
-    public class GrenadeTests
+    public class GrenadeTests : CityPlay
     {
-        const string SceneName = "Range";
-        const int Seed = 1561293967;
-        DesktopPlayer _p;
-        PlayerGrenades _g;
-        PlayerHealth _health;
-        Transform _rig;
-
-        IEnumerator Open(MatchMode mode, int bots, int seed = Seed)
-        {
-            DesktopMode.Launch = new LaunchOptions(true, false, "127.0.0.1", TestNetwork.FreePort(), bots, city: seed, mode: mode);
-            yield return SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Additive);
-            SceneManager.SetActiveScene(SceneManager.GetSceneByName(SceneName));
-            yield return Wait(() => LootDirector.Current && LootDirector.Current.Placed && MatchDirector.Active, 60f, "manche ouverte");
-            foreach (var b in Bots) b.Blind = true;
-            yield return Wait(() => (_p = UnityEngine.Object.FindAnyObjectByType<DesktopPlayer>()) && _p.Ready && !_p.Frozen, 10f, "joueur prêt");
-            _g = PlayerAvatar.Local.GetComponent<PlayerGrenades>();
-            _health = PlayerAvatar.Local.GetComponent<PlayerHealth>();
-            _rig = UnityEngine.Object.FindAnyObjectByType<PlayerInputs>().transform;
-            yield return Wait(() => MatchDirector.Fighting, 30f, "début du combat"); // avant, personne n'est ennemi
-        }
-
-        [UnityTearDown]
-        public IEnumerator Close()
-        {
-            var nm = NetworkManager.Singleton;
-            if (nm)
-            {
-                nm.Shutdown();
-                yield return Wait(() => !nm.ShutdownInProgress && !nm.IsListening, 5f, "arrêt du réseau");
-                UnityEngine.Object.Destroy(nm.gameObject);
-            }
-            yield return SceneManager.UnloadSceneAsync(SceneName);
-            DesktopMode.Launch = default;
-        }
-
-        static IEnumerator Wait(Func<bool> done, float seconds, string what)
-        {
-            for (float end = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < end;)
-            {
-                if (done()) yield break;
-                yield return null;
-            }
-            Assert.Fail("pas à temps : " + what);
-        }
-
-        static Bot[] Bots => UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None);
-
-        void Stand(Vector3 at)
-        {
-            var body = _rig.GetComponent<CharacterController>();
-            body.enabled = false;
-            _rig.position = at + Vector3.up * 0.05f;
-            body.enabled = true;
-        }
-
-        static void Shoot(string name)
-        {
-            var cam = Camera.main;
-            var rt = new RenderTexture(1280, 720, 24);
-            var was = cam.targetTexture;
-            cam.targetTexture = rt;
-            cam.Render();
-            cam.targetTexture = was;
-            RenderTexture.active = rt;
-            var t = new Texture2D(1280, 720, TextureFormat.RGB24, false);
-            t.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
-            RenderTexture.active = null;
-            System.IO.Directory.CreateDirectory(".superpowers/photos");
-            System.IO.File.WriteAllBytes($".superpowers/photos/{name}.png", t.EncodeToPNG());
-            UnityEngine.Object.Destroy(t);
-            UnityEngine.Object.Destroy(rt);
-        }
-
-        /// <summary>Un endroit dégagé de la ville et une direction libre sur tant de mètres.</summary>
-        static void Clearing(float far, out Vector3 at, out Vector3 way)
-        {
-            for (int i = 0; i < 600; i++)
-            {
-                var a = i * 2.39996f;
-                var p = City.Center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (4f + i * 0.2f);
-                if (!Physics.Raycast(p + Vector3.up * 60f, Vector3.down, out var g, 120f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || g.normal.y < 0.97f) continue;
-                if (!UnityEngine.AI.NavMesh.SamplePosition(g.point, out var nav, 0.4f, UnityEngine.AI.NavMesh.AllAreas)) continue;
-                for (int k = 0; k < 8; k++)
-                {
-                    var w = Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward;
-                    if (Physics.CapsuleCast(nav.position + Vector3.up * 0.8f, nav.position + Vector3.up * 1.7f, 0.5f, w, far, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
-                    if (!Physics.Raycast(nav.position + w * far + Vector3.up, Vector3.down, out var end, 2f) || Mathf.Abs(end.point.y - nav.position.y) > 0.4f) continue;
-                    at = nav.position;
-                    way = w;
-                    return;
-                }
-            }
-            throw new Exception("pas d'endroit dégagé");
-        }
-
         [UnityTest]
         public IEnumerator Keyboard_ThrowsAGrenade_ItHurts_AndLeavesTraces()
         {
@@ -223,7 +128,10 @@ namespace VRFPS.Tests
             Stand(at + way * 4f);
             yield return new WaitForSeconds(0.8f);
             Shoot("fumee-2");
-            Blast.Show(at + way * 11f + Vector3.Cross(way, Vector3.up) * -4.5f + way * -3f);
+            var burst = at + way * 12f + Vector3.Cross(way, Vector3.up) * 5f;
+            _p.LookAt(burst + Vector3.up);
+            yield return null;
+            Blast.Show(burst);
             yield return null; yield return null;
             Shoot("feu-1");
             yield return new WaitForSeconds(0.12f);
@@ -231,6 +139,7 @@ namespace VRFPS.Tests
             yield return new WaitForSeconds(0.6f);
             Shoot("feu-3");
             Stand(at);
+            _p.LookAt(there + Vector3.up * 1.3f);
             // Un bot qui voit, tourné vers moi : rien tant que la fumée tient.
             float facing = Quaternion.LookRotation(-way).eulerAngles.y;
             int shots = 0;

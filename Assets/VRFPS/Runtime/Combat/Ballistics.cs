@@ -19,9 +19,11 @@ namespace VRFPS.Combat
         ulong Id { get; }
         /// <param name="from">D'où le tir est parti (monde).</param>
         /// <param name="shooter">Qui l'a tiré ; null : personne.</param>
-        void ServerHit(float damage, Vector3 from, ICombatant shooter = null);
+        /// <param name="vest">Au buste : les plaques en arrêtent une part.</param>
+        void ServerHit(float damage, Vector3 from, ICombatant shooter = null, bool vest = false);
         /// <summary>Mode de jeu : debout, en pleine santé, à cet endroit (qu'il soit à terre ou non).</summary>
-        void ServerReturn(Pose at);
+        /// <param name="health">Santé rendue ; pleine : une vie neuve.</param>
+        void ServerReturn(Pose at, float health = Vitality.Max);
     }
 
     /// <summary>Trajet d'une balle sur l'hôte : le décor, puis les corps qui sont devant.</summary>
@@ -118,7 +120,7 @@ namespace VRFPS.Combat
                 points.Add(origin + direction * reach);
                 normals.Add(-direction);
                 kinds.Add((byte)ImpactSurface.Body);
-                body.ServerHit(Vitality.Damage(spec.DamagePerPellet, zone) * force, origin, shooter);
+                body.ServerHit(Vitality.Damage(spec.DamagePerPellet, zone) * force, origin, shooter, zone == HitZone.Torso);
                 return;
             }
             if (!wall) return;

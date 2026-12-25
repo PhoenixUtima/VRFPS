@@ -54,6 +54,9 @@ namespace VRFPS.Combat
             return f;
         }
 
+        /// <summary>Le corps est là : celui qui se relève ici, c'est lui.</summary>
+        public bool Near(Vector3 feet) => Torso && Vector3.ProjectOnPlane(Torso.position - feet, Vector3.up).sqrMagnitude < 9f && Mathf.Abs(Torso.position.y - feet.y) < 2f;
+
         void OnDestroy()
         {
             foreach (var o in _owned) Destroy(o);

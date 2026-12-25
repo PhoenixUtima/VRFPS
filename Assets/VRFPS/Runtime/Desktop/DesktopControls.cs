@@ -36,7 +36,7 @@ namespace VRFPS.Desktop
             {
                 // Souris libre : rien ne bouge ; un clic dans la fenêtre la reprend (sans tirer).
                 Player.Arms[0] = Player.Arms[1] = null;
-                Player.FireOther = false; Player.Throw = null;
+                Player.FireOther = false; Player.Throw = null; Player.Care = null; Player.Raising = false;
                 Player.Move = Vector2.zero;
                 Player.Fire = Player.Aim = Player.Sprint = false;
                 if (Application.isFocused && mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
@@ -53,7 +53,7 @@ namespace VRFPS.Desktop
             Cursor.lockState = CursorLockMode.None;
             _handsOn = true;
             Player.Arms[0] = Player.Arms[1] = null;
-            Player.FireOther = false; Player.Throw = null;
+            Player.FireOther = false; Player.Throw = null; Player.Care = null; Player.Raising = false;
             Player.Fire = Player.Aim = Player.Sprint = false;
             Player.Move = Walk(keys, mouse);
             var at = mouse.position.ReadValue();
@@ -78,7 +78,7 @@ namespace VRFPS.Desktop
             if (Player.Frozen)
             {
                 Player.Move = Vector2.zero;
-                Player.Fire = Player.FireOther = Player.Aim = Player.Sprint = false; Player.Throw = null;
+                Player.Fire = Player.FireOther = Player.Aim = Player.Sprint = false; Player.Throw = null; Player.Care = null; Player.Raising = false;
                 return;
             }
             Player.Move = Walk(keys, mouse);
@@ -89,6 +89,7 @@ namespace VRFPS.Desktop
             if (Pressed(GameKey.Crouch)) Player.Crouch = !Player.Crouch;
 
             Player.Throw = Held(GameKey.Frag) ? GrenadeKind.Frag : Held(GameKey.Smoke) ? GrenadeKind.Smoke : (GrenadeKind?)null;
+            Player.Care = Held(GameKey.Bandage) ? CareKind.Bandage : Held(GameKey.Plate) ? CareKind.Plate : (CareKind?)null;
             if (Pressed(GameKey.Slot1)) Draw(WeaponLocation.BackRight);
             if (Pressed(GameKey.Slot2)) Draw(WeaponLocation.BackLeft);
             if (Pressed(GameKey.Slot3)) Draw(WeaponLocation.Thigh);
@@ -115,6 +116,12 @@ namespace VRFPS.Desktop
                 var key = i == 0 ? GameKey.LeftHand : GameKey.Interact;
                 bool held = KeyMap.Held(key, keys, mouse) && !Player.Frozen;
                 if (KeyMap.Pressed(key, keys, mouse)) { _since[i] = Time.unscaledTime; _slid[i] = Vector2.zero; }
+                if (i == 1)
+                {
+                    // Un allié à terre : la touche tenue le relève, et ne prend rien d'autre.
+                    Player.Raising = held && Player.CanRaise && (_since[1] >= 0f || Player.Raising);
+                    if (Player.Raising) { _since[1] = -1f; Player.Arms[1] = null; continue; }
+                }
                 bool arm = held && _since[i] >= 0f && Time.unscaledTime - _since[i] > ArmAfter;
                 if (arm) Player.Arms[i] = _slid[i] = Vector2.ClampMagnitude(_slid[i] + (Player.Pushing ? Vector2.zero : moved) * (Sensitivity / 0.08f / 900f), 0.6f);
                 else Player.Arms[i] = null;

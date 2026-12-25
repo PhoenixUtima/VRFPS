@@ -108,7 +108,7 @@ namespace VRFPS.Weapons
             return b.Make("Cuillère");
         }
 
-        sealed class Maker
+        internal sealed class Maker
         {
             readonly List<Vector3> _at = new List<Vector3>(), _out = new List<Vector3>();
             readonly List<int>[] _faces;

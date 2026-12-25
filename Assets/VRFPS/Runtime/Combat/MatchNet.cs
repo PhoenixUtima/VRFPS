@@ -39,17 +39,22 @@ namespace VRFPS.Combat
         public bool Bot, Up;
         /// <summary>Points de son camp.</summary>
         public ushort Points;
+        /// <summary>Secondes pendant lesquelles un allié peut le relever ; avancée du geste, sur <see cref="RescueRules.Steps"/> ; où il est tombé.</summary>
+        public byte Rescue, Help;
+        public Vector3 Fell;
 
         public static FighterNet Of(Fighter f, float points) => new FighterNet
         {
             Id = f.Id, Side = f.Side, Seat = (byte)f.Seat, Lives = (byte)f.Lives, Kills = (byte)Mathf.Min(255, f.Kills), Bot = f.Bot, Up = f.Up,
             Wait = f.Up ? (byte)0 : float.IsPositiveInfinity(f.Wait) ? Never : (byte)Mathf.Clamp(Mathf.CeilToInt(f.Wait), 0, 254),
             Points = (ushort)points,
+            Rescue = (byte)Mathf.CeilToInt(f.Rescue), Help = (byte)(f.Help / RescueRules.Takes * RescueRules.Steps), Fell = f.Rescue > 0f ? f.Fell : default,
         };
 
         public bool InPlay => Up || Wait != Never;
         public bool Equals(FighterNet o) =>
-            Id == o.Id && Side == o.Side && Seat == o.Seat && Lives == o.Lives && Kills == o.Kills && Wait == o.Wait && Bot == o.Bot && Up == o.Up && Points == o.Points;
+            Id == o.Id && Side == o.Side && Seat == o.Seat && Lives == o.Lives && Kills == o.Kills && Wait == o.Wait && Bot == o.Bot && Up == o.Up && Points == o.Points
+            && Rescue == o.Rescue && Help == o.Help && Fell == o.Fell;
     }
 
     public struct LobbyNet : INetworkSerializeByMemcpy, IEquatable<LobbyNet>

@@ -90,7 +90,7 @@ namespace VRFPS.Desktop
 
         /// <summary>Un objet dans cette main, autre que l'arme tenue.</summary>
         bool CarriesObject(HandSide h) =>
-            _chest.Carries(h) || _shells.Holds(h) || _rail.Busy(h) || _mags.Mirror.RoundInHand(h).HasValue || (_grenades && _grenades.Holds(h));
+            _chest.Carries(h) || _shells.Holds(h) || _rail.Busy(h) || _mags.Mirror.RoundInHand(h).HasValue || (_grenades && _grenades.Holds(h)) || (_care && _care.Holds(h));
 
         /// <summary>Amène la main à cette pose, puis deux images : les prises lisent la main de l'image d'avant.</summary>
         IEnumerator MoveHand(HandSide h, Func<Pose> goal, float seconds = 0.18f)

@@ -160,7 +160,10 @@ namespace VRFPS.Combat
         public static void ServerDown(ICombatant who, ICombatant shooter)
         {
             if (!Current || Current._game == null) return;
-            if (Drops && LootDirector.Current) LootDirector.Current.ServerDrop(who);
+            // Où il est, tout de suite ; tombé en l'air : au sol dessous.
+            var feet = new Vector3(who.Eyes.position.x, who.FeetY, who.Eyes.position.z);
+            if (Ballistics.Scenery(feet + Vector3.up * 0.5f, Vector3.down, 30f, out var ground)) feet.y = ground.point.y;
+            if (Current._game.Find(who.Id) is Fighter f) f.At = feet;
             Current._game.Down(who.Id, shooter?.Id);
         }
 
@@ -241,18 +244,38 @@ namespace VRFPS.Combat
                 if (_game.Fighters.Count < Ballistics.Combatants.Count) return; // tous à leur place d'abord
                 _game.Start();
             }
+            HelpAll(Time.deltaTime);
             _game.Tick(Time.deltaTime);
             if (_game.Ended) { BackToLobby(); return; }
             Burn();
             Publish();
         }
 
+        /// <summary>Joueurs (par leur numéro de machine) qui ont la main sur un allié à terre.</summary>
+        readonly Dictionary<ulong, ulong> _helping = new Dictionary<ulong, ulong>();
+
+        /// <summary>Celui-ci a la main sur cet allié à terre ; 0 : il l'a ôtée.</summary>
+        [Rpc(SendTo.Server)]
+        public void HelpRpc(ulong id, RpcParams rpc = default)
+        {
+            if (id == 0) _helping.Remove(rpc.Receive.SenderClientId); else _helping[rpc.Receive.SenderClientId] = id;
+        }
+
+        void HelpAll(float dt)
+        {
+            foreach (var h in _helping)
+                if (NetworkManager.ConnectedClients.TryGetValue(h.Key, out var client) && client.PlayerObject) _game.Help(client.PlayerObject.NetworkObjectId, h.Value, dt);
+        }
+
         void Create()
         {
+            _helping.Clear();
             var setup = SessionSettings.Match;
             _game = new MatchGame(setup.Mode, setup.Opposition, setup.Returns) { Base = BaseOf, Place = PlaceOf, Once = City.FromLobby };
             _game.RoundStarted += PlaceEveryone;
             _game.Returned += Return;
+            _game.Raised += f => Body(f.Id)?.ServerReturn(new Pose(f.Fell, Quaternion.Euler(0f, Body(f.Id).Eyes.rotation.eulerAngles.y, 0f)), RescueRules.Health);
+            _game.Lost += f => { if (Drops && LootDirector.Current && Body(f.Id) is ICombatant c) LootDirector.Current.ServerDrop(c, f.Fell); };
             _game.SideChanged += f => Body(f.Id)?.ServerReturn(ShelterOf(f));
             _game.Said += s => SayRpc(new FixedString64Bytes(s));
             _game.PhaseChanged += () => Debug.Log($"[VRFPS] manche {_game.Round} ({_game.Mode}) : {_game.Phase}"
@@ -450,6 +473,7 @@ namespace VRFPS.Combat
                 var mags = ((Component)c).GetComponent<Weapons.PlayerMagazines>();
                 if (mags.Server != null && mags.Server.PouchCount(AmmoType.Pistol9) == 0) mags.ServerGiveMag(AmmoType.Pistol9);
             }
+            if (!c.IsBot) ((Component)c).GetComponent<Weapons.PlayerCare>().ServerSpare();
             c.ServerReturn(ReturnPlace(f));
         }
 

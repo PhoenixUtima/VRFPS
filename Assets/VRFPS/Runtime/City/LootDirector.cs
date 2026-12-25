@@ -462,7 +462,7 @@ namespace VRFPS.Urban
         // ---------- Ce que laisse un combattant ----------
 
         /// <summary>Hôte : il vient de tomber ; ses armes et ses munitions restent au sol autour de lui.</summary>
-        public void ServerDrop(ICombatant who)
+        public void ServerDrop(ICombatant who, Vector3 feet)
         {
             if (!Placed || _firstLoose >= _items.Count) return;
             var all = new List<LootItem>();
@@ -483,9 +483,10 @@ namespace VRFPS.Urban
                         rounds.Add(mags.Server.PouchMags(a)[i].Rounds); // tel qu'il l'avait
                     }
                 if (mags.Server.ChestShells >= LootRules.ShellsPerBox / 2) all.Add(LootItem.Of(AmmoType.Shell12));
+                if (c.TryGetComponent<PlayerCare>(out var care))
+                    for (int k = 0; k < CareRules.Kinds; k++) if (care.Left((CareKind)k) > 0) all.Add(LootItem.Of((CareKind)k));
             }
             float turn = Random.Range(0f, 360f);
-            var feet = new Vector3(who.Eyes.position.x, who.FeetY, who.Eyes.position.z);
             for (int k = 0; k < all.Count; k++)
             {
                 var at = feet + Quaternion.Euler(0f, turn + 360f * k / all.Count, 0f) * Vector3.forward * (all.Count > 1 ? 0.65f : 0.3f);
@@ -607,6 +608,9 @@ namespace VRFPS.Urban
                 case LootKind.Grenade:
                     ok = loadout.TryGetComponent<PlayerGrenades>(out var pouch) && pouch.HasRoom((GrenadeKind)item.What);
                     break;
+                case LootKind.Care:
+                    ok = loadout.TryGetComponent<PlayerCare>(out var care) && care.HasRoom((CareKind)item.What);
+                    break;
                 default:
                     room = bag && bag.RoomFor((AmmoType)item.What) ? 1 : 0;
                     toBag = mags && mags.Mirror.PouchCount((AmmoType)item.What) >= ChestLayout.PouchCapacity;
@@ -638,6 +642,7 @@ namespace VRFPS.Urban
             var mags = client.PlayerObject.GetComponent<PlayerMagazines>();
             if (n.Kind == LootKind.Rounds) return;
             if (n.Kind == LootKind.Grenade && !client.PlayerObject.GetComponent<PlayerGrenades>().ServerGive((GrenadeKind)n.What)) return;
+            if (n.Kind == LootKind.Care && !client.PlayerObject.GetComponent<PlayerCare>().ServerGive((CareKind)n.What)) return;
             if (n.Kind == LootKind.Magazine && !mags.ServerGiveMag((AmmoType)n.What, bagRoom > 0, n.Left)) return;
             if (n.Kind == LootKind.Shells && !mags.ServerGiveShells(LootRules.ShellsPerBox, Mathf.Min(bagRoom, LootRules.ShellsPerBox))) return;
             n.Taken = true;
@@ -820,6 +825,10 @@ namespace VRFPS.Urban
                     if (body) body.localRotation = Quaternion.Euler(0f, 90f, 90f);
                     break;
                 case LootKind.Rounds: body = OpenBox(look, (AmmoType)n.What, root.transform, local.GetComponent<LooseRounds>()); break;
+                case LootKind.Care:
+                    body = CareModel.Build((CareKind)n.What, root.transform);
+                    if (n.What == (byte)CareKind.Plate) body.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    break;
                 case LootKind.Grenade: body = GrenadeModel.Build((GrenadeKind)n.What, root.transform); break;
                 default: body = Box("Boîte", _red, Vector3.zero, new Vector3(0.17f, 0.07f, 0.12f), root.transform, false).transform; break;
             }

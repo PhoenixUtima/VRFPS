@@ -181,6 +181,7 @@ namespace VRFPS.Weapons
             var mags = GetComponent<PlayerMagazines>();
             if (mags) mags.ServerStartKit();
             if (TryGetComponent<PlayerGrenades>(out var grenades)) grenades.ServerStartKit();
+            if (TryGetComponent<PlayerCare>(out var care)) care.ServerStartKit();
             StartKitRpc((byte)main, (byte)optic, suppressed);
             if (!mags || main == WeaponId.Pistol) return;
             var ammo = WeaponCatalog.Get(main).Ammo;

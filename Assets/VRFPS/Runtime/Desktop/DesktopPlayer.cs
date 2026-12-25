@@ -272,6 +272,9 @@ namespace VRFPS.Desktop
             _bag = local.GetComponent<PlayerBag>();
             _loose = local.GetComponent<LooseRounds>();
             _grenades = local.GetComponent<PlayerGrenades>();
+            _care = local.GetComponent<PlayerCare>();
+            _life = local.GetComponent<VRFPS.Combat.PlayerHealth>();
+            _rescuer = local.GetComponent<VRFPS.Combat.Rescuer>();
             UseBagByKey();
         }
 
@@ -281,7 +284,7 @@ namespace VRFPS.Desktop
         {
             FindPlayer();
             float dt = Time.deltaTime;
-            _eyes = Mathf.MoveTowards(_eyes, Crouch ? CrouchedEyes : StandingEyes, CrouchSpeed * dt);
+            _eyes = Mathf.MoveTowards(_eyes, Crouch || Raising ? CrouchedEyes : StandingEyes, CrouchSpeed * dt);
             var bob = _avatar && !_frozen && !Preferences.Steady ? Vector2.Scale(_body.Feet.Bob, ScreenBob) * Mathf.Lerp(1f, 0.2f, _aim) : Vector2.zero;
             _bob = Vector2.MoveTowards(_bob, bob, 1.4f * dt);
             StepArms(dt);
@@ -307,6 +310,8 @@ namespace VRFPS.Desktop
             if (!Ready) return;
             WatchAction();
             StepThrow();
+            StepCare();
+            StepRaise();
             // L'objet tenu a disparu sans geste (nouvelle manche, prise refusée) : la main s'ouvre, sinon la prise suivante n'aurait pas lieu.
             if (!Busy) foreach (var h in Hands) if (!HoldsAnything(h)) _pad.SetGrip(h, false);
         }

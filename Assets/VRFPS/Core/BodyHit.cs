@@ -76,8 +76,13 @@ namespace VRFPS.Core
         public const float Max = 100f, HeadFactor = 2.5f, LegsFactor = 0.7f;
         /// <summary>Récupération d'un joueur : après ce temps sans être touché (s), à cette vitesse (points/s).</summary>
         public const float RecoverAfter = 6f, RecoverPerSecond = 25f;
+        /// <summary>Elle ne remonte seule que jusque-là : un bandage fait le reste.</summary>
+        public const float RecoverTo = 60f;
+        /// <summary>Points qu'arrête une plaque, au buste seulement ; deux au plus.</summary>
+        public const float PlateArmor = 40f, MaxArmor = 2 * PlateArmor;
 
         public float Health { get; private set; } = Max;
+        public float Armor { get; private set; }
         public bool Out => Health <= 0f;
         float _lastHit = float.NegativeInfinity;
 
@@ -85,9 +90,16 @@ namespace VRFPS.Core
             weaponDamage * (zone == HitZone.Head ? HeadFactor : zone == HitZone.Legs ? LegsFactor : 1f);
 
         /// <summary>Vrai si ce coup met hors de combat (une seule fois).</summary>
-        public bool Hit(float damage, float now)
+        /// <param name="vest">Coup au buste : les plaques en prennent leur part.</param>
+        public bool Hit(float damage, float now, bool vest = false)
         {
             if (Out || damage <= 0f) return false;
+            if (vest)
+            {
+                float stopped = Mathf.Min(Armor, damage);
+                Armor -= stopped;
+                damage -= stopped;
+            }
             Health = Mathf.Max(0f, Health - damage);
             _lastHit = now;
             return Out;
@@ -95,9 +107,27 @@ namespace VRFPS.Core
 
         public void Recover(float now, float dt)
         {
-            if (!Out && now - _lastHit >= RecoverAfter) Health = Mathf.Min(Max, Health + RecoverPerSecond * dt);
+            if (!Out && Health < RecoverTo && now - _lastHit >= RecoverAfter) Health = Mathf.Min(RecoverTo, Health + RecoverPerSecond * dt);
         }
 
-        public void Restore() => Health = Max;
+        /// <summary>Retour en jeu, sans plaque.</summary>
+        public void Restore() => (Health, Armor) = (Max, 0f);
+
+        /// <summary>Relevé par un allié : il garde ses plaques.</summary>
+        public void Raise(float health) => Health = Mathf.Clamp(health, 1f, Max);
+
+        public bool Heal()
+        {
+            if (Out || Health >= Max) return false;
+            Health = Max;
+            return true;
+        }
+
+        public bool AddPlate()
+        {
+            if (Out || Armor >= MaxArmor) return false;
+            Armor = Mathf.Min(MaxArmor, Armor + PlateArmor);
+            return true;
+        }
     }
 }

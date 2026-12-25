@@ -26,6 +26,7 @@ namespace VRFPS.Core
         public const int MountedOptic = 200;   // viseur monté sur l'arme en main
         public const int MagWell = 300;        // chargeur engagé dans l'arme de l'autre main (E4)
         public const int Chest = 400;          // poche du plastron (E3)
+        public const int Care = 445;           // bandage ou plaque, à la hanche (près de la cartouchière, prise plus courte)
         public const int Shells = 450;         // cartouches de la cartouchière (E8)
         public const int WeaponGrip = 500;     // l'arme en main (poignée, canon, n'importe où)
         public const int Grenade = 540;        // grenade ou fumigène, en haut du plastron

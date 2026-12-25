@@ -49,6 +49,7 @@ namespace VRFPS.Net
             var body = root.AddComponent<PlayerBody>();
             root.AddComponent<VRFPS.Combat.PlayerHealth>();
             root.AddComponent<PlayerGrenades>();
+            root.AddComponent<PlayerCare>();
 #if UNITY_EDITOR
             body.LoadMeshesFromAssets();
 #endif

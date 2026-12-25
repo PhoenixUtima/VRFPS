@@ -28,7 +28,7 @@ namespace VRFPS.Desktop
 
         static Texture2D s_disc;
         static GUIStyle s_label;
-        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI." };
+        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI.", "SOIN", "PLAQUE" };
         internal static string NameOf(TouchButton b) => Names[(int)b];
         const string PrefKey = "VRFPS.Boutons2", OldPrefKey = "VRFPS.Boutons";
         static TouchLayout s_layout;
@@ -85,6 +85,8 @@ namespace VRFPS.Desktop
             Pad.Hide(TouchButton.LeftFire, !Player.TwoGuns);
             Pad.Hide(TouchButton.Frag, Player.GrenadesLeft(GrenadeKind.Frag) == 0);
             Pad.Hide(TouchButton.Smoke, Player.GrenadesLeft(GrenadeKind.Smoke) == 0);
+            Pad.Hide(TouchButton.Bandage, !Player.CanCare(CareKind.Bandage));
+            Pad.Hide(TouchButton.Plate, !Player.CanCare(CareKind.Plate));
             Pad.Hide(TouchButton.Catch, !Player.HasBoltCatch);
             Pad.Hide(TouchButton.Unmount, !Player.HasOptic);
             Pad.Hide(TouchButton.BackRight, !gun && !Player.InHolster(WeaponLocation.BackRight));
@@ -186,6 +188,9 @@ namespace VRFPS.Desktop
 
         void PointAt(Vector2 at) => Player.Pointer = new Vector2(at.x, Screen.height - at.y);
 
+        /// <summary>L'appui sur PRENDRE a servi à relever quelqu'un : le lever ne prend rien.</summary>
+        bool _raised;
+
         /// <summary>Donne au joueur l'état des doigts de cette image.</summary>
         public void Apply()
         {
@@ -193,9 +198,13 @@ namespace VRFPS.Desktop
             var pressed = Pad.TakePressed();
             bool free = !Player.Frozen && !Player.HandsOn;
             Player.Arms[0] = free ? Pad.Arm(TouchButton.LeftHand) : null;
-            Player.Arms[1] = free ? Pad.Arm(TouchButton.Take) : null;
+            Player.Raising = free && Player.CanRaise && Pad.Holds(TouchButton.Take);
+            bool spent = _raised;
+            _raised = Player.Raising || (_raised && Pad.Holds(TouchButton.Take));
+            Player.Arms[1] = free && !_raised ? Pad.Arm(TouchButton.Take) : null;
             Player.FireOther = free && Pad.Holds(TouchButton.LeftFire);
             Player.Throw = !free ? (GrenadeKind?)null : Pad.Holds(TouchButton.Frag) ? GrenadeKind.Frag : Pad.Holds(TouchButton.Smoke) ? GrenadeKind.Smoke : (GrenadeKind?)null;
+            Player.Care = !free ? (CareKind?)null : Pad.Holds(TouchButton.Bandage) ? CareKind.Bandage : Pad.Holds(TouchButton.Plate) ? CareKind.Plate : (CareKind?)null;
             if (Player.Frozen)
             {
                 Player.Move = Vector2.zero;
@@ -217,7 +226,7 @@ namespace VRFPS.Desktop
             foreach (var b in pressed)
                 switch (b)
                 {
-                    case TouchButton.Take: Player.Interact(); break;
+                    case TouchButton.Take: if (!spent) Player.Interact(); break;
                     case TouchButton.LeftHand: Player.TakeWith(HandSide.Left); break;
                     case TouchButton.Reload: Player.ReloadByHand(); break;
                     case TouchButton.Cycle: Player.Cycle(); break;
@@ -249,7 +258,7 @@ namespace VRFPS.Desktop
             else foreach (var s in Pad.Spots)
             {
                 if (Pad.Hidden(s.Button)) continue;
-                string name = s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : Names[(int)s.Button];
+                string name = s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.CanRaise ? "RELEVER" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : Names[(int)s.Button];
                 bool lit = Pad.Holds(s.Button) || (s.Button == TouchButton.Aim && Pad.Aim) || (s.Button == TouchButton.Crouch && Player.Crouch);
                 Draw(s, name, lit);
             }

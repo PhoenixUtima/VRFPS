@@ -43,7 +43,7 @@ namespace VRFPS.Combat
                     if (far >= GrenadeRules.Blast) continue;
                     float open = (Ballistics.Clear(at, chest) ? 0.5f : 0f) + (Ballistics.Clear(at, eyes) ? 0.3f : 0f) + (Ballistics.Clear(at, feet) ? 0.2f : 0f);
                     float hurt = GrenadeRules.Damage(far, open);
-                    if (hurt > 0f) c.ServerHit(hurt, at, self ? null : by); // sa propre grenade ne marque pas de point
+                    if (hurt > 0f) c.ServerHit(hurt, at, self ? null : by, true); // sa propre grenade ne marque pas de point
                 }
             for (int i = 0; i < CityOpenings.Count; i++)
             {
@@ -67,7 +67,7 @@ namespace VRFPS.Combat
 
         // ---------- Chez tous ----------
 
-        static ParticleSystem s_fire, s_smoke;
+        static ParticleSystem s_fire, s_smoke, s_ball;
         static Transform s_root;
 
         public static void Show(Vector3 ground)
@@ -78,12 +78,26 @@ namespace VRFPS.Combat
             {
                 s_root = new GameObject("Explosions").transform;
                 s_fire = Puffs.Emitter("Feu", s_root, lib ? lib.Glow : null, 80, false);
+                // Boule de feu qui cache ce qu'il y a derrière : les lueurs seules disparaissent en plein soleil.
+                s_ball = Puffs.Emitter("Boule", s_root, lib ? lib.Smoke : null, 60, true);
+                if (lib)
+                {
+                    var paint = new Material(lib.Smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial) { name = "Boule de feu" };
+                    paint.SetColor("_BaseColor", new Color(2.2f, 1.25f, 0.7f, 1f)); // plus clair que le jour, sans virer au jaune pâle
+                    s_ball.GetComponent<ParticleSystemRenderer>().sharedMaterial = paint;
+                }
                 s_smoke = Puffs.Emitter("Fumée", s_root, lib ? lib.Smoke : null, 160, true);
             }
             var at = ground + Vector3.up * 0.25f;
             Sfx.PlayPropagated(SoundId.Explosion, at, 0.85f);
 
             for (int i = 0; i < 14; i++) Puffs.Puff(s_fire, at + Random.insideUnitSphere * 0.8f, Random.insideUnitSphere * 7f + Vector3.up * 3f, Random.Range(2f, 4.4f), Random.Range(0.14f, 0.36f), i % 3 == 0 ? Puffs.Flame : Puffs.Hot);
+            for (int i = 0; i < (phone ? 9 : 16); i++)
+            {
+                var way = Random.insideUnitSphere;
+                way.y = Mathf.Abs(way.y) * 0.8f;
+                Puffs.Puff(s_ball, at + way * 0.7f, way * 6f + Vector3.up * 1.5f, Random.Range(1.6f, 3f), Random.Range(0.22f, 0.55f), i % 3 == 0 ? new Color32(255, 170, 70, 255) : i % 3 == 1 ? new Color32(255, 92, 14, 255) : new Color32(120, 34, 8, 255));
+            }
             var dust = new Color32(118, 108, 94, 235);
             for (int i = 0; i < (phone ? 12 : 26); i++)
             {

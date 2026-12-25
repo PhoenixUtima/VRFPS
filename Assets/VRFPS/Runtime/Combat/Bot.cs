@@ -143,8 +143,9 @@ namespace VRFPS.Combat
             {
                 if (Fallen) Destroy(Fallen.gameObject);
                 Fallen = FallenBody.Create(_puppet.Body, MatchDirector.Drops ? new WeaponView[0] : new[] { Gun }, _shotFrom.Value, 0f);
-                Destroy(Fallen.gameObject, CorpseSeconds);
+                Destroy(Fallen.gameObject, MatchDirector.Wanted ? Mathf.Max(CorpseSeconds, RescueRules.Window + 2f) : CorpseSeconds);
             }
+            else if (!down && Fallen && Fallen.Near(transform.position)) Destroy(Fallen.gameObject); // relevé sur place
             Visual.gameObject.SetActive(!down);
             if (down) return;
             _puppet.Plant();
@@ -164,9 +165,9 @@ namespace VRFPS.Combat
             _nextMove = 0f;
         }
 
-        public void ServerHit(float damage, Vector3 from, ICombatant shooter = null)
+        public void ServerHit(float damage, Vector3 from, ICombatant shooter = null, bool vest = false)
         {
-            if (!_vitality.Hit(damage, Time.time))
+            if (!_vitality.Hit(damage, Time.time, vest))
             {
                 if (shooter != null) ServerHears(from);
                 return;
@@ -186,10 +187,10 @@ namespace VRFPS.Combat
             Stop();
         }
 
-        public void ServerReturn(Pose at)
+        public void ServerReturn(Pose at, float health = Vitality.Max)
         {
             ServerPlace(at.position, at.rotation.eulerAngles.y);
-            _vitality.Restore();
+            if (health < Vitality.Max) _vitality.Raise(health); else _vitality.Restore();
             _down.Value = false;
         }
 

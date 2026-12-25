@@ -58,7 +58,7 @@ namespace VRFPS.Tests
             v.Recover(12f, 1f);
             Assert.AreEqual(40f, v.Health, "trop tôt");
             v.Recover(10f + Vitality.RecoverAfter, 1f);
-            Assert.AreEqual(40f + Vitality.RecoverPerSecond, v.Health);
+            Assert.AreEqual(Vitality.RecoverTo, v.Health, "le reste vient d'un bandage");
             Assert.IsTrue(v.Hit(200f, 20f));
             Assert.IsFalse(v.Hit(200f, 21f), "déjà hors de combat");
             v.Recover(100f, 1f);

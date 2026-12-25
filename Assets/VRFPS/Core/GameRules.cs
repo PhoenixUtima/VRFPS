@@ -82,6 +82,13 @@ namespace VRFPS.Core
         /// <summary>Parti il y a tant de secondes : sa place attend un remplaçant ; négatif : présent.</summary>
         public float Gone = -1f;
 
+        /// <summary>Où il est tombé ; secondes pendant lesquelles un allié peut encore le relever (0 : non), et temps déjà passé à le relever.</summary>
+        public Vector3 Fell;
+        public float Rescue, Help;
+        /// <summary>Ses affaires sont encore sur lui.</summary>
+        internal bool Kept;
+        internal float HelpedAt = float.NegativeInfinity;
+
         public bool Here => Gone < 0f;
         public bool Returning => !Up && !float.IsPositiveInfinity(Wait);
         public bool InPlay => Up || Returning;
@@ -152,6 +159,10 @@ namespace VRFPS.Core
         public event Action<Fighter> SideChanged;
         /// <summary>Ce combattant revient.</summary>
         public event Action<Fighter> Returned;
+        /// <summary>Un allié l'a relevé, là où il est tombé.</summary>
+        public event Action<Fighter> Raised;
+        /// <summary>À terre pour de bon : ses affaires tombent où il est.</summary>
+        public event Action<Fighter> Lost;
         /// <summary>À annoncer à tous.</summary>
         public event Action<string> Said;
 
@@ -204,6 +215,8 @@ namespace VRFPS.Core
             var f = Find(id);
             if (f == null) return;
             f.Gone = 0f;
+            f.Rescue = f.Help = 0f;
+            f.Kept = false;
             Drop(f);
         }
 
@@ -316,6 +329,8 @@ namespace VRFPS.Core
                 f.Wait = 0f;
                 f.Lives = Returns;
                 f.Deaths = f.Kills = 0;
+                f.Rescue = f.Help = 0f;
+                f.Kept = false;
                 if (Mode == MatchMode.Survival && f.Bot) Bench(f);
             }
             _flags.Clear();
@@ -385,6 +400,7 @@ namespace VRFPS.Core
                     if (Once) Ended = true; else Start();
                     return;
             }
+            CountRescues(dt);
             CountReturns(dt);
             if (MatchModes.HasFlags(Mode)) TickFlags(dt);
             if (Mode == MatchMode.Hold) TickZone(dt);
@@ -400,16 +416,67 @@ namespace VRFPS.Core
             var f = Find(id);
             if (f == null || !f.Up) return;
             f.Up = false;
+            f.Fell = f.At;
+            f.Rescue = f.Help = 0f;
+            f.Kept = true;
             Drop(f);
             if (Phase != GamePhase.Play)
             {
                 f.Wait = 0f;
+                Lose(f);
                 return;
             }
             f.Deaths++;
             if (killer.HasValue && Find(killer.Value) is Fighter k && Enemies(k.Side, f.Side)) k.Kills++;
             f.Wait = WaitAfterDeath(f);
+            if (HasRescuer(f)) f.Rescue = Mathf.Min(RescueRules.Window, f.Wait);
+            else Lose(f);
         }
+
+        /// <summary>Un joueur de son camp est debout.</summary>
+        bool HasRescuer(Fighter f)
+        {
+            foreach (var o in _fighters) if (o != f && !o.Bot && o.Here && o.Up && o.Side == f.Side) return true;
+            return false;
+        }
+
+        void Lose(Fighter f)
+        {
+            f.Rescue = f.Help = 0f;
+            if (!f.Kept) return;
+            f.Kept = false;
+            Lost?.Invoke(f);
+        }
+
+        /// <summary>Ce joueur a la main sur cet allié à terre, pendant ce temps. Vrai s'il vient de le relever.</summary>
+        public bool Help(ulong helper, ulong id, float dt)
+        {
+            Fighter by = Find(helper), f = Find(id);
+            if (Phase != GamePhase.Play || by == null || f == null || !by.Up || f.Up || f.Rescue <= 0f || by.Side != f.Side) return false;
+            if (Flat(by.At, f.Fell) > RescueRules.Reach || Mathf.Abs(by.At.y - f.Fell.y) > RescueRules.Height) return false;
+            f.HelpedAt = PhaseSeconds;
+            f.Help += dt;
+            if (f.Help < RescueRules.Takes) return false;
+            f.Rescue = f.Help = f.Wait = 0f;
+            f.Kept = false;
+            f.Up = true;
+            f.Deaths--;
+            Raised?.Invoke(f);
+            return true;
+        }
+
+        void CountRescues(float dt)
+        {
+            foreach (var f in _fighters)
+            {
+                if (!f.Here || f.Up || f.Rescue <= 0f || Helped(f)) continue; // une main sur lui : le temps s'arrête
+                f.Help = 0f;
+                f.Rescue -= dt;
+                if (f.Rescue <= 0f) Lose(f);
+            }
+        }
+
+        bool Helped(Fighter f) => PhaseSeconds - f.HelpedAt < 0.3f;
 
         float WaitAfterDeath(Fighter f)
         {
@@ -445,7 +512,7 @@ namespace VRFPS.Core
             for (int i = 0; i < _fighters.Count; i++)
             {
                 var f = _fighters[i];
-                if (!f.Here || !f.Returning) continue;
+                if (!f.Here || !f.Returning || (f.Rescue > 0f && Helped(f))) continue;
                 f.Wait -= dt * ReturnRate(f);
                 if (f.Wait <= 0f) Bring(f);
             }
@@ -453,6 +520,7 @@ namespace VRFPS.Core
 
         void Bring(Fighter f)
         {
+            Lose(f);
             f.Up = true;
             f.Wait = 0f;
             Returned?.Invoke(f);

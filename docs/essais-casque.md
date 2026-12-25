@@ -188,3 +188,11 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - [ ] Courir longtemps : le souffle s'entend de plus en plus fort, jusqu'à un plafond ; ensuite c'est le repos qui s'allonge. Pas agaçant.
 - [ ] Un bot de dos se retourne quand on court ou qu'on tire près de lui ; en marchant doucement, non.
 - [ ] Clavier : 4 et 5 tenues puis lâchées. Téléphone : GREN. et FUMI., cachés quand il n'y en a plus.
+
+## Relever, soins, plaques (2026-12-25, 0.4.0)
+- [ ] Allié à terre : l'anneau sur sa poitrine se voit ; une main posée 4 s le relève. On l'atteint sans se faire mal en se baissant.
+- [ ] Bandage à la hanche gauche, plaque juste derrière : les prendre sans attraper une cartouche ni le pistolet.
+- [ ] Bandage tenu contre l'autre avant-bras 3 s ; plaque tenue contre la poitrine 2 s. Lâcher avant la fin annule.
+- [ ] Santé au poignet gauche : lisible en levant la main, invisible sinon.
+- [ ] Clavier : H bandage, J plaque, E tenu pour relever. Téléphone : SOIN, PLAQUE, RELEVER.
+- [ ] Explosion : la boule de feu orange se voit bien en plein soleil.

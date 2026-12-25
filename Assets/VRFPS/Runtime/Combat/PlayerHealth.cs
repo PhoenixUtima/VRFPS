@@ -27,6 +27,7 @@ namespace VRFPS.Combat
         /// <summary>Mode de jeu : où il revient (x, y, z, lacet), choisi par l'hôte. Avant la santé, même raison.</summary>
         readonly NetworkVariable<Vector4> _home = new NetworkVariable<Vector4>();
         readonly NetworkVariable<float> _health = new NetworkVariable<float>(Vitality.Max);
+        readonly NetworkVariable<byte> _armor = new NetworkVariable<byte>();
         readonly Vitality _vitality = new Vitality();
         PlayerAvatar _avatar;
         PlayerBody _body;
@@ -49,6 +50,8 @@ namespace VRFPS.Combat
         public DeathView View { get; private set; }
 
         public float Health => _health.Value;
+        /// <summary>Points des plaques portées.</summary>
+        public float Armor => _armor.Value;
         public bool Out => _health.Value <= 0f;
         /// <summary>Force du voile rouge chez ce joueur (0 = image normale).</summary>
         public float Veil { get; private set; }
@@ -83,28 +86,43 @@ namespace VRFPS.Combat
             if (_profile) Destroy(_profile);
         }
 
-        public void ServerHit(float damage, Vector3 from, ICombatant shooter = null)
+        public void ServerHit(float damage, Vector3 from, ICombatant shooter = null, bool vest = false)
         {
-            float before = _vitality.Health;
+            float before = _vitality.Health + _vitality.Armor;
             _shotFrom.Value = from;
-            bool falls = _vitality.Hit(damage, Time.time);
+            bool falls = _vitality.Hit(damage, Time.time, vest);
             if (falls) _outUntil = MatchDirector.Wanted ? float.PositiveInfinity : Time.time + OutSeconds;
-            _health.Value = _vitality.Health;
+            Share();
             if (falls) MatchDirector.ServerDown(this, shooter);
-            if (_vitality.Health >= before || (_markedAt == Time.frameCount && _markedFrom == from)) return; // une cartouche : un message, pas un par plomb
+            if (_vitality.Health + _vitality.Armor >= before || (_markedAt == Time.frameCount && _markedFrom == from)) return; // une cartouche : un message, pas un par plomb
             _markedAt = Time.frameCount;
             _markedFrom = from;
             if (_vitality.Out || (from - Eyes.position).sqrMagnitude < 0.0025f) return; // brûlé par le cercle : pas de côté
             HurtFromRpc(from);
         }
 
-        public void ServerReturn(Pose at)
+        /// <summary>Hôte : bandage ou plaque posé. Faux : il ne servait à rien.</summary>
+        public bool ServerCare(CareKind kind)
+        {
+            if (!(kind == CareKind.Bandage ? _vitality.Heal() : _vitality.AddPlate())) return false;
+            Share();
+            return true;
+        }
+
+        void Share()
+        {
+            byte armor = (byte)Mathf.CeilToInt(_vitality.Armor);
+            if (_armor.Value != armor) _armor.Value = armor;
+            if (_health.Value != _vitality.Health) _health.Value = _vitality.Health;
+        }
+
+        public void ServerReturn(Pose at, float health = Vitality.Max)
         {
             var home = new Vector4(at.position.x, at.position.y, at.position.z, at.rotation.eulerAngles.y);
             bool up = !_vitality.Out;
             _home.Value = home;
-            _vitality.Restore();
-            _health.Value = _vitality.Health;
+            if (health < Vitality.Max) _vitality.Raise(health); else _vitality.Restore();
+            Share();
             if (up) PlaceRpc(home);
         }
 
@@ -145,7 +163,7 @@ namespace VRFPS.Combat
         void Return()
         {
             Hide(false);
-            if (Fallen) Destroy(Fallen.gameObject, City.Playing ? CorpseSeconds : 0f);
+            if (Fallen) Destroy(Fallen.gameObject, City.Playing && !(MatchDirector.Active && Fallen.Near(_home.Value)) ? CorpseSeconds : 0f); // relevé sur place : plus de corps
             if (!IsOwner) return;
             _backAt = Time.time;
             if (View) View.End();
@@ -195,7 +213,7 @@ namespace VRFPS.Combat
                 // Plus de bots : on se remet tout de suite, plus rien ne blesse.
                 if (_vitality.Out ? Time.time >= _outUntil : !Ballistics.CombatOn) _vitality.Restore();
                 _vitality.Recover(Time.time, Time.deltaTime);
-                if (_health.Value != _vitality.Health) _health.Value = _vitality.Health;
+                Share();
             }
             if (!IsOwner) return;
             if (Out && View && MatchDirector.Active) Watch();

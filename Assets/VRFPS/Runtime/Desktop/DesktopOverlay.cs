@@ -32,11 +32,13 @@ namespace VRFPS.Desktop
             }
             if (Preferences.Film && !Player.Pointing) ShowStamp(w, h, unit);
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
-            if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "PRENDRE" : PressTo("prendre"), _center);
+            if (Player.Toast == null && Player.CanRaise) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("relever"), _center); }
+            else if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "PRENDRE" : PressTo("prendre"), _center);
             else if (Player.Toast == null && !TouchControls.Wanted && Player.DoorHint is string door) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo(door), _center);
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
             if (!Player.Frozen && Player.WeaponLine is string weapon) Label(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, _center);
             if (!Player.Frozen && !TouchControls.Wanted && !Weapons.PlayerGrenades.Endless) ShowGrenades(w, h, unit);
+            if (!Player.Frozen) ShowHealth(w, h, unit);
             if (Player.Bagging) ShowBag(w, h, unit);
             else if (Player.Inspecting) ShowInspect(w, h);
             else if (Player.Reloading) ShowReload(w, h, unit);
@@ -51,6 +53,44 @@ namespace VRFPS.Desktop
                 _big.fontSize = Mathf.RoundToInt(unit * 1.5f);
                 Label(new Rect(0f, h * 0.22f, w, unit * 3f), hud.Big, _big);
             }
+        }
+
+        float _fineSince;
+        int _careLeft = -1;
+        string _careLine;
+
+        /// <summary>
+        /// Santé et plaques : une barre fine en bas à gauche, presque effacée quand tout va bien. Au doigt, sous le manche, au ras du bord.
+        /// </summary>
+        void ShowHealth(float w, float h, float unit)
+        {
+            float health = Player.HealthShare, armor = Player.ArmorShare;
+            if (health < 0.995f || Player.CareShare > 0f) _fineSince = Time.time;
+            float strong = Mathf.Lerp(1f, 0.28f, (Time.time - _fineSince - 2.5f) / 1.5f);
+            var safe = Screen.safeArea;
+            bool touch = TouchControls.Wanted;
+            float x = touch ? safe.xMin + unit * 2f : unit * 2f, wide = unit * 9f, tall = Mathf.Max(3f, unit * 0.3f);
+            float y = touch ? h - safe.yMin - unit * 0.9f : h - unit * 2.9f;
+            Fill(new Rect(x - 1f, y - 1f, wide + 2f, tall + 2f), new Color(0f, 0f, 0f, 0.45f * strong));
+            var tint = health > 0.5f ? new Color(0.92f, 0.93f, 0.9f) : Color.Lerp(new Color(0.9f, 0.16f, 0.1f), new Color(0.95f, 0.66f, 0.22f), (health - 0.2f) / 0.3f);
+            tint.a = 0.9f * strong;
+            Fill(new Rect(x, y, wide * health, tall), tint);
+            // Une case par plaque, au-dessus.
+            for (int i = 0; i < 2 && armor > 0f; i++)
+            {
+                float part = Mathf.Clamp01(armor * 2f - i), half = wide * 0.5f - unit * 0.1f, left = x + i * (wide * 0.5f + unit * 0.1f), up = y - tall - unit * 0.22f;
+                Fill(new Rect(left, up, half, tall * 0.7f), new Color(0f, 0f, 0f, 0.35f * strong));
+                Fill(new Rect(left, up, half * part, tall * 0.7f), new Color(0.45f, 0.68f, 0.9f, 0.9f * Mathf.Max(0.5f, strong)));
+            }
+            if (Player.CareShare > 0f) Fill(new Rect(x, y + tall + unit * 0.12f, wide * Player.CareShare, Mathf.Max(2f, tall * 0.4f)), Amber);
+            if (touch) return; // les boutons disent ce qui reste
+            int bandages = Player.CareLeft(Core.CareKind.Bandage), plates = Player.CareLeft(Core.CareKind.Plate);
+            if (bandages * 16 + plates != _careLeft)
+            {
+                _careLeft = bandages * 16 + plates;
+                _careLine = (bandages > 0 ? $"Bandage {bandages}   " : "") + (plates > 0 ? $"Plaque {plates}" : "");
+            }
+            if (!Weapons.PlayerGrenades.Endless && _careLine.Length > 0) Label(new Rect(x, y - unit * (armor > 0f ? 2.3f : 1.8f), w * 0.3f, unit * 1.6f), _careLine, _text);
         }
 
         int _carried = -1;
