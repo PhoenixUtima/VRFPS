@@ -153,7 +153,7 @@ namespace VRFPS.Urban
             if (!IsSpawned) yield break;
             _free = spots.Count;
             var arms = new List<LootNet>();
-            foreach (var s in spots) arms.Add(new LootNet { At = s.at, Yaw = s.yaw, Kind = s.weapon ? LootKind.Weapon : LootKind.Magazine });
+            foreach (var s in spots) arms.Add(new LootNet { At = Floor(s.at), Yaw = s.yaw, Kind = s.weapon ? LootKind.Weapon : LootKind.Magazine });
             Deal(arms);
             if (MatchDirector.Wanted)
                 for (int i = 0; i < plan.Spawns.Count; i++)
@@ -166,7 +166,7 @@ namespace VRFPS.Urban
             for (int i = 0; i < arsenal.Count; i++)
             {
                 var item = LootRules.Armory[i % LootRules.Armory.Length];
-                arms.Add(new LootNet { At = arsenal[i], Yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(_middle.Value - arsenal[i], Vector3.up)).eulerAngles.y, Kind = item.Kind, What = item.What });
+                arms.Add(new LootNet { At = Floor(arsenal[i]), Yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(_middle.Value - arsenal[i], Vector3.up)).eulerAngles.y, Kind = item.Kind, What = item.What });
             }
             _armoryEnd = arms.Count;
             _open = _armoryEnd > _armory;
@@ -302,6 +302,19 @@ namespace VRFPS.Urban
             at = hit.position;
             var path = new NavMeshPath();
             return NavMesh.CalculatePath(City.Current.Spawn(0).position, at, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+        }
+
+        /// <summary>
+        /// Le terrain de marche est approché : la caisse se pose sur le vrai sol, au plus bas de ses coins quand il penche (12 cm au plus).
+        /// </summary>
+        static Vector3 Floor(Vector3 p)
+        {
+            float? Under(float x, float z) => Physics.Raycast(new Vector3(p.x + x, p.y + 0.4f, p.z + z), Vector3.down, out var hit, 1.2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.point.y : (float?)null;
+            if (!(Under(0f, 0f) is float middle)) return p;
+            float low = middle;
+            foreach (float x in new[] { -0.25f, 0.25f }) foreach (float z in new[] { -0.25f, 0.25f }) if (Under(x, z) is float y) low = Mathf.Min(low, y);
+            p.y = Mathf.Max(low, middle - 0.12f);
+            return p;
         }
 
         /// <summary>La caisse et une main tiennent là sans rien toucher.</summary>

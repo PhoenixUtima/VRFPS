@@ -101,6 +101,8 @@ namespace VRFPS.Tests
             Assert.That(arms.Count, Is.InRange(14, 40 + LootRules.CarsMax));
             foreach (var w in arms.Where(a => a.Car == 0)) Assert.IsTrue(Physics.Raycast(w.At + Vector3.up * 1f, Vector3.up, 8f), "arme sous un plafond : " + w.At);
             Assert.Greater(items.Count, 80);
+            foreach (var c in items.Where(i => i.Car == 0 && !i.Loose))
+                Assert.That(Physics.Raycast(c.At + Vector3.up * 0.3f, Vector3.down, out var under, 1.5f) ? under.distance : 9f, Is.InRange(0.15f, 0.31f), $"caisse n° {items.IndexOf(c)} posée au sol : {c.At}, {(under.collider ? under.collider.transform.name + " de " + under.collider.transform.root.name : "rien")}");
             foreach (LootKind k in Enum.GetValues(typeof(LootKind))) Assert.IsTrue(items.Any(i => i.Kind == k), "il y a : " + k);
 
             Assert.IsFalse(WeaponRack.All.Any(r => r && r.gameObject.activeInHierarchy), "pas de râtelier");

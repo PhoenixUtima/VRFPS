@@ -484,11 +484,11 @@ namespace VRFPS.Core
                     return false;
                 }
                 for (float s = -reach; s < reach - 3f; s += 6f)
-                    if (!Crossing(s + 1.5f, 3f)) d.Paint(plan, street, s, s + 3f, 0f, 0.07f);
+                    if (!Crossing(s + 1.5f, 3f)) for (int k = 0; k < 4; k++) d.Paint(plan, street, s + k * 0.75f, s + k * 0.75f + 0.76f, 0f, 0.07f, thick: 0.01f); // par petits bouts : ils suivent la bosse
                 // Bordures de trottoir.
-                for (float s = -reach; s < reach - 2f; s += 2f)
-                    if (!Crossing(s + 1f, 1f))
-                        foreach (int k in new[] { -1, 1 }) d.Paint(plan, street, s + 0.01f, s + 1.99f, k * (CityStreet.HalfRoad + 0.04f), 0.08f, CityMat.Trim, 0.2f, -0.03f, false);
+                for (float s = -reach; s < reach - 1f; s += 1f)
+                    if (!Crossing(s + 0.5f, 0.5f))
+                        foreach (int k in new[] { -1, 1 }) d.Paint(plan, street, s + 0.005f, s + 0.995f, k * (CityStreet.HalfRoad + 0.04f), 0.08f, CityMat.Trim, 0.2f, -0.03f, false);
                 int post = 0;
                 for (float s = -reach + 9f; s < reach - 6f; s += 24f, post++)
                 {
