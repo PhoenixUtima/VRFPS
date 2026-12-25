@@ -32,7 +32,8 @@ namespace VRFPS.Desktop
             }
             if (Preferences.Film && !Player.Pointing) ShowStamp(w, h, unit);
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
-            if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "PRENDRE" : PressToTake(), _center);
+            if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "PRENDRE" : PressTo("prendre"), _center);
+            else if (Player.Toast == null && !TouchControls.Wanted && Player.DoorHint is string door) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo(door), _center);
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
             if (!Player.Frozen && Player.WeaponLine is string weapon) Label(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, _center);
             if (Player.Bagging) ShowBag(w, h, unit);
@@ -53,11 +54,13 @@ namespace VRFPS.Desktop
         static int s_takeCode;
         static string s_take;
 
+        static string s_takeWhat;
+
         /// <summary>« E  prendre », avec la touche choisie.</summary>
-        static string PressToTake()
+        static string PressTo(string what)
         {
             int code = KeyMap.Now[Core.GameKey.Interact];
-            if (s_take == null || code != s_takeCode) s_take = KeyMap.NameOf(s_takeCode = code, Keyboard.current) + "  prendre";
+            if (s_take == null || code != s_takeCode || what != s_takeWhat) s_take = KeyMap.NameOf(s_takeCode = code, Keyboard.current) + "  " + (s_takeWhat = what);
             return s_take;
         }
 

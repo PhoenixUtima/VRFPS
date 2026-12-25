@@ -29,7 +29,7 @@ namespace VRFPS.Core
         CityRandom _rng;
         float _hx, _hz;
 
-        static int SeedOf(Vector2 p) => unchecked((int)(Mathf.RoundToInt(p.x * 10f) * 73856093 ^ Mathf.RoundToInt(p.y * 10f) * 19349663));
+        internal static int SeedOf(Vector2 p) => unchecked((int)(Mathf.RoundToInt(p.x * 10f) * 73856093 ^ Mathf.RoundToInt(p.y * 10f) * 19349663));
 
         void Box(CityMat mat, float x0, float x1, float y0, float y1, float z0, float z1, bool fine = false, bool indoor = false, CityShape shape = CityShape.Box, Vector3 euler = default)
         {
@@ -58,11 +58,16 @@ namespace VRFPS.Core
             return d._out;
         }
 
+        static (CityMat trim, CityMat paint) Palette(CityRandom rng) =>
+            (rng.Pick(CityMat.Trim, CityMat.Trim, CityMat.Concrete), rng.Pick(CityMat.PaintBlue, CityMat.PaintGreen, CityMat.PaintRed, CityMat.PaintWhite, CityMat.Wood));
+
+        /// <summary>Encadrements et peinture (volets, portes) de ce bâtiment : ses premiers tirages.</summary>
+        public static (CityMat trim, CityMat paint) Palette(CityBuilding b) => Palette(new CityRandom(SeedOf(b.Ground.Center)));
+
         void Facades()
         {
             bool house = _b.Kind == BuildingKind.House, hangar = _b.Kind == BuildingKind.Hangar, tower = _b.Kind == BuildingKind.Tower;
-            var trim = _rng.Pick(CityMat.Trim, CityMat.Trim, CityMat.Concrete);
-            var paint = _rng.Pick(CityMat.PaintBlue, CityMat.PaintGreen, CityMat.PaintRed, CityMat.PaintWhite, CityMat.Wood);
+            var (trim, paint) = Palette(_rng);
             bool shutters = house || (_b.Kind == BuildingKind.Block && _rng.Chance(0.45f));
             bool balconies = !house && !hangar && _rng.Chance(0.75f);
             float h = _b.StoreyHeight, top = _b.Storeys * h, full = _b.Ruined ? top - h : top;
@@ -145,21 +150,13 @@ namespace VRFPS.Core
         {
             On(o.Side, trim, a - 0.18f, z + 0.18f, o.Bottom - 0.09f, o.Bottom, -0.02f, 0.11f, true);
             if (_rng.Chance(0.75f)) On(o.Side, CityMat.Grime, a - 0.16f, z + 0.16f, o.Bottom - 0.09f - _rng.Range(0.45f, 0.85f), o.Bottom - 0.09f, 0.036f, 0.04f, shape: CityShape.Drip);
-            // Dormant, et deux battants ouverts vers l'intérieur.
+            // Dormant ; les battants sont à part (CityPassages).
             var frame = tower ? CityMat.Zinc : CityMat.PaintWhite;
             On(o.Side, frame, a, a + 0.05f, o.Bottom, o.Top, -0.15f, -0.08f, true);
             On(o.Side, frame, z - 0.05f, z, o.Bottom, o.Top, -0.15f, -0.08f, true);
             On(o.Side, frame, a, z, o.Top - 0.05f, o.Top, -0.15f, -0.08f, true);
             On(o.Side, frame, a, z, o.Bottom, o.Bottom + 0.04f, -0.15f, -0.08f, true);
-            if (_rng.Chance(0.7f))
-                foreach (float s in new[] { a + 0.02f, z - 0.05f })
-                {
-                    float y0 = o.Bottom + 0.05f, y1 = o.Top - 0.06f, far = -0.16f - 0.62f;
-                    On(o.Side, frame, s, s + 0.03f, y0, y0 + 0.07f, far, -0.16f, true, true);
-                    On(o.Side, frame, s, s + 0.03f, y1 - 0.07f, y1, far, -0.16f, true, true);
-                    On(o.Side, frame, s, s + 0.03f, y0, y1, far, far + 0.07f, true, true);
-                    On(o.Side, CityMat.Glass, s + 0.01f, s + 0.02f, y0 + 0.07f, y1 - 0.07f, far + 0.07f, -0.16f, true, true);
-                }
+            _rng.Chance(0.7f); // les battants bougent : CityPassages
             bool balcony = balconies && o.Side < 2 && o.Storey > 0 && _rng.Chance(0.4f);
             if (balcony) Balcony(o, a, z);
             else if (o.Storey > 0 && !tower && _rng.Chance(0.1f)) Conditioner(o, z);
@@ -178,14 +175,6 @@ namespace VRFPS.Core
         void Door(CityOpening o, float a, float z, CityMat paint, bool house)
         {
             On(o.Side, CityMat.Concrete, a - 0.15f, z + 0.15f, -0.02f, 0.03f, -0.25f, 0.3f, true);
-            // Deux battants ouverts, plaqués dedans contre le mur : ils ne cachent personne et ne barrent rien.
-            foreach (float s in new[] { a - 0.7f, z + 0.02f })
-            {
-                On(o.Side, paint, s, s + 0.68f, 0.03f, o.Top - 0.02f, -0.31f, -0.265f, false, true);
-                On(o.Side, paint, s + 0.1f, s + 0.58f, 1.15f, o.Top - 0.15f, -0.32f, -0.31f, true, true);
-                On(o.Side, paint, s + 0.1f, s + 0.58f, 0.15f, 0.95f, -0.32f, -0.31f, true, true);
-                On(o.Side, CityMat.Zinc, s < o.At ? s + 0.04f : s + 0.56f, s < o.At ? s + 0.12f : s + 0.64f, 1.02f, 1.05f, -0.37f, -0.31f, true, true);
-            }
             if (o.Side != 0) return;
             if (house)
             {
@@ -220,15 +209,19 @@ namespace VRFPS.Core
             On(o.Side, CityMat.Dark, s + 0.08f, s + 0.5f, y + 0.07f, y + 0.48f, 0.36f, 0.37f, true);
         }
 
-        /// <summary>Porte coulissante du hangar, garée à côté de l'ouverture, sur son rail.</summary>
+        /// <summary>Rail du portail du hangar.</summary>
         void Sliding(CityOpening o, float z)
         {
             On(o.Side, CityMat.Zinc, o.At - 1.6f, z + 3f, o.Top + 0.16f, o.Top + 0.26f, 0.02f, 0.14f);
-            float half = o.Side < 2 ? _hx : _hz;
-            if (z + 2.95f > half) return;
-            foreach (var w in _b.Openings) if (w.Side == o.Side && w.At + w.Width * 0.5f > z + 0.1f && w.At - w.Width * 0.5f < z + 3f) return; // jamais devant une fenêtre
-            On(o.Side, CityMat.MetalGreen, z + 0.16f, z + 2.95f, 0.05f, o.Top + 0.16f, 0.06f, 0.12f);
-            foreach (float y in new[] { 0.3f, 1.7f, 3.1f }) On(o.Side, CityMat.Zinc, z + 0.16f, z + 2.95f, y, y + 0.1f, 0.12f, 0.15f, true);
+        }
+
+        /// <summary>Le portail a la place de coulisser : ni bout de mur trop court, ni fenêtre qu'il cacherait.</summary>
+        public static bool GateSlides(CityBuilding b, in CityOpening o)
+        {
+            float half = o.Side < 2 ? b.Ground.Half.x : b.Ground.Half.y, z = o.At + o.Width * 0.5f;
+            if (z + 2.95f > half) return false;
+            foreach (var w in b.Openings) if (w.Side == o.Side && w.At + w.Width * 0.5f > z + 0.1f && w.At - w.Width * 0.5f < z + 3f) return false;
+            return true;
         }
 
         /// <summary>Nervures de la tôle.</summary>
@@ -416,8 +409,6 @@ namespace VRFPS.Core
             var d = new CityDetail { _rng = new CityRandom(SeedOf(p.Ground.Center)) };
             switch (p.Kind)
             {
-                case PropKind.Car: d.Car(); break;
-                case PropKind.Van: d.Van(); break;
                 case PropKind.Barrier:
                     d.Box(CityMat.Concrete, -1.1f, 1.1f, -0.3f, 0.12f, -0.35f, 0.35f);
                     d.Box(CityMat.Concrete, -1.1f, 1.1f, 0.12f, 0.38f, -0.35f, 0.35f, shape: CityShape.Foot);
@@ -466,57 +457,14 @@ namespace VRFPS.Core
             }
         }
 
-        void Wheels(float x, float z, float r)
-        {
-            foreach (float sx in new[] { -x, x })
-                foreach (float sz in new[] { -z, z })
-                {
-                    Box(CityMat.Dark, sx - r, sx + r, 0f, 2f * r, sz - 0.11f, sz + 0.11f, shape: CityShape.Wheel);
-                    Box(CityMat.Zinc, sx - r * 0.55f, sx + r * 0.55f, r * 0.45f, r * 1.55f, sz - 0.12f, sz + 0.12f, true, shape: CityShape.Wheel);
-                }
-        }
+        /// <summary>Modèles de voiture et de camionnette, et peintures : dessinés par l'éditeur (CarMeshes).</summary>
+        public const int CarModels = 3, VanModels = 2, CarPaints = 7;
 
-        CityMat CarPaint() => _rng.Pick(CityMat.PaintBlue, CityMat.PaintRed, CityMat.PaintWhite, CityMat.PaintGreen, CityMat.Zinc, CityMat.MetalRust);
-
-        void Car()
+        /// <summary>Aspect d'un véhicule, le même chez tous : modèle, peinture ; −1 : brûlé.</summary>
+        public static (int model, int paint) CarLook(CityProp p)
         {
-            var paint = CarPaint();
-            Wheels(1.32f, 0.8f, 0.32f);
-            Box(CityMat.Dark, -2.05f, 2.05f, 0.2f, 0.36f, -0.82f, 0.82f);
-            Box(paint, -2.12f, 2.12f, 0.34f, 0.68f, -0.9f, 0.9f);
-            Box(paint, -2.1f, 2.08f, 0.66f, 0.9f, -0.89f, 0.89f, shape: CityShape.Bevel);
-            Box(CityMat.CarGlass, -1.42f, 0.88f, 0.88f, 1.36f, -0.8f, 0.8f, shape: CityShape.Taper);
-            Box(paint, -1.08f, 0.54f, 1.34f, 1.41f, -0.6f, 0.6f, shape: CityShape.Bevel);
-            Box(paint, -0.32f, -0.24f, 0.88f, 1.36f, -0.74f, 0.74f, true); // montant
-            foreach (float x in new[] { -2.2f, 2.05f }) Box(CityMat.Dark, x, x + 0.15f, 0.32f, 0.52f, -0.86f, 0.86f);
-            foreach (float z in new[] { -0.8f, 0.52f })
-            {
-                Box(CityMat.PaintWhite, 2.09f, 2.13f, 0.58f, 0.74f, z, z + 0.28f, true);
-                Box(CityMat.PaintRed, -2.14f, -2.1f, 0.58f, 0.74f, z, z + 0.28f, true);
-            }
-            foreach (float z in new[] { -0.905f, 0.9f })
-                foreach (float x in new[] { -0.85f, 0.1f, 0.95f }) Box(CityMat.Dark, x, x + 0.012f, 0.36f, 0.86f, z, z + 0.005f, true); // portes
-            foreach (float z in new[] { -1.02f, 0.88f }) Box(CityMat.Dark, 0.68f, 0.82f, 0.9f, 1.04f, z, z + 0.14f, true); // rétroviseurs
-        }
-
-        void Van()
-        {
-            var paint = CarPaint();
-            Wheels(1.95f, 0.95f, 0.36f);
-            Box(CityMat.Dark, -2.95f, 2.8f, 0.22f, 0.42f, -1f, 1f);
-            Box(paint, -3f, 1.75f, 0.4f, 2.3f, -1.07f, 1.07f);
-            Box(paint, -2.95f, 1.7f, 2.28f, 2.38f, -1.02f, 1.02f, shape: CityShape.Bevel);
-            Box(paint, 1.7f, 2.9f, 0.4f, 1.2f, -1.03f, 1.03f, shape: CityShape.Bevel);
-            Box(CityMat.CarGlass, 0.9f, 2.6f, 1.2f, 2.05f, -1f, 1f, shape: CityShape.Taper);
-            Box(CityMat.CarGlass, 0.95f, 1.6f, 1.3f, 1.95f, -1.075f, 1.075f, true);
-            foreach (float x in new[] { -3.08f, 2.84f }) Box(CityMat.Dark, x, x + 0.15f, 0.36f, 0.6f, -1.03f, 1.03f);
-            foreach (float z in new[] { -0.95f, 0.65f })
-            {
-                Box(CityMat.PaintWhite, 2.88f, 2.92f, 0.75f, 0.95f, z, z + 0.3f, true);
-                Box(CityMat.PaintRed, -3.02f, -2.98f, 0.8f, 1.15f, z, z + 0.16f, true);
-            }
-            foreach (float z in new[] { -1.076f, 1.07f }) foreach (float x in new[] { -1.4f, 0.8f, 1.72f }) Box(CityMat.Dark, x, x + 0.014f, 0.45f, 2.2f, z, z + 0.006f, true);
-            Box(CityMat.Dark, -3.006f, -3f, 0.45f, 2.2f, -0.008f, 0.008f, true);
+            var rng = new CityRandom(SeedOf(p.Ground.Center));
+            return (rng.Int(0, (p.Kind == PropKind.Van ? VanModels : CarModels) - 1), rng.Chance(0.16f) ? -1 : rng.Int(0, CarPaints - 1));
         }
 
         // ---------- Rues ----------

@@ -2587,5 +2587,836 @@
     "license": "CC0 1.0"
    }
   ]
+ },
+ "DoorOpen": {
+  "query": "squeaky door opening",
+  "candidates": [
+   {
+    "fs": 400327,
+    "user": "N-RAZM",
+    "title": "Squeaky_Door_Open.wav",
+    "duration": 2.01472,
+    "downloads": 2000,
+    "preview": "https://cdn.freesound.org/previews/400/400327_6673115-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/400/400327_6673115_wave_bw_M.png",
+    "page": "https://freesound.org/people/N-RAZM/sounds/400327/",
+    "tags": [
+     "creak",
+     "creaky",
+     "door",
+     "doorknob",
+     "latch",
+     "open",
+     "opening",
+     "squeak"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 752063,
+    "user": "qubodup",
+    "title": "Creepy Creaky Squaky Door Opening",
+    "duration": 1.06081,
+    "downloads": 441,
+    "preview": "https://cdn.freesound.org/previews/752/752063_71257-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/752/752063_71257_wave_bw_M.png",
+    "page": "https://freesound.org/people/qubodup/sounds/752063/",
+    "tags": [
+     "Squeaky",
+     "annoying",
+     "creak",
+     "creaking",
+     "creaky",
+     "door",
+     "fast",
+     "foley"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 119076,
+    "user": "domrodrig",
+    "title": "Door opening; squeaky_1-2.aif",
+    "duration": 2.46079,
+    "downloads": 194,
+    "preview": "https://cdn.freesound.org/previews/119/119076_1550701-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/119/119076_1550701_wave_bw_M.png",
+    "page": "https://freesound.org/people/domrodrig/sounds/119076/",
+    "tags": [
+     "door",
+     "opening",
+     "squeaky"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "DoorClose": {
+  "query": "door shut",
+  "candidates": [
+   {
+    "fs": 86231,
+    "user": "nmscher",
+    "title": "Car_Door-Shut_PlymouthAcclaim_Bulky.aif",
+    "duration": 0.737354,
+    "downloads": 2481,
+    "preview": "https://cdn.freesound.org/previews/86/86231_1188748-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/86/86231_1188748_wave_bw_M.png",
+    "page": "https://freesound.org/people/nmscher/sounds/86231/",
+    "tags": [
+     "acclaim",
+     "bulky",
+     "car",
+     "door",
+     "plymouth",
+     "shut"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 455541,
+    "user": "TiesWijnen",
+    "title": "Door shut",
+    "duration": 1.31406,
+    "downloads": 2440,
+    "preview": "https://cdn.freesound.org/previews/455/455541_1511977-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/455/455541_1511977_wave_bw_M.png",
+    "page": "https://freesound.org/people/TiesWijnen/sounds/455541/",
+    "tags": [
+     "close",
+     "closing",
+     "door",
+     "doors",
+     "handle",
+     "lock",
+     "open",
+     "shut"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 425089,
+    "user": "NeoSpica",
+    "title": "Metallic Door Shut",
+    "duration": 1.36506,
+    "downloads": 2056,
+    "preview": "https://cdn.freesound.org/previews/425/425089_7704891-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/425/425089_7704891_wave_bw_M.png",
+    "page": "https://freesound.org/people/NeoSpica/sounds/425089/",
+    "tags": [
+     "close",
+     "closing",
+     "door",
+     "doors",
+     "impact",
+     "loud",
+     "metallic",
+     "shut"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "GlassBreak": {
+  "query": "window glass break",
+  "candidates": [
+   {
+    "fs": 221528,
+    "user": "unfa",
+    "title": "Glass Break",
+    "duration": 1.90508,
+    "downloads": 34952,
+    "preview": "https://cdn.freesound.org/previews/221/221528_1038806-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/221/221528_1038806_wave_bw_M.png",
+    "page": "https://freesound.org/people/unfa/sounds/221528/",
+    "tags": [
+     "break",
+     "breaking",
+     "crash",
+     "glass",
+     "rock",
+     "shatter",
+     "short",
+     "small"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 141563,
+    "user": "avrahamy",
+    "title": "Glass Break",
+    "duration": 1.86552,
+    "downloads": 19536,
+    "preview": "https://cdn.freesound.org/previews/141/141563_1422573-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/141/141563_1422573_wave_bw_M.png",
+    "page": "https://freesound.org/people/avrahamy/sounds/141563/",
+    "tags": [
+     "accident",
+     "break",
+     "breaking",
+     "crash",
+     "crush",
+     "glass",
+     "window"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 536763,
+    "user": "egomassive",
+    "title": "Glass.ogg",
+    "duration": 2.95794,
+    "downloads": 4221,
+    "preview": "https://cdn.freesound.org/previews/536/536763_1415754-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/536/536763_1415754_wave_bw_M.png",
+    "page": "https://freesound.org/people/egomassive/sounds/536763/",
+    "tags": [
+     "break",
+     "breaking",
+     "glass",
+     "shatter",
+     "shattering",
+     "smash",
+     "window"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "WoodBreak": {
+  "query": "wood break crack",
+  "candidates": [
+   {
+    "fs": 164472,
+    "user": "deleted_user_2104797",
+    "title": "Crack of branch 3.wav",
+    "duration": 0.632042,
+    "downloads": 14990,
+    "preview": "https://cdn.freesound.org/previews/164/164472_2104797-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/164/164472_2104797_wave_bw_M.png",
+    "page": "https://freesound.org/people/deleted_user_2104797/sounds/164472/",
+    "tags": [
+     "bough",
+     "branch",
+     "break",
+     "crack",
+     "snap",
+     "tree",
+     "twig",
+     "undergrowth"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 536777,
+    "user": "egomassive",
+    "title": "Smash.ogg",
+    "duration": 1.04875,
+    "downloads": 8639,
+    "preview": "https://cdn.freesound.org/previews/536/536777_1415754-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/536/536777_1415754_wave_bw_M.png",
+    "page": "https://freesound.org/people/egomassive/sounds/536777/",
+    "tags": [
+     "break",
+     "crack",
+     "door",
+     "furniture",
+     "smash",
+     "wood"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 403647,
+    "user": "LamaMakesMusic",
+    "title": "Wood_Bones_Break_Slow_Juicy - 01.ogg",
+    "duration": 0.8,
+    "downloads": 340,
+    "preview": "https://cdn.freesound.org/previews/403/403647_3012788-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/403/403647_3012788_wave_bw_M.png",
+    "page": "https://freesound.org/people/LamaMakesMusic/sounds/403647/",
+    "tags": [
+     "bones",
+     "break",
+     "crack",
+     "dry",
+     "quick",
+     "snap",
+     "wood"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "JetPass": {
+  "query": "jet fly over",
+  "candidates": [
+   {
+    "fs": 420560,
+    "user": "Nice_Audio",
+    "title": "Fighter Jets Passing Overhead",
+    "duration": 29.7587,
+    "downloads": 2314,
+    "preview": "https://cdn.freesound.org/previews/420/420560_3117234-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/420/420560_3117234_wave_bw_M.png",
+    "page": "https://freesound.org/people/Nice_Audio/sounds/420560/",
+    "tags": [
+     "Aircraft",
+     "Airplane",
+     "Battle",
+     "Combat",
+     "Fighter",
+     "Flight",
+     "Jet",
+     "Overhead"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 397165,
+    "user": "FullMetalJedi",
+    "title": "JetFighter01.wav",
+    "duration": 28.2148,
+    "downloads": 697,
+    "preview": "https://cdn.freesound.org/previews/397/397165_6035865-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/397/397165_6035865_wave_bw_M.png",
+    "page": "https://freesound.org/people/FullMetalJedi/sounds/397165/",
+    "tags": [
+     "Aircraft",
+     "Airplane",
+     "Fighter",
+     "Flight",
+     "Jet",
+     "Jet-Engine",
+     "Jet-Fighter",
+     "Loud"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 324751,
+    "user": "FlatHill",
+    "title": "Vulcan Fly Over (Last Ever Flight)",
+    "duration": 28.7201,
+    "downloads": 592,
+    "preview": "https://cdn.freesound.org/previews/324/324751_3839718-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/324/324751_3839718_wave_bw_M.png",
+    "page": "https://freesound.org/people/FlatHill/sounds/324751/",
+    "tags": [
+     "Vulcan",
+     "aeroplane",
+     "fighter",
+     "fighter-jet",
+     "fly",
+     "flying",
+     "jet",
+     "over"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "Explosion": {
+  "query": "big explosion",
+  "candidates": [
+   {
+    "fs": 446624,
+    "user": "IdkMrGarcia",
+    "title": "explosion2.wav",
+    "duration": 1.72194,
+    "downloads": 3221,
+    "preview": "https://cdn.freesound.org/previews/446/446624_984019-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/446/446624_984019_wave_bw_M.png",
+    "page": "https://freesound.org/people/IdkMrGarcia/sounds/446624/",
+    "tags": [
+     "big",
+     "explosion",
+     "noise",
+     "white"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 186951,
+    "user": "ReadeOnly",
+    "title": "cannon_boom7.wav",
+    "duration": 1.75841,
+    "downloads": 2285,
+    "preview": "https://cdn.freesound.org/previews/186/186951_545448-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/186/186951_545448_wave_bw_M.png",
+    "page": "https://freesound.org/people/ReadeOnly/sounds/186951/",
+    "tags": [
+     "big",
+     "boom",
+     "cannon",
+     "explosion",
+     "large"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 220062,
+    "user": "klangfabrik",
+    "title": "Explosion004.wav",
+    "duration": 7.63247,
+    "downloads": 2188,
+    "preview": "https://cdn.freesound.org/previews/220/220062_181941-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/220/220062_181941_wave_bw_M.png",
+    "page": "https://freesound.org/people/klangfabrik/sounds/220062/",
+    "tags": [
+     "Artillery",
+     "Bomb",
+     "Cannon",
+     "Cinematic",
+     "Dynamite",
+     "Explosion",
+     "Synthetic",
+     "TNT"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "AirGuns": {
+  "query": "distant machine gun",
+  "candidates": [
+   {
+    "fs": 265247,
+    "user": "AnthonyChan0",
+    "title": "Civilian Stun Gun 1/2 second zap",
+    "duration": 3.57187,
+    "downloads": 2459,
+    "preview": "https://cdn.freesound.org/previews/265/265247_2886479-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/265/265247_2886479_wave_bw_M.png",
+    "page": "https://freesound.org/people/AnthonyChan0/sounds/265247/",
+    "tags": [
+     "bee",
+     "buzz",
+     "electric",
+     "electricity",
+     "gun",
+     "gunfire",
+     "ltl",
+     "stun"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 854635,
+    "user": "qubodup",
+    "title": "Distant Machine Gun Firing",
+    "duration": 1.20985,
+    "downloads": 105,
+    "preview": "https://cdn.freesound.org/previews/854/854635_71257-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/854/854635_71257_wave_bw_M.png",
+    "page": "https://freesound.org/people/qubodup/sounds/854635/",
+    "tags": [
+     "arms",
+     "army",
+     "attack",
+     "automatic-weapon",
+     "bullet",
+     "burst",
+     "distant",
+     "far-away"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "DistantBattle": {
+  "query": "distant artillery explosion",
+  "candidates": [
+   {
+    "fs": 209769,
+    "user": "Johnnyfarmer",
+    "title": "Explosion Distant ",
+    "duration": 10.9317,
+    "downloads": 4181,
+    "preview": "https://cdn.freesound.org/previews/209/209769_2012390-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/209/209769_2012390_wave_bw_M.png",
+    "page": "https://freesound.org/people/Johnnyfarmer/sounds/209769/",
+    "tags": [
+     "army",
+     "artillery",
+     "bang",
+     "bomb",
+     "boom",
+     "explosion",
+     "explosive",
+     "impact"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 350604,
+    "user": "Lambich",
+    "title": "2Ship_Hit_Shields.wav",
+    "duration": 3.95046,
+    "downloads": 797,
+    "preview": "https://cdn.freesound.org/previews/350/350604_6429373-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/350/350604_6429373_wave_bw_M.png",
+    "page": "https://freesound.org/people/Lambich/sounds/350604/",
+    "tags": [
+     "Explosion",
+     "artillery",
+     "bass",
+     "bassy",
+     "big",
+     "boom",
+     "distant",
+     "dynamic"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 879283,
+    "user": "Qvantor",
+    "title": "Distant Explosion",
+    "duration": 11.1889,
+    "downloads": 373,
+    "preview": "https://cdn.freesound.org/previews/879/879283_19512113-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/879/879283_19512113_wave_bw_M.png",
+    "page": "https://freesound.org/people/Qvantor/sounds/879283/",
+    "tags": [
+     "artillery",
+     "bass",
+     "blast",
+     "bomb",
+     "boom",
+     "chisper",
+     "cinematic",
+     "deep"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "DogBark": {
+  "query": "dog bark distant",
+  "candidates": [
+   {
+    "fs": 581478,
+    "user": "rvandemark",
+    "title": "Dogs Barking in Distance_Rural.wav",
+    "duration": 2.5,
+    "downloads": 780,
+    "preview": "https://cdn.freesound.org/previews/581/581478_11015511-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/581/581478_11015511_wave_bw_M.png",
+    "page": "https://freesound.org/people/rvandemark/sounds/581478/",
+    "tags": [
+     "bark",
+     "barking",
+     "barks",
+     "birds",
+     "distance",
+     "distant",
+     "dog",
+     "dogs"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 813116,
+    "user": "qubodup",
+    "title": "Distant Dog Bark",
+    "duration": 0.532971,
+    "downloads": 169,
+    "preview": "https://cdn.freesound.org/previews/813/813116_71257-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/813/813116_71257_wave_bw_M.png",
+    "page": "https://freesound.org/people/qubodup/sounds/813116/",
+    "tags": [
+     "H2n",
+     "Thuir",
+     "XY",
+     "Zoom",
+     "animal",
+     "bark",
+     "barking",
+     "distant"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 792440,
+    "user": "Sadiquecat",
+    "title": "Thuir Distant dog bark - 2025 03 14 00h01 - XY H2N",
+    "duration": 3.45952,
+    "downloads": 156,
+    "preview": "https://cdn.freesound.org/previews/792/792440_5287430-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/792/792440_5287430_wave_bw_M.png",
+    "page": "https://freesound.org/people/Sadiquecat/sounds/792440/",
+    "tags": [
+     "Dog",
+     "H2n",
+     "Thuir",
+     "XY",
+     "Zoom",
+     "bark",
+     "distant",
+     "field-recording"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "CrowCall": {
+  "query": "crow call",
+  "candidates": [
+   {
+    "fs": 361470,
+    "user": "Jofae",
+    "title": "Crow Caw",
+    "duration": 0.432472,
+    "downloads": 7803,
+    "preview": "https://cdn.freesound.org/previews/361/361470_6512973-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/361/361470_6512973_wave_bw_M.png",
+    "page": "https://freesound.org/people/Jofae/sounds/361470/",
+    "tags": [
+     "audio",
+     "bird",
+     "birds",
+     "call",
+     "caw",
+     "crow",
+     "effect",
+     "field-recording"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 512781,
+    "user": "iwanPlays",
+    "title": "CrowOrRaven1.wav",
+    "duration": 1.28717,
+    "downloads": 3463,
+    "preview": "https://cdn.freesound.org/previews/512/512781_7108319-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/512/512781_7108319_wave_bw_M.png",
+    "page": "https://freesound.org/people/iwanPlays/sounds/512781/",
+    "tags": [
+     "avian",
+     "background",
+     "bird",
+     "birds",
+     "call",
+     "calling",
+     "crow",
+     "echo"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 512780,
+    "user": "iwanPlays",
+    "title": "CrowOrRaven2.wav",
+    "duration": 1.32804,
+    "downloads": 1998,
+    "preview": "https://cdn.freesound.org/previews/512/512780_7108319-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/512/512780_7108319_wave_bw_M.png",
+    "page": "https://freesound.org/people/iwanPlays/sounds/512780/",
+    "tags": [
+     "avian",
+     "background",
+     "bird",
+     "birds",
+     "call",
+     "calling",
+     "crow",
+     "echo"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "NightLoop": {
+  "query": "crickets night",
+  "candidates": [
+   {
+    "fs": 522299,
+    "user": "Defelozedd94",
+    "title": "Crickets At Night - Raw sound",
+    "duration": 222.58,
+    "downloads": 16503,
+    "preview": "https://cdn.freesound.org/previews/522/522299_9084007-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/522/522299_9084007_wave_bw_M.png",
+    "page": "https://freesound.org/people/Defelozedd94/sounds/522299/",
+    "tags": [
+     "ambiance",
+     "ambience",
+     "ambient",
+     "bugs",
+     "cricket",
+     "crickets",
+     "field-recording",
+     "general-noise"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 383275,
+    "user": "deleted_user_7146007",
+    "title": "Crickets Chirping At Night Free High Quality Sound FX",
+    "duration": 43.4167,
+    "downloads": 2988,
+    "preview": "https://cdn.freesound.org/previews/383/383275_7146007-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/383/383275_7146007_wave_bw_M.png",
+    "page": "https://freesound.org/people/deleted_user_7146007/sounds/383275/",
+    "tags": [
+     "At",
+     "Chirping",
+     "Crickets",
+     "FX",
+     "Free",
+     "High",
+     "Night",
+     "Quality"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 475652,
+    "user": "o_ciz",
+    "title": "Night crickets.wav",
+    "duration": 234.72,
+    "downloads": 2422,
+    "preview": "https://cdn.freesound.org/previews/475/475652_7009965-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/475/475652_7009965_wave_bw_M.png",
+    "page": "https://freesound.org/people/o_ciz/sounds/475652/",
+    "tags": [
+     "ambient",
+     "crickets",
+     "night"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "FireLoop": {
+  "query": "fire crackling",
+  "candidates": [
+   {
+    "fs": 181563,
+    "user": "kingsrow",
+    "title": "Fire Crackling 01.wav",
+    "duration": 34.2108,
+    "downloads": 11907,
+    "preview": "https://cdn.freesound.org/previews/181/181563_1857065-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/181/181563_1857065_wave_bw_M.png",
+    "page": "https://freesound.org/people/kingsrow/sounds/181563/",
+    "tags": [
+     "crackle",
+     "crackling",
+     "fire"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 563766,
+    "user": "florianreichelt",
+    "title": "fire crackles",
+    "duration": 50.917,
+    "downloads": 11340,
+    "preview": "https://cdn.freesound.org/previews/563/563766_6253486-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/563/563766_6253486_wave_bw_M.png",
+    "page": "https://freesound.org/people/florianreichelt/sounds/563766/",
+    "tags": [
+     "Burn",
+     "FIRE",
+     "bonfire",
+     "burn",
+     "burning",
+     "cigarette",
+     "crackle",
+     "crackling"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 414767,
+    "user": "samarobryn",
+    "title": "Crackling Fire",
+    "duration": 60.0,
+    "downloads": 9239,
+    "preview": "https://cdn.freesound.org/previews/414/414767_4955305-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/414/414767_4955305_wave_bw_M.png",
+    "page": "https://freesound.org/people/samarobryn/sounds/414767/",
+    "tags": [
+     "burning",
+     "crackling",
+     "fire",
+     "fireplace",
+     "flames"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "PlaneDrone": {
+  "query": "propeller airplane overhead",
+  "candidates": [
+   {
+    "fs": 251971,
+    "user": "clif_creates",
+    "title": "Propeller Plane",
+    "duration": 30.4471,
+    "downloads": 4573,
+    "preview": "https://cdn.freesound.org/previews/251/251971_3530854-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/251/251971_3530854_wave_bw_M.png",
+    "page": "https://freesound.org/people/clif_creates/sounds/251971/",
+    "tags": [
+     "Aircraft",
+     "Airplane",
+     "Field-Recording",
+     "Flight",
+     "Flyby",
+     "Flying",
+     "LAX",
+     "Landing"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 160888,
+    "user": "blaukreuz",
+    "title": "air-raid.wav",
+    "duration": 54.0584,
+    "downloads": 4162,
+    "preview": "https://cdn.freesound.org/previews/160/160888_623488-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/160/160888_623488_wave_bw_M.png",
+    "page": "https://freesound.org/people/blaukreuz/sounds/160888/",
+    "tags": [
+     "airplane",
+     "battle",
+     "bomb",
+     "bomber",
+     "night",
+     "propeller",
+     "siren",
+     "soundscape"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 392486,
+    "user": "gpag1",
+    "title": "Plane flying overhead.wav",
+    "duration": 13.727,
+    "downloads": 1525,
+    "preview": "https://cdn.freesound.org/previews/392/392486_3268195-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/392/392486_3268195_wave_bw_M.png",
+    "page": "https://freesound.org/people/gpag1/sounds/392486/",
+    "tags": [
+     "airplane",
+     "engine",
+     "jet",
+     "plane",
+     "prop",
+     "propeller",
+     "wwi",
+     "wwii"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
  }
 }

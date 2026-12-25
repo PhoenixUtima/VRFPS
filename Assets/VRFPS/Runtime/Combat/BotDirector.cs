@@ -84,6 +84,9 @@ namespace VRFPS.Combat
             _rooms.Clear();
         }
 
+        /// <summary>Corps et portes : ils bougent, ils ne font pas partie du terrain (un bot pousse la porte).</summary>
+        public static bool Moves(NavMeshBuildSource s) => s.component is CharacterController || (s.component is Collider c && (c.attachedRigidbody || c.GetComponent<PassageCollider>()));
+
         void BuildGround()
         {
             bool city = City.Playing;
@@ -97,8 +100,7 @@ namespace VRFPS.Combat
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(around, Physics.DefaultRaycastLayers, NavMeshCollectGeometry.PhysicsColliders, 0,
                 new List<NavMeshBuildMarkup>(), sources);
-            // Les corps qui bougent ne font pas partie du terrain.
-            sources.RemoveAll(s => s.component is CharacterController || (s.component is Collider c && c.attachedRigidbody));
+            sources.RemoveAll(Moves);
             if (!city)
             {
                 _data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByIndex(0), sources, around, Vector3.zero, Quaternion.identity);

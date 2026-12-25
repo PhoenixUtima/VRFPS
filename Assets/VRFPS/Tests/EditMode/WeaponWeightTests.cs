@@ -47,6 +47,16 @@ namespace VRFPS.Tests
             Assert.Less(w.Offset.x, 0f, "on tourne à droite : le canon arrive après");
         }
 
+        /// <summary>Rotation rapide : le canon sort de plus de cinq degrés, le réticule quitte le viseur ; il revient dès qu'on s'arrête.</summary>
+        [Test]
+        public void Turning_VeryFast_LosesTheReticle_ThenItComesBack([Values(WeaponId.Rifle, WeaponId.Sniper)] WeaponId id)
+        {
+            var w = new WeaponWeight();
+            Assert.That(Peak(w, 0.5f, t => (new Vector2(250f * t, 0f), Vector3.zero), id), Is.InRange(6f, WeaponWeight.MaxAngle));
+            Peak(w, 0.6f, _ => (new Vector2(125f, 0f), Vector3.zero), id);
+            Assert.Less(w.Offset.magnitude, 0.2f);
+        }
+
         [Test]
         public void HeavierWeapon_LagsMore_Crouched_Less()
         {

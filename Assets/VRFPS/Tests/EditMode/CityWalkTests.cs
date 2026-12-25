@@ -50,7 +50,7 @@ namespace VRFPS.Tests
             var area = new Bounds(City.Center + Vector3.up * 24f, new Vector3(290f, 90f, 290f));
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(area, Physics.DefaultRaycastLayers, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
-            sources.RemoveAll(s => s.component is CharacterController);
+            sources.RemoveAll(BotDirector.Moves);
             _ground = NavMesh.AddNavMeshData(NavMeshBuilder.BuildNavMeshData(BotDirector.CitySettings(), sources, area, Vector3.zero, Quaternion.identity));
 
             Assert.IsTrue(NavMesh.SamplePosition(_city.Spawn(0).position, out var start, 1f, NavMesh.AllAreas), "départ 0");

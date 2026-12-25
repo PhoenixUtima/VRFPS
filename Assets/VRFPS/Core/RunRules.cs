@@ -10,6 +10,8 @@ namespace VRFPS.Core
     {
         /// <summary>Marche et course (m/s), et changement d'allure (m/s²) : court, sans à-coup au casque.</summary>
         public const float Walk = 2f, Run = 4f, Change = 8f;
+        /// <summary>En joue, touche de course tenue (écran) : on presse le pas sans baisser l'arme (m/s).</summary>
+        public const float AimedHurry = 2.9f;
         /// <summary>Joystick poussé au moins à ce point pour courir.</summary>
         public const float MinPush = 0.6f;
 

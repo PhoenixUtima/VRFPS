@@ -453,6 +453,37 @@ namespace VRFPS.Desktop
             }
         }
 
+        float _doorAt;
+        string _doorHint;
+
+        /// <summary>« ouvrir » ou « fermer » : le battant au milieu de l'image ; null s'il n'y en a pas. Rien par une ouverture déjà libre.</summary>
+        public string DoorHint
+        {
+            get
+            {
+                if (!Ready || Busy || Bagging || Inspecting || _frozen || CanTake || CarriesObject(HandSide.Left) || CarriesObject(HandSide.Right)) return null;
+                if (Time.time < _doorAt) return _doorHint;
+                _doorAt = Time.time + 0.2f;
+                int i = AimedDoor(out _, out bool leaf);
+                return _doorHint = i < 0 || !leaf ? null : VRFPS.Urban.CityOpenings.StateOf(i) == LeafState.Open ? "fermer" : "ouvrir";
+            }
+        }
+
+        int AimedDoor(out Vector3 point, out bool leaf) => VRFPS.Urban.CityOpenings.Aimed(Eye.position, Eye.rotation * Vector3.forward, HandReach, out point, out leaf);
+
+        /// <summary>Pousse ou tire un battant, de la main libre.</summary>
+        IEnumerator UseDoor(int door, Vector3 point)
+        {
+            bool armed = _loadout.SoleItem.HasValue;
+            var h = armed ? FreeHand : GunHand;
+            if (armed) DropSupport();
+            yield return MoveHand(h, () => new Pose(point, Upright(h, Eye.rotation)), 0.12f);
+            VRFPS.Urban.CityOpenings.Toggle(door);
+            _doorAt = 0f;
+            yield return new WaitForSeconds(0.12f);
+            if (armed) yield return Support();
+        }
+
         Vector3? Target(out bool weapon) => Target(out weapon, out _);
 
         /// <summary>Point à toucher au milieu de l'image : arme, viseur ou chargeur à portée, sinon le décor ; null si trop loin.</summary>
@@ -488,7 +519,9 @@ namespace VRFPS.Desktop
 
         IEnumerator ReachOut()
         {
-            if (!(Target(out bool weapon) is Vector3 point)) { Say("Rien à portée"); yield break; }
+            var seen = Target(out bool weapon, out bool thing);
+            if (!thing && AimedDoor(out var leafAt, out _) is int door && door >= 0) { yield return UseDoor(door, leafAt); yield break; }
+            if (!(seen is Vector3 point)) { Say("Rien à portée"); yield break; }
             if (weapon && _loadout.SoleItem.HasValue)
             {
                 yield return Stow();

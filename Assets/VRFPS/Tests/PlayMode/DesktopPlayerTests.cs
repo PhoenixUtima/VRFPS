@@ -273,11 +273,33 @@ namespace VRFPS.Tests
             }
             Debug.Log($"[poids] {model} : départ {worst:0.00}°, en marchant {walking:0.00}°");
             Assert.That(walking, Is.InRange(0.25f, 2.5f), "bouge avec les pas");
-            Assert.Less(worst, WeaponWeight.MaxAngle + 0.5f, "jamais n'importe où");
+            Assert.Less(worst, 4.5f, "sans tourner, jamais n'importe où");
             Assert.AreEqual(0f, PlayerAvatar.Local.GetComponent<WeaponFiring>().Scatter, 0.01f, "la balle va où pointe le canon");
             _p.Move = Vector2.zero;
             yield return new WaitForSeconds(0.9f);
             Assert.Less(OffAxis(), 0.5f, "arrêté : de nouveau alignée");
+        }
+
+        /// <summary>En joue, la touche de course fait presser le pas sans baisser l'arme.</summary>
+        [UnityTest]
+        public IEnumerator Aimed_WithRunHeld_WalksFaster()
+        {
+            yield return Draw(WeaponId.Rifle);
+            _p.Look(new Vector2(-90f, 0f));
+            _p.Aim = true;
+            yield return new WaitForSeconds(0.6f);
+            var walk = UnityEngine.Object.FindAnyObjectByType<VRFPS.Player.RigLocomotion>();
+            Assert.AreEqual(RunRules.Walk, walk.Speed, 0.01f);
+            _p.Sprint = true;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(RunRules.AimedHurry, walk.Speed, 0.01f);
+            Assert.AreEqual(1f, _p.Aiming, 0.01f, "toujours en joue");
+            Assert.IsFalse(walk.Running);
+            _p.Sprint = false;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(RunRules.Walk, walk.Speed, 0.01f);
         }
 
         [UnityTest]

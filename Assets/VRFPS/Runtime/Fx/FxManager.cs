@@ -419,7 +419,7 @@ namespace VRFPS.Fx
 
             if (r.Kind == ImpactKind.Sparks) EmitSparks(info.Point, n, inDir, r, scale);
             else EmitDirt(info.Point, n, inDir, r, scale);
-            if (info.Surface != ImpactSurface.Body) PlaceMark(info, n, r, now);
+            if (info.Surface != ImpactSurface.Body && info.Surface != ImpactSurface.Wood) PlaceMark(info, n, r, now);
         }
 
         static Vector3 Outward(Vector3 d, Vector3 n)
@@ -566,6 +566,41 @@ namespace VRFPS.Fx
         {
             var rb = c.attachedRigidbody;
             return rb && rb.GetComponent<Casing>();
+        }
+
+        // ---------- Vitres et portes ----------
+
+        static readonly Color32 PaneColor = new Color32(196, 214, 216, 255), PaneEdgeColor = new Color32(120, 150, 150, 255), PlankColor = new Color32(150, 112, 74, 255);
+
+        /// <summary>Une vitre ou une porte qui vole en éclats, sur toute sa surface.</summary>
+        public void Shatter(Vector3 center, Quaternion turn, Vector2 size, bool glass)
+        {
+            var cam = Camera.main;
+            float far = cam ? Vector3.Distance(cam.transform.position, center) : 0f;
+            if (far > 80f) return;
+            int bits = Mathf.RoundToInt((glass ? 90 : 45) * Mathf.Lerp(1f, 0.3f, far / 60f) * (Application.isMobilePlatform ? 0.6f : 1f));
+            for (int i = 0; _chips && i < bits; i++)
+            {
+                var ep = new ParticleSystem.EmitParams
+                {
+                    position = center + turn * new Vector3(Random.Range(-0.5f, 0.5f) * size.x, Random.Range(-0.5f, 0.5f) * size.y, 0f),
+                    velocity = turn * new Vector3(Random.Range(-0.6f, 0.6f), Random.Range(-0.4f, 0.9f), Random.Range(-1.6f, 1.6f)),
+                    startSize = glass ? Random.Range(0.012f, 0.05f) : Random.Range(0.02f, 0.09f),
+                    startLifetime = Random.Range(1f, 1.9f),
+                    rotation = Random.Range(0f, 360f),
+                    startColor = glass ? Random.value < 0.7f ? PaneColor : PaneEdgeColor : PlankColor,
+                };
+                _chips.Emit(ep, 1);
+            }
+            for (int i = 0; _dust && !glass && i < 8; i++)
+            {
+                var ep = new ParticleSystem.EmitParams
+                {
+                    position = center + turn * new Vector3(Random.Range(-0.4f, 0.4f) * size.x, Random.Range(-0.4f, 0.4f) * size.y, 0f), velocity = Random.insideUnitSphere * 0.7f,
+                    startSize = Random.Range(0.25f, 0.5f), startLifetime = Random.Range(0.8f, 1.5f), rotation = Random.Range(0f, 360f), startColor = DustColor,
+                };
+                _dust.Emit(ep, 1);
+            }
         }
 
         // ---------- Cibles ----------

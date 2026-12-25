@@ -314,7 +314,7 @@ namespace VRFPS.Weapons
         }
     }
 
-    public enum ImpactSurface : byte { Ground, Steel, Body }
+    public enum ImpactSurface : byte { Ground, Steel, Body, Wood }
 
     /// <summary>Un impact : arme, point, normale de la surface, type de surface, point de départ du tir.</summary>
     public readonly struct ImpactInfo

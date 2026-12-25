@@ -29,6 +29,7 @@ namespace VRFPS.Combat
     {
         public const float MaxRange = 300f;
         static readonly List<ICombatant> s_all = new List<ICombatant>();
+        static readonly List<(int door, float at, Vector3 point, Vector3 normal)> s_doors = new List<(int, float, Vector3, Vector3)>();
         static readonly RaycastHit[] s_hits = new RaycastHit[64];
 
         public static ReadList<ICombatant> Combatants => s_all;
@@ -65,8 +66,20 @@ namespace VRFPS.Combat
             List<Vector3> points, List<Vector3> normals, List<byte> kinds, float loud = 1f)
         {
             foreach (var c in s_all) if (c is Bot b && c != shooter && shooter != null && Enemies(shooter, c)) b.ServerHears(origin, loud);
-            bool wall = Scenery(origin, direction, MaxRange, out var hit);
-            float reach = wall ? hit.distance : MaxRange;
+            // Une porte en bois se traverse, et cache quand même : le premier vrai obstacle est derrière.
+            RaycastHit hit;
+            bool wall;
+            float reach = 0f;
+            s_doors.Clear();
+            while (true)
+            {
+                wall = Scenery(origin + direction * reach, direction, MaxRange - reach, out hit);
+                int door = wall ? CityOpenings.WoodAt(hit.collider) : -1;
+                reach = wall ? reach + hit.distance : MaxRange;
+                if (door < 0 || s_doors.Count == 4) break;
+                s_doors.Add((door, reach, hit.point, hit.normal));
+                reach += 0.08f;
+            }
             ICombatant body = null;
             var zone = HitZone.Torso;
             foreach (var c in s_all) // un allié n'arrête pas la balle
@@ -76,12 +89,23 @@ namespace VRFPS.Combat
                     zone = z;
                     body = c;
                 }
+            float force = 1f;
+            foreach (var (door, at, point, normal) in s_doors)
+            {
+                if (at > reach) break; // le corps était devant
+                points.Add(point);
+                normals.Add(normal);
+                kinds.Add((byte)ImpactSurface.Wood);
+                CityOpenings.ServerPierce(door, spec.DamagePerPellet * force, point);
+                force *= CityPassages.ThroughWood;
+            }
+            CityOpenings.ServerShootGlass(origin, direction, reach);
             if (body != null)
             {
                 points.Add(origin + direction * reach);
                 normals.Add(-direction);
                 kinds.Add((byte)ImpactSurface.Body);
-                body.ServerHit(Vitality.Damage(spec.DamagePerPellet, zone), origin, shooter);
+                body.ServerHit(Vitality.Damage(spec.DamagePerPellet, zone) * force, origin, shooter);
                 return;
             }
             if (!wall) return;
@@ -89,7 +113,7 @@ namespace VRFPS.Combat
             points.Add(hit.point);
             normals.Add(hit.normal);
             kinds.Add((byte)(target != null ? ImpactSurface.Steel : ImpactSurface.Ground));
-            target?.ApplyHit(spec.DamagePerPellet, hit.point, shooterId);
+            target?.ApplyHit(spec.DamagePerPellet * force, hit.point, shooterId);
         }
     }
 }

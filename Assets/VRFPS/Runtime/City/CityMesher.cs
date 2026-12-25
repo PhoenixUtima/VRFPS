@@ -38,6 +38,35 @@ namespace VRFPS.Urban
             return b;
         }
 
+        /// <summary>Un seul maillage pour quelques pièces (battant, avion…) : un sous-maillage par matière, dans l'ordre de <paramref name="mats"/>.</summary>
+        public static Mesh Bake(string name, IEnumerable<CityPiece> pieces, List<CityMat> mats)
+        {
+            var one = new CityMesher();
+            foreach (var p in pieces) one.Add(new CityPiece(p.Mat, p.Center, p.Size, p.Euler, shape: p.Shape), Vector3.one * 0.001f, Quaternion.identity);
+            var mesh = new Mesh { name = name };
+            var v = new List<Vector3>();
+            var n = new List<Vector3>();
+            var t = new List<Vector4>();
+            var uv = new List<Vector2>();
+            var tris = new List<List<int>>();
+            foreach (var pair in one._batches)
+            {
+                int first = v.Count;
+                var b = pair.Value;
+                v.AddRange(b.V); n.AddRange(b.N); t.AddRange(b.T); uv.AddRange(b.Uv);
+                mats.Add(pair.Key.Item3);
+                tris.Add(b.I.ConvertAll(i => i + first));
+            }
+            mesh.indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.SetVertices(v);
+            mesh.SetNormals(n);
+            mesh.SetTangents(t);
+            mesh.SetUVs(0, uv);
+            mesh.subMeshCount = tris.Count;
+            for (int i = 0; i < tris.Count; i++) mesh.SetTriangles(tris[i], i);
+            return mesh;
+        }
+
         /// <summary>Pièce d'un objet posé là ; tout un objet va dans le quartier de son origine.</summary>
         public void Add(in CityPiece piece, Vector3 origin, Quaternion turn)
         {

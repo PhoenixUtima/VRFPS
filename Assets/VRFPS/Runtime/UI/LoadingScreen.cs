@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.Video;
+using VRFPS.Audio;
 using VRFPS.Core;
 using VRFPS.Desktop;
 using VRFPS.Net;
@@ -34,6 +35,14 @@ namespace VRFPS.UI
             "La nuit, la lunette thermique voit les corps, pas les murs.",
             "Accroupi derrière une voiture, on dépasse encore de la tête.",
             "Un chargeur jeté à terre se ramasse. Ses balles aussi.",
+            "Une vitre brisée s'entend de loin. Une fenêtre qu'on ouvre, beaucoup moins.",
+            "Une porte fermée cache. Elle n'arrête pas les balles.",
+            "Quand un avion tombe, ne reste pas à le regarder.",
+            "L'épave d'un avion fait un bon abri, une fois le feu passé.",
+            "Le silencieux étouffe le coup, pas le claquement de la balle.",
+            "Deux entrées valent mieux qu'une : pense aux fenêtres.",
+            "Marcher fait moins de bruit que courir.",
+            "À l'abri dans une pièce, on entend mieux ce qui se passe dedans que dehors.",
         };
 
         static LoadingScreen s_current;
@@ -48,6 +57,10 @@ namespace VRFPS.UI
         RenderTexture _image;
         float _seen, _alpha, _target, _since, _progress, _shown;
         int _tipAt;
+        static int s_film = -1, s_look = -1, s_tip = -1;
+        LoadingLook _look;
+        AudioSource _bed, _hit;
+        float _bedVolume;
         bool _skip, _closing, _menu, _plain, _headset;
         Quaternion _facing;
         bool _faced;
@@ -137,10 +150,15 @@ namespace VRFPS.UI
             var map = r.Setup.Map;
             _place.text = r.Client ? "Partie " + JoinCode.Pretty(r.Code ?? "") : MatchRules.Name(map);
             _what.text = r.Client ? "On rejoint les autres" : map == MatchMap.Range ? "Entraînement" : MatchModes.Name(r.Setup.Mode) + "  ·  " + MatchModes.Goal(r.Setup.Mode);
-            _tipAt = Random.Range(0, Tips.Length);
+            _tipAt = s_tip = LoadingRules.Pick(Tips.Length, s_tip, Random.value);
+            _look = (LoadingLook)(s_look = LoadingRules.Pick(3, s_look, Random.value));
             // Ville au hasard ou partie d'un autre : une ville parmi les quatre, sans dire laquelle.
             var shown = r.Client || map == MatchMap.AnyCity ? (MatchMap)((int)MatchMap.Clearing + Random.Range(0, 4)) : map;
-            var clip = Resources.Load<VideoClip>("VRFPS/Cinema/" + shown);
+            int films = 0;
+            while (films < 9 && Resources.Load<VideoClip>("VRFPS/Cinema/" + LoadingRules.Film(shown, films))) films++;
+            s_film = LoadingRules.Pick(films, s_film, Random.value);
+            Listen(s_film);
+            var clip = Resources.Load<VideoClip>("VRFPS/Cinema/" + LoadingRules.Film(shown, s_film));
             if (!clip) return;
             _image = new RenderTexture((int)clip.width, (int)clip.height, 0);
             _owned.Add(_image);
@@ -154,6 +172,30 @@ namespace VRFPS.UI
             _player.audioOutputMode = VideoAudioOutputMode.None;
             _player.Play();
         }
+
+        /// <summary>Le lieu s'entend déjà : vent ou nuit, et selon le film le front au loin ou un avion qui passe.</summary>
+        void Listen(int film)
+        {
+            var bank = Resources.Load<SoundBank>(SoundBank.ResourcePath);
+            if (!bank || !Sfx.AmbienceEnabled) return;
+            AudioSource Source(SoundId id, bool loop, float volume, float delay)
+            {
+                var e = bank.Get(id);
+                if (e == null || e.Clips.Length == 0 || !e.Clips[0]) return null;
+                var a = gameObject.AddComponent<AudioSource>();
+                a.playOnAwake = false;
+                a.spatialBlend = 0f;
+                a.loop = loop;
+                a.clip = e.Clips[Random.Range(0, e.Clips.Length)];
+                a.volume = 0f;
+                a.PlayDelayed(delay);
+                if (loop) _bedVolume = volume; else _hitVolume = volume;
+                return a;
+            }
+            _bed = Source(film == 2 ? SoundId.NightLoop : SoundId.WindLoop, true, 0.16f, 0f);
+            _hit = Source(film == 1 ? SoundId.JetPass : SoundId.DistantBattle, false, film == 1 ? 0.4f : 0.3f, film == 1 ? 0.2f : 1.2f);
+        }
+        float _hitVolume;
 
         // ---------- Dessin ----------
 
@@ -224,6 +266,8 @@ namespace VRFPS.UI
             if (_closing && _alpha <= 0f) { Destroy(gameObject); return; }
             if (_since > 1f && (Pressed(Keyboard.current?.anyKey) || Pressed(Mouse.current?.leftButton) || Pressed(Touchscreen.current?.primaryTouch.press))) _skip = true;
             _shown = Mathf.MoveTowards(_shown, _progress, dt * 0.6f);
+            if (_bed) _bed.volume = _bedVolume * _alpha * Sfx.MasterVolume;
+            if (_hit) _hit.volume = _hitVolume * _alpha * Sfx.MasterVolume;
             var eye = Camera.main;
             _frame.gameObject.SetActive(eye);
             if (!eye) return;
@@ -273,6 +317,7 @@ namespace VRFPS.UI
         void LayWords(float w, float h, float unit)
         {
             float left = -w * 0.5f + w * 0.055f, wide = w * 0.89f;
+            if (_look != LoadingLook.Corner) { LayOther(w, h, unit); return; }
             Lay(_low, new Vector2(0f, -h * 0.29f), new Vector2(w, h * 0.42f));
             void Put(TextMeshPro t, float y, float size)
             {
@@ -286,6 +331,34 @@ namespace VRFPS.UI
             Put(_note, -0.255f, 0.026f);
             Lay(_barBack, new Vector2(0f, -h * 0.452f), new Vector2(wide, unit * 0.005f));
             Lay(_bar, new Vector2(left + wide * _shown * 0.5f, -h * 0.452f), new Vector2(wide * _shown, unit * 0.005f));
+        }
+
+        /// <summary>Cinéma : titre au milieu, lignes centrées en bas. Colonne : tout à gauche, à mi-hauteur, sur une ombre qui vient du bord.</summary>
+        void LayOther(float w, float h, float unit)
+        {
+            bool cinema = _look == LoadingLook.Cinema;
+            float wide = cinema ? w * 0.86f : w * 0.46f, x = cinema ? 0f : -w * 0.5f + w * 0.06f + wide * 0.5f;
+            if (cinema) Lay(_low, new Vector2(0f, -h * 0.25f), new Vector2(w, h * 0.5f));
+            else
+            {
+                Lay(_low, new Vector2(-w * 0.2f, 0f), new Vector2(h, w * 0.6f));
+                _low.transform.localRotation = Quaternion.Euler(0f, 0f, -90f); // le plus sombre à gauche
+            }
+            void Put(TextMeshPro t, float y, float size, bool wrap = false)
+            {
+                t.alignment = t == _note && !cinema ? TextAlignmentOptions.Left : cinema ? TextAlignmentOptions.Center : wrap ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.Left;
+                t.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+                t.transform.localPosition = new Vector3(x, y * h, 0f);
+                t.rectTransform.sizeDelta = new Vector2(wide, unit * 0.12f);
+                t.fontSize = size * unit * 10f;
+            }
+            Put(_place, cinema ? -0.02f : 0.13f, cinema ? 0.12f : 0.095f);
+            Put(_what, cinema ? -0.125f : 0.04f, cinema ? 0.036f : 0.032f, !cinema);
+            Put(_tip, cinema ? -0.36f : -0.12f, 0.028f, !cinema);
+            Put(_note, cinema ? -0.42f : -0.29f, 0.024f);
+            float bar = cinema ? w * 0.3f : wide * 0.8f, start = cinema ? -bar * 0.5f : x - wide * 0.5f, y0 = cinema ? -0.452f : -0.25f;
+            Lay(_barBack, new Vector2(start + bar * 0.5f, y0 * h), new Vector2(bar, unit * 0.005f));
+            Lay(_bar, new Vector2(start + bar * _shown * 0.5f, y0 * h), new Vector2(bar * _shown, unit * 0.005f));
         }
 
         void Paint()

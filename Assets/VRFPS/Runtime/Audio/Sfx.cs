@@ -14,8 +14,8 @@ namespace VRFPS.Audio
     /// </summary>
     public static class Sfx
     {
-        /// <summary>Nombre maximal de voix simultanées (vent compris).</summary>
-        public const int MaxVoices = 24;
+        /// <summary>Nombre maximal de voix simultanées (vent et nuit compris).</summary>
+        public const int MaxVoices = 25;
 
         /// <summary>Volume général des effets (0..1).</summary>
         public static float MasterVolume = 1f;

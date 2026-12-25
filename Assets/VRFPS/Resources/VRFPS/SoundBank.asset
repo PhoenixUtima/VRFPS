@@ -564,3 +564,168 @@ MonoBehaviour:
     Importance: 35
     MaxInstances: 6
     Loop: 0
+  - Id: 63
+    Clips:
+    - {fileID: 8300000, guid: 81a465d87258e804391e29f222d73c88, type: 3}
+    - {fileID: 8300000, guid: 83bff00643271c749b73a5e2ecbc46d2, type: 3}
+    Volume: 0.35
+    Spatial: 1
+    MinDistance: 14
+    MaxDistance: 220
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 18
+    MaxInstances: 1
+    Loop: 0
+  - Id: 64
+    Clips:
+    - {fileID: 8300000, guid: b56c42db1109cbd4081104bbfe7bb316, type: 3}
+    - {fileID: 8300000, guid: 55fed97e5bf0fc54e83b9b177100ad9c, type: 3}
+    Volume: 0.3
+    Spatial: 1
+    MinDistance: 12
+    MaxDistance: 200
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 18
+    MaxInstances: 2
+    Loop: 0
+  - Id: 65
+    Clips:
+    - {fileID: 8300000, guid: c3c7a983cd2efd741a34e90c4309c703, type: 3}
+    - {fileID: 8300000, guid: 9aa89ddeeee479d4eac52244f1ad1645, type: 3}
+    Volume: 0.8
+    Spatial: 1
+    MinDistance: 150
+    MaxDistance: 1500
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 25
+    MaxInstances: 2
+    Loop: 0
+  - Id: 66
+    Clips:
+    - {fileID: 8300000, guid: b2e9e9d76d929f44296b4cae8d5972c7, type: 3}
+    Volume: 0.09
+    Spatial: 0
+    MinDistance: 1
+    MaxDistance: 10
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 100
+    MaxInstances: 1
+    Loop: 1
+  - Id: 70
+    Clips:
+    - {fileID: 8300000, guid: c8c8711d8d84b6440bd9ee957ea840b7, type: 3}
+    - {fileID: 8300000, guid: 9fd4067c737594543879d4f357581d84, type: 3}
+    Volume: 0.55
+    Spatial: 1
+    MinDistance: 2
+    MaxDistance: 45
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 60
+    MaxInstances: 2
+    Loop: 0
+  - Id: 71
+    Clips:
+    - {fileID: 8300000, guid: af622e70621f1a84db5523ff360c6528, type: 3}
+    Volume: 0.6
+    Spatial: 1
+    MinDistance: 2.5
+    MaxDistance: 55
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 60
+    MaxInstances: 2
+    Loop: 0
+  - Id: 72
+    Clips:
+    - {fileID: 8300000, guid: ab0326e954cad004e889cb93f46ff825, type: 3}
+    - {fileID: 8300000, guid: 4a47c4156111cab45a47d6fe8a87ba66, type: 3}
+    - {fileID: 8300000, guid: 067755f047cce33459ada6451a61f826, type: 3}
+    Volume: 0.8
+    Spatial: 1
+    MinDistance: 5
+    MaxDistance: 140
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 80
+    MaxInstances: 4
+    Loop: 0
+  - Id: 73
+    Clips:
+    - {fileID: 8300000, guid: e862d0fd04bb2e5408c1247fcdc9a90e, type: 3}
+    - {fileID: 8300000, guid: 397e4b5d423f00840bcee85041d309b2, type: 3}
+    Volume: 0.75
+    Spatial: 1
+    MinDistance: 4
+    MaxDistance: 110
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 75
+    MaxInstances: 3
+    Loop: 0
+  - Id: 80
+    Clips:
+    - {fileID: 8300000, guid: ff476d2f82adb0e41855099700a10f1c, type: 3}
+    - {fileID: 8300000, guid: 3bdaf9011362a49468bb5fb5825a82b7, type: 3}
+    Volume: 0.9
+    Spatial: 1
+    MinDistance: 140
+    MaxDistance: 2500
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 92
+    MaxInstances: 2
+    Loop: 0
+  - Id: 81
+    Clips:
+    - {fileID: 8300000, guid: cc87392d177c4bf499cfcba4df8e07fe, type: 3}
+    Volume: 0.9
+    Spatial: 1
+    MinDistance: 140
+    MaxDistance: 2500
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 92
+    MaxInstances: 2
+    Loop: 0
+  - Id: 82
+    Clips:
+    - {fileID: 8300000, guid: 407247139d6fc9c40b36af274b6a44c1, type: 3}
+    Volume: 0.8
+    Spatial: 1
+    MinDistance: 90
+    MaxDistance: 1500
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 70
+    MaxInstances: 2
+    Loop: 0
+  - Id: 83
+    Clips:
+    - {fileID: 8300000, guid: 86bd399d4e558024aa3e7e5aa339fb51, type: 3}
+    - {fileID: 8300000, guid: 3a0509e68717fb74da1694c931c12212, type: 3}
+    Volume: 1
+    Spatial: 1
+    MinDistance: 45
+    MaxDistance: 2000
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 98
+    MaxInstances: 2
+    Loop: 0
+  - Id: 84
+    Clips:
+    - {fileID: 8300000, guid: 3da24b0739ff06a46925afb6c0200926, type: 3}
+    Volume: 0.6
+    Spatial: 1
+    MinDistance: 5
+    MaxDistance: 90
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 60
+    MaxInstances: 1
+    Loop: 1

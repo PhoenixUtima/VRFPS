@@ -10,7 +10,7 @@ namespace VRFPS.Desktop
     {
         /// <summary>Degrés par point de souris ; réduit d'autant en visant.</summary>
         public float Sensitivity = 0.08f;
-        public float AimFactor = 0.45f;
+        public float AimFactor = 0.7f;
 
         public DesktopPlayer Player;
 

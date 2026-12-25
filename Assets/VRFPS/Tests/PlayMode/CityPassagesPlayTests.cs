@@ -1,0 +1,212 @@
+using System;
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using VRFPS.Combat;
+using VRFPS.Core;
+using VRFPS.Desktop;
+using VRFPS.Net;
+using VRFPS.Player;
+using VRFPS.Urban;
+
+namespace VRFPS.Tests
+{
+    /// <summary>Portes, fenêtres et ciel, en ville, dans la vraie scène.</summary>
+    public class CityPassagesPlayTests
+    {
+        const string SceneName = "Range";
+        const int Seed = 1561293967;
+        DesktopPlayer _p;
+        float _speed;
+
+        IEnumerator Open(int bots = 0)
+        {
+            DesktopMode.Launch = new LaunchOptions(true, false, "127.0.0.1", TestNetwork.FreePort(), bots, city: Seed);
+            yield return SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Additive);
+            SceneManager.SetActiveScene(SceneManager.GetSceneByName(SceneName));
+            yield return Wait(() => City.Playing && (_p = UnityEngine.Object.FindAnyObjectByType<DesktopPlayer>()) && _p.Ready, 40f, "en ville");
+            yield return new WaitForSeconds(0.5f);
+        }
+
+        [SetUp] public void Remember() => _speed = Time.timeScale;
+
+        [UnityTearDown]
+        public IEnumerator Close()
+        {
+            Time.timeScale = _speed;
+            CitySky.Forced = SkyEventKind.None;
+            var nm = NetworkManager.Singleton;
+            if (nm)
+            {
+                nm.Shutdown();
+                yield return Wait(() => !nm.ShutdownInProgress && !nm.IsListening, 5f, "arrêt du réseau");
+                UnityEngine.Object.Destroy(nm.gameObject);
+            }
+            yield return SceneManager.UnloadSceneAsync(SceneName);
+            DesktopMode.Launch = default;
+        }
+
+        static IEnumerator Wait(Func<bool> done, float seconds, string what)
+        {
+            for (float end = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < end;)
+            {
+                if (done()) yield break;
+                yield return null;
+            }
+            Assert.Fail("pas à temps : " + what);
+        }
+
+        static Vector3 World(CityPassage p, float x, float y, float z) => City.Center + p.At(x, y - p.Sill, z);
+
+        /// <summary>Une ouverture de plain-pied dans cet état, rien devant ni derrière.</summary>
+        static int Find(OpeningKind kind, LeafState state)
+        {
+            for (int i = 0; i < CityOpenings.Count; i++)
+            {
+                var p = CityOpenings.Get(i);
+                if (p.Kind != kind || p.Bare || CityOpenings.StateOf(i) != state || p.Sill > 1.3f) continue;
+                if (!Physics.Raycast(World(p, 0f, 1f, 1.6f), Vector3.down, out var hit, 2f) || hit.distance > 1.5f || hit.distance < 0.7f) continue;
+                if (Physics.CheckCapsule(World(p, 0f, 0.9f, 0.9f), World(p, 0f, 1.6f, 2.4f), 0.45f)) continue;
+                if (Physics.CheckCapsule(World(p, 0f, 0.6f, -0.9f), World(p, 0f, 1.5f, -1.6f), 0.4f)) continue;
+                return i;
+            }
+            Assert.Fail($"pas de {kind} {state} dans cette ville");
+            return -1;
+        }
+
+        void Stand(CityPassage p, float z, bool inward = true)
+        {
+            var rig = UnityEngine.Object.FindAnyObjectByType<PlayerInputs>().transform;
+            var cc = rig.GetComponentInChildren<CharacterController>();
+            var at = World(p, 0f, 1f, z);
+            Physics.Raycast(at, Vector3.down, out var ground, 3f);
+            cc.enabled = false;
+            var eye = _p.Eye.position;
+            rig.position += new Vector3(at.x - eye.x, ground.point.y + 0.03f - rig.position.y, at.z - eye.z);
+            Physics.SyncTransforms();
+            cc.enabled = true;
+            _p.LookAt(World(p, 0f, p.Sill > 0.3f ? p.Sill + 0.5f : 1.1f, 0f));
+        }
+
+        float Side(CityPassage p) => p.Local(_p.Eye.position - City.Center).z;
+
+        [UnityTest]
+        public IEnumerator Door_OpensAndCloses_ByHand_AndYieldsToBullets()
+        {
+            yield return Open();
+            int i = Find(OpeningKind.Door, LeafState.Closed);
+            var p = CityOpenings.Get(i);
+            Stand(p, 1.1f);
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual("ouvrir", _p.DoorHint);
+            Assert.IsTrue(Physics.Raycast(World(p, 0.3f, 1.2f, 1.1f), -p.Out, 1.6f), "fermée : elle arrête");
+            _p.Interact();
+            yield return Wait(() => CityOpenings.StateOf(i) == LeafState.Open, 2f, "ouverte à la main");
+            yield return new WaitForSeconds(1f);
+            Assert.IsFalse(Physics.Raycast(World(p, 0f, 1.2f, 1.1f), -p.Out, 1.6f), "ouverte : on passe");
+            CityOpenings.Toggle(i);
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(LeafState.Closed, CityOpenings.StateOf(i));
+            for (int shot = 0; shot < 2; shot++) CityOpenings.ServerPierce(i, 100f, World(p, 0f, 1f, 0f));
+            Assert.AreEqual(LeafState.Closed, CityOpenings.StateOf(i), "deux balles ne suffisent pas");
+            CityOpenings.ServerPierce(i, 100f, World(p, 0f, 1f, 0f));
+            yield return null;
+            Assert.AreEqual(LeafState.Broken, CityOpenings.StateOf(i));
+            CityOpenings.Toggle(i);
+            yield return null;
+            Assert.AreEqual(LeafState.Broken, CityOpenings.StateOf(i), "cassée pour de bon");
+            CityOpenings.ServerRenew();
+            yield return null;
+            Assert.AreEqual(p.Start, CityOpenings.StateOf(i), "nouvelle manche : remise en place");
+        }
+
+        [UnityTest]
+        public IEnumerator Window_RunningGoesThrough_WalkingDoesNot_ClosedOneShatters([Values(LeafState.Open, LeafState.Closed)] LeafState state)
+        {
+            yield return Open();
+            int i = Find(OpeningKind.Window, state);
+            var p = CityOpenings.Get(i);
+            Stand(p, 1.8f);
+            yield return new WaitForSeconds(0.3f);
+            _p.Move = Vector2.up;
+            yield return new WaitForSeconds(1.6f);
+            Assert.Greater(Side(p), 0f, "en marchant, on s'y poste");
+            Assert.AreEqual(state, CityOpenings.StateOf(i));
+            _p.Move = Vector2.zero;
+            Stand(p, 1.8f);
+            yield return new WaitForSeconds(0.2f);
+            _p.Move = Vector2.up;
+            _p.Sprint = true;
+            yield return Wait(() => Side(p) < -0.4f, 4f, "passé de l'autre côté");
+            _p.Sprint = false;
+            _p.Move = Vector2.zero;
+            yield return new WaitForSeconds(1f);
+            Assert.Less(Side(p), -0.3f);
+            Assert.AreEqual(state == LeafState.Open ? LeafState.Open : LeafState.Broken, CityOpenings.StateOf(i));
+            Assert.IsFalse(UnityEngine.Object.FindAnyObjectByType<RigLocomotion>().Vaulting);
+        }
+
+        [UnityTest]
+        public IEnumerator Bullet_BreaksTheGlass()
+        {
+            yield return Open();
+            int i = Find(OpeningKind.Window, LeafState.Closed);
+            var p = CityOpenings.Get(i);
+            CityOpenings.ServerShootGlass(World(p, 0.25f, p.Sill + 0.5f, 5f), -p.Out, 20f);
+            yield return null;
+            Assert.AreEqual(LeafState.Broken, CityOpenings.StateOf(i));
+        }
+
+        [UnityTest]
+        public IEnumerator Bot_PushesAClosedDoor()
+        {
+            yield return Open(1);
+            var bot = UnityEngine.Object.FindAnyObjectByType<Bot>();
+            bot.Blind = true;
+            int i = Find(OpeningKind.Door, LeafState.Closed);
+            var p = CityOpenings.Get(i);
+            Assert.IsTrue(NavMesh.SamplePosition(World(p, 0f, 0.1f, 1.8f), out var from, 1.5f, NavMesh.AllAreas), "sol devant");
+            Assert.IsTrue(NavMesh.SamplePosition(World(p, 0f, 0.1f, -1.6f), out var to, 0.8f, NavMesh.AllAreas), "sol dedans");
+            var agent = bot.GetComponent<NavMeshAgent>();
+            bot.enabled = false; // sinon il va chercher une arme ailleurs
+            bot.ServerPlace(from.position, Quaternion.LookRotation(-p.Out).eulerAngles.y);
+            Assert.IsTrue(agent.SetDestination(to.position));
+            for (float t = 0f; t < 6f && p.Local(bot.transform.position - City.Center).z > -0.8f; t += Time.deltaTime) yield return null;
+            Assert.AreEqual(LeafState.Open, CityOpenings.StateOf(i));
+            Assert.Less(p.Local(bot.transform.position - City.Center).z, -0.5f, "il est entré");
+        }
+
+        [UnityTest]
+        public IEnumerator Duel_ThePlaneReallyCrashes_BreaksGlass_WreckStays()
+        {
+            yield return Open(1); // sans adversaire, personne ne risque rien
+            UnityEngine.Object.FindAnyObjectByType<Bot>().Blind = true;
+            var sky = CitySky.Current;
+            Assert.IsNotNull(sky);
+            sky.Launch(SkyEventKind.Duel, SkyPlan.HitAt - 2f);
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(SkyEventKind.Duel, sky.Playing);
+            Assert.IsNull(sky.WreckOnGround);
+            var me = PlayerAvatar.Local.GetComponent<PlayerHealth>();
+            yield return Wait(() => sky.WreckOnGround, 30f, "chute");
+            Assert.Less(Vector3.Distance(sky.WreckOnGround.transform.position, sky.Site), 0.1f);
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsTrue(me.Alive, "au départ, on ne risque rien");
+            Assert.IsTrue(Physics.CheckSphere(sky.Site + Vector3.up * 0.8f, 1.5f, 1), "on s'abrite derrière");
+            for (int i = 0; i < CityOpenings.Count; i++)
+            {
+                var p = CityOpenings.Get(i);
+                if (p.Kind == OpeningKind.Window && !p.Bare && (City.Center + p.Foot - sky.Site).magnitude < 35f) Assert.AreNotEqual(LeafState.Closed, CityOpenings.StateOf(i), "vitres soufflées");
+            }
+            sky.Launch(SkyEventKind.Duel);
+            yield return null;
+            Assert.AreEqual(SkyEventKind.Patrol, sky.Playing, "un seul avion tombe par ville");
+            Assert.IsTrue(sky.WreckOnGround);
+        }
+    }
+}

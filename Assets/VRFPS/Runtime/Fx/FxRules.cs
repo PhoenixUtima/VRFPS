@@ -167,6 +167,8 @@ namespace VRFPS.Fx
                 };
             if (surface == ImpactSurface.Body) // petite bouffée de poussière sur le tissu, sans marque
                 return new ImpactRecipe(ImpactKind.Dirt, 0, 0, id == WeaponId.Shotgun ? 1 : 3, 0, 0f, 0f, 0f);
+            if (surface == ImpactSurface.Wood) // éclats d'une porte ; pas de marque : elle resterait en l'air quand le battant tourne
+                return new ImpactRecipe(ImpactKind.Dirt, 0, 0, id == WeaponId.Shotgun ? 1 : 3, id == WeaponId.Shotgun ? 2 : 6, 0f, 0f, 0f);
             return id switch
             {
                 WeaponId.Pistol or WeaponId.Smg => new ImpactRecipe(ImpactKind.Dirt, 0, 0, 5, 4, 0f, 0.06f, 8f),

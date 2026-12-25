@@ -11,8 +11,8 @@ namespace VRFPS.Core
     {
         /// <summary>Raideur (1/s) et amortissement du retour : dans l'axe en 0,3 s environ, avec un rien de dépassement.</summary>
         const float Stiffness = 14f, Damping = 0.7f;
-        /// <summary>Écart le plus grand à l'axe (degrés).</summary>
-        public const float MaxAngle = 3.5f;
+        /// <summary>Écart le plus grand à l'axe (degrés) : dans une rotation rapide, le réticule sort du viseur, comme en vrai.</summary>
+        public const float MaxAngle = 11f;
         /// <summary>Élan donné par un changement d'allure (degrés/s par m/s), part d'une rotation perdue, écart par mètre de balancement (degrés).</summary>
         const float StartKick = 42f, TurnShare = 0.34f, GaitDegrees = 62f;
         /// <summary>Le regard peut tourner jusqu'à tant de degrés par seconde sans que l'arme traîne (ajuster son tir), et traîne pleinement à tant.</summary>
@@ -22,8 +22,8 @@ namespace VRFPS.Core
         const float CrouchFactor = 0.6f;
         /// <summary>Épaule, vue de l'œil (m, x du côté de la main de tir) : l'arme pivote autour.</summary>
         static readonly Vector3 Shoulder = new Vector3(0.10f, -0.16f, -0.05f);
-        /// <summary>Glissement en plus du pivot (m par degré, et au plus) : l'œil n'est plus en face, l'ombre mange un bord de la lunette, jamais tout.</summary>
-        const float SlipPerDegree = 0.0055f, MaxSlip = 0.009f;
+        /// <summary>Glissement en plus du pivot (m par degré, et au plus) : l'œil n'est plus en face, l'ombre mange un bord de la lunette, puis tout si on tourne vite.</summary>
+        const float SlipPerDegree = 0.0055f, MaxSlip = 0.03f;
 
         /// <summary>x : à droite, y : en haut (degrés) ; z : vers l'avant (cm).</summary>
         Vector3 _at, _speed;

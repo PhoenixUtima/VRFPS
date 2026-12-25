@@ -153,3 +153,9 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 ## Menus à zoom (2026-12-25, 0.3.4)
 - [ ] Menu ≡ : l'écran de départ se vise bien au laser ; la page qui grandit ne gêne pas.
 - [ ] Accueil : la page grandit sans donner la nausée ; Mise à jour et Quitter s'affichent devant soi.
+
+## Ville vivante (2026-12-25, 0.3.5)
+- [ ] Porte et fenêtre : poser la main sur le battant et serrer pour l'ouvrir ou le fermer ; coup de poing dans une vitre.
+- [ ] Franchir une fenêtre en courant : 0,7 s, sans nausée ; sinon, le dire (à remplacer par un passage plus lent ou un fondu).
+- [ ] Avions et chute : volume sonore supportable, fluidité pendant le feu.
+- [ ] Écran de chargement : les trois mises en page se lisent sur l'écran fixe.

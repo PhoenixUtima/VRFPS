@@ -205,14 +205,27 @@ namespace VRFPS.EditorTools
 
         // ---------- Films ----------
 
+        /// <summary>Brouillon (VRFPS_BROUILLON=1) : quatre images par film, pour juger les cadrages avant de tout tourner.</summary>
+        static bool s_draft;
+
         public static void Films()
         {
+            s_draft = Environment.GetEnvironmentVariable("VRFPS_BROUILLON") == "1";
             if (Directory.Exists(Frames)) Directory.Delete(Frames, true);
             Film(CityStyle.Clearing, DayPreset.Dawn);
             Film(CityStyle.Hamlet, DayPreset.Afternoon);
             Film(CityStyle.Town, DayPreset.Dusk);
             Film(CityStyle.Dense, DayPreset.Afternoon);
             Stand();
+            Flyover(CityStyle.Clearing, DayPreset.Noon);
+            Flyover(CityStyle.Hamlet, DayPreset.Dawn);
+            Flyover(CityStyle.Town, DayPreset.Noon);
+            Flyover(CityStyle.Dense, DayPreset.Dusk);
+            Wreckage(CityStyle.Clearing, DayPreset.Dusk);
+            Lookout(CityStyle.Hamlet, DayPreset.Afternoon);
+            Lookout(CityStyle.Town, DayPreset.Dawn);
+            Wreckage(CityStyle.Dense, DayPreset.MoonNight);
+            Armory();
             Debug.Log("[VRFPS] films OK");
         }
 
@@ -245,6 +258,101 @@ namespace VRFPS.EditorTools
                     // De face, en reculant devant eux.
                     Look(World(lead + run.Way * Mathf.Lerp(5.0f, 4.3f, k) + run.Side * Mathf.Lerp(-0.9f, 0.3f, k), 0.85f), World(lead + run.Way * 0.6f, 1.35f), 44f);
                 }
+            });
+        }
+
+        /// <summary>Deux chasseurs au ras des toits : vus de derrière, puis d'en bas quand ils passent au-dessus.</summary>
+        static void Flyover(CityStyle style, DayPreset hour)
+        {
+            Stage(style, hour);
+            var sky = s_city.GetComponent<CitySky>();
+            var jets = new[] { Object.Instantiate(sky.Jet).transform, Object.Instantiate(sky.Jet).transform };
+            var run = Street(10f);
+            Vector3 way = new Vector3(run.Way.x, 0f, run.Way.y), side = new Vector3(run.Side.x, 0f, run.Side.y), eye = World(run.From, 1.6f), mid = City.Center + Vector3.up * 62f;
+            const float half = Seconds * 0.5f;
+            Shoot(LoadingRules.Film(MapOf(style), 1), (t, dt) =>
+            {
+                bool below = t >= half;
+                float along = below ? (t - half - 1.7f) * 120f : (t - half) * 55f + 20f;
+                for (int i = 0; i < 2; i++)
+                    jets[i].SetPositionAndRotation((below ? eye + Vector3.up * 48f : mid) + way * (along - i * 17f) + side * (i * 13f - 5f) + Vector3.up * (Mathf.Sin(t * 1.3f + i) * 1.5f - i * 3f),
+                        Quaternion.LookRotation(way) * Quaternion.Euler(Mathf.Cos(t * 1.3f) * 2f, 0f, 9f * Mathf.Sin(t * 0.8f + i)));
+                if (!below) Look(jets[0].position - way * Mathf.Lerp(38f, 30f, t / half) + side * 9f + Vector3.up * 10f, jets[0].position + way * 30f - Vector3.up * 12f, 55f);
+                else
+                {
+                    // Le regard les attend, les suit, puis les perd derrière les toits.
+                    float pitch = Mathf.Lerp(-28f, -46f, Mathf.SmoothStep(0f, 1f, (t - half) / 1.7f)) + 26f * Mathf.SmoothStep(0f, 1f, (t - half - 1.9f) / 1.6f);
+                    Look(eye, eye + Quaternion.LookRotation(way) * Quaternion.Euler(pitch, 0f, 0f) * Vector3.forward, 68f);
+                }
+            });
+        }
+
+        /// <summary>Un guetteur à sa fenêtre, vu de la pièce : la caméra s'approche de son épaule, puis le regarde de dehors.</summary>
+        static void Lookout(CityStyle style, DayPreset hour)
+        {
+            Stage(style, hour);
+            var all = CityPassages.Of(s_city.Plan);
+            CityPassage pick = default;
+            float score = float.NegativeInfinity;
+            foreach (var p in all)
+            {
+                if (p.Kind != OpeningKind.Window || p.Bare || p.Start != LeafState.Open || p.Sill > 1.3f || p.Sill < 0.6f || p.Foot.y > 3f) continue;
+                Vector3 inside = City.Center + p.At(0f, 0.3f, -1.7f), out_ = City.Center + p.At(0f, 0.6f, 0.4f);
+                if (Physics.CheckSphere(inside, 0.9f, 1) || Physics.CheckSphere(City.Center + p.At(1.2f, 0.4f, 2.6f), 0.4f, 1)) continue;
+                float free = Physics.Raycast(out_, p.Out, out var hit, 80f, 1) ? hit.distance : 60f;
+                float good = -Mathf.Abs(free - 25f);
+                if (good > score) { score = good; pick = p; }
+            }
+            if (float.IsNegativeInfinity(score)) throw new Exception("[VRFPS] pas de fenêtre pour le guetteur dans " + style);
+            var one = Squad(1)[0];
+            Vector3 At(float x, float y, float z) => City.Center + pick.At(x, y - pick.Sill, z);
+            float yaw = Quaternion.LookRotation(pick.Out).eulerAngles.y;
+            Shoot(LoadingRules.Film(MapOf(style), 2), (t, dt) =>
+            {
+                one.Pose(At(0f, 0f, -0.75f), new Vector2(yaw + 24f * Mathf.Sin(t * 0.55f), 2f), 0.15f + 0.75f * Mathf.SmoothStep(0f, 1f, (t - 2f) / 1.2f), dt);
+                float k = t / Seconds;
+                if (k < 0.55f) Look(At(Mathf.Lerp(1.1f, 0.75f, k / 0.55f), 1.75f, Mathf.Lerp(-2.4f, -1.75f, k / 0.55f)), At(-0.1f, 1.45f, 0.6f), 60f);
+                else Look(At(Mathf.Lerp(1.6f, 1.0f, (k - 0.55f) / 0.45f), 1.5f, 2.7f), At(0f, 1.5f, -0.6f), 42f);
+            });
+        }
+
+        /// <summary>L'avion abattu : deux combattants en font le tour, l'arme haute.</summary>
+        static void Wreckage(CityStyle style, DayPreset hour)
+        {
+            Stage(style, hour);
+            if (!SkyPlan.CrashSite(s_city.Plan, 9, out var site)) throw new Exception("[VRFPS] pas de place pour l'épave dans " + style);
+            var at = new Vector2(site.x, site.z);
+            Object.Instantiate(s_city.GetComponent<CitySky>().Wreck, City.Center + site, Quaternion.Euler(0f, 30f, 0f));
+            var glow = new GameObject("Feu").AddComponent<Light>();
+            glow.color = new Color(1f, 0.48f, 0.16f);
+            glow.range = 24f;
+            glow.transform.position = City.Center + site + new Vector3(0f, 2.2f, 0f);
+            var squad = Squad(2);
+            Shoot(LoadingRules.Film(MapOf(style), 2), (t, dt) =>
+            {
+                glow.intensity = 26f + 9f * Mathf.PerlinNoise(t * 5f, 0.3f);
+                for (int i = 0; i < 2; i++)
+                {
+                    float a = 1.08f - i * 0.26f - t * 0.06f;
+                    Vector2 p = at + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 8.2f, ahead = new Vector2(Mathf.Sin(a), -Mathf.Cos(a));
+                    squad[i].Pose(World(p, 0f), new Vector2(Mathf.Atan2(ahead.x, ahead.y) * Mathf.Rad2Deg + 35f * Mathf.Sin(t * 0.7f + i), 4f), 0.45f, dt);
+                }
+                float turn = 1.15f - t * 0.04f, k = t / Seconds;
+                Look(World(at + new Vector2(Mathf.Cos(turn), Mathf.Sin(turn)) * Mathf.Lerp(15f, 11.5f, k), Mathf.Lerp(3.4f, 1.3f, k)), World(at, 1.5f), 50f);
+            });
+        }
+
+        /// <summary>Le stand, de tout près : la caméra glisse le long de l'arme pendant que le tireur vise.</summary>
+        static void Armory()
+        {
+            Stage(null, DayPreset.Dusk);
+            var one = Squad(1)[0];
+            var feet = new Vector3(SceneBuilder.RigSpawn.x, 0f, SceneBuilder.RigSpawn.z);
+            Shoot(LoadingRules.Film(MatchMap.Range, 1), (t, dt) =>
+            {
+                one.Pose(feet, new Vector2(1.5f * Mathf.Sin(t * 0.6f), 0f), 1f, dt);
+                float k = Mathf.SmoothStep(0f, 1f, t / Seconds);
+                Look(feet + new Vector3(Mathf.Lerp(0.85f, 0.6f, k), 1.6f, Mathf.Lerp(1.15f, -0.25f, k)), feet + new Vector3(0.08f, 1.47f, Mathf.Lerp(0.65f, 0.25f, k)), 38f);
             });
         }
 
@@ -287,6 +395,7 @@ namespace VRFPS.EditorTools
             for (int i = 0; i < Fps * Seconds; i++)
             {
                 at(i * dt, dt);
+                if (s_draft && i % 50 != 25) continue;
                 File.WriteAllBytes($"{folder}/{i:0000}.jpg", Render(1280, 720));
             }
         }

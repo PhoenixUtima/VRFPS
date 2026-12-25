@@ -60,6 +60,12 @@ namespace VRFPS.EditorTools
             var all = new List<Material>();
             foreach (CityMat m in System.Enum.GetValues(typeof(CityMat))) all.Add(Of(m));
             foreach (var m in new[] { CityMat.PlasterCream, CityMat.PlasterOchre, CityMat.PlasterGrey, CityMat.Brick, CityMat.Roof }) Weather(all[(int)m], 11f);
+            // Matières des portes et fenêtres : dessinées par lots.
+            foreach (var m in new[] { CityMat.Wood, CityMat.MetalGreen, CityMat.PaintBlue, CityMat.PaintGreen, CityMat.PaintRed, CityMat.PaintWhite, CityMat.Zinc, CityMat.Dark, CityMat.Glass })
+            {
+                all[(int)m].enableInstancing = true;
+                EditorUtility.SetDirty(all[(int)m]);
+            }
             return all.ToArray();
         }
 
@@ -105,9 +111,12 @@ namespace VRFPS.EditorTools
             var go = new GameObject("City");
             go.AddComponent<NetworkObject>();
             var city = go.AddComponent<City>();
+            go.AddComponent<CityOpenings>();
+            SkyMeshes.Fill(go.AddComponent<CitySky>());
             city.Materials = PieceMaterials();
             city.GroundMaterials = new[] { Weather(Materials.Textured("CityGrass", "GrassDry", 6.5f, Bright(0.74f, 0.8f, 0.66f), normalScale: 0.5f), 61f, 0.5f), Weather(Materials.Textured("CityRoad", "Asphalt", 4f, Color.white), 27f), Materials.Concrete, Materials.Dirt, TreeAssets.LeafMaterial("Grass"), Weather(Materials.Textured("CityRock", "Rock", 7f, Bright(0.62f, 0.6f, 0.57f)), 47f, 0.5f) };
             city.Trees = TreeAssets.All();
+            CarMeshes.Fill(city);
             return city;
         }
 
@@ -160,6 +169,60 @@ namespace VRFPS.EditorTools
             VisualPreview.Shoot(cam, On(m.Road(0.35f), 1.7f), On(m.Road(0.45f), 1.5f), "mont_route", 75f, 1600, 900);
             VisualPreview.Shoot(cam, On(m.Trail(CityMountain.Radius + 4f), 1.7f), On(m.Trail(20f), 1f), "mont_sentier", 75f, 1600, 900);
             VisualPreview.Shoot(cam, On(m.Center - m.Center.normalized * 5f, 1.7f), City.Center - new Vector3(m.Center.x, 0f, m.Center.y), "mont_sommet", 80f, 1600, 900);
+        }
+
+        /// <summary>Voitures, avions, épave et battants, de près (.superpowers/shots).</summary>
+        public static void CaptureWorld()
+        {
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
+            foreach (var root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                if (root.name == "Decor" || root.name == "Range" || root.name == "AmbientDust") root.SetActive(false);
+            var city = Object.FindAnyObjectByType<City>();
+            var plan = new CityPlan(6, CityStyle.Town);
+            city.BuildNow(plan);
+            var cam = VisualPreview.MakeCamera(Color.black);
+            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.farClipPlane = 2000f;
+            cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            VisualPreview.Shoot(cam, City.Center + Vector3.up * 9f, City.Center + Vector3.forward, "warmup", 60f, 64, 64);
+            // Une rangée de voitures au-dessus de tout, sur une dalle.
+            var stage = new Vector3(0f, 150f, 100f);
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = stage + Vector3.down * 0.05f;
+            floor.transform.localScale = new Vector3(60f, 0.1f, 40f);
+            floor.GetComponent<Renderer>().sharedMaterial = Materials.Concrete;
+            for (int i = 0; i < city.Cars.Length; i++)
+            {
+                var car = Object.Instantiate(city.Cars[i], stage + new Vector3(i * 5.4f - 11f, 0f, 0f), Quaternion.Euler(0f, 60f, 0f));
+                var r = car.GetComponentInChildren<MeshRenderer>();
+                var mats = r.sharedMaterials;
+                mats[0] = city.CarPaints[i];
+                r.sharedMaterials = mats;
+                Debug.Log($"[VRFPS] {car.name} : {r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3} triangles, {r.bounds.size}");
+            }
+            VisualPreview.Shoot(cam, stage + new Vector3(0f, 2.6f, -11f), stage + new Vector3(0f, 0.6f, 0f), "autos_avant", 62f, 2000, 800);
+            VisualPreview.Shoot(cam, stage + new Vector3(0f, 2.6f, 11f), stage + new Vector3(0f, 0.6f, 0f), "autos_arriere", 62f, 2000, 800);
+            VisualPreview.Shoot(cam, stage + new Vector3(-9.5f, 1.5f, -4.4f), stage + new Vector3(-11f, 0.7f, 0f), "autos_pres", 55f, 1500, 900);
+            var sky = city.GetComponent<CitySky>();
+            var jet = Object.Instantiate(sky.Jet, stage + Vector3.up * 30f, Quaternion.Euler(-8f, 140f, 35f));
+            VisualPreview.Shoot(cam, stage + new Vector3(8f, 27f, -16f), jet.transform.position, "avion_chasse", 50f, 1500, 900);
+            var cargo = Object.Instantiate(sky.Cargo, stage + Vector3.up * 70f, Quaternion.Euler(0f, 150f, 8f));
+            VisualPreview.Shoot(cam, stage + new Vector3(10f, 55f, -38f), cargo.transform.position, "avion_transport", 50f, 1500, 900);
+            SkyPlan.CrashSite(plan, 9, out var at);
+            Object.Instantiate(sky.Wreck, City.Center + at, Quaternion.Euler(0f, 30f, 0f));
+            VisualPreview.Shoot(cam, City.Center + at + new Vector3(8f, 3f, -9f), City.Center + at + Vector3.up, "epave", 60f, 1500, 900);
+            // Une porte fermée, une fenêtre de chaque sorte.
+            var all = CityPassages.Of(plan);
+            foreach (var (kind, state, name) in new[] { (OpeningKind.Door, LeafState.Closed, "porte_fermee"), (OpeningKind.Door, LeafState.Open, "porte_ouverte"), (OpeningKind.Door, LeafState.Broken, "porte_cassee"),
+                (OpeningKind.Window, LeafState.Closed, "fenetre_fermee"), (OpeningKind.Window, LeafState.Open, "fenetre_ouverte"), (OpeningKind.Window, LeafState.Broken, "fenetre_cassee"), (OpeningKind.Gate, LeafState.Closed, "portail") })
+            {
+                int i = all.FindIndex(p => p.Kind == kind && p.Start == state && !p.Bare && p.Sill < 1.5f);
+                if (i < 0) { Debug.Log("[VRFPS] pas de " + name); continue; }
+                var p = all[i];
+                float far = kind == OpeningKind.Gate ? 7f : 2.6f;
+                VisualPreview.Shoot(cam, City.Center + p.At(0.9f, p.Height * 0.6f, far), City.Center + p.At(0f, p.Height * 0.45f, 0f), name, 60f, 900, 900);
+                if (kind == OpeningKind.Door) VisualPreview.Shoot(cam, City.Center + p.At(-0.7f, 1.5f, -2.8f), City.Center + p.At(0f, 1f, 0f), name + "_dedans", 70f, 900, 900);
+            }
         }
 
         public static void Capture()

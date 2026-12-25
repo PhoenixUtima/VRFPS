@@ -60,3 +60,25 @@ Source : Freesound (versions d'écoute HQ), licence CC0 1.0 (<https://creativeco
 | ShotPistolQuiet_1.wav | ShotPistolQuiet | dérivé de ShotPistol_1.wav | — | — | CC0 1.0 | passe-bas, sans écho, extinction rapide (silencieux) |
 | ShotRifleQuiet_1.wav | ShotRifleQuiet | dérivé de ShotRifle_1.wav | — | — | CC0 1.0 | passe-bas, sans écho, extinction rapide (silencieux) |
 | ShotSniperQuiet_1.wav | ShotSniperQuiet | dérivé de ShotSniper_1.wav | — | — | CC0 1.0 | passe-bas, sans écho, extinction rapide (silencieux) |
+| DoorOpen_1.wav | DoorOpen | Squeaky_Door_Open.wav | N-RAZM | <https://freesound.org/people/N-RAZM/sounds/400327/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| DoorOpen_2.wav | DoorOpen | Creepy Creaky Squaky Door Opening | qubodup | <https://freesound.org/people/qubodup/sounds/752063/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| DoorClose_1.wav | DoorClose | Door shut | TiesWijnen | <https://freesound.org/people/TiesWijnen/sounds/455541/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| GlassBreak_1.wav | GlassBreak | Glass Break | unfa | <https://freesound.org/people/unfa/sounds/221528/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| GlassBreak_2.wav | GlassBreak | Glass Break | avrahamy | <https://freesound.org/people/avrahamy/sounds/141563/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| GlassBreak_3.wav | GlassBreak | Glass.ogg | egomassive | <https://freesound.org/people/egomassive/sounds/536763/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| WoodBreak_1.wav | WoodBreak | Smash.ogg | egomassive | <https://freesound.org/people/egomassive/sounds/536777/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| WoodBreak_2.wav | WoodBreak | Crack of branch 3.wav | deleted_user_2104797 | <https://freesound.org/people/deleted_user_2104797/sounds/164472/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| JetPass_1.wav | JetPass | Fighter Jets Passing Overhead | Nice_Audio | <https://freesound.org/people/Nice_Audio/sounds/420560/> | CC0 1.0 | passage le plus fort, fondus, mono 48 kHz, crête 0.89 |
+| JetPass_2.wav | JetPass | JetFighter01.wav | FullMetalJedi | <https://freesound.org/people/FullMetalJedi/sounds/397165/> | CC0 1.0 | passage le plus fort, fondus, mono 48 kHz, crête 0.89 |
+| PlaneDrone_1.wav | PlaneDrone | Plane flying overhead.wav | gpag1 | <https://freesound.org/people/gpag1/sounds/392486/> | CC0 1.0 | passage le plus fort, fondus, mono 48 kHz, crête 0.89 |
+| Explosion_1.wav | Explosion | Explosion004.wav | klangfabrik | <https://freesound.org/people/klangfabrik/sounds/220062/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| Explosion_2.wav | Explosion | cannon_boom7.wav | ReadeOnly | <https://freesound.org/people/ReadeOnly/sounds/186951/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| AirGuns_1.wav | AirGuns | Distant Machine Gun Firing | qubodup | <https://freesound.org/people/qubodup/sounds/854635/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| DistantBattle_1.wav | DistantBattle | Explosion Distant  | Johnnyfarmer | <https://freesound.org/people/Johnnyfarmer/sounds/209769/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| DistantBattle_2.wav | DistantBattle | Distant Explosion | Qvantor | <https://freesound.org/people/Qvantor/sounds/879283/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| DogBark_1.wav | DogBark | Dogs Barking in Distance_Rural.wav | rvandemark | <https://freesound.org/people/rvandemark/sounds/581478/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| DogBark_2.wav | DogBark | Thuir Distant dog bark - 2025 03 14 00h01 - XY H2N | Sadiquecat | <https://freesound.org/people/Sadiquecat/sounds/792440/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| CrowCall_1.wav | CrowCall | CrowOrRaven1.wav | iwanPlays | <https://freesound.org/people/iwanPlays/sounds/512781/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| CrowCall_2.wav | CrowCall | CrowOrRaven2.wav | iwanPlays | <https://freesound.org/people/iwanPlays/sounds/512780/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| NightLoop_1.wav | NightLoop | Crickets At Night - Raw sound | Defelozedd94 | <https://freesound.org/people/Defelozedd94/sounds/522299/> | CC0 1.0 | boucle 10 s, fondu enchaîné 0,5 s, mono 48 kHz, crête 0.7 |
+| FireLoop_1.wav | FireLoop | Fire Crackling 01.wav | kingsrow | <https://freesound.org/people/kingsrow/sounds/181563/> | CC0 1.0 | boucle 10 s, fondu enchaîné 0,5 s, mono 48 kHz, crête 0.7 |

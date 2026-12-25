@@ -57,8 +57,55 @@ namespace VRFPS.Player
             _bob = next;
         }
 
+        // ---------- Franchir une fenêtre ----------
+
+        VRFPS.Urban.CityOpenings.Vault? _vault;
+        float _vaultFor, _push;
+        Vector3 _vaultAt;
+        /// <summary>En train de passer une fenêtre.</summary>
+        public bool Vaulting => _vault.HasValue;
+
+        Vector3 Feet => transform.TransformPoint(new Vector3(_body.x, 0f, _body.y));
+
+        /// <summary>Avance le passage en cours ; il s'arrête si autre chose a déplacé le joueur (retour au départ).</summary>
+        void Climb(float dt)
+        {
+            var v = _vault.Value;
+            _vaultFor += dt / VRFPS.Core.VaultRules.Seconds;
+            bool moved = (transform.position - _vaultAt).sqrMagnitude > 0.25f;
+            if (!moved) transform.position += v.At(_vaultFor) - Feet;
+            _vaultAt = transform.position;
+            if (!moved && _vaultFor < 1f) return;
+            _vault = null;
+            _vy = 0f;
+            Physics.SyncTransforms();
+            _cc.enabled = true;
+        }
+
+        void OnDisable()
+        {
+            if (!_vault.HasValue) return;
+            _vault = null;
+            _cc.enabled = true;
+        }
+
+        bool StartVault(Vector3 velocity, float height, float dt)
+        {
+            if (!_run.Running || !VRFPS.Urban.CityOpenings.CanVault(Feet, velocity.normalized, height, out var v)) { _push = 0f; return false; }
+            _push += dt;
+            if (_push < v.Hold) return false;
+            _push = 0f;
+            v.Begin();
+            _vault = v;
+            _vaultFor = 0f;
+            _vaultAt = transform.position;
+            _cc.enabled = false;
+            return true;
+        }
+
         void Update()
         {
+            if (_vault.HasValue) { Climb(Time.deltaTime); return; }
             if (!Inputs || !Head || Inputs.Suspended) return;
             float dt = Time.deltaTime;
 
@@ -78,6 +125,7 @@ namespace VRFPS.Player
             var fwd = Forward;
             var right = Vector3.Cross(Vector3.up, fwd);
             var velocity = (fwd * stick.y + right * stick.x) * _run.Update(stick, Inputs.RunPressed, Inputs.RunHeld, true, Speed, dt);
+            if (StartVault(velocity, headLocal.y, dt)) return;
             _vy = _cc.isGrounded ? -1f : _vy - Gravity * dt;
             _cc.Move((velocity + Vector3.up * _vy) * dt);
 

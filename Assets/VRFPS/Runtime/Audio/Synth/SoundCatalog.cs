@@ -193,6 +193,27 @@ namespace VRFPS.Audio.Synth
                 Volume = 0.45f, MinDistance = 1.5f, MaxDistance = 25f, PitchJitter = 0.06f, VolumeJitter = 0.15f, Importance = 35, MaxInstances = 6, // 10 joueurs et bots
             });
 
+            // ---------- Alentours ----------
+            SoundDef Around(SoundId id, string folder, float duration, Action<float[], int, Rng> render, float volume, float near, float far, int importance, int instances = 2) =>
+                new SoundDef { Id = id, Folder = folder, Duration = duration, Render = render, Volume = volume, MinDistance = near, MaxDistance = far, PitchJitter = 0.05f, VolumeJitter = 0.12f, Importance = importance, MaxInstances = instances };
+            list.Add(Around(SoundId.DogBark, "Ambience", 1.2f, (b, v, r) => WorldSynth.Bark(b, r), 0.35f, 14f, 220f, 18, 1));
+            list.Add(Around(SoundId.CrowCall, "Ambience", 1f, (b, v, r) => WorldSynth.Caw(b, r), 0.3f, 12f, 200f, 18));
+            list.Add(Around(SoundId.DistantBattle, "Ambience", 6f, (b, v, r) => WorldSynth.Rumble(b, r), 0.8f, 150f, 1500f, 25));
+            var night = Around(SoundId.NightLoop, "Ambience", 10f, (b, v, r) => WorldSynth.Crickets(b, r), 0.09f, 1f, 10f, 100, 1);
+            (night.Loop, night.Spatial, night.Peak) = (true, false, 0.7f);
+            list.Add(night);
+            list.Add(Around(SoundId.DoorOpen, "World", 1f, (b, v, r) => WorldSynth.Creak(b, r), 0.55f, 2f, 45f, 60));
+            list.Add(Around(SoundId.DoorClose, "World", 0.6f, (b, v, r) => WorldSynth.Thud(b, r), 0.6f, 2.5f, 55f, 60));
+            list.Add(Around(SoundId.GlassBreak, "World", 1.4f, (b, v, r) => WorldSynth.Glass(b, r), 0.8f, 5f, 140f, 80, 4));
+            list.Add(Around(SoundId.WoodBreak, "World", 0.8f, (b, v, r) => WorldSynth.Splinter(b, r), 0.75f, 4f, 110f, 75, 3));
+            list.Add(Around(SoundId.JetPass, "Sky", 8f, (b, v, r) => WorldSynth.Jet(b, r), 0.9f, 140f, 2500f, 92));
+            list.Add(Around(SoundId.PlaneDrone, "Sky", 10f, (b, v, r) => WorldSynth.Drone(b, r), 0.9f, 140f, 2500f, 92));
+            list.Add(Around(SoundId.AirGuns, "Sky", 1f, (b, v, r) => WorldSynth.Guns(b, r), 0.8f, 90f, 1500f, 70));
+            list.Add(Around(SoundId.Explosion, "Sky", 4f, (b, v, r) => WorldSynth.Boom(b, r), 1f, 45f, 2000f, 98));
+            var fire = Around(SoundId.FireLoop, "Sky", 10f, (b, v, r) => WorldSynth.Fire(b, r), 0.6f, 5f, 90f, 60, 1);
+            (fire.Loop, fire.Peak) = (true, 0.7f);
+            list.Add(fire);
+
             return list;
         }
     }

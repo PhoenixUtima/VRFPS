@@ -10,21 +10,21 @@ namespace VRFPS.Audio
     /// <summary>
     /// Lecteur des sons, créé tout seul au chargement de la scène (aucun objet de scène à câbler).
     /// <list type="bullet">
-    /// <item>Pool de 23 AudioSource + 1 source dédiée au vent (24 voix au plus), limite par importance (VoiceAllocator).</item>
+    /// <item>Pool de 23 AudioSource + 2 sources dédiées au vent et à la nuit (25 voix au plus), limite par importance (VoiceAllocator).</item>
     /// <item>Spatialisation 3D (spatialBlend 1, atténuation logarithmique réglée par son), passe-bas selon la distance
     /// à l'auditeur, recalculé chaque image ; pas d'effet Doppler (la tête bouge trop en VR).</item>
     /// <item>File de sons différés : retard de propagation (distance / 343 m/s), séquences de rechargement,
     /// pompe et verrou après le tir, douilles.</item>
     /// <item>Branché sur les événements du jeu : WeaponFiring.AnyShot / AnyImpact / AnyDryFire /
     /// AnyFireModeChanged, Target.AnyDownChanged ; observe la prise de l'arme et le viseur du joueur local.</item>
-    /// <item>Ambiance : vent en boucle (2D), oiseaux au hasard autour du stand, pas sur le gravier selon la marche de la tête.</item>
+    /// <item>Ambiance : vent en boucle (2D), oiseaux ou grillons selon l'heure, chiens et grondement du front en ville, étouffés sous un toit ; pas sur le gravier selon la marche de la tête.</item>
     /// </list>
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class SfxPlayer : MonoBehaviour
     {
-        /// <summary>Une voix est réservée au vent.</summary>
-        public const int PoolSize = Sfx.MaxVoices - 1;
+        /// <summary>Deux voix sont réservées au vent et aux bruits de la nuit.</summary>
+        public const int PoolSize = Sfx.MaxVoices - 2;
         /// <summary>Retard ajouté à la chute d'une cible : la plaque met environ 0,1 s à basculer.</summary>
         public const float FallDelay = 0.08f;
         const float ImpactMergeSeconds = 0.06f, ImpactMergeMeters = 0.6f;
@@ -88,8 +88,10 @@ namespace VRFPS.Audio
         SoundBank _bank;
         Voice[] _voices;
         VoiceAllocator _alloc;
-        AudioSource _wind;
+        AudioSource _wind, _night;
         bool _windStarted;
+        float _dark, _indoors, _nextRoof, _nextFar, _nextDog;
+        bool _roof;
         readonly List<Cue> _cues = new List<Cue>();
         readonly Dictionary<SoundId, int> _lastVariant = new Dictionary<SoundId, int>();
         readonly System.Random _rng = new System.Random();
@@ -164,12 +166,20 @@ namespace VRFPS.Audio
                 lp.enabled = false;
                 _voices[i] = new Voice { Source = src, LowPass = lp };
             }
-            _wind = gameObject.AddComponent<AudioSource>();
-            _wind.playOnAwake = false;
-            _wind.loop = true;
-            _wind.spatialBlend = 0f;
-            _wind.priority = 0;
+            AudioSource Bed()
+            {
+                var a = gameObject.AddComponent<AudioSource>();
+                a.playOnAwake = false;
+                a.loop = true;
+                a.spatialBlend = 0f;
+                a.priority = 0;
+                return a;
+            }
+            _wind = Bed();
+            _night = Bed();
             _nextBird = Time.time + Range(4f, 10f);
+            _nextFar = Time.time + Range(8f, 25f);
+            _nextDog = Time.time + Range(12f, 40f);
         }
 
         void OnEnable()
@@ -381,8 +391,8 @@ namespace VRFPS.Audio
                 if (r.surface == info.Surface && (r.pos - info.Point).sqrMagnitude < ImpactMergeMeters * ImpactMergeMeters)
                     return; // les plombs groupés d'une même cartouche ne sonnent qu'une fois
             _recentImpacts.Add((now, info.Point, info.Surface));
-            var id = info.Surface == ImpactSurface.Steel ? SoundId.SteelDing : SoundId.ImpactDirt;
-            PlayPropagated(id, info.Point, info.Weapon == WeaponId.Shotgun ? 0.8f : 1f);
+            var id = info.Surface == ImpactSurface.Steel ? SoundId.SteelDing : info.Surface == ImpactSurface.Wood ? SoundId.WoodBreak : SoundId.ImpactDirt;
+            PlayPropagated(id, info.Point, info.Surface == ImpactSurface.Wood ? 0.35f : info.Weapon == WeaponId.Shotgun ? 0.8f : 1f);
         }
 
         void OnDryFire(WeaponFiring f, WeaponId weapon) => PlayNow(SoundId.DryFire, WeaponTransform(f, weapon).position, 1f, true, 1f);
@@ -461,10 +471,20 @@ namespace VRFPS.Audio
         void Ambience(float now, Vector3 listener)
         {
             bool want = Sfx.AmbienceEnabled && _bank;
+            // Sous un toit, le dehors s'étouffe ; la nuit, les grillons remplacent les oiseaux.
+            if (now >= _nextRoof)
+            {
+                _nextRoof = now + 0.4f;
+                _roof = Physics.Raycast(listener, Vector3.up, 9f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            }
+            _indoors = Mathf.MoveTowards(_indoors, _roof ? 1f : 0f, Time.deltaTime * 1.6f);
+            bool dark = VRFPS.Range.TimeOfDay.Current && VRFPS.Range.TimeOfDay.Current.Applied >= DayPreset.Dusk;
+            _dark = Mathf.MoveTowards(_dark, dark ? 1f : 0f, Time.deltaTime * 0.5f);
+            Night(want);
             var wind = want ? _bank.Get(SoundId.WindLoop) : null;
             if (wind != null && wind.Clips.Length > 0 && wind.Clips[0])
             {
-                _wind.volume = wind.Volume * Sfx.MasterVolume;
+                _wind.volume = wind.Volume * Sfx.MasterVolume * Mathf.Lerp(1f, 0.35f, _indoors);
                 if (!_windStarted)
                 {
                     _windStarted = true;
@@ -482,11 +502,39 @@ namespace VRFPS.Audio
                 _wind.Stop();
             }
 
-            if (!want || now < _nextBird) return;
-            _nextBird = now + Range(7f, 20f);
-            float angle = Range(0f, Mathf.PI * 2f), radius = Range(25f, 60f);
-            var pos = listener + new Vector3(Mathf.Cos(angle) * radius, Range(5f, 14f), Mathf.Sin(angle) * radius);
-            PlayNow(SoundId.BirdCall, pos, 1f, true, 1f);
+            if (!want) return;
+            if (now >= _nextBird)
+            {
+                _nextBird = now + Range(7f, 20f);
+                if (!dark) PlayNow(_rng.Next(4) == 0 ? SoundId.CrowCall : SoundId.BirdCall, Around(listener, 25f, 60f, 5f, 14f), 1f - 0.5f * _indoors, true, 1f);
+            }
+            if (!VRFPS.Urban.City.Playing) return;
+            if (now >= _nextDog)
+            {
+                _nextDog = now + Range(35f, 100f);
+                PlayNow(SoundId.DogBark, Around(listener, 70f, 130f, 0f, 2f), 1f - 0.4f * _indoors, true, 1f);
+            }
+            // Le front n'est pas loin : on l'entend gronder derrière les collines.
+            if (now < _nextFar) return;
+            _nextFar = now + Range(28f, 80f);
+            PlayNow(SoundId.DistantBattle, Around(listener, 420f, 650f, 5f, 20f), 1f - 0.4f * _indoors, true, 1f);
+        }
+
+        Vector3 Around(Vector3 center, float near, float far, float low, float high)
+        {
+            float angle = Range(0f, Mathf.PI * 2f), radius = Range(near, far);
+            return center + new Vector3(Mathf.Cos(angle) * radius, Range(low, high), Mathf.Sin(angle) * radius);
+        }
+
+        void Night(bool want)
+        {
+            var e = want && _dark > 0f ? _bank.Get(SoundId.NightLoop) : null;
+            if (e == null || e.Clips.Length == 0 || !e.Clips[0]) { if (_night.isPlaying) _night.Stop(); return; }
+            _night.volume = e.Volume * Sfx.MasterVolume * _dark * Mathf.Lerp(1f, 0.3f, _indoors);
+            if (_night.isPlaying) return;
+            _night.clip = e.Clips[0];
+            _night.time = Range(0f, _night.clip.length * 0.9f);
+            _night.Play();
         }
 
         void Footsteps()

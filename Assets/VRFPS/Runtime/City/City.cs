@@ -31,6 +31,10 @@ namespace VRFPS.Urban
         public Material[] GroundMaterials;
         [Tooltip("Arbres : TreeKind × CityPlan.TreeModels.")]
         public GameObject[] Trees;
+        [Tooltip("Voitures puis camionnettes (CityDetail.CarModels, VanModels) ; leurs peintures ; tôle brûlée.")]
+        public GameObject[] Cars;
+        public Material[] CarPaints;
+        public Material Burnt;
 
         public static City Current { get; private set; }
         public CityPlan Plan { get; private set; }
@@ -247,12 +251,14 @@ namespace VRFPS.Urban
                 var at = new Vector3(p.Ground.Center.x, p.Y, p.Ground.Center.y);
                 var turn = Quaternion.FromToRotation(Vector3.up, p.Up) * Quaternion.Euler(0f, p.Ground.Yaw, 0f);
                 Put(p.Kind.ToString(), p.Pieces, at, turn, !CityDetail.Replaces(p.Kind));
-                Dress(CityDetail.Of(p), at, turn);
+                if (p.Kind == PropKind.Car || p.Kind == PropKind.Van) Park(p, at, turn);
+                else Dress(CityDetail.Of(p), at, turn);
                 yield return null;
             }
             for (int i = 0; i < plan.Spawns.Count; i++) Put("Départ", CityShelter.Of(plan.Seed + i), plan.Spawns[i].Position, Quaternion.Euler(0f, plan.Spawns[i].Yaw, 0f));
             Put("Rues", CityDetail.Streets(plan), Vector3.zero, Quaternion.identity);
             yield return null;
+            if (TryGetComponent<CityOpenings>(out var openings)) foreach (var _ in openings.Raise(plan, _root)) yield return null;
             foreach (var _ in mesher.Build(_root, Materials, _owned)) yield return null;
             foreach (var _ in CityGrass.Build(grass, _root, GroundMaterials[4], _owned)) yield return null;
             foreach (var t in plan.Trees)
@@ -262,6 +268,22 @@ namespace VRFPS.Urban
             }
             foreach (var t in Horizon(plan.Seed)) Plant(t);
             Fence();
+        }
+
+        void Park(CityProp p, Vector3 at, Quaternion turn)
+        {
+            var (model, paint) = CityDetail.CarLook(p);
+            var go = Instantiate(Cars[(p.Kind == PropKind.Van ? CityDetail.CarModels : 0) + model], _root);
+            go.transform.localPosition = at;
+            go.transform.localRotation = turn;
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                    if (paint < 0) mats[i] = Burnt;
+                    else if (mats[i] == CarPaints[0]) mats[i] = CarPaints[paint];
+                r.sharedMaterials = mats;
+            }
         }
 
         void Plant(CityTree t)

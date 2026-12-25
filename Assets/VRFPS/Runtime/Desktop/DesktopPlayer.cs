@@ -22,6 +22,7 @@ namespace VRFPS.Desktop
         public const float MaxPitch = 85f;
         /// <summary>L'arme a du poids : en bougeant, elle n'est pas parfaitement dans l'axe de l'œil.</summary>
         readonly WeaponWeight _weight = new WeaponWeight();
+        RigLocomotion _walk;
         const float ToastSeconds = 2.5f;
 
         // Main qui porte un objet ou montre un écran, par rapport aux yeux (x du côté de la main).
@@ -276,6 +277,8 @@ namespace VRFPS.Desktop
             if (_frozen) return;
             _pad.Move = Vector2.ClampMagnitude(Move, 1f);
             _pad.Run = Sprint && !Crouch && !Aim;
+            if (!_walk) _walk = FindAnyObjectByType<RigLocomotion>();
+            if (_walk) _walk.Speed = Sprint && Aim && !Crouch ? RunRules.AimedHurry : RunRules.Walk;
             if (Inspecting && (!_view || Aim)) Inspecting = false;
             _inspect = Mathf.MoveTowards(_inspect, Inspecting || Reloading || Bagging ? 1f : 0f, dt / InspectSeconds);
             StepCant(dt);

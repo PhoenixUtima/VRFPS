@@ -22,7 +22,7 @@ namespace VRFPS.Desktop
         }
         public static void Forget() => s_forced = null;
 
-        public float AimFactor = 0.45f;
+        public float AimFactor = 0.7f;
         public DesktopPlayer Player;
         public readonly TouchPad Pad = new TouchPad();
 
@@ -180,7 +180,7 @@ namespace VRFPS.Desktop
             foreach (var s in Pad.Spots)
             {
                 if (hands && s.Button != Closer) continue;
-                string name = hands ? "FERMER" : s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : Names[(int)s.Button];
+                string name = hands ? "FERMER" : s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : Names[(int)s.Button];
                 bool lit = Pad.Holds(s.Button) || (s.Button == TouchButton.Aim && Pad.Aim) || (s.Button == TouchButton.Crouch && Player.Crouch);
                 var tint = s.Button == TouchButton.Fire ? new Color(0.75f, 0.12f, 0.08f) : new Color(0.05f, 0.07f, 0.09f);
                 Round(s.Center, s.Radius * 1.05f, new Color(1f, 1f, 1f, 0.22f)); // liseré clair : visible sur un fond sombre

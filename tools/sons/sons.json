@@ -318,5 +318,109 @@
   "min": 0.1,
   "max": 1.5,
   "far": false
+ },
+ {
+  "id": "DoorOpen",
+  "fr": "Porte en bois qui s'ouvre",
+  "q": "wooden door open",
+  "min": 0.3,
+  "max": 4,
+  "far": false
+ },
+ {
+  "id": "DoorClose",
+  "fr": "Porte en bois qui se ferme",
+  "q": "wooden door close",
+  "min": 0.2,
+  "max": 3,
+  "far": false
+ },
+ {
+  "id": "GlassBreak",
+  "fr": "Vitre qui se brise",
+  "q": "window glass break",
+  "min": 0.4,
+  "max": 4,
+  "far": false
+ },
+ {
+  "id": "WoodBreak",
+  "fr": "Planches qui éclatent",
+  "q": "wood break crack",
+  "min": 0.3,
+  "max": 3,
+  "far": false
+ },
+ {
+  "id": "JetPass",
+  "fr": "Avion de chasse qui passe bas",
+  "q": "fighter jet flyby",
+  "min": 5,
+  "max": 30,
+  "far": false
+ },
+ {
+  "id": "Explosion",
+  "fr": "Grosse explosion",
+  "q": "big explosion",
+  "min": 1.5,
+  "max": 10,
+  "far": false
+ },
+ {
+  "id": "AirGuns",
+  "fr": "Rafale de canon d'avion",
+  "q": "machine gun burst distant",
+  "min": 0.5,
+  "max": 6,
+  "far": false
+ },
+ {
+  "id": "DistantBattle",
+  "fr": "Combat au loin, artillerie",
+  "q": "distant artillery explosion",
+  "min": 2,
+  "max": 15,
+  "far": false
+ },
+ {
+  "id": "DogBark",
+  "fr": "Chien qui aboie au loin",
+  "q": "dog bark distant",
+  "min": 0.5,
+  "max": 8,
+  "far": false
+ },
+ {
+  "id": "CrowCall",
+  "fr": "Corbeau",
+  "q": "crow call",
+  "min": 0.4,
+  "max": 6,
+  "far": false
+ },
+ {
+  "id": "NightLoop",
+  "fr": "Grillons la nuit",
+  "q": "crickets night",
+  "min": 12,
+  "max": 300,
+  "far": false
+ },
+ {
+  "id": "FireLoop",
+  "fr": "Feu qui crépite",
+  "q": "fire crackling",
+  "min": 12,
+  "max": 300,
+  "far": false
+ },
+ {
+  "id": "PlaneDrone",
+  "fr": "Avion à hélices au loin",
+  "q": "propeller plane drone",
+  "min": 12,
+  "max": 120,
+  "far": false
  }
 ]
