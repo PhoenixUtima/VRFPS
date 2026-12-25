@@ -604,6 +604,9 @@ namespace VRFPS.Urban
                     toBag = mags && mags.Mirror.ChestShells >= BandolierLayout.Capacity;
                     ok = mags && (!toBag || room > 0);
                     break;
+                case LootKind.Grenade:
+                    ok = loadout.TryGetComponent<PlayerGrenades>(out var pouch) && pouch.HasRoom((GrenadeKind)item.What);
+                    break;
                 default:
                     room = bag && bag.RoomFor((AmmoType)item.What) ? 1 : 0;
                     toBag = mags && mags.Mirror.PouchCount((AmmoType)item.What) >= ChestLayout.PouchCapacity;
@@ -634,6 +637,7 @@ namespace VRFPS.Urban
             var n = _items[index];
             var mags = client.PlayerObject.GetComponent<PlayerMagazines>();
             if (n.Kind == LootKind.Rounds) return;
+            if (n.Kind == LootKind.Grenade && !client.PlayerObject.GetComponent<PlayerGrenades>().ServerGive((GrenadeKind)n.What)) return;
             if (n.Kind == LootKind.Magazine && !mags.ServerGiveMag((AmmoType)n.What, bagRoom > 0, n.Left)) return;
             if (n.Kind == LootKind.Shells && !mags.ServerGiveShells(LootRules.ShellsPerBox, Mathf.Min(bagRoom, LootRules.ShellsPerBox))) return;
             n.Taken = true;
@@ -816,6 +820,7 @@ namespace VRFPS.Urban
                     if (body) body.localRotation = Quaternion.Euler(0f, 90f, 90f);
                     break;
                 case LootKind.Rounds: body = OpenBox(look, (AmmoType)n.What, root.transform, local.GetComponent<LooseRounds>()); break;
+                case LootKind.Grenade: body = GrenadeModel.Build((GrenadeKind)n.What, root.transform); break;
                 default: body = Box("Boîte", _red, Vector3.zero, new Vector3(0.17f, 0.07f, 0.12f), root.transform, false).transform; break;
             }
             if (!body) return;

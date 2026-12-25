@@ -36,7 +36,7 @@ namespace VRFPS.Desktop
             {
                 // Souris libre : rien ne bouge ; un clic dans la fenêtre la reprend (sans tirer).
                 Player.Arms[0] = Player.Arms[1] = null;
-                Player.FireOther = false;
+                Player.FireOther = false; Player.Throw = null;
                 Player.Move = Vector2.zero;
                 Player.Fire = Player.Aim = Player.Sprint = false;
                 if (Application.isFocused && mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
@@ -53,7 +53,7 @@ namespace VRFPS.Desktop
             Cursor.lockState = CursorLockMode.None;
             _handsOn = true;
             Player.Arms[0] = Player.Arms[1] = null;
-            Player.FireOther = false;
+            Player.FireOther = false; Player.Throw = null;
             Player.Fire = Player.Aim = Player.Sprint = false;
             Player.Move = Walk(keys, mouse);
             var at = mouse.position.ReadValue();
@@ -78,7 +78,7 @@ namespace VRFPS.Desktop
             if (Player.Frozen)
             {
                 Player.Move = Vector2.zero;
-                Player.Fire = Player.FireOther = Player.Aim = Player.Sprint = false;
+                Player.Fire = Player.FireOther = Player.Aim = Player.Sprint = false; Player.Throw = null;
                 return;
             }
             Player.Move = Walk(keys, mouse);
@@ -88,6 +88,7 @@ namespace VRFPS.Desktop
             Player.FireOther = Held(GameKey.Aim) && Player.TwoGuns; // une arme par main : le bouton de visée tire la seconde
             if (Pressed(GameKey.Crouch)) Player.Crouch = !Player.Crouch;
 
+            Player.Throw = Held(GameKey.Frag) ? GrenadeKind.Frag : Held(GameKey.Smoke) ? GrenadeKind.Smoke : (GrenadeKind?)null;
             if (Pressed(GameKey.Slot1)) Draw(WeaponLocation.BackRight);
             if (Pressed(GameKey.Slot2)) Draw(WeaponLocation.BackLeft);
             if (Pressed(GameKey.Slot3)) Draw(WeaponLocation.Thigh);

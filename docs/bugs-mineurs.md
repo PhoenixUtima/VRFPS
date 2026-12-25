@@ -57,3 +57,5 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 
 - **Bot arrêté en route (0.3.7, vu une fois le 2026-12-25, cause inconnue).** Essai `Survival_BotsAreBenched_ThenComeForThePlayer`, ville 1561293967 : un bot sur trois reste à (-72.05, 1.59, 82.66), au premier étage d'un immeuble, 240 s de jeu. Pas reproduit : l'essai repasse deux fois (17 s), 278 pièces sur 278 ont un chemin complet jusqu'au joueur, 92 trajets depuis les étages aboutissent (une partie depuis cet immeuble). Écartés : meuble qui ferme un passage, recherche d'arme, cible gardée. L'essai écrit maintenant l'état du bot s'il échoue de nouveau.
 - 2026-12-25 (0.3.8) : sur une tablette 4:3, la barre de la page « Boutons » recouvre TIRER G.
+- 2026-12-25 (0.3.9) : chaque machine calcule le vol d'une grenade ; deux joueurs peuvent la voir finir à des endroits un peu différents. L'hôte seul blesse.
+- 2026-12-25 (0.3.9) : la fumée du fumigène se coupe net là où elle touche le sol.

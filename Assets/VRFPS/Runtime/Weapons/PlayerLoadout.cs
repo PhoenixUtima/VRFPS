@@ -180,6 +180,7 @@ namespace VRFPS.Weapons
                 if (o.OwnerPlayer == OwnerClientId) o.NetworkObject.Despawn(true);
             var mags = GetComponent<PlayerMagazines>();
             if (mags) mags.ServerStartKit();
+            if (TryGetComponent<PlayerGrenades>(out var grenades)) grenades.ServerStartKit();
             StartKitRpc((byte)main, (byte)optic, suppressed);
             if (!mags || main == WeaponId.Pistol) return;
             var ammo = WeaponCatalog.Get(main).Ammo;

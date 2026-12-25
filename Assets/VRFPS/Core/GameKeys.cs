@@ -4,17 +4,17 @@ namespace VRFPS.Core
     public enum GameKey : byte
     {
         Forward, Back, Left, Right, Run, Crouch, Fire, Aim, Reload, Cycle,
-        Slot1, Slot2, Slot3, Interact, Drop, Bag, Inspect, Optic, Mode, BoltCatch, LeftHand,
+        Slot1, Slot2, Slot3, Interact, Drop, Bag, Inspect, Optic, Mode, BoltCatch, LeftHand, Frag, Smoke,
     }
 
     /// <summary>Une touche par commande. Choisir une touche déjà prise échange les deux : aucune commande n'est jamais perdue.</summary>
     public sealed class KeyChoices
     {
-        public const int Count = 21;
+        public const int Count = 23;
         public static readonly string[] Names =
         {
             "Avancer", "Reculer", "Aller à gauche", "Aller à droite", "Courir", "S'accroupir", "Tirer", "Viser", "Recharger", "Actionner la culasse",
-            "Arme du dos, droite", "Arme du dos, gauche", "Pistolet", "Prendre, main droite", "Lâcher", "Inventaire", "Voir l'arme de près", "Ôter le viseur", "Mode de tir", "Arrêtoir de culasse", "Prendre, main gauche",
+            "Arme du dos, droite", "Arme du dos, gauche", "Pistolet", "Prendre, main droite", "Lâcher", "Inventaire", "Voir l'arme de près", "Ôter le viseur", "Mode de tir", "Arrêtoir de culasse", "Prendre, main gauche", "Lancer une grenade", "Lancer un fumigène",
         };
 
         /// <summary>Numéro de la touche A (Key.A).</summary>

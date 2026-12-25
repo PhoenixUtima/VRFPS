@@ -1586,6 +1586,7 @@ GameObject:
   - component: {fileID: 1664080442513128758}
   - component: {fileID: 5051098554765565680}
   - component: {fileID: 5662429748124562257}
+  - component: {fileID: 3170438845454258844}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -2089,6 +2090,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 10ddcf7666da37a4c92ef670c4bf296c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Combat.PlayerHealth
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &3170438845454258844
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3f289ed59491e14396e2da62100e9c1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.PlayerGrenades
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &8501050505238767569
 GameObject:

@@ -525,6 +525,31 @@ namespace VRFPS.Fx
                 }
         }
 
+        /// <summary>Explosion : terre, éclats et étincelles projetés tout autour.</summary>
+        public void Debris(Vector3 at, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var way = Random.insideUnitSphere;
+                way.y = Mathf.Abs(way.y) + 0.15f;
+                var ep = new ParticleSystem.EmitParams
+                {
+                    position = at + way * 0.2f,
+                    velocity = way * Random.Range(4f, 13f),
+                    startSize = Random.Range(0.02f, 0.07f),
+                    startLifetime = Random.Range(0.9f, 1.8f),
+                    rotation = Random.Range(0f, 360f),
+                    startColor = ClodColor,
+                };
+                if (_clods) _clods.Emit(ep, 1);
+                ep.startSize = Random.Range(0.012f, 0.03f);
+                ep.velocity = way * Random.Range(9f, 24f);
+                ep.startLifetime = Random.Range(0.2f, 0.6f);
+                ep.startColor = SparkColor;
+                if (_sparks) _sparks.Emit(ep, 1);
+            }
+        }
+
         void PlaceMark(in ImpactInfo info, Vector3 n, in ImpactRecipe r, float now)
         {
             var p = info.Point;

@@ -470,6 +470,22 @@ namespace VRFPS.Urban
             return true;
         }
 
+        /// <summary>Hôte : une explosion renverse les meubles debout autour d'elle, sauf derrière un mur.</summary>
+        public static void ServerBlast(Vector3 at, float reach)
+        {
+            if (!Up) return;
+            for (int i = 0, tipped = 0; i < Current._all.Inside && tipped < 6; i++)
+            {
+                var kind = Current._all.Get(i).Kind;
+                if (!FurnitureMoves.Tips(kind) || (Current._all.Home(i).position - at).sqrMagnitude > 400f) continue;
+                var (pose, tip) = Where(i);
+                var way = pose.position + Vector3.up * 0.5f - at;
+                if (tip != FurnitureTip.Up || way.magnitude > reach) continue;
+                if (Ballistics.Scenery(at, way.normalized, way.magnitude, out var hit) && !(Current._all.Find(hit.collider, out _, out int first) && first == i)) continue;
+                if (Tip(i, Vector3.ProjectOnPlane(way, Vector3.up))) tipped++;
+            }
+        }
+
         // ---------- Où il tient ----------
 
         /// <summary>

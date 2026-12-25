@@ -154,47 +154,15 @@ namespace VRFPS.Urban
         {
             _root = new GameObject("Ciel").transform;
             var lib = FxLibrary.Load();
-            Material Of(ParticleSystem ps) => ps ? ps.GetComponent<ParticleSystemRenderer>().sharedMaterial : null;
-            _smoke = Emitter("Fumée", Of(lib ? lib.Smoke : null), 900, true);
-            _fire = Emitter("Feu", Of(lib ? lib.Glow : null), 400, false);
-            _tracers = Emitter("Traceuses", Of(lib ? lib.Glow : null), 120, false);
+            _smoke = Puffs.Emitter("Fumée", _root, lib ? lib.Smoke : null, 900, true);
+            _fire = Puffs.Emitter("Feu", _root, lib ? lib.Glow : null, 400, false);
+            _tracers = Puffs.Emitter("Traceuses", _root, lib ? lib.Glow : null, 120, false);
             var r = _tracers.GetComponent<ParticleSystemRenderer>();
             r.renderMode = ParticleSystemRenderMode.Stretch;
             r.velocityScale = 0.03f;
             r.lengthScale = 2f;
             _engine = Voice(140f, 2500f);
             _flames = Voice(5f, 90f);
-        }
-
-        ParticleSystem Emitter(string name, Material look, int most, bool fades)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(_root, false);
-            var ps = go.AddComponent<ParticleSystem>();
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = ps.main;
-            main.startSpeed = 0f;
-            main.maxParticles = most;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            var em = ps.emission;
-            em.rateOverTime = 0f;
-            var shape = ps.shape;
-            shape.enabled = false;
-            var size = ps.sizeOverLifetime;
-            size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, fades ? AnimationCurve.EaseInOut(0f, 0.35f, 1f, 1f) : AnimationCurve.EaseInOut(0f, 1f, 1f, 0.25f));
-            var tint = ps.colorOverLifetime;
-            tint.enabled = true;
-            var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.08f), new GradientAlphaKey(0.75f, 0.5f), new GradientAlphaKey(0f, 1f) });
-            tint.color = g;
-            var r = go.GetComponent<ParticleSystemRenderer>();
-            if (look) r.sharedMaterial = look;
-            r.maxParticleSize = 3f;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            ps.Play();
-            return ps;
         }
 
         AudioSource Voice(float near, float far)
@@ -217,10 +185,9 @@ namespace VRFPS.Urban
             return e?.Clips != null && e.Clips.Length > 0 ? e.Clips[Random.Range(0, e.Clips.Length)] : null;
         }
 
-        static void Puff(ParticleSystem ps, Vector3 at, Vector3 velocity, float size, float life, Color32 color) =>
-            ps.Emit(new ParticleSystem.EmitParams { position = at, velocity = velocity, startSize = size, startLifetime = life, rotation = Random.Range(0f, 360f), startColor = color }, 1);
+        static void Puff(ParticleSystem ps, Vector3 at, Vector3 velocity, float size, float life, Color32 color) => Puffs.Puff(ps, at, velocity, size, life, color);
 
-        static readonly Color32 Soot = new Color32(38, 36, 34, 235), Flame = new Color32(255, 150, 60, 255), Hot = new Color32(255, 220, 150, 255), Tracer = new Color32(255, 190, 110, 255);
+        static readonly Color32 Soot = Puffs.Soot, Flame = Puffs.Flame, Hot = Puffs.Hot, Tracer = new Color32(255, 190, 110, 255);
 
         void Begin(SkyNet e)
         {

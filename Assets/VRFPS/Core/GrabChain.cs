@@ -20,6 +20,7 @@ namespace VRFPS.Core
     /// </summary>
     public static class GrabOrder
     {
+        public const int Pin = 90;             // anneau de la grenade que tient l'autre main
         public const int Action = 100;         // levier, culasse, verrou de l'arme de l'autre main (E5, E9)
         public const int Bag = 150;            // sac ouvert : poignée, objets ; lâcher au-dessus = ranger (R4)
         public const int MountedOptic = 200;   // viseur monté sur l'arme en main
@@ -27,6 +28,7 @@ namespace VRFPS.Core
         public const int Chest = 400;          // poche du plastron (E3)
         public const int Shells = 450;         // cartouches de la cartouchière (E8)
         public const int WeaponGrip = 500;     // l'arme en main (poignée, canon, n'importe où)
+        public const int Grenade = 540;        // grenade ou fumigène, en haut du plastron
         public const int Rack = 550;           // prendre une arme neuve au râtelier (R2)
         public const int Locker = 560;         // prendre un viseur au casier (R3)
         public const int Loot = 570;           // arme ou objet à trouver, sur sa caisse (ville)

@@ -48,6 +48,7 @@ namespace VRFPS.Net
             // Corps de soldat posé d'après la tête, les étuis et les gants (pièces créées à l'exécution).
             var body = root.AddComponent<PlayerBody>();
             root.AddComponent<VRFPS.Combat.PlayerHealth>();
+            root.AddComponent<PlayerGrenades>();
 #if UNITY_EDITOR
             body.LoadMeshesFromAssets();
 #endif

@@ -180,3 +180,11 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - [ ] Clavier : E tenu sur un meuble et marcher, il suit ; E et X ensemble, à deux mains. Appui court : il bascule, puis se relève.
 - [ ] Clavier et téléphone : E sur une boîte, cliquer dans la boîte, glisser la balle sur le chargeur, lâcher.
 - [ ] Téléphone : MAIN G et TIRER G à gauche ; seuls les boutons utiles restent affichés.
+
+## Grenades, fumée, souffle (2026-12-25, 0.3.9)
+- [ ] Grenade et fumigène en haut du plastron : les prendre, ôter la goupille (gâchette de cette main, ou l'autre main sur l'anneau), lancer d'un vrai geste. La portée paraît juste ; goupille en place, elle revient au plastron.
+- [ ] Explosion : elle fait peur sans gêner la vue ; la trace et les trous restent au sol et aux murs ; meubles renversés, vitres cassées.
+- [ ] Fumée : les bots ne voient plus au travers ; la lunette thermique, si. Fluidité au milieu du nuage.
+- [ ] Courir longtemps : le souffle s'entend de plus en plus fort, jusqu'à un plafond ; ensuite c'est le repos qui s'allonge. Pas agaçant.
+- [ ] Un bot de dos se retourne quand on court ou qu'on tire près de lui ; en marchant doucement, non.
+- [ ] Clavier : 4 et 5 tenues puis lâchées. Téléphone : GREN. et FUMI., cachés quand il n'y en a plus.

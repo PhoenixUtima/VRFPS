@@ -28,7 +28,7 @@ namespace VRFPS.Desktop
 
         static Texture2D s_disc;
         static GUIStyle s_label;
-        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G" };
+        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI." };
         internal static string NameOf(TouchButton b) => Names[(int)b];
         const string PrefKey = "VRFPS.Boutons2", OldPrefKey = "VRFPS.Boutons";
         static TouchLayout s_layout;
@@ -83,6 +83,8 @@ namespace VRFPS.Desktop
             foreach (var b in new[] { TouchButton.Mode, TouchButton.Optic, TouchButton.Drop, TouchButton.Reload, TouchButton.Cycle, TouchButton.Fire }) Pad.Hide(b, !gun);
             Pad.Hide(TouchButton.Aim, !gun || Player.TwoGuns);
             Pad.Hide(TouchButton.LeftFire, !Player.TwoGuns);
+            Pad.Hide(TouchButton.Frag, Player.GrenadesLeft(GrenadeKind.Frag) == 0);
+            Pad.Hide(TouchButton.Smoke, Player.GrenadesLeft(GrenadeKind.Smoke) == 0);
             Pad.Hide(TouchButton.Catch, !Player.HasBoltCatch);
             Pad.Hide(TouchButton.Unmount, !Player.HasOptic);
             Pad.Hide(TouchButton.BackRight, !gun && !Player.InHolster(WeaponLocation.BackRight));
@@ -193,6 +195,7 @@ namespace VRFPS.Desktop
             Player.Arms[0] = free ? Pad.Arm(TouchButton.LeftHand) : null;
             Player.Arms[1] = free ? Pad.Arm(TouchButton.Take) : null;
             Player.FireOther = free && Pad.Holds(TouchButton.LeftFire);
+            Player.Throw = !free ? (GrenadeKind?)null : Pad.Holds(TouchButton.Frag) ? GrenadeKind.Frag : Pad.Holds(TouchButton.Smoke) ? GrenadeKind.Smoke : (GrenadeKind?)null;
             if (Player.Frozen)
             {
                 Player.Move = Vector2.zero;

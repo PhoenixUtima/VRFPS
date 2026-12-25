@@ -271,6 +271,7 @@ namespace VRFPS.Desktop
             _body = local.GetComponent<PlayerBody>();
             _bag = local.GetComponent<PlayerBag>();
             _loose = local.GetComponent<LooseRounds>();
+            _grenades = local.GetComponent<PlayerGrenades>();
             UseBagByKey();
         }
 
@@ -305,6 +306,7 @@ namespace VRFPS.Desktop
             _pad.SetTrigger(gun, Fire && !Filling && !Inspecting && !Reloading && !Bagging && !_passing);
             if (!Ready) return;
             WatchAction();
+            StepThrow();
             // L'objet tenu a disparu sans geste (nouvelle manche, prise refusée) : la main s'ouvre, sinon la prise suivante n'aurait pas lieu.
             if (!Busy) foreach (var h in Hands) if (!HoldsAnything(h)) _pad.SetGrip(h, false);
         }

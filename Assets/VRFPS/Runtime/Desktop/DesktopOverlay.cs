@@ -36,6 +36,7 @@ namespace VRFPS.Desktop
             else if (Player.Toast == null && !TouchControls.Wanted && Player.DoorHint is string door) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo(door), _center);
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
             if (!Player.Frozen && Player.WeaponLine is string weapon) Label(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, _center);
+            if (!Player.Frozen && !TouchControls.Wanted && !Weapons.PlayerGrenades.Endless) ShowGrenades(w, h, unit);
             if (Player.Bagging) ShowBag(w, h, unit);
             else if (Player.Inspecting) ShowInspect(w, h);
             else if (Player.Reloading) ShowReload(w, h, unit);
@@ -50,6 +51,21 @@ namespace VRFPS.Desktop
                 _big.fontSize = Mathf.RoundToInt(unit * 1.5f);
                 Label(new Rect(0f, h * 0.22f, w, unit * 3f), hud.Big, _big);
             }
+        }
+
+        int _carried = -1;
+        string _carriedLine;
+
+        /// <summary>Ce qui reste au plastron, en bas à gauche ; au doigt, ce sont les boutons qui le disent.</summary>
+        void ShowGrenades(float w, float h, float unit)
+        {
+            int frag = Player.GrenadesLeft(Core.GrenadeKind.Frag), smoke = Player.GrenadesLeft(Core.GrenadeKind.Smoke);
+            if (frag * 16 + smoke != _carried)
+            {
+                _carried = frag * 16 + smoke;
+                _carriedLine = (frag > 0 ? $"Grenade {frag}   " : "") + (smoke > 0 ? $"Fumigène {smoke}" : "");
+            }
+            if (_carriedLine.Length > 0) Label(new Rect(unit * 2f, h - unit * 2f, w * 0.3f, unit * 1.6f), _carriedLine, _text);
         }
 
         static int s_takeCode;

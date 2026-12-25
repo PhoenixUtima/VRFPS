@@ -252,6 +252,23 @@ namespace VRFPS.Combat
             _lastSeenAt = Time.time;
         }
 
+        /// <summary>
+        /// Hôte : ce bruit porte jusque-là (m), et deux fois moins loin à travers un mur. Les bots ennemis qui l'entendent vont voir ; de loin, ils ne
+        /// savent pas au juste d'où il vient. <paramref name="from"/> null : tous l'entendent.
+        /// </summary>
+        public static void Noise(ICombatant from, Vector3 at, float reach)
+        {
+            foreach (var c in Ballistics.Combatants)
+            {
+                if (!(c is Bot b) || !b.IsServer || !b.Alive || b._target != null || (from != null && !Ballistics.Enemies(from, c))) continue;
+                float d = Vector3.Distance(at, b.Eyes.position);
+                if (d > reach || (d > reach * MuffledBy && !Ballistics.Clear(b.Eyes.position, at + Vector3.up * 0.1f))) continue;
+                b.ServerHears(at + Vector3.ProjectOnPlane(Random.insideUnitSphere, Vector3.up) * (d * 0.15f), 2f);
+            }
+        }
+
+        const float MuffledBy = 0.5f;
+
         ICombatant Nearest()
         {
             ICombatant best = null;
@@ -263,15 +280,29 @@ namespace VRFPS.Combat
                 float d = Vector3.Distance(c.Eyes.position, eyes.position);
                 if (d >= bestDistance || !BotBrain.CanNotice(_skill, eyes, c.Eyes.position, Visibility(c))) continue;
                 if (!Ballistics.Clear(eyes.position, Chest(c)) && !Ballistics.Clear(eyes.position, c.Eyes.position)) continue;
+                if (SmokeCloud.Hides(eyes.position, Chest(c))) continue;
                 best = c;
                 bestDistance = d;
             }
             return best;
         }
 
+        float _fleeUntil;
+        const float FleeSpeed = 4.2f;
+
         void Walk(float now)
         {
             if (!_agent.isOnNavMesh) return;
+            if (now >= _fleeUntil && ThrownGrenade.Fear(Eyes.position) is Vector3 grenade)
+            {
+                // Une grenade à ses pieds : il court à l'opposé, et reprend ensuite.
+                _fleeUntil = now + 2.5f;
+                _nextMove = _fleeUntil;
+                _agent.speed = FleeSpeed;
+                var away = Vector3.ProjectOnPlane(transform.position - grenade, Vector3.up);
+                Go(transform.position + (away.sqrMagnitude > 0.01f ? away.normalized : transform.forward) * 9f, 5f);
+            }
+            if (now < _fleeUntil) return;
             if (_target != null && !MatchDirector.Hurries(this))
             {
                 // En combat : petits déplacements de côté, sans foncer.
