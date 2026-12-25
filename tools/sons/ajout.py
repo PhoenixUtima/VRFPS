@@ -11,14 +11,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fetch as f  # noqa: E402
 
 PICKS = {
-    "DoorOpen": [400327, 752063], "DoorClose": [455541], "GlassBreak": [221528, 141563, 536763], "WoodBreak": [536777, 164472],
-    "JetPass": [420560, 397165], "PlaneDrone": [392486], "Explosion": [220062, 186951], "AirGuns": [854635],
-    "DistantBattle": [209769, 879283], "DogBark": [581478, 792440], "CrowCall": [512781, 512780], "NightLoop": [522299], "FireLoop": [181563],
+    "RainLoop": [380651], "Thunder": [534023, 477839, 760216],
 }
-LOOPS = {"NightLoop", "FireLoop"}
+LOOPS = {"NightLoop", "FireLoop", "RainLoop"}
 # Durée gardée, autour du moment le plus fort (s), et fondus.
 AROUND = {"JetPass": 11.5, "PlaneDrone": 11.5}
-LONGEST = {"DoorOpen": 1.6, "DoorClose": 1.0, "GlassBreak": 2.5, "WoodBreak": 1.2, "AirGuns": 1.5, "DistantBattle": 8.0}
+LONGEST = {"DoorOpen": 1.6, "DoorClose": 1.0, "GlassBreak": 2.5, "WoodBreak": 1.2, "AirGuns": 1.5, "DistantBattle": 8.0, "Thunder": 11.0}
 
 
 def around(a, seconds):

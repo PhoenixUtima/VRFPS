@@ -87,6 +87,7 @@ namespace VRFPS.UI
             Model.Touch = TouchControls.Wanted;
             Model.Installed = Application.version;
             Model.KeyName = i => KeyMap.NameOf((GameKey)i);
+            Model.Immersion = SessionRules.Clamp(SettingId.Immersion, PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Immersion), 0));
             Model.Remember(Preferences.Load());
             if (DesktopMode.Keyboard == false) UseHeadset();
             else
@@ -411,6 +412,7 @@ namespace VRFPS.UI
                     Place();
                     break;
                 case StartOrder.Settings:
+                    PlayerPrefs.SetInt(Weapons.HolsterRig.PrefKey(SettingId.Immersion), Model.Immersion);
                     Preferences.Save(Model.Choices);
                     break;
                 case StartOrder.ResetKeys:

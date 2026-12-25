@@ -82,3 +82,7 @@ Source : Freesound (versions d'écoute HQ), licence CC0 1.0 (<https://creativeco
 | CrowCall_2.wav | CrowCall | CrowOrRaven2.wav | iwanPlays | <https://freesound.org/people/iwanPlays/sounds/512780/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
 | NightLoop_1.wav | NightLoop | Crickets At Night - Raw sound | Defelozedd94 | <https://freesound.org/people/Defelozedd94/sounds/522299/> | CC0 1.0 | boucle 10 s, fondu enchaîné 0,5 s, mono 48 kHz, crête 0.7 |
 | FireLoop_1.wav | FireLoop | Fire Crackling 01.wav | kingsrow | <https://freesound.org/people/kingsrow/sounds/181563/> | CC0 1.0 | boucle 10 s, fondu enchaîné 0,5 s, mono 48 kHz, crête 0.7 |
+| RainLoop_1.wav | RainLoop | Light rain on street.wav | BonnyOrbit | <https://freesound.org/people/BonnyOrbit/sounds/380651/> | CC0 1.0 | boucle 10 s, fondu enchaîné 0,5 s, mono 48 kHz, crête 0.7 |
+| Thunder_1.wav | Thunder | Thunderclap | Fission9 | <https://freesound.org/people/Fission9/sounds/534023/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| Thunder_2.wav | Thunder | thunder5.ogg | Josh74000MC | <https://freesound.org/people/Josh74000MC/sounds/477839/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| Thunder_3.wav | Thunder | Thunder Clap And Rumble #9 | Kinoton | <https://freesound.org/people/Kinoton/sounds/760216/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |

@@ -204,3 +204,11 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - [ ] Survie : coureur, tireur et blindé se reconnaissent de loin ; le blindé n'est pas interminable.
 - [ ] Battle royale : à terre, un bot allié vient relever.
 - [ ] Clavier : E tenu devant une porte, planches en poche, cloue ; appui court ouvre toujours. Téléphone : CLOUER.
+
+## Météo et caméra au casque (2026-12-26, 0.4.2)
+- [ ] Menu ≡, page Partie : « Caméra au casque » sur Léger puis Complet. Est-ce agréable, ou est-ce que ça gêne ? Net la coupe tout de suite.
+- [ ] Complet sous la pluie : chaque goutte sur l'objectif paraît unique (pas dédoublée entre les deux yeux) et ne gêne pas la visée. Tourner la tête vite les chasse.
+- [ ] Même avec Complet, la main touche bien ce qu'elle semble toucher ; l'image reste fluide.
+- [ ] Pluie : elle s'arrête sous un toit, à l'œil et à l'oreille. Orage : l'éclair d'abord, le tonnerre ensuite ; pas trop violent dans le casque.
+- [ ] Brouillard : les bots ne voient pas plus loin que toi.
+- [ ] L'hôte choisit la météo dans le menu ≡, réglage « Météo » (au hasard par défaut, clair une fois sur deux).

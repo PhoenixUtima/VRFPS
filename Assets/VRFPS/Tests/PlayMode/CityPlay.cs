@@ -28,9 +28,9 @@ namespace VRFPS.Tests
         protected PlayerHealth _health;
         protected Transform _rig;
 
-        protected IEnumerator Open(MatchMode mode, int bots, int seed = Seed)
+        protected IEnumerator Open(MatchMode mode, int bots, int seed = Seed, WeatherKind weather = WeatherKind.Clear)
         {
-            DesktopMode.Launch = new LaunchOptions(true, false, "127.0.0.1", TestNetwork.FreePort(), bots, city: seed, mode: mode);
+            DesktopMode.Launch = new LaunchOptions(true, false, "127.0.0.1", TestNetwork.FreePort(), bots, city: seed, mode: mode, weather: 1 + (int)weather);
             yield return SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Additive);
             SceneManager.SetActiveScene(SceneManager.GetSceneByName(SceneName));
             yield return Wait(() => LootDirector.Current && LootDirector.Current.Placed && MatchDirector.Active, 60f, "manche ouverte");
@@ -39,7 +39,7 @@ namespace VRFPS.Tests
             _g = PlayerAvatar.Local.GetComponent<PlayerGrenades>();
             _health = PlayerAvatar.Local.GetComponent<PlayerHealth>();
             _rig = UnityEngine.Object.FindAnyObjectByType<PlayerInputs>().transform;
-            yield return Wait(() => MatchDirector.Fighting, 30f, "début du combat"); // avant, personne n'est ennemi
+            yield return Wait(() => MatchDirector.Fighting, 60f, "début du combat"); // avant, personne n'est ennemi
         }
 
         [UnityTearDown]

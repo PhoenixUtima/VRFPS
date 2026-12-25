@@ -615,6 +615,32 @@ MonoBehaviour:
     Importance: 100
     MaxInstances: 1
     Loop: 1
+  - Id: 67
+    Clips:
+    - {fileID: 8300000, guid: cf4d8869617773046a259abb5e5075b1, type: 3}
+    Volume: 0.34
+    Spatial: 0
+    MinDistance: 1
+    MaxDistance: 10
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 100
+    MaxInstances: 1
+    Loop: 1
+  - Id: 85
+    Clips:
+    - {fileID: 8300000, guid: 12f2e0df01a70dc479d96fe08c847214, type: 3}
+    - {fileID: 8300000, guid: 15f1cd208c851b640a72a682c879c300, type: 3}
+    - {fileID: 8300000, guid: 208ebb7aa3ced2c44b5e1a5e7d5d9376, type: 3}
+    Volume: 0.95
+    Spatial: 1
+    MinDistance: 120
+    MaxDistance: 2500
+    PitchJitter: 0.05
+    VolumeJitter: 0.12
+    Importance: 90
+    MaxInstances: 2
+    Loop: 0
   - Id: 70
     Clips:
     - {fileID: 8300000, guid: c8c8711d8d84b6440bd9ee957ea840b7, type: 3}

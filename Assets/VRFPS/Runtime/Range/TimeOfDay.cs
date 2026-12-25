@@ -37,7 +37,17 @@ namespace VRFPS.Range
         readonly NetworkVariable<byte> _net = new NetworkVariable<byte>((byte)SunMath.Default,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        /// <summary>Temps qu'il fait, posé par la ville sur chaque machine.</summary>
+        public WeatherKind Weather { get; set; }
+        /// <summary>Lueur d'un éclair, 0 à 1.</summary>
+        public float Lightning { get; set; }
+
         bool _hasApplied;
+        WeatherKind _dressed;
+        float _lit;
+        Vector2 _fog;
+        SkyState _state;
+        Material _grey;
         Material _sky, _skySource;
         ColorAdjustments _colorAdjust;
         bool _volumeReady;
@@ -63,12 +73,13 @@ namespace VRFPS.Range
                 target = (DayPreset)_net.Value;
             }
             else target = Preset;
-            if (!_hasApplied || target != Applied) Apply(target);
+            if (!_hasApplied || target != Applied || Weather != _dressed) Apply(target);
+            if (Lightning != _lit) Glow();
         }
 
         public void Apply(DayPreset preset)
         {
-            var s = SunMath.Get(preset);
+            var s = _state = WeatherRules.Dress(SunMath.Get(preset), Weather);
             if (Sun)
             {
                 Sun.transform.rotation = s.LightRotation;
@@ -84,14 +95,17 @@ namespace VRFPS.Range
             RenderSettings.ambientGroundColor = s.AmbientGround;
             RenderSettings.fogColor = s.FogColor;
 
-            if ((int)preset < Skies.Length && Skies[(int)preset]) RenderSettings.skybox = Skies[(int)preset];
+            if ((int)preset < Skies.Length && Skies[(int)preset]) RenderSettings.skybox = Weather == WeatherKind.Clear ? Skies[(int)preset] : Overcast(Skies[(int)preset], s);
             else ApplySky(s);
             ApplyExposure(s.PostExposure);
             if (Floodlights && Floodlights.activeSelf != s.FloodLights) Floodlights.SetActive(s.FloodLights);
             Shader.SetGlobalFloat(DarknessId, s.Darkness);
             Darkness = s.Darkness;
 
-            bool changed = _hasApplied && preset != Applied;
+            Haze();
+            bool changed = _hasApplied && (preset != Applied || Weather != _dressed);
+            _dressed = Weather;
+            _lit = 0f;
             Applied = preset;
             _hasApplied = true;
             // La sonde est rendue au premier passage puis à chaque changement d'heure (pas à chaque image).
@@ -103,6 +117,38 @@ namespace VRFPS.Range
         }
 
         bool _probeRendered;
+
+        /// <summary>Brume du temps qu'il fait ; par temps clair, celle de la scène.</summary>
+        void Haze()
+        {
+            if (_dressed == WeatherKind.Clear && Weather != WeatherKind.Clear) _fog = new Vector2(RenderSettings.fogStartDistance, RenderSettings.fogEndDistance);
+            else if (Weather == WeatherKind.Clear && _dressed == WeatherKind.Clear) return;
+            var f = Weather == WeatherKind.Clear ? _fog : WeatherRules.Fog(Weather);
+            RenderSettings.fogStartDistance = f.x;
+            RenderSettings.fogEndDistance = f.y;
+        }
+
+        static readonly int HazeId = Shader.PropertyToID("_Haze");
+
+        /// <summary>Ciel bouché : la photo disparaît presque toute dans la brume.</summary>
+        Material Overcast(Material sky, SkyState s)
+        {
+            if (_grey) Release(_grey);
+            _grey = new Material(sky) { name = sky.name + " (couvert)" };
+            if (_grey.HasProperty(HazeId)) _grey.SetFloat(HazeId, 7f);
+            _grey.SetFloat(ExposureId, sky.GetFloat(ExposureId) * 0.35f);
+            return _grey;
+        }
+
+        /// <summary>Un éclair : tout le ciel s'allume, le sol un peu.</summary>
+        void Glow()
+        {
+            _lit = Lightning;
+            var light = new Color(0.62f, 0.7f, 0.9f) * _lit;
+            RenderSettings.ambientSkyColor = _state.AmbientSky + light * 1.1f;
+            RenderSettings.ambientEquatorColor = _state.AmbientEquator + light * 0.7f;
+            RenderSettings.fogColor = _state.FogColor + light * 0.55f;
+        }
 
         /// <summary>Copie du ciel de la scène (l'asset reste intact) : exposition, disque solaire coupé la nuit.</summary>
         void ApplySky(SkyState s)
@@ -156,6 +202,7 @@ namespace VRFPS.Range
 
         public override void OnDestroy()
         {
+            if (_grey) Release(_grey);
             if (_sky)
             {
                 if (RenderSettings.skybox == _sky) RenderSettings.skybox = _skySource;

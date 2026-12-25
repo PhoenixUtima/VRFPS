@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Publie master sur GitHub (branche main) depuis une COPIE nettoyée ; le dépôt local n'est jamais modifié.
+# Publie une branche (BRANCHE=..., master par défaut) sur GitHub (branche main) depuis une COPIE nettoyée ; le dépôt local n'est jamais modifié.
 #   tools/publier-github.sh           prépare et vérifie seulement
 #   tools/publier-github.sh --envoyer prépare, vérifie, puis envoie
 # Retiré de toute l'histoire : adresse mail (remplacée par celle, anonyme, de GitHub), nom du compte Windows,
 # liens des sessions Claude, fichiers __pycache__. Même entrée = mêmes commits : les envois suivants s'ajoutent.
 set -euo pipefail
-DEPOT="${DEPOT:-VRFPS}"
+DEPOT="${DEPOT:-VRFPS}"; BRANCHE="${BRANCHE:-master}"
 racine=$(git rev-parse --show-toplevel)
 mail=$(git -C "$racine" config user.email)
 compte=$(basename "$HOME")
@@ -14,7 +14,7 @@ anonyme=$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')
 [ -n "$mail" ] && [ -n "$compte" ] && [ -n "$anonyme" ] || { echo "identité introuvable"; exit 1; }
 
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-git clone -q --bare --no-local --single-branch --branch master "$racine" "$tmp/copie.git"
+git clone -q --bare --no-local --single-branch --no-tags --branch "$BRANCHE" "$racine" "$tmp/copie.git"
 printf '%s <%s> <%s>\n' "$login" "$anonyme" "$mail" > "$tmp/mailmap"
 printf '%s==>%s\n%s==>utilisateur\n' "$mail" "$anonyme" "$compte" > "$tmp/textes"
 printf 'regex:(?m)^Claude-Session:.*\\n?==>\n%s==>%s\n%s==>utilisateur\n' "$mail" "$anonyme" "$compte" > "$tmp/messages"
@@ -29,13 +29,24 @@ for motif in "$mail" "$compte" "claude.ai/code/session" "PRIVATE KEY" "ghp_" "gh
   n=$(grep -a -i -c -F -- "$motif" "$tmp/objets" || true)
   case "$motif" in "$mail"|"$compte") nom="(identité)";; *) nom="$motif";; esac
   echo "contrôle $nom : $n"
-  # Ce script cite lui-même les motifs : toléré dans lui seul.
+  # Ce script cite lui-même les motifs ; deux autres cherchent aussi les clés privées. Tolérés dans eux seuls.
+  permis='^tools/publier-github.sh$'; [ "$motif" != "PRIVATE KEY" ] || permis='^tools/(publier-github|installateur|paquet-maj)\.sh$'
   if [ "$n" -gt 0 ]; then
-    hors=$(git log --all --format= --name-only -i -G"$(printf '%s' "$motif" | sed 's/[.[\*^$+?(){}|]/\\&/g')" | sort -u | grep -v '^tools/publier-github.sh$' || true)
+    hors=$(git log --all --format= --name-only -i -G"$(printf '%s' "$motif" | sed 's/[.[\*^$+?(){}|]/\\&/g')" | sort -u | grep -vE "$permis" || true)
     msg=$(git log --all --format='%an %ae %cn %ce %B' | grep -i -c -F -- "$motif" || true)
     if [ -n "$hors" ] || [ "$msg" -gt 0 ] || [ "$nom" = "(identité)" ]; then echo "ARRÊT : trace restante"; echo "$hors"; exit 1; fi
   fi
 done
-echo "commits : $(git rev-list --count master) ; auteurs : $(git log --format='%ae' | sort -u | tr '\n' ' ')"
+echo "commits : $(git rev-list --count "$BRANCHE") ; auteurs : $(git log --format='%ae' | sort -u | tr '\n' ' ')"
+# Une étiquette par version du jeu : le dernier commit qui la porte.
+declare -A vues
+while read -r c; do
+  v=$(git show "$c:ProjectSettings/ProjectSettings.asset" 2>/dev/null | sed -n 's/^  bundleVersion: *\([0-9.]*\).*/\1/p')
+  [ -z "$v" ] || [ -n "${vues[$v]:-}" ] || { vues[$v]=1; git tag "code-$v" "$c"; }
+done < <(git log --format=%H "$BRANCHE" -- ProjectSettings/ProjectSettings.asset)
+echo "versions : $(git tag -l 'code-*' | sort -V | tr '\n' ' ')"
 [ "${1:-}" = "--envoyer" ] || { echo "Copie propre. Rien n'a été envoyé."; exit 0; }
-git push "https://github.com/$login/$DEPOT.git" master:main
+url="https://github.com/$login/$DEPOT.git"
+# Branche jamais forcée : si la suite ne prolonge pas ce qui est en ligne, l'envoi est refusé.
+git push "$url" "$BRANCHE:main"
+git push "$url" --tags --force

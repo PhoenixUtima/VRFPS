@@ -136,6 +136,9 @@ namespace VRFPS.EditorTools
             city.Materials = PieceMaterials();
             city.GroundMaterials = new[] { Weather(Materials.Textured("CityGrass", "GrassDry", 6.5f, Bright(0.74f, 0.8f, 0.66f), normalScale: 0.5f), 61f, 0.5f), Weather(Materials.Textured("CityRoad", "Asphalt", 4f, Color.white), 27f), Materials.Concrete, Materials.Dirt, TreeAssets.LeafMaterial("Grass"), Weather(Materials.Textured("CityRock", "Rock", 7f, Bright(0.62f, 0.6f, 0.57f)), 47f, 0.5f) };
             city.Trees = TreeAssets.All();
+            city.RainLook = Materials.WithShader("Rain", "VRFPS/Rain");
+            city.RainLook.SetFloat("_Alpha", 0.42f);
+            city.LensDrop = Shader.Find("Hidden/VRFPS/LensDrop");
             CarMeshes.Fill(city);
             return city;
         }

@@ -28,12 +28,12 @@ namespace VRFPS.Audio
 
         // Ambiance.
         WindLoop = 60, BirdCall = 61, FootstepGravel = 62,
-        DogBark = 63, CrowCall = 64, DistantBattle = 65, NightLoop = 66,
+        DogBark = 63, CrowCall = 64, DistantBattle = 65, NightLoop = 66, RainLoop = 67,
 
         // Portes et fenêtres.
         DoorOpen = 70, DoorClose = 71, GlassBreak = 72, WoodBreak = 73,
 
         // Ciel : avions, combat aérien, chute.
-        JetPass = 80, PlaneDrone = 81, AirGuns = 82, Explosion = 83, FireLoop = 84,
+        JetPass = 80, PlaneDrone = 81, AirGuns = 82, Explosion = 83, FireLoop = 84, Thunder = 85,
     }
 }

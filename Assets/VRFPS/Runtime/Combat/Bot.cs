@@ -291,6 +291,7 @@ namespace VRFPS.Combat
         /// </summary>
         public static void Noise(ICombatant from, Vector3 at, float reach)
         {
+            reach *= VRFPS.Core.WeatherRules.Hearing(CityWeather.Now);
             foreach (var c in Ballistics.Combatants)
             {
                 if (!(c is Bot b) || !b.IsServer || !b.Alive || b._target != null || (from != null && !Ballistics.Enemies(from, c))) continue;
@@ -313,7 +314,7 @@ namespace VRFPS.Combat
                 float d = Vector3.Distance(c.Eyes.position, eyes.position);
                 if (d >= bestDistance || !BotBrain.CanNotice(_skill, eyes, c.Eyes.position, Visibility(c))) continue;
                 if (!Ballistics.Clear(eyes.position, Chest(c)) && !Ballistics.Clear(eyes.position, c.Eyes.position)) continue;
-                if (SmokeCloud.Hides(eyes.position, Chest(c))) continue;
+                if (d > VRFPS.Core.WeatherRules.Sight(CityWeather.Now) || SmokeCloud.Hides(eyes.position, Chest(c))) continue;
                 best = c;
                 bestDistance = d;
             }
@@ -432,6 +433,7 @@ namespace VRFPS.Combat
         ulong _rescuing;
         float _hurtAt = float.NegativeInfinity, _healUntil, _nextKick;
         bool _healed, _stopped;
+        Vector3 _was;
 
         /// <summary>Hôte : un autre bot s'occupe déjà de cet allié.</summary>
         public static bool Rescued(ulong id, Bot than)
@@ -480,6 +482,13 @@ namespace VRFPS.Combat
         /// <summary>Des planches barrent son chemin : il s'arrête devant et les casse à coups de pied.</summary>
         void BreakThrough(float now)
         {
+            // Replacé ailleurs, il fait plus de trois mètres d'un coup : ce n'est pas un pas.
+            if ((transform.position - _was).sqrMagnitude < 9f && Barricades.Crossed(_was, transform.position, out float stop))
+            {
+                transform.position = Vector3.Lerp(_was, transform.position, stop);
+                _agent.nextPosition = transform.position;
+            }
+            _was = transform.position;
             int at = _agent.isOnNavMesh && _agent.hasPath ? Barricades.InWay(transform.position, _agent.steeringTarget - transform.position) : -1;
             if (_stopped != at >= 0) { _stopped = at >= 0; if (_agent.isOnNavMesh) _agent.isStopped = _stopped; if (_stopped) _nextKick = now + 0.4f; }
             if (at < 0) return;

@@ -35,6 +35,9 @@ namespace VRFPS.Urban
         public GameObject[] Cars;
         public Material[] CarPaints;
         public Material Burnt;
+        [Tooltip("Pluie autour de la tête ; gouttes sur l'objectif.")]
+        public Material RainLook;
+        public Shader LensDrop;
 
         public static City Current { get; private set; }
         public CityPlan Plan { get; private set; }
@@ -49,6 +52,9 @@ namespace VRFPS.Urban
         public int Seed => _seed.Value;
         bool Waiting => !IsSpawned && Wanted;
 
+        /// <summary>Avant la graine : déjà arrivé quand la ville se construit.</summary>
+        readonly NetworkVariable<byte> _weather = new NetworkVariable<byte>();
+        public WeatherKind Weather => (WeatherKind)_weather.Value;
         readonly NetworkVariable<int> _seed = new NetworkVariable<int>();
         readonly NetworkVariable<uint> _print = new NetworkVariable<uint>();
         /// <summary>Cette partie passe par la salle de préparation : au stand d'abord, la ville au lancement, puis retour.</summary>
@@ -84,7 +90,7 @@ namespace VRFPS.Urban
             {
                 _lobby.Value = Prepares;
                 _map.Value = (byte)SessionSettings.Match.Map;
-                if (!Prepares) _seed.Value = NewSeed();
+                if (!Prepares) ServerSeed();
             }
             _seed.OnValueChanged += OnSeed;
             if (Seed != 0) _change = StartCoroutine(Raise(Seed));
@@ -106,7 +112,16 @@ namespace VRFPS.Urban
             if (!IsServer || !InLobby) return;
             _standing.Clear();
             _print.Value = 0;
-            _seed.Value = NewSeed();
+            ServerSeed();
+        }
+
+        void ServerSeed()
+        {
+            int seed = NewSeed();
+            int pick = DesktopMode.Launch.Weather;
+            if (pick == 0 && SessionSettings.Current) pick = SessionSettings.Current.Values.Get(SettingId.Weather);
+            _weather.Value = (byte)WeatherRules.Of(seed, pick);
+            _seed.Value = seed;
         }
 
         /// <summary>Hôte : la manche est finie, retour au stand.</summary>
@@ -159,6 +174,7 @@ namespace VRFPS.Urban
             if (time)
             {
                 time.Floodlights = _floodlights;
+                time.Weather = WeatherKind.Clear;
                 if (time.Probe && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) time.Probe.RenderProbe();
             }
             Physics.SyncTransforms();
@@ -200,6 +216,7 @@ namespace VRFPS.Urban
                 clock.Restart();
             }
             HideStand();
+            CityWeather.Raise(_root, Weather, seed, RainLook);
             Physics.SyncTransforms();
             Ready = true;
             SessionBootstrap.ToSpawn(); // dans la même image : le sol du stand n'est plus là
@@ -230,6 +247,8 @@ namespace VRFPS.Urban
             _root.SetParent(transform, false);
             _root.position = Center;
             var ground = new[] { GroundMaterials[0], GroundMaterials[plan.Paved ? 1 : 3], GroundMaterials[2], GroundMaterials[3], GroundMaterials[5] };
+            if (WeatherRules.Rain(Weather) > 0f)
+                for (int i = 0; i < ground.Length; i++) ground[i] = Wet(ground[i], i == 1 && plan.Paved || i == 2 ? 0.8f : 0.35f);
             foreach (var _ in CityGround.Build(plan, _root, ground, _owned)) yield return null;
 
             var mesher = new CityMesher();
@@ -308,6 +327,18 @@ namespace VRFPS.Urban
                 yield return null;
             }
             Fence();
+        }
+
+        /// <summary>Le même sol, mouillé : plus sombre, et il renvoie le ciel.</summary>
+        Material Wet(Material dry, float shine)
+        {
+            var m = new Material(dry) { name = dry.name + " (mouillé)" };
+            _owned.Add(m);
+            if (m.HasProperty("_BaseColor")) { var c = m.GetColor("_BaseColor") * 0.62f; c.a = 1f; m.SetColor("_BaseColor", c); }
+            m.DisableKeyword("_METALLICSPECGLOSSMAP");
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", shine);
+            return m;
         }
 
         void Park(CityProp p, int number, Vector3 at, Quaternion turn, CityOpenings glazier)

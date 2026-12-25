@@ -3418,5 +3418,136 @@
     "license": "CC0 1.0"
    }
   ]
+ },
+ "RainLoop": {
+  "query": "rain street ambience",
+  "candidates": [
+   {
+    "fs": 380651,
+    "user": "BonnyOrbit",
+    "title": "Light rain on street.wav",
+    "duration": 105.0,
+    "downloads": 5192,
+    "preview": "https://cdn.freesound.org/previews/380/380651_5902878-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/380/380651_5902878_wave_bw_M.png",
+    "page": "https://freesound.org/people/BonnyOrbit/sounds/380651/",
+    "tags": [
+     "ambiance",
+     "ambience",
+     "ambient",
+     "atmos",
+     "atmosphere",
+     "city",
+     "field-recording",
+     "light"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 258165,
+    "user": "Pfannkuchn",
+    "title": "Semi-quiet street in city, cars passing by, Light rain and raindrops from trees, Distant traffic noise",
+    "duration": 373.784,
+    "downloads": 1474,
+    "preview": "https://cdn.freesound.org/previews/258/258165_627541-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/258/258165_627541_wave_bw_M.png",
+    "page": "https://freesound.org/people/Pfannkuchn/sounds/258165/",
+    "tags": [
+     "ambience",
+     "atmo",
+     "atmosphere",
+     "cars",
+     "city",
+     "hamburg",
+     "passing",
+     "quiet"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 169534,
+    "user": "klankbeeld",
+    "title": "high thunder suburb 08.wav",
+    "duration": 89.6803,
+    "downloads": 991,
+    "preview": "https://cdn.freesound.org/previews/169/169534_1648170-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/169/169534_1648170_wave_bw_M.png",
+    "page": "https://freesound.org/people/klankbeeld/sounds/169534/",
+    "tags": [
+     "ambiance",
+     "ambience",
+     "ambient",
+     "atmosphere",
+     "city",
+     "deep",
+     "drip",
+     "field-recording"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
+ },
+ "Thunder": {
+  "query": "thunder clap rumble",
+  "candidates": [
+   {
+    "fs": 534023,
+    "user": "Fission9",
+    "title": "Thunderclap",
+    "duration": 13.4658,
+    "downloads": 1561,
+    "preview": "https://cdn.freesound.org/previews/534/534023_9395330-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/534/534023_9395330_wave_bw_M.png",
+    "page": "https://freesound.org/people/Fission9/sounds/534023/",
+    "tags": [
+     "clap",
+     "crack",
+     "field-recording",
+     "lightning",
+     "rain",
+     "storm",
+     "thunder",
+     "thunderclap"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 477839,
+    "user": "Josh74000MC",
+    "title": "thunder5.ogg",
+    "duration": 11.2281,
+    "downloads": 912,
+    "preview": "https://cdn.freesound.org/previews/477/477839_9608356-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/477/477839_9608356_wave_bw_M.png",
+    "page": "https://freesound.org/people/Josh74000MC/sounds/477839/",
+    "tags": [
+     "storm",
+     "thunder",
+     "weather"
+    ],
+    "license": "CC0 1.0"
+   },
+   {
+    "fs": 760216,
+    "user": "Kinoton",
+    "title": "Thunder Clap And Rumble #9",
+    "duration": 17.8123,
+    "downloads": 577,
+    "preview": "https://cdn.freesound.org/previews/760/760216_2247456-hq.ogg",
+    "wave": "https://cdn.freesound.org/displays/760/760216_2247456_wave_bw_M.png",
+    "page": "https://freesound.org/people/Kinoton/sounds/760216/",
+    "tags": [
+     "lightning",
+     "rumble",
+     "storm",
+     "strike",
+     "thunder",
+     "thunder-clap",
+     "thunderclap",
+     "thunderstorm"
+    ],
+    "license": "CC0 1.0"
+   }
+  ]
  }
 }

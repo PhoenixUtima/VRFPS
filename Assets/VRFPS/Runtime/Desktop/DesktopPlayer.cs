@@ -203,6 +203,7 @@ namespace VRFPS.Desktop
             else inputs.gameObject.AddComponent<DesktopControls>().Player = p;
             inputs.gameObject.AddComponent<DesktopOverlay>().Player = p;
             inputs.gameObject.AddComponent<FilmLook>().Player = p;
+            inputs.gameObject.AddComponent<LensRain>().Player = p;
             return p;
         }
 

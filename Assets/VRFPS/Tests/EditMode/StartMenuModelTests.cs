@@ -102,6 +102,18 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Headset_OffersTheCameraLook_OffUntilAsked()
+        {
+            var m = new StartMenuModel { InHeadset = true };
+            Press(m, StartAction.OpenSettings);
+            Assert.AreEqual(0, m.Immersion);
+            Assert.IsFalse(m.Items.Any(i => i.Action == StartAction.Film), "celui de l'écran");
+            Assert.AreEqual(StartOrder.Settings, Press(m, StartAction.Immersion, 2));
+            Assert.AreEqual(2, m.Immersion);
+            Assert.IsTrue(m.Items.First(i => i.Action == StartAction.Immersion && i.Index == 2).Selected);
+        }
+
+        [Test]
         public void Settings_ChangeOneAtATime_WithinLimits()
         {
             var m = new StartMenuModel();

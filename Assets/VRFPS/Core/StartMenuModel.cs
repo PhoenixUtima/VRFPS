@@ -6,7 +6,7 @@ namespace VRFPS.Core
     public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
     public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys }
@@ -65,6 +65,8 @@ namespace VRFPS.Core
         /// <summary>Téléphone : ni souris, ni casque, ni qualité d'image à régler.</summary>
         public bool Touch { get; set; }
         public MenuChoices Choices { get; private set; } = MenuChoices.Default;
+        /// <summary>Rendu caméra au casque (<see cref="SettingId.Immersion"/>), le même que dans le menu de la partie.</summary>
+        public int Immersion { get; set; }
         /// <summary>Le casque démarre tout seul dans tant de secondes ; 0 : on attend un choix.</summary>
         public int Countdown { get; private set; }
 
@@ -167,6 +169,10 @@ namespace VRFPS.Core
                 case StartAction.Screen: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, it.Index == 1, Choices.Steady, Choices.Film));
                 case StartAction.Steady: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, Choices.Window, it.Index == 1, Choices.Film));
                 case StartAction.Film: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady, it.Index == 1));
+                case StartAction.Immersion:
+                    Immersion = SessionRules.Clamp(SettingId.Immersion, it.Index);
+                    Layout();
+                    return StartOrder.Settings;
                 case StartAction.Opposition: // « Aucun » : pas de manche possible
                     var who = (Opposition)it.Index;
                     bool keeps = who != Opposition.Range && MatchModes.Fit(Setup.Mode, who) == who;
@@ -339,6 +345,12 @@ namespace VRFPS.Core
                 Words("Rendu", -0.40f, -0.19f, 0.7f, 0.5f);
                 Button(StartAction.Film, "Caméra", 0.06f, -0.19f, 0.36f, 0.095f, 0.42f, 1, Choices.Film);
                 Button(StartAction.Film, "Net", 0.46f, -0.19f, 0.36f, 0.095f, 0.42f, 0, !Choices.Film);
+            }
+            else
+            {
+                Words("Caméra", -0.40f, -0.19f, 0.7f, 0.5f);
+                for (int i = 0; i < 3; i++)
+                    Button(StartAction.Immersion, SessionRules.ImmersionNames[i], 0.02f + i * 0.30f, -0.19f, 0.28f, 0.095f, 0.42f, i, Immersion == i);
             }
             if (!Touch)
             {

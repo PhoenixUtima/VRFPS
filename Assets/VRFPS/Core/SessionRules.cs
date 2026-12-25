@@ -13,18 +13,22 @@ namespace VRFPS.Core
         DetachedOptics, Bots, Map, LeftHanded, ChestHeight, ChestDistance, ChestReach, ThighHeight, ThighSide, ThighReach,
         BeltHeight, BeltSide, BeltReach,
         // Apparence de l'avatar (étape 3b) : toujours ajoutés à la fin (les anciens numéros ne bougent pas).
-        OutfitColor, Helmet, BodyShown, Figure
+        OutfitColor, Helmet, BodyShown, Figure,
+        // Temps qu'il fait (hôte) : pris en compte à la prochaine ville.
+        Weather,
+        // Rendu caméra au casque : propre à chaque joueur, changé à tout moment.
+        Immersion
     }
 
     /// <summary>Valeurs de tous les réglages, un octet chacun, toujours bornées.</summary>
     public readonly struct SessionValues : IEquatable<SessionValues>
     {
-        public const int Count = (int)SettingId.Figure + 1;
+        public const int Count = (int)SettingId.Immersion + 1;
 
         // Pas de tableau : la structure reste une valeur copiable sans allocation (NetworkVariable).
         readonly byte _time, _casings, _mode, _pistol, _rifle, _sniper, _shells, _dropped, _delay, _copies, _optics, _bots, _map, _left,
             _chestHeight, _chestDistance, _chestReach, _thighHeight, _thighSide, _thighReach, _beltHeight, _beltSide, _beltReach,
-            _outfit, _helmet, _bodyShown, _figure;
+            _outfit, _helmet, _bodyShown, _figure, _weather, _immersion;
 
         SessionValues(byte[] v)
         {
@@ -32,7 +36,7 @@ namespace VRFPS.Core
             _dropped = v[7]; _delay = v[8]; _copies = v[9]; _optics = v[10]; _bots = v[11]; _map = v[12]; _left = v[13];
             _chestHeight = v[14]; _chestDistance = v[15]; _chestReach = v[16]; _thighHeight = v[17]; _thighSide = v[18]; _thighReach = v[19];
             _beltHeight = v[20]; _beltSide = v[21]; _beltReach = v[22];
-            _outfit = v[23]; _helmet = v[24]; _bodyShown = v[25]; _figure = v[26];
+            _outfit = v[23]; _helmet = v[24]; _bodyShown = v[25]; _figure = v[26]; _weather = v[27]; _immersion = v[28];
         }
 
         public static SessionValues Defaults
@@ -84,6 +88,8 @@ namespace VRFPS.Core
                 case SettingId.Helmet: return _helmet;
                 case SettingId.BodyShown: return _bodyShown;
                 case SettingId.Figure: return _figure;
+                case SettingId.Weather: return _weather;
+                case SettingId.Immersion: return _immersion;
                 default: return 0;
             }
         }
@@ -131,6 +137,8 @@ namespace VRFPS.Core
         static readonly string[] HandNames = { "Droitier", "Gaucher" };
         static readonly string[] BodyShownNames = { "Corps entier", "Mains seules" };
         static readonly string[] FigureNames = { "Homme", "Femme" };
+        /// <summary>Rendu caméra au casque : aucun par défaut, il peut gêner certains.</summary>
+        public static readonly string[] ImmersionNames = { "Net", "Léger", "Complet" };
 
         static string[] Names(SettingId id)
         {
@@ -148,6 +156,8 @@ namespace VRFPS.Core
                 case SettingId.Helmet: return NoYes;
                 case SettingId.BodyShown: return BodyShownNames;
                 case SettingId.Figure: return FigureNames;
+                case SettingId.Weather: return WeatherRules.Names;
+                case SettingId.Immersion: return ImmersionNames;
                 default: return null;
             }
         }
@@ -277,13 +287,15 @@ namespace VRFPS.Core
                 case SettingId.OutfitColor:
                 case SettingId.Helmet:
                 case SettingId.BodyShown:
-                case SettingId.Figure: return true;
+                case SettingId.Figure:
+                case SettingId.Weather:
+                case SettingId.Immersion: return true;
                 default: return false;
             }
         }
 
         /// <summary>Réglage propre à chaque joueur (chacun le change), pas un réglage de la partie (hôte seul).</summary>
-        public static bool IsPersonal(SettingId id) => id >= SettingId.LeftHanded;
+        public static bool IsPersonal(SettingId id) => id >= SettingId.LeftHanded && id != SettingId.Weather;
 
         public static string Label(SettingId id)
         {
@@ -316,6 +328,8 @@ namespace VRFPS.Core
                 case SettingId.Helmet: return "Casque";
                 case SettingId.BodyShown: return "Corps (chez soi)";
                 case SettingId.Figure: return "Silhouette";
+                case SettingId.Weather: return "Météo";
+                case SettingId.Immersion: return "Caméra au casque";
                 default: return id.ToString();
             }
         }

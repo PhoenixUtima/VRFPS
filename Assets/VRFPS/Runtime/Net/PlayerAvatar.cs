@@ -44,7 +44,7 @@ namespace VRFPS.Net
                 _spot.Value = (byte)SpawnSpots.FirstFree(i => s_all.Exists(a => a && a.NetworkManager == NetworkManager && a.Spot == i));
             s_all.Add(this);
             BodyNoise.Attach(this);
-            if (IsOwner) { Combat.Rescuer.Attach(this); UI.WristGauge.Attach(this); }
+            if (IsOwner) { Combat.Rescuer.Attach(this); UI.WristGauge.Attach(this); Desktop.HeadsetLook.Attach(this); }
             if (!IsOwner)
             {
                 FootstepSound.Attach(gameObject, Head);

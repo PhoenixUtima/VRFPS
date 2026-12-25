@@ -23,8 +23,8 @@ namespace VRFPS.Audio
     [DefaultExecutionOrder(100)]
     public sealed class SfxPlayer : MonoBehaviour
     {
-        /// <summary>Deux voix sont réservées au vent et aux bruits de la nuit.</summary>
-        public const int PoolSize = Sfx.MaxVoices - 2;
+        /// <summary>Trois voix sont réservées au vent, aux bruits de la nuit et à la pluie.</summary>
+        public const int PoolSize = Sfx.MaxVoices - 3;
         /// <summary>Retard ajouté à la chute d'une cible : la plaque met environ 0,1 s à basculer.</summary>
         public const float FallDelay = 0.08f;
         const float ImpactMergeSeconds = 0.06f, ImpactMergeMeters = 0.6f;
@@ -88,7 +88,7 @@ namespace VRFPS.Audio
         SoundBank _bank;
         Voice[] _voices;
         VoiceAllocator _alloc;
-        AudioSource _wind, _night;
+        AudioSource _wind, _night, _rain;
         bool _windStarted;
         float _dark, _indoors, _nextRoof, _nextFar, _nextDog;
         bool _roof;
@@ -177,6 +177,7 @@ namespace VRFPS.Audio
             }
             _wind = Bed();
             _night = Bed();
+            _rain = Bed();
             _nextBird = Time.time + Range(4f, 10f);
             _nextFar = Time.time + Range(8f, 25f);
             _nextDog = Time.time + Range(12f, 40f);
@@ -481,6 +482,7 @@ namespace VRFPS.Audio
             bool dark = VRFPS.Range.TimeOfDay.Current && VRFPS.Range.TimeOfDay.Current.Applied >= DayPreset.Dusk;
             _dark = Mathf.MoveTowards(_dark, dark ? 1f : 0f, Time.deltaTime * 0.5f);
             Night(want);
+            Rain(want);
             var wind = want ? _bank.Get(SoundId.WindLoop) : null;
             if (wind != null && wind.Clips.Length > 0 && wind.Clips[0])
             {
@@ -506,7 +508,7 @@ namespace VRFPS.Audio
             if (now >= _nextBird)
             {
                 _nextBird = now + Range(7f, 20f);
-                if (!dark) PlayNow(_rng.Next(4) == 0 ? SoundId.CrowCall : SoundId.BirdCall, Around(listener, 25f, 60f, 5f, 14f), 1f - 0.5f * _indoors, true, 1f);
+                if (!dark && !(VRFPS.Urban.CityWeather.Now >= WeatherKind.Rain && VRFPS.Urban.CityWeather.Current.Rain > 0f)) PlayNow(_rng.Next(4) == 0 ? SoundId.CrowCall : SoundId.BirdCall, Around(listener, 25f, 60f, 5f, 14f), 1f - 0.5f * _indoors, true, 1f);
             }
             if (!VRFPS.Urban.City.Playing) return;
             if (now >= _nextDog)
@@ -535,6 +537,20 @@ namespace VRFPS.Audio
             _night.clip = e.Clips[0];
             _night.time = Range(0f, _night.clip.length * 0.9f);
             _night.Play();
+        }
+
+        /// <summary>Pluie : forte dehors, sourde sous un toit.</summary>
+        void Rain(bool want)
+        {
+            var weather = VRFPS.Urban.CityWeather.Current;
+            float force = want && weather ? weather.Rain : 0f;
+            var e = force > 0f ? _bank.Get(SoundId.RainLoop) : null;
+            if (e == null || e.Clips.Length == 0 || !e.Clips[0]) { if (_rain.isPlaying) _rain.Stop(); return; }
+            _rain.volume = e.Volume * Sfx.MasterVolume * Mathf.Lerp(0.55f, 1f, force) * Mathf.Lerp(1f, 0.4f, _indoors);
+            if (_rain.isPlaying) return;
+            _rain.clip = e.Clips[0];
+            _rain.time = Range(0f, _rain.clip.length * 0.9f);
+            _rain.Play();
         }
 
         void Footsteps()

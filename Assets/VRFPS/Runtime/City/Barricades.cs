@@ -171,6 +171,16 @@ namespace VRFPS.Urban
             return -1;
         }
 
+        /// <summary>Hôte : ce pas a sauté une ouverture barrée.</summary>
+        public static bool Crossed(Vector3 was, Vector3 now, out float stop)
+        {
+            stop = 0f;
+            if (!Up) return false;
+            foreach (var s in Current._shown)
+                if (BoardRules.Crossed(CityOpenings.Get(s.Key), s.Value.Set, was - City.Center, now - City.Center, out stop)) return true;
+            return false;
+        }
+
         // ---------- Joueurs ----------
 
         /// <summary>Joueur de cette machine : pose une planche ici.</summary>

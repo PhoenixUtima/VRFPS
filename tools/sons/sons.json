@@ -422,5 +422,21 @@
   "min": 12,
   "max": 120,
   "far": false
+ },
+ {
+  "id": "RainLoop",
+  "fr": "Pluie en ville",
+  "q": "rain street ambience",
+  "min": 15,
+  "max": 400,
+  "far": false
+ },
+ {
+  "id": "Thunder",
+  "fr": "Tonnerre",
+  "q": "thunder clap rumble",
+  "min": 4,
+  "max": 40,
+  "far": false
  }
 ]

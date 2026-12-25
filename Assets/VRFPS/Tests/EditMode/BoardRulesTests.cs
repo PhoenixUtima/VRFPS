@@ -32,6 +32,20 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void ALongStep_IsStoppedJustInFront()
+        {
+            var p = Door();
+            var set = new BoardSet { [0] = BoardRules.Whole };
+            Vector3 At(float x, float z) => p.At(x, 0f, z);
+            Assert.IsTrue(BoardRules.Crossed(p, set, At(0f, 1.2f), At(0f, -0.8f), out float stop));
+            var there = Vector3.Lerp(At(0f, 1.2f), At(0f, -0.8f), stop);
+            Assert.IsTrue(BoardRules.Stops(p, set, there, -p.Out), "assez près pour les casser");
+            Assert.AreEqual(0.45f, p.Local(there).z, 0.01f, "du bon côté");
+            Assert.IsFalse(BoardRules.Crossed(p, set, At(3f, 1.2f), At(3f, -0.8f), out _), "à côté");
+            Assert.IsFalse(BoardRules.Crossed(p, new BoardSet(), At(0f, 1.2f), At(0f, -0.8f), out _), "rien de cloué");
+        }
+
+        [Test]
         public void Next_NailsFirst_ThenPlaces_ThenNothing()
         {
             var set = new BoardSet();

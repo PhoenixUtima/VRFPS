@@ -73,6 +73,14 @@ namespace VRFPS.Audio.Synth
             Loop(b, a);
         }
 
+        public static void Rain(float[] b, Rng r)
+        {
+            var a = new float[b.Length + Dsp.Rate];
+            var hp = Biquad.HighPass(900); var lp = Biquad.LowPass(9000);
+            for (int i = 0; i < a.Length; i++) a[i] = lp.Process(hp.Process(r.Signed()));
+            Loop(b, a);
+        }
+
         public static void Creak(float[] b, Rng r)
         {
             for (double t = 0.05; t < 0.8; t += r.Range(0.012f, 0.03f)) Dsp.AddNoise(b, t, 0.03, x => Dsp.Decay(x, 0.005), r, r.Range(0.3f, 1f), Biquad.BandPass(500 + 700 * t, 6));

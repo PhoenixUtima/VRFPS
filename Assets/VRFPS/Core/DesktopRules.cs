@@ -11,7 +11,7 @@ namespace VRFPS.Core
         /// <summary>Tag Multiplayer Play Mode : ce joueur virtuel garde le casque au lieu du clavier.</summary>
         public const string VrTag = "VR";
         public const string KeyboardArg = "-clavier", HostArg = "-heberger", JoinArg = "-rejoindre", PortArg = "-port", BotsArg = "-bots",
-            BridgeArg = "-pont", MeasureArg = "-mesure", MenuArg = "-menu", CodeArg = "-code", DirectoryArg = "-annuaire", OpenArg = "-ouvrir", CityArg = "-ville", ModeArg = "-mode", LobbyArg = "-prepa", SkyArg = "-ciel";
+            BridgeArg = "-pont", MeasureArg = "-mesure", MenuArg = "-menu", CodeArg = "-code", DirectoryArg = "-annuaire", OpenArg = "-ouvrir", CityArg = "-ville", ModeArg = "-mode", LobbyArg = "-prepa", SkyArg = "-ciel", WeatherArg = "-temps";
 
         public bool Keyboard { get; }
         public bool Client { get; }
@@ -42,13 +42,16 @@ namespace VRFPS.Core
         public int? Lobby { get; }
         /// <summary>Événement du ciel à jouer dès le début (« -ciel combat ») ; None : au hasard.</summary>
         public SkyEventKind Sky { get; }
+        /// <summary>Temps imposé (« -temps pluie »), comme le réglage ; 0 : non.</summary>
+        public int Weather { get; }
         public static readonly string[] SkyWords = { "", "patrouille", "transport", "artillerie", "combat" };
         public static readonly string[] ModeWords = { "libre", "melee", "equipes", "drapeau", "drapeaux", "zone", "survie", "royale" };
 
         public LaunchOptions(bool keyboard, bool client, string address = null, ushort? port = null, int bots = 0,
             bool bridge = false, int measureSeconds = 0, bool menu = false, string code = null, string directory = null,
-            MatchAccess access = MatchAccess.Solo, int? city = null, MatchMode mode = MatchMode.Free, int? lobby = null, SkyEventKind sky = SkyEventKind.None)
+            MatchAccess access = MatchAccess.Solo, int? city = null, MatchMode mode = MatchMode.Free, int? lobby = null, SkyEventKind sky = SkyEventKind.None, int weather = 0)
         {
+            Weather = weather;
             Sky = sky;
             Lobby = lobby;
             Mode = mode;
@@ -99,7 +102,8 @@ namespace VRFPS.Core
                 bridge != null || (!client && Has(BridgeArg)), measure,
                 menu, JoinCode.IsComplete(code) ? code : null, After(DirectoryArg), access, Has(CityArg) ? city : (int?)null,
                 (MatchMode)Mathf.Max(0, Array.IndexOf(ModeWords, After(ModeArg)?.ToLowerInvariant())), Has(LobbyArg) ? lobby : (int?)null,
-                (SkyEventKind)Mathf.Max(0, Array.IndexOf(SkyWords, After(SkyArg)?.ToLowerInvariant())));
+                (SkyEventKind)Mathf.Max(0, Array.IndexOf(SkyWords, After(SkyArg)?.ToLowerInvariant())),
+                Mathf.Max(0, Array.IndexOf(WeatherRules.Words, After(WeatherArg)?.ToLowerInvariant())));
         }
     }
 

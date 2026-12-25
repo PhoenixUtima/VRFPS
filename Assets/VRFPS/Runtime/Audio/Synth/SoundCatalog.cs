@@ -202,6 +202,10 @@ namespace VRFPS.Audio.Synth
             var night = Around(SoundId.NightLoop, "Ambience", 10f, (b, v, r) => WorldSynth.Crickets(b, r), 0.09f, 1f, 10f, 100, 1);
             (night.Loop, night.Spatial, night.Peak) = (true, false, 0.7f);
             list.Add(night);
+            var rain = Around(SoundId.RainLoop, "Ambience", 10f, (b, v, r) => WorldSynth.Rain(b, r), 0.34f, 1f, 10f, 100, 1);
+            (rain.Loop, rain.Spatial, rain.Peak) = (true, false, 0.7f);
+            list.Add(rain);
+            list.Add(Around(SoundId.Thunder, "Sky", 6f, (b, v, r) => WorldSynth.Rumble(b, r), 0.95f, 120f, 2500f, 90));
             list.Add(Around(SoundId.DoorOpen, "World", 1f, (b, v, r) => WorldSynth.Creak(b, r), 0.55f, 2f, 45f, 60));
             list.Add(Around(SoundId.DoorClose, "World", 0.6f, (b, v, r) => WorldSynth.Thud(b, r), 0.6f, 2.5f, 55f, 60));
             list.Add(Around(SoundId.GlassBreak, "World", 1.4f, (b, v, r) => WorldSynth.Glass(b, r), 0.8f, 5f, 140f, 80, 4));

@@ -97,7 +97,7 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator Bot_StopsAtThePlanks_ThenKicksThrough()
+        public IEnumerator Bot_StopsAtThePlanks_ThenKicksThrough([Values(false, true)] bool slow)
         {
             yield return Open(MatchMode.LastStanding, 1);
             int door = OpenDoor(out var outside, out var inside);
@@ -112,6 +112,7 @@ namespace VRFPS.Tests
             bool photo = false;
             for (; Time.time < start + 20f && Side() > -0.8f;)
             {
+                if (slow && Barricades.Blocks(door)) System.Threading.Thread.Sleep(320); // trois images par seconde
                 if ((agent.destination - inside).sqrMagnitude > 0.1f && !agent.pathPending) agent.SetDestination(inside);
                 if (Barricades.Blocks(door)) Assert.Greater(Side(), 0f, "personne ne passe au travers");
                 else if (broke == 0f) broke = Time.time - start;
@@ -125,6 +126,8 @@ namespace VRFPS.Tests
                 }
                 yield return null;
             }
+            // À trois images par seconde, sa balade et nos ordres se gênent : seul compte que personne ne soit passé.
+            if (slow) yield break;
             Assert.That(broke, Is.InRange(4f, 12f), "six coups de pied");
             Assert.Less(Side(), -0.5f, "il est entré");
         }

@@ -65,6 +65,23 @@ namespace VRFPS.Core
             if (Mathf.Abs(at.x) > p.Width * 0.5f + 0.3f || Mathf.Abs(off) > 0.75f || at.y < -1f || at.y > 1f) return false;
             return Vector3.Dot(way, p.Out) * Mathf.Sign(off) < 0f;
         }
+
+        /// <summary>
+        /// Ce pas est-il passé au travers de ces planches ? Sur une image très longue, on les a sautées sans les voir.
+        /// <paramref name="stop"/> : part du pas où l'on bute, juste devant elles.
+        /// </summary>
+        public static bool Crossed(in CityPassage p, BoardSet set, Vector3 was, Vector3 now, out float stop)
+        {
+            stop = 0f;
+            if (set.Empty) return false;
+            var a = p.Local(was);
+            var b = p.Local(now);
+            float from = a.z - Depth, to = b.z - Depth;
+            if (from * to >= 0f) return false;
+            var at = Vector3.Lerp(a, b, from / (from - to));
+            stop = Mathf.Max(0f, (Mathf.Abs(from) - 0.5f) / Mathf.Abs(from - to));
+            return Mathf.Abs(at.x) <= p.Width * 0.5f + 0.3f && at.y >= -1f && at.y <= 1f;
+        }
     }
 
     /// <summary>Tenue des trois planches d'une ouverture, de bas en haut.</summary>
