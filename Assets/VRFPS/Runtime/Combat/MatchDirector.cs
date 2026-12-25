@@ -422,6 +422,7 @@ namespace VRFPS.Combat
             _circleSeed = 0;
             LootDirector.Current.ServerRenew();
             CityOpenings.ServerRenew();
+            FurnitureMover.ServerRenew();
             foreach (var f in _game.Fighters)
             {
                 var c = Body(f.Id);

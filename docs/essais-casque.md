@@ -171,3 +171,12 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - [ ] S'abriter derrière un meuble : il arrête les balles là où on le voit.
 - [ ] Les meubles apparaissent sans saut gênant en approchant d'une fenêtre.
 - [ ] Rue meublée : aucun ralentissement en tournant la tête.
+
+## Bras, munitions, meubles (2026-12-25, 0.3.8)
+- [ ] Boîte de cartouches ouverte sur un meuble : la main dedans en sort une ; la pousser dans le chargeur tenu par l'autre main. Le compte de la boîte baisse. Près d'elle, la poche donne le chargeur à garnir, pas le plus plein.
+- [ ] Meuble : le saisir, il suit la main à l'allure de son poids ; à deux mains il tourne. Tiré ou poussé d'un coup sec par le haut, il bascule. Vérifier que la marche freinée par le poids ne donne pas la nausée.
+- [ ] Ce qui est posé dessus tombe, puis disparaît ; un chargeur ou une boîte tombe à côté et se ramasse.
+- [ ] Clavier : E = main droite, X = main gauche ; appui court prend, tenu la souris déplace ce bras. X tenu + 1, 2 ou 3 : la gauche sort l'arme ; clic droit la tire.
+- [ ] Clavier : E tenu sur un meuble et marcher, il suit ; E et X ensemble, à deux mains. Appui court : il bascule, puis se relève.
+- [ ] Clavier et téléphone : E sur une boîte, cliquer dans la boîte, glisser la balle sur le chargeur, lâcher.
+- [ ] Téléphone : MAIN G et TIRER G à gauche ; seuls les boutons utiles restent affichés.

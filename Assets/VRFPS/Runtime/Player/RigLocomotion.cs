@@ -17,6 +17,9 @@ namespace VRFPS.Player
         /// <summary>Suspendu quand le joystick droit sert à autre chose.</summary>
         public bool TurnSuspended { get; set; }
 
+        /// <summary>Avance des mains sur le meuble qu'elles poussent (m) : plus il traîne, moins on avance dans ce sens.</summary>
+        public Vector3 Strain { get; set; }
+
         CharacterController _cc;
         float _vy;
         bool _turnArmed = true;
@@ -125,6 +128,13 @@ namespace VRFPS.Player
             var fwd = Forward;
             var right = Vector3.Cross(Vector3.up, fwd);
             var velocity = (fwd * stick.y + right * stick.x) * _run.Update(stick, Inputs.RunPressed, Inputs.RunHeld, true, Speed, dt);
+            float lag = Strain.magnitude;
+            if (lag > 0.02f)
+            {
+                var way = Strain / lag;
+                float ahead = Vector3.Dot(velocity, way);
+                if (ahead > 0f) velocity -= way * (ahead * Mathf.Clamp01(lag / 0.25f));
+            }
             if (StartVault(velocity, headLocal.y, dt)) return;
             _vy = _cc.isGrounded ? -1f : _vy - Gravity * dt;
             _cc.Move((velocity + Vector3.up * _vy) * dt);

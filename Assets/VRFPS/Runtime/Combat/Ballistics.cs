@@ -29,7 +29,8 @@ namespace VRFPS.Combat
     {
         public const float MaxRange = 300f;
         static readonly List<ICombatant> s_all = new List<ICombatant>();
-        static readonly List<(int door, float at, Vector3 point, Vector3 normal)> s_doors = new List<(int, float, Vector3, Vector3)>();
+        static readonly List<(int door, float at, Vector3 point, Vector3 normal, float through, ImpactSurface kind)> s_doors = new List<(int, float, Vector3, Vector3, float, ImpactSurface)>();
+        static readonly List<(FurnitureKind, int, Vector3)> s_crossed = new List<(FurnitureKind, int, Vector3)>();
         static readonly RaycastHit[] s_hits = new RaycastHit[64];
 
         public static ReadList<ICombatant> Combatants => s_all;
@@ -66,18 +67,30 @@ namespace VRFPS.Combat
             List<Vector3> points, List<Vector3> normals, List<byte> kinds, float loud = 1f)
         {
             foreach (var c in s_all) if (c is Bot b && c != shooter && shooter != null && Enemies(shooter, c)) b.ServerHears(origin, loud);
-            // Une porte en bois se traverse, et cache quand même : le premier vrai obstacle est derrière.
+            // Une porte en bois, un meuble, se traverse, et cache quand même : le premier vrai obstacle est derrière.
             RaycastHit hit;
             bool wall;
             float reach = 0f;
             s_doors.Clear();
+            s_crossed.Clear();
+            var rooms = City.Current && City.Current.Ready ? City.Current.Furnishing : null;
             while (true)
             {
                 wall = Scenery(origin + direction * reach, direction, MaxRange - reach, out hit);
                 int door = wall ? CityOpenings.WoodAt(hit.collider) : -1;
                 reach = wall ? reach + hit.distance : MaxRange;
-                if (door < 0 || s_doors.Count == 4) break;
-                s_doors.Add((door, reach, hit.point, hit.normal));
+                if (wall && door < 0 && rooms && rooms.Find(hit.collider, out var kind, out int index) && FurnitureMoves.Through(kind) > 0f && s_doors.Count + s_crossed.Count < 12)
+                {
+                    // Un meuble est fait de plusieurs boîtes : il ne compte qu'une fois.
+                    bool again = false;
+                    foreach (var (k, i, at) in s_crossed) again |= k == kind && i == index && (index >= 0 || (at - hit.point).sqrMagnitude < 4f);
+                    s_crossed.Add((kind, index, hit.point));
+                    if (!again) s_doors.Add((-1, reach, hit.point, hit.normal, FurnitureMoves.Through(kind), FurnitureMoves.Steel(kind) ? ImpactSurface.Steel : ImpactSurface.Wood));
+                    reach += 0.01f;
+                    continue;
+                }
+                if (door < 0 || s_doors.Count >= 6) break;
+                s_doors.Add((door, reach, hit.point, hit.normal, CityPassages.ThroughWood, ImpactSurface.Wood));
                 reach += 0.08f;
             }
             ICombatant body = null;
@@ -90,14 +103,14 @@ namespace VRFPS.Combat
                     body = c;
                 }
             float force = 1f;
-            foreach (var (door, at, point, normal) in s_doors)
+            foreach (var (door, at, point, normal, through, kind) in s_doors)
             {
                 if (at > reach) break; // le corps était devant
                 points.Add(point);
                 normals.Add(normal);
-                kinds.Add((byte)ImpactSurface.Wood);
-                CityOpenings.ServerPierce(door, spec.DamagePerPellet * force, point);
-                force *= CityPassages.ThroughWood;
+                kinds.Add((byte)kind);
+                if (door >= 0) CityOpenings.ServerPierce(door, spec.DamagePerPellet * force, point);
+                force *= through;
             }
             CityOpenings.ServerShootGlass(origin, direction, reach);
             if (body != null)

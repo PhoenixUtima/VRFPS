@@ -24,3 +24,5 @@
 Refusé par lui : donner des ordres aux bots alliés (n° 7). Seulement revoir leurs priorités.
 
 Points à trancher en route, sans lui : la monnaie est propre à chaque appareil (pas de compte en ligne) ; un joueur seul à terre meurt comme aujourd'hui.
+
+**Publication (décidé par lui le 2026-12-25 au soir : « Suivant on poussera a la fin »)** : ne plus proposer de mettre chaque APK en ligne ; une seule publication à la fin de la suite, en lui redemandant à ce moment-là.

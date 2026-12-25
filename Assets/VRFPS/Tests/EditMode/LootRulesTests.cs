@@ -33,6 +33,36 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void LitterMagazines_NeverFull_SomeEmpty_AndKeepTheirRounds()
+        {
+            var rng = new CityRandom(5);
+            var left = Enumerable.Range(0, 200).Select(_ => LootRules.LeftIn(AmmoType.Rifle556, rng)).ToList();
+            Assert.IsTrue(left.All(n => n >= 0 && n < WeaponCatalog.MagazineCapacity(AmmoType.Rifle556)));
+            Assert.That(left.Count(n => n == 0), Is.InRange(40, 100));
+            var l = new MagazineLedger(new AmmoSettings(), new ItemIdAllocator(0, ItemCreator.Host));
+            Assert.IsTrue(l.GiveMag(AmmoType.Rifle556, false, 7));
+            Assert.AreEqual(7, l.ChestRounds(AmmoType.Rifle556));
+            var boxes = LootRules.BoxDeck(18, rng);
+            Assert.IsTrue(boxes.All(b => b.Kind == LootKind.Rounds && b.Name.Length > 0));
+            Assert.AreEqual(8, boxes.Count(b => b.What == (byte)AmmoType.Rifle556));
+        }
+
+        /// <summary>Ce qu'on laisse sur un meuble tient dessus.</summary>
+        [Test]
+        public void FurnitureTops_AreOnTheFurniture()
+        {
+            foreach (FurnitureKind k in System.Enum.GetValues(typeof(FurnitureKind)))
+            {
+                if (!(Furniture.Top(k) is UnityEngine.Vector3 t)) continue;
+                var s = Furniture.Size(k);
+                Assert.Less(UnityEngine.Mathf.Abs(t.x) + 0.05f, s.x * 0.5f, k.ToString());
+                Assert.That(t.z, Is.InRange(0.05f, s.z - 0.05f), k.ToString());
+                float under = Furniture.Solids(k).Where(b => b.min.x <= t.x && b.max.x >= t.x && b.min.z <= t.z && b.max.z >= t.z).Max(b => b.max.y);
+                Assert.That(t.y - under, Is.InRange(-0.01f, 0.05f), k.ToString());
+            }
+        }
+
+        [Test]
         public void StartKit_OnePistol_ItsMagazine_NothingElse()
         {
             var l = new MagazineLedger(new AmmoSettings(), new ItemIdAllocator(0, ItemCreator.Host));

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum LootKind : byte { Weapon, Magazine, Shells, Optic }
+    public enum LootKind : byte { Weapon, Magazine, Shells, Optic, Rounds }
 
     /// <summary>Un objet à trouver : sorte, et modèle (arme, munition ou viseur selon la sorte).</summary>
     public readonly struct LootItem
@@ -15,6 +15,9 @@ namespace VRFPS.Core
         public static LootItem Of(Optic o) => new LootItem(LootKind.Optic, (byte)o);
         public static LootItem Of(AmmoType a) => a == AmmoType.Shell12 ? new LootItem(LootKind.Shells, (byte)a) : new LootItem(LootKind.Magazine, (byte)a);
 
+        /// <summary>Boîte ouverte de cartouches à l'unité.</summary>
+        public static LootItem Box(AmmoType round) => new LootItem(LootKind.Rounds, (byte)round);
+
         public string Name
         {
             get
@@ -23,6 +26,7 @@ namespace VRFPS.Core
                 {
                     case LootKind.Weapon: return WeaponCatalog.Get((WeaponId)What).DisplayName;
                     case LootKind.Shells: return "Cartouches";
+                    case LootKind.Rounds: return "Boîte de cartouches";
                     case LootKind.Magazine: return WeaponCatalog.MagazineName((AmmoType)What);
                     default: return What == (byte)Optic.Suppressor ? "Silencieux" : "Viseur";
                 }
@@ -71,6 +75,27 @@ namespace VRFPS.Core
 
         public static List<LootItem> WeaponDeck(int count, CityRandom rng) => Deck(count, rng,
             (LootItem.Of(WeaponId.Rifle), 5), (LootItem.Of(WeaponId.Shotgun), 4), (LootItem.Of(WeaponId.Sniper), 2), (LootItem.Of(WeaponId.Pistol), 2), (LootItem.Of(WeaponId.Smg), 4));
+
+        /// <summary>Cartouches dans une boîte neuve.</summary>
+        public static int BoxRounds(AmmoType round) => round == AmmoType.Sniper308 ? 12 : 30;
+
+        /// <summary>Boîtes, et chargeurs qui traînent sur les meubles, dans une ville de tant d'étages.</summary>
+        public static int Boxes(int floors) => Mathf.Clamp(Mathf.RoundToInt(floors * 0.3f), 10, 26);
+        public static int Litter(int floors) => Mathf.Clamp(Mathf.RoundToInt(floors * 0.8f), 18, 60);
+
+        public static List<LootItem> BoxDeck(int count, CityRandom rng) => Deck(count, rng,
+            (LootItem.Box(AmmoType.Rifle556), 4), (LootItem.Box(AmmoType.Pistol9), 4), (LootItem.Box(AmmoType.Sniper308), 1));
+
+        public static List<LootItem> LitterDeck(int count, CityRandom rng) => Deck(count, rng,
+            (LootItem.Of(AmmoType.Rifle556), 5), (LootItem.Of(AmmoType.Pistol9), 4), (LootItem.Of(AmmoType.Smg9), 3), (LootItem.Of(AmmoType.Sniper308), 1), (LootItem.Of(AmmoType.RifleShort), 1),
+            (LootItem.Of(AmmoType.RifleDrum), 1));
+
+        /// <summary>Balles d'un chargeur laissé là : un sur trois est vide, les autres sont entamés, jamais pleins.</summary>
+        public static int LeftIn(AmmoType magazine, CityRandom rng)
+        {
+            int whole = WeaponCatalog.MagazineCapacity(magazine);
+            return rng.Range(0f, 1f) < 0.34f ? 0 : Mathf.Clamp(Mathf.RoundToInt(rng.Range(0.1f, 0.8f) * whole), 1, whole - 1);
+        }
 
         public static List<LootItem> OtherDeck(int count, CityRandom rng) => Deck(count, rng,
             (LootItem.Of(AmmoType.Rifle556), 5), (LootItem.Of(AmmoType.Shell12), 4), (LootItem.Of(AmmoType.Pistol9), 4), (LootItem.Of(AmmoType.Sniper308), 2),

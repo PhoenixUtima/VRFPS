@@ -189,6 +189,10 @@ namespace VRFPS.Tests
         [UnityTest]
         public IEnumerator ThumbLiftedWhileAnotherFingerLands_DoesNotLeaveTheStickStuck()
         {
+            // TIRER n'est à l'écran qu'une arme en main.
+            Assert.IsTrue(_touch.Pad.Hidden(TouchButton.Fire), "mains vides");
+            yield return Tap(TouchButton.BackLeft);
+            yield return Wait(() => Loadout.SoleItem.HasValue && !Player.Busy && !_touch.Pad.Hidden(TouchButton.Fire), 6f, "arme en main : " + Player.Toast);
             var thumb = new Vector2(Screen.width * 0.2f, Screen.height * 0.3f);
             var side = Vector2.right * Screen.height * TouchPad.StickReach;
             for (int round = 0; round < 2; round++)

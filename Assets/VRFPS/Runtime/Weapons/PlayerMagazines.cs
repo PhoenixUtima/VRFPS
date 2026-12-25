@@ -274,7 +274,9 @@ namespace VRFPS.Weapons
             if (IsSpawned) RoundsClearedRpc();
         }
 
-        public bool ServerGiveMag(AmmoType type, bool bagRoom = false) => ServerApply(l => l.GiveMag(type, bagRoom));
+        public bool ServerGiveMag(AmmoType type, bool bagRoom = false, int rounds = -1) => ServerApply(l => l.GiveMag(type, bagRoom, rounds));
+        /// <summary>Hôte : une cartouche sortie d'une boîte, dans cette main.</summary>
+        public bool ServerBoxRound(HandSide hand, AmmoType type) => !HandHoldsWeapon(hand) && ServerApply(l => l.BoxRound(hand, type));
         public bool ServerGiveShells(int count, int bagRoom = 0) => ServerApply(l => l.GiveShells(count, bagRoom));
 
         /// <summary>Hôte : nouveaux réglages du menu. Mode et chargeurs au sol valent tout de suite, la dotation au prochain remplissage.</summary>
@@ -337,9 +339,10 @@ namespace VRFPS.Weapons
         // ---------- E3 : intentions par main (propriétaire → hôte), chargeurs au sol ----------
 
         /// <summary>Propriétaire : cette main prend un chargeur dans la poche de ce type.</summary>
-        public void RequestTake(AmmoType type, HandSide hand)
+        /// <param name="wanted">Ce chargeur-là ; aucun : le plus plein.</param>
+        public void RequestTake(AmmoType type, HandSide hand, ItemId wanted = default)
         {
-            if (IsOwner) TakeFromChestRpc((byte)type, (byte)hand);
+            if (IsOwner) TakeFromChestRpc((byte)type, (byte)hand, wanted.Value);
         }
 
         /// <summary>
@@ -358,10 +361,10 @@ namespace VRFPS.Weapons
         }
 
         [Rpc(SendTo.Server)]
-        void TakeFromChestRpc(byte type, byte hand, RpcParams rpc = default)
+        void TakeFromChestRpc(byte type, byte hand, uint wanted, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return;
-            ServerTake((AmmoType)type, (HandSide)hand);
+            ServerTake((AmmoType)type, (HandSide)hand, new ItemId(wanted));
         }
 
         [Rpc(SendTo.Server)]
@@ -383,10 +386,10 @@ namespace VRFPS.Weapons
         bool HandHoldsWeapon(HandSide hand) => _loadout && _loadout.Hands.Value.Holds(hand);
 
         /// <summary>Hôte : la main prend un chargeur de ce type. Refusé si elle tient l'arme, un chargeur, ou poche vide.</summary>
-        public bool ServerTake(AmmoType type, HandSide hand)
+        public bool ServerTake(AmmoType type, HandSide hand, ItemId wanted = default)
         {
             if (Server == null || HandHoldsWeapon(hand)) return false;
-            return ServerApply(l => l.TakeFromChest(type, hand));
+            return ServerApply(l => l.TakeFromChest(type, hand, wanted));
         }
 
         /// <summary>

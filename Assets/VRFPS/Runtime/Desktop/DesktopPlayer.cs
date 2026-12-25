@@ -73,7 +73,7 @@ namespace VRFPS.Desktop
         /// Champ de l'image (degrés) : au repos, avec la caméra portée, en joue, l'œil collé à une lunette. En joue, on se concentre sur le viseur :
         /// un écran montre bien moins large que l'œil. Le grossissement de la lunette elle-même ne change pas.
         /// </summary>
-        public const float PlainFov = 70f, FilmFov = 78f, SightFov = 58f, ScopeFov = 46f;
+        public const float PlainFov = 70f, FilmFov = 78f, SightFov = 58f, ScopeFov = 46f, FillFov = 50f;
         Camera _camera;
         /// <summary>Penchement de la caméra portée (degrés), et le cap de l'image d'avant.</summary>
         float _lean, _leanSpeed, _lastYaw;
@@ -98,7 +98,7 @@ namespace VRFPS.Desktop
             Scoping = optic && optic.IsScope ? _aim : 0f;
             if (!_camera) return;
             float rest = film ? FilmFov : PlainFov;
-            float fov = Pointing || !_view ? rest : Mathf.Lerp(rest, optic && optic.IsScope ? ScopeFov : SightFov, Mathf.SmoothStep(0f, 1f, _aim));
+            float fov = Filling ? FillFov : Pointing || !_view ? rest : Mathf.Lerp(rest, optic && optic.IsScope ? ScopeFov : SightFov, Mathf.SmoothStep(0f, 1f, _aim));
             _camera.fieldOfView = Mathf.MoveTowards(_camera.fieldOfView, fov, 220f * dt);
         }
 
@@ -145,6 +145,7 @@ namespace VRFPS.Desktop
                 _frozen = value;
                 Inspecting = false;
                 CloseBag();
+                StopFilling();
                 _stopReload = true;
                 if (value) { _lookBefore = new Vector2(_yaw, _pitch); return; }
                 (_yaw, _pitch) = (_lookBefore.x, _lookBefore.y);
@@ -231,7 +232,7 @@ namespace VRFPS.Desktop
         void OnDestroy() => HudEye.Centered = false;
 
         /// <summary>On montre des objets à la souris ou au doigt : arme inspectée, rechargement, inventaire, menu de démarrage.</summary>
-        public bool Pointing => !_avatar || _frozen || Inspecting || Reloading || Bagging;
+        public bool Pointing => !_avatar || _frozen || Inspecting || Reloading || Bagging || Filling;
 
         static readonly HandSide[] Hands = { HandSide.Left, HandSide.Right };
         static HandSide Other(HandSide h) => h == HandSide.Left ? HandSide.Right : HandSide.Left;
@@ -269,6 +270,7 @@ namespace VRFPS.Desktop
             _firing = local.GetComponent<WeaponFiring>();
             _body = local.GetComponent<PlayerBody>();
             _bag = local.GetComponent<PlayerBag>();
+            _loose = local.GetComponent<LooseRounds>();
             UseBagByKey();
         }
 
@@ -300,7 +302,7 @@ namespace VRFPS.Desktop
             foreach (var h in Hands) StepHand(h, dt);
             var gun = GunHand;
             _pad.SetTrigger(Other(gun), FireOther && _second && !Inspecting && !Reloading && !Bagging && !_passing);
-            _pad.SetTrigger(gun, Fire && !Inspecting && !Reloading && !Bagging && !_passing);
+            _pad.SetTrigger(gun, Fire && !Filling && !Inspecting && !Reloading && !Bagging && !_passing);
             if (!Ready) return;
             WatchAction();
             // L'objet tenu a disparu sans geste (nouvelle manche, prise refusée) : la main s'ouvre, sinon la prise suivante n'aurait pas lieu.

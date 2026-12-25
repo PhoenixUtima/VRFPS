@@ -24,7 +24,7 @@ namespace VRFPS.Urban
             public readonly List<Matrix4x4> At = new List<Matrix4x4>();
         }
 
-        struct Item { public Matrix4x4 Place; public Vector3 At; public Look Look; }
+        struct Item { public Matrix4x4 Place; public Vector3 At; public Look Look; public int Index; }
 
         sealed class Group
         {
@@ -42,6 +42,48 @@ namespace VRFPS.Urban
         Material[] _materials;
         List<Object> _owned;
         float _nextGather;
+
+        // ---------- Meubles d'intérieur, un par un ----------
+
+        /// <summary>Meubles d'intérieur dans l'ordre du plan : même numéro sur toutes les machines.</summary>
+        readonly List<Furnished> _inside = new List<Furnished>();
+        readonly List<List<Collider>> _boxes = new List<List<Collider>>();
+        readonly HashSet<int> _lifted = new HashSet<int>();
+        readonly Dictionary<Collider, (FurnitureKind kind, int index)> _of = new Dictionary<Collider, (FurnitureKind, int)>();
+
+        public int Inside => _inside.Count;
+        public Furnished Get(int index) => _inside[index];
+        /// <summary>Sa place d'origine (monde).</summary>
+        public Pose Home(int index) => new Pose(transform.position + _inside[index].At, Quaternion.Euler(0f, _inside[index].Yaw, 0f));
+
+        /// <summary>Meuble auquel cette collision appartient ; numéro −1 : dehors, il ne bouge pas.</summary>
+        public bool Find(Collider c, out FurnitureKind kind, out int index)
+        {
+            bool found = _of.TryGetValue(c, out var f);
+            (kind, index) = found ? f : (default, -1);
+            return found;
+        }
+
+        /// <summary>Ces collisions sont celles d'un meuble déplacé.</summary>
+        public void Claim(Collider c, int index) => _of[c] = (_inside[index].Kind, index);
+        public void Forget(Collider c) => _of.Remove(c);
+
+        /// <summary>Retire un meuble de sa place d'origine (il est ailleurs), ou l'y remet.</summary>
+        public void Lift(int index, bool away)
+        {
+            if (away ? !_lifted.Add(index) : !_lifted.Remove(index)) return;
+            foreach (var c in _boxes[index]) c.enabled = !away;
+            _nextGather = 0f;
+        }
+
+        /// <summary>Un modèle tout fait pour quelques pièces ; il disparaît avec la ville.</summary>
+        public GameObject Show(string name, Transform parent, List<CityPiece> pieces)
+        {
+            var mats = new List<CityMat>();
+            var mesh = CityMesher.Bake(name, pieces, mats);
+            _owned.Add(mesh);
+            return CityMesher.Show(name, parent, mesh, mats.ConvertAll(m => _materials[(int)m]).ToArray());
+        }
 
         /// <summary>Meubles en tout (journal, essais).</summary>
         public int Count { get; private set; }
@@ -78,9 +120,16 @@ namespace VRFPS.Urban
             body.transform.SetLocalPositionAndRotation(list[0].At, Quaternion.Euler(0f, yaw, 0f));
             foreach (var f in list)
             {
+                int index = -1;
+                if (inside != null)
+                {
+                    index = _inside.Count;
+                    _inside.Add(f);
+                    _boxes.Add(new List<Collider>());
+                }
                 var turn = Quaternion.Euler(0f, f.Yaw, 0f);
                 var at = transform.position + f.At;
-                if (inside != null) g.Items.Add(new Item { At = at, Place = Matrix4x4.TRS(at, turn, Vector3.one), Look = LookOf(f) });
+                if (inside != null) g.Items.Add(new Item { At = at, Place = Matrix4x4.TRS(at, turn, Vector3.one), Look = LookOf(f), Index = index });
                 sum += at;
                 float quarter = Mathf.DeltaAngle(yaw, f.Yaw) / 90f;
                 bool square = Mathf.Abs(quarter - Mathf.Round(quarter)) < 0.001f;
@@ -94,6 +143,8 @@ namespace VRFPS.Urban
                 foreach (var part in Furniture.Solids(f.Kind))
                 {
                     var box = on.AddComponent<BoxCollider>();
+                    _of[box] = (f.Kind, index);
+                    if (index >= 0) _boxes[index].Add(box);
                     if (!square) { box.center = part.center; box.size = part.size; continue; }
                     var local = Quaternion.Euler(0f, Mathf.Round(quarter) * 90f, 0f);
                     box.center = Quaternion.Euler(0f, -yaw, 0f) * (f.At - list[0].At) + local * part.center;
@@ -172,7 +223,7 @@ namespace VRFPS.Urban
                 float storeys = home ? g.Building.StoreyHeight * 1.6f : NextDoorHeight;
                 foreach (var i in g.Items)
                 {
-                    if (!home && i.Look.Small) continue;
+                    if ((!home && i.Look.Small) || _lifted.Contains(i.Index)) continue;
                     float reach = i.Look.Small ? far * SmallShare : far;
                     if ((i.At - eye).sqrMagnitude < reach * reach && Mathf.Abs(i.At.y + 1.5f - eye.y) < storeys) _near.Add(i);
                 }

@@ -99,6 +99,25 @@ namespace VRFPS.Core
         /// <summary>Se traverse sans rien toucher : trop petit ou à plat.</summary>
         public static bool Soft(FurnitureKind k) => k == FurnitureKind.Litter || k == FurnitureKind.Manhole || k == FurnitureKind.Clothesline || k == FurnitureKind.Cone;
 
+        /// <summary>Place libre sur ce meuble pour y laisser quelque chose (repère du meuble) ; null : rien ne s'y pose.</summary>
+        public static Vector3? Top(FurnitureKind k)
+        {
+            switch (k)
+            {
+                case FurnitureKind.Bed: return new Vector3(0.35f, 0.555f, 0.5f);
+                case FurnitureKind.DoubleBed: return new Vector3(0.25f, 0.572f, 1.45f);
+                case FurnitureKind.Sofa: return new Vector3(0f, 0.475f, 0.68f);
+                case FurnitureKind.CoffeeTable: return new Vector3(0.05f, 0.42f, 0.44f);
+                case FurnitureKind.DiningTable: return new Vector3(0.38f, 0.76f, 0.62f);
+                case FurnitureKind.Counter: return new Vector3(0f, 0.925f, 0.53f);
+                case FurnitureKind.Desk: return new Vector3(-0.54f, 0.75f, 0.5f);
+                case FurnitureKind.Workbench: return new Vector3(0.6f, 0.92f, 0.42f);
+                case FurnitureKind.Till: return new Vector3(0f, 0.98f, 0.38f);
+                case FurnitureKind.Washer: return new Vector3(0f, 0.86f, 0.32f);
+                default: return null;
+            }
+        }
+
         /// <summary>Plus haut que l'appui d'une fenêtre : jamais devant.</summary>
         public static bool Tall(FurnitureKind k) => Size(k).y > 0.99f;
 

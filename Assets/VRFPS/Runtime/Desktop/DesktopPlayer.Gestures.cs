@@ -52,6 +52,8 @@ namespace VRFPS.Desktop
             _passing = false;
             _view = null;
             Reloading = false;
+            Filling = false;
+            Pushing = false;
             Step = ReloadStep.None;
             foreach (var side in Hands)
             {
@@ -523,7 +525,9 @@ namespace VRFPS.Desktop
         {
             var seen = Target(out bool weapon, out bool thing);
             if (!thing && AimedDoor(out var leafAt, out _) is int door && door >= 0) { yield return UseDoor(door, leafAt); yield break; }
+            if (!thing && AimedFurniture(out var grip) is int piece && piece >= 0) { yield return Topple(with ?? (MainItem.HasValue ? FreeHand : GunHand), piece, grip); yield break; }
             if (!(seen is Vector3 point)) { Say("Rien à portée"); yield break; }
+            if (thing && VRFPS.Urban.LootDirector.BoxAt(point, 0.02f) is int box && box >= 0) { yield return FillView(box); yield break; }
             if (weapon && MainItem.HasValue && !with.HasValue)
             {
                 yield return Stow();

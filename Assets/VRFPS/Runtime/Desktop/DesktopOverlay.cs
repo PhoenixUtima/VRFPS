@@ -39,6 +39,7 @@ namespace VRFPS.Desktop
             if (Player.Bagging) ShowBag(w, h, unit);
             else if (Player.Inspecting) ShowInspect(w, h);
             else if (Player.Reloading) ShowReload(w, h, unit);
+            else if (Player.Filling) ShowFilling(w, h, unit);
             else if (!TouchControls.Wanted && Cursor.lockState != CursorLockMode.Locked) Label(new Rect(0f, h * 0.55f, w, unit * 2f), "Cliquer pour jouer", _center);
             if (MatchStatus.Line.Length > 0) Label(new Rect(0f, unit * 8f, w, unit * 1.6f), MatchStatus.Line, _center);
             var hud = VRFPS.UI.MatchHud.Current;
@@ -136,6 +137,14 @@ namespace VRFPS.Desktop
                 if (i == 0 && step == ReloadStep.Insert && !Player.PointerHeld) Frame(r, lit);
             }
             if (Player.StepRect() is Rect target && (step != ReloadStep.Insert || Player.PointerHeld)) Frame(target, lit);
+        }
+
+        /// <summary>Boîte et chargeur : ce qu'il faut attraper, puis où le poser ; les balles déjà dedans.</summary>
+        void ShowFilling(float w, float h, float unit)
+        {
+            var lit = new Color(Amber.r, Amber.g, Amber.b, 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 6f));
+            if ((Player.RoundHeld ? Player.MagazineRect() : Player.BoxRect()) is Rect r) Frame(r, lit);
+            if (Player.FillLine is string line) Label(new Rect(0f, h * 0.86f, w, unit * 1.6f), line, _center);
         }
 
         static void Frame(Rect m, Color c)

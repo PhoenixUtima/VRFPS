@@ -67,6 +67,7 @@ namespace VRFPS.Desktop
             foreach (var h in Hands)
             {
                 int i = (int)h;
+                if (Pushing) { _armOut[i] = false; _armShift[i] = Vector3.zero; continue; }
                 bool wanted = Ready && !_frozen && !Pointing && Arms[i].HasValue && (_armOut[i] || !Busy);
                 var goal = Vector3.zero;
                 if (wanted)
@@ -80,6 +81,7 @@ namespace VRFPS.Desktop
                 if (!Ready) continue;
                 if (wanted)
                 {
+                    if (_loadout.Held.GrippedBy(h) == null && !Busy && !CarriesObject(h) && AimedFurniture(out _) >= 0) { _armOut[i] = false; _armShift[i] = Vector3.zero; Begin(Push(h)); continue; }
                     if (_loadout.Held.GrippedBy(h) == null && !_loadout.HandFree(h)) _pad.SetGrip(h, false); // il lâche le garde-main
                     SetGoal(h, () => Resting(h), 0.12f);
                 }

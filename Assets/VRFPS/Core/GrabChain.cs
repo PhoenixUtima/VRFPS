@@ -36,7 +36,8 @@ namespace VRFPS.Core
         public const int DroppedWeapon = 800;  // arme au sol
         public const int LooseRound = 850;     // cartouche tombée d'un chargeur (E11)
         public const int Casing = 900;         // douille
-        public const int Passage = 950;        // battant de porte ou de fenêtre (en dernier)
+        public const int Passage = 950;        // battant de porte ou de fenêtre
+        public const int Furniture = 960;      // meuble à pousser ou à renverser (en dernier)
     }
 
     /// <summary>Prise faite de délégués (lâcher absent : ne tient jamais rien).</summary>

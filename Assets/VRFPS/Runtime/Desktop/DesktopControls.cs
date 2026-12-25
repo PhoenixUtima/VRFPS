@@ -61,6 +61,7 @@ namespace VRFPS.Desktop
             Player.PointerHeld = mouse.leftButton.isPressed;
             bool close = keys.escapeKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame || KeyMap.Pressed(GameKey.Inspect, keys, mouse);
             if (Player.Bagging) { if (close || KeyMap.Pressed(GameKey.Bag, keys, mouse)) Player.ToggleBag(); }
+            else if (Player.Filling) { if (close || KeyMap.Pressed(GameKey.Interact, keys, mouse)) Player.StopFilling(); }
             else if (Player.Reloading) { if (close || KeyMap.Pressed(GameKey.Reload, keys, mouse)) Player.StopReload(); }
             else if (close) Player.Inspect();
         }
@@ -73,7 +74,7 @@ namespace VRFPS.Desktop
             var moved = mouse.delta.ReadValue();
             HoldHands(keys, mouse, moved);
             // Un bras déplacé garde la souris pour lui : le regard ne tourne pas.
-            if (!Player.Arms[0].HasValue && !Player.Arms[1].HasValue) Player.Look(moved * (Sensitivity * Mathf.Lerp(1f, AimFactor, Player.Aiming)));
+            if (Player.Pushing || (!Player.Arms[0].HasValue && !Player.Arms[1].HasValue)) Player.Look(moved * (Sensitivity * Mathf.Lerp(1f, AimFactor, Player.Aiming)));
             if (Player.Frozen)
             {
                 Player.Move = Vector2.zero;
@@ -114,7 +115,7 @@ namespace VRFPS.Desktop
                 bool held = KeyMap.Held(key, keys, mouse) && !Player.Frozen;
                 if (KeyMap.Pressed(key, keys, mouse)) { _since[i] = Time.unscaledTime; _slid[i] = Vector2.zero; }
                 bool arm = held && _since[i] >= 0f && Time.unscaledTime - _since[i] > ArmAfter;
-                if (arm) Player.Arms[i] = _slid[i] = Vector2.ClampMagnitude(_slid[i] + moved * (Sensitivity / 0.08f / 900f), 0.6f);
+                if (arm) Player.Arms[i] = _slid[i] = Vector2.ClampMagnitude(_slid[i] + (Player.Pushing ? Vector2.zero : moved) * (Sensitivity / 0.08f / 900f), 0.6f);
                 else Player.Arms[i] = null;
                 if (held || _since[i] < 0f) continue;
                 if (Time.unscaledTime - _since[i] <= ArmAfter && !Player.Frozen) { if (i == 0) Player.TakeWith(HandSide.Left); else Player.Interact(); }

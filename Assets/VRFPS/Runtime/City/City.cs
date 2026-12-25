@@ -39,6 +39,8 @@ namespace VRFPS.Urban
         public static City Current { get; private set; }
         public CityPlan Plan { get; private set; }
         public CityFurnishing Furnishing { get; private set; }
+        /// <summary>Tous les meubles de cette ville, à leur place d'origine.</summary>
+        public CityFurniture Rooms { get; private set; }
         public bool Ready { get; private set; }
         /// <summary>Une ville est demandée mais pas encore debout.</summary>
         public static bool Pending => Current && !Current.Ready && (Current.Seed != 0 || Current.Waiting);
@@ -222,6 +224,7 @@ namespace VRFPS.Urban
 
         IEnumerator Build(CityPlan plan, List<Vector4> grass, CityFurniture rooms)
         {
+            Rooms = rooms;
             Plan = plan;
             _root = new GameObject("Ville").transform;
             _root.SetParent(transform, false);
@@ -291,6 +294,7 @@ namespace VRFPS.Urban
             furniture.transform.SetParent(_root, false);
             Furnishing = furniture.AddComponent<CityFurnishing>();
             foreach (var _ in Furnishing.Raise(plan, rooms, Materials, _owned)) yield return null;
+            if (TryGetComponent<FurnitureMover>(out var mover)) mover.Raise(Furnishing);
             foreach (var _ in CityGrass.Build(grass, _root, GroundMaterials[4], _owned)) yield return null;
             foreach (var t in plan.Trees)
             {

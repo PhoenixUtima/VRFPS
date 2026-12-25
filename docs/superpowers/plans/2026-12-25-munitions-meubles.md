@@ -31,3 +31,9 @@ Le reste est choisi sans lui. Règle : même possibilité et même durée au cas
 
 ## Ordre
 Les deux bras (4) d'abord pour prendre et tenir, car le cliquer-déposer s'en sert ; puis 1 et 2, puis 3. Chaque partie a ses essais avant la suivante. Fluidité à ne pas dépasser : 7,5 ms sur la mesure `essai-dix.sh 1 8 8 1561293967 equipes`.
+
+## Choix faits en route
+- Meubles déplaçables : ceux des intérieurs. Ceux de la rue (poubelles, bennes) restent fixes : ils sont fondus dans le dessin de la ville, les en sortir coûte à chaque image.
+- Lits et palettes se poussent mais ne se renversent pas. Éviers, comptoirs, sanitaires, établis et rayonnages d'atelier : scellés.
+- Pas de touche à part : la touche d'une main (E ou X, MAIN et MAIN G au doigt) tenue sur un meuble le saisit, un appui court le renverse. Un objet posé dessus passe d'abord.
+- Le terrain des bots garde le trou de l'ancienne place : ils ne passent pas là où le meuble était, mais contournent sa nouvelle place.

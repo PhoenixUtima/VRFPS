@@ -527,6 +527,34 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void ToFill_FinishesTheStartedOne_AndThatOneIsTaken()
+        {
+            var l = New(); var p = l.PouchMags(AmmoType.Rifle556);
+            Assert.IsNull(l.ToFill(AmmoType.Rifle556), "tous pleins");
+            p[0].Rounds = 0; p[2].Rounds = 12;
+            Assert.AreSame(p[2], l.ToFill(AmmoType.Rifle556));
+            Assert.AreSame(p[0], l.ToFill(AmmoType.Rifle556, p[2].Id), "celui-là est déjà pris");
+            Assert.IsTrue(l.TakeFromChest(AmmoType.Rifle556, HandSide.Left, p[2].Id));
+            Assert.AreSame(p[2], l.InHand(HandSide.Left));
+            Assert.IsTrue(l.TakeFromChest(AmmoType.Rifle556, HandSide.Right, new ItemId(9999)), "introuvable : le plus plein");
+            Assert.AreSame(p[1], l.InHand(HandSide.Right));
+        }
+
+        [Test]
+        public void BoxRound_GoesFromTheHandIntoTheMagazine_OneByOne()
+        {
+            var l = New(); var m = l.PouchMags(AmmoType.Pistol9)[0]; m.Rounds = m.Capacity - 1;
+            l.TakeFromChest(AmmoType.Pistol9, HandSide.Left, m.Id);
+            Assert.IsFalse(l.BoxRound(HandSide.Left, AmmoType.Pistol9), "cette main tient le chargeur");
+            Assert.IsTrue(l.BoxRound(HandSide.Right, AmmoType.Pistol9));
+            Assert.IsFalse(l.BoxRound(HandSide.Right, AmmoType.Pistol9), "une à la fois");
+            Assert.IsTrue(l.ReturnRound(HandSide.Right, HandSide.Left));
+            Assert.AreEqual(m.Capacity, m.Rounds);
+            Assert.IsTrue(l.BoxRound(HandSide.Right, AmmoType.Pistol9));
+            Assert.IsFalse(l.ReturnRound(HandSide.Right, HandSide.Left), "plein");
+        }
+
+        [Test]
         public void Take_Refused_WhenHandFull_OrPouchEmpty()
         {
             var l = New(); l.TakeFromChest(AmmoType.Pistol9, HandSide.Left);

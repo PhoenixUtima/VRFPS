@@ -167,7 +167,7 @@ namespace VRFPS.Weapons
                 if (mag == null) return false;
             }
             Grabbed(hand, mag, palm);
-            _mags.RequestTake(type, hand);
+            _mags.RequestTake(type, hand, _mags.Mirror.Settings.Mode == GameMode.Creative ? ItemId.None : mag.Id);
             return true;
         }
 
@@ -297,11 +297,16 @@ namespace VRFPS.Weapons
 
         LooseRounds _loose;
 
+        /// <summary>Propriétaire, près d'une boîte ouverte : ses cartouches. Les poches donnent alors le chargeur à garnir, pas le plus plein.</summary>
+        public AmmoType? Filling { get; private set; }
+        float _nextFilling;
+
         /// <summary>Chargeur de la poche que la main prendrait : le plus plein, à égalité le plus petit rang.</summary>
         MagazineState Shown(AmmoType t)
         {
             if (!_mags) return null;
-            return _mags.Mirror.Fullest(t, _pending[0]?.Mag.Id ?? ItemId.None, _pending[1]?.Mag.Id ?? ItemId.None);
+            ItemId a = _pending[0]?.Mag.Id ?? ItemId.None, b = _pending[1]?.Mag.Id ?? ItemId.None;
+            return (Filling == WeaponCatalog.RoundOf(t) ? _mags.Mirror.ToFill(t, a, b) : null) ?? _mags.Mirror.Fullest(t, a, b);
         }
 
         void LateUpdate()
@@ -311,6 +316,11 @@ namespace VRFPS.Weapons
             var chest = ChestOrigin();
             var head = chest.position;
             var yaw = chest.rotation;
+            if (IsOwner && Time.time >= _nextFilling)
+            {
+                _nextFilling = Time.time + 0.2f;
+                Filling = Urban.LootDirector.BoxNear(eyes);
+            }
             if (IsOwner) UpdateHands(head, yaw);
             var pouches = _mags.Pouches;
             if (!ReferenceEquals(pouches, _builtFor)) RebuildPouches(pouches);

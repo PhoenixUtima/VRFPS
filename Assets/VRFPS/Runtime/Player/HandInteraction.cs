@@ -78,6 +78,7 @@ namespace VRFPS.Player
             if (_rounds) Register(GrabOrder.LooseRound, HandGrab.Of(_rounds.TryGrab, (h, v) => _rounds.Release(h, v)));
             if (_casings) Register(GrabOrder.Casing, HandGrab.Of(_casings.TryGrab, (h, v) => _casings.Release(h)));
             Register(GrabOrder.Passage, HandGrab.Of((h, p) => VRFPS.Urban.CityOpenings.TryPush(h, p)));
+            Register(GrabOrder.Furniture, HandGrab.Of((h, p) => _loadout.HandFree(h) && !(_rail && _rail.Busy(h)) && VRFPS.Urban.FurnitureMover.TryGrab(h, p), VRFPS.Urban.FurnitureMover.Release));
         }
 
         void LateUpdate()

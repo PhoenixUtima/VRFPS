@@ -27,11 +27,15 @@ namespace VRFPS.Urban
         public bool Gone;
         /// <summary>Sur la banquette d'une voiture, sans caisse ; numéro du véhicule + 1.</summary>
         public byte Car;
-        public bool Bare => Loose || Car > 0;
+        /// <summary>Posé sur un meuble, sans caisse.</summary>
+        public bool Set;
+        /// <summary>Balles du chargeur, ou cartouches qui restent dans la boîte.</summary>
+        public byte Left;
+        public bool Bare => Loose || Car > 0 || Set;
         public Vector3 At;
         public float Yaw;
         public LootItem Item => new LootItem(Kind, What);
-        public bool Equals(LootNet o) => Kind == o.Kind && What == o.What && Taken == o.Taken && Loose == o.Loose && Gone == o.Gone && Car == o.Car && At == o.At && Yaw == o.Yaw;
+        public bool Equals(LootNet o) => Kind == o.Kind && What == o.What && Taken == o.Taken && Loose == o.Loose && Gone == o.Gone && Car == o.Car && Set == o.Set && Left == o.Left && At == o.At && Yaw == o.Yaw;
     }
 
     /// <summary>
@@ -62,7 +66,7 @@ namespace VRFPS.Urban
         float _nextArmory;
         bool _placing;
 
-        sealed class Look { public GameObject Crate, Item; public Bounds Bounds; public LootItem Of; public Vector3 At; }
+        sealed class Look { public GameObject Crate, Item; public Bounds Bounds; public LootItem Of; public Vector3 At; public int Left; public List<GameObject> Rounds; }
         readonly List<Look> _looks = new List<Look>();
         readonly List<Object> _owned = new List<Object>();
         readonly Dictionary<int, float> _hidden = new Dictionary<int, float>();
@@ -171,6 +175,8 @@ namespace VRFPS.Urban
             _armoryEnd = arms.Count;
             _open = _armoryEnd > _armory;
             InCars(plan, arms);
+            OnFurniture(floors, arms);
+            for (int i = 0; i < arms.Count; i++) arms[i] = Whole(arms[i]);
             _firstLoose = arms.Count;
             if (MatchDirector.Wanted && MatchModes.DropsAll(Session.SessionSettings.Match.Mode))
                 for (int i = 0; i < LooseSpots; i++) arms.Add(new LootNet { Kind = LootKind.Magazine, Loose = true, Taken = true, At = City.Center + Vector3.down * 50f });
@@ -265,6 +271,33 @@ namespace VRFPS.Urban
             }
         }
 
+        // ---------- Sur les meubles ----------
+
+        /// <summary>Boîtes de cartouches, chargeurs entamés ou vides, laissés sur les tables, les lits, les bureaux : un seul par meuble.</summary>
+        static void OnFurniture(int floors, List<LootNet> into)
+        {
+            var tops = new List<(Vector3 at, float yaw)>();
+            var all = City.Current.Rooms;
+            if (all == null) return;
+            foreach (var building in all.Indoors)
+                foreach (var f in building)
+                    if (Furniture.Top(f.Kind) is Vector3 top) tops.Add((City.Center + f.At + Quaternion.Euler(0f, f.Yaw, 0f) * top, f.Yaw));
+            var rng = new CityRandom(Random.Range(1, int.MaxValue));
+            rng.Shuffle(tops);
+            var what = LootRules.BoxDeck(LootRules.Boxes(floors), rng);
+            what.AddRange(LootRules.LitterDeck(LootRules.Litter(floors), rng));
+            for (int i = 0; i < what.Count && i < tops.Count; i++)
+                into.Add(new LootNet { Kind = what[i].Kind, What = what[i].What, Set = true, At = tops[i].at, Yaw = tops[i].yaw + rng.Range(-35f, 35f) });
+        }
+
+        /// <summary>Remet dedans ce qu'il faut : boîte neuve, chargeur plein sur une caisse, entamé sur un meuble.</summary>
+        static LootNet Whole(LootNet n)
+        {
+            if (n.Kind == LootKind.Rounds) n.Left = (byte)LootRules.BoxRounds((AmmoType)n.What);
+            else if (n.Kind == LootKind.Magazine) n.Left = (byte)(n.Set ? LootRules.LeftIn((AmmoType)n.What, new CityRandom(Random.Range(1, int.MaxValue))) : WeaponCatalog.MagazineCapacity((AmmoType)n.What));
+            return n;
+        }
+
         static int CountWeapons(List<LootNet> items)
         {
             int n = 0;
@@ -346,17 +379,57 @@ namespace VRFPS.Urban
         }
 
         /// <summary>Nouvelle manche : tout est remis, autrement réparti.</summary>
+        /// <summary>Hôte : places d'origine de ce qui est tombé d'un meuble.</summary>
+        readonly Dictionary<int, Vector3> _onTop = new Dictionary<int, Vector3>();
+
+        /// <summary>Hôte : ce meuble bouge ; ce qui était posé dessus tombe à côté et y reste, à prendre.</summary>
+        public static void ServerSpill(Pose furniture, Bounds space)
+        {
+            var d = Current;
+            if (!d || !d.IsSpawned || !d.IsServer) return;
+            for (int i = 0; i < d._items.Count; i++)
+            {
+                var n = d._items[i];
+                if (!n.Set || d._onTop.ContainsKey(i) || (n.At - furniture.position).sqrMagnitude > 9f) continue;
+                var at = Quaternion.Inverse(furniture.rotation) * (n.At - furniture.position);
+                if (Mathf.Abs(at.x - space.center.x) > space.extents.x || Mathf.Abs(at.z - space.center.z) > space.extents.z || at.y < 0.2f || at.y > space.max.y + 0.15f) continue;
+                for (int k = 0; k < 16; k++)
+                {
+                    // Autour du meuble, là où rien n'est au-dessus du sol.
+                    float turn = Random.Range(0f, 360f);
+                    var way = Quaternion.Euler(0f, turn, 0f) * Vector3.forward;
+                    var from = furniture.position + furniture.rotation * new Vector3(space.center.x, 0f, space.center.z) + Vector3.up * (space.max.y + 0.1f);
+                    float far = Mathf.Max(space.extents.x, space.extents.z) + Random.Range(0.15f, 0.45f);
+                    if (Physics.Raycast(from, way, far + 0.1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                    if (!Physics.Raycast(from + way * far, Vector3.down, out var floor, 3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || Mathf.Abs(floor.point.y - furniture.position.y) > 0.12f) continue;
+                    d._onTop[i] = n.At;
+                    n.At = floor.point;
+                    n.Yaw = turn;
+                    d._items[i] = n;
+                    break;
+                }
+            }
+        }
+
         public void ServerRenew()
         {
             if (!Placed) return;
             var list = new List<LootNet>();
             foreach (var i in _items) list.Add(i);
+            foreach (var top in _onTop)
+            {
+                var n = list[top.Key];
+                n.At = top.Value;
+                list[top.Key] = n;
+            }
+            _onTop.Clear();
             Deal(list);
             for (int i = 0; i < list.Count; i++)
             {
                 var n = list[i];
                 n.Taken = n.Loose;
                 n.Gone = false;
+                n = Whole(n);
                 if (!_items[i].Equals(n)) _items[i] = n;
                 _backAt[i] = 0f;
             }
@@ -379,6 +452,7 @@ namespace VRFPS.Urban
                 var n = _items[i];
                 if (!n.Taken || n.Gone || Time.time < _backAt[i] || (!InArmory(i) && SomeoneNear(n.At))) continue;
                 n.Taken = false;
+                n = Whole(n);
                 _items[i] = n;
             }
         }
@@ -392,6 +466,7 @@ namespace VRFPS.Urban
         {
             if (!Placed || _firstLoose >= _items.Count) return;
             var all = new List<LootItem>();
+            var rounds = new List<int>();
             if (who is Bot bot)
             {
                 all.Add(LootItem.Of(bot.Weapon));
@@ -401,7 +476,12 @@ namespace VRFPS.Urban
             {
                 foreach (var w in mags.Server.Chambers) if (!DroppedWeapon.Find(w.Weapon)) all.Add(LootItem.Of(w.Model));
                 foreach (AmmoType a in Enum.GetValues(typeof(AmmoType)))
-                    if (a != AmmoType.Shell12) for (int i = mags.Server.PouchCount(a); i > 0; i--) all.Add(LootItem.Of(a));
+                    if (a != AmmoType.Shell12) for (int i = 0; i < mags.Server.PouchCount(a); i++)
+                    {
+                        while (rounds.Count < all.Count) rounds.Add(-1);
+                        all.Add(LootItem.Of(a));
+                        rounds.Add(mags.Server.PouchMags(a)[i].Rounds); // tel qu'il l'avait
+                    }
                 if (mags.Server.ChestShells >= LootRules.ShellsPerBox / 2) all.Add(LootItem.Of(AmmoType.Shell12));
             }
             float turn = Random.Range(0f, 360f);
@@ -412,7 +492,9 @@ namespace VRFPS.Urban
                 if (Ballistics.Scenery(feet + Vector3.up * 0.4f, (at - feet).normalized, 0.8f, out _)) at = feet; // pas dans un mur
                 if (Ballistics.Scenery(at + Vector3.up * 0.8f, Vector3.down, 6f, out var ground)) at.y = ground.point.y;
                 int slot = _firstLoose + _nextLoose++ % (_items.Count - _firstLoose);
-                _items[slot] = new LootNet { Kind = all[k].Kind, What = all[k].What, Loose = true, At = at, Yaw = Random.Range(0f, 360f) };
+                var left = Whole(new LootNet { Kind = all[k].Kind, What = all[k].What, Loose = true, At = at, Yaw = Random.Range(0f, 360f) });
+                if (k < rounds.Count && rounds[k] >= 0) left.Left = (byte)rounds[k];
+                _items[slot] = left;
                 _backAt[slot] = Time.time + LooseSeconds;
             }
         }
@@ -437,6 +519,46 @@ namespace VRFPS.Urban
                     yield return (Current._looks[i].Bounds.center, Current._items[i].Kind == LootKind.Weapon);
         }
 
+        /// <summary>Distance des yeux à une boîte où l'on peut en sortir des cartouches (m).</summary>
+        public const float BoxReach = 1.6f;
+
+        /// <summary>Cartouches de la boîte à portée de main de ces yeux, ou null.</summary>
+        public static AmmoType? BoxNear(Vector3 eye) => BoxAt(eye, BoxReach) is int i && i >= 0 ? (AmmoType)Current._items[i].What : (AmmoType?)null;
+
+        /// <summary>Boîte la plus proche de ce point, à moins de <paramref name="within"/> ; -1 : aucune.</summary>
+        public static int BoxAt(Vector3 point, float within)
+        {
+            int best = -1;
+            if (!Current || !Current.IsSpawned) return best;
+            float near = within * within;
+            for (int i = 0; i < Current._looks.Count && i < Current._items.Count; i++)
+            {
+                if (Current._items[i].Kind != LootKind.Rounds || !Current.CanSee(i)) continue;
+                float far = (Current._looks[i].Bounds.center - point).sqrMagnitude;
+                if (far < near) { near = far; best = i; }
+            }
+            return best;
+        }
+
+        /// <summary>Boîte affichée, et ce qu'il y reste ; null : partie ou vide.</summary>
+        public static (Bounds bounds, AmmoType round, int left)? Box(int i) =>
+            Current && Current.IsSpawned && i >= 0 && i < Current._items.Count && i < Current._looks.Count && Current._items[i].Kind == LootKind.Rounds && Current.CanSee(i)
+                ? (Current._looks[i].Bounds, (AmmoType)Current._items[i].What, Current._items[i].Left) : ((Bounds, AmmoType, int)?)null;
+
+        /// <summary>Hôte : la main de ce joueur sort une cartouche de la boîte.</summary>
+        [Rpc(SendTo.Server)]
+        void BoxRpc(ushort index, byte hand, RpcParams rpc = default)
+        {
+            if (!NetworkManager.ConnectedClients.TryGetValue(rpc.Receive.SenderClientId, out var client) || !client.PlayerObject || index >= _items.Count) return;
+            var n = _items[index];
+            if (n.Kind != LootKind.Rounds || n.Taken || n.Left == 0 || (client.PlayerObject.GetComponent<PlayerAvatar>().Head.position - n.At).sqrMagnitude > ServerReach * ServerReach) return;
+            if (!client.PlayerObject.GetComponent<PlayerMagazines>().ServerBoxRound((HandSide)hand, (AmmoType)n.What)) return;
+            n.Left--;
+            n.Taken = n.Left == 0;
+            _items[index] = n;
+            if (n.Taken) _backAt[index] = Time.time + LootRules.BackAfter;
+        }
+
         bool CanSee(int i) => !_items[i].Taken && _looks[i].Item && _looks[i].Item.activeInHierarchy;
 
         /// <summary>Propriétaire : la main se ferme ; prend l'objet qu'elle touche.</summary>
@@ -454,6 +576,14 @@ namespace VRFPS.Urban
             }
             if (best < 0) return false;
             var item = d._items[best].Item;
+            if (item.Kind == LootKind.Rounds)
+            {
+                // Une seule cartouche ; la boîte reste.
+                var loose = loadout.GetComponent<LooseRounds>();
+                if (!loose || !loose.TakeFromBox(hand, (AmmoType)item.What, palm)) return false;
+                d.BoxRpc((ushort)best, (byte)hand);
+                return true;
+            }
             uint made = 0;
             bool ok, toBag = false;
             // Plastron plein : le reste va dans le sac, tant qu'il y a la place.
@@ -503,7 +633,8 @@ namespace VRFPS.Urban
             }
             var n = _items[index];
             var mags = client.PlayerObject.GetComponent<PlayerMagazines>();
-            if (n.Kind == LootKind.Magazine && !mags.ServerGiveMag((AmmoType)n.What, bagRoom > 0)) return;
+            if (n.Kind == LootKind.Rounds) return;
+            if (n.Kind == LootKind.Magazine && !mags.ServerGiveMag((AmmoType)n.What, bagRoom > 0, n.Left)) return;
             if (n.Kind == LootKind.Shells && !mags.ServerGiveShells(LootRules.ShellsPerBox, Mathf.Min(bagRoom, LootRules.ShellsPerBox))) return;
             n.Taken = true;
             _items[index] = n;
@@ -618,7 +749,7 @@ namespace VRFPS.Urban
                     continue;
                 }
                 bool crate = far < ShowCrate * ShowCrate, item = far < ShowItem * ShowItem && !n.Taken && !(_hidden.TryGetValue(i, out float until) && Time.time < until);
-                if (look.Crate && (look.Of.Kind != n.Kind || look.Of.What != n.What || look.At != n.At))
+                if (look.Crate && (look.Of.Kind != n.Kind || look.Of.What != n.What || look.At != n.At || (n.Kind == LootKind.Magazine && look.Left != n.Left)))
                 {
                     Destroy(look.Crate);
                     look.Crate = look.Item = null;
@@ -628,6 +759,8 @@ namespace VRFPS.Urban
                 if (look.Crate.activeSelf != crate) look.Crate.SetActive(crate);
                 if (item && !look.Item) BuildItem(look, n, local);
                 if (look.Item && look.Item.activeSelf != item) look.Item.SetActive(item);
+                if (item && look.Rounds != null)
+                    for (int r = 0; r < look.Rounds.Count; r++) if (look.Rounds[r].activeSelf != r < n.Left) look.Rounds[r].SetActive(r < n.Left);
             }
         }
 
@@ -635,6 +768,8 @@ namespace VRFPS.Urban
         {
             look.Of = n.Item;
             look.At = n.At;
+            look.Left = n.Left;
+            look.Rounds = null;
             look.Crate = new GameObject("Caisse " + n.Item.Name);
             look.Crate.transform.SetParent(_root, false);
             look.Crate.transform.SetPositionAndRotation(n.At, Quaternion.Euler(0f, n.Yaw, 0f));
@@ -672,9 +807,15 @@ namespace VRFPS.Urban
                     break;
                 case LootKind.Magazine:
                     var mag = local.GetComponent<ChestRig>().MagazinePrefabs[n.What];
-                    if (mag) body = Instantiate(mag, root.transform, false).transform;
+                    if (mag)
+                    {
+                        var shown = Instantiate(mag, root.transform, false);
+                        shown.ShowRounds(n.Left);
+                        body = shown.transform;
+                    }
                     if (body) body.localRotation = Quaternion.Euler(0f, 90f, 90f);
                     break;
+                case LootKind.Rounds: body = OpenBox(look, (AmmoType)n.What, root.transform, local.GetComponent<LooseRounds>()); break;
                 default: body = Box("Boîte", _red, Vector3.zero, new Vector3(0.17f, 0.07f, 0.12f), root.transform, false).transform; break;
             }
             if (!body) return;
@@ -685,6 +826,51 @@ namespace VRFPS.Urban
             body.position += new Vector3(goal.x - look.Bounds.center.x, goal.y - look.Bounds.min.y, goal.z - look.Bounds.center.z);
             look.Bounds = Measure(body);
             if (n.Loose) root.AddComponent<LootFall>();
+        }
+
+        /// <summary>Petite boîte en carton ouverte, ses cartouches debout en rangs : autant qu'il en reste.</summary>
+        Transform OpenBox(Look look, AmmoType round, Transform parent, LooseRounds loose)
+        {
+            var body = new GameObject("Boîte").transform;
+            body.SetParent(parent, false);
+            var model = loose && (int)round < loose.Rounds.Length ? loose.Rounds[(int)round] : null;
+            int all = LootRules.BoxRounds(round), wide = all > 20 ? 6 : 4, deep = (all + wide - 1) / wide;
+            float pitch = round == AmmoType.Pistol9 ? 0.0125f : round == AmmoType.Rifle556 ? 0.0125f : 0.0155f, tall = round == AmmoType.Pistol9 ? 0.026f : 0.045f;
+            float x = wide * pitch * 0.5f + 0.003f, z = deep * pitch * 0.5f + 0.003f;
+            var card = City.Current.Materials[(int)CityMat.Cardboard];
+            Box("Fond", card, new Vector3(0f, 0.001f, 0f), new Vector3(2f * x, 0.002f, 2f * z), body, false);
+            foreach (int e in new[] { -1, 1 })
+            {
+                Box("Côté", card, new Vector3(e * x, tall * 0.5f, 0f), new Vector3(0.002f, tall, 2f * z), body, false);
+                Box("Bout", card, new Vector3(0f, tall * 0.5f, e * z), new Vector3(2f * x, tall, 0.002f), body, false);
+            }
+            var flap = Box("Rabat", card, new Vector3(0f, tall + 0.008f, -z - 0.012f), new Vector3(2f * x, 0.002f, 0.03f), body, false);
+            flap.transform.localRotation = Quaternion.Euler(-35f, 0f, 0f);
+            look.Rounds = new List<GameObject>();
+            for (int i = 0; model && i < all; i++)
+            {
+                var one = new GameObject("Cartouche");
+                one.transform.SetParent(body, false);
+                foreach (var f in model.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var part = new GameObject(f.name);
+                    part.transform.SetParent(one.transform, false);
+                    part.transform.localPosition = model.transform.InverseTransformPoint(f.transform.position);
+                    part.transform.localRotation = Quaternion.Inverse(model.transform.rotation) * f.transform.rotation;
+                    part.transform.localScale = f.transform.lossyScale;
+                    part.AddComponent<MeshFilter>().sharedMesh = f.sharedMesh;
+                    var r = part.AddComponent<MeshRenderer>();
+                    r.sharedMaterials = f.GetComponent<MeshRenderer>().sharedMaterials;
+                    r.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                // Debout, la balle en l'air, le culot au fond.
+                one.transform.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.forward);
+                var size = Measure(one.transform);
+                var foot = body.TransformPoint(new Vector3((i % wide - (wide - 1) * 0.5f) * pitch, 0.003f, (i / wide - (deep - 1) * 0.5f) * pitch));
+                one.transform.position += new Vector3(foot.x - size.center.x, foot.y - size.min.y, foot.z - size.center.z);
+                look.Rounds.Add(one);
+            }
+            return body;
         }
 
         static Bounds Measure(Transform body)

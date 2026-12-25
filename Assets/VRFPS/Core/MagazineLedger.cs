@@ -342,13 +342,15 @@ namespace VRFPS.Core
         }
 
         /// <summary>Un chargeur plein trouvé va dans sa poche ; poche pleine : dans le sac s'il y a la place, sinon refusé. Créatif : rien à ranger.</summary>
-        public bool GiveMag(AmmoType type, bool bagRoom = false)
+        /// <param name="rounds">Balles dedans ; moins de 0 : plein.</param>
+        public bool GiveMag(AmmoType type, bool bagRoom = false, int rounds = -1)
         {
             if (Settings.Mode == GameMode.Creative) return true;
             int n = PouchCount(type);
             bool full = n >= ChestLayout.PouchCapacity;
             if (_ids == null || (full && !bagRoom)) return false;
-            var m = NewMag(type, WeaponCatalog.MagazineCapacity(type));
+            int whole = WeaponCatalog.MagazineCapacity(type);
+            var m = NewMag(type, rounds < 0 ? whole : System.Math.Min(rounds, whole));
             m.Where = full ? MagLocation.Bag : MagLocation.Chest;
             m.Slot = full ? 0 : n;
             return true;
@@ -567,6 +569,30 @@ namespace VRFPS.Core
             return best;
         }
 
+        /// <summary>
+        /// Chargeur à garnir dans cette poche : le plus avancé de ceux qui ne sont pas pleins (on finit celui qu'on a commencé), à égalité le
+        /// plus petit rang ; null s'ils sont tous pleins.
+        /// </summary>
+        public MagazineState ToFill(AmmoType type, ItemId except = default, ItemId exceptToo = default)
+        {
+            MagazineState best = null;
+            foreach (var m in _mags)
+            {
+                if (m.Where != MagLocation.Chest || m.Type != type || m.Rounds >= m.Capacity || (!m.Id.IsNone && (m.Id == except || m.Id == exceptToo))) continue;
+                if (best == null || m.Rounds > best.Rounds || (m.Rounds == best.Rounds && m.Slot < best.Slot)) best = m;
+            }
+            return best;
+        }
+
+        /// <summary>Une cartouche sortie d'une boîte, dans cette main. Refusé si elle tient déjà quelque chose.</summary>
+        public bool BoxRound(HandSide hand, AmmoType type)
+        {
+            if (InHand(hand) != null || ShellInHand(hand) || RoundInHand(hand).HasValue) return false;
+            if (type == AmmoType.Shell12) ShellHands |= Bit(hand);
+            else SetRound(hand, type);
+            return true;
+        }
+
         void CompactPouch(AmmoType type)
         {
             var pouch = PouchMags(type);
@@ -585,7 +611,8 @@ namespace VRFPS.Core
         /// rangs restants renumérotés. Créatif : un chargeur plein neuf, la poche ne bouge pas (refusé au miroir).
         /// Refusé si la main tient déjà un chargeur ou si la poche est vide.
         /// </summary>
-        public bool TakeFromChest(AmmoType type, HandSide hand)
+        /// <param name="wanted">Ce chargeur-là s'il est encore dans la poche (pour le garnir).</param>
+        public bool TakeFromChest(AmmoType type, HandSide hand, ItemId wanted = default)
         {
             if (InHand(hand) != null || ShellInHand(hand) || RoundInHand(hand).HasValue) return false;
             var pouch = PouchMags(type);
@@ -598,6 +625,7 @@ namespace VRFPS.Core
             }
             var best = pouch[0];
             foreach (var m in pouch) if (m.Rounds > best.Rounds) best = m;
+            if (!wanted.IsNone) foreach (var m in pouch) if (m.Id == wanted) best = m;
             PutInHand(best, hand);
             CompactPouch(type);
             return true;

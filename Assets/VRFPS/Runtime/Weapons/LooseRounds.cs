@@ -215,6 +215,22 @@ namespace VRFPS.Weapons
             return true;
         }
 
+        /// <summary>Propriétaire : la main sort une cartouche d'une boîte (le reste de la demande à l'hôte vient de la boîte). Faux : main prise.</summary>
+        public bool TakeFromBox(HandSide hand, AmmoType type, Vector3 palm)
+        {
+            if (!IsOwner || !IsSpawned || !_mags || HandHoldsWeapon(hand) || Holds(hand) || (_chest && _chest.Carries(hand)) || (_shells && _shells.Holds(hand))) return false;
+            int i = (int)hand;
+            _pending[i] = true;
+            _pendingSince[i] = Time.time;
+            _pendingType[i] = type;
+            _released[i] = false;
+            _returnArmed[i] = true; // le chargeur est dans l'autre main, loin de la boîte ou non : elle peut y entrer
+            ShowInHand(hand, type);
+            Haptics.Pulse(hand, 0.3f, 0.03f);
+            ManeuverSounds.Play(this, SoundId.WeaponGrab, palm, 0.3f);
+            return true;
+        }
+
         /// <summary>Propriétaire : la main lâche sa cartouche, qui retombe (ramassable).</summary>
         public bool Release(HandSide hand, Vector3 velocity)
         {
