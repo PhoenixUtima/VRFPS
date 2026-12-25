@@ -12,7 +12,7 @@
 ## Lots
 | Version | Contenu | État |
 |---|---|---|
-| 0.3.7 | Détails : appartements meublés (meubles qui arrêtent les balles), façades, toits, rues | à faire |
+| 0.3.7 | Détails : appartements meublés (meubles qui arrêtent les balles), façades, toits, rues | fait le 2026-12-25, à essayer |
 | 0.3.8 | Meubles à déplacer ou renverser pour s'abriter (ils réduisent les dégâts) ; chargeurs et munitions en pagaille dans les appartements ; boîtes de munitions vidées balle par balle, chargeur vide regarni à la main ; une arme par main et regarnissage aussi au PC et au téléphone | à faire |
 | 0.3.9 | Grenade (vraie explosion, traces qui restent sur le décor) et fumigène (cache des bots ; la vision thermique voit au travers) ; essoufflement (sans barre : plus on court, plus on l'entend, jusqu'à un plafond ; ensuite c'est le temps de récupération qui s'allonge) ; bots qui entendent souffle, pas et tirs | à faire |
 | 0.4.0 | Relever un coéquipier (casque : zone où poser la main ; PC, téléphone : une touche tenue) ; soins ; plaques de protection à trouver et à poser ; santé affichée sans gêner (casque : au poignet ; PC, téléphone : discrète, dans un coin) | à faire |

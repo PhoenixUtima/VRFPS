@@ -1,0 +1,170 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using VRFPS.Core;
+
+namespace VRFPS.Urban
+{
+    /// <summary>
+    /// Meubles des bâtiments, et collisions de tout le mobilier. Dedans, chaque modèle n'est fabriqué qu'une fois et se redessine par lots, seulement près du joueur : les fondre dans la ville
+    /// prendrait des centaines de mégaoctets. Les collisions sont des boîtes, partout, comme pour les murs.
+    /// </summary>
+    public sealed class CityFurnishing : MonoBehaviour
+    {
+        /// <summary>Meubles vus par une fenêtre (m) ; moins au téléphone. En zoomant, plus loin.</summary>
+        const float Far = 24f, FarOnPhone = 14f, SmallShare = 0.5f;
+
+        sealed class Look
+        {
+            public Mesh Mesh;
+            public Material[] Mats;
+            public bool Small;
+            public readonly List<Matrix4x4> At = new List<Matrix4x4>();
+        }
+
+        struct Item { public Matrix4x4 Place; public Vector3 At; public Look Look; }
+
+        sealed class Group
+        {
+            public Vector3 Middle;
+            public float Radius;
+            public CityBuilding Building;
+            public readonly List<Item> Items = new List<Item>();
+        }
+
+        readonly Dictionary<(FurnitureKind, int), Look> _looks = new Dictionary<(FurnitureKind, int), Look>();
+        readonly List<Group> _groups = new List<Group>();
+        Matrix4x4[] _batch = new Matrix4x4[64];
+        Material[] _materials;
+        List<Object> _owned;
+        float _nextGather;
+
+        /// <summary>Meubles en tout (journal, essais).</summary>
+        public int Count { get; private set; }
+
+        public IEnumerable<int> Raise(CityPlan plan, CityFurniture all, Material[] materials, List<Object> owned)
+        {
+            _materials = materials;
+            _owned = owned;
+            for (int i = 0; i < plan.Buildings.Count; i++)
+            {
+                var b = plan.Buildings[i];
+                Stand(all.Indoors[i], b);
+                Stand(all.Around[i], null);
+                yield return i;
+            }
+            // Les rues par petits groupes.
+            for (int i = 0; i < all.Streets.Count; i += 16)
+            {
+                Stand(all.Streets.GetRange(i, Mathf.Min(16, all.Streets.Count - i)), null);
+                yield return i;
+            }
+        }
+
+        void Stand(List<Furnished> list, CityBuilding inside)
+        {
+            if (list.Count == 0) return;
+            Count += list.Count;
+            var g = new Group { Building = inside };
+            var sum = Vector3.zero;
+            // Un seul objet porte les boîtes d'un bâtiment : les quarts de tour n'échangent que largeur et profondeur.
+            float yaw = list[0].Yaw;
+            var body = new GameObject("Meubles");
+            body.transform.SetParent(transform, false);
+            body.transform.SetLocalPositionAndRotation(list[0].At, Quaternion.Euler(0f, yaw, 0f));
+            foreach (var f in list)
+            {
+                var turn = Quaternion.Euler(0f, f.Yaw, 0f);
+                var at = transform.position + f.At;
+                if (inside != null) g.Items.Add(new Item { At = at, Place = Matrix4x4.TRS(at, turn, Vector3.one), Look = LookOf(f) });
+                sum += at;
+                float quarter = Mathf.DeltaAngle(yaw, f.Yaw) / 90f;
+                bool square = Mathf.Abs(quarter - Mathf.Round(quarter)) < 0.001f;
+                var on = body;
+                if (!square && !Furniture.Soft(f.Kind))
+                {
+                    on = new GameObject("Meuble");
+                    on.transform.SetParent(body.transform, false);
+                    on.transform.SetPositionAndRotation(at, turn);
+                }
+                foreach (var part in Furniture.Solids(f.Kind))
+                {
+                    var box = on.AddComponent<BoxCollider>();
+                    if (!square) { box.center = part.center; box.size = part.size; continue; }
+                    var local = Quaternion.Euler(0f, Mathf.Round(quarter) * 90f, 0f);
+                    box.center = Quaternion.Euler(0f, -yaw, 0f) * (f.At - list[0].At) + local * part.center;
+                    box.size = Mathf.RoundToInt(quarter) % 2 == 0 ? part.size : new Vector3(part.size.z, part.size.y, part.size.x);
+                }
+            }
+            if (inside == null) return; // dessiné avec la ville
+            g.Middle = sum / list.Count;
+            foreach (var i in g.Items) g.Radius = Mathf.Max(g.Radius, Vector3.Distance(i.At, g.Middle));
+            _groups.Add(g);
+        }
+
+        Look LookOf(in Furnished f)
+        {
+            var key = (f.Kind, (int)f.Look);
+            if (_looks.TryGetValue(key, out var l)) return l;
+            var mats = new List<CityMat>();
+            var mesh = CityMesher.Bake($"Meuble {f.Kind} {f.Look}", Furniture.Model(f.Kind, f.Look), mats);
+            _owned.Add(mesh);
+            var size = Furniture.Size(f.Kind);
+            l = new Look { Mesh = mesh, Mats = mats.ConvertAll(m => _materials[(int)m]).ToArray(), Small = Mathf.Max(size.x, size.y, size.z) < 1f };
+            return _looks[key] = l;
+        }
+
+        void Update()
+        {
+            if (_looks.Count == 0 || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
+            if (Time.time >= _nextGather)
+            {
+                _nextGather = Time.time + 0.25f;
+                var eye = Camera.main;
+                if (!eye) return;
+                float zoom = eye.stereoEnabled ? 1f : Mathf.Clamp(60f / Mathf.Max(5f, eye.fieldOfView), 1f, 3f);
+                Gather(eye.transform.position, (Application.isMobilePlatform ? FarOnPhone : Far) * zoom);
+            }
+            foreach (var l in _looks.Values)
+            {
+                if (l.At.Count == 0) continue;
+                if (_batch.Length < l.At.Count) _batch = new Matrix4x4[Mathf.NextPowerOfTwo(l.At.Count)];
+                l.At.CopyTo(_batch);
+                for (int s = 0; s < l.Mats.Length; s++)
+                {
+                    var how = new RenderParams(l.Mats[s])
+                    {
+                        worldBounds = new Bounds(City.Center, new Vector3(400f, 200f, 400f)), receiveShadows = true, lightProbeUsage = LightProbeUsage.BlendProbes,
+                        reflectionProbeUsage = ReflectionProbeUsage.BlendProbes, shadowCastingMode = ShadowCastingMode.Off,
+                    };
+                    for (int first = 0; first < l.At.Count; first += 500) Graphics.RenderMeshInstanced(how, l.Mesh, s, _batch, Mathf.Min(500, l.At.Count - first), first);
+                }
+            }
+        }
+
+        void Gather(Vector3 eye, float far)
+        {
+            foreach (var l in _looks.Values) l.At.Clear();
+            foreach (var g in _groups)
+            {
+                if ((g.Middle - eye).sqrMagnitude > (far + g.Radius) * (far + g.Radius)) continue;
+                // Chez soi : son étage et les voisins, les planchers cachent le reste.
+                bool home = g.Building.Ground.Distance(new Vector2(eye.x - City.Center.x, eye.z - City.Center.z)) <= 0f;
+                float storeys = home ? g.Building.StoreyHeight * 1.6f : float.PositiveInfinity;
+                foreach (var i in g.Items)
+                {
+                    float reach = i.Look.Small ? far * SmallShare : far;
+                    if ((i.At - eye).sqrMagnitude < reach * reach && Mathf.Abs(i.At.y + 1.5f - eye.y) < storeys) i.Look.At.Add(i.Place);
+                }
+            }
+        }
+
+        /// <summary>Éditeur (captures) : de vrais objets autour de ce point.</summary>
+        public void Freeze(Vector3 eye, float far)
+        {
+            Gather(eye, far);
+            foreach (var l in _looks.Values)
+                foreach (var m in l.At) CityMesher.Show("Meuble vu", transform, l.Mesh, l.Mats).transform.SetPositionAndRotation(m.GetPosition(), m.rotation);
+        }
+    }
+}

@@ -165,3 +165,9 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - [ ] Poche pleine : lâcher un chargeur dessus le range dans le sac.
 - [ ] Prendre l'arme posée sur la banquette d'une voiture, à travers la vitre.
 - [ ] Barrages : on bute dessus sans secousse ; les montagnes au loin ne scintillent pas.
+
+## Meubles et rues (2026-12-25, 0.3.7)
+- [ ] Traverser quelques appartements : on ne se coince pas, les meubles ont la bonne taille.
+- [ ] S'abriter derrière un meuble : il arrête les balles là où on le voit.
+- [ ] Les meubles apparaissent sans saut gênant en approchant d'une fenêtre.
+- [ ] Rue meublée : aucun ralentissement en tournant la tête.

@@ -38,6 +38,7 @@ namespace VRFPS.Urban
 
         public static City Current { get; private set; }
         public CityPlan Plan { get; private set; }
+        public CityFurnishing Furnishing { get; private set; }
         public bool Ready { get; private set; }
         /// <summary>Une ville est demandée mais pas encore debout.</summary>
         public static bool Pending => Current && !Current.Ready && (Current.Seed != 0 || Current.Waiting);
@@ -187,10 +188,10 @@ namespace VRFPS.Urban
         {
             float asked = Time.realtimeSinceStartup;
             if (Ready) Lower();
-            var thinking = Task.Run(() => { var p = new CityPlan(seed); return (plan: p, grass: CityGrass.Places(p)); });
+            var thinking = Task.Run(() => { var p = new CityPlan(seed); return (plan: p, grass: CityGrass.Places(p), rooms: CityFurniture.Of(p)); });
             while (!thinking.IsCompleted) yield return null;
             var clock = Stopwatch.StartNew();
-            for (var work = Build(thinking.Result.plan, thinking.Result.grass); work.MoveNext();)
+            for (var work = Build(thinking.Result.plan, thinking.Result.grass, thinking.Result.rooms); work.MoveNext();)
             {
                 if (clock.Elapsed.TotalMilliseconds < SliceMs) continue;
                 yield return null;
@@ -201,7 +202,7 @@ namespace VRFPS.Urban
             Ready = true;
             SessionBootstrap.ToSpawn(); // dans la même image : le sol du stand n'est plus là
             StandingRpc(seed);
-            Debug.Log($"[VRFPS] ville {seed} ({Plan.Style}) : {Plan.Buildings.Count} bâtiments, {Plan.Props.Count} débris, {Plan.Trees.Count} arbres, {Time.realtimeSinceStartup - asked:F1} s");
+            Debug.Log($"[VRFPS] ville {seed} ({Plan.Style}) : {Plan.Buildings.Count} bâtiments, {Plan.Props.Count} débris, {Plan.Trees.Count} arbres, {Furnishing.Count} meubles, {Time.realtimeSinceStartup - asked:F1} s");
             var print = Plan.Print();
             if (IsServer) _print.Value = print;
             else
@@ -214,12 +215,12 @@ namespace VRFPS.Urban
         /// <summary>Toute la ville d'un coup (captures de l'éditeur, essais).</summary>
         public void BuildNow(CityPlan plan)
         {
-            for (var work = Build(plan, CityGrass.Places(plan)); work.MoveNext();) { }
+            for (var work = Build(plan, CityGrass.Places(plan), CityFurniture.Of(plan)); work.MoveNext();) { }
             Physics.SyncTransforms();
             Ready = true;
         }
 
-        IEnumerator Build(CityPlan plan, List<Vector4> grass)
+        IEnumerator Build(CityPlan plan, List<Vector4> grass, CityFurniture rooms)
         {
             Plan = plan;
             _root = new GameObject("Ville").transform;
@@ -276,8 +277,20 @@ namespace VRFPS.Urban
                 Dress(CityPassages.Panels(b), Vector3.zero, Quaternion.identity);
                 yield return null;
             }
+            // Mobilier des rues, des murs et des toits : fondu avec le reste, il ne coûte aucun dessin de plus.
+            var looks = new Dictionary<(FurnitureKind, int), List<CityPiece>>();
+            foreach (var f in rooms.Outdoors())
+            {
+                if (!looks.TryGetValue((f.Kind, f.Look), out var pieces)) looks[(f.Kind, f.Look)] = pieces = Furniture.Outdoors(f.Kind, f.Look);
+                Dress(pieces, f.At, Quaternion.Euler(0f, f.Yaw, 0f));
+                yield return null;
+            }
             if (TryGetComponent<CityOpenings>(out var openings)) foreach (var _ in openings.Raise(plan, _root)) yield return null;
             foreach (var _ in mesher.Build(_root, Materials, _owned)) yield return null;
+            var furniture = new GameObject("Mobilier");
+            furniture.transform.SetParent(_root, false);
+            Furnishing = furniture.AddComponent<CityFurnishing>();
+            foreach (var _ in Furnishing.Raise(plan, rooms, Materials, _owned)) yield return null;
             foreach (var _ in CityGrass.Build(grass, _root, GroundMaterials[4], _owned)) yield return null;
             foreach (var t in plan.Trees)
             {

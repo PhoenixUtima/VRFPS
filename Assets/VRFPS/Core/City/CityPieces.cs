@@ -6,7 +6,9 @@ namespace VRFPS.Core
 {
     /// <summary>Matière d'une pièce ; un matériau par valeur, dans cet ordre (éditeur : CityAssets).</summary>
     public enum CityMat : byte { PlasterCream, PlasterOchre, PlasterGrey, Brick, Concrete, Roof, Wood, MetalGreen, MetalRust, MetalWhite, Rubble, Sandbag, Hay, Bark,
-        Trim, PaintBlue, PaintGreen, PaintRed, PaintWhite, Zinc, Dark, Glass, CarGlass, Paper, PlasterRose, Planks, Tiling, Rug, Grime }
+        Trim, PaintBlue, PaintGreen, PaintRed, PaintWhite, Zinc, Dark, Glass, CarGlass, Paper, PlasterRose, Planks, Tiling, Rug, Grime,
+        // Meubles : ajouter à la fin.
+        ClothBlue, Cloth, Cardboard, Ceramic, Leaf, PaintYellow, Enamel, Linen, LacquerRed, LacquerBlue, LacquerGreen }
 
     public enum CityShape : byte
     {

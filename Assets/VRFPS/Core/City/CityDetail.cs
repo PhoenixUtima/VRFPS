@@ -55,6 +55,8 @@ namespace VRFPS.Core
             d.Facades();
             d.Tops();
             d.Rooms();
+            d._rng = new CityRandom(SeedOf(b.Ground.Center) ^ 0x71c3); // à part : le reste garde son tirage
+            d.Extras();
             return d._out;
         }
 
@@ -207,6 +209,111 @@ namespace VRFPS.Core
             float y = o.Bottom - 0.75f, s = z - 0.75f;
             On(o.Side, CityMat.PaintWhite, s, s + 0.8f, y, y + 0.55f, 0.06f, 0.36f);
             On(o.Side, CityMat.Dark, s + 0.08f, s + 0.5f, y + 0.07f, y + 0.48f, 0.36f, 0.37f, true);
+        }
+
+        /// <summary>Aucune ouverture, ni ses volets, dans ce morceau de façade.</summary>
+        bool Bare(int side, float s0, float s1, float y0, float y1, float room = 0.85f)
+        {
+            float half = side < 2 ? _hx : _hz;
+            if (s0 < -half + 0.3f || s1 > half - 0.3f) return false;
+            foreach (var o in _b.Openings)
+                if (o.Side == side && o.At + o.Width * 0.5f + room > s0 && o.At - o.Width * 0.5f - room < s1 && o.Top + 0.35f > y0 && o.Bottom - 0.2f < y1) return false;
+            return true;
+        }
+
+        /// <summary>Ce que les gens accrochent : paraboles, jardinières, linge, stores, compteurs, affiches, câbles.</summary>
+        void Extras()
+        {
+            if (_b.Kind == BuildingKind.Hangar || _b.Ruined) return;
+            bool house = _b.Kind == BuildingKind.House, block = _b.Kind == BuildingKind.Block;
+            float h = _b.StoreyHeight, top = _b.Storeys * h;
+            var stripe = _rng.Pick(CityMat.PaintRed, CityMat.PaintBlue, CityMat.PaintGreen);
+            bool awnings = block && _rng.Chance(0.5f);
+            foreach (var o in _b.Openings)
+            {
+                if (o.Broken || o.Kind != OpeningKind.Window) continue;
+                float a = o.At - o.Width * 0.5f, z = o.At + o.Width * 0.5f;
+                if (awnings && o.Storey == 0 && o.Side == 0)
+                {
+                    // Store de toile, une bande sur deux.
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float w = (o.Width + 0.4f) / 6f, s = a - 0.2f + i * w;
+                        Box(i % 2 == 0 ? stripe : CityMat.PaintWhite, s, s + w, o.Top + 0.24f, o.Top + 0.26f, -_hz - 1.02f, -_hz + 0.02f, euler: new Vector3(-24f, 0f, 0f));
+                    }
+                    continue;
+                }
+                if (o.Storey == 0 ? house && _rng.Chance(0.4f) : _rng.Chance(0.16f))
+                {
+                    // Jardinière sous l'appui.
+                    On(o.Side, CityMat.Roof, a + 0.15f, z - 0.15f, o.Bottom - 0.3f, o.Bottom - 0.1f, 0.05f, 0.24f, true);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float s = a + 0.24f + i * (o.Width - 0.48f) / 7f;
+                        On(o.Side, i % 3 == 1 ? stripe : CityMat.Leaf, s - 0.05f, s + 0.05f, o.Bottom - 0.12f, o.Bottom - 0.02f + _rng.Range(0f, 0.06f), 0.08f, 0.21f, true, shape: CityShape.Pillow);
+                    }
+                }
+                else if (!house && o.Storey > 0 && _rng.Chance(0.13f))
+                {
+                    // Linge à la fenêtre.
+                    float y = o.Bottom - 0.16f;
+                    foreach (float s in new[] { a, z - 0.02f }) On(o.Side, CityMat.Zinc, s, s + 0.02f, y, y + 0.02f, 0f, 0.42f, true);
+                    foreach (float d in new[] { 0.22f, 0.4f })
+                    {
+                        On(o.Side, CityMat.Trim, a, z, y + 0.005f, y + 0.013f, d - 0.004f, d + 0.004f, true);
+                        for (float s = a + 0.06f; s < z - 0.3f;)
+                        {
+                            float w = _rng.Range(0.2f, 0.42f);
+                            if (_rng.Chance(0.75f)) On(o.Side, _rng.Pick(CityMat.PaintWhite, CityMat.ClothBlue, CityMat.Rug, CityMat.Cloth), s, Mathf.Min(z, s + w), y - _rng.Range(0.3f, 0.62f), y, d - 0.008f, d + 0.008f, true);
+                            s += w + 0.05f;
+                        }
+                    }
+                }
+            }
+            // Paraboles : devant et derrière, aux étages.
+            for (int i = 0; i < (house ? 2 : 6); i++)
+            {
+                int side = _rng.Int(0, 1);
+                float s = _rng.Range(-_hx + 0.8f, _hx - 0.8f), y = _rng.Int(house ? _b.Storeys - 1 : 1, _b.Storeys) * h - _rng.Range(0.9f, 1.4f);
+                if (y < 1.8f || !_rng.Chance(0.6f) || !Bare(side, s - 0.4f, s + 0.4f, y - 0.4f, y + 0.4f)) continue;
+                On(side, CityMat.Zinc, s - 0.02f, s + 0.02f, y - 0.02f, y + 0.02f, 0f, 0.3f, true);
+                On(side, CityMat.PaintWhite, s - 0.32f, s + 0.32f, y - 0.32f, y + 0.32f, 0.28f, 0.32f, shape: CityShape.Wheel);
+                On(side, CityMat.Zinc, s - 0.01f, s + 0.01f, y - 0.2f, y - 0.18f, 0.32f, 0.62f, true);
+                On(side, CityMat.Dark, s - 0.035f, s + 0.035f, y - 0.22f, y - 0.14f, 0.58f, 0.66f, true);
+            }
+            for (int side = 0; side < 4; side++)
+            {
+                float half = side < 2 ? _hx : _hz, at = _rng.Range(-half + 0.6f, half - 0.6f);
+                // Compteur et sa gaine, ou affiches.
+                if (_rng.Chance(0.6f) && Bare(side, at - 0.25f, at + 0.25f, 0.6f, 1.6f))
+                {
+                    if (house || _rng.Chance(0.5f))
+                    {
+                        On(side, CityMat.Zinc, at - 0.2f, at + 0.2f, 0.8f, 1.4f, 0f, 0.14f, true);
+                        On(side, CityMat.Dark, at - 0.12f, at + 0.12f, 1.12f, 1.3f, 0.14f, 0.145f, true);
+                        On(side, CityMat.Dark, at - 0.02f, at + 0.02f, 0f, 0.8f, 0f, 0.05f, true);
+                    }
+                    else for (int i = 0; i < 2; i++)
+                    {
+                        float s = at - 0.32f + i * 0.34f;
+                        On(side, _rng.Pick(CityMat.Paper, CityMat.PaintYellow, CityMat.PaintWhite), s, s + 0.3f, 1.2f + i * 0.05f, 1.64f + i * 0.05f, 0f, 0.004f, true, roll: _rng.Range(-5f, 5f));
+                        On(side, _rng.Pick(CityMat.PaintRed, CityMat.PaintBlue, CityMat.Dark), s + 0.05f, s + 0.25f, 1.42f + i * 0.05f, 1.56f + i * 0.05f, 0.004f, 0.007f, true);
+                    }
+                }
+                // Câbles qui courent sous les bandeaux, et grilles d'aération.
+                if (!house && _rng.Chance(0.6f))
+                {
+                    float y = _rng.Int(1, _b.Storeys) * h - 0.27f;
+                    foreach (float d in new[] { 0f, 0.035f }) On(side, CityMat.Dark, -half + 0.2f, half - 0.2f, y - d, y - d + 0.02f, 0f, 0.025f, true);
+                }
+                for (int i = 0; i < 3; i++)
+                {
+                    float s = _rng.Range(-half + 0.5f, half - 0.5f), y = _rng.Int(0, _b.Storeys - 1) * h + 2.3f;
+                    if (!Bare(side, s - 0.12f, s + 0.12f, y, y + 0.2f, 0.25f)) continue;
+                    On(side, CityMat.Zinc, s - 0.12f, s + 0.12f, y, y + 0.2f, 0f, 0.02f, true);
+                    for (int k = 0; k < 4; k++) On(side, CityMat.Dark, s - 0.1f, s + 0.1f, y + 0.03f + k * 0.04f, y + 0.045f + k * 0.04f, 0.02f, 0.022f, true);
+                }
+            }
         }
 
         /// <summary>Rail du portail du hangar.</summary>
@@ -489,6 +596,21 @@ namespace VRFPS.Core
                 for (float s = -reach; s < reach - 1f; s += 1f)
                     if (!Crossing(s + 0.5f, 0.5f))
                         foreach (int k in new[] { -1, 1 }) d.Paint(plan, street, s + 0.005f, s + 0.995f, k * (CityStreet.HalfRoad + 0.04f), 0.08f, CityMat.Trim, 0.2f, -0.03f, false);
+                // Passages piétons aux carrefours, un peu effacés, et rustines de goudron.
+                foreach (var o in plan.Streets)
+                {
+                    if (o.AlongX == street.AlongX) continue;
+                    foreach (int k in new[] { -1, 1 })
+                    {
+                        float near = o.At + k * (CityStreet.HalfRoad + CityStreet.Sidewalk + 0.3f), mid = near + k * 1.1f;
+                        if (plan.StreetEnds(street.Point(mid, 0f)) || !d._rng.Chance(0.8f)) continue;
+                        for (float aside = -2.5f; aside < 2.6f; aside += 1f)
+                            for (int i = 0; i < 3; i++)
+                                if (!d._rng.Chance(0.07f)) d.Paint(plan, street, mid - 1.1f + i * 0.73f, mid - 1.1f + i * 0.73f + 0.735f, aside, 0.24f, thick: 0.01f);
+                    }
+                }
+                for (float s = -reach + 5f; s < reach - 5f; s += 17f)
+                    if (d._rng.Chance(0.6f) && !Crossing(s, 3f)) d.Paint(plan, street, s, s + d._rng.Range(0.6f, 1f), d._rng.Pick(-1.6f, 1.5f), d._rng.Range(0.3f, 0.6f), CityMat.Dark, 0.01f, 0.002f);
                 int post = 0;
                 for (float s = -reach + 9f; s < reach - 6f; s += 24f, post++)
                 {

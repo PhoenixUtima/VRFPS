@@ -50,6 +50,18 @@ namespace VRFPS.EditorTools
                     case CityMat.Planks: return Materials.Textured("CityPlanks", "Wood", 1.2f, Bright(0.95f, 0.78f, 0.62f));
                     case CityMat.Tiling: return Materials.Textured("CityTiling", "FloorTile", 1.6f, Bright(0.85f, 0.83f, 0.8f));
                     case CityMat.Rug: return Materials.Textured("CityRug", "Burlap", 0.5f, Bright(0.85f, 0.42f, 0.34f));
+                    case CityMat.ClothBlue: return Materials.Textured("CityClothBlue", "Burlap", 0.35f, Bright(0.3f, 0.38f, 0.5f));
+                    case CityMat.Cloth: return Materials.Textured("CityCloth", "Burlap", 0.35f, Bright(0.55f, 0.52f, 0.46f));
+                    case CityMat.Cardboard: return Materials.Textured("CityCardboard", "Plaster", 1.2f, Bright(0.6f, 0.45f, 0.29f), normalScale: 0.15f);
+                    case CityMat.Ceramic: return Materials.Get("CityCeramic", new Color(0.86f, 0.86f, 0.84f), smoothness: 0.82f);
+                    case CityMat.Leaf: return Materials.Get("CityLeaf", new Color(0.14f, 0.25f, 0.09f), smoothness: 0.25f);
+                    case CityMat.PaintYellow: return Materials.Get("CityYellowPlain", new Color(0.72f, 0.48f, 0.07f), smoothness: 0.45f);
+                    // Chez les gens, la peinture n'est pas écaillée comme dehors.
+                    case CityMat.Enamel: return Materials.Textured("CityEnamel", "Plaster", 2f, Bright(0.88f, 0.87f, 0.83f), normalScale: 0.08f);
+                    case CityMat.Linen: return Materials.Textured("CityLinen", "Burlap", 0.3f, Bright(0.95f, 0.93f, 0.88f));
+                    case CityMat.LacquerRed: return Materials.Get("CityLacquerRed", new Color(0.36f, 0.07f, 0.05f), smoothness: 0.4f);
+                    case CityMat.LacquerBlue: return Materials.Get("CityLacquerBlue", new Color(0.08f, 0.16f, 0.27f), smoothness: 0.4f);
+                    case CityMat.LacquerGreen: return Materials.Get("CityLacquerGreen", new Color(0.11f, 0.2f, 0.12f), smoothness: 0.4f);
                     case CityMat.Grime:
                         var grime = Materials.WithShader("CityGrime", "VRFPS/Grime");
                         grime.SetTexture("_MainTex", ProceduralTextures.Albedo("Grime"));
@@ -60,9 +72,10 @@ namespace VRFPS.EditorTools
             var all = new List<Material>();
             foreach (CityMat m in System.Enum.GetValues(typeof(CityMat))) all.Add(Of(m));
             foreach (var m in new[] { CityMat.PlasterCream, CityMat.PlasterOchre, CityMat.PlasterGrey, CityMat.Brick, CityMat.Roof }) Weather(all[(int)m], 11f);
-            // Matières des portes et fenêtres : dessinées par lots.
-            foreach (var m in new[] { CityMat.Wood, CityMat.MetalGreen, CityMat.PaintBlue, CityMat.PaintGreen, CityMat.PaintRed, CityMat.PaintWhite, CityMat.Zinc, CityMat.Dark, CityMat.Glass })
+            // Portes, fenêtres et meubles sont dessinés par lots.
+            foreach (CityMat m in System.Enum.GetValues(typeof(CityMat)))
             {
+                if (m == CityMat.Grime) continue;
                 all[(int)m].enableInstancing = true;
                 EditorUtility.SetDirty(all[(int)m]);
             }
@@ -237,6 +250,74 @@ namespace VRFPS.EditorTools
                 VisualPreview.Shoot(cam, City.Center + p.At(0.9f, p.Height * 0.6f, far), City.Center + p.At(0f, p.Height * 0.45f, 0f), name, 60f, 900, 900);
                 if (kind == OpeningKind.Door) VisualPreview.Shoot(cam, City.Center + p.At(-0.7f, 1.5f, -2.8f), City.Center + p.At(0f, 1f, 0f), name + "_dedans", 70f, 900, 900);
             }
+        }
+
+        /// <summary>Meubles côte à côte, puis pièces habitées, rues et toits (.superpowers/shots).</summary>
+        public static void CaptureFurniture()
+        {
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
+            foreach (var root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                if (root.name == "Decor" || root.name == "Range" || root.name == "AmbientDust") root.SetActive(false);
+            var city = Object.FindAnyObjectByType<City>();
+            var plan = new CityPlan(4 + (int)CityStyle.Dense, CityStyle.Dense);
+            city.BuildNow(plan);
+            Debug.Log($"[VRFPS] {city.Furnishing.Count} meubles, {city.GetComponentsInChildren<Collider>().Length} collisions");
+            var cam = VisualPreview.MakeCamera(Color.black);
+            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.farClipPlane = 2000f;
+            cam.nearClipPlane = 0.05f;
+            cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            VisualPreview.Shoot(cam, City.Center + Vector3.up * 9f, City.Center + Vector3.forward, "warmup", 60f, 64, 64);
+            // Tous les modèles, par rangées de dix, devant un mur.
+            var stage = new Vector3(0f, 150f, 100f);
+            var kinds = (FurnitureKind[])System.Enum.GetValues(typeof(FurnitureKind));
+            var way = Quaternion.Euler(0f, 60f, 0f); // le soleil de face
+            for (int row = 0; row * 9 < kinds.Length; row++)
+            {
+                var at = stage + Vector3.up * row * 40f;
+                var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                floor.transform.SetPositionAndRotation(at + Vector3.down * 0.05f, way);
+                floor.transform.localScale = new Vector3(40f, 0.1f, 20f);
+                floor.GetComponent<Renderer>().sharedMaterial = Materials.Concrete;
+                float x = -8.5f;
+                for (int i = row * 9; i < Mathf.Min(kinds.Length, row * 9 + 9); i++)
+                {
+                    float w = Furniture.Size(kinds[i]).x;
+                    var mats = new List<CityMat>();
+                    var mesh = VRFPS.Urban.CityMesher.Bake("m", Furniture.Model(kinds[i], i % 3), mats);
+                    x += w * 0.5f;
+                    VRFPS.Urban.CityMesher.Show(kinds[i].ToString(), null, mesh, mats.ConvertAll(m => city.Materials[(int)m]).ToArray()).transform.SetPositionAndRotation(at + way * new Vector3(x, 0f, 0f), way);
+                    x += w * 0.5f + 0.55f;
+                }
+                float mid = (x - 8.5f - 0.55f) * 0.5f;
+                VisualPreview.Shoot(cam, at + way * new Vector3(mid - 1.5f, 2.6f, 9.5f), at + way * new Vector3(mid, 0.8f, 0f), "meubles_" + row, 48f, 2200, 800);
+            }
+            // Des pièces, vues du couloir.
+            var all = CityFurniture.Of(plan);
+            int shot = 0;
+            for (int i = 0; i < plan.Buildings.Count && shot < 8; i += 5)
+            {
+                var b = plan.Buildings[i];
+                if (b.Kind == BuildingKind.Hangar ? shot % 4 != 3 : all.Indoors[i].Count < 8) continue;
+                int storey = b.Kind == BuildingKind.Hangar ? 0 : shot % Mathf.Max(1, b.Storeys - 1);
+                float back = b.HasStairs ? b.StairEdge - 0.5f : b.Ground.Half.y - 1f, y = storey * b.StoreyHeight + 1.7f;
+                var eye = City.Center + b.ToCity(new Vector3(shot % 2 == 0 ? -b.Ground.Half.x + 1f : b.Ground.Half.x - 1f, y, back));
+                city.Furnishing.Freeze(eye, 30f);
+                VisualPreview.Shoot(cam, eye, City.Center + b.ToCity(new Vector3(0f, y - 0.8f, -b.Ground.Half.y + 0.5f)), $"piece_{shot}_{b.Kind}", 85f, 1500, 900);
+                shot++;
+            }
+            // Rues et toits.
+            for (int i = 0; i < 4; i++)
+            {
+                var s = plan.Streets[i * (plan.Streets.Count - 1) / 3];
+                Vector2 a = s.Point(-20f + i * 15f, 2.5f), c = s.Point(0f + i * 15f, -3f);
+                var eye = City.Center + new Vector3(a.x, plan.Terrain.Height(a) + 1.7f, a.y);
+                city.Furnishing.Freeze(eye, 80f);
+                VisualPreview.Shoot(cam, eye, City.Center + new Vector3(c.x, plan.Terrain.Height(c) + 1.6f, c.y), "rue_" + i, 75f, 1600, 900);
+            }
+            var high = City.Center + new Vector3(-50f, plan.Terrain.Height(-50f, -60f) + 34f, -60f);
+            city.Furnishing.Freeze(high, 110f);
+            VisualPreview.Shoot(cam, high, City.Center + new Vector3(10f, 10f, 0f), "toits", 65f, 1700, 900);
         }
 
         /// <summary>Photos des bords de carte : barrages vus de l'intérieur, contour vu du ciel, montagnes lointaines.</summary>
