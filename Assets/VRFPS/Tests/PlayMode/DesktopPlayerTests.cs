@@ -515,6 +515,71 @@ namespace VRFPS.Tests
             Assert.AreEqual(item, _loadout.SoleItem, "ramassée : " + _p.Toast);
         }
 
+        /// <summary>Une arme par main : la gauche sort la sienne, chaque gâchette tire la bonne, chacune se range.</summary>
+        [UnityTest]
+        public IEnumerator EachHand_DrawsItsOwnGun_FiresIt_AndPutsItAway()
+        {
+            yield return Draw(WeaponId.Pistol);
+            var right = Item;
+            var free = new[] { WeaponLocation.BackLeft, WeaponLocation.BackRight }.First(l => _loadout.Inventory.At(l).HasValue);
+            var left = _loadout.Inventory.At(free).Value;
+            yield return Do(() => _p.DrawWith(HandSide.Left, free));
+            Assert.IsTrue(_p.TwoGuns, "deux armes : " + _p.Toast);
+            Assert.AreEqual(right, _loadout.Held.GrippedBy(HandSide.Right));
+            Assert.AreEqual(left, _loadout.Held.GrippedBy(HandSide.Left));
+            _p.Aim = true;
+            yield return new WaitForSeconds(0.6f);
+            Assert.AreEqual(0f, _p.Aiming, "pas de visée à deux armes");
+            _p.Aim = false;
+            var fired = new System.Collections.Generic.List<ItemId>();
+            var firing = PlayerAvatar.Local.GetComponent<WeaponFiring>();
+            Action<ItemId, WeaponId> heard = (i, _) => fired.Add(i);
+            firing.LocalShot += heard;
+            foreach (var h in new[] { HandSide.Left, HandSide.Right })
+                for (int i = 0; i < 4 && _loadout.Inventory.Get(_loadout.Held.GrippedBy(h).Value).Mode == FireMode.Safe; i++) { firing.OwnerCycleMode(h); yield return null; }
+            bool Ready(ItemId i) => _mags.Mirror.Chamber(i).ReadyToFire;
+            bool l0 = Ready(left), r0 = Ready(right);
+            _p.FireOther = true; yield return null; yield return null; _p.FireOther = false; yield return null;
+            CollectionAssert.AreEqual(l0 ? new[] { left } : new ItemId[0], fired.Distinct(), "gâchette gauche");
+            fired.Clear();
+            yield return Click();
+            CollectionAssert.AreEqual(r0 ? new[] { right } : new ItemId[0], fired.Distinct(), "gâchette droite");
+            firing.LocalShot -= heard;
+            Assert.IsTrue(l0 || r0, "au moins une était prête");
+            yield return Do(() => _p.TakeWith(HandSide.Left));
+            Assert.IsFalse(_p.TwoGuns);
+            Assert.AreEqual(free, _loadout.Inventory.Location(left), "rangée : " + _p.Toast);
+            Assert.AreEqual(right, _loadout.SoleItem);
+            Assert.IsTrue(_loadout.SoleGrip.TwoHanded, "la gauche soutient de nouveau");
+        }
+
+        /// <summary>Un bras déplacé bouge seul : ni le regard ni l'autre main ; relâché, il revient tenir l'arme.</summary>
+        [UnityTest]
+        public IEnumerator Arm_MovesAlone_ThenComesBack()
+        {
+            yield return Draw(WeaponId.Rifle);
+            Vector3 Hand(HandSide h) => Quaternion.Inverse(_p.Eye.rotation) * (PlayerAvatar.Local.Hand(h).position - _p.Eye.position);
+            Vector3 left = Hand(HandSide.Left), right = Hand(HandSide.Right);
+            var look = _p.Eye.rotation;
+            _p.Arms[0] = new Vector2(-0.2f, 0.1f);
+            yield return new WaitForSeconds(0.6f);
+            Assert.Greater(Vector3.Distance(left, Hand(HandSide.Left)), 0.15f, "le bras gauche bouge");
+            Assert.Less(Vector3.Distance(right, Hand(HandSide.Right)), 0.05f, "pas le droit");
+            Assert.Less(Quaternion.Angle(look, _p.Eye.rotation), 1f);
+            Assert.IsFalse(_loadout.SoleGrip.TwoHanded, "il a lâché le garde-main");
+            _p.Arms[0] = null;
+            yield return new WaitForSeconds(0.3f);
+            yield return Idle();
+            Assert.IsTrue(_loadout.SoleGrip.TwoHanded, "revenu sur l'arme");
+            _p.Arms[1] = new Vector2(0.2f, 0f);
+            yield return new WaitForSeconds(0.5f);
+            Assert.Greater(Hand(HandSide.Right).x - right.x, 0.15f, "l'arme passe à côté du mur");
+            Assert.IsTrue(_loadout.SoleItem.HasValue);
+            _p.Arms[1] = null;
+            yield return new WaitForSeconds(0.5f);
+            Assert.Less(Vector3.Distance(right, Hand(HandSide.Right)), 0.05f, "revenue");
+        }
+
         [UnityTest]
         public IEnumerator Optic_TakenOff_ThenMountedBack()
         {

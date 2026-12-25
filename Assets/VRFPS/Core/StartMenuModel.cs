@@ -354,13 +354,13 @@ namespace VRFPS.Core
         /// <summary>Une ligne par commande, sur deux colonnes : son nom, et sa touche à toucher pour la changer.</summary>
         void LayoutControls()
         {
-            const int perColumn = KeyChoices.Count / 2;
+            const int perColumn = (KeyChoices.Count + 1) / 2;
             Words(Listening < 0 ? "Touches" : "Appuie sur une touche ou un bouton de souris (Échap : garder)", 0f, 0.455f, 1.6f, Listening < 0 ? 0.65f : 0.42f);
             for (int i = 0; i < KeyChoices.Count; i++)
             {
-                float x = i < perColumn ? -0.42f : 0.42f, y = 0.365f - i % perColumn * 0.076f;
+                float x = i < perColumn ? -0.42f : 0.42f, y = 0.365f - i % perColumn * 0.069f;
                 Words(KeyChoices.Names[i], x - 0.19f, y, 0.42f, 0.38f);
-                Button(StartAction.Bind, Listening == i ? "…" : KeyName(i), x + 0.215f, y, 0.36f, 0.066f, 0.38f, i, Listening == i);
+                Button(StartAction.Bind, Listening == i ? "…" : KeyName(i), x + 0.215f, y, 0.36f, 0.060f, 0.38f, i, Listening == i);
             }
             Button(StartAction.Back, "Retour", -0.36f, -0.44f, 0.6f, 0.10f, 0.55f);
             Button(StartAction.ResetKeys, "Remettre d'origine", 0.36f, -0.44f, 0.6f, 0.10f, 0.5f);

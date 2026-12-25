@@ -152,6 +152,59 @@ namespace VRFPS.Tests
             Assert.AreEqual(TouchLayout.MaxSize, mine[TouchButton.Reload].z, 1e-3f);
         }
 
+        /// <summary>Bouton d'une main : toucher prend ; glisser déplace ce bras, sans prendre ni tourner la vue.</summary>
+        [TestCase(TouchButton.Take)]
+        [TestCase(TouchButton.LeftHand)]
+        public void HandButton_TapTakes_DragMovesThatArm(TouchButton hand)
+        {
+            _pad.Down(1, At(hand));
+            Assert.IsEmpty(_pad.TakePressed(), "on ne sait pas encore : toucher ou glisser");
+            _pad.Up(1);
+            CollectionAssert.AreEqual(new[] { hand }, _pad.TakePressed());
+            Assert.IsNull(_pad.Arm(hand));
+
+            _pad.Down(1, At(hand));
+            _pad.Drag(1, At(hand) + new Vector2(108f, 216f));
+            Assert.Less(Vector2.Distance(new Vector2(0.1f, 0.2f), _pad.Arm(hand).Value), 1e-3f);
+            Assert.IsNull(_pad.Arm(hand == TouchButton.Take ? TouchButton.LeftHand : TouchButton.Take));
+            Assert.AreEqual(Vector2.zero, _pad.TakeLook());
+            Assert.IsNull(_pad.Stick);
+            _pad.Up(1);
+            Assert.IsNull(_pad.Arm(hand));
+            Assert.IsEmpty(_pad.TakePressed(), "glisser n'est pas toucher");
+        }
+
+        /// <summary>Un bouton qui ne sert pas maintenant laisse sa place au manche et au regard.</summary>
+        [Test]
+        public void HiddenButton_LetsTheFingerThrough()
+        {
+            _pad.Hide(TouchButton.LeftFire, true);
+            _pad.Down(1, At(TouchButton.LeftFire));
+            Assert.IsFalse(_pad.Holds(TouchButton.LeftFire));
+            Assert.IsNotNull(_pad.Stick);
+            _pad.Up(1);
+            _pad.Hide(TouchButton.LeftFire, false);
+            _pad.Down(1, At(TouchButton.LeftFire));
+            Assert.IsTrue(_pad.Holds(TouchButton.LeftFire));
+            Assert.IsEmpty(_pad.TakePressed(), "tenu comme l'autre gâchette");
+        }
+
+        /// <summary>Les boutons rares sont passés à gauche ; qui avait rangé les siens garde tout où c'était.</summary>
+        [Test]
+        public void OldChoice_KeepsEveryButtonWhereItWas()
+        {
+            Assert.Less(At(TouchButton.Mode).x, Safe.center.x);
+            var mine = TouchLayout.Parse("3:0.1:0:1;9:-0.1:0.02:1.2");
+            TouchPad.FromBefore(mine, Safe);
+            _pad.Layout(Safe, mine);
+            Assert.Less(Vector2.Distance(new Vector2(Safe.xMax - 0.19f * 1080f, 0.765f * 1080f), At(TouchButton.Mode)), 1f);
+            Assert.Less(Vector2.Distance(new Vector2(Safe.xMax - 0.33f * 1080f, 0.745f * 1080f), At(TouchButton.Drop)), 1f);
+            Assert.AreEqual(1.2f, mine[TouchButton.Mode].z, 1e-3f);
+            var none = new TouchLayout();
+            TouchPad.FromBefore(none, Safe);
+            Assert.IsFalse(none.Changed);
+        }
+
         [TestCase(null)]
         [TestCase("n'importe quoi;1:2;999:0:0:1;3:NaN:0:1")]
         public void DamagedChoice_IsIgnored(string text) => Assert.IsFalse(TouchLayout.Parse(text).Changed);

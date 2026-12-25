@@ -35,6 +35,8 @@ namespace VRFPS.Desktop
             if (!captured)
             {
                 // Souris libre : rien ne bouge ; un clic dans la fenêtre la reprend (sans tirer).
+                Player.Arms[0] = Player.Arms[1] = null;
+                Player.FireOther = false;
                 Player.Move = Vector2.zero;
                 Player.Fire = Player.Aim = Player.Sprint = false;
                 if (Application.isFocused && mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
@@ -50,6 +52,8 @@ namespace VRFPS.Desktop
         {
             Cursor.lockState = CursorLockMode.None;
             _handsOn = true;
+            Player.Arms[0] = Player.Arms[1] = null;
+            Player.FireOther = false;
             Player.Fire = Player.Aim = Player.Sprint = false;
             Player.Move = Walk(keys, mouse);
             var at = mouse.position.ReadValue();
@@ -66,31 +70,64 @@ namespace VRFPS.Desktop
         {
             bool Held(GameKey k) => KeyMap.Held(k, keys, mouse);
             bool Pressed(GameKey k) => KeyMap.Pressed(k, keys, mouse);
-            Player.Look(mouse.delta.ReadValue() * (Sensitivity * Mathf.Lerp(1f, AimFactor, Player.Aiming)));
+            var moved = mouse.delta.ReadValue();
+            HoldHands(keys, mouse, moved);
+            // Un bras déplacé garde la souris pour lui : le regard ne tourne pas.
+            if (!Player.Arms[0].HasValue && !Player.Arms[1].HasValue) Player.Look(moved * (Sensitivity * Mathf.Lerp(1f, AimFactor, Player.Aiming)));
             if (Player.Frozen)
             {
                 Player.Move = Vector2.zero;
-                Player.Fire = Player.Aim = Player.Sprint = false;
+                Player.Fire = Player.FireOther = Player.Aim = Player.Sprint = false;
                 return;
             }
             Player.Move = Walk(keys, mouse);
             Player.Sprint = Held(GameKey.Run);
             Player.Fire = Held(GameKey.Fire);
-            Player.Aim = Held(GameKey.Aim);
+            Player.Aim = Held(GameKey.Aim) && !Player.TwoGuns;
+            Player.FireOther = Held(GameKey.Aim) && Player.TwoGuns; // une arme par main : le bouton de visée tire la seconde
             if (Pressed(GameKey.Crouch)) Player.Crouch = !Player.Crouch;
 
-            if (Pressed(GameKey.Slot1)) Player.Slot(WeaponLocation.BackRight);
-            if (Pressed(GameKey.Slot2)) Player.Slot(WeaponLocation.BackLeft);
-            if (Pressed(GameKey.Slot3)) Player.Slot(WeaponLocation.Thigh);
+            if (Pressed(GameKey.Slot1)) Draw(WeaponLocation.BackRight);
+            if (Pressed(GameKey.Slot2)) Draw(WeaponLocation.BackLeft);
+            if (Pressed(GameKey.Slot3)) Draw(WeaponLocation.Thigh);
             if (Pressed(GameKey.Reload)) Player.ReloadByHand();
             if (Pressed(GameKey.Cycle)) Player.Cycle();
             if (Pressed(GameKey.Mode)) Player.FireMode();
             if (Pressed(GameKey.BoltCatch)) Player.BoltCatch();
-            if (Pressed(GameKey.Interact)) Player.Interact();
             if (Pressed(GameKey.Optic)) Player.RemoveOptic();
             if (Pressed(GameKey.Inspect) || KeyMap.SpareWheel(mouse)) Player.Inspect();
             if (Pressed(GameKey.Bag)) Player.ToggleBag();
             if (Pressed(GameKey.Drop)) Player.Drop();
+        }
+
+        /// <summary>Temps d'appui sur la touche d'une main au-delà duquel elle déplace ce bras au lieu de prendre (s).</summary>
+        public const float ArmAfter = 0.2f;
+        readonly float[] _since = { -1f, -1f };
+        readonly Vector2[] _slid = new Vector2[2];
+
+        /// <summary>Une touche par main : un appui court prend ou pose ; tenue, la souris déplace ce bras.</summary>
+        void HoldHands(Keyboard keys, Mouse mouse, Vector2 moved)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var key = i == 0 ? GameKey.LeftHand : GameKey.Interact;
+                bool held = KeyMap.Held(key, keys, mouse) && !Player.Frozen;
+                if (KeyMap.Pressed(key, keys, mouse)) { _since[i] = Time.unscaledTime; _slid[i] = Vector2.zero; }
+                bool arm = held && _since[i] >= 0f && Time.unscaledTime - _since[i] > ArmAfter;
+                if (arm) Player.Arms[i] = _slid[i] = Vector2.ClampMagnitude(_slid[i] + moved * (Sensitivity / 0.08f / 900f), 0.6f);
+                else Player.Arms[i] = null;
+                if (held || _since[i] < 0f) continue;
+                if (Time.unscaledTime - _since[i] <= ArmAfter && !Player.Frozen) { if (i == 0) Player.TakeWith(HandSide.Left); else Player.Interact(); }
+                _since[i] = -1f;
+            }
+        }
+
+        /// <summary>Touche de la main gauche tenue : c'est elle qui sort l'arme, en plus de celle de l'autre main.</summary>
+        void Draw(WeaponLocation from)
+        {
+            if (_since[0] < 0f) { Player.Slot(from); return; }
+            _since[0] = -1f;
+            Player.DrawWith(HandSide.Left, from);
         }
 
         static Vector2 Walk(Keyboard keys, Mouse mouse)

@@ -28,12 +28,20 @@ namespace VRFPS.Desktop
 
         static Texture2D s_disc;
         static GUIStyle s_label;
-        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER" };
+        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G" };
         internal static string NameOf(TouchButton b) => Names[(int)b];
-        const string PrefKey = "VRFPS.Boutons";
+        const string PrefKey = "VRFPS.Boutons2", OldPrefKey = "VRFPS.Boutons";
         static TouchLayout s_layout;
         /// <summary>Places choisies sur ce téléphone.</summary>
-        public static TouchLayout Choice => s_layout ??= TouchLayout.Parse(PlayerPrefs.GetString(PrefKey, ""));
+        public static TouchLayout Choice => s_layout ??= Kept();
+
+        static TouchLayout Kept()
+        {
+            if (PlayerPrefs.HasKey(PrefKey)) return TouchLayout.Parse(PlayerPrefs.GetString(PrefKey, ""));
+            var old = TouchLayout.Parse(PlayerPrefs.GetString(OldPrefKey, ""));
+            TouchPad.FromBefore(old, Screen.safeArea);
+            return old;
+        }
         static int s_version;
         int _version;
 
@@ -62,8 +70,32 @@ namespace VRFPS.Desktop
                 Player.Fire = Player.Sprint = false;
                 return;
             }
+            HideUseless();
             FollowFingers(Touchscreen.current);
             Apply();
+        }
+
+        /// <summary>Ne laisse à l'écran que les boutons qui servent maintenant.</summary>
+        void HideUseless()
+        {
+            if (!Player.Ready) return;
+            bool gun = Player.Armed;
+            foreach (var b in new[] { TouchButton.Mode, TouchButton.Optic, TouchButton.Drop, TouchButton.Reload, TouchButton.Cycle, TouchButton.Fire }) Pad.Hide(b, !gun);
+            Pad.Hide(TouchButton.Aim, !gun || Player.TwoGuns);
+            Pad.Hide(TouchButton.LeftFire, !Player.TwoGuns);
+            Pad.Hide(TouchButton.Catch, !Player.HasBoltCatch);
+            Pad.Hide(TouchButton.Unmount, !Player.HasOptic);
+            Pad.Hide(TouchButton.BackRight, !gun && !Player.InHolster(WeaponLocation.BackRight));
+            Pad.Hide(TouchButton.BackLeft, !gun && !Player.InHolster(WeaponLocation.BackLeft));
+            Pad.Hide(TouchButton.Thigh, !gun && !Player.InHolster(WeaponLocation.Thigh));
+        }
+
+        /// <summary>Bouton de la main gauche tenu : c'est elle qui sort l'arme, en plus de celle de l'autre main.</summary>
+        void Draw(WeaponLocation from)
+        {
+            if (!Pad.Holds(TouchButton.LeftHand)) { Player.Slot(from); return; }
+            Pad.Spend(TouchButton.LeftHand);
+            Player.DrawWith(HandSide.Left, from);
         }
 
         // ---------- Doigts posés sur l'écran ----------
@@ -157,6 +189,10 @@ namespace VRFPS.Desktop
         {
             Player.Look(Pad.TakeLook() * Mathf.Lerp(1f, AimFactor, Player.Aiming));
             var pressed = Pad.TakePressed();
+            bool free = !Player.Frozen && !Player.HandsOn;
+            Player.Arms[0] = free ? Pad.Arm(TouchButton.LeftHand) : null;
+            Player.Arms[1] = free ? Pad.Arm(TouchButton.Take) : null;
+            Player.FireOther = free && Pad.Holds(TouchButton.LeftFire);
             if (Player.Frozen)
             {
                 Player.Move = Vector2.zero;
@@ -173,17 +209,19 @@ namespace VRFPS.Desktop
             if (_grabbing.HasValue) { _grabbing = null; Player.PointerHeld = false; } // geste fini de lui-même, doigt encore posé
             Player.Sprint = Pad.Run;
             Player.Fire = Pad.Fire;
+            if (Player.TwoGuns) Pad.Aim = false;
             Player.Aim = Pad.Aim;
             foreach (var b in pressed)
                 switch (b)
                 {
                     case TouchButton.Take: Player.Interact(); break;
+                    case TouchButton.LeftHand: Player.TakeWith(HandSide.Left); break;
                     case TouchButton.Reload: Player.ReloadByHand(); break;
                     case TouchButton.Cycle: Player.Cycle(); break;
                     case TouchButton.Crouch: Player.Crouch = !Player.Crouch; break;
-                    case TouchButton.BackRight: Player.Slot(WeaponLocation.BackRight); break;
-                    case TouchButton.BackLeft: Player.Slot(WeaponLocation.BackLeft); break;
-                    case TouchButton.Thigh: Player.Slot(WeaponLocation.Thigh); break;
+                    case TouchButton.BackRight: Draw(WeaponLocation.BackRight); break;
+                    case TouchButton.BackLeft: Draw(WeaponLocation.BackLeft); break;
+                    case TouchButton.Thigh: Draw(WeaponLocation.Thigh); break;
                     case TouchButton.Mode: Player.FireMode(); break;
                     case TouchButton.Optic: Player.Inspect(); break;
                     case TouchButton.Drop: Player.Drop(); break;
@@ -207,6 +245,7 @@ namespace VRFPS.Desktop
             if (Player.HandsOn) Draw(Pad.Corner, "FERMER", false);
             else foreach (var s in Pad.Spots)
             {
+                if (Pad.Hidden(s.Button)) continue;
                 string name = s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : Names[(int)s.Button];
                 bool lit = Pad.Holds(s.Button) || (s.Button == TouchButton.Aim && Pad.Aim) || (s.Button == TouchButton.Crouch && Player.Crouch);
                 Draw(s, name, lit);

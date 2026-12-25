@@ -4,19 +4,21 @@ namespace VRFPS.Core
     public enum GameKey : byte
     {
         Forward, Back, Left, Right, Run, Crouch, Fire, Aim, Reload, Cycle,
-        Slot1, Slot2, Slot3, Interact, Drop, Bag, Inspect, Optic, Mode, BoltCatch,
+        Slot1, Slot2, Slot3, Interact, Drop, Bag, Inspect, Optic, Mode, BoltCatch, LeftHand,
     }
 
     /// <summary>Une touche par commande. Choisir une touche déjà prise échange les deux : aucune commande n'est jamais perdue.</summary>
     public sealed class KeyChoices
     {
-        public const int Count = 20;
+        public const int Count = 21;
         public static readonly string[] Names =
         {
             "Avancer", "Reculer", "Aller à gauche", "Aller à droite", "Courir", "S'accroupir", "Tirer", "Viser", "Recharger", "Actionner la culasse",
-            "Arme du dos, droite", "Arme du dos, gauche", "Pistolet", "Prendre, poser", "Lâcher", "Inventaire", "Voir l'arme de près", "Ôter le viseur", "Mode de tir", "Arrêtoir de culasse",
+            "Arme du dos, droite", "Arme du dos, gauche", "Pistolet", "Prendre, main droite", "Lâcher", "Inventaire", "Voir l'arme de près", "Ôter le viseur", "Mode de tir", "Arrêtoir de culasse", "Prendre, main gauche",
         };
 
+        /// <summary>Numéro de la touche A (Key.A).</summary>
+        const int FirstLetter = 15;
         readonly int[] _codes;
 
         public KeyChoices(int[] codes) => _codes = (int[])codes.Clone();
@@ -41,6 +43,9 @@ namespace VRFPS.Core
             var codes = (int[])defaults.Clone();
             for (int i = 0; i < parts.Length && i < codes.Length; i++)
                 if (!int.TryParse(parts[i], out codes[i]) || codes[i] <= 0) return new KeyChoices(defaults);
+            for (int i = parts.Length; i < codes.Length; i++) // sa touche d'origine est prise : la première lettre libre
+                for (int c = FirstLetter; System.Array.IndexOf(codes, codes[i]) != i && c < FirstLetter + 26; c++)
+                    if (System.Array.IndexOf(codes, c) < 0) codes[i] = c;
             for (int i = 0; i < codes.Length; i++)
                 if (System.Array.IndexOf(codes, codes[i]) != i) return new KeyChoices(defaults);
             return new KeyChoices(codes);

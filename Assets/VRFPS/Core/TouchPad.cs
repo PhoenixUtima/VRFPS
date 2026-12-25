@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum TouchButton : byte { Fire, Aim, Take, Reload, Cycle, Crouch, BackRight, BackLeft, Thigh, Mode, Optic, Drop, Menu, Bag, Catch, Unmount }
+    public enum TouchButton : byte { Fire, Aim, Take, Reload, Cycle, Crouch, BackRight, BackLeft, Thigh, Mode, Optic, Drop, Menu, Bag, Catch, Unmount, LeftHand, LeftFire }
 
     /// <summary>
     /// Commandes au doigt (calculs purs). Moitié gauche : un manche naît sous le pouce. À droite : le regard, partout où il n'y a pas de bouton.
@@ -24,14 +24,17 @@ namespace VRFPS.Core
             public Spot(TouchButton button, Vector2 center, float radius) { Button = button; Center = center; Radius = radius; }
         }
 
-        enum Role : byte { Stick, Look, Button }
-        struct Finger { public Role Role; public TouchButton Button; public Vector2 From, At; }
+        enum Role : byte { Stick, Look, Button, None }
+        struct Finger { public Role Role; public TouchButton Button; public Vector2 From, At; public bool Moved; }
 
         readonly Dictionary<int, Finger> _fingers = new Dictionary<int, Finger>();
         readonly List<Spot> _spots = new List<Spot>();
         readonly List<TouchButton> _pressed = new List<TouchButton>();
         Rect _area;
         TouchLayout _choice;
+        readonly HashSet<TouchButton> _hidden = new HashSet<TouchButton>();
+        /// <summary>Glissement à partir duquel un bouton de main déplace le bras au lieu de prendre (part de la hauteur).</summary>
+        public const float ArmAt = 0.035f;
         /// <summary>Coin du haut à droite, toujours au même endroit : « FERMER » pendant les gestes de près.</summary>
         public Spot Corner { get; private set; }
         float _height = 1f;
@@ -80,13 +83,53 @@ namespace VRFPS.Core
             Right(TouchButton.Thigh, 0.09f, 0.90f, 0.06f);
             Right(TouchButton.BackLeft, 0.23f, 0.90f, 0.06f);
             Right(TouchButton.BackRight, 0.37f, 0.90f, 0.06f);
-            Right(TouchButton.Mode, 0.09f, 0.745f, 0.05f);
-            Right(TouchButton.Optic, 0.21f, 0.745f, 0.05f);
-            Right(TouchButton.Drop, 0.33f, 0.745f, 0.05f);
-            Right(TouchButton.Catch, 0.45f, 0.745f, 0.05f);
-            Right(TouchButton.Unmount, 0.57f, 0.745f, 0.05f);
+            for (int i = 0; i < Rare.Length; i++) Left(Rare[i], 0.09f + 0.12f * i, RareHeight, 0.05f);
+            Left(TouchButton.LeftHand, 0.10f, 0.56f, 0.068f);
+            Left(TouchButton.LeftFire, 0.28f, 0.56f, 0.08f);
             Left(TouchButton.Menu, 0.09f, 0.90f, 0.06f);
             Left(TouchButton.Bag, 0.23f, 0.90f, 0.06f);
+        }
+
+        /// <summary>Boutons rares, de gauche à droite sous le menu ; avant la 0.3.8, en face, depuis le bord droit.</summary>
+        static readonly TouchButton[] Rare = { TouchButton.Mode, TouchButton.Optic, TouchButton.Drop, TouchButton.Catch, TouchButton.Unmount };
+        const float RareHeight = 0.745f;
+
+        /// <summary>Places gardées par une version d'avant la 0.3.8 : les boutons rares y restent à droite, comme le joueur les avait.</summary>
+        public static void FromBefore(TouchLayout choice, Rect safe)
+        {
+            if (!choice.Changed) return;
+            for (int i = 0; i < Rare.Length; i++)
+            {
+                var own = choice[Rare[i]];
+                choice.Set(Rare[i], new Vector2(own.x + safe.width / safe.height - 2f * (0.09f + 0.12f * i), own.y), own.z);
+            }
+        }
+
+        /// <summary>Bouton qui ne sert pas maintenant : ni dessiné ni touché. Un doigt déjà posé dessus le garde.</summary>
+        public void Hide(TouchButton b, bool hidden) { if (hidden) _hidden.Add(b); else _hidden.Remove(b); }
+        public bool Hidden(TouchButton b) => _hidden.Contains(b);
+
+        static bool IsHand(TouchButton b) => b == TouchButton.Take || b == TouchButton.LeftHand;
+        static bool IsTrigger(TouchButton b) => b == TouchButton.Fire || b == TouchButton.LeftFire;
+
+        /// <summary>L'appui en cours sur ce bouton de main a déjà servi : le lever ne prend rien.</summary>
+        public void Spend(TouchButton hand)
+        {
+            foreach (var id in new List<int>(_fingers.Keys))
+            {
+                var f = _fingers[id];
+                if (f.Role != Role.Button || f.Button != hand) continue;
+                f.Role = Role.None;
+                _fingers[id] = f;
+            }
+        }
+
+        /// <summary>Bras déplacé par ce bouton de main : glissement depuis l'appui (parts de la hauteur) ; null : pas déplacé.</summary>
+        public Vector2? Arm(TouchButton hand)
+        {
+            foreach (var f in _fingers.Values)
+                if (f.Role == Role.Button && f.Button == hand && f.Moved) return (f.At - f.From) / _height;
+            return null;
         }
 
         /// <summary>
@@ -119,6 +162,7 @@ namespace VRFPS.Core
             float best = 1.15f; // un peu de marge autour des boutons
             foreach (var s in _spots)
             {
+                if (Hidden(s.Button)) continue;
                 float d = Vector2.Distance(at, s.Center) / s.Radius;
                 if (d >= best) continue;
                 best = d;
@@ -128,7 +172,7 @@ namespace VRFPS.Core
             if (f.Role == Role.Button)
             {
                 if (f.Button == TouchButton.Aim) Aim = !Aim;
-                else if (f.Button != TouchButton.Fire) _pressed.Add(f.Button);
+                else if (!IsTrigger(f.Button) && !IsHand(f.Button)) _pressed.Add(f.Button);
             }
             else if (at.x < _area.center.x)
             {
@@ -152,8 +196,9 @@ namespace VRFPS.Core
         {
             if (!_fingers.TryGetValue(finger, out var f)) return;
             // Le doigt qui tire tourne aussi le regard : on suit sa cible sans lâcher.
-            if (f.Role == Role.Look || (f.Role == Role.Button && f.Button == TouchButton.Fire)) _look += (at - f.At) * (DegreesPerHeight / _height);
+            if (f.Role == Role.Look || (f.Role == Role.Button && IsTrigger(f.Button))) _look += (at - f.At) * (DegreesPerHeight / _height);
             f.At = at;
+            if (f.Role == Role.Button && IsHand(f.Button) && (at - f.From).magnitude > ArmAt * _height) f.Moved = true;
             if (f.Role == Role.Stick)
             {
                 float reach = StickReach * _height;
@@ -169,6 +214,7 @@ namespace VRFPS.Core
         {
             if (!_fingers.TryGetValue(finger, out var f)) return;
             _fingers.Remove(finger);
+            if (f.Role == Role.Button && IsHand(f.Button) && !f.Moved) _pressed.Add(f.Button);
             if (f.Role != Role.Stick) return;
             Move = Vector2.zero;
             Run = false;

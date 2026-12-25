@@ -138,15 +138,15 @@ namespace VRFPS.Desktop
         IEnumerator PassTo(HandSide from, HandSide to)
         {
             yield return MoveHand(to, Passing(to), 0.16f);
-            for (int i = 0; i < 4 && _loadout.SoleGrip?.GripHand != to; i++)
+            for (int i = 0; i < 4 && MainGrip?.GripHand != to; i++)
             {
                 _pad.SetGrip(to, true);
                 yield return null;
-                if (_loadout.SoleGrip?.GripHand == to) break;
+                if (MainGrip?.GripHand == to) break;
                 _pad.SetGrip(to, false);
                 yield return null;
             }
-            if (_loadout.SoleGrip?.GripHand == to) _pad.SetGrip(from, false);
+            if (MainGrip?.GripHand == to) _pad.SetGrip(from, false);
         }
 
         IEnumerator BringOut(HandSide h, WeaponLocation holster, Func<Pose> end = null)

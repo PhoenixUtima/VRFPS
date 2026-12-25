@@ -81,7 +81,7 @@ namespace VRFPS.Desktop
 
         IEnumerator BagView()
         {
-            var hand = _loadout.SoleItem.HasValue ? FreeHand : GunHand;
+            var hand = MainItem.HasValue ? FreeHand : GunHand;
             _closeBag = false;
             DropSupport();
             _bag.Open();
@@ -95,7 +95,7 @@ namespace VRFPS.Desktop
             bool was = true;
             while (Bagging && !_closeBag && !_frozen)
             {
-                hand = _loadout.SoleItem.HasValue ? FreeHand : GunHand;
+                hand = MainItem.HasValue ? FreeHand : GunHand;
                 WaitBelow(hand);
                 Vector3? at = null;
                 BagItem? item = null;
@@ -107,10 +107,10 @@ namespace VRFPS.Desktop
                     yield return null;
                 }
                 if (!at.HasValue || !Bagging) break;
-                if (item?.Kind == BagKind.Weapon && _loadout.SoleItem.HasValue)
+                if (item?.Kind == BagKind.Weapon && MainItem.HasValue)
                 {
                     yield return Stow();
-                    if (_loadout.SoleItem.HasValue || !Bagging) continue; // aucun étui libre : dit à l'écran
+                    if (MainItem.HasValue || !Bagging) continue; // aucun étui libre : dit à l'écran
                     hand = GunHand;
                 }
                 var from = Pointer;

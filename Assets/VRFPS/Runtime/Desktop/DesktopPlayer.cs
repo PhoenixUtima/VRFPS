@@ -111,6 +111,8 @@ namespace VRFPS.Desktop
         /// <summary>Déplacement : x à droite, y en avant.</summary>
         public Vector2 Move;
         public bool Fire, Aim, Crouch, Sprint;
+        /// <summary>Gâchette de la seconde arme, quand chaque main tient la sienne.</summary>
+        public bool FireOther;
 
         /// <summary>Tourne le regard (degrés) : x vers la droite, y vers le haut.</summary>
         public void Look(Vector2 degrees)
@@ -163,7 +165,7 @@ namespace VRFPS.Desktop
         {
             get
             {
-                if (!Ready || !_view || !(_loadout.SoleItem is ItemId item) || !_loadout.Inventory.Contains(item)) return null;
+                if (!Ready || !_view || !(MainItem is ItemId item) || !_loadout.Inventory.Contains(item)) return null;
                 var c = _mags.Mirror.Chamber(item);
                 if (c == null) return null;
                 var mode = _loadout.Inventory.Get(item).Mode switch
@@ -173,7 +175,10 @@ namespace VRFPS.Desktop
                     Core.FireMode.Burst => "RAFALE",
                     _ => "COUP PAR COUP",
                 };
-                return $"{WeaponCatalog.Get(_view.Id).DisplayName}   {_mags.Mirror.LoadedRounds(item)} + {(c.Chambered ? 1 : 0)}   {mode}";
+                var line = $"{WeaponCatalog.Get(_view.Id).DisplayName}   {_mags.Mirror.LoadedRounds(item)} + {(c.Chambered ? 1 : 0)}   {mode}";
+                if (!_second || !(_mags.Mirror.Chamber(_second.Item) is ChamberState o)) return line;
+                var other = $"{WeaponCatalog.Get(_second.Id).DisplayName}   {_mags.Mirror.LoadedRounds(_second.Item)} + {(o.Chambered ? 1 : 0)}";
+                return GunHand == HandSide.Right ? other + "      |      " + line : line + "      |      " + other;
             }
         }
 
@@ -232,8 +237,14 @@ namespace VRFPS.Desktop
         static HandSide Other(HandSide h) => h == HandSide.Left ? HandSide.Right : HandSide.Left;
 
         /// <summary>Main de tir : celle de la poignée, sinon la main forte du joueur.</summary>
-        HandSide GunHand => _loadout && _loadout.SoleGrip?.GripHand is HandSide h ? h
-            : _holsters && _holsters.LeftHanded ? HandSide.Left : HandSide.Right;
+        HandSide GunHand
+        {
+            get
+            {
+                var strong = _holsters && _holsters.LeftHanded ? HandSide.Left : HandSide.Right;
+                return _loadout && !_loadout.Held.GrippedBy(strong).HasValue && _loadout.Held.GrippedBy(Other(strong)).HasValue ? Other(strong) : strong;
+            }
+        }
         HandSide FreeHand => Other(GunHand);
 
         void FindPlayer()
@@ -271,6 +282,7 @@ namespace VRFPS.Desktop
             var bob = _avatar && !_frozen && !Preferences.Steady ? Vector2.Scale(_body.Feet.Bob, ScreenBob) * Mathf.Lerp(1f, 0.2f, _aim) : Vector2.zero;
             _bob = Vector2.MoveTowards(_bob, bob, 1.4f * dt);
             StepArms(dt);
+            StepReach(dt);
             StepScatter(dt);
             StepView(dt);
             ApplyHead();
@@ -287,7 +299,7 @@ namespace VRFPS.Desktop
             PoseWeapon();
             foreach (var h in Hands) StepHand(h, dt);
             var gun = GunHand;
-            _pad.SetTrigger(Other(gun), false);
+            _pad.SetTrigger(Other(gun), FireOther && _second && !Inspecting && !Reloading && !Bagging && !_passing);
             _pad.SetTrigger(gun, Fire && !Inspecting && !Reloading && !Bagging && !_passing);
             if (!Ready) return;
             WatchAction();
@@ -300,7 +312,7 @@ namespace VRFPS.Desktop
         {
             var id = _view ? _view.Id : WeaponId.Pistol;
             float before = _aim;
-            _aim = Mathf.MoveTowards(_aim, Aim && (!Busy || _auto) ? 1f : 0f, dt / WeaponWeight.AimSeconds(id));
+            _aim = Mathf.MoveTowards(_aim, Aim && !_second && (!Busy || _auto) ? 1f : 0f, dt / WeaponWeight.AimSeconds(id));
             if (!_view) { _weight.Rest(); return; }
             _weight.Step(new Vector2(_yaw, -_pitch), _body.Feet.Velocity, _body.Feet.Bob, id, Crouch, dt);
             if (_aim >= 1f && before < 1f) _weight.Seat(id);
@@ -315,6 +327,7 @@ namespace VRFPS.Desktop
         void PoseWeapon()
         {
             AimWeapon();
+            PoseSecond();
             if (!_view) { _raise = _inspect = 0f; return; }
             if (_inspect > 0f)
             {
@@ -326,6 +339,7 @@ namespace VRFPS.Desktop
             }
             _raise = Mathf.MoveTowards(_raise, RaiseNeeded(), Time.deltaTime / RaiseSeconds);
             _weapon = Raised(_weapon, _raise);
+            _weapon.position += ArmShift(GunHand) * (1f - _aim);
         }
 
         /// <summary>Plus petit relèvement qui dégage l'arme du décor ; devant un écran, aucun : le laser doit l'atteindre.</summary>
@@ -352,7 +366,7 @@ namespace VRFPS.Desktop
         /// <summary>Arme pointée vers le milieu de l'image, à la hanche ou en joue, sans regarder ce qui la gêne.</summary>
         void AimWeapon()
         {
-            var view = Ready && _loadout.SoleGrip?.GripHand != null ? _rig.Current : null;
+            var view = Ready && MainGrip?.GripHand != null && MainItem is ItemId item ? _rig.ViewOf(item) : null;
             if (view != _view)
             {
                 _view = view;
@@ -453,11 +467,12 @@ namespace VRFPS.Desktop
         /// <summary>Main sans geste en cours : sur l'arme si elle la tient, pointée vers l'écran regardé (laser), devant soi avec un objet, sinon le long du corps.</summary>
         Pose Resting(HandSide h)
         {
-            if (_view && _loadout.SoleGrip is GripModel g)
+            if (_view && MainGrip is GripModel g)
             {
                 if (g.GripHand == h) return HandOnGrip(h);
                 if (g.BarrelHand == h) return OnWeapon(h, _supportLocal);
             }
+            if (_second && h != GunHand) return HandForFrame(h, new Pose(_secondPose.position + _secondPose.rotation * _second.GripPoint.localPosition, _secondPose.rotation));
             var eye = Eye;
             var offset = h == GunHand ? FreeGunHand : FreeOtherHand;
             if (h == HandSide.Left) offset.x = -offset.x;
@@ -468,11 +483,11 @@ namespace VRFPS.Desktop
                 var from = eye.position + eye.rotation * offset;
                 return new Pose(from, Upright(h, Quaternion.LookRotation(screen - from, eye.rotation * Vector3.up)));
             }
-            if (!_avatar || !CarriesObject(h)) return Hanging(h);
+            if (!_avatar || (!CarriesObject(h) && !ArmOut(h))) return Hanging(h);
             // En regardant ses pieds ou le ciel, les mains restent devant la poitrine, avant-bras et poignet droits.
             float pitch = Mathf.Clamp(_pitch, -FreeHandPitch, FreeHandPitch);
             var chest = _rigRoot.rotation * Quaternion.Euler(pitch * 0.4f, _yaw, 0f);
-            return new Pose(eye.position + chest * offset, Upright(h, _rigRoot.rotation * Quaternion.Euler(pitch, _yaw, 0f)));
+            return new Pose(eye.position + chest * offset + ArmShift(h), Upright(h, _rigRoot.rotation * Quaternion.Euler(pitch, _yaw, 0f)));
         }
 
         /// <summary>Rotation de la main pour que le gant, lui, pointe ainsi : il est monté de travers sur la manette (<see cref="PlayerAvatar.GripEuler"/>).</summary>

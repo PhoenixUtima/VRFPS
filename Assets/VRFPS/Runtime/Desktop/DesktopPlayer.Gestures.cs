@@ -117,11 +117,11 @@ namespace VRFPS.Desktop
 
         IEnumerator DrawOrStow(WeaponLocation holster)
         {
-            if (_loadout.SoleItem is ItemId held)
+            if (MainItem is ItemId held)
             {
                 bool same = _homeOf == held && _home == holster;
                 yield return Stow();
-                if (same || _loadout.SoleItem.HasValue) yield break;
+                if (same || MainItem.HasValue) yield break;
             }
             var gun = GunHand;
             if (HoldsAnything(gun)) { Say("Main prise (G pour lâcher)"); yield break; }
@@ -133,7 +133,7 @@ namespace VRFPS.Desktop
             yield return null; // l'arme est dans la main avant que celle-ci reparte
             if (_loadout.HandFree(arm)) yield break;
             _home = holster;
-            _homeOf = _loadout.SoleItem ?? ItemId.None;
+            _homeOf = MainItem ?? ItemId.None;
             if (arm == gun) yield return BringOut(gun, holster);
             else
             {
@@ -157,7 +157,7 @@ namespace VRFPS.Desktop
 
         IEnumerator Support()
         {
-            if (!_view || _loadout.SoleGrip?.BarrelHand != null) yield break;
+            if (!_view || MainGrip?.BarrelHand != null) yield break;
             var h = FreeHand;
             if (HoldsAnything(h)) yield break;
             _pad.SetGrip(h, false);
@@ -175,7 +175,7 @@ namespace VRFPS.Desktop
 
         WeaponLocation? FreeHolster(WeaponId model)
         {
-            if (_homeOf == _loadout.SoleItem && _home is WeaponLocation home && Free(home)) return home;
+            if (_homeOf == MainItem && _home is WeaponLocation home && Free(home)) return home;
             foreach (var l in new[] { WeaponLocation.BackRight, WeaponLocation.BackLeft, WeaponLocation.Thigh }) if (Free(l)) return l;
             return null;
             bool Free(WeaponLocation l) => WeaponInventory.Accepts(l, model) && !_loadout.Inventory.At(l).HasValue;
@@ -183,7 +183,7 @@ namespace VRFPS.Desktop
 
         IEnumerator Stow()
         {
-            if (!(_loadout.SoleItem is ItemId item) || !_view) yield break;
+            if (!(MainItem is ItemId item) || !_view) yield break;
             if (!(FreeHolster(_view.Id) is WeaponLocation to)) { Say("Aucun étui libre (G pour lâcher)"); yield break; }
             var gun = GunHand;
             DropSupport();
@@ -195,20 +195,21 @@ namespace VRFPS.Desktop
                 SetGoal(gun, Passing(gun), 0.18f);
                 yield return PassTo(gun, arm);
                 _passing = false;
-                if (_loadout.SoleGrip?.GripHand == arm) { Rest(gun, 0.25f); gun = arm; }
+                if (MainGrip?.GripHand == arm) { Rest(gun, 0.25f); gun = arm; }
             }
             yield return PutBack(gun, to);
             _pad.SetGrip(gun, false);
             _home = null;
             _homeOf = ItemId.None;
-            yield return Until(() => !_loadout.SoleItem.HasValue, 0.5f);
+            yield return Until(() => !_loadout.Held.Holds(item), 0.5f);
         }
 
         /// <summary>G : ouvre les deux mains.</summary>
         public void Drop()
         {
             if (Later(Drop) || Busy || !Ready) return;
-            foreach (var h in new[] { FreeHand, GunHand }) _pad.SetGrip(h, false);
+            if (!_second) _pad.SetGrip(FreeHand, false); // une arme par main : d'abord celle de la main forte
+            _pad.SetGrip(GunHand, false);
             foreach (var h in Hands) Rest(h);
         }
 
@@ -333,7 +334,7 @@ namespace VRFPS.Desktop
                 return;
             }
             if (Busy || _cycleTries >= MaxCycleTries) { _cycleAt = -1f; return; }
-            if (CarriesObject(FreeHand))
+            if (CarriesObject(FreeHand) || _second)
             {
                 _cycleAt = -1f;
                 if (!_handTakenTold) Say("Main prise (E pour poser)");
@@ -474,7 +475,7 @@ namespace VRFPS.Desktop
         /// <summary>Pousse ou tire un battant, de la main libre.</summary>
         IEnumerator UseDoor(int door, Vector3 point)
         {
-            bool armed = _loadout.SoleItem.HasValue;
+            bool armed = MainItem.HasValue;
             var h = armed ? FreeHand : GunHand;
             if (armed) DropSupport();
             yield return MoveHand(h, () => new Pose(point, Upright(h, Eye.rotation)), 0.12f);
@@ -517,18 +518,19 @@ namespace VRFPS.Desktop
             return hit.collider ? hit.point : (Vector3?)null;
         }
 
-        IEnumerator ReachOut()
+        /// <param name="with">Main demandée ; null : la main libre, l'arme tenue étant d'abord rangée si c'en est une autre.</param>
+        IEnumerator ReachOut(HandSide? with = null)
         {
             var seen = Target(out bool weapon, out bool thing);
             if (!thing && AimedDoor(out var leafAt, out _) is int door && door >= 0) { yield return UseDoor(door, leafAt); yield break; }
             if (!(seen is Vector3 point)) { Say("Rien à portée"); yield break; }
-            if (weapon && _loadout.SoleItem.HasValue)
+            if (weapon && MainItem.HasValue && !with.HasValue)
             {
                 yield return Stow();
-                if (_loadout.SoleItem.HasValue) yield break;
+                if (MainItem.HasValue) yield break;
             }
-            var h = _loadout.SoleItem.HasValue ? FreeHand : GunHand;
-            if (_loadout.SoleItem.HasValue) DropSupport();
+            var h = with ?? (MainItem.HasValue ? FreeHand : GunHand);
+            if (MainItem.HasValue) DropSupport();
             yield return MoveHand(h, () => new Pose(point, Upright(h, Eye.rotation)), 0.2f);
             _pad.SetGrip(h, true);
             yield return null;
@@ -543,7 +545,7 @@ namespace VRFPS.Desktop
             if (HoldsAnything(h)) { Say("Main prise"); yield break; }
             _pad.SetGrip(h, false);
             yield return new WaitForSeconds(0.15f); // bouton ou caisse : le contact suffit
-            if (_loadout.SoleItem.HasValue) yield return Support();
+            if (MainItem.HasValue) yield return Support();
         }
 
         /// <summary>Objet en main : viseur sur le rail libre de l'arme, chargeur dans sa poche, sinon là où l'on regarde.</summary>
@@ -565,7 +567,7 @@ namespace VRFPS.Desktop
             else if (Target(out _) is Vector3 p) yield return MoveHand(h, () => new Pose(p + Vector3.up * 0.05f, Eye.rotation));
             _pad.SetGrip(h, false);
             yield return null;
-            if (_loadout.SoleItem.HasValue) yield return Support();
+            if (MainItem.HasValue) yield return Support();
         }
 
         /// <summary>T : retire le viseur de l'arme ; il reste dans la main libre.</summary>
