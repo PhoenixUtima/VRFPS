@@ -18,6 +18,8 @@ namespace VRFPS.Player
     public class MenuHands : NetworkBehaviour
     {
         public const float OpenDistance = 0.45f, AutoCloseDistance = 1.5f;
+        /// <summary>À l'écran, plus près : la fenêtre occupe une bonne part de l'image.</summary>
+        public const float ScreenOpenDistance = 0.30f;
 
         [Tooltip("Matériau des panneaux de la tablette (shader VRFPS/Panel).")]
         public Material PanelMaterial;
@@ -125,7 +127,7 @@ namespace VRFPS.Player
             if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up); // regard à la verticale
             fwd.Normalize();
             SetRights();
-            Tablet.OpenAt(new Pose(head.position + fwd * OpenDistance, Quaternion.LookRotation(fwd, Vector3.up)));
+            Tablet.OpenAt(new Pose(head.position + fwd * (HudEye.Centered ? ScreenOpenDistance : OpenDistance), Quaternion.LookRotation(fwd, Vector3.up)));
             Sfx.Play2D(SoundId.MenuOpen);
         }
 

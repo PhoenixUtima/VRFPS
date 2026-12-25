@@ -49,7 +49,12 @@ namespace VRFPS.UI
         /// <summary>Page « Armes » : distances relues à ce rythme (s).</summary>
         const float WeaponsRefresh = 0.25f;
 
-        public bool IsOpen => gameObject.activeSelf;
+        public bool IsOpen { get; private set; }
+        /// <summary>La fenêtre grandit devant soi, dépasse à peine sa taille et se pose ; elle repart plus vite (s).</summary>
+        public const float OpenSeconds = 0.45f, CloseSeconds = 0.22f;
+        /// <summary>Tout ce qui se voit. Seul lui grandit : les boutons, eux, sont tout de suite à leur place.</summary>
+        Transform _window;
+        float _shownPart;
         public string HintText => _hint ? _hint.text : "";
 
         struct Hit
@@ -100,9 +105,7 @@ namespace VRFPS.UI
             if (!_built) Build();
             Undock();
             transform.SetPositionAndRotation(pose.position, pose.rotation);
-            Model.ResetClose();
-            gameObject.SetActive(true);
-            Refresh();
+            Appear();
         }
 
         /// <summary>Affiche la tablette sur cet écran, à sa place, agrandie à sa hauteur ; on la vise au canon.</summary>
@@ -116,16 +119,35 @@ namespace VRFPS.UI
             transform.localScale = Vector3.one * (Mathf.Min(screen.Size.x / Width, screen.Size.y / Height) * DockFill);
             DockedOn = screen;
             screen.ShowMenu(this);
+            Appear();
+        }
+
+        void Appear()
+        {
             Model.ResetClose();
+            IsOpen = true;
             gameObject.SetActive(true);
+            _shownPart = Application.isPlaying ? 0f : 1f; // captures de l'éditeur : tout de suite entière
+            Grow(0f);
             Refresh();
         }
 
         public void Close()
         {
-            gameObject.SetActive(false);
+            IsOpen = false;
             LaserPoint = null;
+            // Sur un écran, le score reprend la place tout de suite.
+            if (DockedOn || !Application.isPlaying) gameObject.SetActive(false);
             Undock();
+        }
+
+        void Grow(float dt)
+        {
+            _shownPart = Mathf.MoveTowards(_shownPart, IsOpen ? 1f : 0f, dt / (IsOpen ? OpenSeconds : CloseSeconds));
+            float u = _shownPart - 1f;
+            float size = IsOpen ? 1f + 2.1f * u * u * u + 1.1f * u * u : _shownPart * _shownPart * (3f - 2f * _shownPart);
+            _window.localScale = Vector3.one * Mathf.Max(0.001f, size);
+            if (!IsOpen && _shownPart <= 0f) gameObject.SetActive(false);
         }
 
         void Undock()
@@ -139,6 +161,8 @@ namespace VRFPS.UI
 
         void Update()
         {
+            Grow(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
+            if (!IsOpen) return;
             var v = Values();
             float d = Shader.GetGlobalFloat(TimeOfDay.DarknessId);
             bool weapons = Model.Page == MenuPage.Armes && Time.unscaledTime >= _nextWeapons;
@@ -301,12 +325,15 @@ namespace VRFPS.UI
             _hint.text = armes ? (rows.Count == 0 ? "Aucune de vos armes au sol"
                     : DockedOn ? "Plus de 10 m : visez « Rappel » et tirez" : "Plus de 10 m : touchez « Rappel »")
                 : !(Model.CanEdit || personal) ? "Réglages : hôte seulement"
+                : HudEye.Centered ? ""
                 : DockedOn ? "Visez + / − et tirez" : "Touchez + / − du bout du doigt";
         }
 
         void Build()
         {
             _built = true;
+            _window = new GameObject("Window").transform;
+            _window.SetParent(transform, false);
             var bg = Quad("Back", Vector2.zero, new Vector2(Width, Height), 0.002f);
             if (bg.sharedMaterial)
             {
@@ -319,14 +346,14 @@ namespace VRFPS.UI
             for (int p = 0; p < TabletMenuModel.PageCount; p++)
             {
                 var c = new Vector2(-0.152f + p * 0.051f, TabY);
-                AddButton(new TabletButton(TabletButtonKind.Tab, p), c, new Vector2(tabW, 0.026f), TabletMenuModel.PageNames[p], 0.07f, transform);
+                AddButton(new TabletButton(TabletButtonKind.Tab, p), c, new Vector2(tabW, 0.026f), TabletMenuModel.PageNames[p], 0.07f, _window);
             }
-            AddButton(new TabletButton(TabletButtonKind.Close, 0), new Vector2(0.158f, TabY), new Vector2(0.03f, 0.026f), "X", 0.13f, transform);
+            AddButton(new TabletButton(TabletButtonKind.Close, 0), new Vector2(0.158f, TabY), new Vector2(0.03f, 0.026f), "X", 0.13f, _window);
             for (int i = 0; i < MaxRows; i++)
             {
                 float y = RowTop - i * RowStep;
                 var root = new GameObject("Row" + i);
-                root.transform.SetParent(transform, false);
+                root.transform.SetParent(_window, false);
                 _rowRoots[i] = root;
                 _labels[i] = PanelKit.Text("Label", root.transform, new Vector2(-0.092f, y), new Vector2(0.16f, 0.024f), 0.11f, TextAlignmentOptions.Left);
                 _values[i] = PanelKit.Text("Value", root.transform, new Vector2(0.046f, y), new Vector2(0.10f, 0.024f), 0.11f, TextAlignmentOptions.Center);
@@ -334,12 +361,12 @@ namespace VRFPS.UI
                 AddButton(new TabletButton(TabletButtonKind.Plus, i), new Vector2(0.158f, y), new Vector2(0.032f, 0.022f), "+", 0.16f, root.transform);
                 AddButton(new TabletButton(TabletButtonKind.Recall, i), new Vector2(0.138f, y), new Vector2(0.072f, 0.022f), "Rappel", 0.1f, root.transform);
             }
-            _hint = PanelKit.Text("Hint", transform, new Vector2(0f, HintY), new Vector2(Width - 0.02f, 0.022f), 0.09f, TextAlignmentOptions.Center);
+            _hint = PanelKit.Text("Hint", _window, new Vector2(0f, HintY), new Vector2(Width - 0.02f, 0.022f), 0.09f, TextAlignmentOptions.Center);
             AddButton(new TabletButton(TabletButtonKind.Recalibrate, 0), new Vector2(RecalX, RecalY), new Vector2(RecalWidth, 0.016f),
-                TabletMenuModel.RecalibrateLabel, 0.08f, transform);
-            AddButton(new TabletButton(TabletButtonKind.Leave, 0), new Vector2(RecalX, RecalY), new Vector2(RecalWidth, 0.016f), "", 0.08f, transform);
+                TabletMenuModel.RecalibrateLabel, 0.08f, _window);
+            AddButton(new TabletButton(TabletButtonKind.Leave, 0), new Vector2(RecalX, RecalY), new Vector2(RecalWidth, 0.016f), "", 0.08f, _window);
             // Sous les quatre lignes de la page Partie ; un message d'erreur tient sur deux lignes.
-            _status = PanelKit.Text("Status", transform, new Vector2(0f, -0.066f), new Vector2(Width - 0.03f, 0.044f), 0.11f, TextAlignmentOptions.Center);
+            _status = PanelKit.Text("Status", _window, new Vector2(0f, -0.066f), new Vector2(Width - 0.03f, 0.044f), 0.11f, TextAlignmentOptions.Center);
             _status.textWrappingMode = TextWrappingModes.Normal;
         }
 
@@ -353,7 +380,7 @@ namespace VRFPS.UI
 
         Renderer Quad(string name, Vector2 center, Vector2 size, float z, Transform parent = null)
         {
-            var r = PanelKit.Quad(name, parent ? parent : transform, center, size, z, _material);
+            var r = PanelKit.Quad(name, parent ? parent : _window, center, size, z, _material);
             if (_material) _owned.Add(r.sharedMaterial);
             return r;
         }

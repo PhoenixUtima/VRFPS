@@ -173,6 +173,11 @@ namespace VRFPS.Tests
             bot.ServerPlace(_p.transform.position + new Vector3(0f, 0f, 14f), 180f);
             yield return Wait(() => shots >= 3, 12f, "il tire");
             Assert.Less(Vector3.Angle(bot.Eyes.rotation * Vector3.forward, _p.Eye.position - bot.Eyes.position), 15f, "tourné vers le joueur");
+            // Il vise vraiment : l'arme est épaulée, l'œil derrière la mire, à l'écart près que lui donne son poids.
+            var eye = bot.Eyes;
+            var rail = Quaternion.Inverse(eye.rotation) * (bot.Gun.RailStart.position - eye.position);
+            Assert.Less(new Vector2(rail.x, rail.y).magnitude, 0.10f, "mire devant l'œil");
+            Assert.Less(Vector3.Angle(bot.Gun.transform.forward, eye.rotation * Vector3.forward), WeaponWeight.MaxAngle + 6f, "canon vers ce qu'il regarde");
         }
 
         [UnityTest]

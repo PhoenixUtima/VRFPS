@@ -79,6 +79,7 @@ namespace VRFPS.UI
             SessionBootstrap.Request = null;
             Model.Headset = XrStart.Software;
             Model.Touch = TouchControls.Wanted;
+            Model.KeyName = i => KeyMap.NameOf((GameKey)i);
             Model.Remember(Preferences.Load());
             if (DesktopMode.Keyboard == false) UseHeadset();
             else
@@ -291,6 +292,7 @@ namespace VRFPS.UI
             Glide();
             if (Model.Version != _shown && _placed) Show();
             if (!Ready) return;
+            bool heard = Listen();
             int hover = -1;
             if (_keyboard)
             {
@@ -302,7 +304,7 @@ namespace VRFPS.UI
                     if (Aim(ray.origin, ray.direction, out var at, out _))
                     {
                         hover = Model.IndexAt(at);
-                        if (pointer.press.wasPressedThisFrame) PressAt(at);
+                        if (!heard && pointer.press.wasPressedThisFrame) PressAt(at);
                     }
                 }
             }
@@ -318,8 +320,31 @@ namespace VRFPS.UI
                     line.SetPosition(1, hit ? world : h.position + h.forward * LaserLength);
                     if (hit && Model.IndexAt(at) is int i && i >= 0) hover = i;
                 }
-            Keys();
+            if (!heard) Keys();
             Glow(hover);
+        }
+
+        /// <summary>
+        /// Page « Touches », une commande attend la sienne : la première touche enfoncée est pour elle. Un clic sur un autre bouton de la page
+        /// reste un clic. Vrai : l'appui de cette image a servi.
+        /// </summary>
+        bool Listen()
+        {
+            if (Model.Listening < 0 || !_keyboard) return false;
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) { Model.StopListening(); return true; }
+            int code = KeyMap.Heard(Keyboard.current, Mouse.current);
+            if (code == 0) return false;
+            var eye = Inputs.Head.GetComponent<Camera>();
+            if (code == KeyMap.MouseBase && eye)
+            {
+                var ray = eye.ScreenPointToRay(Mouse.current.position.ReadValue());
+                int over = Aim(ray.origin, ray.direction, out var at, out _) ? Model.IndexAt(at) : -1;
+                if (over >= 0 && !(Model.Items[over].Action == StartAction.Bind && Model.Items[over].Index == Model.Listening)) return false;
+            }
+            KeyMap.Set((GameKey)Model.Listening, code);
+            Sfx.Play2D(SoundId.MenuSelect);
+            Model.StopListening();
+            return true;
         }
 
         void Keys()
@@ -360,6 +385,10 @@ namespace VRFPS.UI
                     break;
                 case StartOrder.Settings:
                     Preferences.Save(Model.Choices);
+                    break;
+                case StartOrder.ResetKeys:
+                    KeyMap.Reset();
+                    Model.StopListening();
                     break;
                 case StartOrder.Update:
                     _search = StartCoroutine(RunUpdate());

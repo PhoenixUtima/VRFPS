@@ -24,7 +24,7 @@ namespace VRFPS.Tests
             {
                 () => { }, () => Press(m, StartAction.OpenCreate), () => { Press(m, StartAction.Back); Press(m, StartAction.OpenJoin); },
                 () => m.ShowBusy("…"), () => m.ShowMessage("…"),
-                () => { m.ShowHome(); Press(m, StartAction.OpenSettings); }, () => m.InHeadset = true, () => m.Remember(MenuChoices.Default), () => m.Touch = true,
+                () => { m.ShowHome(); Press(m, StartAction.OpenSettings); }, () => Press(m, StartAction.OpenControls), () => Press(m, StartAction.Bind, 3), () => Press(m, StartAction.Back), () => m.InHeadset = true, () => m.Remember(MenuChoices.Default), () => m.Touch = true,
                 () => m.Remember(MenuChoices.Default), () => m.AskHow(), () => { m.Headset = "Meta Quest Link"; m.AskHow(5); },
             };
             foreach (var go in pages)
@@ -110,6 +110,26 @@ namespace VRFPS.Tests
             Assert.AreEqual(new MenuChoices(MenuChoices.MaxVolume, MenuChoices.MaxMouse, 2), new MenuChoices(99, 99, 99));
             Press(m, StartAction.Back);
             Assert.AreEqual(StartPage.Home, m.Page);
+        }
+
+        [Test]
+        public void Controls_WaitForAKey_ThenShowIt()
+        {
+            var m = new StartMenuModel { KeyName = i => "T" + i };
+            Press(m, StartAction.OpenSettings);
+            Press(m, StartAction.OpenControls);
+            Assert.AreEqual(KeyChoices.Count, m.Items.Count(i => i.Action == StartAction.Bind));
+            Press(m, StartAction.Bind, (int)GameKey.Reload);
+            Assert.AreEqual((int)GameKey.Reload, m.Listening);
+            m.KeyName = i => "N" + i;
+            m.StopListening();
+            Assert.AreEqual("N8", m.Items.First(i => i.Action == StartAction.Bind && i.Index == (int)GameKey.Reload).Label);
+            Assert.AreEqual(StartOrder.ResetKeys, Press(m, StartAction.ResetKeys));
+            Press(m, StartAction.Back);
+            Assert.AreEqual(StartPage.Settings, m.Page);
+            m.Touch = true;
+            m.Remember(MenuChoices.Default);
+            Assert.IsFalse(m.Items.Any(i => i.Action == StartAction.OpenControls), "pas de touches au doigt");
         }
 
         [Test]

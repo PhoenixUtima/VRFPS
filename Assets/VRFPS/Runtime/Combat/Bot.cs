@@ -368,7 +368,7 @@ namespace VRFPS.Combat
         {
             var spec = WeaponCatalog.Get(Weapon);
             var origin = Eyes.position + Vector3.down * 0.12f; // au ras du regard : ce qu'il voit, il peut le toucher
-            var aim = _brain.Aim(now, _lastSeen - origin);
+            var aim = _brain.Aim(now, _lastSeen - origin, _agent.velocity.magnitude / FightSpeed);
             _points.Clear();
             _normals.Clear();
             _kinds.Clear();
@@ -385,6 +385,7 @@ namespace VRFPS.Combat
         [Rpc(SendTo.ClientsAndHost)]
         void ShotRpc(Vector3 origin, Vector3 direction, Vector3[] points, Vector3[] normals, byte[] kinds)
         {
+            if (Gun) _puppet.PointAt(direction);
             var muzzle = Gun && Gun.Muzzle ? Gun.Muzzle.position : origin;
             FxManager.Ensure().Shot(Gun, Weapon, muzzle, direction, transform);
             VRFPS.Audio.SfxPlayer.Ensure().PlayShot(Weapon, muzzle, 1f);

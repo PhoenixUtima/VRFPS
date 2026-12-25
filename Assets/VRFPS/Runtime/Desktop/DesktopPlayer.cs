@@ -20,7 +20,8 @@ namespace VRFPS.Desktop
     {
         public const float StandingEyes = 1.65f, CrouchedEyes = 1.05f, CrouchSpeed = 3f;
         public const float MaxPitch = 85f;
-        public const float AimSeconds = 0.15f;
+        /// <summary>L'arme a du poids : en bougeant, elle n'est pas parfaitement dans l'axe de l'œil.</summary>
+        readonly WeaponWeight _weight = new WeaponWeight();
         const float ToastSeconds = 2.5f;
 
         // Main qui porte un objet ou montre un écran, par rapport aux yeux (x du côté de la main).
@@ -279,7 +280,7 @@ namespace VRFPS.Desktop
             _inspect = Mathf.MoveTowards(_inspect, Inspecting || Reloading || Bagging ? 1f : 0f, dt / InspectSeconds);
             StepCant(dt);
             StepInspect();
-            _aim = Mathf.MoveTowards(_aim, Aim && (!Busy || _auto) ? 1f : 0f, dt / AimSeconds);
+            StepAim(dt);
             PoseWeapon();
             foreach (var h in Hands) StepHand(h, dt);
             var gun = GunHand;
@@ -289,6 +290,17 @@ namespace VRFPS.Desktop
             WatchAction();
             // L'objet tenu a disparu sans geste (nouvelle manche, prise refusée) : la main s'ouvre, sinon la prise suivante n'aurait pas lieu.
             if (!Busy) foreach (var h in Hands) if (!HoldsAnything(h)) _pad.SetGrip(h, false);
+        }
+
+        /// <summary>Épaule ou baisse l'arme, et fait vivre son poids.</summary>
+        void StepAim(float dt)
+        {
+            var id = _view ? _view.Id : WeaponId.Pistol;
+            float before = _aim;
+            _aim = Mathf.MoveTowards(_aim, Aim && (!Busy || _auto) ? 1f : 0f, dt / WeaponWeight.AimSeconds(id));
+            if (!_view) { _weight.Rest(); return; }
+            _weight.Step(new Vector2(_yaw, -_pitch), _body.Feet.Velocity, _body.Feet.Bob, id, Crouch, dt);
+            if (_aim >= 1f && before < 1f) _weight.Seat(id);
         }
 
         void ApplyHead()
@@ -352,8 +364,11 @@ namespace VRFPS.Desktop
             var sightLocal = view.transform.InverseTransformPoint(sight);
             var sights = DesktopAim.Sights(eye, sightLocal, view.transform.InverseTransformDirection(forward),
                 DesktopAim.SightDistance(optic ? optic.Type : Optic.None, WeaponCatalog.Get(view.Id).LongGun, sightLocal, grip));
+            bool right = GunHand == HandSide.Right;
+            sights = _weight.Apply(eye, sights, right);
             float k = Mathf.SmoothStep(0f, 1f, _aim);
-            _weapon = new Pose(Vector3.Lerp(hip.position, sights.position, k), Quaternion.Slerp(hip.rotation, sights.rotation, k));
+            var between = new Pose(Vector3.Lerp(hip.position, sights.position, k), Quaternion.Slerp(hip.rotation, sights.rotation, k));
+            _weapon = WeaponWeight.Shouldering(eye, between, grip, right, k);
         }
 
         /// <summary>Point de la main de soutien (repère de l'arme, pièces au repos) : le garde-main, ou sous la poignée.</summary>
@@ -446,6 +461,7 @@ namespace VRFPS.Desktop
             var ahead = eye.rotation * Vector3.forward;
             if (ScreenPoint(eye.position, ahead) is Vector3 screen)
             {
+                offset.z = Mathf.Min(offset.z, Vector3.Dot(screen - eye.position, ahead) - DesktopAim.ScreenClearance - 0.05f); // toujours devant l'écran, pas derrière
                 var from = eye.position + eye.rotation * offset;
                 return new Pose(from, Upright(h, Quaternion.LookRotation(screen - from, eye.rotation * Vector3.up)));
             }

@@ -282,7 +282,7 @@ namespace VRFPS.EditorTools
                 foreach (int s in new[] { -1, 1 }) foreach (int u in new[] { -1, 1 }) k.Cylinder(Black, new Vector3(s * 0.90f, u * 0.58f, 0f), Quaternion.identity, 0.012f, 0.012f, 0.03f, 0.002f, 6);
             });
             k.Build("Tableau", decor, RangeDecor.MeshDir + "/MenuBoard.asset", Stuff);
-            return Facing("Tableau", MenuSurface.Metal, page, scale, StartPage.Settings);
+            return Facing("Tableau", MenuSurface.Metal, page, scale, StartPage.Settings, StartPage.Controls);
         }
 
         // ---------- Combattants, armes ----------

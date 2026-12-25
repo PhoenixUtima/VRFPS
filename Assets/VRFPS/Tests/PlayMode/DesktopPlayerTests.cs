@@ -247,6 +247,39 @@ namespace VRFPS.Tests
             Assert.AreEqual(Item, rig.Aimed, "le jeu le voit en joue");
         }
 
+        /// <summary>Écart (degrés) entre le canon et le regard.</summary>
+        float OffAxis()
+        {
+            PlayerAvatar.Local.GetComponent<WeaponRig>().SightLine(View, out _, out var forward);
+            return Vector3.Angle(forward, _p.Eye.rotation * Vector3.forward);
+        }
+
+        /// <summary>L'arme a du poids : en joue elle sort de l'axe quand on part et quand on marche, et y revient à l'arrêt.</summary>
+        [UnityTest]
+        public IEnumerator Aimed_Moving_TheWeaponLagsBehindTheEye_ThenSettles([Values(WeaponId.Rifle, WeaponId.Sniper, WeaponId.Pistol)] WeaponId model)
+        {
+            yield return Draw(model);
+            _p.Look(new Vector2(-90f, 0f)); // le long du stand
+            _p.Aim = true;
+            yield return new WaitForSeconds(0.9f);
+            Assert.Less(OffAxis(), 0.5f, "immobile : alignée");
+            _p.Move = Vector2.up;
+            float worst = 0f, walking = 0f;
+            for (float t = 0f; t < 1.6f; t += Time.deltaTime)
+            {
+                yield return null;
+                worst = Mathf.Max(worst, OffAxis());
+                if (t > 0.7f) walking = Mathf.Max(walking, OffAxis());
+            }
+            Debug.Log($"[poids] {model} : départ {worst:0.00}°, en marchant {walking:0.00}°");
+            Assert.That(walking, Is.InRange(0.25f, 2.5f), "bouge avec les pas");
+            Assert.Less(worst, WeaponWeight.MaxAngle + 0.5f, "jamais n'importe où");
+            Assert.AreEqual(0f, PlayerAvatar.Local.GetComponent<WeaponFiring>().Scatter, 0.01f, "la balle va où pointe le canon");
+            _p.Move = Vector2.zero;
+            yield return new WaitForSeconds(0.9f);
+            Assert.Less(OffAxis(), 0.5f, "arrêté : de nouveau alignée");
+        }
+
         [UnityTest]
         public IEnumerator Shoots_ThenReloads([Values(WeaponId.Rifle, WeaponId.Sniper, WeaponId.Pistol)] WeaponId model)
         {
@@ -850,6 +883,24 @@ namespace VRFPS.Tests
             yield return Click();
             yield return null;
             Assert.IsFalse(tablet.Tablet.IsOpen, "le clic ferme la tablette");
+            yield return Wait(() => !tablet.Tablet.gameObject.activeSelf, 1f, "puis elle disparaît");
+        }
+
+        /// <summary>Le menu grandit au lieu d'apparaître d'un coup ; ses boutons répondent déjà.</summary>
+        [UnityTest]
+        public IEnumerator Menu_Grows_InsteadOfAppearingAtOnce()
+        {
+            var tablet = PlayerAvatar.Local.GetComponent<VRFPS.Player.MenuHands>();
+            _p.Menu();
+            yield return null;
+            var window = tablet.Tablet.transform.Find("Window");
+            Assert.Less(window.localScale.x, 0.7f, "encore petite");
+            float most = 0f, start = Time.unscaledTime;
+            yield return Wait(() => { most = Mathf.Max(most, window.localScale.x); return Time.unscaledTime - start > 0.8f; }, 3f, "ouverture");
+            Assert.AreEqual(1f, window.localScale.x, 1e-3f);
+            Assert.That(most, Is.InRange(1.005f, 1.15f), "dépasse à peine, puis se pose");
+            _p.Menu();
+            yield return Wait(() => !tablet.Tablet.gameObject.activeSelf, 1f, "refermé");
         }
     }
 }

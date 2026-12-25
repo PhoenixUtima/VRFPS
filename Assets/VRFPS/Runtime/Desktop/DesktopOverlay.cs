@@ -5,27 +5,13 @@ using VRFPS.Net;
 
 namespace VRFPS.Desktop
 {
-    /// <summary>Par-dessus l'image du joueur clavier-souris : arme tenue, messages, aide (H), état de la connexion.</summary>
+    /// <summary>Par-dessus l'image du joueur clavier-souris : arme tenue, messages, état de la connexion.</summary>
     public class DesktopOverlay : MonoBehaviour
     {
-        const string Help =
-            "ZQSD  se déplacer        Maj  courir        C  s'accroupir\n" +
-            "Souris  regarder         Clic gauche  tirer, cliquer un écran        Clic droit  viser (sans viser, on tire au hasard)\n" +
-            "1  arme du dos (droite)   2  arme du dos (gauche)   3  pistolet        même touche : ranger\n" +
-            "R  recharger à la souris    F  armer / pomper / verrou    V  mode de tir    B  arrêtoir\n" +
-            "E  prendre, poser, appuyer    A  inventaire    I  changer le viseur    G  lâcher\n" +
-            "Tab  menu    Échap  libérer la souris    F11  fenêtre / plein écran    H  cacher cette aide";
-
         public DesktopPlayer Player;
-        static bool _help = true; // gardé d'une reconnexion à l'autre
         GUIStyle _text, _center, _big, _small;
 
         void Awake() => useGUILayout = false; // tout est placé à la main : pas de passe de mise en page
-
-        void Update()
-        {
-            if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame) _help = !_help;
-        }
 
         void OnGUI()
         {
@@ -46,7 +32,7 @@ namespace VRFPS.Desktop
             }
             if (Preferences.Film && !Player.Pointing) ShowStamp(w, h, unit);
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
-            if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "PRENDRE" : "E  prendre", _center);
+            if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "PRENDRE" : PressToTake(), _center);
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
             if (!Player.Frozen && Player.WeaponLine is string weapon) Label(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, _center);
             if (Player.Bagging) ShowBag(w, h, unit);
@@ -62,7 +48,17 @@ namespace VRFPS.Desktop
                 _big.fontSize = Mathf.RoundToInt(unit * 1.5f);
                 Label(new Rect(0f, h * 0.22f, w, unit * 3f), hud.Big, _big);
             }
-            if (_help && !TouchControls.Wanted) Label(new Rect(unit, unit, w - 2f * unit, unit * 7f), Help, _text);
+        }
+
+        static int s_takeCode;
+        static string s_take;
+
+        /// <summary>« E  prendre », avec la touche choisie.</summary>
+        static string PressToTake()
+        {
+            int code = KeyMap.Now[Core.GameKey.Interact];
+            if (s_take == null || code != s_takeCode) s_take = KeyMap.NameOf(s_takeCode = code, Keyboard.current) + "  prendre";
+            return s_take;
         }
 
         string _stamp;
@@ -102,21 +98,18 @@ namespace VRFPS.Desktop
             }
             if (Player.Dragged != null) { if (Player.OverWeapon && Player.WeaponRect() is Rect gun) Frame(gun, Amber); }
             else if (on) Frame(mounted.Value, Amber);
-            string text = Player.Dragged != null ? Player.OverWeapon ? "Lâcher : le monter sur l'arme" : "Glisser sur l'arme pour le monter, lâcher ailleurs pour le ranger"
-                : mounted.HasValue ? "Glisser hors de l'arme" + (choices.Count > 0 ? ", ou un accessoire dessus" : "") : choices.Count > 0 ? "Glisser un accessoire sur l'arme" : "Aucun accessoire dans l'inventaire";
-            Label(new Rect(0f, h * 0.755f, w, h * 0.05f), text + (TouchControls.Wanted ? "" : "        I  fermer"), _center);
+            if (choices.Count == 0 && !mounted.HasValue) Label(new Rect(0f, h * 0.755f, w, h * 0.05f), "Aucun accessoire dans l'inventaire", _center);
         }
 
         void ShowBag(float w, float h, float unit)
         {
-            string close = TouchControls.Wanted ? "" : "A  fermer";
-            Label(new Rect(0f, h * 0.86f, w, h * 0.05f), (Player.BagEmpty ? "Inventaire vide        " : (TouchControls.Wanted ? "Toucher" : "Clic") + " : équiper        Tenir et glisser : déplacer        ") + close, _center);
+            if (Player.BagEmpty) Label(new Rect(0f, h * 0.86f, w, h * 0.05f), "Inventaire vide", _center);
             if (Player.BagLabel is string name) Label(new Rect(Player.Pointer.x - w * 0.25f, Player.Pointer.y - unit * 2.2f, w * 0.5f, unit * 1.6f), name, _center);
         }
 
         static readonly Color Amber = new Color(1f, 0.7f, 0.25f, 0.95f);
 
-        /// <summary>Rechargement : quoi faire, la pièce à attraper, et les chargeurs qu'il reste.</summary>
+        /// <summary>Rechargement : la pièce à attraper, et les chargeurs qu'il reste.</summary>
         void ShowReload(float w, float h, float unit)
         {
             var step = Player.Step;
@@ -140,14 +133,6 @@ namespace VRFPS.Desktop
                 if (i == 0 && step == ReloadStep.Insert && !Player.PointerHeld) Frame(r, lit);
             }
             if (Player.StepRect() is Rect target && (step != ReloadStep.Insert || Player.PointerHeld)) Frame(target, lit);
-            string text = step switch
-            {
-                ReloadStep.TakeOut => "Tire le chargeur hors de l'arme",
-                ReloadStep.Insert => shells ? "Glisse une cartouche dans l'arme (ou tire la pompe)" : "Glisse un chargeur dans l'arme",
-                ReloadStep.Action => shells ? "Tire la pompe en arrière" : "Tire la culasse en arrière",
-                _ => "",
-            };
-            Label(new Rect(0f, h * 0.76f, w, h * 0.05f), text + (TouchControls.Wanted ? "" : "        R  fermer"), _center);
         }
 
         static void Frame(Rect m, Color c)

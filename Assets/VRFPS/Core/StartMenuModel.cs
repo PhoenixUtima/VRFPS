@@ -3,13 +3,13 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings }
+    public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
-    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update }
+    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys }
 
     /// <summary>Un texte ou un bouton du panneau (m, panneau centré sur zéro).</summary>
     public readonly struct StartItem
@@ -68,6 +68,13 @@ namespace VRFPS.Core
         /// <summary>Le casque démarre tout seul dans tant de secondes ; 0 : on attend un choix.</summary>
         public int Countdown { get; private set; }
 
+        /// <summary>Nom de la touche d'une commande (<see cref="GameKey"/>), donné par le jeu.</summary>
+        public System.Func<int, string> KeyName = _ => "";
+        /// <summary>Commande dont on attend la nouvelle touche ; −1 : aucune.</summary>
+        public int Listening { get; private set; } = -1;
+        /// <summary>Touche reçue, ou renoncé.</summary>
+        public void StopListening() { Listening = -1; Layout(); }
+
         /// <summary>Version plus récente trouvée, à installer ; null : aucune connue.</summary>
         public string Update { get; private set; }
         public void OfferUpdate(string version) { Update = version; Layout(); }
@@ -86,6 +93,7 @@ namespace VRFPS.Core
             if (page == StartPage.Home || page == StartPage.Gate) _middle = -0.28f;
             else if (page != StartPage.Busy && page != StartPage.Message) _middle = 0f;
             Page = page;
+            Listening = -1;
             Layout();
         }
 
@@ -130,12 +138,20 @@ namespace VRFPS.Core
                     return StartOrder.Host;
                 case StartAction.OpenCreate: Go(StartPage.Create); break;
                 case StartAction.OpenJoin: Go(StartPage.Join); break;
-                case StartAction.Back: Go(StartPage.Home); break;
+                case StartAction.Back: Go(Page == StartPage.Controls ? StartPage.Settings : StartPage.Home); break;
                 case StartAction.Quit: return StartOrder.Quit;
                 case StartAction.Headset: return StartOrder.Headset;
                 case StartAction.Keyboard: return StartOrder.Keyboard;
                 case StartAction.Update: return StartOrder.Update;
                 case StartAction.OpenSettings: Go(StartPage.Settings); break;
+                case StartAction.OpenControls: Go(StartPage.Controls); break;
+                case StartAction.Bind:
+                    Listening = it.Index;
+                    Layout();
+                    break;
+                case StartAction.ResetKeys:
+                    Listening = -1;
+                    return StartOrder.ResetKeys;
                 case StartAction.Volume: return Adjust(new MenuChoices(Choices.Volume + it.Index, Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady, Choices.Film));
                 case StartAction.Mouse: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse + it.Index, Choices.Quality, Choices.Window, Choices.Steady, Choices.Film));
                 case StartAction.Quality: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, it.Index, Choices.Window, Choices.Steady, Choices.Film));
@@ -211,6 +227,7 @@ namespace VRFPS.Core
                 case StartPage.Create: LayoutCreate(); break;
                 case StartPage.Join: LayoutJoin(); break;
                 case StartPage.Settings: LayoutSettings(); break;
+                case StartPage.Controls: LayoutControls(); break;
                 case StartPage.Busy:
                     Note(Text, 0.10f, 0.6f);
                     Line(StartAction.Cancel, "Annuler", -0.30f, 0.10f, 0.5f);
@@ -309,7 +326,24 @@ namespace VRFPS.Core
                 Button(StartAction.Headset, "Au casque", 0.06f, -0.29f, 0.36f, 0.095f, 0.42f, selected: InHeadset, enabled: Headset != null || InHeadset);
                 Button(StartAction.Keyboard, "Au clavier", 0.46f, -0.29f, 0.36f, 0.095f, 0.42f, selected: !InHeadset);
             }
-            Button(StartAction.Back, "Retour", 0f, -0.42f, 0.6f, 0.11f, 0.6f);
+            bool keys = !InHeadset && !Touch;
+            if (keys) Button(StartAction.OpenControls, "Touches", 0.36f, -0.42f, 0.6f, 0.11f, 0.6f);
+            Button(StartAction.Back, "Retour", keys ? -0.36f : 0f, -0.42f, 0.6f, 0.11f, 0.6f);
+        }
+
+        /// <summary>Une ligne par commande, sur deux colonnes : son nom, et sa touche à toucher pour la changer.</summary>
+        void LayoutControls()
+        {
+            const int perColumn = KeyChoices.Count / 2;
+            Words(Listening < 0 ? "Touches" : "Appuie sur une touche ou un bouton de souris (Échap : garder)", 0f, 0.455f, 1.6f, Listening < 0 ? 0.65f : 0.42f);
+            for (int i = 0; i < KeyChoices.Count; i++)
+            {
+                float x = i < perColumn ? -0.42f : 0.42f, y = 0.365f - i % perColumn * 0.076f;
+                Words(KeyChoices.Names[i], x - 0.19f, y, 0.42f, 0.38f);
+                Button(StartAction.Bind, Listening == i ? "…" : KeyName(i), x + 0.215f, y, 0.36f, 0.066f, 0.38f, i, Listening == i);
+            }
+            Button(StartAction.Back, "Retour", -0.36f, -0.44f, 0.6f, 0.10f, 0.55f);
+            Button(StartAction.ResetKeys, "Remettre d'origine", 0.36f, -0.44f, 0.6f, 0.10f, 0.5f);
         }
 
         void LayoutJoin()

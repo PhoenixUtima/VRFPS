@@ -4,7 +4,7 @@ using VRFPS.Core;
 
 namespace VRFPS.Desktop
 {
-    /// <summary>Touches et souris du joueur clavier-souris. Touches par position : ZQSD sur un clavier français.</summary>
+    /// <summary>Touches et souris du joueur clavier-souris. Touches : <see cref="KeyMap"/>. Échap : le menu.</summary>
     [DefaultExecutionOrder(-60)] // avant DesktopPlayer
     public class DesktopControls : MonoBehaviour
     {
@@ -25,7 +25,12 @@ namespace VRFPS.Desktop
             if (keys == null || mouse == null || !Player) return;
             if (Player.HandsOn) { Inspect(keys, mouse); return; }
             if (_handsOn) { _handsOn = false; Player.PointerHeld = false; Cursor.lockState = CursorLockMode.Locked; } // vue refermée d'elle-même
-            if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
+            if (keys.escapeKey.wasPressedThisFrame)
+            {
+                // Le menu se vise du regard : la souris reste prise. À terre il n'y en a pas : Échap la rend.
+                Cursor.lockState = Player.Frozen ? CursorLockMode.None : CursorLockMode.Locked;
+                if (!Player.Frozen) Player.Menu();
+            }
             bool captured = Cursor.lockState == CursorLockMode.Locked && Application.isFocused;
             if (!captured)
             {
@@ -46,19 +51,21 @@ namespace VRFPS.Desktop
             Cursor.lockState = CursorLockMode.None;
             _handsOn = true;
             Player.Fire = Player.Aim = Player.Sprint = false;
-            Player.Move = new Vector2(Axis(keys.dKey, keys.aKey), Axis(keys.wKey, keys.sKey));
+            Player.Move = Walk(keys, mouse);
             var at = mouse.position.ReadValue();
             Player.Pointer = new Vector2(at.x, Screen.height - at.y);
             Player.PointerHeld = mouse.leftButton.isPressed;
-            bool close = keys.escapeKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame || keys.iKey.wasPressedThisFrame;
-            if (Player.Bagging) { if (close || keys.qKey.wasPressedThisFrame) Player.ToggleBag(); }
-            else if (Player.Reloading) { if (close || keys.rKey.wasPressedThisFrame) Player.StopReload(); }
+            bool close = keys.escapeKey.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame || KeyMap.Pressed(GameKey.Inspect, keys, mouse);
+            if (Player.Bagging) { if (close || KeyMap.Pressed(GameKey.Bag, keys, mouse)) Player.ToggleBag(); }
+            else if (Player.Reloading) { if (close || KeyMap.Pressed(GameKey.Reload, keys, mouse)) Player.StopReload(); }
             else if (close) Player.Inspect();
         }
 
         /// <summary>Applique l'état des touches et de la souris de cette image au joueur.</summary>
         public void Read(Keyboard keys, Mouse mouse)
         {
+            bool Held(GameKey k) => KeyMap.Held(k, keys, mouse);
+            bool Pressed(GameKey k) => KeyMap.Pressed(k, keys, mouse);
             Player.Look(mouse.delta.ReadValue() * (Sensitivity * Mathf.Lerp(1f, AimFactor, Player.Aiming)));
             if (Player.Frozen)
             {
@@ -66,28 +73,30 @@ namespace VRFPS.Desktop
                 Player.Fire = Player.Aim = Player.Sprint = false;
                 return;
             }
-            Player.Move = new Vector2(Axis(keys.dKey, keys.aKey), Axis(keys.wKey, keys.sKey));
-            Player.Sprint = keys.leftShiftKey.isPressed;
-            Player.Fire = mouse.leftButton.isPressed;
-            Player.Aim = mouse.rightButton.isPressed;
-            if (keys.cKey.wasPressedThisFrame) Player.Crouch = !Player.Crouch;
+            Player.Move = Walk(keys, mouse);
+            Player.Sprint = Held(GameKey.Run);
+            Player.Fire = Held(GameKey.Fire);
+            Player.Aim = Held(GameKey.Aim);
+            if (Pressed(GameKey.Crouch)) Player.Crouch = !Player.Crouch;
 
-            if (keys.digit1Key.wasPressedThisFrame) Player.Slot(WeaponLocation.BackRight);
-            if (keys.digit2Key.wasPressedThisFrame) Player.Slot(WeaponLocation.BackLeft);
-            if (keys.digit3Key.wasPressedThisFrame) Player.Slot(WeaponLocation.Thigh);
-            if (keys.rKey.wasPressedThisFrame) Player.ReloadByHand();
-            if (keys.fKey.wasPressedThisFrame) Player.Cycle();
-            if (keys.vKey.wasPressedThisFrame) Player.FireMode();
-            if (keys.bKey.wasPressedThisFrame) Player.BoltCatch();
-            if (keys.eKey.wasPressedThisFrame) Player.Interact();
-            if (keys.tKey.wasPressedThisFrame) Player.RemoveOptic();
-            if (keys.iKey.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame) Player.Inspect();
-            if (keys.qKey.wasPressedThisFrame) Player.ToggleBag(); // A sur un clavier français
-            if (keys.gKey.wasPressedThisFrame) Player.Drop();
-            if (keys.tabKey.wasPressedThisFrame) Player.Menu();
+            if (Pressed(GameKey.Slot1)) Player.Slot(WeaponLocation.BackRight);
+            if (Pressed(GameKey.Slot2)) Player.Slot(WeaponLocation.BackLeft);
+            if (Pressed(GameKey.Slot3)) Player.Slot(WeaponLocation.Thigh);
+            if (Pressed(GameKey.Reload)) Player.ReloadByHand();
+            if (Pressed(GameKey.Cycle)) Player.Cycle();
+            if (Pressed(GameKey.Mode)) Player.FireMode();
+            if (Pressed(GameKey.BoltCatch)) Player.BoltCatch();
+            if (Pressed(GameKey.Interact)) Player.Interact();
+            if (Pressed(GameKey.Optic)) Player.RemoveOptic();
+            if (Pressed(GameKey.Inspect) || KeyMap.SpareWheel(mouse)) Player.Inspect();
+            if (Pressed(GameKey.Bag)) Player.ToggleBag();
+            if (Pressed(GameKey.Drop)) Player.Drop();
         }
 
-        static float Axis(UnityEngine.InputSystem.Controls.KeyControl plus, UnityEngine.InputSystem.Controls.KeyControl minus) =>
-            (plus.isPressed ? 1f : 0f) - (minus.isPressed ? 1f : 0f);
+        static Vector2 Walk(Keyboard keys, Mouse mouse)
+        {
+            float Axis(GameKey plus, GameKey minus) => (KeyMap.Held(plus, keys, mouse) ? 1f : 0f) - (KeyMap.Held(minus, keys, mouse) ? 1f : 0f);
+            return new Vector2(Axis(GameKey.Right, GameKey.Left), Axis(GameKey.Forward, GameKey.Back));
+        }
     }
 }

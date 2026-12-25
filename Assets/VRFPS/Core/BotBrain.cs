@@ -10,6 +10,8 @@ namespace VRFPS.Core
         public float Reaction = 0.6f;
         /// <summary>Erreur de visée (degrés) : en découvrant la cible, puis après <see cref="SettleSeconds"/>.</summary>
         public float FirstError = 4f, SettledError = 1.2f, SettleSeconds = 2.5f;
+        /// <summary>Erreur multipliée d'autant : arrêté, et en marchant (son arme bouge).</summary>
+        public float StillFactor = 0.75f, MovingFactor = 1.25f;
         /// <summary>Balles d'une rafale et pause entre deux (s).</summary>
         public int BurstMin = 2, BurstMax = 4;
         public float PauseMin = 0.7f, PauseMax = 1.6f;
@@ -85,9 +87,10 @@ namespace VRFPS.Core
         }
 
         /// <summary>Direction du tir : vers la cible, à côté de l'erreur actuelle au plus.</summary>
-        public Vector3 Aim(float now, Vector3 toTarget)
+        /// <param name="pace">0 : arrêté, 1 : en marche.</param>
+        public Vector3 Aim(float now, Vector3 toTarget, float pace)
         {
-            float angle = Error(now) * Mathf.Sqrt((float)_rng.NextDouble()), turn = 360f * (float)_rng.NextDouble();
+            float angle = Error(now) * Mathf.Lerp(_skill.StillFactor, _skill.MovingFactor, pace) * Mathf.Sqrt((float)_rng.NextDouble()), turn = 360f * (float)_rng.NextDouble();
             var look = Quaternion.LookRotation(toTarget);
             return look * Quaternion.AngleAxis(turn, Vector3.forward) * Quaternion.AngleAxis(angle, Vector3.up) * Vector3.forward;
         }

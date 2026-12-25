@@ -172,10 +172,10 @@ namespace VRFPS.Desktop
         // ---------- Dispersion ----------
 
         /// <summary>
-        /// Demi-angle ajouté aux tirs (degrés) : au juger, à l'arrêt, en marchant, en courant ; en joue, en marchant. Au juger, rien de sûr au-delà de
+        /// Demi-angle ajouté aux tirs (degrés) : au juger, à l'arrêt, en marchant, en courant. En joue, rien : c'est l'arme qui bouge (<see cref="WeaponWeight"/>). Au juger, rien de sûr au-delà de
         /// quelques mètres : au casque aussi, il faut aligner les organes de visée.
         /// </summary>
-        public const float HipSpread = 3f, WalkSpread = 6f, RunSpread = 10f, AimedWalkSpread = 0.7f;
+        public const float HipSpread = 3f, WalkSpread = 6f, RunSpread = 10f;
         float _scatter;
 
         void StepScatter(float dt)
@@ -183,7 +183,7 @@ namespace VRFPS.Desktop
             float speed = _avatar ? new Vector2(_body.Feet.Velocity.x, _body.Feet.Velocity.z).magnitude : 0f;
             float walk = Mathf.InverseLerp(0.3f, 1.8f, speed), run = Mathf.InverseLerp(2.4f, 4f, speed);
             float hip = Mathf.Lerp(Mathf.Lerp(HipSpread, WalkSpread, walk), RunSpread, run) * (Crouch ? 0.65f : 1f);
-            float wanted = Mathf.Lerp(hip, AimedWalkSpread * walk, _aim);
+            float wanted = Mathf.Lerp(hip, 0f, _aim);
             _scatter = Mathf.MoveTowards(_scatter, wanted, (wanted > _scatter ? 24f : 30f) * dt);
             if (_firing) _firing.Scatter = _scatter;
         }

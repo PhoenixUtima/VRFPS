@@ -114,7 +114,14 @@ namespace VRFPS.Tests
             b.Tick(0f, true);
             Assert.AreEqual(4f, b.Error(0f), 0.01f);
             Assert.AreEqual(1.2f, b.Error(10f), 0.01f);
-            for (int i = 0; i < 200; i++) Assert.LessOrEqual(Vector3.Angle(b.Aim(10f, Vector3.right), Vector3.right), 1.21f);
+            float still = 0f, moving = 0f;
+            for (int i = 0; i < 400; i++)
+            {
+                still = Mathf.Max(still, Vector3.Angle(b.Aim(10f, Vector3.right, 0f), Vector3.right));
+                moving = Mathf.Max(moving, Vector3.Angle(b.Aim(10f, Vector3.right, 1f), Vector3.right));
+            }
+            Assert.Less(still, 0.91f, "arrêté");
+            Assert.That(moving, Is.InRange(still + 0.2f, 1.51f), "moins juste en marchant");
         }
 
         [Test]

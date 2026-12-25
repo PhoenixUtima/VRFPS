@@ -144,3 +144,8 @@ Menu, « Créer une partie », ligne « Mode » (en ville seulement).
 - Vision nocturne et thermique : grain sans rayures, croix claire dans la thermique.
 - Holo : toute la vitre est dégagée ; le bouton de réglage a baissé de 2,5 mm avec le boîtier.
 - Fluidité inchangée (réglage d'ombres du casque non modifié).
+
+## Menu et visée (2026-12-25, 0.3.3)
+- [ ] Le menu grandit en s'ouvrant, sans gêner ; ses boutons répondent tout de suite.
+- [ ] Rien n'est ajouté à la visée au casque : l'arme suit les mains comme avant.
+- [ ] Les bots épaulent leur arme ; en marchant ils tirent moins juste.

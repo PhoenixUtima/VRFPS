@@ -16,6 +16,10 @@ namespace VRFPS.Combat
         readonly float[] _angles = new float[HandJoint.Count];
         Transform _support;
         FeetState _feet;
+        readonly WeaponWeight _weight = new WeaponWeight();
+        UnityEngine.Pose _eyes = UnityEngine.Pose.identity;
+        Quaternion _yaw = Quaternion.identity;
+        float _armed;
 
         /// <param name="visual">Porte le <see cref="PlayerBody"/> et les deux gants.</param>
         public FighterPuppet(Transform visual)
@@ -40,7 +44,18 @@ namespace VRFPS.Combat
         }
 
         /// <summary>Déplacé d'un coup : ses pieds se reposent sous lui.</summary>
-        public void Plant() => _feet = default;
+        public void Plant()
+        {
+            _feet = default;
+            _weight.Rest();
+        }
+
+        /// <summary>Il tire par là : le canon y pointe à l'instant du coup, puis revient dans l'axe de son regard.</summary>
+        public void PointAt(Vector3 direction)
+        {
+            _weight.PointAt(_eyes, direction);
+            PoseGun(_eyes, _yaw, _armed);
+        }
 
         /// <param name="feet">Où il se tient.</param>
         /// <param name="look">Lacet et tangage du regard (degrés).</param>
@@ -54,6 +69,10 @@ namespace VRFPS.Combat
         public void Pose(Pose eyes, Quaternion yaw, float armed, float dt)
         {
             eyes.position += yaw * (Vector3)_feet.Bob; // le corps monte et descend au rythme de ses pas
+            var look = eyes.rotation.eulerAngles;
+            _weight.Step(new Vector2(look.y, -Mathf.DeltaAngle(0f, look.x)), _feet.Velocity, _feet.Bob, Gun.Id, false, dt);
+            if (armed >= 1f && _armed < 1f) _weight.Seat(Gun.Id);
+            (_eyes, _yaw, _armed) = (eyes, yaw, armed);
             PoseGun(eyes, yaw, armed);
             var dims = BodyDims.Reference;
             PoseGlove(_right, HandVisual.CrossePose(Gun, HandSide.Right), HandPoseMode.Crosse);
@@ -64,20 +83,22 @@ namespace VRFPS.Combat
                 Vector3.zero, FeetInput.From(_feet, dims.Factor), _feet.Bob.x * 300f), dims, false, false);
         }
 
-        /// <summary>Arme au repos (canon vers le sol, en travers), ou levée vers ce qu'il regarde.</summary>
+        /// <summary>Arme au repos (canon vers le sol, en travers), ou épaulée, l'œil derrière la mire.</summary>
         void PoseGun(Pose eyes, Quaternion yaw, float armed)
         {
             var grip = Gun.GripPoint.localPosition;
-            var muzzle = Gun.transform.InverseTransformPoint(Gun.Muzzle.position);
             Pose Hold(Vector3 at, Vector3 barrel)
             {
                 var rot = yaw * Quaternion.LookRotation(barrel);
                 return new Pose(eyes.position + yaw * at - rot * grip, rot);
             }
             var rest = Hold(new Vector3(0.12f, -0.42f, 0.26f), new Vector3(-0.5f, -0.6f, 1f));
-            var ready = DesktopAim.Hip(eyes, grip, muzzle, true, eyes.position + eyes.rotation * Vector3.forward * 30f);
+            var sight = (Gun.RailStart ? Gun.transform.InverseTransformPoint(Gun.RailStart.position) : Vector3.zero) + Vector3.up * WeaponRig.IronSightHeight;
+            var ready = _weight.Apply(eyes, DesktopAim.Sights(eyes, sight, Vector3.forward,
+                DesktopAim.SightDistance(Optic.None, WeaponCatalog.Get(Gun.Id).LongGun, sight, grip)), true);
             float up = Mathf.SmoothStep(0f, 1f, armed);
-            Gun.transform.SetPositionAndRotation(Vector3.Lerp(rest.position, ready.position, up), Quaternion.Slerp(rest.rotation, ready.rotation, up));
+            var at = WeaponWeight.Shouldering(eyes, new Pose(Vector3.Lerp(rest.position, ready.position, up), Quaternion.Slerp(rest.rotation, ready.rotation, up)), grip, true, up);
+            Gun.transform.SetPositionAndRotation(at.position, at.rotation);
         }
 
         Pose SupportHand()
