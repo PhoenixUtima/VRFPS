@@ -89,7 +89,7 @@ namespace VRFPS.Net
         {
             if (!City.Playing || !PlayerAvatar.Local) return;
             s_inCity = true;
-            Settle(City.Current.Spawn(PlayerAvatar.Local.Spot));
+            Settle(City.Current.Home ?? City.Current.Spawn(PlayerAvatar.Local.Spot));
         }
 
         /// <summary>Retour à la salle de préparation.</summary>

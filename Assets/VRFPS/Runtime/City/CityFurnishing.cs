@@ -11,8 +11,10 @@ namespace VRFPS.Urban
     /// </summary>
     public sealed class CityFurnishing : MonoBehaviour
     {
-        /// <summary>Meubles vus par une fenêtre (m) ; moins au téléphone. En zoomant, plus loin.</summary>
-        const float Far = 24f, FarOnPhone = 14f, SmallShare = 0.5f;
+        /// <summary>Chez soi, et chez les voisins par une fenêtre : là, seulement les gros meubles à peu près à sa hauteur (m). En zoomant, plus loin.</summary>
+        const float Far = 24f, FarOnPhone = 14f, NextDoor = 16f, NextDoorOnPhone = 9f, NextDoorHeight = 5f, SmallShare = 0.5f;
+        /// <summary>Marge autour du regard : la tête tourne encore entre le tri et l'image.</summary>
+        const float Margin = 2.5f;
 
         sealed class Look
         {
@@ -34,6 +36,8 @@ namespace VRFPS.Urban
 
         readonly Dictionary<(FurnitureKind, int), Look> _looks = new Dictionary<(FurnitureKind, int), Look>();
         readonly List<Group> _groups = new List<Group>();
+        readonly List<Item> _near = new List<Item>();
+        readonly Plane[] _view = new Plane[6];
         Matrix4x4[] _batch = new Matrix4x4[64];
         Material[] _materials;
         List<Object> _owned;
@@ -117,14 +121,15 @@ namespace VRFPS.Urban
         void Update()
         {
             if (_looks.Count == 0 || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
+            var eye = Camera.main;
+            if (!eye) return;
             if (Time.time >= _nextGather)
             {
                 _nextGather = Time.time + 0.25f;
-                var eye = Camera.main;
-                if (!eye) return;
                 float zoom = eye.stereoEnabled ? 1f : Mathf.Clamp(60f / Mathf.Max(5f, eye.fieldOfView), 1f, 3f);
-                Gather(eye.transform.position, (Application.isMobilePlatform ? FarOnPhone : Far) * zoom);
+                Gather(eye.transform.position, (Application.isMobilePlatform ? FarOnPhone : Far) * zoom, (Application.isMobilePlatform ? NextDoorOnPhone : NextDoor) * zoom);
             }
+            Sort(eye);
             foreach (var l in _looks.Values)
             {
                 if (l.At.Count == 0) continue;
@@ -142,19 +147,34 @@ namespace VRFPS.Urban
             }
         }
 
-        void Gather(Vector3 eye, float far)
+        /// <summary>Range ce qui est dans le regard avec ses semblables.</summary>
+        void Sort(Camera eye)
         {
             foreach (var l in _looks.Values) l.At.Clear();
+            if (eye) GeometryUtility.CalculateFrustumPlanes(eye.cullingMatrix, _view);
+            foreach (var i in _near)
+            {
+                bool seen = true;
+                for (int k = 0; eye && seen && k < 4; k++) seen = _view[k].GetDistanceToPoint(i.At) > -Margin;
+                if (seen) i.Look.At.Add(i.Place);
+            }
+        }
+
+        void Gather(Vector3 eye, float own, float next)
+        {
+            _near.Clear();
             foreach (var g in _groups)
             {
-                if ((g.Middle - eye).sqrMagnitude > (far + g.Radius) * (far + g.Radius)) continue;
-                // Chez soi : son étage et les voisins, les planchers cachent le reste.
                 bool home = g.Building.Ground.Distance(new Vector2(eye.x - City.Center.x, eye.z - City.Center.z)) <= 0f;
-                float storeys = home ? g.Building.StoreyHeight * 1.6f : float.PositiveInfinity;
+                float far = home ? own : next;
+                if ((g.Middle - eye).sqrMagnitude > (far + g.Radius) * (far + g.Radius)) continue;
+                // Chez soi : son étage et ceux d'à côté, les planchers cachent le reste.
+                float storeys = home ? g.Building.StoreyHeight * 1.6f : NextDoorHeight;
                 foreach (var i in g.Items)
                 {
+                    if (!home && i.Look.Small) continue;
                     float reach = i.Look.Small ? far * SmallShare : far;
-                    if ((i.At - eye).sqrMagnitude < reach * reach && Mathf.Abs(i.At.y + 1.5f - eye.y) < storeys) i.Look.At.Add(i.Place);
+                    if ((i.At - eye).sqrMagnitude < reach * reach && Mathf.Abs(i.At.y + 1.5f - eye.y) < storeys) _near.Add(i);
                 }
             }
         }
@@ -162,7 +182,8 @@ namespace VRFPS.Urban
         /// <summary>Éditeur (captures) : de vrais objets autour de ce point.</summary>
         public void Freeze(Vector3 eye, float far)
         {
-            Gather(eye, far);
+            Gather(eye, far, far);
+            Sort(null);
             foreach (var l in _looks.Values)
                 foreach (var m in l.At) CityMesher.Show("Meuble vu", transform, l.Mesh, l.Mats).transform.SetPositionAndRotation(m.GetPosition(), m.rotation);
         }

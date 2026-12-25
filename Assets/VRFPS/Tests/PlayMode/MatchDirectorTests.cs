@@ -167,7 +167,14 @@ namespace VRFPS.Tests
             // Tous, et jusqu'au joueur : un détour peut d'abord les éloigner.
             Time.timeScale = 4f;
             for (float end = Time.time + 240f; Time.time < end && !Bots.All(Near);) yield return null; // temps de jeu : un PC chargé avance moins vite
-            Assert.IsTrue(Bots.All(Near), "ils viennent vers " + Rig.position + " : " + string.Join(" ; ", Bots.Select(b => b.transform.position + (b.Down ? " à terre" : ""))));
+            Assert.IsTrue(Bots.All(Near), "ils viennent vers " + Rig.position + " : " + string.Join(" ; ", Bots.Select(b => b.transform.position + (b.Down ? " à terre" : "") + State(b))));
+        }
+
+        /// <summary>De quoi comprendre un bot arrêté en route.</summary>
+        static string State(Bot b)
+        {
+            var a = b.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            return $" [terrain {a.isOnNavMesh}, chemin {a.hasPath} {a.pathStatus} en attente {a.pathPending}, but {a.destination}, coin {a.steeringTarget}, vitesse {a.velocity.magnitude:0.0}, cherche {b.Seeking}]";
         }
 
         static bool Near(Bot b) => Vector3.Distance(b.transform.position, Rig.position) < 25f;

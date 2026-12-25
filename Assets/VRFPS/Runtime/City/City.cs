@@ -392,6 +392,24 @@ namespace VRFPS.Urban
 
         // ---------- Places de départ ----------
 
+        /// <summary>Essais, seul dans la partie : « -chez 3 » commence dans le bâtiment n° 3, au bout de l'escalier. Null d'ordinaire.</summary>
+        public Pose? Home
+        {
+            get
+            {
+                var args = System.Environment.GetCommandLineArgs();
+                int i = System.Array.IndexOf(args, "-chez");
+                if (i < 0 || i + 1 >= args.Length || !int.TryParse(args[i + 1], out int n) || !IsServer || NetworkManager.ConnectedClientsIds.Count > 1) return null;
+                var b = Plan.Buildings[Mathf.Abs(n) % Plan.Buildings.Count];
+                foreach (var r in b.Rooms())
+                {
+                    var toDoor = b.Ground.Yaw + 180f + (r.x > 0f ? 35f : -35f); // vers les pièces de devant
+                    return new Pose(Center + b.ToCity(r), Quaternion.Euler(0f, toDoor, 0f));
+                }
+                return null;
+            }
+        }
+
         public Pose Spawn(int spot)
         {
             var s = Plan.Spawns[(spot % Plan.Spawns.Count + Plan.Spawns.Count) % Plan.Spawns.Count];
