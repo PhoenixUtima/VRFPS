@@ -27,6 +27,8 @@ namespace VRFPS.Core
         public float NoticeNear = 0.1f, NoticeFar = 1.4f;
         /// <summary>Un tir s'entend jusque-là (m) : il va voir.</summary>
         public float HearShot = 55f;
+        /// <summary>Une lampe en plein dans les yeux multiplie son erreur d'autant, le temps que ça passe.</summary>
+        public float Glare = 3f;
 
         /// <summary>Jusqu'où il remarque quelqu'un à tant de degrés de son regard (m).</summary>
         public float SightAt(float angle) => angle > HalfView ? 0f : Mathf.Lerp(Sight, SideSight, Mathf.InverseLerp(Straight, HalfView, angle));
@@ -90,9 +92,10 @@ namespace VRFPS.Core
 
         /// <summary>Direction du tir : vers la cible, à côté de l'erreur actuelle au plus.</summary>
         /// <param name="pace">0 : arrêté, 1 : en marche.</param>
-        public Vector3 Aim(float now, Vector3 toTarget, float pace)
+        /// <param name="dazzle">Ébloui, 0 à 1.</param>
+        public Vector3 Aim(float now, Vector3 toTarget, float pace, float dazzle = 0f)
         {
-            float angle = Error(now) * Mathf.Lerp(_skill.StillFactor, _skill.MovingFactor, pace) * Mathf.Sqrt((float)_rng.NextDouble()), turn = 360f * (float)_rng.NextDouble();
+            float angle = Error(now) * Mathf.Lerp(_skill.StillFactor, _skill.MovingFactor, pace) * Mathf.Lerp(1f, _skill.Glare, dazzle) * Mathf.Sqrt((float)_rng.NextDouble()), turn = 360f * (float)_rng.NextDouble();
             var look = Quaternion.LookRotation(toTarget);
             return look * Quaternion.AngleAxis(turn, Vector3.forward) * Quaternion.AngleAxis(angle, Vector3.up) * Vector3.forward;
         }

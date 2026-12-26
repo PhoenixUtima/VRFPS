@@ -59,7 +59,9 @@ namespace VRFPS.Combat
         Vector3 _lastSeen;
         float _lastSeenAt = float.NegativeInfinity, _nextLook, _nextMove, _upAt;
         Vector2 _shownLook;
-        float _shownArmed, _aimedAt;
+        float _shownArmed, _aimedAt, _dazzle;
+        /// <summary>Ébloui par une lampe, 0 à 1 (hôte).</summary>
+        public float Dazzled => _dazzle;
         bool _warm;
         /// <summary>En ville il presse le pas : la carte est grande.</summary>
         const float CityPace = 1.4f;
@@ -266,10 +268,12 @@ namespace VRFPS.Combat
                 _down.Value = false;
                 return;
             }
+            _dazzle = Mathf.Max(0f, _dazzle - Time.deltaTime / LampRules.Recover);
             if (Blind) _target = null;
             else if (now >= _nextLook)
             {
                 _nextLook = now + LookEvery;
+                _dazzle = Mathf.Max(_dazzle, VRFPS.Sights.SideBeam.InEyes(this, Eyes, out _));
                 var seen = Nearest();
                 _glimpsedFor = seen != null && ReferenceEquals(seen, _glimpsed) ? _glimpsedFor + LookEvery : 0f;
                 _glimpsed = seen;
@@ -613,7 +617,7 @@ namespace VRFPS.Combat
         {
             var spec = WeaponCatalog.Get(Weapon);
             var origin = Eyes.position + Vector3.down * 0.12f; // au ras du regard : ce qu'il voit, il peut le toucher
-            var aim = _brain.Aim(now, _lastSeen - origin, _agent.velocity.magnitude / FightSpeed);
+            var aim = _brain.Aim(now, _lastSeen - origin, _agent.velocity.magnitude / FightSpeed, _dazzle);
             _points.Clear();
             _normals.Clear();
             _kinds.Clear();

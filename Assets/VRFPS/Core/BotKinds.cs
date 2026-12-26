@@ -40,8 +40,8 @@ namespace VRFPS.Core
                 s.Sight = 90f; s.SideSight = 25f; s.NoticeFar = 2f;
             }
             else if (k == BotKind.Heavy) { s.Reaction = 0.8f; s.BurstMin = 1; s.BurstMax = 2; s.PauseMin = 1f; s.HearDistance = 4f; }
-            if (level == BotLevel.Easy) Tune(s, 1.7f, 1.8f, 1.5f, 0.8f);
-            else if (level == BotLevel.Hard) Tune(s, 0.65f, 0.6f, 0.7f, 1.15f);
+            if (level == BotLevel.Easy) { Tune(s, 1.7f, 1.8f, 1.5f, 0.8f); s.Glare = 4f; }
+            else if (level == BotLevel.Hard) { Tune(s, 0.65f, 0.6f, 0.7f, 1.15f); s.Glare = 2f; }
             return s;
         }
 
