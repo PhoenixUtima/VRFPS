@@ -89,7 +89,7 @@ namespace VRFPS.UI
 
         static string ArmText(WeaponId? arm, Optic optic, bool quiet)
         {
-            if (!(arm is WeaponId w)) return "Pistolet seul";
+            if (!(arm is WeaponId w)) return WeaponCatalog.Get(WeaponId.Pistol).DisplayName + " seul";
             string text = WeaponCatalog.Get(w).DisplayName;
             return (optic == Optic.None ? text : text + " + " + OpticName(optic)) + (quiet ? " + silencieux" : "");
         }

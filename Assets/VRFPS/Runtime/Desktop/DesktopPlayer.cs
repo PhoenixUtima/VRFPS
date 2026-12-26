@@ -170,28 +170,6 @@ namespace VRFPS.Desktop
         public float Aiming => _aim;
         public string Toast => Time.unscaledTime < _toastUntil ? _toast : null;
 
-        /// <summary>« 29 + 1 · AUTO » de l'arme tenue, ou null.</summary>
-        public string WeaponLine
-        {
-            get
-            {
-                if (!Ready || !_view || !(MainItem is ItemId item) || !_loadout.Inventory.Contains(item)) return null;
-                var c = _mags.Mirror.Chamber(item);
-                if (c == null) return null;
-                var mode = _loadout.Inventory.Get(item).Mode switch
-                {
-                    Core.FireMode.Safe => "SÉCU",
-                    Core.FireMode.Auto => "AUTO",
-                    Core.FireMode.Burst => "RAFALE",
-                    _ => "COUP PAR COUP",
-                };
-                var line = $"{WeaponCatalog.Get(_view.Id).DisplayName}   {_mags.Mirror.LoadedRounds(item)} + {(c.Chambered ? 1 : 0)}   {mode}";
-                if (!_second || !(_mags.Mirror.Chamber(_second.Item) is ChamberState o)) return line;
-                var other = $"{WeaponCatalog.Get(_second.Id).DisplayName}   {_mags.Mirror.LoadedRounds(_second.Item)} + {(o.Chambered ? 1 : 0)}";
-                return GunHand == HandSide.Right ? other + "      |      " + line : line + "      |      " + other;
-            }
-        }
-
         void Say(string text)
         {
             _toast = text;

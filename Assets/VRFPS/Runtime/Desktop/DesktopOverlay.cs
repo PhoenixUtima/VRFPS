@@ -5,7 +5,7 @@ using VRFPS.Net;
 
 namespace VRFPS.Desktop
 {
-    /// <summary>Par-dessus l'image du joueur clavier-souris : arme tenue, messages, état de la connexion.</summary>
+    /// <summary>Par-dessus l'image du joueur clavier-souris : messages, cœur, état de la connexion. Ni nom d'arme, ni balles, ni mode : ils se lisent sur l'arme.</summary>
     public class DesktopOverlay : MonoBehaviour
     {
         public DesktopPlayer Player;
@@ -15,7 +15,7 @@ namespace VRFPS.Desktop
 
         void Awake() => useGUILayout = false; // tout est placé à la main : pas de passe de mise en page
 
-        void OnDestroy() => _compass.Dispose();
+        void OnDestroy() { _compass.Dispose(); if (_heart) Destroy(_heart); }
 
         void OnGUI()
         {
@@ -54,8 +54,7 @@ namespace VRFPS.Desktop
             else if (Player.Toast == null && !TouchControls.Wanted && Player.DoorHint is string door) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo(door), _center);
             else if (Player.Toast == null && !TouchControls.Wanted && !Player.Nailing && Player.CanNail) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("clouer"), _center);
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
-            if (!Player.Frozen && Player.WeaponLine is string weapon) _compass.Strong(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, unit, true, 32f);
-            if (!Player.Frozen) ShowHealth(w, h, unit);
+            if (!Player.Frozen || (Combat.HeartBeat.Local && Combat.HeartBeat.Local.State != Core.HeartState.Beats)) ShowHealth(w, h, unit);
             if (Player.Bagging) ShowBag(w, h, unit);
             else if (Player.Inspecting) ShowInspect(w, h);
             else if (Player.Reloading) ShowReload(w, h, unit);
@@ -82,33 +81,38 @@ namespace VRFPS.Desktop
         }
 
         float _fineSince;
+        Material _heart;
         int _careLeft = -1;
         string _careLine;
 
         /// <summary>
-        /// Santé et plaques : une barre fine en bas à gauche, presque effacée quand tout va bien. Au doigt, sous le manche, au ras du bord.
+        /// Le cœur en bas à gauche, discret quand tout va bien : la gravité se voit à sa forme et à sa couleur. Au-dessus, les plaques ; dessous,
+        /// l'avancée d'un soin. Au doigt, sous le manche, au ras du bord.
         /// </summary>
         void ShowHealth(float w, float h, float unit)
         {
             float health = Player.HealthShare, armor = Player.ArmorShare;
             if (health < 0.995f || Player.CareShare > 0f) _fineSince = Time.time;
-            float strong = Mathf.Lerp(1f, 0.28f, (Time.time - _fineSince - 2.5f) / 1.5f);
+            float strong = Mathf.Lerp(1f, 0.5f, (Time.time - _fineSince - 2.5f) / 1.5f);
             var safe = Screen.safeArea;
             bool touch = TouchControls.Wanted;
-            float x = touch ? safe.xMin + unit * 2f : unit * 2f, wide = unit * 9f, tall = Mathf.Max(3f, unit * 0.3f);
-            float y = touch ? h - safe.yMin - unit * 0.9f : h - unit * 2.9f;
-            Fill(new Rect(x - 1f, y - 1f, wide + 2f, tall + 2f), new Color(0f, 0f, 0f, 0.45f * strong));
-            var tint = health > 0.5f ? new Color(0.92f, 0.93f, 0.9f) : Color.Lerp(new Color(0.9f, 0.16f, 0.1f), new Color(0.95f, 0.66f, 0.22f), (health - 0.2f) / 0.3f);
-            tint.a = 0.9f * strong;
-            Fill(new Rect(x, y, wide * health, tall), tint);
+            float x = touch ? safe.xMin + unit * 2f : unit * 2f, wide = unit * 9f, tall = Mathf.Max(3f, unit * 0.3f), trace = unit * (touch ? 1.5f : 2.1f);
+            float y = touch ? h - safe.yMin - unit * 0.5f - trace : h - unit * 1.2f - trace; // haut du tracé
+            if (Event.current.type == EventType.Repaint && Combat.HeartBeat.Local is Combat.HeartBeat heart && heart)
+            {
+                if (!_heart) _heart = Combat.HeartBeat.Look(wide / trace, 0.035f, 0.42f);
+                heart.Paint(_heart, strong);
+                Graphics.DrawTexture(new Rect(x, y, wide, trace), Texture2D.whiteTexture, _heart);
+            }
+            if (Player.Frozen) return;
             // Une case par plaque, au-dessus.
             for (int i = 0; i < 2 && armor > 0f; i++)
             {
-                float part = Mathf.Clamp01(armor * 2f - i), half = wide * 0.5f - unit * 0.1f, left = x + i * (wide * 0.5f + unit * 0.1f), up = y - tall - unit * 0.22f;
+                float part = Mathf.Clamp01(armor * 2f - i), half = wide * 0.5f - unit * 0.1f, left = x + i * (wide * 0.5f + unit * 0.1f), up = y - tall * 0.7f - unit * 0.1f;
                 Fill(new Rect(left, up, half, tall * 0.7f), new Color(0f, 0f, 0f, 0.35f * strong));
                 Fill(new Rect(left, up, half * part, tall * 0.7f), new Color(0.45f, 0.68f, 0.9f, 0.9f * Mathf.Max(0.5f, strong)));
             }
-            if (Player.CareShare > 0f) Fill(new Rect(x, y + tall + unit * 0.12f, wide * Player.CareShare, Mathf.Max(2f, tall * 0.4f)), Amber);
+            if (Player.CareShare > 0f) Fill(new Rect(x, y + trace + unit * 0.1f, wide * Player.CareShare, Mathf.Max(2f, tall * 0.4f)), Amber);
             if (touch) return; // les boutons disent ce qui reste
             int bandages = Player.CareLeft(Core.CareKind.Bandage), plates = Player.CareLeft(Core.CareKind.Plate), planks = Player.PlanksLeft;
             if (bandages * 16 + plates + planks * 256 != _careLeft)
@@ -116,7 +120,7 @@ namespace VRFPS.Desktop
                 _careLeft = bandages * 16 + plates + planks * 256;
                 _careLine = (bandages > 0 ? $"Bandage {bandages}   " : "") + (plates > 0 ? $"Plaque {plates}   " : "") + (planks > 0 ? $"Planche {planks}" : "");
             }
-            if (!Weapons.PlayerGrenades.Endless && _careLine.Length > 0) _compass.Strong(new Rect(x, y - unit * (armor > 0f ? 2.3f : 1.8f), w * 0.3f, unit * 1.5f), _careLine, unit, false, 17f);
+            if (!Weapons.PlayerGrenades.Endless && _careLine.Length > 0) _compass.Strong(new Rect(x, y - unit * (armor > 0f ? 2f : 1.6f), w * 0.3f, unit * 1.5f), _careLine, unit, false, 17f);
         }
 
         static int s_takeCode;

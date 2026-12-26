@@ -10,9 +10,8 @@ using VRFPS.Weapons;
 namespace VRFPS.UI
 {
     /// <summary>
-    /// HUD de visée « Tony Stark » (propriétaire) : accroché à la tête, centré sur l'œil directeur, à 0,7 m ; quatre
-    /// éléments en anneau à 14° du centre, hors de l'image de la lunette : arme et munitions (haut), mode de tir (gauche),
-    /// optique ou mire (droite), distance visée (bas). Apparaît dès qu'on met en joue (<see cref="WeaponRig.Aimed"/>), avec
+    /// HUD de visée « Tony Stark » (propriétaire) : accroché à la tête, centré sur l'œil directeur, à 0,7 m : la distance
+    /// visée, 14° sous le centre, hors de l'image de la lunette. Ni arme, ni balles, ni mode : ils se lisent sur l'arme (sa demande). Apparaît dès qu'on met en joue (<see cref="WeaponRig.Aimed"/>), avec
     /// une optique comme à la mire, et montre l'arme épaulée ; toujours dessiné par-dessus tout (shader Overlay).
     /// </summary>
     [DefaultExecutionOrder(300)]
@@ -25,10 +24,10 @@ namespace VRFPS.UI
         /// <summary>Hauteur de la ligne de visée de la mire au-dessus du début du rail (m).</summary>
         public const float IronSightHeight = WeaponRig.IronSightHeight;
 
-        /// <summary>Haut, gauche, droite, bas (azimut, élévation en degrés).</summary>
+        /// <summary>Azimut, élévation (degrés).</summary>
         public static readonly IReadOnlyList<(float az, float el)> Layout = new[]
         {
-            (0f, Ring), (-Ring, 0f), (Ring, 0f), (0f, -Ring),
+            (0f, -Ring),
         };
 
         public static Vector3 Direction(float azimuthDeg, float elevationDeg) =>
@@ -42,7 +41,7 @@ namespace VRFPS.UI
         WeaponRig _rig;
         VRFPS.Combat.PlayerHealth _health;
         Transform _root;
-        TextMeshPro _ammo, _mode, _optic, _dist;
+        TextMeshPro _dist;
 
         public float Opacity { get; private set; }
         /// <summary>Racine des textes (tests).</summary>
@@ -60,10 +59,7 @@ namespace VRFPS.UI
         {
             if (!IsOwner) return;
             _root = new GameObject("AimHud").transform;
-            _ammo = Text("Ammo", Layout[0], TextAlignmentOptions.Bottom);
-            _mode = Text("Mode", Layout[1], TextAlignmentOptions.Right);
-            _optic = Text("Optic", Layout[2], TextAlignmentOptions.Left);
-            _dist = Text("Distance", Layout[3], TextAlignmentOptions.Top);
+            _dist = Text("Distance", Layout[0], TextAlignmentOptions.Top);
             _root.gameObject.SetActive(false);
         }
 
@@ -81,19 +77,15 @@ namespace VRFPS.UI
 
             var aimed = _rig && !(_health && _health.Out) ? _rig.Aimed : null;
             var v = aimed.HasValue ? _rig.ViewOf(aimed.Value) : null;
-            // À l'écran, arme et munitions sont déjà en bas : rien par-dessus le viseur.
+            // À l'écran : rien par-dessus le viseur.
             bool aiming = !HudEye.Centered && v && _loadout.Inventory.Contains(v.Item) && _loadout.Inventory.IsHeld(v.Item);
             Opacity = HudFade.Step(Opacity, aiming, Time.deltaTime);
             _root.gameObject.SetActive(Opacity > 0f);
             if (Opacity <= 0f || !aiming) return; // fondu de sortie : les textes restent ceux de la dernière arme
 
-            var state = _loadout.Inventory.Get(v.Item);
             float? dist = null;
             if (v.Muzzle && Physics.Raycast(v.Muzzle.position, v.Muzzle.forward, out var hit, MaxAimRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 dist = hit.distance;
-            Set(_ammo, $"<size=70%>{WeaponCatalog.Get(state.Model).DisplayName}</size>\n{HudText.Ammo(state.Ammo)}");
-            Set(_mode, HudText.Mode(state.Mode));
-            Set(_optic, HudText.Optic(state.Optic));
             Set(_dist, HudText.Distance(dist));
         }
 

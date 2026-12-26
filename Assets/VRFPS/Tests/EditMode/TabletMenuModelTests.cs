@@ -188,7 +188,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(MenuPage.Armes, m.Page);
             var rows = m.Rows(D);
             Assert.AreEqual(3, rows.Count);
-            Assert.AreEqual("Pompe", rows[0].Label);
+            Assert.AreEqual("PHX-12", rows[0].Label);
             Assert.AreEqual("12 m", rows[0].Value);
             Assert.IsTrue(rows[0].Editable);
             Assert.IsTrue(m.RecallEnabled(0));

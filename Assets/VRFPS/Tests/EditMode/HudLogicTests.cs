@@ -46,7 +46,7 @@ namespace VRFPS.Tests
                 Assert.GreaterOrEqual(angle, 12f, $"élément à {az}°/{el}° : hors de l'image de la lunette");
                 Assert.LessOrEqual(angle, 20f, $"élément à {az}°/{el}° : lisible sans tourner les yeux");
             }
-            Assert.AreEqual(4, AimHud.Layout.Count);
+            Assert.AreEqual(1, AimHud.Layout.Count);
             Assert.AreEqual(0.7f, AimHud.Radius);
         }
 

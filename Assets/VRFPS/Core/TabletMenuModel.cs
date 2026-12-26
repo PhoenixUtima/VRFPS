@@ -71,7 +71,6 @@ namespace VRFPS.Core
         };
 
         public static readonly string[] PageNames = { "Partie", "Munitions", "Objets", "Joueur", "Équipement", "Armes" };
-        static readonly string[] WeaponNames = { "Pistolet", "Fusil", "Pompe", "Précision", "Mitraillette", "Semi-auto", "Carabine" };
 
         /// <summary>Hôte : change les réglages de la partie. Les réglages personnels se changent toujours.</summary>
         public bool CanEdit { get; set; }
@@ -143,7 +142,7 @@ namespace VRFPS.Core
                 for (int i = 0; i < weapons.Length; i++)
                 {
                     var w = Weapons[i];
-                    weapons[i] = new MenuRow(default, WeaponNames[(int)w.Model], $"{UnityEngine.Mathf.RoundToInt(w.Distance)} m",
+                    weapons[i] = new MenuRow(default, WeaponCatalog.Get(w.Model).DisplayName, $"{UnityEngine.Mathf.RoundToInt(w.Distance)} m",
                         RecallEnabled(i), RecallHint(w));
                 }
                 return weapons;

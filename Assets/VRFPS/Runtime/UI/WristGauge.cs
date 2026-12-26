@@ -6,7 +6,7 @@ using VRFPS.Weapons;
 
 namespace VRFPS.UI
 {
-    /// <summary>Au casque : petit écran au poignet de la main faible, comme une montre. Santé, plaques, et avancée d'un soin. Rien dans la vue.</summary>
+    /// <summary>Au casque : petit écran au poignet de la main faible, comme une montre. Le tracé du cœur, les plaques, et l'avancée d'un soin. Rien dans la vue.</summary>
     [DefaultExecutionOrder(325)]
     public sealed class WristGauge : MonoBehaviour
     {
@@ -19,9 +19,9 @@ namespace VRFPS.UI
         PlayerCare _care;
         HolsterRig _holsters;
         Camera _eye;
-        Transform _screen, _life, _pose;
+        Transform _screen, _pose;
         readonly Transform[] _plates = new Transform[2];
-        Material _tint;
+        Material _heart;
 
         /// <summary>Écran affiché (essais).</summary>
         public bool Visible => _screen && _screen.gameObject.activeSelf;
@@ -36,7 +36,7 @@ namespace VRFPS.UI
             g._holsters = avatar.GetComponent<HolsterRig>();
         }
 
-        void OnDestroy() { if (_screen) Destroy(_screen.gameObject); }
+        void OnDestroy() { if (_screen) Destroy(_screen.gameObject); if (_heart) Destroy(_heart); }
 
         void Build()
         {
@@ -48,8 +48,11 @@ namespace VRFPS.UI
             shell.transform.localScale = new Vector3(Wide + 0.006f, Tall + 0.006f, 0.008f);
             shell.GetComponent<Renderer>().sharedMaterial = new Material(FxShell());
             Quad(new Color(0.015f, 0.02f, 0.022f, 1f), 0f, 0f, Wide, Tall, 0f, out _);
-            Quad(new Color(0.13f, 0.14f, 0.14f, 1f), 0f, -0.001f, Bar, 0.006f, 1f, out _);
-            _life = Quad(Color.white, 0f, -0.001f, Bar, 0.006f, 2f, out _tint);
+            var trace = Quad(Color.white, 0f, -0.0012f, Bar + 0.004f, 0.0125f, 2f, out var plain);
+            Destroy(plain);
+            _heart = HeartBeat.Look((Bar + 0.004f) / 0.0125f, 0.045f, 0f);
+            _heart.renderQueue += 2;
+            trace.GetComponent<Renderer>().sharedMaterial = _heart;
             for (int i = 0; i < 2; i++) _plates[i] = Quad(new Color(0.4f, 0.65f, 0.95f, 1f), 0f, 0.0075f, Bar * 0.48f, 0.004f, 1f, out _);
             _pose = Quad(new Color(1f, 0.7f, 0.25f, 1f), 0f, -0.0085f, Bar, 0.0025f, 1f, out _);
         }
@@ -100,11 +103,8 @@ namespace VRFPS.UI
             // Sur le dessus du poignet, tournée un peu vers le dehors : se lit en levant la main.
             var normal = hand.rotation * new Vector3(left ? -0.6f : 0.6f, 0.8f, 0f);
             _screen.SetPositionAndRotation(hand.position - hand.forward * 0.10f + normal * 0.042f, Quaternion.LookRotation(-normal, hand.forward));
-            float life = Mathf.Clamp01(_health.Health / Vitality.Max), armor = _health.Armor / Vitality.PlateArmor;
-            Fill(_life, -Bar * 0.5f, Bar, life);
-            var tint = life > 0.5f ? new Color(0.88f, 0.92f, 0.86f) : Color.Lerp(new Color(0.95f, 0.15f, 0.1f), new Color(1f, 0.66f, 0.2f), (life - 0.2f) / 0.3f);
-            _tint.SetColor("_Color", tint);
-            _tint.SetColor("_BaseColor", tint);
+            float armor = _health.Armor / Vitality.PlateArmor;
+            if (HeartBeat.Local) HeartBeat.Local.Paint(_heart, 1f);
             for (int i = 0; i < 2; i++) Fill(_plates[i], i == 0 ? -Bar * 0.5f : Bar * 0.02f, Bar * 0.48f, Mathf.Clamp01(armor - i));
             Fill(_pose, -Bar * 0.5f, Bar, _care ? _care.Share : 0f);
         }

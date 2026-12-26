@@ -309,7 +309,7 @@ namespace VRFPS.Desktop
             }
         }
 
-        static readonly string[] Short = { "pistolet", "fusil", "pompe", "précision", "mitraill.", "tireur", "carabine" };
+        static readonly string[] Short = { "1911", "PHX-15", "PHX-12", "PHX-762", "PHX-9 K", "PHX-14 T", "PHX-5 K" };
 
         static WeaponLocation? HolsterOf(TouchButton b) => b switch
         {

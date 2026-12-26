@@ -14,26 +14,26 @@ namespace VRFPS.Core
 
         static readonly WeaponSpec[] Specs =
         {
-            new WeaponSpec(WeaponId.Pistol, "Pistolet", false, 15, AmmoType.Pistol9, FeedKind.DetachableMag, 45, 400f, 1.6f,
+            new WeaponSpec(WeaponId.Pistol, "PHENIX 1911", false, 15, AmmoType.Pistol9, FeedKind.DetachableMag, 45, 400f, 1.6f,
                 SafeSemi, 1, 25f, 0f,
                 AllOptics, 0f, 0.02f, 0.01f),
-            new WeaponSpec(WeaponId.Rifle, "Fusil d'assaut", true, 30, AmmoType.Rifle556, FeedKind.DetachableMag, 90, 700f, 2.2f,
+            new WeaponSpec(WeaponId.Rifle, "PHX-15", true, 30, AmmoType.Rifle556, FeedKind.DetachableMag, 90, 700f, 2.2f,
                 new[] { FireMode.Safe, FireMode.Semi, FireMode.Burst, FireMode.Auto }, 1, 30f, 0f,
                 AllOptics, 0f, 0.18f, 0.08f),
-            new WeaponSpec(WeaponId.Shotgun, "Fusil à pompe", true, 8, AmmoType.Shell12, FeedKind.TubeShells, 24, 70f, 2.8f,
+            new WeaponSpec(WeaponId.Shotgun, "PHX-12", true, 8, AmmoType.Shell12, FeedKind.TubeShells, 24, 70f, 2.8f,
                 SafeSemi, 8, 12f, 4f,
                 AllOptics, 0f, 0.12f, 0.05f),
-            new WeaponSpec(WeaponId.Sniper, "Fusil de précision", true, 5, AmmoType.Sniper308, FeedKind.DetachableMag, 20, 40f, 2.5f,
+            new WeaponSpec(WeaponId.Sniper, "PHX-762", true, 5, AmmoType.Sniper308, FeedKind.DetachableMag, 20, 40f, 2.5f,
                 SafeSemi, 1, 75f, 0f, // tête : une balle ; ailleurs, même aux jambes : deux
                 AllOptics, 0f, 0.20f, 0.06f),
-            new WeaponSpec(WeaponId.Smg, "Pistolet-mitrailleur", true, 32, AmmoType.Smg9, FeedKind.DetachableMag, 96, 850f, 2.0f,
+            new WeaponSpec(WeaponId.Smg, "PHX-9 K", true, 32, AmmoType.Smg9, FeedKind.DetachableMag, 96, 850f, 2.0f,
                 new[] { FireMode.Safe, FireMode.Semi, FireMode.Auto }, 1, 20f, 0f,
                 AllOptics, 0f, 0.14f, 0.05f),
             // Variantes du fusil : une autre façon de jouer, pas une meilleure arme (mêmes chargeurs que le fusil d'assaut).
-            new WeaponSpec(WeaponId.Dmr, "Fusil semi-automatique", true, 30, AmmoType.Rifle556, FeedKind.DetachableMag, 60, 240f, 2.4f,
+            new WeaponSpec(WeaponId.Dmr, "PHX-14 T", true, 30, AmmoType.Rifle556, FeedKind.DetachableMag, 60, 240f, 2.4f,
                 SafeSemi, 1, 42f, 0f,
                 AllOptics, 0f, 0.18f, 0.08f),
-            new WeaponSpec(WeaponId.Carbine, "Carabine courte", true, 30, AmmoType.Rifle556, FeedKind.DetachableMag, 90, 780f, 2.1f,
+            new WeaponSpec(WeaponId.Carbine, "PHX-5 K", true, 30, AmmoType.Rifle556, FeedKind.DetachableMag, 90, 780f, 2.1f,
                 new[] { FireMode.Safe, FireMode.Semi, FireMode.Auto }, 1, 26f, 0f,
                 AllOptics, 0f, 0.16f, 0.06f),
         };

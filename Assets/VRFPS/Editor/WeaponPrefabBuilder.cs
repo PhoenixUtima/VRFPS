@@ -88,7 +88,7 @@ namespace VRFPS.EditorTools
             var s = For(spec.Id);
             var flashMat = Materials.Get("MuzzleFlash", new Color(1f, 0.75f, 0.3f), emissive: true);
 
-            var root = new GameObject(spec.DisplayName.Replace(' ', '_'));
+            var root = new GameObject(spec.Id.ToString());
             var v = root.AddComponent<WeaponView>();
             v.Id = spec.Id;
             float bodyY = 0.035f + s.BodyH / 2f;

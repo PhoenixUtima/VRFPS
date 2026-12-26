@@ -68,7 +68,7 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator TwoWeapons_ShowsAimedWeaponAmmo()
+        public IEnumerator TwoWeapons_NothingAboutTheWeapon()
         {
             Avatar.LeftHand.SetPositionAndRotation(new Vector3(-0.2f, 1.35f, 0.25f), Quaternion.identity);
             Avatar.RightHand.SetPositionAndRotation(new Vector3(0.2f, 1.35f, 0.25f), Quaternion.identity);
@@ -79,7 +79,7 @@ namespace VRFPS.Tests
             Assert.IsTrue(Loadout.Equip(rifle, HandSide.Right));
             for (int i = 0; i < 3; i++) yield return null;
             Loadout.Inventory.Get(rifle).Ammo = new AmmoState(7, true, 60);
-            foreach (var (item, other) in new[] { (pistol, rifle), (rifle, pistol) })
+            foreach (var item in new[] { pistol, rifle })
             {
                 var v = Rig.ViewOf(item);
                 Assert.IsTrue(Rig.SightLine(v, out var p, out var f));
@@ -89,9 +89,8 @@ namespace VRFPS.Tests
                 Assert.AreEqual(item, Rig.Aimed);
                 Assert.Greater(Hud.Opacity, 0.9f);
                 var state = Loadout.Inventory.Get(item);
-                StringAssert.Contains(WeaponCatalog.Get(state.Model).DisplayName, Texts());
-                StringAssert.Contains(HudText.Ammo(state.Ammo), Texts());
-                StringAssert.DoesNotContain(WeaponCatalog.Get(Loadout.Inventory.Get(other).Model).DisplayName, Texts());
+                StringAssert.DoesNotContain(WeaponCatalog.Get(state.Model).DisplayName, Texts());
+                StringAssert.DoesNotContain(HudText.Ammo(state.Ammo), Texts());
             }
         }
 
@@ -104,7 +103,6 @@ namespace VRFPS.Tests
             yield return EyeOnSightLine(0.25f, Vector3.zero);
             Assert.Greater(Hud.Opacity, 0.9f, "en joue à la mire : HUD affiché");
             Assert.IsTrue(Hud.Root && Hud.Root.gameObject.activeSelf);
-            StringAssert.Contains("Mire", Texts(), "pistolet sans optique : mire");
             yield return EyeOnSightLine(0.25f, new Vector3(0f, 0.04f, 0f));
             Assert.Greater(Hud.Opacity, 0.9f, "4 cm au-dessus : toujours affiché (pas d'alignement précis)");
             Avatar.Head.SetPositionAndRotation(new Vector3(0f, 1.65f, 0f), Quaternion.Euler(0f, 90f, 0f));
@@ -125,8 +123,6 @@ namespace VRFPS.Tests
                 StringAssert.Contains("Overlay", t.fontSharedMaterial.shader.name, $"{t.name} dessiné par-dessus tout");
             }
             Assert.Greater(Hud.Opacity, 0.9f, "en joue avec le point rouge : HUD affiché");
-            StringAssert.Contains(WeaponCatalog.Get(WeaponId.Rifle).DisplayName, Texts());
-            StringAssert.Contains("Point rouge", Texts());
         }
     }
 }
