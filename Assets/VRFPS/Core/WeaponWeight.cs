@@ -40,10 +40,10 @@ namespace VRFPS.Core
             WeaponId.Pistol => 0.55f, WeaponId.Smg => 0.7f, WeaponId.Shotgun => 1.1f, WeaponId.Sniper => 1.35f, WeaponId.Dmr => 1.2f, WeaponId.Carbine => 0.8f, _ => 1f,
         };
 
-        /// <summary>Temps pour épauler (s) : une arme lourde monte moins vite.</summary>
+        /// <summary>Temps pour épauler puis poser la joue (s) : une arme lourde monte moins vite.</summary>
         public static float AimSeconds(WeaponId id) => id switch
         {
-            WeaponId.Pistol => 0.17f, WeaponId.Smg => 0.20f, WeaponId.Shotgun => 0.25f, WeaponId.Sniper => 0.30f, WeaponId.Dmr => 0.27f, WeaponId.Carbine => 0.20f, _ => 0.23f,
+            WeaponId.Pistol => 0.17f, WeaponId.Smg => 0.20f, WeaponId.Shotgun => 0.32f, WeaponId.Sniper => 0.50f, WeaponId.Dmr => 0.38f, WeaponId.Carbine => 0.20f, _ => 0.23f,
         };
 
         /// <param name="look">Regard (degrés) : lacet vers la droite, puis hauteur vers le haut.</param>

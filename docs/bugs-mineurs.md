@@ -62,3 +62,4 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 - 2026-12-26 (tests) : `GroundPickUpTests.PickedByOther_FormerCarrierCannotDropIt` a échoué une fois machine chargée ; corrigé, l'essai attend maintenant que l'hôte ait reçu l'inventaire du client.
 - 2026-12-26 (0.6.2) : pendant le geste du pouce vers le sélecteur (une demi-seconde), les autres doigts glissent avec la main et décollent un peu de la poignée.
 - (2026-12-26, essai automatique) `Box_FillsAMagazine_RoundByRound` : 1 échec sur 7, boîte de cartouches posée au hasard trop bas ou trop loin de l'œil. Le jeu n'est pas en cause a priori.
+- **Pistolet en joue, vue du joueur** : le bout rond du gant, au poignet, se voit derrière la manche (0.7.0f, vu en photo ; ancien).

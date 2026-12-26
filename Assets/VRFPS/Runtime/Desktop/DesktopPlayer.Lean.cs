@@ -1,4 +1,6 @@
 using UnityEngine;
+using VRFPS.Core;
+using VRFPS.Weapons;
 
 namespace VRFPS.Desktop
 {
@@ -23,7 +25,17 @@ namespace VRFPS.Desktop
             _peek = Mathf.MoveTowards(_peek, goal, dt / LeanSeconds);
             // Un mur arrête la tête, aussi quand on marche vers lui déjà penché.
             if (_peek != 0f) _peek = Mathf.Sign(_peek) * Mathf.Min(Mathf.Abs(_peek), LeanRoom(Mathf.Sign(_peek)) / LeanOut);
-            if (_holsters) _holsters.LeanAside(_peek * LeanOut);
+            float cheek = CheekOffset(Cheek).x;
+            if (_holsters) _holsters.LeanAside(_peek * LeanOut + cheek);
+        }
+
+        /// <summary>Tête posée sur la crosse (m, repère du corps). Déjà penché de ce côté-là, le bras du penché suffit : rien de plus vers le mur.</summary>
+        Vector3 CheekOffset(float k)
+        {
+            if (!_view) return Vector3.zero;
+            var at = CheekWeld.Eye(WeaponCatalog.Get(_view.Id).LongGun, GunHand == HandSide.Right, Prone ? 1f : 0f);
+            at.x *= 1f - Mathf.Clamp01(_peek * Mathf.Sign(at.x));
+            return at * k;
         }
 
         /// <summary>Place libre de ce côté de la tête (m), au plus <see cref="LeanOut"/>.</summary>

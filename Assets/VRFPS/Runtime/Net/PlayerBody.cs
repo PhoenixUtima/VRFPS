@@ -158,14 +158,19 @@ namespace VRFPS.Net
             // Lissé : une arme dégainée, épaulée ou lâchée ne fait pas sauter le buste.
             float turn = StockAtShoulder() is StockInput stock ? BodySolver.ShoulderTurn(head, yaw, eye, dims, chest, stock, aside) : 0f;
             _shoulderTurn = Mathf.Lerp(_shoulderTurn, turn, 1f - Mathf.Exp(-ShoulderTurnSmoothing * Time.deltaTime));
+            var lying = _holsters ? _holsters.Lying : default;
+            float up = _holsters ? _holsters.Shouldered : 0f;
+            Seat = up > 0f && StockAtShoulder() is StockInput held ? BodySolver.SeatStock(head, yaw, eye, dims, chest, held, up, aside, lying) : default;
             var pose = BodySolver.Solve(head, yaw, eye, dims, GloveWrist(left), GloveWrist(right), chest,
-                FeetInput.From(_feet, dims.Factor), _shoulderTurn, aside, _holsters ? _holsters.Lying : default);
+                FeetInput.From(_feet, dims.Factor), _shoulderTurn, aside, lying, Seat, BodySolver.ElbowsUp(head.rotation, up));
             Apply(pose, dims, owner, _bag && _bag.SeenOpen);
         }
 
         /// <summary>Rapidité du buste qui s'efface devant la crosse (1/s).</summary>
         const float ShoulderTurnSmoothing = 15f;
         float _shoulderTurn;
+        /// <summary>Corps calé contre la crosse (en joue, écran et téléphone) : le plastron le suit.</summary>
+        public StockSeat Seat { get; private set; }
         /// <summary>Rotation lissée du buste devant la crosse (degrés) : le plastron la suit.</summary>
         public float ShoulderTurn => _shoulderTurn;
         VRFPS.Weapons.WeaponRig _rig;

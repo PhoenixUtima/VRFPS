@@ -75,12 +75,20 @@ namespace VRFPS.Combat
             (_eyes, _yaw, _armed) = (eyes, yaw, armed);
             PoseGun(eyes, yaw, armed);
             var dims = BodyDims.Reference;
+            // L'arme est à l'épaule : la tête descend dessus, le corps se cale derrière la crosse.
+            bool longGun = WeaponCatalog.Get(Gun.Id).LongGun;
+            float cheek = CheekWeld.Head(armed), tall = BodyDims.ReferenceEye;
+            var lean = CheekWeld.Eye(longGun, true) * cheek;
+            eyes = new Pose(eyes.position + yaw * lean, eyes.rotation * Quaternion.Euler(0f, 0f, longGun ? -CheekWeld.Roll * cheek : 0f));
+            tall += lean.y;
+            var seat = PlayerBody.Stock(Gun, HandSide.Right) is StockInput stock
+                ? BodySolver.SeatStock(eyes, yaw, tall, dims, Vector3.zero, stock, CheekWeld.Gun(armed), lean.x) : default;
             PoseGlove(_right, HandVisual.CrossePose(Gun, HandSide.Right), HandPoseMode.Crosse);
             PoseGlove(_left, SupportHand(), HandPoseMode.Support);
-            var (idealL, idealR) = BodySolver.IdealAnkles(eyes, yaw, BodyDims.ReferenceEye, dims, Vector3.zero);
+            var (idealL, idealR) = BodySolver.IdealAnkles(eyes, yaw, tall, dims, Vector3.zero, lean.x);
             _feet = FootPlanter.Update(_feet, idealL, idealR, yaw.eulerAngles.y, dt, dims.Factor);
-            Body.Apply(BodySolver.Solve(eyes, yaw, BodyDims.ReferenceEye, dims, PlayerBody.GloveWrist(_left), PlayerBody.GloveWrist(_right),
-                Vector3.zero, FeetInput.From(_feet, dims.Factor), _feet.Bob.x * 300f), dims, false, false);
+            Body.Apply(BodySolver.Solve(eyes, yaw, tall, dims, PlayerBody.GloveWrist(_left), PlayerBody.GloveWrist(_right),
+                Vector3.zero, FeetInput.From(_feet, dims.Factor), _feet.Bob.x * 300f, lean.x, default, seat, BodySolver.ElbowsUp(eyes.rotation, CheekWeld.Gun(armed))), dims, false, false);
         }
 
         /// <summary>Arme au repos (canon vers le sol, en travers), ou épaulée, l'œil derrière la mire.</summary>
@@ -94,9 +102,11 @@ namespace VRFPS.Combat
             }
             var rest = Hold(new Vector3(0.12f, -0.42f, 0.26f), new Vector3(-0.5f, -0.6f, 1f));
             var sight = (Gun.RailStart ? Gun.transform.InverseTransformPoint(Gun.RailStart.position) : Vector3.zero) + Vector3.up * WeaponRig.IronSightHeight;
+            bool longGun = WeaponCatalog.Get(Gun.Id).LongGun;
+            eyes.position += yaw * CheekWeld.Eye(longGun, true);
             var ready = _weight.Apply(eyes, DesktopAim.Sights(eyes, sight, Vector3.forward,
-                DesktopAim.SightDistance(Optic.None, WeaponCatalog.Get(Gun.Id).LongGun, sight, grip)), true);
-            float up = Mathf.SmoothStep(0f, 1f, armed);
+                DesktopAim.SightDistance(Optic.None, longGun, sight, grip)), true);
+            float up = CheekWeld.Gun(armed);
             var at = WeaponWeight.Shouldering(eyes, new Pose(Vector3.Lerp(rest.position, ready.position, up), Quaternion.Slerp(rest.rotation, ready.rotation, up)), grip, true, up);
             Gun.transform.SetPositionAndRotation(at.position, at.rotation);
         }

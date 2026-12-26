@@ -88,6 +88,26 @@ namespace VRFPS.Core
         public const float MaxSlope = 35f;
     }
 
+    /// <summary>Corps calé contre la crosse, sans vraies mains (écran, bots), voir <see cref="BodySolver.SeatStock"/>. Vide : aucun effet.</summary>
+    public readonly struct StockSeat
+    {
+        /// <summary>Déplacement de la base du cou (repère du corps, m).</summary>
+        public Vector3 Shift { get; }
+        /// <summary>Avancée du geste, 0 à 1, et côté de la main qui tire (−1 à gauche, 1 à droite).</summary>
+        public float Amount { get; }
+        public float Side { get; }
+
+        public StockSeat(Vector3 shift, float amount, float side)
+        {
+            Shift = shift;
+            Amount = amount;
+            Side = side;
+        }
+
+        /// <summary>Buste tourné : l'épaule qui tire en arrière (degrés).</summary>
+        public float Turn(float before) => Mathf.Lerp(before, Side * BodySolver.SeatTurn, Amount);
+    }
+
     /// <summary>Repères de l'équipement attaché au corps (monde), voir <see cref="BodySolver.Anchors"/>.</summary>
     public readonly struct BodyAnchors
     {
@@ -231,17 +251,57 @@ namespace VRFPS.Core
             return side * enough * weight;
         }
 
+        /// <summary>Crosse calée : buste tourné (degrés), épaule haussée, et tête des autres : joue sur la crosse, œil fort derrière le viseur.</summary>
+        public const float SeatTurn = 20f, SeatShrug = 0.04f, SeatHeadRoll = 9f, SeatHeadAside = 0.03f;
+        /// <summary>Creux de l'épaule sur le devant du torse (m, × échelle ; x vers l'épaule qui tire).</summary>
+        static readonly Vector3 Pocket = new Vector3(0.125f, 0.015f, 0.005f);
+
+        /// <summary>
+        /// Place le corps derrière la crosse déjà pointée : le creux de l'épaule contre la plaque de couche, dans ce qu'un cou permet. Chaque arme
+        /// garde ainsi sa longueur de crosse et sa hauteur de viseur.
+        /// </summary>
+        public static StockSeat SeatStock(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, Vector3 chestOffset, StockInput stock, float amount, float aside = 0f, Lying lying = default)
+        {
+            if (amount <= 0f) return default;
+            float s = dims.Factor, side = stock.Side == HandSide.Left ? -1f : 1f;
+            var trunk = SolveTrunk(head, bodyYaw, eyeHeight, dims, side * SeatTurn, PlatePush(chestOffset), aside, lying);
+            var pocket = new Vector3(side * Pocket.x * s, Pocket.y * s, dims.TorsoDepth * 0.5f + Pocket.z * s);
+            var shift = Quaternion.Inverse(bodyYaw) * (stock.Butt - head.position) - trunk.TorsoRot * pocket - trunk.Neck;
+            shift.x = Mathf.Clamp(shift.x, -0.12f * s, 0.12f * s);
+            shift.y = Mathf.Clamp(shift.y, -0.03f * s, Mathf.Max(0f, -0.125f * s - trunk.Neck.y));
+            shift.z = Mathf.Clamp(shift.z, -0.09f * s, 0.07f * s);
+            return new StockSeat(shift * (amount * (1f - 0.7f * lying.Amount)), amount, side);
+        }
+
+        /// <summary>De combien relever les coudes, en joue à ce point, avec ce regard : rien vers le bas.</summary>
+        public static float ElbowsUp(Quaternion head, float aim) =>
+            Mathf.Max(0f, Mathf.Asin(Mathf.Clamp((head * Vector3.forward).y, -1f, 1f)) * Mathf.Rad2Deg) * aim;
+
+        /// <summary>Le cou se déplace, le bassin suit peu : le buste s'incline entre les deux.</summary>
+        static void Sit(ref Trunk t, in StockSeat seat)
+        {
+            if (seat.Amount <= 0f) return;
+            var spine = t.Neck - t.Pelvis;
+            t.Neck += seat.Shift;
+            var tilt = Quaternion.FromToRotation(spine, t.Neck - (t.Pelvis + new Vector3(seat.Shift.x * 0.3f, seat.Shift.y, seat.Shift.z * 0.3f)));
+            t.TorsoRot = tilt * t.TorsoRot;
+            t.Pelvis = t.Neck - tilt * spine;
+        }
+
         /// <summary>0 en <paramref name="from"/> et avant, 1 en <paramref name="to"/> et après, lissé entre les deux.</summary>
         static float Ramp(float from, float to, float v) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, v));
 
         /// <param name="shoulderTurn">Rotation du buste autour de son axe (degrés), voir <see cref="ShoulderTurn"/>.</param>
+        /// <param name="elbowsUp">En visant vers le haut (degrés) : les coudes restent sous le regard, sinon la manche passe devant l'œil.</param>
         /// <param name="aside">Tête penchée de côté (m, + à droite) : le buste s'incline, le bassin suit peu, les pieds restent.</param>
         public static BodyPose Solve(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims,
-            Vector3 leftWrist, Vector3 rightWrist, Vector3 chestOffset = default, FeetInput? feet = null, float shoulderTurn = 0f, float aside = 0f, Lying lying = default)
+            Vector3 leftWrist, Vector3 rightWrist, Vector3 chestOffset = default, FeetInput? feet = null, float shoulderTurn = 0f, float aside = 0f, Lying lying = default, StockSeat seat = default, float elbowsUp = 0f)
         {
             var eyes = head.position;
             Vector3 W(Vector3 local) => eyes + bodyYaw * local;
-            var trunk = SolveTrunk(head, bodyYaw, eyeHeight, dims, shoulderTurn, PlatePush(chestOffset), aside, lying);
+            var trunk = SolveTrunk(head, bodyYaw, eyeHeight, dims, seat.Turn(shoulderTurn), PlatePush(chestOffset), aside, lying);
+            Sit(ref trunk, seat);
+            head = new Pose(eyes - head.rotation * new Vector3(seat.Side * SeatHeadAside * dims.Factor * seat.Amount, 0f, 0f), head.rotation * Quaternion.Euler(0f, 0f, -seat.Side * SeatHeadRoll * seat.Amount));
             if (feet.HasValue)
             {
                 trunk.Neck.y -= feet.Value.Drop * (1f - lying.Amount);
@@ -255,14 +315,14 @@ namespace VRFPS.Core
             pose.Pelvis = new Pose(W(trunk.Pelvis), pelvisRot);
             pose.Backpack = new Pose(pose.Torso.position + torsoRot * dims.BackpackOnTorso, torsoRot);
 
-            var neckTop = eyes + head.rotation * dims.NeckTopFromEyes;
+            var neckTop = head.position + head.rotation * dims.NeckTopFromEyes;
             var neckAxis = pose.Torso.position - neckTop;
             pose.NeckLength = neckAxis.magnitude;
             pose.Neck = new Pose(neckTop, Segment(neckTop, pose.Torso.position, bodyYaw * Vector3.forward, Vector3.down));
 
             var forward = bodyYaw * Vector3.forward;
-            pose.Left = Arm(-1f, pose.Torso, leftWrist, bodyYaw, dims, forward, lying.Amount);
-            pose.Right = Arm(1f, pose.Torso, rightWrist, bodyYaw, dims, forward, lying.Amount);
+            pose.Left = Arm(-1f, pose.Torso, leftWrist, bodyYaw, dims, forward, lying.Amount, seat.Side < 0f ? seat.Amount : 0f, elbowsUp);
+            pose.Right = Arm(1f, pose.Torso, rightWrist, bodyYaw, dims, forward, lying.Amount, seat.Side > 0f ? seat.Amount : 0f, elbowsUp);
             float yawDeg = bodyYaw.eulerAngles.y;
             var ideal = feet.HasValue ? default : IdealAnkles(head, bodyYaw, eyeHeight, dims, chestOffset, aside);
             var input = feet ?? new FeetInput(ideal.left, ideal.right, yawDeg, yawDeg);
@@ -406,10 +466,12 @@ namespace VRFPS.Core
         /// <para>Étui et cartouchière : fixés au bassin. Plastron : plaqué sur le devant du ventre ; en s'accroupissant il
         /// remonte du bassin vers le bas du torse, pour ne pas rentrer dans les cuisses, et il tourne à moitié avec le buste.</para>
         /// </summary>
-        public static BodyAnchors Anchors(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, Vector3 chestOffset = default, float shoulderTurn = 0f, float aside = 0f, Lying lying = default)
+        public static BodyAnchors Anchors(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, Vector3 chestOffset = default, float shoulderTurn = 0f, float aside = 0f, Lying lying = default, StockSeat seat = default)
         {
             float s = dims.Factor, push = PlatePush(chestOffset);
+            shoulderTurn = seat.Turn(shoulderTurn);
             var t = SolveTrunk(head, bodyYaw, eyeHeight, dims, shoulderTurn, push, aside, lying);
+            Sit(ref t, seat);
             var rest = Rest(dims, push);
             Pose World(Vector3 p, Quaternion r) => new Pose(head.position + bodyYaw * p, bodyYaw * r);
 
@@ -469,15 +531,16 @@ namespace VRFPS.Core
             return Mathf.Max(Mathf.Lerp(a.z, b.z, t0), Mathf.Lerp(a.z, b.z, t1));
         }
 
-        static ArmPose Arm(float side, Pose torso, Vector3 target, Quaternion bodyYaw, BodyDims dims, Vector3 forward, float lying = 0f)
+        static ArmPose Arm(float side, Pose torso, Vector3 target, Quaternion bodyYaw, BodyDims dims, Vector3 forward, float lying = 0f, float shrug = 0f, float elbowsUp = 0f)
         {
             var mirror = new Vector3(side, 1f, 1f);
             var shoulder = torso.position + torso.rotation * Vector3.Scale(dims.ShoulderFromNeck, mirror);
+            shoulder += torso.rotation * new Vector3(0f, SeatShrug * dims.Factor * shrug, 0f);
             var to = target - shoulder;
             float dist = to.magnitude, start = dims.ArmReach * ShoulderReachStart;
             if (dist > start) shoulder += to / dist * Mathf.Min(dist - start, MaxShoulderReach * dims.Factor);
             // Couché, les coudes s'écartent : dessous, il y a le sol.
-            var pole = bodyYaw * Vector3.Scale(Vector3.Lerp(RightElbowPole, new Vector3(1f, -0.45f, -0.1f), lying), mirror);
+            var pole = bodyYaw * Quaternion.Euler(-elbowsUp, 0f, 0f) * Vector3.Scale(Vector3.Lerp(RightElbowPole, new Vector3(1f, -0.45f, -0.1f), lying), mirror);
             var ik = TwoBoneIK.Solve(shoulder, target, dims.UpperArm, dims.Forearm, pole);
             float stretch = ik.Stretch, forearm = stretch, upper = dims.UpperArm * stretch;
             float rest = Vector3.Distance(shoulder, target) - upper;

@@ -19,7 +19,6 @@ namespace VRFPS.Desktop
     public partial class DesktopPlayer : MonoBehaviour
     {
         public const float StandingEyes = 1.65f, CrouchedEyes = 1.05f, CrouchSpeed = 3f;
-        public const float MaxPitch = 85f;
         /// <summary>L'arme a du poids : en bougeant, elle n'est pas parfaitement dans l'axe de l'œil.</summary>
         readonly WeaponWeight _weight = new WeaponWeight();
         RigLocomotion _walk;
@@ -98,7 +97,7 @@ namespace VRFPS.Desktop
             Scoping = optic && optic.IsScope ? _aim : 0f;
             if (!_camera) return;
             float rest = film ? FilmFov : PlainFov;
-            float fov = Filling ? FillFov : Pointing || !_view ? rest : Mathf.Lerp(rest, optic && optic.IsScope ? ScopeFov : SightFov, Mathf.SmoothStep(0f, 1f, _aim));
+            float fov = Filling ? FillFov : Pointing || !_view ? rest : Mathf.Lerp(rest, optic && optic.IsScope ? ScopeFov : SightFov, CheekWeld.Head(_aim));
             _camera.fieldOfView = Mathf.MoveTowards(_camera.fieldOfView, fov, 220f * dt);
         }
 
@@ -118,14 +117,14 @@ namespace VRFPS.Desktop
         public void Look(Vector2 degrees)
         {
             _yaw = Mathf.Repeat(_yaw + degrees.x, 360f);
-            _pitch = Mathf.Clamp(_pitch - degrees.y, -MaxPitch, MaxPitch);
+            _pitch = LookRules.Pitch(_pitch, degrees.y, Prone);
         }
 
         public void LookAt(Vector3 point)
         {
             var e = Quaternion.LookRotation(point - Eye.position).eulerAngles;
             _yaw = e.y - _rigRoot.eulerAngles.y;
-            _pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, e.x), -MaxPitch, MaxPitch);
+            _pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, e.x), -LookRules.Up(Prone), LookRules.Down);
             ApplyHead();
         }
 
@@ -301,6 +300,7 @@ namespace VRFPS.Desktop
             FindPlayer();
             float dt = Time.deltaTime;
             StepProne(dt);
+            if (Prone && _pitch < -LookRules.UpProne) _pitch = Mathf.MoveTowards(_pitch, -LookRules.UpProne, 90f * dt); // couché, le cou plie moins
             var bob = _avatar && !_frozen && !Preferences.Steady ? Vector2.Scale(_body.Feet.Bob, ScreenBob) * Mathf.Lerp(1f, 0.2f, _aim) : Vector2.zero;
             _bob = Vector2.MoveTowards(_bob, bob, 1.4f * dt);
             StepLean(dt);
@@ -343,6 +343,7 @@ namespace VRFPS.Desktop
             var id = _view ? _view.Id : WeaponId.Pistol;
             float before = _aim;
             _aim = Mathf.MoveTowards(_aim, Aim && !Striking && !_second && (!Busy || _auto) ? 1f : 0f, dt / WeaponWeight.AimSeconds(id));
+            if (_holsters) _holsters.Shoulder(_view ? _aim : 0f, _view && _aim > 0f && _aim >= before);
             if (!_view) { _weight.Rest(); return; }
             _weight.Step(new Vector2(_yaw, -_pitch), _body.Feet.Velocity, _body.Feet.Bob, id, Crouch, dt, Prone);
             if (_aim >= 1f && before < 1f) _weight.Seat(id);
@@ -350,10 +351,26 @@ namespace VRFPS.Desktop
 
         void ApplyHead()
         {
-            _inputs.Head.localPosition = new Vector3(0f, _eyes - Mathf.Abs(_peek) * LeanDrop, 0f) + Quaternion.Euler(0f, _yaw, 0f) * new Vector3(_bob.x + _peek * LeanOut, _bob.y, 0f);
+            float cheek = Cheek;
+            _inputs.Head.localPosition = HeadAt(cheek);
             var shake = Fx.Shake.Angles * (Preferences.Steady ? 0.35f : 1f);
             _inputs.Head.localRotation = Quaternion.Euler(_pitch + shake.x, _yaw + shake.y, -_bob.x * BobRoll + _lean - _peek * (Preferences.Steady ? SteadyLeanRoll : LeanRoll) + shake.z);
+            _upright = _inputs.Head.rotation;
+            if (_view && !Preferences.Steady && WeaponCatalog.Get(_view.Id).LongGun)
+                _inputs.Head.localRotation *= Quaternion.Euler(0f, 0f, (GunHand == HandSide.Right ? -CheekWeld.Roll : CheekWeld.Roll) * cheek);
         }
+
+        /// <summary>Joue sur la crosse, 0 à 1 ; un mur relève l'arme : la tête se redresse.</summary>
+        float Cheek => CheekWeld.Head(_aim) * (1f - _raise);
+
+        Vector3 HeadAt(float cheek) => new Vector3(0f, _eyes - Mathf.Abs(_peek) * LeanDrop, 0f)
+            + Quaternion.Euler(0f, _yaw, 0f) * (new Vector3(_bob.x + _peek * LeanOut, _bob.y, 0f) + CheekOffset(cheek));
+
+        /// <summary>Regard sans la tête penchée sur la crosse : l'arme, elle, reste droite.</summary>
+        Quaternion _upright = Quaternion.identity;
+        /// <summary>Là où l'œil sera, joue posée : l'arme y va d'abord, la tête la rejoint.</summary>
+        Pose AimedEye => new Pose(HeadWorld(1f), _upright);
+        Vector3 HeadWorld(float cheek) => _inputs.Head.parent ? _inputs.Head.parent.TransformPoint(HeadAt(cheek)) : HeadAt(cheek);
 
         void PoseWeapon()
         {
@@ -393,7 +410,7 @@ namespace VRFPS.Desktop
         }
 
         Pose Raised(Pose pose, float amount) => amount <= 0f ? pose
-            : DesktopAim.Raise(Eye, pose, _view.GripPoint.localPosition, GunHand == HandSide.Right, amount);
+            : DesktopAim.Raise(new Pose(HeadWorld(0f), _upright), pose, _view.GripPoint.localPosition, GunHand == HandSide.Right, amount);
 
         /// <summary>Arme pointée vers le milieu de l'image, à la hanche ou en joue, sans regarder ce qui la gêne.</summary>
         void AimWeapon()
@@ -409,13 +426,14 @@ namespace VRFPS.Desktop
             var grip = view.GripPoint.localPosition;
             var hip = DesktopAim.Hip(eye, grip, view.transform.InverseTransformPoint(view.Muzzle.position), GunHand == HandSide.Right, LookPoint());
             if (_aim <= 0f || !_rig.SightLine(view, out var sight, out var forward)) { _weapon = hip; return; }
+            eye = AimedEye;
             var optic = _optics ? _optics.OpticOn(view.Item) : null;
             var sightLocal = view.transform.InverseTransformPoint(sight);
             var sights = DesktopAim.Sights(eye, sightLocal, view.transform.InverseTransformDirection(forward),
                 DesktopAim.SightDistance(optic ? optic.Type : Optic.None, WeaponCatalog.Get(view.Id).LongGun, sightLocal, grip));
             bool right = GunHand == HandSide.Right;
             sights = _weight.Apply(eye, sights, right);
-            float k = Mathf.SmoothStep(0f, 1f, _aim);
+            float k = CheekWeld.Gun(_aim);
             var between = new Pose(Vector3.Lerp(hip.position, sights.position, k), Quaternion.Slerp(hip.rotation, sights.rotation, k));
             _weapon = WeaponWeight.Shouldering(eye, between, grip, right, k);
         }

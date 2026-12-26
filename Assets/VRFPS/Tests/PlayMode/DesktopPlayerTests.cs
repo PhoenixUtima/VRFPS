@@ -398,7 +398,7 @@ namespace VRFPS.Tests
         {
             yield return Draw(model);
             _p.Aim = true;
-            yield return new WaitForSeconds(0.6f);
+            yield return new WaitForSeconds(WeaponWeight.AimSeconds(model) + 0.4f);
             var rig = PlayerAvatar.Local.GetComponent<WeaponRig>();
             Assert.IsTrue(rig.SightLine(View, out var point, out var forward));
             Assert.Less(Vector3.Angle(forward, _p.Eye.rotation * Vector3.forward), 1f, "ligne de visée = regard");
@@ -593,7 +593,7 @@ namespace VRFPS.Tests
             }
             _p.Aim = false;
             yield return GoTo(start, start + new Vector3(0f, 2.2f, 5f));
-            yield return new WaitForSeconds(0.4f);
+            yield return new WaitForSeconds(WeaponWeight.AimSeconds(model) + 0.3f);
             Assert.Less(Vector3.Angle(View.Muzzle.forward, _p.LookPoint() - View.Muzzle.position), 1.5f, "redescend quand il y a la place");
         }
 

@@ -59,7 +59,7 @@ namespace VRFPS.Combat
         Vector3 _lastSeen;
         float _lastSeenAt = float.NegativeInfinity, _nextLook, _nextMove, _upAt;
         Vector2 _shownLook;
-        float _shownArmed;
+        float _shownArmed, _aimedAt;
         bool _warm;
         /// <summary>En ville il presse le pas : la carte est grande.</summary>
         const float CityPace = 1.4f;
@@ -283,7 +283,7 @@ namespace VRFPS.Combat
             Walk(now);
             BreakThrough(now);
             Look();
-            if (_brain.Tick(now, _target != null)) Shoot(now);
+            if (_brain.Tick(now, _target != null) && _armed.Value && now >= _aimedAt) Shoot(now); // pas avant la joue sur la crosse
         }
 
         static Vector3 Chest(ICombatant c) => c.Eyes.position + Vector3.down * Mathf.Min(0.4f, (c.Eyes.position.y - c.FeetY) * 0.4f);
@@ -584,7 +584,7 @@ namespace VRFPS.Combat
         void Look()
         {
             bool armed = _target != null;
-            if (_armed.Value != armed) _armed.Value = armed;
+            if (_armed.Value != armed) { _armed.Value = armed; _aimedAt = Time.time + WeaponWeight.AimSeconds(Weapon); }
             Vector3 to;
             if (armed) to = _lastSeen - Eyes.position;
             else if (Seeking >= 0 && _takeAt > 0f && LootDirector.Current) to = LootDirector.Current[Seeking].At + Vector3.up * LootDirector.CrateHeight - Eyes.position;
@@ -659,7 +659,7 @@ namespace VRFPS.Combat
             float dt = Time.deltaTime;
             float k = 1f - Mathf.Exp(-18f * dt);
             _shownLook = new Vector2(Mathf.LerpAngle(_shownLook.x, _look.Value.x, k), Mathf.LerpAngle(_shownLook.y, _look.Value.y, k));
-            _shownArmed = Mathf.MoveTowards(_shownArmed, _armed.Value ? 1f : 0f, dt * 4f);
+            _shownArmed = Mathf.MoveTowards(_shownArmed, _armed.Value ? 1f : 0f, dt / WeaponWeight.AimSeconds(Weapon));
             _puppet.Pose(transform.position, _shownLook, _shownArmed, dt);
             if (!_warm)
             {

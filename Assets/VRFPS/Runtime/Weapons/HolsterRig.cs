@@ -56,7 +56,22 @@ namespace VRFPS.Weapons
             if (!IsSpawned || !IsOwner) return;
             _aside = meters;
             var cm = (sbyte)Mathf.RoundToInt(meters * 100f);
-            if (cm != _asideNet.Value && (cm == 0 || Mathf.Abs(cm - _asideNet.Value) >= 4)) _asideNet.Value = cm;
+            if (cm != _asideNet.Value && (cm == 0 || Mathf.Abs(cm - _asideNet.Value) >= 3)) _asideNet.Value = cm;
+        }
+
+        /// <summary>En joue (clavier et doigt) : les autres voient la crosse se caler dans l'épaule. Au casque, les vraies mains et la vraie tête.</summary>
+        readonly NetworkVariable<bool> _aimNet = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        float _aim;
+        float AimSeconds => WeaponWeight.AimSeconds((_rig.ViewIn(HandSide.Right) ?? _rig.ViewIn(HandSide.Left)) is WeaponView v && v ? v.Id : WeaponId.Pistol);
+        /// <summary>Crosse à l'épaule, 0 à 1.</summary>
+        public float Shouldered => CheekWeld.Gun(_aim);
+
+        /// <summary>Propriétaire : en joue à ce point, et s'il y monte ou en revient.</summary>
+        public void Shoulder(float aim, bool up)
+        {
+            if (!IsSpawned || !IsOwner) return;
+            _aim = aim;
+            if (_aimNet.Value != up) _aimNet.Value = up;
         }
 
         /// <summary>Allongé (clavier et doigt) : on ne peut pas le deviner de la hauteur de la tête.</summary>
@@ -174,7 +189,7 @@ namespace VRFPS.Weapons
             {
                 UpdateYaw();
                 var h = _avatar.Head;
-                return BodySolver.Anchors(new Pose(h.position, h.rotation), BodyYaw, EyeHeight, Dims, Fit.ChestOffset, _body ? _body.ShoulderTurn : 0f, _aside, Lying);
+                return BodySolver.Anchors(new Pose(h.position, h.rotation), BodyYaw, EyeHeight, Dims, Fit.ChestOffset, _body ? _body.ShoulderTurn : 0f, _aside, Lying, _body ? _body.Seat : default);
             }
         }
 
@@ -220,6 +235,7 @@ namespace VRFPS.Weapons
         {
             if (!IsSpawned || !_avatar.Head) return;
             if (!IsOwner) _aside = Mathf.MoveTowards(_aside, _asideNet.Value * 0.01f, 1.5f * Time.deltaTime);
+            if (!IsOwner) _aim = Mathf.MoveTowards(_aim, _aimNet.Value ? 1f : 0f, Time.deltaTime / Mathf.Max(0.1f, AimSeconds));
             StepProne();
             var anchors = Anchors;
             PoseThighHolster(anchors.Hips);
