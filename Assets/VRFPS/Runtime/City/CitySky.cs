@@ -348,6 +348,7 @@ namespace VRFPS.Urban
             }
             if (since > 3f) return; // arrivé après
             Sfx.PlayPropagated(SoundId.Explosion, Site);
+            Fx.Shake.From(Site, 14f, 190f, 2.6f); // toute la ville tremble
             for (int i = 0; i < 26; i++) Puff(_fire, Site + Random.insideUnitSphere * 5f, Random.insideUnitSphere * 9f + Vector3.up * Random.Range(4f, 16f), Random.Range(6f, 15f), Random.Range(0.5f, 1.3f), i % 4 == 0 ? Hot : Flame);
             for (int i = 0; i < 40; i++) Puff(_smoke, Site + Random.insideUnitSphere * 5f, Random.insideUnitSphere * 7f + Vector3.up * Random.Range(3f, 13f), Random.Range(6f, 15f), Random.Range(4f, 9f), i % 3 == 0 ? new Color32(120, 105, 85, 220) : Soot);
         }

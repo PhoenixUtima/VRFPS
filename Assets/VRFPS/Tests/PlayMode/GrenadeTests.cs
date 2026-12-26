@@ -21,6 +21,26 @@ namespace VRFPS.Tests
     /// <summary>Grenades, fumigènes, souffle et ouïe des bots, dans une vraie ville avec un joueur au clavier.</summary>
     public class GrenadeTests : CityPlay
     {
+        /// <summary>Une explosion proche fait trembler la vue, après la lumière, puis la vue revient droite ; une lointaine, rien.</summary>
+        [UnityTest]
+        public IEnumerator Explosion_ShakesTheView_ThenItSettles()
+        {
+            yield return Open(MatchMode.LastStanding, 1);
+            yield return new WaitForSeconds(0.3f);
+            var head = Camera.main.transform;
+            Fx.Shake.From(head.position + Vector3.forward * 200f, 14f, 190f, 1f);
+            Assert.AreEqual(0f, Fx.Shake.Now, "trop loin");
+            var still = head.forward;
+            Fx.Shake.From(head.position + Vector3.forward * 60f, 60f, 190f, 0.8f);
+            Assert.AreEqual(0f, Fx.Shake.Now, "le souffle n'est pas encore là");
+            float most = 0f;
+            for (float end = Time.time + 0.8f; Time.time < end;) { yield return null; most = Mathf.Max(most, Vector3.Angle(still, head.forward)); }
+            Assert.That(most, Is.InRange(0.25f, 4f), "la vue a tremblé");
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual(Vector3.zero, Fx.Shake.Angles);
+            Assert.Less(Vector3.Angle(still, head.forward), 0.2f, "revenue où il regardait");
+        }
+
         [UnityTest]
         public IEnumerator Keyboard_ThrowsAGrenade_ItHurts_AndLeavesTraces()
         {

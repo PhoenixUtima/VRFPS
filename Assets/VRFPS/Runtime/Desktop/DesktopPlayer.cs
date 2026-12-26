@@ -351,7 +351,8 @@ namespace VRFPS.Desktop
         void ApplyHead()
         {
             _inputs.Head.localPosition = new Vector3(0f, _eyes - Mathf.Abs(_peek) * LeanDrop, 0f) + Quaternion.Euler(0f, _yaw, 0f) * new Vector3(_bob.x + _peek * LeanOut, _bob.y, 0f);
-            _inputs.Head.localRotation = Quaternion.Euler(_pitch, _yaw, -_bob.x * BobRoll + _lean - _peek * (Preferences.Steady ? SteadyLeanRoll : LeanRoll));
+            var shake = Fx.Shake.Angles * (Preferences.Steady ? 0.35f : 1f);
+            _inputs.Head.localRotation = Quaternion.Euler(_pitch + shake.x, _yaw + shake.y, -_bob.x * BobRoll + _lean - _peek * (Preferences.Steady ? SteadyLeanRoll : LeanRoll) + shake.z);
         }
 
         void PoseWeapon()
