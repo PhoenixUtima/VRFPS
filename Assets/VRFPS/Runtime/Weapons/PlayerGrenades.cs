@@ -10,8 +10,8 @@ using VRFPS.Sights;
 namespace VRFPS.Weapons
 {
     /// <summary>
-    /// Grenades et fumigènes d'un joueur, accrochés en haut du plastron et vus de tous. Une main les prend ; la gâchette de cette main, ou l'autre
-    /// main refermée sur l'anneau, ôte la goupille ; la main qui s'ouvre lance. Goupille en place : elle retourne au plastron.
+    /// Grenades, fumigènes et molotovs d'un joueur, accrochés en haut du plastron et vus de tous. Une main les prend ; la gâchette de cette main, ou l'autre
+    /// main refermée sur l'anneau, ôte la goupille (molotov : elle tient un briquet et allume le chiffon) ; la main qui s'ouvre lance. Goupille en place : elle retourne au plastron.
     /// L'hôte compte et fait partir ; chaque machine la fait voler (<see cref="ThrownGrenade"/>).
     /// </summary>
     [DefaultExecutionOrder(111)]
@@ -19,9 +19,9 @@ namespace VRFPS.Weapons
     {
         const byte Pinless = 4;
 
-        /// <summary>Portées : grenades sur 4 bits, fumigènes sur 4.</summary>
-        readonly NetworkVariable<byte> _stock = new NetworkVariable<byte>((byte)(1 | 1 << 4));
-        /// <summary>Dans chaque main (3 bits par main) : 0 rien, 1 grenade, 2 fumigène ; + 4 sans goupille.</summary>
+        /// <summary>Portées : 4 bits par sorte, dans l'ordre de <see cref="GrenadeKind"/>.</summary>
+        readonly NetworkVariable<ushort> _stock = new NetworkVariable<ushort>((ushort)(1 | 1 << 4));
+        /// <summary>Dans chaque main (3 bits par main) : 0 rien, 1 grenade, 2 fumigène, 3 molotov ; + 4 sans goupille.</summary>
         readonly NetworkVariable<byte> _hands = new NetworkVariable<byte>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         PlayerAvatar _avatar;
@@ -39,6 +39,8 @@ namespace VRFPS.Weapons
         readonly int[] _thrown = new int[GrenadeRules.Kinds];
         readonly float[] _thrownAt = new float[GrenadeRules.Kinds];
         readonly Transform[,] _shown = new Transform[GrenadeRules.Kinds, 2], _held = new Transform[2, GrenadeRules.Kinds];
+
+        readonly Transform[] _lighters = new Transform[2];
 
         /// <summary>À l'écran, la vitesse du prochain lancer ; null : celle de la main.</summary>
         public Vector3? Toss { get; set; }
@@ -76,9 +78,9 @@ namespace VRFPS.Weapons
             if (_inputs) _inputs.TriggerPressed -= Trigger;
         }
 
-        static int Count(byte stock, GrenadeKind kind) => stock >> ((int)kind * 4) & 15;
+        static int Count(ushort stock, GrenadeKind kind) => stock >> ((int)kind * 4) & 15;
 
-        void Counted(byte before, byte now)
+        void Counted(ushort before, ushort now)
         {
             for (int k = 0; k < GrenadeRules.Kinds; k++) if (Count(now, (GrenadeKind)k) < Count(before, (GrenadeKind)k) && _thrown[k] > 0) _thrown[k]--;
         }
@@ -137,7 +139,7 @@ namespace VRFPS.Weapons
             var other = hand == HandSide.Left ? HandSide.Right : HandSide.Left;
             if (!Holds(other) || Armed(other) || Holds(hand)) return false;
             var frame = _avatar.GripFrame(other);
-            return Vector3.Distance(palm, frame.position + frame.rotation * GrenadeModel.Ring) <= GrenadeRules.PinReach && PullPin(other);
+            return Vector3.Distance(palm, frame.position + frame.rotation * GrenadeModel.RingOf(InHand(other).Value)) <= GrenadeRules.PinReach && PullPin(other);
         }
 
         /// <summary>Ôte la goupille de la grenade tenue par cette main.</summary>
@@ -146,7 +148,7 @@ namespace VRFPS.Weapons
             if (!IsOwner || !Holds(hand) || Armed(hand)) return false;
             Set(hand, (int)InHand(hand).Value + 1 | Pinless);
             foreach (var h in BothHands.Sides) Haptics.Pulse(h, 0.3f, 0.03f);
-            ManeuverSounds.Play(this, SoundId.OpticDetach, _avatar.Hand(hand).position, 0.8f);
+            ManeuverSounds.Play(this, SoundId.OpticDetach, _avatar.Hand(hand).position, 0.8f); // le déclic d'une goupille, ou d'un briquet
             return true;
         }
 
@@ -197,10 +199,10 @@ namespace VRFPS.Weapons
         void Stock(GrenadeKind kind, int count)
         {
             int shift = (int)kind * 4;
-            _stock.Value = (byte)(_stock.Value & ~(15 << shift) | Mathf.Clamp(count, 0, GrenadeRules.Most) << shift);
+            _stock.Value = (ushort)(_stock.Value & ~(15 << shift) | Mathf.Clamp(count, 0, GrenadeRules.Most) << shift);
         }
 
-        public void ServerStartKit() { for (int k = 0; k < GrenadeRules.Kinds; k++) Stock((GrenadeKind)k, GrenadeRules.AtStart); }
+        public void ServerStartKit() { for (int k = 0; k < GrenadeRules.Kinds; k++) Stock((GrenadeKind)k, GrenadeRules.Given((GrenadeKind)k)); }
 
         public bool HasRoom(GrenadeKind kind) => Count(_stock.Value, kind) < GrenadeRules.Most;
 
@@ -233,6 +235,15 @@ namespace VRFPS.Weapons
             foreach (var h in BothHands.Sides)
             {
                 var frame = _avatar.GripFrame(h);
+                // Briquet : dans la main libre qui s'approche d'un chiffon encore éteint.
+                var other = h == HandSide.Left ? HandSide.Right : HandSide.Left;
+                bool strikes = body && InHand(other) == GrenadeKind.Molotov && !Armed(other) && Free(h) && Vector3.Distance(frame.position, _avatar.GripFrame(other).position) < 0.3f;
+                if (strikes && !_lighters[(int)h]) _lighters[(int)h] = GrenadeModel.Lighter(transform);
+                if (_lighters[(int)h])
+                {
+                    if (_lighters[(int)h].gameObject.activeSelf != strikes) _lighters[(int)h].gameObject.SetActive(strikes);
+                    _lighters[(int)h].SetPositionAndRotation(frame.position, frame.rotation);
+                }
                 for (int k = 0; k < GrenadeRules.Kinds; k++) Show(ref _held[(int)h, k], (GrenadeKind)k, body && InHand(h) == (GrenadeKind)k, frame.position, frame.rotation, !Armed(h));
             }
         }
@@ -245,6 +256,8 @@ namespace VRFPS.Weapons
             model.SetPositionAndRotation(at, turn);
             var ring = model.Find(GrenadeModel.Pin).gameObject;
             if (ring.activeSelf != pin) ring.SetActive(pin);
+            var flame = model.Find(GrenadeModel.Flame);
+            if (flame && flame.gameObject.activeSelf == pin) flame.gameObject.SetActive(!pin);
         }
     }
 }

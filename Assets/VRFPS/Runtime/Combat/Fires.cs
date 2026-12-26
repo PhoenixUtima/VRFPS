@@ -239,6 +239,13 @@ namespace VRFPS.Combat
             Puffs.Puff(_glow, at + Vector3.up * 0.1f, Vector3.up * Random.Range(1.2f, 2.4f), size * Random.Range(0.5f, 1f), Random.Range(0.25f, 0.5f), Random.value < 0.3f ? Puffs.Hot : Puffs.Flame);
         }
 
+        /// <summary>L'essence s'enflamme d'un coup.</summary>
+        internal static void Burst(Vector3 at)
+        {
+            Ensure();
+            for (int i = 0; i < 12; i++) s_one.Flame(at + Vector3.up * 0.3f + Random.insideUnitSphere * 0.9f, Random.Range(0.7f, 1.4f));
+        }
+
         internal static void Flames(Fire f, ref float next, float strong)
         {
             if (!s_one || Time.time < next) return;

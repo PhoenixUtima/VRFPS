@@ -2,7 +2,7 @@
 // uv : −1 à 1 en travers, 0 à 1 en hauteur. uv1 : numéro au hasard, largeur, hauteur (m).
 Shader "VRFPS/Flames"
 {
-    Properties { _Strong ("Force", Float) = 1 }
+    Properties { _Strong ("Force", Float) = 1 _Size ("Taille", Vector) = (1, 1, 0, 0) }
     SubShader
     {
         Tags { "RenderType"="Transparent" "Queue"="Transparent" "RenderPipeline"="UniversalPipeline" }
@@ -19,6 +19,7 @@ Shader "VRFPS/Flames"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
             float _Strong;
+            float4 _Size;
             CBUFFER_END
             struct A { float4 p : POSITION; float2 uv : TEXCOORD0; float3 k : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct V { float4 p : SV_POSITION; float2 uv : TEXCOORD0; float seed : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
@@ -38,9 +39,9 @@ Shader "VRFPS/Flames"
                 float2 to = _WorldSpaceCameraPos.xz - w.xz;
                 to /= max(length(to), 0.01);
                 float dance = 0.8 + 0.35 * Noise(float2(_Time.y * 2.6, i.k.x * 9));
-                w.xz += float2(-to.y, to.x) * i.uv.x * i.k.y * (0.7 + 0.3 * _Strong);
-                w.y += i.uv.y * i.k.z * dance * _Strong - 0.05;
-                w.x += i.uv.y * i.uv.y * 0.12 * sin(_Time.y * 3 + i.k.x * 20); // elle penche au vent
+                w.xz += float2(-to.y, to.x) * i.uv.x * i.k.y * _Size.x * (0.7 + 0.3 * _Strong);
+                w.y += (i.uv.y * i.k.z * dance * _Strong - 0.05) * _Size.y;
+                w.x += i.uv.y * i.uv.y * 0.12 * _Size.y * sin(_Time.y * 3 + i.k.x * 20); // elle penche au vent
                 o.p = TransformWorldToHClip(w);
                 o.uv = i.uv;
                 o.seed = i.k.x * 37;

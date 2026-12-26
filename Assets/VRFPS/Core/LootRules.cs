@@ -112,7 +112,7 @@ namespace VRFPS.Core
             (LootItem.Of(Optic.RedDot), 1), (LootItem.Of(Optic.Holo), 1), (LootItem.Of(Optic.Scope4x), 1), (LootItem.Of(Optic.Scope8x), 1),
             (LootItem.Of(Optic.NightVision), 1), (LootItem.Of(Optic.Thermal), 1), (LootItem.Of(Optic.Suppressor), 2), (LootItem.Of(Optic.Flashlight), 2), (LootItem.Of(Optic.Laser), 2),
             (LootItem.Of(AmmoType.Smg9), 3), (LootItem.Of(AmmoType.RifleShort), 1), (LootItem.Of(AmmoType.RifleDrum), 2),
-            (LootItem.Of(GrenadeKind.Frag), 4), (LootItem.Of(GrenadeKind.Smoke), 3),
+            (LootItem.Of(GrenadeKind.Frag), 4), (LootItem.Of(GrenadeKind.Smoke), 3), (LootItem.Of(GrenadeKind.Molotov), 3),
             (LootItem.Of(CareKind.Bandage), 5), (LootItem.Of(CareKind.Plate), 4), (LootItem.PlankPile, 6));
     }
 }

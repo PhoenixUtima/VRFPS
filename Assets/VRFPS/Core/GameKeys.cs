@@ -4,17 +4,17 @@ namespace VRFPS.Core
     public enum GameKey : byte
     {
         Forward, Back, Left, Right, Run, Crouch, Fire, Aim, Reload, Cycle,
-        Slot1, Slot2, Slot3, Interact, Drop, Bag, Inspect, Optic, Mode, BoltCatch, LeftHand, Frag, Smoke, Bandage, Plate, Talk, Light, LeanLeft, LeanRight, Strike, Mark,
+        Slot1, Slot2, Slot3, Interact, Drop, Bag, Inspect, Optic, Mode, BoltCatch, LeftHand, Frag, Smoke, Bandage, Plate, Talk, Light, LeanLeft, LeanRight, Strike, Mark, Molotov,
     }
 
     /// <summary>Une touche par commande. Choisir une touche déjà prise échange les deux : aucune commande n'est jamais perdue.</summary>
     public sealed class KeyChoices
     {
-        public const int Count = 31;
+        public const int Count = 32;
         public static readonly string[] Names =
         {
             "Avancer", "Reculer", "Aller à gauche", "Aller à droite", "Courir", "S'accroupir", "Tirer", "Viser", "Recharger", "Actionner la culasse",
-            "Arme du dos, droite", "Arme du dos, gauche", "Pistolet", "Prendre à droite", "Lâcher", "Inventaire", "Voir l'arme de près", "Ôter le viseur", "Mode de tir", "Arrêtoir de culasse", "Prendre à gauche", "Lancer une grenade", "Lancer un fumigène", "Poser un bandage", "Poser une plaque", "Parler", "Lampe ou laser", "Se pencher à gauche", "Se pencher à droite", "Coup de crosse", "Signaler un lieu",
+            "Arme du dos, droite", "Arme du dos, gauche", "Pistolet", "Prendre à droite", "Lâcher", "Inventaire", "Voir l'arme de près", "Ôter le viseur", "Mode de tir", "Arrêtoir de culasse", "Prendre à gauche", "Lancer une grenade", "Lancer un fumigène", "Poser un bandage", "Poser une plaque", "Parler", "Lampe ou laser", "Se pencher à gauche", "Se pencher à droite", "Coup de crosse", "Signaler un lieu", "Lancer un molotov",
         };
 
         /// <summary>Numéro de la touche A (Key.A).</summary>

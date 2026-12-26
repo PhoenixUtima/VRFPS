@@ -3,12 +3,12 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum GrenadeKind : byte { Frag, Smoke }
+    public enum GrenadeKind : byte { Frag, Smoke, Molotov }
 
     /// <summary>Grenade et fumigène : où ils se portent, comment ils partent, ce qu'ils font (calculs purs).</summary>
     public static class GrenadeRules
     {
-        public const int Kinds = 2;
+        public const int Kinds = 3;
         /// <summary>Portées au plus, de chaque sorte ; au début d'une manche.</summary>
         public const int Most = 3, AtStart = 1;
         /// <summary>Distance de la main à la grenade portée, et à la goupille de celle que tient l'autre main (m).</summary>
@@ -17,13 +17,15 @@ namespace VRFPS.Core
         public const float Radius = 0.035f;
 
         /// <summary>De la main qui s'ouvre au résultat (s).</summary>
-        public static float Fuse(GrenadeKind kind) => kind == GrenadeKind.Frag ? 3.6f : 1.8f;
-        public static string Name(GrenadeKind kind) => kind == GrenadeKind.Frag ? "Grenade" : "Fumigène";
+        public static float Fuse(GrenadeKind kind) => kind == GrenadeKind.Frag ? 3.6f : kind == GrenadeKind.Smoke ? 1.8f : 10f; // la bouteille casse au premier choc, bien avant
+        public static string Name(GrenadeKind kind) => kind == GrenadeKind.Frag ? "Grenade" : kind == GrenadeKind.Smoke ? "Fumigène" : "Molotov";
+        /// <summary>Au début d'une manche ; un molotov se trouve en ville.</summary>
+        public static int Given(GrenadeKind kind) => kind == GrenadeKind.Molotov ? 0 : AtStart;
 
-        /// <summary>Place sur le haut du plastron (repère du buste, origine aux yeux) : la grenade du côté de la main faible, celle qui ne tient pas l'arme.</summary>
+        /// <summary>Place sur le haut du plastron (repère du buste, origine aux yeux) : la grenade du côté de la main faible, celle qui ne tient pas l'arme ; le molotov au milieu.</summary>
         public static Vector3 Carried(GrenadeKind kind, bool leftHanded)
         {
-            float x = kind == GrenadeKind.Frag ? -0.115f : 0.115f;
+            float x = kind == GrenadeKind.Frag ? -0.115f : kind == GrenadeKind.Smoke ? 0.115f : 0f;
             return new Vector3(leftHanded ? -x : x, -0.41f, 0.045f);
         }
 
@@ -44,6 +46,11 @@ namespace VRFPS.Core
         /// <param name="open">Part du corps que rien ne cache, 0 à 1.</param>
         public static float Damage(float distance, float open) =>
             open <= 0f || distance >= Blast ? 0f : (distance <= Deadly ? 160f : 95f * (Blast - distance) / (Blast - Deadly)) * open;
+
+        // ---------- Molotov ----------
+
+        /// <summary>Rayon de la flaque de feu (m), et sa durée au sec (s).</summary>
+        public const float FireRadius = 2.5f, FireLasts = 8f;
 
         // ---------- Fumée ----------
 

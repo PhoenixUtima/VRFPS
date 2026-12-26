@@ -6,7 +6,7 @@ using VRFPS.Weapons;
 namespace VRFPS.Desktop
 {
     /// <summary>
-    /// Grenade et fumigène à l'écran : sa touche la sort, viser ôte la goupille, tirer la lance où l'on regarde. Rien ne part sans ces gestes, et
+    /// Grenade, fumigène et molotov à l'écran : sa touche la sort, viser ôte la goupille (ou allume le chiffon), tirer la lance où l'on regarde. Rien ne part sans ces gestes, et
     /// elle n'explose pas en main. Goupille en place, la même touche la range. Au doigt, un seul bouton : goupille, puis lancer.
     /// </summary>
     public partial class DesktopPlayer
@@ -83,7 +83,7 @@ namespace VRFPS.Desktop
                     continue;
                 }
                 if (PinOut && fire) break;
-                if (fire) Say("Goupille en place");
+                if (fire) Say(kind == GrenadeKind.Molotov ? "Chiffon éteint" : "Goupille en place");
                 if (_putBack && !PinOut) break;
                 yield return null;
             }

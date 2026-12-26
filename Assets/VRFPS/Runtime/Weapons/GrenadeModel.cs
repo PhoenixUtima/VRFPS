@@ -8,9 +8,12 @@ namespace VRFPS.Weapons
     /// <summary>Grenade et fumigène, modelés par code (origine au milieu du corps, haut sur y). Enfants « Goupille » et « Cuillère ».</summary>
     public static class GrenadeModel
     {
-        public const string Pin = "Goupille", Spoon = "Cuillère";
+        public const string Pin = "Goupille", Spoon = "Cuillère", Flame = "Flamme";
         /// <summary>L'anneau, dans le repère de la grenade.</summary>
         public static readonly Vector3 Ring = new Vector3(-0.026f, 0.052f, 0f);
+
+        /// <summary>Où l'autre main vient : l'anneau, ou le bout du chiffon.</summary>
+        public static Vector3 RingOf(GrenadeKind kind) => kind == GrenadeKind.Molotov ? new Vector3(0f, 0.095f, 0f) : Ring;
 
         static readonly Mesh[] s_bodies = new Mesh[GrenadeRules.Kinds];
         static Mesh s_ring, s_spoon;
@@ -18,6 +21,7 @@ namespace VRFPS.Weapons
 
         public static Transform Build(GrenadeKind kind, Transform parent)
         {
+            if (kind == GrenadeKind.Molotov) return Bottle(parent);
             bool frag = kind == GrenadeKind.Frag;
             string made = frag ? "Grenade" : "Fumigene";
             if (HeldModels.Find(made, out var body, out var look))
@@ -40,12 +44,101 @@ namespace VRFPS.Weapons
             return root;
         }
 
+        // ---------- Molotov ----------
+
+        static Mesh s_bottle, s_flame, s_lighter;
+        static Material[] s_glass, s_steel;
+        static Material s_burning;
+
+        // Bouteille de bière brune, étiquette, chiffon qui dépasse du goulot.
+        static readonly Vector2[] BottleShape = { V(0f, -78f), V(27f, -78f), V(30f, -75f), V(30f, 4f), V(28.5f, 14f), V(24f, 24f), V(17f, 34f), V(12.5f, 43f), V(11.5f, 62f), V(13.2f, 63f), V(13.2f, 68f), V(11.5f, 69f), V(0f, 69f) };
+        static readonly Vector2[] RagShape = { V(10f, 64f), V(12.5f, 70f), V(16f, 76f), V(13f, 83f), V(15f, 91f), V(9f, 98f), V(11f, 103f), V(0f, 106f) };
+
+        static Transform Bottle(Transform parent)
+        {
+            if (!s_bottle || !s_glass[0])
+            {
+                var b = new Maker(3);
+                b.Turn(0, BottleShape);
+                b.Turn(1, new[] { V(30.2f, -52f), V(30.6f, -51.6f), V(30.6f, -12.4f), V(30.2f, -12f) });
+                b.Turn(2, RagShape, 9);
+                s_bottle = b.Make("Molotov");
+                var lib = FxLibrary.Load();
+                Material Of(Color c, float smooth) { var m = new Material(lib.ShellPlastic); m.SetColor("_BaseColor", c); m.SetFloat("_Metallic", 0f); m.SetFloat("_Smoothness", smooth); return m; }
+                s_glass = new[] { Of(new Color(0.115f, 0.052f, 0.016f), 0.93f), Of(new Color(0.62f, 0.55f, 0.40f), 0.15f), Of(new Color(0.58f, 0.54f, 0.46f), 0.05f) };
+            }
+            var root = new GameObject(GrenadeRules.Name(GrenadeKind.Molotov)).transform;
+            root.SetParent(parent, false);
+            Part("Corps", s_bottle, s_glass, root);
+            foreach (var none in new[] { Pin, Spoon }) new GameObject(none).transform.SetParent(root, false); // rien à ôter
+            Fired(root, new Vector3(0f, 0.088f, 0f), 0.055f, 0.17f, true).gameObject.SetActive(false);
+            return root;
+        }
+
+        /// <summary>Petite flamme, toujours debout, et sa lueur.</summary>
+        static Transform Fired(Transform parent, Vector3 at, float wide, float high, bool glows)
+        {
+            if (!s_flame)
+            {
+                s_flame = new Mesh { name = "Flamme" };
+                var v = new Vector3[8]; var uv = new Vector2[8]; var k = new Vector3[8]; var t = new int[12];
+                for (int i = 0; i < 8; i++)
+                {
+                    uv[i] = new Vector2(i % 2 * 2 - 1, i % 4 / 2);
+                    k[i] = new Vector3(i / 4 * 0.37f, 1f, i < 4 ? 1f : 0.7f);
+                }
+                for (int i = 0; i < 12; i++) t[i] = i / 6 * 4 + new[] { 0, 2, 1, 1, 2, 3 }[i % 6];
+                s_flame.vertices = v; s_flame.uv = uv; s_flame.SetUVs(1, k); s_flame.triangles = t;
+                s_flame.bounds = new Bounds(Vector3.zero, Vector3.one * 0.6f);
+            }
+            var flame = Part(Flame, s_flame, null, parent);
+            flame.localPosition = at;
+            var look = new Material(Resources.Load<Shader>("VRFPS/Flames"));
+            look.SetVector("_Size", new Vector4(wide, high, 0f, 0f));
+            var r = flame.GetComponent<MeshRenderer>();
+            r.material = look;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (glows && !Application.isMobilePlatform)
+            {
+                var light = new GameObject("Lueur").AddComponent<Light>();
+                light.transform.SetParent(flame, false);
+                light.transform.localPosition = Vector3.up * 0.3f; // au-dessus : tout près, elle blanchirait la main
+                light.type = LightType.Point;
+                light.color = new Color(1f, 0.55f, 0.22f);
+                light.range = 4.5f;
+                light.intensity = 0.3f;
+                light.shadows = LightShadows.None;
+            }
+            return flame;
+        }
+
+        /// <summary>Briquet allumé, tenu dans le poing.</summary>
+        public static Transform Lighter(Transform parent)
+        {
+            if (!s_lighter || !s_steel[0])
+            {
+                var b = new Maker(1);
+                b.Box(0, new Vector3(0f, 0.012f, 0.012f), new Vector3(0.026f, 0.05f, 0.012f), Quaternion.identity);
+                b.Box(0, new Vector3(0f, 0.044f, 0.012f), new Vector3(0.012f, 0.014f, 0.008f), Quaternion.identity);
+                s_lighter = b.Make("Briquet");
+                var steel = new Material(FxLibrary.Load().Brass);
+                steel.SetColor("_BaseColor", new Color(0.55f, 0.55f, 0.53f));
+                s_steel = new[] { steel };
+            }
+            var root = new GameObject("Briquet").transform;
+            root.SetParent(parent, false);
+            Part("Corps", s_lighter, s_steel, root);
+            Fired(root, new Vector3(0f, 0.05f, 0.012f), 0.016f, 0.05f, false);
+            return root;
+        }
+
         static Transform Part(string name, Mesh mesh, Material[] paint, Transform parent)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterials = paint;
+            var r = go.AddComponent<MeshRenderer>();
+            if (paint != null) r.sharedMaterials = paint;
             return go.transform;
         }
 

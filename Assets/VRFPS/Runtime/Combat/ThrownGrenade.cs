@@ -28,6 +28,7 @@ namespace VRFPS.Combat
             var model = GrenadeModel.Build(kind, null);
             model.Find(GrenadeModel.Pin).gameObject.SetActive(false);
             model.Find(GrenadeModel.Spoon).gameObject.SetActive(false);
+            if (model.Find(GrenadeModel.Flame) is Transform flame && flame) flame.gameObject.SetActive(true);
             model.SetPositionAndRotation(at, Random.rotationUniform);
             var g = model.gameObject.AddComponent<ThrownGrenade>();
             g.Kind = kind;
@@ -62,6 +63,7 @@ namespace VRFPS.Combat
                 var from = _flight.At;
                 _flight.Move(Cast);
                 var gone = _flight.At - from;
+                if (Kind == GrenadeKind.Molotov && (_flight.Hit > 0.3f || _flight.Resting)) { Break(); return; } // le même pas chez tous
                 if (gone.sqrMagnitude > 1e-6f) Urban.CityOpenings.ServerShootGlass(from, gone.normalized, gone.magnitude); // elle ne brise que la vitre qu'elle traverse
             }
             transform.position = _flight.At;
@@ -74,6 +76,7 @@ namespace VRFPS.Combat
             _flight.Hit = 0f;
             if (!_flight.Resting) transform.rotation = Quaternion.Euler(_tumble * dt) * transform.rotation;
             if (_age < GrenadeRules.Fuse(Kind)) return;
+            if (Kind == GrenadeKind.Molotov) { Break(); return; }
             if (Kind == GrenadeKind.Smoke) SmokeCloud.Open(this, _flight.At);
             else
             {
@@ -83,6 +86,26 @@ namespace VRFPS.Combat
                 Destroy(gameObject);
             }
             enabled = false; // le fumigène reste au sol pendant qu'il fume
+        }
+
+        /// <summary>La bouteille casse : l'essence coule jusqu'au sol dessous, suit la pente, s'arrête aux murs, et brûle.</summary>
+        void Break()
+        {
+            enabled = false;
+            Destroy(gameObject);
+            var at = _flight.At;
+            Sfx.PlayPropagated(SoundId.GlassBreak, at, 0.9f);
+            if (Fx.FxManager.Ensure() is Fx.FxManager fx) fx.Shatter(at, Quaternion.LookRotation(Vector3.up), new Vector2(0.2f, 0.2f), true, 0.6f);
+            Bot.Noise(_by, at, 35f);
+            if (!Ballistics.Scenery(at + Vector3.up * 0.1f, Vector3.down, 14f, out var floor)) return;
+            Vector3? Ground(Vector3 p) => Ballistics.Scenery(p + Vector3.up * 0.5f, Vector3.down, 1.1f, out var hit) ? hit.point : (Vector3?)null;
+            var cells = FireRules.Spread(floor.point, GrenadeRules.FireRadius, Ground, (a, b) => Ballistics.Clear(a + Vector3.up * 0.3f, b + Vector3.up * 0.3f));
+            var city = Urban.City.Current;
+            bool open = city && !Ballistics.Scenery(floor.point + Vector3.up * 0.5f, Vector3.up, 60f, out _);
+            Fire.Light(cells, FireRules.Lasts(GrenadeRules.FireLasts, open ? WeatherRules.Rain(city.Weather) : 0f), _by, true);
+            Fires.Burst(floor.point);
+            Traces.Leave(floor.point + Vector3.up * 0.15f, new Vector3[0], 0f);
+            if (city) Urban.CityGrass.Burn(city.transform, floor.point, GrenadeRules.FireRadius);
         }
 
         /// <summary>Hôte : une grenade va éclater près de là et se voit ; où elle est.</summary>

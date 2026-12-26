@@ -55,6 +55,68 @@ namespace VRFPS.Tests
             Assert.Greater(FireRules.Away(fire.Cells, bot.transform.position), 0f, "il n'y retourne pas");
         }
 
+        /// <summary>Molotov au clavier : trouvé, allumé, lancé ; il casse au premier choc, brûle, puis s'éteint. Jamais en feu dans la main.</summary>
+        [UnityTest]
+        public IEnumerator Molotov_LitThenThrown_BurnsAndDies()
+        {
+            yield return Open(MatchMode.LastStanding, 1);
+            Assert.AreEqual(0, _g.Left(GrenadeKind.Molotov), "pas dans l'équipement de départ");
+            Assert.IsTrue(_g.ServerGive(GrenadeKind.Molotov));
+            yield return null;
+            Clearing(24f, out var at, out var way);
+            Stand(at);
+            Bots[0].ServerPlace(at + way * 22f, 0f);
+            _p.LookAt(at + way * 0.5f);
+            yield return new WaitForSeconds(0.8f);
+            Shoot("molotov-plastron");
+            _p.LookAt(at + way * 9f + Vector3.up * 0.5f);
+            _p.Grenade(GrenadeKind.Molotov);
+            yield return Wait(() => _g.Holds(HandSide.Left), 3f, "sorti (" + _p.Toast + ")");
+            yield return new WaitForSeconds(0.5f);
+            _p.Aim = true;
+            yield return Wait(() => _p.PinOut, 3f, "allumé");
+            _p.Aim = false;
+            yield return new WaitForSeconds(0.4f);
+            Shoot("molotov-main");
+            Assert.AreEqual(Vitality.Max, _health.Health);
+            Assert.AreEqual(0, Fires.Count, "rien ne brûle avant de le lancer");
+            _p.Fire = true;
+            yield return Wait(() => ThrownGrenade.All.Count == 1, 2f, "parti");
+            _p.Fire = false;
+            yield return Wait(() => Fires.Count == 1, 3f, "cassé, en feu");
+            Assert.AreEqual(0, _g.Left(GrenadeKind.Molotov));
+            var fire = Object.FindAnyObjectByType<Fire>();
+            Assert.That(fire.Left, Is.InRange(7f, 8.1f));
+            Assert.That(fire.Cells.Count, Is.InRange(25, 60));
+            yield return new WaitForSeconds(1.2f);
+            _p.LookAt(fire.transform.position + Vector3.up * 0.5f);
+            Stand(fire.transform.position - way * 6f);
+            yield return new WaitForSeconds(0.3f);
+            Shoot("molotov-feu");
+            yield return Wait(() => Fires.Count == 0, 9f, "éteint");
+            yield return new WaitForSeconds(0.3f);
+            Shoot("molotov-trace");
+        }
+
+        [UnityTest]
+        public IEnumerator Molotov_OnAWall_BurnsTheFloorOnThatSideOnly()
+        {
+            yield return Open(MatchMode.LastStanding, 1);
+            var p = CityOpenings.Get(Enumerable.Range(0, CityOpenings.Count).First(i => CityOpenings.Get(i).Kind == OpeningKind.Window && CityOpenings.Get(i).Foot.y < 2f));
+            // À côté de la fenêtre : le mur plein, de l'extérieur.
+            var wall = City.Center + p.At(p.Width * 0.5f + 0.35f, 1f, 1.5f);
+            ThrownGrenade.Launch(GrenadeKind.Molotov, wall, -p.Out * 9f, _health);
+            yield return Wait(() => Fires.Count == 1, 4f, "en feu");
+            var fire = Object.FindAnyObjectByType<Fire>();
+            // Il peut contourner le coin de la maison, jamais y entrer.
+            foreach (var c in fire.Cells)
+                foreach (var b in City.Current.Plan.Buildings)
+                {
+                    var gap = Quaternion.Inverse(Quaternion.Euler(0f, b.Ground.Yaw, 0f)) * (new Vector3(c.x - City.Center.x - b.Ground.Center.x, 0f, c.z - City.Center.z - b.Ground.Center.y));
+                    Assert.IsFalse(Mathf.Abs(gap.x) < b.Ground.Half.x - 0.3f && Mathf.Abs(gap.z) < b.Ground.Half.y - 0.3f, "le feu ne passe pas le mur : " + gap);
+                }
+        }
+
         [UnityTest]
         public IEnumerator Wreck_BurnsWhoGoesIn()
         {

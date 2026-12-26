@@ -28,7 +28,7 @@ namespace VRFPS.Desktop
 
         static Texture2D s_disc;
         static GUIStyle s_label;
-        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI.", "SOIN", "PLAQUE", "PARLER", "LAMPE", "PENCHER G", "PENCHER D", "COUP", "SIGNALER" };
+        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI.", "SOIN", "PLAQUE", "PARLER", "LAMPE", "PENCHER G", "PENCHER D", "COUP", "SIGNALER", "MOLOTOV" };
         internal static string NameOf(TouchButton b) => Names[(int)b];
         const string PrefKey = "VRFPS.Boutons3", SwappedKey = "VRFPS.Boutons2", OldPrefKey = "VRFPS.Boutons";
         static TouchLayout s_layout;
@@ -95,6 +95,7 @@ namespace VRFPS.Desktop
             Pad.Hide(TouchButton.LeftFire, !Player.TwoGuns);
             Pad.Hide(TouchButton.Frag, !Offered(GrenadeKind.Frag));
             Pad.Hide(TouchButton.Smoke, !Offered(GrenadeKind.Smoke));
+            Pad.Hide(TouchButton.Molotov, !Offered(GrenadeKind.Molotov));
             Pad.Hide(TouchButton.Bandage, !Player.CanCare(CareKind.Bandage));
             Pad.Hide(TouchButton.Plate, !Player.CanCare(CareKind.Plate));
             Pad.Hide(TouchButton.Catch, !Player.HasBoltCatch);
@@ -261,6 +262,7 @@ namespace VRFPS.Desktop
                     case TouchButton.LeftHand: Player.TakeWith(HandSide.Left); break;
                     case TouchButton.Frag: Player.Grenade(GrenadeKind.Frag); break;
                     case TouchButton.Smoke: Player.Grenade(GrenadeKind.Smoke); break;
+                    case TouchButton.Molotov: Player.Grenade(GrenadeKind.Molotov); break;
                     case TouchButton.Reload: Player.ReloadByHand(); break;
                     case TouchButton.Cycle: Player.Cycle(); break;
                     case TouchButton.BackRight: Draw(WeaponLocation.BackRight); break;
@@ -295,7 +297,7 @@ namespace VRFPS.Desktop
             else foreach (var s in Pad.Spots)
             {
                 if (Pad.Hidden(s.Button)) continue;
-                string name = Player.InThrow is GrenadeKind held && s.Button == TouchButton.Fire ? Player.PinOut ? "LANCER" : "GOUPILLE" : Player.InThrow is GrenadeKind own && s.Button == (own == GrenadeKind.Frag ? TouchButton.Frag : TouchButton.Smoke) ? "RANGER" : s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.CanRaise ? "RELEVER" : s.Button == TouchButton.Take && Player.AimedScreen ? "OUVRIR" : s.Button == TouchButton.Talk && !Voice.PlayerVoice.ByPressing ? "MICRO" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : s.Button == TouchButton.Take && !Player.CanTake && Player.CanNail ? "CLOUER" : Names[(int)s.Button];
+                string name = Player.InThrow is GrenadeKind held && s.Button == TouchButton.Fire ? Player.PinOut ? "LANCER" : held == GrenadeKind.Molotov ? "ALLUMER" : "GOUPILLE" : Player.InThrow is GrenadeKind own && s.Button == (own == GrenadeKind.Frag ? TouchButton.Frag : own == GrenadeKind.Smoke ? TouchButton.Smoke : TouchButton.Molotov) ? "RANGER" : s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.CanRaise ? "RELEVER" : s.Button == TouchButton.Take && Player.AimedScreen ? "OUVRIR" : s.Button == TouchButton.Talk && !Voice.PlayerVoice.ByPressing ? "MICRO" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : s.Button == TouchButton.Take && !Player.CanTake && Player.CanNail ? "CLOUER" : Names[(int)s.Button];
                 bool lit = Pad.Holds(s.Button) || (s.Button == TouchButton.Aim && Pad.Aim) || (s.Button == TouchButton.Crouch && Player.Crouch) || (s.Button == TouchButton.LeanLeft && Player.Peek < 0) || (s.Button == TouchButton.LeanRight && Player.Peek > 0);
                 Draw(s, name, lit, HolsterOf(s.Button) is WeaponLocation l ? Player.WeaponIn(l) is WeaponId w ? Short[(int)w] : "ranger" : null);
             }

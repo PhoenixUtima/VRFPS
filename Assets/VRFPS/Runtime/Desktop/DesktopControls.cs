@@ -108,6 +108,7 @@ namespace VRFPS.Desktop
             Player.Care = Held(GameKey.Bandage) ? CareKind.Bandage : Held(GameKey.Plate) ? CareKind.Plate : (CareKind?)null;
             if (Pressed(GameKey.Frag)) Player.Grenade(GrenadeKind.Frag);
             if (Pressed(GameKey.Smoke)) Player.Grenade(GrenadeKind.Smoke);
+            if (Pressed(GameKey.Molotov)) Player.Grenade(GrenadeKind.Molotov);
             if (Pressed(GameKey.Slot1)) Draw(WeaponLocation.BackRight);
             if (Pressed(GameKey.Slot2)) Draw(WeaponLocation.BackLeft);
             if (Pressed(GameKey.Slot3)) Draw(WeaponLocation.Thigh);

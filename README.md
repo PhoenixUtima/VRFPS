@@ -10,7 +10,7 @@ Version : **0.6.9**. À installer depuis les [publications](../../releases/lates
 - **Sept armes** : pistolet, pistolet-mitrailleur, fusil d'assaut, carabine courte, fusil semi-automatique, fusil à pompe, fusil de précision.
   Chargeurs, culasse, pompe et verrou se manœuvrent pour de vrai.
 - **À monter dessus** : point rouge, holo, lunettes ×4 et ×8, vision nocturne, thermique, silencieux, lampe, laser.
-- **Équipement** : grenade, fumigène, bandages, plaques, planches à clouer aux portes et aux fenêtres, sac.
+- **Équipement** : grenade, fumigène, molotov (à trouver en ville), bandages, plaques, planches à clouer aux portes et aux fenêtres, sac.
 - **Villes** : une nouvelle à chaque partie (clairière, hameau, bourg ou ville dense), où l'on entre dans les bâtiments. Portes et fenêtres s'ouvrent
   et se cassent, les meubles se poussent et se renversent. Beau temps, pluie, brouillard ou orage.
 - **Magasin** : les points gagnés en jouant paient des peintures ; armes et équipements de départ sont gratuits pour tous.
@@ -64,6 +64,7 @@ La partie commence dans une salle de préparation : on y prend ses armes, on cho
 | Charger des cartouches | prendre une cartouche à la cartouchière (hanche côté main faible, gâchette latérale), l'approcher de la fenêtre sous le fusil à pompe tenu par l'autre main : elle entre seule ; lâchée près de la cartouchière elle y retourne, ailleurs elle tombe et se ramasse |
 | Changer le mode de tir (coup par coup / rafale / auto) | **A** |
 | Lancer une grenade ou un fumigène | le prendre en haut du plastron ; gâchette principale de cette main, ou l'autre main refermée sur l'anneau : la goupille part ; ouvrir la main en lançant. Goupille en place, il retourne au plastron |
+| Lancer un molotov | pareil, au milieu du plastron ; l'autre main tient un briquet : l'approcher du chiffon et serrer l'allume |
 | Se soigner | bandage ou plaque à la hanche : tenir le bandage contre l'autre avant-bras, la plaque contre la poitrine, jusqu'au bout |
 | Barricader | planches à la ceinture, derrière ; marteau devant : approcher la planche d'une porte ou d'une fenêtre, puis la clouer d'un vrai coup |
 | Lampe ou laser monté sur l'arme | gâchette principale de la main de soutien : allumer, éteindre |
@@ -113,7 +114,7 @@ Toutes les touches se changent dans Réglages, page « Touches ». Celles d'orig
 | A | inventaire |
 | I ou molette enfoncée | voir l'arme de près |
 | T | ôter le viseur |
-| 4 / 5 | sortir une grenade / un fumigène, ou les ranger ; ensuite clic droit : ôter la goupille, clic gauche : lancer |
+| 4 / 5 / 6 | sortir une grenade / un fumigène / un molotov, ou les ranger ; ensuite clic droit : ôter la goupille ou allumer, clic gauche : lancer |
 | H / J (tenues) | bandage / plaque |
 | L | lampe ou laser |
 | N | parler |
