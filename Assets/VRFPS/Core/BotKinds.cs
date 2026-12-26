@@ -3,6 +3,9 @@ namespace VRFPS.Core
     /// <summary>Sorte de bot en survie. Voyage par numéro : ajouter à la fin.</summary>
     public enum BotKind : byte { Soldier, Runner, Marksman, Heavy }
 
+    /// <summary>Adresse des bots, choisie par l'hôte. Jamais leur santé ni leurs balles : une touche garde le même effet.</summary>
+    public enum BotLevel : byte { Easy, Normal, Hard }
+
     /// <summary>Ce qui change d'une sorte à l'autre, et qui vient à quelle vague (calculs purs).</summary>
     public static class BotKinds
     {
@@ -26,7 +29,7 @@ namespace VRFPS.Core
         /// <summary>Tenue (<see cref="OutfitPalette"/>) ; −1 : celle de son numéro.</summary>
         public static int Outfit(BotKind k) => k == BotKind.Runner ? 7 : k == BotKind.Marksman ? 1 : k == BotKind.Heavy ? 4 : -1;
 
-        public static BotSkill Skill(BotKind k)
+        public static BotSkill Skill(BotKind k, BotLevel level = BotLevel.Normal)
         {
             var s = new BotSkill();
             if (k == BotKind.Runner) { s.FirstError = 6f; s.SettledError = 3f; s.BurstMin = 3; s.BurstMax = 6; s.Sight = 45f; }
@@ -37,7 +40,17 @@ namespace VRFPS.Core
                 s.Sight = 90f; s.SideSight = 25f; s.NoticeFar = 2f;
             }
             else if (k == BotKind.Heavy) { s.Reaction = 0.8f; s.BurstMin = 1; s.BurstMax = 2; s.PauseMin = 1f; s.HearDistance = 4f; }
+            if (level == BotLevel.Easy) Tune(s, 1.7f, 1.8f, 1.5f, 0.8f);
+            else if (level == BotLevel.Hard) Tune(s, 0.65f, 0.6f, 0.7f, 1.15f);
             return s;
+        }
+
+        static void Tune(BotSkill s, float slower, float wider, float calmer, float sight)
+        {
+            s.Reaction *= slower; s.NoticeNear *= slower; s.NoticeFar *= slower;
+            s.FirstError *= wider; s.SettledError *= wider;
+            s.SettleSeconds *= calmer; s.PauseMin *= calmer; s.PauseMax *= calmer;
+            s.Sight *= sight; s.SideSight *= sight; s.HearShot *= sight;
         }
     }
 

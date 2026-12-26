@@ -77,7 +77,8 @@ namespace VRFPS.Tests
         public void Inactive_Row_GreyedSoon()
         {
             var m = new TabletMenuModel(true);
-            int r = RowOf(m, SettingId.Map);
+            m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Objets), D, out _, out _);
+            int r = RowOf(m, SettingId.CopiesPerModel);
             Assert.IsFalse(m.Rows(D)[r].Editable);
             Assert.AreEqual("bientôt", m.Rows(D)[r].Hint);
             Assert.IsFalse(m.Press(new TabletButton(TabletButtonKind.Plus, r), D, out _, out _));
@@ -112,7 +113,7 @@ namespace VRFPS.Tests
         [Test]
         public void Pages_HoldValidatedRows()
         {
-            CollectionAssert.AreEqual(new[] { SettingId.Mode, SettingId.Time, SettingId.Weather, SettingId.Bots, SettingId.Map, SettingId.Immersion, SettingId.Voice }, TabletMenuModel.RowsOf(MenuPage.Partie));
+            CollectionAssert.AreEqual(new[] { SettingId.Mode, SettingId.Time, SettingId.Weather, SettingId.Bots, SettingId.BotLevel, SettingId.Immersion, SettingId.Voice }, TabletMenuModel.RowsOf(MenuPage.Partie));
             CollectionAssert.AreEqual(new[] { SettingId.Casings, SettingId.CopiesPerModel, SettingId.DetachedOptics }, TabletMenuModel.RowsOf(MenuPage.Objets));
             Assert.AreEqual(6, TabletMenuModel.RowsOf(MenuPage.Munitions).Count);
             Assert.AreEqual(SettingId.LeftHanded, TabletMenuModel.RowsOf(MenuPage.Joueur)[0]);

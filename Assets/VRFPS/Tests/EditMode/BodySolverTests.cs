@@ -24,6 +24,24 @@ namespace VRFPS.Tests
                 head.position + yaw * new Vector3(-0.22f, -0.75f, -0.12f) * dims.Factor,
                 head.position + yaw * new Vector3(0.22f, -0.75f, -0.12f) * dims.Factor);
 
+        /// <summary>Penché de côté : le buste s'incline vers la tête, les pieds restent où ils étaient, les jambes les touchent.</summary>
+        [Test]
+        public void Aside_TiltsTheTorso_FeetStay([Values(-0.28f, 0.28f)] float aside)
+        {
+            var dims = BodyDims.Reference;
+            var head = new Pose(Eyes + new Vector3(aside, -0.03f, 0f), Quaternion.Euler(0f, 0f, -Mathf.Sign(aside) * 13f));
+            var (l0, r0) = BodySolver.IdealAnkles(Head(), Yaw(0f), Standing, dims, Vector3.zero);
+            var (l1, r1) = BodySolver.IdealAnkles(head, Yaw(0f), Standing - 0.03f, dims, Vector3.zero, aside);
+            Assert.Less(Vector3.ProjectOnPlane(l1 - l0, Vector3.up).magnitude, 0.05f, "pied gauche");
+            Assert.Less(Vector3.ProjectOnPlane(r1 - r0, Vector3.up).magnitude, 0.05f, "pied droit");
+            var p = BodySolver.Solve(head, Yaw(0f), Standing - 0.03f, dims, Eyes, Eyes, aside: aside);
+            float toward = Mathf.Sign(aside);
+            Assert.Greater((p.Torso.position.x - p.Pelvis.position.x) * toward, 0.12f, "épaules du côté où l'on se penche");
+            Assert.Less(Mathf.Abs(p.Pelvis.position.x - Eyes.x), 0.16f, "hanches presque sur place");
+            Assert.Less(Vector3.Distance(p.LeftLeg.Ankle, l1), 0.02f);
+            Assert.Less(Vector3.Distance(p.RightLeg.Ankle, r1), 0.02f);
+        }
+
         [Test]
         public void Shoulders_TurnWithBodyYaw()
         {

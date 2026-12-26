@@ -158,11 +158,14 @@ namespace VRFPS.Net
             return closing;
         }
 
+        bool _leveled;
+
         void Update()
         {
             if (!_nm || !_nm.IsListening || !_nm.IsServer || !MatchRules.SetsBots(_setup.Opposition)) return;
             var settings = SessionSettings.Current;
             if (!settings || !settings.IsSpawned) return;
+            if (!_leveled) { _leveled = true; settings.Request(SettingId.BotLevel, (int)_setup.Level); }
             int want = MatchRules.Bots(_setup, _nm.ConnectedClientsIds.Count);
             if (settings.Values.Get(SettingId.Bots) != want) settings.SetBots(want);
         }

@@ -13,7 +13,8 @@ namespace VRFPS.Core
 
         /// <param name="eyes">Yeux (position et regard).</param>
         /// <param name="feetY">Hauteur du sol sous ce corps.</param>
-        public static bool Ray(Vector3 origin, Vector3 direction, Pose eyes, float feetY, float max, out float distance, out HitZone zone)
+        /// <param name="aside">Écart de la tête penchée de côté (monde) : les jambes restent en arrière, le buste entre les deux.</param>
+        public static bool Ray(Vector3 origin, Vector3 direction, Pose eyes, float feetY, float max, out float distance, out HitZone zone, Vector3 aside = default)
         {
             distance = max;
             zone = HitZone.Torso;
@@ -29,10 +30,11 @@ namespace VRFPS.Core
             var axis = new Vector3(head.x, 0f, head.z);
             float height = Mathf.Max(0.5f, eyes.position.y - feetY);
             float hips = feetY + height * 0.55f, neck = eyes.position.y - HeadRadius - 0.05f;
-            Vector3 At(float y) => axis + Vector3.up * y;
+            Vector3 At(float y) => axis - aside * 0.35f + Vector3.up * y;
+            Vector3 Leg(float y) => axis - aside * 0.9f + Vector3.up * y;
             Take(Sphere(origin, direction, head, HeadRadius), HitZone.Head, ref distance, ref zone);
             Take(Capsule(origin, direction, At(hips), At(Mathf.Max(hips, neck - TorsoRadius)), TorsoRadius), HitZone.Torso, ref distance, ref zone);
-            Take(Capsule(origin, direction, At(feetY + LegsRadius), At(hips), LegsRadius), HitZone.Legs, ref distance, ref zone);
+            Take(Capsule(origin, direction, Leg(feetY + LegsRadius), Leg(hips), LegsRadius), HitZone.Legs, ref distance, ref zone);
             return any;
         }
 

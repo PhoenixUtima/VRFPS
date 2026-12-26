@@ -177,14 +177,14 @@ namespace VRFPS.Core
         /// Nulle, sans à-coup, quand la crosse n'est pas à l'épaule : au-dessus, à côté, à la hanche, ou canon ailleurs que
         /// vers l'avant.
         /// </summary>
-        public static float ShoulderTurn(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, Vector3 chestOffset, StockInput stock)
+        public static float ShoulderTurn(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, Vector3 chestOffset, StockInput stock, float aside = 0f)
         {
             float s = dims.Factor, side = stock.Side == HandSide.Left ? -1f : 1f;
             var butt = Quaternion.Inverse(bodyYaw) * (stock.Butt - head.position);
             // Plaque de couche dans le repère du torse, buste tourné de t degrés vers l'épaule forte.
             Vector3 InTorso(float t)
             {
-                var trunk = SolveTrunk(head, bodyYaw, eyeHeight, dims, side * t);
+                var trunk = SolveTrunk(head, bodyYaw, eyeHeight, dims, side * t, 0f, aside);
                 return Quaternion.Inverse(trunk.TorsoRot) * (butt - trunk.Neck);
             }
             bool Clear(float t) => InTorso(t).z >= dims.TorsoDepth * 0.5f;
@@ -215,12 +215,13 @@ namespace VRFPS.Core
         static float Ramp(float from, float to, float v) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, v));
 
         /// <param name="shoulderTurn">Rotation du buste autour de son axe (degrés), voir <see cref="ShoulderTurn"/>.</param>
+        /// <param name="aside">Tête penchée de côté (m, + à droite) : le buste s'incline, le bassin suit peu, les pieds restent.</param>
         public static BodyPose Solve(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims,
-            Vector3 leftWrist, Vector3 rightWrist, Vector3 chestOffset = default, FeetInput? feet = null, float shoulderTurn = 0f)
+            Vector3 leftWrist, Vector3 rightWrist, Vector3 chestOffset = default, FeetInput? feet = null, float shoulderTurn = 0f, float aside = 0f)
         {
             var eyes = head.position;
             Vector3 W(Vector3 local) => eyes + bodyYaw * local;
-            var trunk = SolveTrunk(head, bodyYaw, eyeHeight, dims, shoulderTurn, PlatePush(chestOffset));
+            var trunk = SolveTrunk(head, bodyYaw, eyeHeight, dims, shoulderTurn, PlatePush(chestOffset), aside);
             if (feet.HasValue)
             {
                 trunk.Neck.y -= feet.Value.Drop;
@@ -243,7 +244,7 @@ namespace VRFPS.Core
             pose.Left = Arm(-1f, pose.Torso, leftWrist, bodyYaw, dims, forward);
             pose.Right = Arm(1f, pose.Torso, rightWrist, bodyYaw, dims, forward);
             float yawDeg = bodyYaw.eulerAngles.y;
-            var ideal = feet.HasValue ? default : IdealAnkles(head, bodyYaw, eyeHeight, dims, chestOffset);
+            var ideal = feet.HasValue ? default : IdealAnkles(head, bodyYaw, eyeHeight, dims, chestOffset, aside);
             var input = feet ?? new FeetInput(ideal.left, ideal.right, yawDeg, yawDeg);
             pose.LeftLeg = Leg(-1f, pose.Pelvis, input.LeftAnkle, yawDeg, input.LeftYaw, input.LeftPitch, dims);
             pose.RightLeg = Leg(1f, pose.Pelvis, input.RightAnkle, yawDeg, input.RightYaw, input.RightPitch, dims);
@@ -258,7 +259,10 @@ namespace VRFPS.Core
             public float Lean, Ratio;
         }
 
-        static Trunk SolveTrunk(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, float turn, float push = 0f)
+        /// <summary>Part de l'écart de la tête, penchée de côté, que prend l'inclinaison du buste ; le reste vient des hanches.</summary>
+        const float AsideByTorso = 0.75f;
+
+        static Trunk SolveTrunk(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, float turn, float push = 0f, float aside = 0f)
         {
             float s = dims.Factor;
             // Inclinaison du torse d'après la tête baissée (dans le repère du corps) et l'accroupissement.
@@ -271,6 +275,13 @@ namespace VRFPS.Core
                 + CrouchLean * Crouch(ratio);
             var rt = Quaternion.Euler(lean, 0f, 0f) * Quaternion.Euler(0f, turn, 0f); // buste tourné autour de son axe
             var rp = Quaternion.Euler(lean * PelvisLeanShare, 0f, 0f);
+
+            if (aside != 0f)
+            {
+                float roll = Mathf.Asin(Mathf.Clamp(aside * AsideByTorso / dims.TorsoLength, -0.6f, 0.6f)) * Mathf.Rad2Deg;
+                rt = Quaternion.Euler(0f, 0f, -roll) * rt;
+                rp = Quaternion.Euler(0f, 0f, -roll * 0.3f) * rp;
+            }
 
             var spine = rt * new Vector3(0f, dims.TorsoLength, 0f);
             float pelvisY = Mathf.Min(dims.PelvisTopStanding * ratio - StandKneeBend * s * ratio - eyeHeight * s,
@@ -298,7 +309,7 @@ namespace VRFPS.Core
         /// devant. Elles ne bougent ni quand la tête se baisse ni en s'accroupissant (le bassin recule, les pieds restent) ;
         /// <see cref="FootPlanter"/> y ramène les pieds plantés.
         /// </summary>
-        public static (Vector3 left, Vector3 right) IdealAnkles(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, Vector3 chestOffset)
+        public static (Vector3 left, Vector3 right) IdealAnkles(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, Vector3 chestOffset, float aside = 0f)
         {
             float s = dims.Factor;
             var rest = Rest(dims, PlatePush(chestOffset));
@@ -308,7 +319,7 @@ namespace VRFPS.Core
             Vector3 Ankle(float side)
             {
                 var hip = rest.Pelvis + rest.PelvisRot * Vector3.Scale(dims.HipFromPelvisTop, new Vector3(side, 1f, 1f));
-                return head.position + bodyYaw * new Vector3(hip.x + moved.x, y, hip.z + moved.z + FootForward * s);
+                return head.position + bodyYaw * new Vector3(hip.x + moved.x - aside, y, hip.z + moved.z + FootForward * s);
             }
             return (Ankle(-1f), Ankle(1f));
         }
@@ -327,10 +338,10 @@ namespace VRFPS.Core
         /// <para>Étui et cartouchière : fixés au bassin. Plastron : plaqué sur le devant du ventre ; en s'accroupissant il
         /// remonte du bassin vers le bas du torse, pour ne pas rentrer dans les cuisses, et il tourne à moitié avec le buste.</para>
         /// </summary>
-        public static BodyAnchors Anchors(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, Vector3 chestOffset = default, float shoulderTurn = 0f)
+        public static BodyAnchors Anchors(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, Vector3 chestOffset = default, float shoulderTurn = 0f, float aside = 0f)
         {
             float s = dims.Factor, push = PlatePush(chestOffset);
-            var t = SolveTrunk(head, bodyYaw, eyeHeight, dims, shoulderTurn, push);
+            var t = SolveTrunk(head, bodyYaw, eyeHeight, dims, shoulderTurn, push, aside);
             var rest = Rest(dims, push);
             Pose World(Vector3 p, Quaternion r) => new Pose(head.position + bodyYaw * p, bodyYaw * r);
 

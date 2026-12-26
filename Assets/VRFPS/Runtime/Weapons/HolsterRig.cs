@@ -44,6 +44,21 @@ namespace VRFPS.Weapons
         readonly NetworkVariable<SessionSettingsNet> _personal = new NetworkVariable<SessionSettingsNet>(
             new SessionSettingsNet(SessionValues.Defaults), NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
+        /// <summary>Tête penchée de côté au clavier ou au doigt (cm, + à droite) : les autres voient le buste s'incliner au lieu d'un pas de côté.</summary>
+        readonly NetworkVariable<sbyte> _asideNet = new NetworkVariable<sbyte>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        float _aside;
+        /// <summary>De combien la tête est penchée de côté (m, + à droite).</summary>
+        public float Aside => _aside;
+
+        /// <summary>Propriétaire : se penche de tant (m).</summary>
+        public void LeanAside(float meters)
+        {
+            if (!IsSpawned || !IsOwner) return;
+            _aside = meters;
+            var cm = (sbyte)Mathf.RoundToInt(meters * 100f);
+            if (cm != _asideNet.Value && (cm == 0 || Mathf.Abs(cm - _asideNet.Value) >= 4)) _asideNet.Value = cm;
+        }
+
         /// <summary>Corps du joueur réglé au menu (main forte, place et sensibilité du plastron et de l'étui).</summary>
         public BodyFit Fit => BodyFit.From(_personal.Value.Values);
         /// <summary>Gaucher (réglage personnel du menu ≡) : étui de cuisse à gauche, vu ainsi par tous.</summary>
@@ -113,7 +128,7 @@ namespace VRFPS.Weapons
             {
                 UpdateYaw();
                 var h = _avatar.Head;
-                return BodySolver.Anchors(new Pose(h.position, h.rotation), BodyYaw, EyeHeight, Dims, Fit.ChestOffset, _body ? _body.ShoulderTurn : 0f);
+                return BodySolver.Anchors(new Pose(h.position, h.rotation), BodyYaw, EyeHeight, Dims, Fit.ChestOffset, _body ? _body.ShoulderTurn : 0f, _aside);
             }
         }
 
@@ -158,6 +173,7 @@ namespace VRFPS.Weapons
         void LateUpdate()
         {
             if (!IsSpawned || !_avatar.Head) return;
+            if (!IsOwner) _aside = Mathf.MoveTowards(_aside, _asideNet.Value * 0.01f, 1.5f * Time.deltaTime);
             var anchors = Anchors;
             PoseThighHolster(anchors.Hips);
             var net = _loadout.Loadout.Value;

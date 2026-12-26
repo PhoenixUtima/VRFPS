@@ -58,6 +58,8 @@ namespace VRFPS.Combat
         public float Veil { get; private set; }
 
         public Pose Eyes => new Pose(_avatar.Head.position, _avatar.Head.rotation);
+        public Vector3 Aside => _posture && _posture.Aside != 0f ? _posture.BodyYaw * new Vector3(_posture.Aside, 0f, 0f) : Vector3.zero;
+        VRFPS.Weapons.HolsterRig _posture;
         public float FeetY => _body && _body.Built ? _body.Pose.FloorY : _avatar.Head.position.y - BodyDims.ReferenceEye;
         public bool Alive => IsSpawned && !_vitality.Out && Ballistics.CombatOn;
 
@@ -67,6 +69,7 @@ namespace VRFPS.Combat
         void Awake()
         {
             _avatar = GetComponent<PlayerAvatar>();
+            _posture = GetComponent<VRFPS.Weapons.HolsterRig>();
             _body = GetComponent<PlayerBody>();
         }
 

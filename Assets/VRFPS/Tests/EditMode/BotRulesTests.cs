@@ -22,6 +22,34 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Ray_Leaning_LegsStayBehind()
+        {
+            var gun = new Vector3(0f, 1.5f, 0f);
+            var aside = new Vector3(0.28f, 0f, 0f);
+            HitZone? At(Vector3 p) => BodyHit.Ray(gun, (p - gun).normalized, Eyes, 0f, 100f, out _, out var z, aside) ? z : (HitZone?)null;
+            Assert.AreEqual(HitZone.Head, At(new Vector3(0f, 1.65f, 10f)));
+            Assert.AreEqual(HitZone.Legs, At(new Vector3(-0.25f, 0.4f, 10f)), "les pieds n'ont pas bougé");
+            Assert.IsNull(At(new Vector3(0f, 0.4f, 10f)), "rien sous la tête");
+        }
+
+        [Test]
+        public void Level_ChangesSkill_NeverHealth()
+        {
+            foreach (BotKind k in System.Enum.GetValues(typeof(BotKind)))
+            {
+                BotSkill easy = BotKinds.Skill(k, BotLevel.Easy), normal = BotKinds.Skill(k), hard = BotKinds.Skill(k, BotLevel.Hard);
+                Assert.Greater(easy.Reaction, normal.Reaction);
+                Assert.Greater(normal.Reaction, hard.Reaction);
+                Assert.Greater(easy.SettledError, normal.SettledError);
+                Assert.Greater(normal.SettledError, hard.SettledError);
+                Assert.Less(easy.Sight, normal.Sight);
+                Assert.Less(normal.Sight, hard.Sight);
+            }
+            Assert.AreEqual((int)BotLevel.Normal, SessionValues.Defaults.Get(SettingId.BotLevel), "comme avant");
+            Assert.IsFalse(SessionRules.IsPersonal(SettingId.BotLevel), "l'hôte décide");
+        }
+
+        [Test]
         public void Ray_Misses_Beside_Above_Behind_AndTooFar()
         {
             var gun = new Vector3(0f, 1.5f, 0f);

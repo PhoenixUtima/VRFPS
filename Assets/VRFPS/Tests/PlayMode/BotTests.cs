@@ -96,6 +96,17 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Menu_ChangesTheirLevel_RightAway()
+        {
+            yield return SetBots(1, true);
+            float before = Bots[0].Skill.Reaction;
+            SessionSettings.Current.Request(SettingId.BotLevel, (int)BotLevel.Hard);
+            yield return null;
+            yield return null;
+            Assert.Less(Bots[0].Skill.Reaction, before);
+        }
+
+        [UnityTest]
         public IEnumerator Bot_HasABody_AGun_AndWalks()
         {
             yield return SetBots(1, true);

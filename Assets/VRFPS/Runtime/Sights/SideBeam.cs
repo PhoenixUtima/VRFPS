@@ -98,7 +98,7 @@ namespace VRFPS.Sights
             }
             var normal = hit.normal;
             foreach (var c in Ballistics.Combatants) // un corps arrête le point ; pas celui de son porteur
-                if (!ReferenceEquals(c, _holder) && c.Alive && BodyHit.Ray(from, way, c.Eyes, c.FeetY, far, out float d, out _)) { far = d; wall = true; normal = -way; }
+                if (!ReferenceEquals(c, _holder) && c.Alive && BodyHit.Ray(from, way, c.Eyes, c.FeetY, far, out float d, out _, c.Aside)) { far = d; wall = true; normal = -way; }
             Point = wall ? from + way * far : (Vector3?)null;
             if (!Dot) return;
             if (!_spot) _spot = MakeSpot();

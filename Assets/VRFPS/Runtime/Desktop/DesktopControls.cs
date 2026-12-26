@@ -52,7 +52,7 @@ namespace VRFPS.Desktop
             {
                 // Souris libre : rien ne bouge ; un clic dans la fenêtre la reprend (sans tirer).
                 Player.Arms[0] = Player.Arms[1] = null;
-                Player.FireOther = false; Player.Throw = null; Player.Care = null; Player.Raising = Player.Nailing = false;
+                Player.FireOther = false; Player.Throw = null; Player.Care = null; Player.Raising = Player.Nailing = false; Player.Peek = 0;
                 Player.Move = Vector2.zero;
                 Player.Fire = Player.Aim = Player.Sprint = false;
                 if (Application.isFocused && mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
@@ -69,7 +69,7 @@ namespace VRFPS.Desktop
             Cursor.lockState = CursorLockMode.None;
             _handsOn = true;
             Player.Arms[0] = Player.Arms[1] = null;
-            Player.FireOther = false; Player.Throw = null; Player.Care = null; Player.Raising = Player.Nailing = false;
+            Player.FireOther = false; Player.Throw = null; Player.Care = null; Player.Raising = Player.Nailing = false; Player.Peek = 0;
             Player.Fire = Player.Aim = Player.Sprint = false;
             Player.Move = Walk(keys, mouse);
             var at = mouse.position.ReadValue();
@@ -94,7 +94,7 @@ namespace VRFPS.Desktop
             if (Player.Frozen)
             {
                 Player.Move = Vector2.zero;
-                Player.Fire = Player.FireOther = Player.Aim = Player.Sprint = false; Player.Throw = null; Player.Care = null; Player.Raising = Player.Nailing = false;
+                Player.Fire = Player.FireOther = Player.Aim = Player.Sprint = false; Player.Throw = null; Player.Care = null; Player.Raising = Player.Nailing = false; Player.Peek = 0;
                 return;
             }
             Player.Move = Walk(keys, mouse);
@@ -102,6 +102,7 @@ namespace VRFPS.Desktop
             Player.Fire = Held(GameKey.Fire);
             Player.Aim = Held(GameKey.Aim) && !Player.TwoGuns;
             Player.FireOther = Held(GameKey.Aim) && Player.TwoGuns; // une arme par main : le bouton de visée tire la seconde
+            Player.Peek = (Held(GameKey.LeanRight) ? 1 : 0) - (Held(GameKey.LeanLeft) ? 1 : 0);
             if (Pressed(GameKey.Crouch)) Player.Crouch = !Player.Crouch;
 
             Player.Throw = Held(GameKey.Frag) ? GrenadeKind.Frag : Held(GameKey.Smoke) ? GrenadeKind.Smoke : (GrenadeKind?)null;

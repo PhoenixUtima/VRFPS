@@ -190,6 +190,22 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Create_BotLevel_GoesRound_AndHidesWithoutBots()
+        {
+            var m = new StartMenuModel();
+            Press(m, StartAction.OpenCreate);
+            Assert.AreEqual(BotLevel.Normal, m.Setup.Level);
+            Press(m, StartAction.BotLevel);
+            Assert.AreEqual(BotLevel.Hard, m.Setup.Level);
+            Press(m, StartAction.Mode, (int)MatchMode.LastStanding);
+            Assert.AreEqual(BotLevel.Hard, m.Setup.Level, "gardé en changeant de mode");
+            Press(m, StartAction.BotLevel);
+            Assert.AreEqual(BotLevel.Easy, m.Setup.Level);
+            Press(m, StartAction.Opposition, (int)Opposition.PlayersOnly);
+            Assert.IsFalse(m.Items.Any(i => i.Action == StartAction.BotLevel));
+        }
+
+        [Test]
         public void Create_KeepsWhatIsChosen()
         {
             var m = new StartMenuModel();

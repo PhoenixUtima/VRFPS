@@ -60,7 +60,7 @@ namespace VRFPS.Core
 
         static readonly SettingId[][] PageRows =
         {
-            new[] { SettingId.Mode, SettingId.Time, SettingId.Weather, SettingId.Bots, SettingId.Map, SettingId.Immersion, SettingId.Voice },
+            new[] { SettingId.Mode, SettingId.Time, SettingId.Weather, SettingId.Bots, SettingId.BotLevel, SettingId.Immersion, SettingId.Voice },
             new[] { SettingId.PistolMags, SettingId.RifleMags, SettingId.SniperMags, SettingId.Shells, SettingId.DroppedMags, SettingId.DroppedDelay },
             new[] { SettingId.Casings, SettingId.CopiesPerModel, SettingId.DetachedOptics },
             new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach,

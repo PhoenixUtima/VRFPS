@@ -152,13 +152,14 @@ namespace VRFPS.Net
             float eye = _height ? _height.EyeHeight : HolsterLayout.StandingEyeHeight;
             var chest = _holsters ? _holsters.Fit.ChestOffset : Vector3.zero;
             var head = new UnityEngine.Pose(_avatar.Head.position, _avatar.Head.rotation);
-            var (idealL, idealR) = BodySolver.IdealAnkles(head, yaw, eye, dims, chest);
+            float aside = _holsters ? _holsters.Aside : 0f;
+            var (idealL, idealR) = BodySolver.IdealAnkles(head, yaw, eye, dims, chest, aside);
             _feet = FootPlanter.Update(_feet, idealL, idealR, yaw.eulerAngles.y, Time.deltaTime, dims.Factor);
             // Lissé : une arme dégainée, épaulée ou lâchée ne fait pas sauter le buste.
-            float turn = StockAtShoulder() is StockInput stock ? BodySolver.ShoulderTurn(head, yaw, eye, dims, chest, stock) : 0f;
+            float turn = StockAtShoulder() is StockInput stock ? BodySolver.ShoulderTurn(head, yaw, eye, dims, chest, stock, aside) : 0f;
             _shoulderTurn = Mathf.Lerp(_shoulderTurn, turn, 1f - Mathf.Exp(-ShoulderTurnSmoothing * Time.deltaTime));
             var pose = BodySolver.Solve(head, yaw, eye, dims, GloveWrist(left), GloveWrist(right), chest,
-                FeetInput.From(_feet, dims.Factor), _shoulderTurn);
+                FeetInput.From(_feet, dims.Factor), _shoulderTurn, aside);
             Apply(pose, dims, owner, _bag && _bag.SeenOpen);
         }
 

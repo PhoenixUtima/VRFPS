@@ -48,6 +48,7 @@ namespace VRFPS.Combat
 
         readonly Vitality _vitality = new Vitality();
         BotSkill _skill = new BotSkill();
+        BotLevel _level = BotLevel.Normal;
         readonly List<Vector3> _points = new List<Vector3>(), _normals = new List<Vector3>();
         readonly List<byte> _kinds = new List<byte>();
         BotBrain _brain;
@@ -107,7 +108,7 @@ namespace VRFPS.Combat
             if (_kind.Value != (byte)kind || _brain == null)
             {
                 _kind.Value = (byte)kind;
-                _skill = BotKinds.Skill(kind);
+                _skill = BotKinds.Skill(kind, _level);
                 _brain = null;
             }
             Take(BotKinds.Arm(kind));
@@ -123,6 +124,18 @@ namespace VRFPS.Combat
             for (int i = 0; i < BotKinds.Plates(Kind); i++) _vitality.AddPlate();
             _healed = false;
         }
+
+        /// <summary>L'hôte a changé leur niveau : tout de suite, même en plein combat.</summary>
+        void Train()
+        {
+            var level = (BotLevel)VRFPS.Session.SessionSettings.CurrentValues.Get(SettingId.BotLevel);
+            if (level == _level) return;
+            _level = level;
+            _skill = BotKinds.Skill(Kind, level);
+            _brain = new BotBrain(WeaponCatalog.Get(Weapon), _skill, 31 * _number.Value + 7);
+        }
+        /// <summary>Son adresse du moment (hôte).</summary>
+        public BotSkill Skill => _skill;
 
         void Take(WeaponId weapon)
         {
@@ -243,6 +256,7 @@ namespace VRFPS.Combat
         void Update()
         {
             if (!IsSpawned || !IsServer) return;
+            Train();
             float now = Time.time;
             if (_down.Value)
             {

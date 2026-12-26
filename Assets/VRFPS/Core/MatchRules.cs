@@ -24,11 +24,14 @@ namespace VRFPS.Core
         public MatchMode Mode { get; }
         /// <summary>Mêlée : combien de fois on revient.</summary>
         public int Returns { get; }
+        /// <summary>Adresse des bots au départ ; l'hôte la change ensuite au menu ≡.</summary>
+        public BotLevel Level { get; }
 
         /// <summary>Un mode de jeu se joue en ville, avec des adversaires ; la survie, tous contre les bots.</summary>
         public MatchSetup(Opposition opposition, int places, MatchAccess access, MatchMap map = MatchMap.Range,
-            MatchMode mode = MatchMode.Free, int returns = 2)
+            MatchMode mode = MatchMode.Free, int returns = 2, BotLevel level = BotLevel.Normal)
         {
+            Level = level;
             if (mode != MatchMode.Free)
             {
                 if (map == MatchMap.Range) map = MatchMap.AnyCity;
@@ -43,15 +46,15 @@ namespace VRFPS.Core
         }
 
         public MatchSetup With(Opposition? opposition = null, int? places = null, MatchAccess? access = null, MatchMap? map = null,
-            MatchMode? mode = null, int? returns = null) =>
-            new MatchSetup(opposition ?? Opposition, places ?? Places, access ?? Access, map ?? Map, mode ?? Mode, returns ?? Returns);
+            MatchMode? mode = null, int? returns = null, BotLevel? level = null) =>
+            new MatchSetup(opposition ?? Opposition, places ?? Places, access ?? Access, map ?? Map, mode ?? Mode, returns ?? Returns, level ?? Level);
 
         /// <summary>Le stand, 10 places, sur ce PC.</summary>
         public static MatchSetup Range => new MatchSetup(Opposition.Range, MatchRules.MaxPlaces, MatchAccess.Solo);
 
-        public bool Equals(MatchSetup o) => Opposition == o.Opposition && Places == o.Places && Access == o.Access && Map == o.Map && Mode == o.Mode && Returns == o.Returns;
+        public bool Equals(MatchSetup o) => Opposition == o.Opposition && Places == o.Places && Access == o.Access && Map == o.Map && Mode == o.Mode && Returns == o.Returns && Level == o.Level;
         public override bool Equals(object obj) => obj is MatchSetup o && Equals(o);
-        public override int GetHashCode() => ((((int)Opposition * 31 + Places) * 31 + (int)Access) * 31 + (int)Map) * 31 + (int)Mode * 10 + Returns;
+        public override int GetHashCode() => ((((int)Opposition * 31 + Places) * 31 + (int)Access) * 31 + (int)Map) * 31 + ((int)Mode * 10 + Returns) * 3 + (int)Level;
     }
 
     /// <summary>Places, bots et camps (calculs purs, tenus par l'hôte).</summary>

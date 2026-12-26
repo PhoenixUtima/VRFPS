@@ -16,6 +16,7 @@ namespace VRFPS.Desktop
             Throw = null;
             Care = null;
             Raising = Nailing = false;
+            Peek = 0;
         }
 
         float _screenAt;

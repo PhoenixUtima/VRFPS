@@ -12,6 +12,8 @@ namespace VRFPS.Combat
     {
         Pose Eyes { get; }
         float FeetY { get; }
+        /// <summary>Tête penchée de côté par rapport aux pieds (monde).</summary>
+        Vector3 Aside => Vector3.zero;
         /// <summary>En jeu : ni à terre, ni hors combat (un joueur au stand sans bots ne l'est pas).</summary>
         bool Alive { get; }
         bool IsBot { get; }
@@ -104,7 +106,7 @@ namespace VRFPS.Combat
             ICombatant body = null;
             var zone = HitZone.Torso;
             foreach (var c in s_all) // un allié n'arrête pas la balle
-                if (c != shooter && c.Alive && Enemies(shooter, c) && BodyHit.Ray(origin, direction, c.Eyes, c.FeetY, reach, out float d, out var z))
+                if (c != shooter && c.Alive && Enemies(shooter, c) && BodyHit.Ray(origin, direction, c.Eyes, c.FeetY, reach, out float d, out var z, c.Aside))
                 {
                     reach = d;
                     zone = z;

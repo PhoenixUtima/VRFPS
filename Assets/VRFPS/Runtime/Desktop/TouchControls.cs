@@ -28,7 +28,7 @@ namespace VRFPS.Desktop
 
         static Texture2D s_disc;
         static GUIStyle s_label;
-        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI.", "SOIN", "PLAQUE", "PARLER", "LAMPE" };
+        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI.", "SOIN", "PLAQUE", "PARLER", "LAMPE", "PENCHER G", "PENCHER D" };
         internal static string NameOf(TouchButton b) => Names[(int)b];
         const string PrefKey = "VRFPS.Boutons3", SwappedKey = "VRFPS.Boutons2", OldPrefKey = "VRFPS.Boutons";
         static TouchLayout s_layout;
@@ -246,6 +246,7 @@ namespace VRFPS.Desktop
             }
             if (_grabbing.HasValue) { _grabbing = null; Player.PointerHeld = false; } // geste fini de lui-même, doigt encore posé
             Player.Sprint = Pad.Run;
+            if (Pad.Run) Player.Peek = 0;
             Player.Fire = Pad.Fire;
             if (Player.TwoGuns) Pad.Aim = false;
             Player.Aim = Pad.Aim;
@@ -267,6 +268,8 @@ namespace VRFPS.Desktop
                     case TouchButton.Catch: Player.BoltCatch(); break;
                     case TouchButton.Unmount: Player.RemoveOptic(); break;
                     case TouchButton.Light: Player.SwitchSide(); break;
+                    case TouchButton.LeanLeft: Player.Peek = Player.Peek < 0 ? 0 : -1; break;
+                    case TouchButton.LeanRight: Player.Peek = Player.Peek > 0 ? 0 : 1; break;
                     case TouchButton.Menu: Player.Menu(); break;
                 }
         }
@@ -286,7 +289,7 @@ namespace VRFPS.Desktop
             {
                 if (Pad.Hidden(s.Button)) continue;
                 string name = s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.CanRaise ? "RELEVER" : s.Button == TouchButton.Take && Player.AimedScreen ? "OUVRIR" : s.Button == TouchButton.Talk && !Voice.PlayerVoice.ByPressing ? "MICRO" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : s.Button == TouchButton.Take && !Player.CanTake && Player.CanNail ? "CLOUER" : Names[(int)s.Button];
-                bool lit = Pad.Holds(s.Button) || (s.Button == TouchButton.Aim && Pad.Aim) || (s.Button == TouchButton.Crouch && Player.Crouch);
+                bool lit = Pad.Holds(s.Button) || (s.Button == TouchButton.Aim && Pad.Aim) || (s.Button == TouchButton.Crouch && Player.Crouch) || (s.Button == TouchButton.LeanLeft && Player.Peek < 0) || (s.Button == TouchButton.LeanRight && Player.Peek > 0);
                 Draw(s, name, lit, HolsterOf(s.Button) is WeaponLocation l ? Player.WeaponIn(l) is WeaponId w ? Short[(int)w] : "ranger" : null);
             }
             if (Pad.Stick is (Vector2 center, Vector2 thumb))

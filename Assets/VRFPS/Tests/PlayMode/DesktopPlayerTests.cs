@@ -157,6 +157,46 @@ namespace VRFPS.Tests
             yield return Wait(() => Mathf.Abs(cam.fieldOfView - DesktopPlayer.FilmFov) < 0.1f, 2f, "champ rendu");
         }
 
+        /// <summary>Penché : la tête va de côté, les pieds restent, les autres le sauront ; courir redresse, un mur arrête.</summary>
+        [UnityTest]
+        public IEnumerator Lean_MovesTheHead_NotTheFeet()
+        {
+            var rig = PlayerAvatar.Local.GetComponent<HolsterRig>();
+            var body = PlayerAvatar.Local.GetComponent<PlayerBody>();
+            var cc = UnityEngine.Object.FindAnyObjectByType<CharacterController>();
+            yield return new WaitForSeconds(0.3f);
+            var eye = _p.Eye.position;
+            var feet = body.Pose.LeftLeg.Ankle;
+            var center = cc.transform.TransformPoint(cc.center);
+            var right = Vector3.ProjectOnPlane(_p.Eye.rotation * Vector3.right, Vector3.up).normalized;
+            foreach (int side in new[] { 1, -1 })
+            {
+                _p.Peek = side;
+                yield return new WaitForSeconds(0.6f);
+                Assert.AreEqual(DesktopPlayer.LeanOut * side, Vector3.Dot(_p.Eye.position - eye, right), 0.03f, "tête de côté");
+                Assert.AreEqual(DesktopPlayer.LeanOut * side, rig.Aside, 0.01f);
+                Assert.Less(Vector3.ProjectOnPlane(cc.transform.TransformPoint(cc.center) - center, Vector3.up).magnitude, 0.03f, "corps sur place");
+                Assert.Less(Vector3.ProjectOnPlane(body.Pose.LeftLeg.Ankle - feet, Vector3.up).magnitude, 0.12f, "pied sur place");
+            }
+            _p.Move = Vector2.up;
+            _p.Sprint = true;
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual(0f, _p.Peeking, 0.01f, "courir redresse");
+            _p.Move = Vector2.zero;
+            _p.Sprint = false;
+            yield return new WaitForSeconds(0.4f);
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.localScale = new Vector3(0.1f, 3f, 3f);
+            wall.transform.SetPositionAndRotation(_p.Eye.position + right * (_p.Peeking * -DesktopPlayer.LeanOut + 0.30f), Quaternion.LookRotation(Vector3.Cross(right, Vector3.up)));
+            Physics.SyncTransforms();
+            _p.Peek = 1;
+            yield return new WaitForSeconds(0.5f);
+            // Le mur repousse aussi un peu le corps : seule compte la place gardée devant lui.
+            Assert.Less(_p.Peeking, 0.95f, "le mur arrête la tête");
+            Assert.Greater(Vector3.Dot(wall.transform.position - _p.Eye.position, right) - 0.05f, 0.13f, "jamais dans le mur");
+            UnityEngine.Object.Destroy(wall);
+        }
+
         [UnityTest]
         public IEnumerator Run_GoesTwiceAsFast_ButNotWhileAiming()
         {

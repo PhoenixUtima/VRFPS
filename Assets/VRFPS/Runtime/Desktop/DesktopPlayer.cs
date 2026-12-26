@@ -132,7 +132,8 @@ namespace VRFPS.Desktop
         /// <summary>Posé à une nouvelle place : il regarde droit devant, comme elle est tournée.</summary>
         public void FaceAhead()
         {
-            _yaw = _pitch = _lastYaw = 0f;
+            _yaw = _pitch = _lastYaw = _peek = 0f;
+            Peek = 0;
             _lookBefore = Vector2.zero;
             ApplyHead();
         }
@@ -301,6 +302,7 @@ namespace VRFPS.Desktop
             _eyes = Mathf.MoveTowards(_eyes, Crouch || Raising ? CrouchedEyes : StandingEyes, CrouchSpeed * dt);
             var bob = _avatar && !_frozen && !Preferences.Steady ? Vector2.Scale(_body.Feet.Bob, ScreenBob) * Mathf.Lerp(1f, 0.2f, _aim) : Vector2.zero;
             _bob = Vector2.MoveTowards(_bob, bob, 1.4f * dt);
+            StepLean(dt);
             StepArms(dt);
             StepReach(dt);
             StepScatter(dt);
@@ -346,8 +348,8 @@ namespace VRFPS.Desktop
 
         void ApplyHead()
         {
-            _inputs.Head.localPosition = new Vector3(0f, _eyes, 0f) + Quaternion.Euler(0f, _yaw, 0f) * (Vector3)_bob;
-            _inputs.Head.localRotation = Quaternion.Euler(_pitch, _yaw, -_bob.x * BobRoll + _lean);
+            _inputs.Head.localPosition = new Vector3(0f, _eyes - Mathf.Abs(_peek) * LeanDrop, 0f) + Quaternion.Euler(0f, _yaw, 0f) * new Vector3(_bob.x + _peek * LeanOut, _bob.y, 0f);
+            _inputs.Head.localRotation = Quaternion.Euler(_pitch, _yaw, -_bob.x * BobRoll + _lean - _peek * (Preferences.Steady ? SteadyLeanRoll : LeanRoll));
         }
 
         void PoseWeapon()

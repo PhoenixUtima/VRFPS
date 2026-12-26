@@ -6,7 +6,7 @@ namespace VRFPS.Core
     public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
     public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Shop }
@@ -193,6 +193,7 @@ namespace VRFPS.Core
                     Change(Setup.With(map: (MatchMap)it.Index, mode: it.Index == (int)MatchMap.Range ? MatchMode.Free : Setup.Mode));
                     break;
                 case StartAction.Mode: Change(Setup.With(mode: (MatchMode)it.Index)); break;
+                case StartAction.BotLevel: Change(Setup.With(level: (BotLevel)(((int)Setup.Level + 1) % SessionRules.LevelNames.Length))); break;
                 case StartAction.Returns: Change(Setup.With(returns: Setup.Returns + it.Index)); break;
                 case StartAction.Launch: return StartOrder.Host;
                 case StartAction.Key: Type(JoinCode.Alphabet[it.Index].ToString()); break;
@@ -310,12 +311,15 @@ namespace VRFPS.Core
             Button(StartAction.Places, "+", -0.17f, -0.17f, 0.11f, h, 0.7f, 1, enabled: Setup.Places < MatchRules.MaxPlaces);
             if (Setup.Mode == MatchMode.LastStanding)
             {
-                Words("Retours", 0.17f, -0.17f, 0.3f, 0.45f);
-                Button(StartAction.Returns, "-", 0.38f, -0.17f, 0.11f, h, 0.7f, -1, enabled: Setup.Returns > 0);
-                Words(Setup.Returns.ToString(), 0.51f, -0.17f, 0.14f, 0.65f);
-                Button(StartAction.Returns, "+", 0.64f, -0.17f, 0.11f, h, 0.7f, 1, enabled: Setup.Returns < MatchModes.MaxReturns);
+                Words("Retours", 0.015f, -0.17f, 0.2f, 0.42f);
+                Button(StartAction.Returns, "-", 0.17f, -0.17f, 0.1f, h, 0.7f, -1, enabled: Setup.Returns > 0);
+                Words(Setup.Returns.ToString(), 0.265f, -0.17f, 0.1f, 0.6f);
+                Button(StartAction.Returns, "+", 0.36f, -0.17f, 0.1f, h, 0.7f, 1, enabled: Setup.Returns < MatchModes.MaxReturns);
             }
-            else Words(MatchRules.FillsWithBots(Setup.Opposition) ? "les places vides sont des bots" : "sans bots", 0.35f, -0.17f, 0.9f, 0.4f);
+            else Words(MatchRules.FillsWithBots(Setup.Opposition) ? "places vides : des bots" : "sans bots", 0.15f, -0.17f, 0.5f, 0.36f);
+            // Un appui passe au niveau suivant.
+            if (MatchRules.FillsWithBots(Setup.Opposition))
+                Button(StartAction.BotLevel, "Bots : " + SessionRules.LevelNames[(int)Setup.Level].ToLowerInvariant(), 0.62f, -0.17f, 0.39f, h, 0.42f);
             Words("Ouverte à", LabelX, -0.27f, 0.34f, 0.45f);
             for (int i = 0; i < 3; i++)
                 Button(StartAction.Access, MatchRules.Name((MatchAccess)i), -0.28f + i * 0.43f, -0.27f, 0.41f, h, 0.45f, i, (int)Setup.Access == i);
@@ -377,12 +381,13 @@ namespace VRFPS.Core
         void LayoutControls()
         {
             const int perColumn = (KeyChoices.Count + 1) / 2;
+            const float step = 0.735f / (perColumn - 1);
             Words(Listening < 0 ? "Touches" : "Appuie sur une touche ou un bouton de souris (Échap : garder)", 0f, 0.455f, 1.6f, Listening < 0 ? 0.65f : 0.42f);
             for (int i = 0; i < KeyChoices.Count; i++)
             {
-                float x = i < perColumn ? -0.42f : 0.42f, y = 0.376f - i % perColumn * 0.0565f;
+                float x = i < perColumn ? -0.42f : 0.42f, y = 0.376f - i % perColumn * step;
                 Words(KeyChoices.Names[i], x - 0.19f, y, 0.42f, 0.38f);
-                Button(StartAction.Bind, Listening == i ? "…" : KeyName(i), x + 0.215f, y, 0.36f, 0.054f, 0.37f, i, Listening == i);
+                Button(StartAction.Bind, Listening == i ? "…" : KeyName(i), x + 0.215f, y, 0.36f, step - 0.0025f, 0.37f, i, Listening == i);
             }
             Button(StartAction.Back, "Retour", -0.36f, -0.44f, 0.6f, 0.10f, 0.55f);
             Button(StartAction.ResetKeys, "Remettre d'origine", 0.36f, -0.44f, 0.6f, 0.10f, 0.5f);
