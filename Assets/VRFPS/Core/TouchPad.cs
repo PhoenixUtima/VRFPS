@@ -81,8 +81,8 @@ namespace VRFPS.Core
             Right(TouchButton.Crouch, 0.10f, 0.13f, 0.08f);
             Right(TouchButton.Cycle, 0.28f, 0.10f, 0.06f);
             Right(TouchButton.Thigh, 0.09f, 0.90f, 0.06f);
-            Right(TouchButton.BackLeft, 0.23f, 0.90f, 0.06f);
-            Right(TouchButton.BackRight, 0.37f, 0.90f, 0.06f);
+            Right(TouchButton.BackRight, BackNear, 0.90f, 0.06f); // le dos droit à droite, le gauche à gauche
+            Right(TouchButton.BackLeft, BackFar, 0.90f, 0.06f);
             for (int i = 0; i < Rare.Length; i++) Left(Rare[i], 0.09f + 0.12f * i, RareHeight, 0.05f);
             Left(TouchButton.LeftHand, 0.10f, 0.56f, 0.068f);
             Left(TouchButton.LeftFire, 0.28f, 0.56f, 0.08f);
@@ -109,6 +109,24 @@ namespace VRFPS.Core
                 var own = choice[Rare[i]];
                 choice.Set(Rare[i], new Vector2(own.x + safe.width / safe.height - 2f * (0.09f + 0.12f * i), own.y), own.z);
             }
+        }
+
+        const float BackNear = 0.23f, BackFar = 0.37f;
+
+        /// <summary>Places gardées par une version d'avant la 0.6.2, où DOS D et DOS G étaient échangés : déplacés par le joueur, ils restent où il les a mis.</summary>
+        public static void FromSwapped(TouchLayout choice)
+        {
+            if (choice[TouchButton.BackLeft] == Vector3.forward && choice[TouchButton.BackRight] == Vector3.forward) return;
+            void Shift(TouchButton b, float by) { var own = choice[b]; choice.Set(b, new Vector2(own.x + by, own.y), own.z); }
+            Shift(TouchButton.BackLeft, BackFar - BackNear);
+            Shift(TouchButton.BackRight, BackNear - BackFar);
+        }
+
+        /// <summary>Un bouton montré est sous ce doigt.</summary>
+        public bool OnButton(Vector2 at)
+        {
+            foreach (var s in _spots) if (!Hidden(s.Button) && Vector2.Distance(at, s.Center) < s.Radius * 1.15f) return true;
+            return false;
         }
 
         /// <summary>Bouton qui ne sert pas maintenant : ni dessiné ni touché. Un doigt déjà posé dessus le garde.</summary>

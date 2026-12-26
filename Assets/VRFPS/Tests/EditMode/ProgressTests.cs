@@ -13,7 +13,7 @@ namespace VRFPS.Tests
         {
             var p = new Progress();
             for (int i = 0; i < 5; i++) p.Earn(400);
-            Assert.IsTrue(p.Buy("depart-soigneur", 250));
+            Assert.IsTrue(p.Buy("teintes-vives", 250));
             Assert.IsTrue(p.Buy("motif-tigre", 300));
             Assert.IsTrue(p.Choose("depart-soigneur"));
             p.SetPaint("Rifle", new PaintJob(0).With(PaintZone.Stock, 7, 3).With(PaintZone.Body, 18, 0));
@@ -25,7 +25,7 @@ namespace VRFPS.Tests
         {
             var p = Progress.Read(Rich().Write());
             Assert.AreEqual((1450, 2000, 5, "depart-soigneur"), (p.Points, p.Earned, p.Matches, p.Kit));
-            CollectionAssert.AreEquivalent(new[] { "depart-soigneur", "motif-tigre" }, p.Owned);
+            CollectionAssert.AreEquivalent(new[] { "teintes-vives", "motif-tigre" }, p.Owned);
             var job = p.Paint("Rifle");
             Assert.AreEqual((7, 3, 18, 0), (job.Color(PaintZone.Stock), job.Pattern(PaintZone.Stock), job.Color(PaintZone.Body), job.Color(PaintZone.Guard)));
             Assert.AreEqual(Rich().Write(), p.Write());
@@ -64,7 +64,8 @@ namespace VRFPS.Tests
             var p = new Progress();
             Assert.IsFalse(p.Buy("motif-tigre", 300));
             p.Earn(310);
-            Assert.IsFalse(p.Choose("depart-soigneur"), "pas à lui");
+            Assert.IsFalse(p.Choose("motif-tigre"), "pas un équipement");
+            Assert.IsTrue(p.Choose("depart-soigneur"), "gratuit pour tous");
             Assert.IsTrue(p.Buy("motif-tigre", 300));
             Assert.IsFalse(p.Buy("motif-tigre", 0));
             Assert.AreEqual((10, 310), (p.Points, p.Earned));
@@ -80,16 +81,17 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void SoldWeapons_AreLockedUntilBought_TheOthersNever()
+        public void WhatHelpsInCombat_IsFree_AndRefundedOnce()
         {
+            // Progression d'avant la 0.6.2 : une arme et un équipement payés.
             var p = new Progress();
-            foreach (var w in WeaponCatalog.All)
-                Assert.AreEqual(w.Id != WeaponId.Dmr && w.Id != WeaponId.Carbine, ShopRules.HasWeapon(p, w.Id), w.Id.ToString());
-            var g = ShopRules.Selling(WeaponId.Carbine);
-            p.Earn(g.Price);
-            Assert.IsTrue(p.Buy(g.Id, g.Price));
-            Assert.IsTrue(ShopRules.HasWeapon(p, WeaponId.Carbine));
-            Assert.IsFalse(ShopRules.HasWeapon(p, WeaponId.Dmr));
+            p.Earn(1000);
+            Assert.IsTrue(p.Buy("arme-carabine", 700));
+            Assert.IsTrue(p.Buy("depart-soigneur", 250));
+            p = Progress.Read(p.Write());
+            Assert.AreEqual((1000, 1000), (p.Points, p.Earned), "tout est rendu");
+            Assert.AreEqual(0, p.Owned.Count);
+            Assert.AreEqual(1000, Progress.Read(p.Write()).Points, "une seule fois");
         }
 
         [Test]
@@ -98,7 +100,9 @@ namespace VRFPS.Tests
             Assert.AreEqual(ShopRules.All.Length, ShopRules.All.Select(g => g.Id).Distinct().Count());
             foreach (var g in ShopRules.All)
             {
-                Assert.That(g.Price, Is.InRange(50, 1500), g.Id);
+                if (g.Kind == GoodsKind.Kit) Assert.AreEqual(0, g.Price, "rien qui aide en combat ne se paie");
+                else Assert.That(g.Price, Is.InRange(50, 1500), g.Id);
+                Assert.AreNotEqual(GoodsKind.Weapon, g.Kind, "les armes sont à tout le monde");
                 Assert.IsNotEmpty(g.About);
                 Assert.IsFalse(g.Id.Contains("=") || g.Id.Contains("\n") || g.Id.Contains(" "), g.Id);
                 if (g.Kind == GoodsKind.Kit) Assert.AreNotEqual(default(StartKit), ShopRules.KitOf(g.Id), g.Id);

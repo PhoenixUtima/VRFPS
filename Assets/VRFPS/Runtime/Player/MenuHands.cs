@@ -4,6 +4,7 @@ using Unity.Netcode;
 using UnityEngine;
 using VRFPS.Audio;
 using VRFPS.Core;
+using VRFPS.Desktop;
 using VRFPS.Net;
 using VRFPS.Session;
 using VRFPS.UI;
@@ -93,6 +94,7 @@ namespace VRFPS.Player
         public void Toggle()
         {
             if (!Tablet) return;
+            if (FlatMenu.IsOpen && !Tablet.IsOpen) { FlatMenu.Current.Close(); return; } // une autre page est ouverte
             if (Tablet.IsOpen)
             {
                 Tablet.Close();
@@ -113,6 +115,7 @@ namespace VRFPS.Player
         public void OpenOn(PointerScreen screen)
         {
             if (!Tablet || !screen || (Tablet.IsOpen && Tablet.DockedOn == screen)) return;
+            if (FlatMenu.Current) { Open(); return; }
             SetRights();
             Tablet.DockOn(screen);
             Sfx.Play2D(SoundId.MenuOpen);
@@ -127,6 +130,12 @@ namespace VRFPS.Player
             if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up); // regard à la verticale
             fwd.Normalize();
             SetRights();
+            if (FlatMenu.Current) // au clavier et au téléphone : à plat, on clique dessus
+            {
+                FlatMenu.Current.Show(Tablet);
+                Sfx.Play2D(SoundId.MenuOpen);
+                return;
+            }
             Tablet.OpenAt(new Pose(head.position + fwd * (HudEye.Centered ? ScreenOpenDistance : OpenDistance), Quaternion.LookRotation(fwd, Vector3.up)));
             Sfx.Play2D(SoundId.MenuOpen);
         }
@@ -136,7 +145,7 @@ namespace VRFPS.Player
             if (!IsSpawned || !IsOwner || !Tablet || !Tablet.IsOpen) return;
             SetRights();
             // Sur l'écran des scores, on la vise de loin : seule la tablette flottante se ferme quand on s'éloigne.
-            bool walkedAway = !Tablet.DockedOn && Vector3.Distance(_avatar.Head.position, Tablet.transform.position) > AutoCloseDistance;
+            bool walkedAway = !Tablet.DockedOn && !Tablet.Flat && Vector3.Distance(_avatar.Head.position, Tablet.transform.position) > AutoCloseDistance;
             if (Tablet.Model.CloseRequested || walkedAway)
             {
                 Tablet.Close();

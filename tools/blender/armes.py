@@ -1,7 +1,12 @@
 """Armes : dessin à nous, cotes des vraies (docs/da/recherche-realisme.md). blender --background --python armes.py -- <arme…> [essai]"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import atelier
 from atelier import *
+
+# Noyer huilé : le nom finit par le sens du fil.
+for _a in 'yz':
+    LOOKS['noyer.' + _a] = dict(color=(0.118, 0.052, 0.024), metal=0.0, rough=0.42, wood=_a, grain=0.00012, scale=1500, wear=0.30, worn=(0.20, 0.105, 0.052), grainy=0.55, var=0.20, scratch=0.25)
 
 
 ID = 'Rifle'
@@ -92,7 +97,7 @@ def flash_hider(by, mz, seg=28):
 
 # ---------- Famille du fusil d'assaut ----------
 
-def rifle(guard_end, mz, poly='poly', grip='grip'):
+def rifle(guard_end, mz, poly='poly', grip='grip', style=None):
     by, ry, rear, fr = 0.074, 0.101, -0.080, 0.127
     out = []
     # Carcasse supérieure : flancs plats, épaules arrondies sous le rail, creuse autour de la fenêtre.
@@ -108,7 +113,7 @@ def rifle(guard_end, mz, poly='poly', grip='grip'):
     out.append(bevel(defl, 0.0012, 2))
     fa = [lathe([(-0.0300, 0), (-0.0300, 0.0056), (-0.0292, 0.0064), (0.004, 0.0064), (0.010, 0.0040), (0.010, 0)], (0.0126, 0.0805, -0.024), rot=(0, 14, 0), seg=22, mat='metal'),
           lathe([(-0.0385, 0), (-0.0385, 0.0040), (-0.0375, 0.0050), (-0.0325, 0.0050), (-0.0315, 0.0040), (-0.0300, 0.0036), (-0.029, 0.0036), (-0.029, 0)], (0.0126, 0.0805, -0.024), rot=(0, 14, 0), seg=18)]
-    out += fa
+    if style != 'courte': out += fa
     # Volet de la fenêtre, ouvert : tôle emboutie, axe, ressort.
     door = bevel(side([(0.0025, 0.0578, 0.0015), (0.0575, 0.0578, 0.0015), (0.0575, 0.0672), (0.0025, 0.0672)], 0.0117, 0.0126, 'metal2'), 0.0003)
     out += [door, bevel(side([(0.008, 0.0600, 0.001), (0.052, 0.0600, 0.001), (0.052, 0.0645, 0.001), (0.008, 0.0645, 0.001)], 0.0125, 0.0131, 'metal2'), 0.0004),
@@ -136,11 +141,6 @@ def rifle(guard_end, mz, poly='poly', grip='grip'):
             out.append(lathe([(-0.002, 0), (-0.002, r), (0.0009, r), (0.0013, r - 0.0005), (0.0013, r * 0.45), (0.0007, r * 0.35), (0.0007, 0)], (s * 0.0110, y, z), rot=(0, 90 * s, 0), seg=16))
     for z, y in ((-0.004, 0.0455), (0.018, 0.0425)):
         for s in (-1, 1): out.append(lathe([(-0.002, 0), (-0.002, 0.0021), (0.0005, 0.0021), (0.0008, 0.0016), (0.0008, 0)], (s * 0.0110, y, z), rot=(0, 90 * s, 0), seg=12))
-    for s in (-1, 1):
-        hub = lathe([(-0.002, 0), (-0.002, 0.0056), (0.0022, 0.0056), (0.0028, 0.0050), (0.0028, 0)], (s * 0.0110, 0.0490, -0.030), rot=(0, 90 * s, 0), seg=18)
-        lev = side([(-0.0345, 0.0462, 0.002), (-0.0345, 0.0518, 0.002), (-0.026, 0.0530, 0.002), (-0.0125, 0.0560, 0.0015), (-0.0125, 0.0525, 0.0015), (-0.025, 0.0470, 0.002)], *sorted((s * 0.0128, s * 0.0152)), 'steel')
-        out += [hub, bevel(lev, 0.0006)]
-        for i in range(3): out.append(box((s * 0.0153, 0.0540 - i * 0.0011, -0.0145 - i * 0.0022), (0.0007, 0.0034, 0.0008), 'steel', (18, 0, 0)))
     catch = side([(0.0400, 0.0508, 0.001), (0.0505, 0.0508, 0.001), (0.0505, 0.0612, 0.002), (0.0400, 0.0612, 0.002)], -0.0146, -0.0105, 'steel')
     out += [bevel(catch, 0.0008), bevel(side([(0.0415, 0.0385, 0.0022), (0.0462, 0.0385, 0.0022), (0.0462, 0.0515), (0.0415, 0.0515)], -0.0136, -0.0105, 'steel'), 0.0007)]
     for i in range(4): out.append(box((-0.0147, 0.0535 + i * 0.0018, 0.04525), (0.0006, 0.0007, 0.0085), 'steel'))
@@ -149,6 +149,26 @@ def rifle(guard_end, mz, poly='poly', grip='grip'):
     for i in range(3): out.append(box((0.0141, 0.0420 + i * 0.0020, 0.0430), (0.0006, 0.0007, 0.0070 - abs(i - 1) * 0.0016), 'steel'))
     out += pistol_grip(0.0145, poly, grip)
     out.append(trigger(0.028, 0.004))
+    {'courte': front_carbine, 'tireur': front_marksman}.get(style, guard_rifle)(out, by, ry, rear, fr, guard_end, mz, poly)
+    Piece('Weapons/' + ID, *out)
+    selector(0.0490, -0.0300, 0.0110, 0.0128)
+
+    irons = rear_aperture(-0.062, ry) + front_post(guard_end - 0.016, ry - 0.002, ry + 0.010)
+    Piece('Weapons/' + ID + '_Irons', *irons)
+
+    # Levier d'armement en T : ailettes creusées de stries, loquet long à gauche.
+    hy = 0.0912
+    bar = bevel(box((0, hy - 0.0008, -0.043), (0.0078, 0.0050, 0.086), 'metal2'), 0.0008)
+    wing = top([(-0.0215, -0.0905, 0.002), (-0.0215, -0.0835, 0.002), (-0.0065, -0.0800, 0.003), (0.0065, -0.0800, 0.003), (0.0215, -0.0835, 0.002), (0.0215, -0.0905, 0.002), (0.0060, -0.0930, 0.004), (-0.0060, -0.0930, 0.004)], hy - 0.0032, hy + 0.0032, 'metal2')
+    bevel(wing, 0.0009, 2)
+    cut(wing, [box((s * (0.0105 + i * 0.0024), hy, -0.0935), (0.0010, 0.02, 0.0050), 'metal2') for s in (-1, 1) for i in range(4)])
+    latch = bevel(top([(-0.0245, -0.0862, 0.002), (-0.0245, -0.0775, 0.002), (-0.0130, -0.0745, 0.003), (-0.0095, -0.0760, 0.001), (-0.0095, -0.0820, 0.001)], hy - 0.0037, hy + 0.0037, 'steel'), 0.0008)
+    Piece('Weapons/' + ID + '_Handle', bar, wing, latch, lathe([(-0.0040, 0), (-0.0040, 0.0013), (0.0040, 0.0013), (0.0040, 0)], (-0.0112, hy, -0.0790), 'y', 10))
+
+    carrier(by)
+
+
+def guard_rifle(out, by, ry, rear, fr, guard_end, mz, poly):
     # Garde-main octogonal en une pièce : fentes d'accessoires percées, trous d'allègement, colliers.
     cy, hw, hh, c, z0 = 0.0685, 0.0210, 0.0280, 0.0108, fr + 0.0012
     oct_ = lambda w, h, k: [(-w + k, cy - h), (w - k, cy - h), (w, cy - h + k), (w, cy + h - k), (w - k, cy + h), (-w + k, cy + h), (-w, cy + h - k), (-w, cy - h + k)]
@@ -180,21 +200,101 @@ def rifle(guard_end, mz, poly='poly', grip='grip'):
     out.append(lathe([(mz - 0.0440, 0), (mz - 0.0440, 0.0098), (mz - 0.0405, 0.0098), (mz - 0.0405, 0)], (0, by, 0), 'z', 20))  # rondelle d'écrasement
     out.append(flash_hider(by, mz))
     out += stock(by - 0.001, rear, poly)
-    Piece('Weapons/' + ID, *out)
 
-    irons = rear_aperture(-0.062, ry) + front_post(guard_end - 0.016, ry - 0.002, ry + 0.010)
-    Piece('Weapons/' + ID + '_Irons', *irons)
 
-    # Levier d'armement en T : ailettes creusées de stries, loquet long à gauche.
-    hy = 0.0912
-    bar = bevel(box((0, hy - 0.0008, -0.043), (0.0078, 0.0050, 0.086), 'metal2'), 0.0008)
-    wing = top([(-0.0215, -0.0905, 0.002), (-0.0215, -0.0835, 0.002), (-0.0065, -0.0800, 0.003), (0.0065, -0.0800, 0.003), (0.0215, -0.0835, 0.002), (0.0215, -0.0905, 0.002), (0.0060, -0.0930, 0.004), (-0.0060, -0.0930, 0.004)], hy - 0.0032, hy + 0.0032, 'metal2')
-    bevel(wing, 0.0009, 2)
-    cut(wing, [box((s * (0.0105 + i * 0.0024), hy, -0.0935), (0.0010, 0.02, 0.0050), 'metal2') for s in (-1, 1) for i in range(4)])
-    latch = bevel(top([(-0.0245, -0.0862, 0.002), (-0.0245, -0.0775, 0.002), (-0.0130, -0.0745, 0.003), (-0.0095, -0.0760, 0.001), (-0.0095, -0.0820, 0.001)], hy - 0.0037, hy + 0.0037, 'steel'), 0.0008)
-    Piece('Weapons/' + ID + '_Handle', bar, wing, latch, lathe([(-0.0040, 0), (-0.0040, 0.0013), (0.0040, 0.0013), (0.0040, 0)], (-0.0112, hy, -0.0790), 'y', 10))
+def front_carbine(out, by, ry, rear, fr, end, mz, poly):
+    """Carabine courte : coque et garde-main en polymère d'un seul élan, cale-main sous l'avant, gros compensateur, crosse repliable ajourée."""
+    # Coques autour de la carcasse : l'arme devient haute et pleine, sans gêner la fenêtre ni le levier d'armement.
+    shell = front([(-0.0128, 0.0600, 0.003), (0.0128, 0.0600, 0.003), (0.0158, 0.0680, 0.004), (0.0158, 0.0800, 0.004), (0.0118, 0.0862, 0.002), (-0.0118, 0.0862, 0.002), (-0.0158, 0.0800, 0.004), (-0.0158, 0.0680, 0.004)], -0.0990, -0.0185, poly, 3)
+    fore = front([(-0.0138, 0.0596, 0.003), (0.0138, 0.0596, 0.003), (0.0165, 0.0680, 0.004), (0.0165, 0.0840, 0.004), (0.0110, 0.0935, 0.002), (-0.0110, 0.0935, 0.002), (-0.0165, 0.0840, 0.004), (-0.0165, 0.0680, 0.004)], 0.0635, fr + 0.004, poly, 3)
+    for o in (shell, fore): bevel(o, 0.0018, 2)
+    for s in (-1, 1):
+        cut(shell, side([(-0.0900, 0.0700, 0.002), (-0.0560, 0.0700, 0.002), (-0.0500, 0.0790, 0.002), (-0.0900, 0.0790, 0.002)], *sorted((s * 0.0146, s * 0.03)), poly))
+        cut(fore, [side([(0.0740 + i * 0.0100, 0.0690, 0.001), (0.0780 + i * 0.0100, 0.0690, 0.001), (0.0820 + i * 0.0100, 0.0820, 0.001), (0.0780 + i * 0.0100, 0.0820, 0.001)], *sorted((s * 0.0152, s * 0.03)), poly) for i in range(4)])
+    out += [shell, fore]
+    # Garde-main : ventre bas, cale devant la main, ouïes penchées, stries d'appui.
+    g = side([(fr + 0.002, 0.0452, 0.003), (0.1500, 0.0370, 0.012), (0.2300, 0.0350, 0.008), (0.2440, 0.0215, 0.006), (0.2590, 0.0215, 0.005), (end, 0.0480, 0.010), (end - 0.004, 0.0950, 0.004), (fr + 0.002, 0.0955)], -0.0208, 0.0208, poly, 4)
+    bevel(g, 0.0062, 3, 40)
+    cut(g, cyl((0, by, 0.2000), 0.0142, 0.1600, 'z', 28, 'dark'))
+    for s in (-1, 1):
+        cut(g, [side([(0.1500 + i * 0.0225, 0.0640, 0.002), (0.1580 + i * 0.0225, 0.0640, 0.002), (0.1660 + i * 0.0225, 0.0860, 0.002), (0.1580 + i * 0.0225, 0.0860, 0.002)], *sorted((s * 0.0100, s * 0.03)), 'dark', 3) for i in range(4)])
+        cut(g, [side(stadium((0.1880, 0.0550 - i * 0.0052), 0.0800 - i * 0.006, 0.0022), *sorted((s * 0.0198, s * 0.03)), poly, 3) for i in range(3)])
+        for z, y in ((0.1380, 0.0560), (0.2560, 0.0660)): out.append(screw((s * 0.0206, y, z), 0.0030, 'x', s))
+    out.append(g)
+    out += rail(ry, fr + 0.003, end - 0.006, 0.0940)
+    # Canon court et gros compensateur à ouïes.
+    out.append(lathe([(fr - 0.002, 0), (fr - 0.002, 0.0132), (end - 0.030, 0.0128), (end - 0.004, 0.0120), (end + 0.010, 0.0120), (end + 0.012, 0.0090), (mz - 0.060, 0.0088), (mz - 0.060, 0)], (0, by, 0), 'z', 28))
+    c = lathe([(mz - 0.0660, 0), (mz - 0.0660, 0.0112), (mz - 0.0640, 0.0132), (mz - 0.0500, 0.0132), (mz - 0.0485, 0.0118), (mz - 0.0465, 0.0118), (mz - 0.0450, 0.0135), (mz - 0.0030, 0.0135), (mz, 0.0110), (mz, 0)], (0, by, 0), 'z', 32, 'metal2')
+    cut(c, lathe([(mz - 0.052, 0), (mz - 0.052, 0.0040), (mz - 0.046, 0.0090), (mz - 0.006, 0.0090), (mz + 0.001, 0.0100), (mz + 0.001, 0)], (0, by, 0), 'z', 22, 'dark'))
+    cut(c, [box((math.sin(math.radians(a)) * 0.0120, by + math.cos(math.radians(a)) * 0.0120, mz - 0.0150 - k * 0.0135), (0.0056, 0.0090, 0.0075), 'metal2', (0, 0, -a)) for a in range(0, 360, 45) for k in range(2)])
+    out.append(c)
+    # Crosse : charnière, cadre creux, appui-joue, plaque.
+    out.append(bevel(box((0, 0.0650, -0.1045), (0.0290, 0.0400, 0.0120), 'metal'), 0.0018, 2))
+    out += [cyl((-0.0158, 0.0650, -0.1100), 0.0048, 0.0420, 'y', 18), cyl((-0.0158, 0.0650, -0.1100), 0.0022, 0.0440, 'y', 12, 'bright')]
+    f = side([(-0.1090, 0.0830, 0.004), (-0.3000, 0.0830, 0.004), (-0.3020, -0.0300, 0.005), (-0.2780, -0.0310, 0.008), (-0.1560, 0.0420, 0.030), (-0.1090, 0.0470, 0.004)], -0.0125, 0.0125, poly, 5)
+    bevel(f, 0.0040, 3, 40)
+    cut(f, side([(-0.1500, 0.0690, 0.005), (-0.2820, 0.0690, 0.006), (-0.2840, -0.0060, 0.006), (-0.1680, 0.0545, 0.014)], -0.03, 0.03, poly, 5))
+    out.append(f)
+    out.append(bevel(side([(-0.1700, 0.0810, 0.003), (-0.2820, 0.0810, 0.003), (-0.2780, 0.0868, 0.003), (-0.1760, 0.0868, 0.003)], -0.0138, 0.0138, 'rubber'), 0.0026, 2, 50))
+    pad = bevel(side([(-0.2995, 0.0860, 0.002), (-0.3095, 0.0850, 0.006), (-0.3135, 0.0300, 0.06), (-0.3100, -0.0330, 0.006), (-0.2995, -0.0340, 0.002)], -0.0175, 0.0175, 'rubber', 5), 0.0034, 2, 50)
+    cut(pad, [box((0, 0.0740 - i * 0.0085, -0.3155), (0.0300, 0.0022, 0.0060), 'rubber') for i in range(12)])
+    out.append(pad)
 
-    carrier(by)
+
+def front_marksman(out, by, ry, rear, fr, end, mz, poly):
+    """Fusil de tireur : noyer et acier. Garde-main court en deux coques, long canon nu sous son tube de gaz, tour de mire à l'avant, crosse pleine évidée."""
+    ge = 0.3300
+    g = side([(fr + 0.004, 0.0420, 0.006), (0.1650, 0.0390, 0.020), (0.2900, 0.0430, 0.020), (ge, 0.0480, 0.005), (ge, 0.0905, 0.005), (fr + 0.004, 0.0950, 0.003)], -0.0205, 0.0205, 'noyer.z', 5)
+    bend(g, lambda x, y, z: (x * (1.0 - 0.16 * max(0.0, (z - 0.17) / 0.16)), y, z))
+    bevel(g, 0.0085, 4, 40)
+    cut(g, cyl((0, by, 0.2300), 0.0120, 0.2400, 'z', 28, 'dark'))
+    for s in (-1, 1):
+        cut(g, [side(stadium((0.1720 + i * 0.0440, 0.0735), 0.0310, 0.0085), *sorted((s * 0.0080, s * 0.03)), 'dark', 4) for i in range(3)])
+        cut(g, box((s * 0.0200, 0.0620, 0.2300), (0.0060, 0.0011, 0.2060), 'dark'))  # joint des deux coques
+    out.append(g)
+    for z0, z1 in ((fr + 0.0006, fr + 0.0085), (ge - 0.0030, ge + 0.0060)):  # viroles d'acier
+        k = 1.0 if z0 < 0.2 else 0.87
+        out.append(bevel(front([(-0.0190 * k, 0.0425 + (1 - k) * 0.04, 0.008), (0.0190 * k, 0.0425 + (1 - k) * 0.04, 0.008), (0.0205 * k, 0.0700, 0.008), (0.0150 * k, 0.0945 if k == 1.0 else 0.0915, 0.007), (-0.0150 * k, 0.0945 if k == 1.0 else 0.0915, 0.007), (-0.0205 * k, 0.0700, 0.008)], z0, z1, 'metal2', 5), 0.0010))
+    out += rail(ry, fr + 0.003, 0.2200, 0.0900)
+    # Long canon, étagé, sous son tube de gaz ; bloc de gaz et tour de mire.
+    out.append(lathe([(fr - 0.002, 0), (fr - 0.002, 0.0120), (0.2400, 0.0110), (ge + 0.010, 0.0100), (ge + 0.012, 0.0088), (0.4860, 0.0084), (0.5140, 0.0084), (0.5160, 0.0076), (mz - 0.0700, 0.0074), (mz - 0.0700, 0)], (0, by, 0), 'z', 28))
+    out += [cyl((0, by + 0.0145, 0.4060), 0.0048, 0.1660, 'z', 18), lathe([(0.4740, 0), (0.4740, 0.0062), (0.4760, 0.0070), (0.4860, 0.0070), (0.4860, 0)], (0, by + 0.0145, 0), 'z', 20)]
+    tower = side([(0.4840, by - 0.0125, 0.003), (0.5180, by - 0.0125, 0.003), (0.5180, by + 0.0060, 0.004), (0.5090, 0.0970), (0.5090, 0.0995), (0.4890, 0.0995), (0.4890, 0.0970), (0.4840, by + 0.0210, 0.002)], -0.0088, 0.0088, 'metal2', 3)
+    bevel(tower, 0.0022, 2, 40)
+    cut(tower, side(stadium((0.5010, 0.0905), 0.0090, 0.0050), -0.02, 0.02, 'metal2', 4))
+    out += [tower, bevel(box((0, 0.0985, 0.4990), (0.0205, 0.0050, 0.0190), 'metal2'), 0.0010), cyl((0, by - 0.0135, 0.5010), 0.0036, 0.0060, 'y', 16), cyl((0, by, 0.5010), 0.0022, 0.0190, 'x', 12, 'bright')]
+    # Cache-flamme long, à fentes.
+    h = lathe([(mz - 0.0740, 0), (mz - 0.0740, 0.0096), (mz - 0.0725, 0.0108), (mz - 0.0600, 0.0108), (mz - 0.0585, 0.0096), (mz - 0.0560, 0.0096), (mz - 0.0540, 0.0104), (mz - 0.0060, 0.0104), (mz, 0.0116), (mz, 0)], (0, by, 0), 'z', 28)
+    cut(h, lathe([(mz - 0.054, 0), (mz - 0.054, 0.0036), (mz - 0.050, 0.0064), (mz - 0.004, 0.0064), (mz + 0.001, 0.0082), (mz + 0.001, 0)], (0, by, 0), 'z', 20, 'dark'))
+    cut(h, [box((math.sin(math.radians(a)) * 0.0090, by + math.cos(math.radians(a)) * 0.0090, mz - 0.0290), (0.0032, 0.0080, 0.0400), 'steel', (0, 0, -a)) for a in range(0, 360, 72)])
+    out.append(h)
+    # Crosse pleine en noyer : col, évidement, busc de cuir, plaque de couche.
+    out.append(bevel(front([(-0.0140, 0.0400, 0.005), (0.0140, 0.0400, 0.005), (0.0152, 0.0660, 0.008), (0.0100, 0.0860, 0.005), (-0.0100, 0.0860, 0.005), (-0.0152, 0.0660, 0.008)], rear - 0.0080, rear + 0.0005, 'metal2'), 0.0008))
+    st = side([(rear - 0.006, 0.0405, 0.003), (-0.1250, 0.0370, 0.020), (-0.2050, 0.0040, 0.050), (-0.2850, -0.0420, 0.014), (-0.3030, -0.0440, 0.004), (-0.3030, 0.0680, 0.004), (-0.1500, 0.0790, 0.030), (rear - 0.006, 0.0830, 0.003)], -0.0185, 0.0185, 'noyer.z', 6)
+    for z in (-0.12, -0.16, -0.20, -0.25): slice_z(st, z)
+    bend(st, lambda x, y, z: (x * (0.76 + 0.24 * min(1.0, max(0.0, (-0.10 - z) / 0.16))), y, z))
+    bevel(st, 0.0080, 4, 30)
+    cut(st, side([(-0.1640, 0.0440, 0.010), (-0.2720, 0.0420, 0.010), (-0.2720, -0.0090, 0.010), (-0.2450, -0.0060, 0.012)], -0.03, 0.03, 'noyer.z', 6))
+    out.append(st)
+    ch = bevel(side([(-0.1520, 0.0700, 0.003), (-0.2620, 0.0640, 0.003), (-0.2580, 0.0835, 0.008), (-0.1600, 0.0850, 0.008)], -0.0160, 0.0160, 'rubber', 4), 0.0060, 3, 50)
+    out.append(ch)
+    for z in (-0.180, -0.236): out.append(bevel(box((0, 0.0690, z), (0.0376, 0.0290, 0.0110), 'rubber'), 0.0030, 2))  # sangles du busc
+    pad = bevel(side([(-0.3020, 0.0695, 0.002), (-0.3100, 0.0685, 0.004), (-0.3135, 0.0120, 0.08), (-0.3110, -0.0450, 0.004), (-0.3020, -0.0460, 0.002)], -0.0180, 0.0180, 'steel', 5), 0.0024, 2, 50)
+    cut(pad, [box((0, 0.0560 - i * 0.0060, -0.3150), (0.0280, 0.0012, 0.0050), 'steel') for i in range(17)])
+    out.append(pad)
+
+
+def selector(y, z, hub, flank, size=1.0):
+    """Sélecteur de tir, des deux côtés, autour de son axe. Le levier du pouce part vers l'avant (sûreté) ; sa pointe, à l'opposé, montre le mode gravé."""
+    out = []
+    k = lambda pts: [(a * size, b * size, r * size) for a, b, r in pts]
+    for s in (-1, 1):
+        out.append(lathe([(-0.002, 0), (-0.002, 0.0052 * size), (flank - hub + 0.0026, 0.0052 * size), (flank - hub + 0.0031, 0.0046 * size), (flank - hub + 0.0031, 0.0016), (flank - hub + 0.0025, 0.0012), (flank - hub + 0.0025, 0)], (s * hub, 0, 0), rot=(0, 90 * s, 0), seg=22))
+        lev = side(k([(-0.0082, -0.0007, 0.0003), (-0.0082, 0.0007, 0.0003), (-0.0030, 0.0042, 0.002), (0.0050, 0.0032, 0.003), (0.0148, 0.0027, 0.0018), (0.0148, -0.0027, 0.0018), (0.0050, -0.0032, 0.003), (-0.0030, -0.0042, 0.002)]), *sorted((s * flank, s * (flank + 0.0024))), 'steel')
+        pad = side(k([(0.0078, 0.0026, 0.0008), (0.0146, 0.0026, 0.0016), (0.0146, -0.0026, 0.0016), (0.0078, -0.0026, 0.0008)][::-1]), *sorted((s * (flank + 0.0016), s * (flank + 0.0040))), 'steel')
+        cut(pad, [box((s * (flank + 0.0041), 0, (0.0090 + i * 0.0014) * size), (0.0010, 0.0080, 0.0006), 'steel') for i in range(4)])
+        out += [bevel(lev, 0.0005), bevel(pad, 0.0005)]
+    Piece('Weapons/' + ID + '_Selector', *out, at=(0, y, z))
 
 
 def _pan(sx, sy, cy, hw, hh, c):
@@ -303,11 +403,13 @@ def pistol():
     slice_z(bt, -0.046, -0.056)
     bend(bt, lambda x, y, z: (x * (1 if z > -0.045 else 0.86 if z > -0.055 else 0.70 if z > -0.0575 else 0.55), y, z))
     out.append(bevel(bt, 0.0016, 2, 40))
+    safety, py, pz = [], 0.0355, -0.0385  # sûreté au pouce, des deux côtés : elle tourne autour de son axe
     for s in (-1, 1):
-        sf = side([(-0.0420, 0.0320, 0.003), (-0.0350, 0.0320, 0.002), (-0.0240, 0.0350, 0.0015), (-0.0195, 0.0393, 0.001), (-0.0420, 0.0393, 0.003)], *sorted((s * 0.0118, s * 0.0152)), 'steel')
-        sh = box((s * 0.0166, 0.0386, -0.0265), (0.0060, 0.0018, 0.0115), 'steel')
-        cut(sh, [box((s * 0.0172, 0.0397, -0.0310 + i * 0.0021), (0.0070, 0.0010, 0.0008), 'steel') for i in range(5)])
-        out += [bevel(sf, 0.0005), bevel(sh, 0.0003), lathe([(-0.002, 0), (-0.002, 0.0020), (0.0006, 0.0020), (0.0009, 0.0015), (0.0009, 0)], (s * 0.0152, 0.0355, -0.0385), rot=(0, 90 * s, 0), seg=14)]
+        sf = side([(z - pz, y - py, r) for z, y, r in ((-0.0420, 0.0320, 0.003), (-0.0350, 0.0320, 0.002), (-0.0240, 0.0350, 0.0015), (-0.0195, 0.0393, 0.001), (-0.0420, 0.0393, 0.003))], *sorted((s * 0.0118, s * 0.0152)), 'steel')
+        sh = box((s * 0.0166, 0.0386 - py, -0.0265 - pz), (0.0060, 0.0018, 0.0115), 'steel')
+        cut(sh, [box((s * 0.0172, 0.0397 - py, -0.0310 - pz + i * 0.0021), (0.0070, 0.0010, 0.0008), 'steel') for i in range(5)])
+        safety += [bevel(sf, 0.0005), bevel(sh, 0.0003), lathe([(-0.002, 0), (-0.002, 0.0020), (0.0006, 0.0020), (0.0009, 0.0015), (0.0009, 0)], (s * 0.0152, 0, 0), rot=(0, 90 * s, 0), seg=14)]
+    Piece('Weapons/Pistol_Selector', *safety, at=(0, py, pz))
     # Support de viseur : bras vissé au flanc gauche de la carcasse, la glissière passe dessous.
     arm = side([(0.0545, 0.0300, 0.003), (0.0855, 0.0300, 0.003), (0.0855, 0.0730), (0.0545, 0.0730)], -0.0160, -0.0137, 'metal')
     cut(arm, side([(0.0610, 0.0440, 0.003), (0.0790, 0.0440, 0.003), (0.0790, 0.0650, 0.003), (0.0610, 0.0650, 0.003)], -0.03, 0.0, 'metal'))
@@ -351,9 +453,6 @@ def smg():
     out.append(low)
     for z in (-0.080, 0.050):
         for s in (-1, 1): out.append(lathe([(-0.002, 0), (-0.002, 0.0032), (0.0009, 0.0032), (0.0013, 0.0027), (0.0013, 0.0014), (0.0007, 0.0011), (0.0007, 0)], (s * 0.0128, 0.0530, z), rot=(0, 90 * s, 0), seg=16))
-    for s in (-1, 1):
-        out += [lathe([(-0.002, 0), (-0.002, 0.0056), (0.0016, 0.0056), (0.0022, 0.0050), (0.0022, 0)], (s * 0.0126, 0.0490, -0.030), rot=(0, 90 * s, 0), seg=18),
-                bevel(side([(-0.0340, 0.0465, 0.002), (-0.0340, 0.0515, 0.002), (-0.0150, 0.0565, 0.0015), (-0.0150, 0.0530, 0.0015), (-0.0250, 0.0470, 0.002)], *sorted((s * 0.0138, s * 0.0160)), 'steel'), 0.0006)]
     # Poignée-puits : le chargeur la traverse.
     g = pistol_grip(0.0148, 'poly', 'grip')
     cut(g[0], box((0, -0.0660, -0.0305), (0.0252, 0.0300, 0.0340), 'dark', (18, 0, 0)))
@@ -388,6 +487,7 @@ def smg():
     cut(pad, [box((0, 0.0820 - i * 0.0085, -0.2735), (0.0260, 0.0022, 0.0050), 'rubber') for i in range(10)])
     out += [pad, screw((0, 0.0750, -0.2560), 0.0032, 'z', 1), screw((0, 0.0100, -0.2560), 0.0032, 'z', 1)]
     Piece('Weapons/Smg', *out)
+    selector(0.0490, -0.0300, 0.0126, 0.0138)
     Piece('Weapons/Smg_Irons', *(rear_aperture(-0.052, ry) + front_post(0.236, 0.098, ry + 0.010)))
     kn = bevel(box((-0.0128, 0.084, 0.105), (0.0036, 0.0090, 0.0190), 'steel'), 0.0008)
     ball_ = lathe([(-0.0380, 0), (-0.0380, 0.0050), (-0.0365, 0.0066), (-0.0230, 0.0066), (-0.0215, 0.0052), (-0.0205, 0.0042), (-0.0120, 0.0042), (-0.0120, 0)], (0, 0.084, 0.105), 'x', 24, 'poly')
@@ -413,7 +513,9 @@ def shotgun():
     lift = bevel(side([(0.0560, 0.0330, 0.002), (0.1260, 0.0350, 0.002), (0.1280, 0.0385, 0.001), (0.0560, 0.0385, 0.001)], -0.0088, 0.0088, 'steel'), 0.0008)
     out.append(lift)
     out += rail(ry, -0.046, 0.086, 0.0895)
-    out += [lathe([(-0.0168, 0), (-0.0168, 0.0030), (-0.0160, 0.0038), (0.0160, 0.0038), (0.0168, 0.0030), (0.0168, 0)], (0, 0.0300, 0.0520), 'x', 18), cyl((0, 0.0300, 0.0520), 0.0040, 0.0322, 'x', 18, 'red')]
+    out.append(lathe([(-0.0168, 0.0040), (-0.0168, 0.0050), (-0.0160, 0.0056), (0.0160, 0.0056), (0.0168, 0.0050), (0.0168, 0.0040), (-0.0168, 0.0040)], (0, 0.0445, 0.0000), 'x', 20))
+    # Sûreté, derrière la détente, sous le pouce : bouton poussé de part en part ; sa bague rouge sort à gauche quand l'arme peut tirer.
+    Piece('Weapons/Shotgun_Selector', lathe([(-0.0183, 0), (-0.0183, 0.0032), (-0.0177, 0.0038), (0.0177, 0.0038), (0.0183, 0.0032), (0.0183, 0)], (0, 0, 0), 'x', 20), cyl((-0.0152, 0, 0), 0.00392, 0.0022, 'x', 20, 'red'), at=(0, 0.0445, 0.0000))
     tp = bevel(side([(-0.0500, 0.0370, 0.002), (0.0620, 0.0330, 0.002), (0.0620, 0.0220, 0.004), (-0.0400, 0.0260, 0.004)], -0.0122, 0.0122, 'poly'), 0.0014, 2)
     out += [tp, *pistol_grip(0.0150, 'poly', 'grip')]
     tg = side([(0.0150, 0.0280), (0.0195, 0.0025, 0.008), (0.0280, -0.0022, 0.006), (0.0480, -0.0022, 0.010), (0.0640, 0.0060, 0.008), (0.0655, 0.0280), (0.0595, 0.0280), (0.0585, 0.0100, 0.006), (0.0480, 0.0032, 0.006), (0.0290, 0.0032, 0.006), (0.0245, 0.0070, 0.006), (0.0205, 0.0280)], -0.0064, 0.0064, 'poly')
@@ -530,6 +632,7 @@ def sniper():
     out += [bevel(tg, 0.0012, 2), trigger(0.032, 0.007)]
     out.append(bevel(side([(0.1360, 0.0260), (0.1420, 0.0260), (0.1410, 0.0170, 0.002), (0.1375, 0.0170, 0.002)], -0.0050, 0.0050, 'steel'), 0.0007))
     Piece('Weapons/Sniper', *out)
+    selector(0.0450, -0.0300, 0.0170, 0.0186, 0.80)
     mg = bevel(side([(0.0745, 0.0400), (0.0745, 0.0040, 0.003), (0.1335, 0.0010, 0.003), (0.1335, 0.0400)], -0.0102, 0.0102, 'poly'), 0.0014, 2)
     for s in (-1, 1): cut(mg, [side(stadium((0.1040, 0.0100 + i * 0.0060), 0.0440, 0.0024), *sorted((s * 0.0096, s * 0.02)), 'poly', 3) for i in range(2)])
     Piece('Weapons/Sniper_Magazine', mg, bevel(side([(0.0725, 0.0050, 0.002), (0.0725, -0.0005, 0.002), (0.1360, -0.0030, 0.002), (0.1360, 0.0026, 0.002)], -0.0118, 0.0118, 'poly'), 0.0012, 2))
@@ -647,19 +750,27 @@ def carrier(by):
 MARKS_RIFLE = [
     ('PHX-15', 0.0830, 0.0372, 0.0052, 0, -1), ('CAL 5.56', 0.0830, 0.0310, 0.0030, 0, -1), ('N° 0417 832', 0.0830, 0.0262, 0.0028, 0, -1),
     ('ATELIERS PHENIX', 0.0830, 0.0335, 0.0030, 0, 1), ('<cadre>', 0.0830, 0.0280, 0.0052, 0, 1), ('5.56 × 45', 0.0830, 0.0280, 0.0026, 0, 1),
-    ('SÛR', -0.0400, 0.0560, 0.0024, 1, 0), ('1', -0.0310, 0.0580, 0.0026, 2, 0), ('AUTO', -0.0150, 0.0585, 0.0021, 2, 0),
 ]
+def modes(y, z, *names):
+    """Modes gravés autour du sélecteur, là où sa pointe s'arrête : sûreté derrière, puis vers le haut, le dernier devant."""
+    n, out = max(len(names) - 1, 2), []
+    for i, t in enumerate(names):
+        a = math.pi * (1 - i / n)
+        far = 0.0098 if 0 < i < n else 0.0122 if i == 0 else 0.0190
+        out.append((t, z + math.cos(a) * far, y + math.sin(a) * far, 0.0026 if len(t) == 1 else 0.0021, 1 if i == 0 else 2, 0))
+    return out
+
 MARKS = dict(
-    Rifle=MARKS_RIFLE,
-    Dmr=[('PHX-15 P', *r) if t == 'PHX-15' else (t, *r) for t, *r in MARKS_RIFLE],
-    Carbine=[('PHX-15 C', *r) if t == 'PHX-15' else (t, *r) for t, *r in MARKS_RIFLE],
+    Rifle=MARKS_RIFLE + modes(0.0490, -0.0300, 'SÛR', '1', '3', 'AUTO'),
+    Dmr=[('PHX-14 T', *r) if t == 'PHX-15' else (t, *r) for t, *r in MARKS_RIFLE] + modes(0.0490, -0.0300, 'SÛR', '1'),
+    Carbine=[('PHX-5 K', *r) if t == 'PHX-15' else (t, *r) for t, *r in MARKS_RIFLE] + modes(0.0490, -0.0300, 'SÛR', '1', 'AUTO'),
     Pistol=[('PHENIX 1911', 0.0230, 0.0560, 0.0044, 0, -1), ('CAL 9 × 19', 0.0230, 0.0490, 0.0026, 0, -1), ('ATELIERS PHENIX', 0.0790, 0.0540, 0.0032, 0, 1), ('N° 1911 026', 0.0950, 0.0370, 0.0024, 0, 1)],
-    Smg=[('PHX-9 K', 0.0880, 0.0520, 0.0040, 1, -1), ('9 × 19', 0.1130, 0.0525, 0.0026, 1, -1), ('SÛR', -0.0400, 0.0560, 0.0024, 1, 0), ('1', -0.0310, 0.0585, 0.0026, 2, 0), ('AUTO', -0.0130, 0.0590, 0.0020, 2, 0)],
+    Smg=[('PHX-9 K', 0.0880, 0.0520, 0.0040, 1, -1), ('9 × 19', 0.1130, 0.0525, 0.0026, 1, -1)] + modes(0.0490, -0.0300, 'SÛR', '1', 'AUTO'),
     Shotgun=[('PHX-12', -0.0350, 0.0660, 0.0060, 0, -1), ('CAL 12 · 70 mm', -0.0350, 0.0580, 0.0030, 0, -1), ('ATELIERS PHENIX', 0.1020, 0.0700, 0.0034, 0, 1), ('N° 0862 114', 0.1020, 0.0645, 0.0026, 0, 1)],
-    Sniper=[('PHX-762', 0.0400, 0.0340, 0.0044, 1, -1), ('7.62 × 51', -0.0820, 0.0405, 0.0030, 1, -1), ('N° 0308 077', -0.0820, 0.0405, 0.0028, 1, 1)],
+    Sniper=[('PHX-762', 0.0400, 0.0340, 0.0044, 1, -1), ('7.62 × 51', -0.0820, 0.0405, 0.0030, 1, -1), ('N° 0308 077', -0.0820, 0.0405, 0.0028, 1, 1)] + modes(0.0450, -0.0300, 'SÛR', '1'),
     Rifle556=[], RifleDrum=[], RifleShort=[], Smg9=[], Pistol9=[], Sniper308=[],
 )
-MODELS = dict(Rifle=lambda: rifle(0.405, 0.533), Dmr=lambda: rifle(0.515, 0.690, 'tan', 'griptan'), Carbine=lambda: rifle(0.268, 0.392, 'od', 'gripod'),
+MODELS = dict(Rifle=lambda: rifle(0.405, 0.533), Dmr=lambda: rifle(0.515, 0.690, 'noyer.y', 'noyer.y', 'tireur'), Carbine=lambda: rifle(0.268, 0.392, 'od', 'gripod', 'courte'),
               Pistol=pistol, Smg=smg, Shotgun=shotgun, Sniper=sniper, **{n: (lambda n=n: magazine(n)) for n in ('Rifle556', 'RifleDrum', 'RifleShort', 'Smg9', 'Pistol9', 'Sniper308')})
 
 
@@ -667,6 +778,7 @@ def build(name, trial):
     global ID
     ID = name
     clean()
+    atelier.PAINTED = {'metal', 'metal2', 'poly', 'tan', 'od', 'noyer.y', 'noyer.z'} | ({'steel'} if name not in MARKS or not MARKS[name] else set())
     MODELS[name]()
     if name in ('Rifle556', 'RifleDrum', 'RifleShort', 'Smg9', 'Pistol9', 'Sniper308'):
         make('Chargeur_' + name, 1024, bake_it=not trial, views=[dict(yaw=25, pitch=18), dict(yaw=-140, pitch=30)])

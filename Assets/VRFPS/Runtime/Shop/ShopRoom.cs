@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 using VRFPS.Audio;
 using VRFPS.Core;
+using VRFPS.Desktop;
 using VRFPS.Net;
 using VRFPS.UI;
 using VRFPS.Weapons;
@@ -13,7 +14,7 @@ namespace VRFPS.Shop
     /// Magasin, derrière le pas de tir : un comptoir (équipements de départ, peintures), un établi où l'arme choisie se peint, une glace où l'on
     /// change de tenue. On s'y déplace comme partout ailleurs. Tout s'achète avec les points des parties ; rien ne s'achète avec de l'argent.
     /// </summary>
-    public sealed class ShopRoom : MonoBehaviour
+    public sealed partial class ShopRoom : MonoBehaviour
     {
         public static readonly Vector2 CounterSize = new Vector2(2.6f, 1.62f), BenchSize = new Vector2(1.8f, 1.2f), DressSize = new Vector2(0.72f, 0.95f);
         /// <summary>Plus loin (m) : écrans figés, arme immobile.</summary>
@@ -60,6 +61,7 @@ namespace VRFPS.Shop
             var me = PlayerAvatar.Local;
             if (!me || !me.Head || (me.Head.position - transform.position).sqrMagnitude > Near * Near) return;
             if (!CounterScreen) Build();
+            if (OpenOnArrival && !LoadingScreen.Covering && FlatMenu.Current) { OpenOnArrival = false; OpenFlat(ShopPage.Goods); }
             if (_view) _view.transform.parent.Rotate(0f, 22f * Time.deltaTime, 0f, Space.Self);
             if (Time.time < _next) return;
             _next = Time.time + 0.25f;
@@ -73,6 +75,7 @@ namespace VRFPS.Shop
             CounterScreen.Refresh();
             BenchScreen.Refresh();
             DressScreen.Refresh();
+            foreach (var s in _flat) if (s) s.Refresh();
         }
 
         // ---------- Achats ----------
@@ -84,7 +87,7 @@ namespace VRFPS.Shop
         /// <summary>Deux appuis : le premier demande, le second achète. Vrai : c'est à lui.</summary>
         bool Buy(Goods g)
         {
-            if (Mine.Owns(g.Id)) return true;
+            if (ShopRules.Has(Mine, g)) return true;
             if (Mine.Points < g.Price)
             {
                 Say($"{g.Name} : il te manque {Points(g.Price - Mine.Points)}");
@@ -107,7 +110,7 @@ namespace VRFPS.Shop
         static string Row(string name, string about, string right, bool gold) =>
             $"{name}  <size=78%><color=#A29E97>{about}</color></size><line-height=0>\n<align=right><color=#{(gold ? "F08A24" : "A29E97")}>{right}</color>";
 
-        string State(Goods g, bool chosen) => Mine.Owns(g.Id) ? chosen ? "choisi" : "à toi" : _asked == g.Id ? $"acheter {g.Price} ?" : g.Price.ToString();
+        string State(Goods g, bool chosen) => g.Price == 0 ? chosen ? "choisi" : "" : Mine.Owns(g.Id) ? "à toi" : _asked == g.Id ? $"acheter {g.Price} ?" : g.Price.ToString();
 
         // ---------- Écrans ----------
 
@@ -116,6 +119,9 @@ namespace VRFPS.Shop
             BuildCounter();
             BuildBench();
             BuildDress();
+            CounterScreen.GetComponent<PointerScreen>().Flat = () => OpenFlat(ShopPage.Goods);
+            BenchScreen.GetComponent<PointerScreen>().Flat = () => OpenFlat(ShopPage.Paint);
+            DressScreen.GetComponent<PointerScreen>().Flat = () => OpenFlat(ShopPage.Dress);
             ShowWeapon();
             Refresh();
         }
@@ -131,27 +137,20 @@ namespace VRFPS.Shop
             paints.AddRange(ShopRules.Of(GoodsKind.Pattern));
             const float w = 1.21f, h = 0.100f, step = 0.111f;
             float left = -x + 0.04f + w * 0.5f, right = x - 0.04f - w * 0.5f, top = y - 0.38f;
-            var arms = new System.Collections.Generic.List<Goods>(ShopRules.Of(GoodsKind.Weapon));
-            s.Words(new Vector2(left, y - 0.27f), new Vector2(w, 0.08f), 0.5f, () => "Armes, à prendre ensuite au râtelier", Soft, TextAlignmentOptions.Left);
-            for (int i = 0; i < arms.Count; i++)
-            {
-                var g = arms[i];
-                s.Add(new Vector2(left, top - i * step), new Vector2(w, h), 0.52f, () => Row(g.Name, g.About, State(g, false), !Mine.Owns(g.Id)), () => false, () => Buy(g), align: TextAlignmentOptions.Left);
-            }
-            float kitsAt = top - arms.Count * step - 0.1f;
-            s.Words(new Vector2(left, kitsAt + 0.1f), new Vector2(w, 0.08f), 0.5f, () => "En plus au départ de chaque manche", Soft, TextAlignmentOptions.Left);
+            float kitsAt = top;
+            s.Words(new Vector2(left, y - 0.27f), new Vector2(w, 0.08f), 0.5f, () => "Au départ de chaque manche : un au choix, gratuit", Soft, TextAlignmentOptions.Left);
             s.Words(new Vector2(right, y - 0.27f), new Vector2(w, 0.08f), 0.5f, () => "Peintures, pour l'établi", Soft, TextAlignmentOptions.Left);
             s.Add(new Vector2(left, kitsAt), new Vector2(w, h), 0.52f, () => Row("Aucun", "Le départ de tout le monde", Mine.Kit == "" ? "choisi" : "", false), () => Mine.Kit == "", () => ProgressFile.Do(p => p.Choose("")), align: TextAlignmentOptions.Left);
             for (int i = 0; i < kits.Count; i++)
             {
                 var g = kits[i];
-                s.Add(new Vector2(left, kitsAt - (i + 1) * step), new Vector2(w, h), 0.52f, () => Row(g.Name, g.About, State(g, Mine.Kit == g.Id), !Mine.Owns(g.Id)), () => Mine.Kit == g.Id,
+                s.Add(new Vector2(left, kitsAt - (i + 1) * step), new Vector2(w, h), 0.52f, () => Row(g.Name, g.About, State(g, Mine.Kit == g.Id), !ShopRules.Has(Mine, g)), () => Mine.Kit == g.Id,
                     () => { if (Buy(g)) ProgressFile.Do(p => p.Choose(g.Id)); }, align: TextAlignmentOptions.Left);
             }
             for (int i = 0; i < paints.Count; i++)
             {
                 var g = paints[i];
-                s.Add(new Vector2(right, top - i * step), new Vector2(w, h), 0.52f, () => Row(g.Name, g.About, State(g, false), !Mine.Owns(g.Id)), () => false, () => Buy(g), align: TextAlignmentOptions.Left);
+                s.Add(new Vector2(right, top - i * step), new Vector2(w, h), 0.52f, () => Row(g.Name, g.About, State(g, false), !ShopRules.Has(Mine, g)), () => false, () => Buy(g), align: TextAlignmentOptions.Left);
             }
             s.Words(new Vector2(0f, -y + 0.06f), new Vector2(CounterSize.x - 0.1f, 0.08f), 0.5f, () => Said != "" ? Said : "Les points se gagnent en finissant des manches.", PanelKit.TextOn);
         }
@@ -233,7 +232,7 @@ namespace VRFPS.Shop
         {
             var job = Job.With(_zone, color, pattern);
             _trial = job;
-            PaintCoat.Set(_view, job);
+            Coat(job);
             foreach (var g in ShopRules.All)
             {
                 bool wanted = g.Kind == GoodsKind.Colors && !ShopRules.HasColor(Mine, color) && ShopRules.PackOf(color) == g.What
@@ -257,13 +256,14 @@ namespace VRFPS.Shop
         {
             _trial = null;
             ProgressFile.Do(p => { p.SetPaint(_weapon.ToString(), job); return true; });
-            PaintCoat.Set(_view, job);
+            Coat(job);
         }
 
         void ShowWeapon()
         {
             if (_view) Destroy(_view.transform.parent.gameObject);
             _view = null;
+            ShowFlatWeapon();
             if (!PlayerAvatar.Local || !PlayerAvatar.Local.TryGetComponent(out WeaponRig rig) || (int)_weapon >= rig.Prefabs.Length || !rig.Prefabs[(int)_weapon]) return;
             var turn = new GameObject("Arme à peindre").transform;
             turn.SetParent(Stand, false);

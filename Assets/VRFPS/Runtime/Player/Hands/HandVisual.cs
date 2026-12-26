@@ -105,7 +105,7 @@ namespace VRFPS.Player.Hands
             var frame = transform.parent;
             if (mode != HandPoseMode.Free && frame)
             {
-                var world = mode == HandPoseMode.Crosse ? CrossePose(view, Side)
+                var world = mode == HandPoseMode.Crosse ? Slid(CrossePose(view, Side), view)
                     : view.SupportHold // pistolet : poing sous la poignée, fixe par rapport à l'arme
                         ? new Pose(view.SupportHold.position, HandPoseSnap.UnderGrip(view.transform.rotation, Side == HandSide.Right ? 1f : -1f))
                         : SupportPose((CapsuleCollider)view.BarrelZone, frame.position);
@@ -129,6 +129,7 @@ namespace VRFPS.Player.Hands
             if (mode == HandPoseMode.Free) { pos = FreeOffset; rot = Quaternion.Euler(FreeEuler); }
             else { pos = _attachedPos; rot = _attachedRot; }
             HandPoses.Solve(mode, _flex, _target, mode == HandPoseMode.Crosse ? view.HandFit : null);
+            if (mode == HandPoseMode.Crosse && view.Selector && view.Selector.Hold > 0f) HandPoses.ThumbOnSelector(_target, view.HandFit, view.Selector.At, view.Selector.Hold);
 
             if (w >= 1f)
             {
@@ -143,6 +144,14 @@ namespace VRFPS.Player.Hands
                 HandPoses.Blend(_from, _target, w, _shown);
             }
             ApplyAngles(_shown);
+        }
+
+        /// <summary>Le pouce va au sélecteur : la main glisse un peu sur la poignée, comme on le fait pour l'atteindre.</summary>
+        Pose Slid(Pose at, WeaponView view)
+        {
+            var s = view.Selector;
+            if (s && s.Hold > 0f) at.position += view.transform.rotation * CrosseFit.SlideFor(view.HandFit, Side, s.At) * s.Hold;
+            return at;
         }
 
         /// <summary>

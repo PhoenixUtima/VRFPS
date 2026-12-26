@@ -22,6 +22,20 @@ namespace VRFPS.Core
         public float[] IndexRest = new float[3];
         public float IndexRestSpread;
         public float[] IndexPulled = new float[3];
+        /// <summary>Pouce posé sur le sélecteur de tir, un cran après l'autre (quatre angles chacun) ; vide : il ne l'atteint pas.</summary>
+        public float[] ThumbModes = new float[0];
+        /// <summary>Glissement de la main le long de la poignée pour que le pouce y arrive, un par cran (repère de l'arme, main droite).</summary>
+        public Vector3[] ThumbSlide = new Vector3[0];
+        public const float MostSlide = 0.028f;
+
+        public static Vector3 SlideFor(CrosseFit fit, HandSide side, float at)
+        {
+            int n = fit?.ThumbSlide == null ? 0 : fit.ThumbSlide.Length;
+            if (n == 0) return Vector3.zero;
+            at = Mathf.Clamp(at, 0f, n - 1);
+            var v = Vector3.Lerp(fit.ThumbSlide[(int)at], fit.ThumbSlide[Mathf.Min((int)at + 1, n - 1)], at - (int)at);
+            return side == HandSide.Right ? v : new Vector3(-v.x, v.y, v.z);
+        }
 
         public bool IsValid => Wrap != null && Wrap.Length == 9 && Thumb != null && Thumb.Length == 4
             && IndexSafe != null && IndexSafe.Length == 3 && IndexRest != null && IndexRest.Length == 3
@@ -128,6 +142,17 @@ namespace VRFPS.Core
                 for (int j = 0; j < 3; j++)
                     angles[HandJoint.Finger(finger, j)] = wrap[(finger - 1) * 3 + j];
             for (int j = 0; j < 4; j++) angles[j] = thumb[j];
+        }
+
+        /// <summary>Le pouce rejoint le sélecteur de tir (<paramref name="hold"/>, 0 à 1) et le suit d'un cran à l'autre.</summary>
+        public static void ThumbOnSelector(float[] angles, CrosseFit fit, float at, float hold)
+        {
+            int n = fit?.ThumbModes == null ? 0 : fit.ThumbModes.Length / 4;
+            if (n == 0) return;
+            at = Mathf.Clamp(at, 0f, n - 1);
+            int i = Mathf.Min((int)at, n - 1), next = Mathf.Min(i + 1, n - 1);
+            for (int j = 0; j < 4; j++)
+                angles[j] = Mathf.Lerp(angles[j], Mathf.Lerp(fit.ThumbModes[i * 4 + j], fit.ThumbModes[next * 4 + j], at - i), hold);
         }
 
         /// <summary>Pose de soutien : main enroulée sur le garde-main ; l'index se serre un peu avec la gâchette.</summary>

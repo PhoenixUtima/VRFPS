@@ -55,6 +55,7 @@ namespace VRFPS.Weapons
 
         WeaponRig _rig;
         PlayerMagazines _mags;
+        PlayerLoadout _loadout;
         WeaponFiring _firing;
         ItemId _localItem = ItemId.None;
         float _localTravel;
@@ -71,6 +72,7 @@ namespace VRFPS.Weapons
         {
             _rig = GetComponent<WeaponRig>();
             _mags = GetComponent<PlayerMagazines>();
+            _loadout = GetComponent<PlayerLoadout>();
             _firing = GetComponent<WeaponFiring>();
         }
 
@@ -226,6 +228,7 @@ namespace VRFPS.Weapons
         void Animate(WeaponView v)
         {
             if (!v || !v.ActionMoving || v.Item.IsNone) return;
+            if (v.Selector && _loadout && _loadout.Loadout.Value.TryFind(v.Item, out var entry)) v.Selector.Set(entry.Slot.Mode); // chez tous
             float travel = TravelOf(v);
             float handle = travel;
             if (v.HandleStaysForward)

@@ -229,5 +229,24 @@ namespace VRFPS.Tests
         [TestCase(null)]
         [TestCase("n'importe quoi;1:2;999:0:0:1;3:NaN:0:1")]
         public void DamagedChoice_IsIgnored(string text) => Assert.IsFalse(TouchLayout.Parse(text).Changed);
+
+        [Test]
+        public void BackHolsters_AreOnTheirOwnSide_AndMovedOnesStay()
+        {
+            var safe = new Rect(0f, 0f, 2400f, 1080f);
+            var pad = new TouchPad();
+            pad.Layout(safe);
+            Assert.Less(pad.Find(TouchButton.BackLeft).Center.x, pad.Find(TouchButton.BackRight).Center.x, "le gauche à gauche");
+            // Déplacé avant l'échange (sa place d'origine était alors à 0,23 du bord) : il reste où le joueur l'a mis.
+            var kept = new TouchLayout();
+            kept.Set(TouchButton.BackLeft, new Vector2(-0.3f, -0.2f), 1f);
+            TouchPad.FromSwapped(kept);
+            pad.Layout(safe, kept, true);
+            Assert.AreEqual(2400f - 0.53f * 1080f, pad.Find(TouchButton.BackLeft).Center.x, 1f);
+            Assert.AreEqual(2400f - 0.37f * 1080f, pad.Find(TouchButton.BackRight).Center.x, 1f);
+            var plain = new TouchLayout();
+            TouchPad.FromSwapped(plain);
+            Assert.IsFalse(plain.Changed);
+        }
     }
 }

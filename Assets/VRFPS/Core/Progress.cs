@@ -76,7 +76,7 @@ namespace VRFPS.Core
 
         public bool Choose(string kit)
         {
-            if (!string.IsNullOrEmpty(kit) && !Owns(kit)) return false;
+            if (!string.IsNullOrEmpty(kit) && !(ShopRules.Find(kit) is Goods g && g.Kind == GoodsKind.Kit && ShopRules.Has(this, g))) return false;
             Kit = kit ?? "";
             return true;
         }
@@ -148,6 +148,7 @@ namespace VRFPS.Core
                     default: p._unknown.Add(line); break;
                 }
             }
+            foreach (var (id, price) in ShopRules.Refunded) if (p._owned.Remove(id)) p.Points = Math.Min(MostPoints, p.Points + price);
             return p;
         }
 

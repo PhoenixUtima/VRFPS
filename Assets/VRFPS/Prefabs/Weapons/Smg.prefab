@@ -333,6 +333,96 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6798068183937195564}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2493281894489809159
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3359740468173848464}
+  - component: {fileID: 6530482613487689564}
+  - component: {fileID: 7733363255197152045}
+  m_Layer: 0
+  m_Name: Selector
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3359740468173848464
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2493281894489809159}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: 0, y: 0.049, z: -0.03}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6798068183937195564}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &6530482613487689564
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2493281894489809159}
+  m_Mesh: {fileID: 4300000, guid: 18536fecc308c1b4995da8de06b25c6f, type: 2}
+--- !u!23 &7733363255197152045
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2493281894489809159}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 311431ab30584ea4eb294ebb0d4b8ccc, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &2685041197115860802
 GameObject:
   m_ObjectHideFlags: 0
@@ -875,6 +965,7 @@ GameObject:
   m_Component:
   - component: {fileID: 6798068183937195564}
   - component: {fileID: 4203580071084125014}
+  - component: {fileID: 8332226095063119939}
   m_Layer: 0
   m_Name: Smg
   m_TagString: Untagged
@@ -900,6 +991,7 @@ Transform:
   - {fileID: 5931224779757109624}
   - {fileID: 1435154242396230890}
   - {fileID: 1667811543283534423}
+  - {fileID: 3359740468173848464}
   - {fileID: 3334214022815597264}
   - {fileID: 8230796190326759861}
   - {fileID: 5950408431191566972}
@@ -934,6 +1026,7 @@ MonoBehaviour:
   RailStart: {fileID: 8598154517129166374}
   RailEnd: {fileID: 759183679574630577}
   SidePoint: {fileID: 1342071930749237364}
+  Selector: {fileID: 8332226095063119939}
   IronSights: {fileID: 3081900398996611341}
   GripZone: {fileID: 4024234887875167148}
   BarrelZone: {fileID: 4695250625700570378}
@@ -945,9 +1038,9 @@ MonoBehaviour:
   - m_Center: {x: 0, y: -0.032672137, z: -0.09242006}
     m_Extent: {x: 0.0155, y: 0.12867215, z: 0.02}
   - m_Center: {x: 0, y: -0.027210593, z: -0.052420054}
-    m_Extent: {x: 0.0165, y: 0.14442298, z: 0.02}
+    m_Extent: {x: 0.0178, y: 0.14442298, z: 0.02}
   - m_Center: {x: 0, y: -0.01301989, z: -0.0124200545}
-    m_Extent: {x: 0.0165, y: 0.1140199, z: 0.02}
+    m_Extent: {x: 0.0178, y: 0.1140199, z: 0.02}
   - m_Center: {x: 0, y: 0.038999807, z: 0.027579945}
     m_Extent: {x: 0.0153, y: 0.062000193, z: 0.02}
   - m_Center: {x: 0, y: 0.05344786, z: 0.06757994}
@@ -963,36 +1056,53 @@ MonoBehaviour:
   MuzzleFlash: {fileID: 7000737013836277591}
   TriggerPoint: {fileID: 4984582400076148532}
   HandFit:
-    Offset: {x: -0.004125, y: -0.02, z: -0.045}
+    Offset: {x: -0.00015234375, y: -0.005, z: -0.045}
     Wrap:
-    - 4.75
-    - 87.25
-    - 5
-    - 1
-    - 80.75
-    - 18.25
-    - 0
-    - 0
+    - 14
+    - 79.75
+    - 2.5
+    - 9.5
+    - 64.75
+    - 33
+    - 4.5
+    - 4.5
     - 80
     Thumb:
-    - 1.5
-    - 6
-    - 35
-    - 32.5
+    - -3
+    - 42
+    - -15
+    - 22.5
     IndexSafe:
-    - 2.5
     - 10
+    - 0
     - 5
     IndexSafeSpread: 17.5
     IndexRest:
-    - -1.25
-    - 37.5
-    - 45
-    IndexRestSpread: 26.25
+    - -0.625
+    - 47.5
+    - 55
+    IndexRestSpread: 8.75
     IndexPulled:
-    - 0.75
-    - 43.5
-    - 49
+    - 1.375
+    - 53.5
+    - 59
+    ThumbModes:
+    - 20.440128
+    - 18
+    - -25
+    - 23.059872
+    - 20.440128
+    - -4.5254526
+    - 18.296772
+    - 70
+    - 31.507008
+    - -18.720396
+    - 38.926785
+    - 70
+    ThumbSlide:
+    - {x: 0.0036208536, y: -0.000084679574, z: -0.004361606}
+    - {x: 0.0005936492, y: 0.000019725412, z: -0.0003031902}
+    - {x: 0.00041219778, y: 0.0001873821, z: -0.00045450032}
   MagWell: {fileID: 5950408431191566972}
   MagZone: {fileID: 7648543821304092161}
   Magazine: {fileID: 7921722145190127343}
@@ -1013,6 +1123,22 @@ MonoBehaviour:
   EjectionBoltBody: {fileID: 1402641511318838546}
   ChamberRoundRest: {x: 0, y: 0.074, z: 0.01685}
   EjectionPortLength: 0.058
+--- !u!114 &8332226095063119939
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6514391387658376484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 329b9d32c0a29d649b6936fd28e08236, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.FireSelector
+  Id: 4
+  Moving: {fileID: 3359740468173848464}
+  Rest: {x: 0, y: 0.049, z: -0.03}
+  Tip: {x: -0.0178, y: 0, z: 0.0112}
 --- !u!1 &7000737013836277591
 GameObject:
   m_ObjectHideFlags: 0

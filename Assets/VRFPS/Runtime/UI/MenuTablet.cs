@@ -112,6 +112,9 @@ namespace VRFPS.UI
 
         /// <summary>Écran où la tablette est affichée à la place de son contenu (écran des scores), ou null si elle flotte.</summary>
         public PointerScreen DockedOn { get; private set; }
+        /// <summary>À plat devant l'image (clavier, téléphone) : jamais assombrie par la nuit, on clique dessus.</summary>
+        public bool Flat;
+        public Material Material => _material;
         /// <summary>Point visé au laser sur la tablette (affichée sur un écran), ou null : son bouton s'éclaire.</summary>
         public Vector3? LaserPoint;
 
@@ -330,7 +333,7 @@ namespace VRFPS.UI
             }
             bool armes = Model.Page == MenuPage.Armes;
             _shownDarkness = Shader.GetGlobalFloat(TimeOfDay.DarknessId);
-            float k = SunMath.NightTint(_shownDarkness, NightScale);
+            float k = Flat ? 1f : SunMath.NightTint(_shownDarkness, NightScale);
             for (int i = 0; i < MaxRows; i++)
             {
                 bool used = i < rows.Count;

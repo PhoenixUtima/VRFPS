@@ -1,0 +1,298 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering.Universal;
+using VRFPS.Audio;
+using VRFPS.Core;
+using VRFPS.UI;
+
+namespace VRFPS.Desktop
+{
+    /// <summary>
+    /// Menus au clavier et au téléphone : posés à plat devant l'image, on clique ou on touche ce qu'on veut, sans viser. Une seconde caméra les
+    /// dessine par-dessus la vue ; ils sont posés loin sous la carte, avec leur propre éclairage. Au casque rien ne change : on vise ou on touche.
+    /// Unité : la hauteur de l'écran vaut 1, le milieu est à l'origine.
+    /// </summary>
+    public sealed class FlatMenu : MonoBehaviour
+    {
+        const float Field = 40f;
+        static readonly Vector3 Place = new Vector3(0f, -300f, 0f);
+        /// <summary>Distance où un mètre fait la hauteur de l'écran.</summary>
+        public static readonly float Distance = 0.5f / Mathf.Tan(Field * 0.5f * Mathf.Deg2Rad);
+        /// <summary>Plus loin que l'écran des scores : on n'ouvre pas ce qu'on ne lit pas.</summary>
+        public const float OpenFrom = 6f;
+
+        public static FlatMenu Current { get; private set; }
+        /// <summary>Un menu à plat est ouvert : le joueur ne bouge ni ne tire, la souris est libre.</summary>
+        public static bool IsOpen => Current && Current._open;
+
+        public DesktopPlayer Player;
+        Camera _eye, _under;
+        Transform _stage;
+        Material _shade;
+        bool _open;
+        int _openedAt;
+        Action _closed;
+        MenuTablet _tablet;
+        readonly List<PointerScreen> _screens = new List<PointerScreen>();
+        PointerScreen _moved;
+        Transform _home;
+        Vector3 _homeAt, _homeScale;
+        Quaternion _homeTurn;
+        ScreenButton _hover;
+        bool _dragging;
+        Vector2 _last;
+
+        /// <summary>Où poser ce que l'on montre ; vidé à la fermeture.</summary>
+        public Transform Stage => _stage;
+        /// <summary>Largeur sûre de l'écran (hors encoche), en hauteurs d'écran.</summary>
+        public float Width => Mathf.Max(1.2f, 2f * Mathf.Min(Screen.safeArea.xMax - Screen.width * 0.5f, Screen.width * 0.5f - Screen.safeArea.xMin) / Mathf.Max(1, Screen.height));
+        /// <summary>Doigt ou souris qui glisse à côté des écrans (parts de la hauteur) : tourner ce qui est montré.</summary>
+        public Vector2 Dragged { get; private set; }
+        /// <summary>Molette, pour s'approcher.</summary>
+        public float Wheel { get; private set; }
+
+        void Awake() => Current = this;
+
+        void OnDestroy()
+        {
+            Close();
+            if (Current == this) Current = null;
+            if (_stage) Destroy(_stage.parent.gameObject);
+            if (_shade) Destroy(_shade);
+        }
+
+        // ---------- Ouvrir, fermer ----------
+
+        /// <summary>Ouvre une page vide. <paramref name="dark"/> : ce qui cache le jeu derrière, 0 à 1.</summary>
+        public Transform Open(Material panel, float dark, Action closed = null)
+        {
+            Close();
+            Build(panel);
+            _closed = closed;
+            _shade.SetColor(PanelKit.ColorId, new Color(0.020f, 0.022f, 0.025f, dark));
+            _under = Camera.main;
+            var stack = _under ? _under.GetUniversalAdditionalCameraData().cameraStack : null;
+            if (stack != null && !stack.Contains(_eye)) stack.Add(_eye);
+            _stage.parent.gameObject.SetActive(true);
+            _open = true;
+            _openedAt = Time.frameCount;
+            _dragging = false;
+            return _stage;
+        }
+
+        public void Close()
+        {
+            if (!_open) return;
+            _open = false;
+            Hover(null);
+            if (_under) _under.GetUniversalAdditionalCameraData().cameraStack?.Remove(_eye);
+            if (_tablet)
+            {
+                var t = _tablet;
+                _tablet = null;
+                if (t.IsOpen) t.Close();
+                t.transform.localScale = Vector3.one;
+                t.Flat = false;
+                t.gameObject.SetActive(false);
+            }
+            if (_moved)
+            {
+                _moved.transform.SetParent(_home, false);
+                _moved.transform.localPosition = _homeAt;
+                _moved.transform.localRotation = _homeTurn;
+                _moved.transform.localScale = _homeScale;
+                _moved = null;
+            }
+            _screens.Clear();
+            foreach (Transform t in _stage) Destroy(t.gameObject);
+            _stage.parent.gameObject.SetActive(false);
+            var closed = _closed;
+            _closed = null;
+            closed?.Invoke();
+        }
+
+        /// <summary>Le menu de la partie.</summary>
+        public void Show(MenuTablet tablet)
+        {
+            Open(tablet.Material, 0.55f);
+            _tablet = tablet;
+            tablet.Flat = true;
+            tablet.OpenAt(new Pose(_stage.position, _stage.rotation));
+            tablet.transform.localScale = Vector3.one * Mathf.Min(0.95f / MenuTablet.Height, Width * 0.96f / MenuTablet.Width);
+        }
+
+        /// <summary>Un écran du décor, amené devant l'image puis remis à sa place.</summary>
+        public void Show(PointerScreen screen, Material panel)
+        {
+            var home = screen.transform.parent;
+            Open(panel, 0.55f);
+            _moved = screen;
+            _home = home;
+            var t = screen.transform;
+            (_homeAt, _homeTurn, _homeScale) = (t.localPosition, t.localRotation, t.localScale);
+            t.SetParent(_stage, false);
+            t.localPosition = Vector3.zero;
+            t.localRotation = Quaternion.identity;
+            t.localScale = Vector3.one * Mathf.Min(0.72f / screen.Size.y, Width * 0.9f / screen.Size.x);
+            _screens.Add(screen);
+            CloseButton(panel);
+            Sfx.Play2D(SoundId.MenuOpen);
+        }
+
+        /// <summary>Écran posé à plat, qui se clique.</summary>
+        public GameObject Frame(string name, Vector2 center)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(_stage, false);
+            go.transform.localPosition = center;
+            return go;
+        }
+
+        public void Listen(PointerScreen screen) => _screens.Add(screen);
+
+        void CloseButton(Material panel)
+        {
+            var size = new Vector2(0.26f, 0.09f);
+            var frame = Frame("Fermer", new Vector2(Width * 0.5f - 0.15f, 0.44f));
+            var screen = frame.AddComponent<PointerScreen>();
+            screen.Size = size;
+            var b = frame.AddComponent<ScreenButton>();
+            b.Size = size;
+            b.Pressed = Close;
+            b.Face = PanelKit.Quad("Face", frame.transform, Vector2.zero, size, 0f, panel);
+            b.Face.sharedMaterial.SetFloat(PanelKit.AspectId, size.x / size.y);
+            b.Face.sharedMaterial.SetColor(PanelKit.ColorId, PanelKit.ButtonOn);
+            var t = PanelKit.Text("Texte", frame.transform, Vector2.zero, size, 0.42f, TMPro.TextAlignmentOptions.Center);
+            t.transform.localPosition = new Vector3(0f, 0f, -0.004f);
+            t.text = "FERMER";
+            _screens.Add(screen);
+        }
+
+        void Build(Material panel)
+        {
+            if (_stage) return;
+            var root = new GameObject("Menus à plat").transform;
+            root.position = Place;
+            _stage = new GameObject("Page").transform;
+            _stage.SetParent(root, false);
+            _stage.localPosition = new Vector3(0f, 0f, Distance);
+            _eye = new GameObject("Vue des menus").AddComponent<Camera>();
+            _eye.transform.SetParent(root, false);
+            _eye.fieldOfView = Field;
+            _eye.nearClipPlane = 0.05f;
+            _eye.farClipPlane = 12f;
+            _eye.stereoTargetEye = StereoTargetEyeMask.None;
+            var data = _eye.GetUniversalAdditionalCameraData();
+            data.renderType = CameraRenderType.Overlay;
+            data.renderPostProcessing = false;
+            data.renderShadows = false;
+            var back = PanelKit.Quad("Voile", root, Vector2.zero, new Vector2(40f, 20f), 8f, panel);
+            _shade = back.sharedMaterial;
+            _shade.SetFloat(PanelKit.EdgeId, 0f);
+            _shade.SetFloat(PanelKit.GlowId, 0f);
+            _shade.renderQueue = _shade.shader.renderQueue - 9;
+            void Lamp(Vector3 at, float power, Color tint)
+            {
+                var l = new GameObject("Lampe").AddComponent<Light>();
+                l.transform.SetParent(root, false);
+                l.transform.localPosition = at;
+                l.type = LightType.Point;
+                l.range = 9f;
+                l.intensity = power;
+                l.color = tint;
+                l.shadows = LightShadows.None;
+            }
+            Lamp(new Vector3(-1.6f, 1.5f, 0.1f), 2.4f, new Color(1f, 0.95f, 0.87f));
+            Lamp(new Vector3(1.7f, 0.5f, 0.3f), 1.1f, new Color(0.80f, 0.88f, 1f));
+            Lamp(new Vector3(0.2f, -1.2f, 0.4f), 0.35f, new Color(1f, 0.92f, 0.84f));
+            root.gameObject.SetActive(false);
+        }
+
+        // ---------- Souris, doigt ----------
+
+        void Update()
+        {
+            Dragged = Vector2.zero;
+            Wheel = 0f;
+            if (!_open) return;
+            bool gone = _tablet ? !_tablet.IsOpen : _moved && _home && !_home.gameObject.activeInHierarchy;
+            if (gone || !Player || !Player.Ready || Player.Frozen || LoadingScreen.Covering || !_under) { Close(); return; }
+            Pointer pointer = TouchControls.Wanted ? Touchscreen.current : Mouse.current;
+            if (pointer == null) return;
+            if (!TouchControls.Wanted && Mouse.current != null) Wheel = Mathf.Clamp(Mouse.current.scroll.ReadValue().y, -1f, 1f);
+            // Retour d'Android.
+            if (TouchControls.Wanted && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) { Close(); return; }
+            bool held = pointer.press.isPressed, press = pointer.press.wasPressedThisFrame && Time.frameCount > _openedAt;
+            var at = pointer.position.ReadValue();
+            if (held && !press && _dragging) Dragged = (at - _last) / Mathf.Max(1, Screen.height);
+            _last = at;
+            if (!held) _dragging = false;
+            Point(_eye.ScreenPointToRay(at), held || !TouchControls.Wanted, press);
+        }
+
+        /// <summary>Ce qui est sous ce point de la page (unités de la page) est cliqué, comme à la souris (essais).</summary>
+        public void Click(Vector3 world) { if (_open) Point(new Ray(_eye.transform.position, (world - _eye.transform.position).normalized), true, true); }
+
+        void Point(Ray ray, bool shown, bool press)
+        {
+            if (_tablet)
+            {
+                var pose = new Pose(_tablet.transform.position, _tablet.transform.rotation);
+                bool on = ScreenRay.Hit(ray.origin, ray.direction, pose, new Vector2(MenuTablet.Width, MenuTablet.Height) * _tablet.transform.localScale.x, out var point, out _);
+                _tablet.LaserPoint = on && shown ? point : (Vector3?)null;
+                if (press && on) _tablet.TryPressAt(point);
+                else if (press) Close(); // à côté : refermé
+                return;
+            }
+            ScreenButton over = null;
+            bool any = false;
+            foreach (var s in _screens)
+            {
+                if (!s) continue;
+                float size = Mathf.Max(1e-4f, s.transform.lossyScale.x);
+                if (!ScreenRay.Hit(ray.origin, ray.direction, s.Pose, s.Size * size, out _, out var local)) continue;
+                any = true;
+                over = s.ButtonAt(local / size);
+                if (over) break;
+            }
+            Hover(shown ? over : null);
+            if (!press) return;
+            if (over) { Sfx.Play2D(SoundId.MenuSelect); over.Pressed?.Invoke(); }
+            else if (!any) _dragging = true;
+        }
+
+        void Hover(ScreenButton b)
+        {
+            if (_hover == b) return;
+            if (_hover) _hover.SetHover(false);
+            _hover = b;
+            if (b) b.SetHover(true);
+        }
+
+        // ---------- Écrans du décor ----------
+
+        /// <summary>Écran du décor sur ce rayon, à portée, et sa distance ; les murs ne comptent pas.</summary>
+        public static PointerScreen Seen(Ray ray, out float near)
+        {
+            PointerScreen best = null;
+            near = OpenFrom;
+            foreach (var s in PointerScreen.All)
+            {
+                if (!ScreenRay.Hit(ray.origin, ray.direction, s.Pose, s.Size * s.transform.lossyScale.x, out var p, out _, near)) continue;
+                near = Vector3.Distance(p, ray.origin);
+                best = s;
+            }
+            return best;
+        }
+
+        /// <summary>Ouvre à plat ce que montre cet écran.</summary>
+        public void Use(PointerScreen screen)
+        {
+            if (!screen || _open || !Player || !Player.Ready || Player.Frozen) return;
+            if (screen.Flat != null) screen.Flat();
+            else Player.OpenMenu();
+        }
+    }
+}

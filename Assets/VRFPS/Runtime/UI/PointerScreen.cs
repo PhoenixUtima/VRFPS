@@ -14,6 +14,9 @@ namespace VRFPS.UI
         /// <summary>Contenu masqué quand le menu s'affiche à la place (score, bouton « Menu »).</summary>
         public GameObject[] HideWhenMenu = new GameObject[0];
 
+        /// <summary>Au clavier ou au doigt : ce que fait un clic dessus (ouvrir sa page à plat) ; null : le menu de la partie.</summary>
+        public System.Action Flat;
+
         /// <summary>Tablette du menu affichée sur cet écran, ou null.</summary>
         public MenuTablet Menu { get; private set; }
 

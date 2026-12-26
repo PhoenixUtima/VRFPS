@@ -1,9 +1,14 @@
 // Peinture d'arme : redessine l'arme par-dessus elle-même, là où une zone est peinte. L'arme d'origine et ses matières ne changent pas.
-// Tout se calcule dans le repère de l'arme (z vers la bouche) : zones coupées par _Cuts, motif projeté selon la face.
+// La peinture suit la matière cuite de l'arme : même relief, mêmes creux. Son masque (bleu, tools/blender « PAINTED ») dit ce qui se peint :
+// canon, vis, commandes, plaquettes, caoutchouc, marquages et arêtes usées restent nus, comme sur une arme peinte au pistolet.
+// Le motif se calcule dans le repère de l'arme (z vers la bouche) : zones coupées par _Cuts, projeté selon la face.
 Shader "VRFPS/WeaponPaint"
 {
     Properties
     {
+        _BaseMap ("Couleur d'origine", 2D) = "white" {}
+        [Normal] _BumpMap ("Relief", 2D) = "bump" {}
+        _MetallicGlossMap ("Métal, ombre, ce qui se peint, brillance", 2D) = "white" {}
         _Cuts ("Fin de crosse, début de l'avant", Vector) = (-0.1, 0.15, 0, 0)
         _Whole ("Zone imposée (chargeur : 3)", Float) = -1
     }
@@ -23,7 +28,10 @@ Shader "VRFPS/WeaponPaint"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -35,16 +43,20 @@ Shader "VRFPS/WeaponPaint"
                 float4 _Paint0, _Paint1, _Paint2, _Paint3; // rgb : teinte ; a : 0 d'origine, sinon 1 + motif
                 float4 _Metals;
             CBUFFER_END
+            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+            TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
+            TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 tangentOS : TANGENT; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float3 world : TEXCOORD0;
                 float3 normal : TEXCOORD1;
-                float3 at : TEXCOORD2;
-                float3 facing : TEXCOORD3;
-                float fog : TEXCOORD4;
+                float4 tangent : TEXCOORD2;
+                float3 at : TEXCOORD3;
+                float3 facing : TEXCOORD4;
+                float3 uvFog : TEXCOORD5;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -55,10 +67,11 @@ Shader "VRFPS/WeaponPaint"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.world = TransformObjectToWorld(v.positionOS.xyz);
                 o.normal = TransformObjectToWorldNormal(v.normalOS);
+                o.tangent = float4(TransformObjectToWorldDir(v.tangentOS.xyz), v.tangentOS.w * GetOddNegativeScale());
                 o.at = mul(_ToWeapon, float4(o.world, 1)).xyz;
                 o.facing = mul((float3x3)_ToWeapon, o.normal);
                 o.positionCS = TransformWorldToHClip(o.world);
-                o.fog = ComputeFogFactor(o.positionCS.z);
+                o.uvFog = float3(v.uv, ComputeFogFactor(o.positionCS.z));
                 return o;
             }
 
@@ -70,23 +83,24 @@ Shader "VRFPS/WeaponPaint"
                 return lerp(lerp(hash(i), hash(i + float2(1, 0)), f.x), lerp(hash(i + float2(0, 1)), hash(i + 1.0), f.x), f.y);
             }
             float cloud(float2 p) { return noise(p) * 0.6 + noise(p * 2.1 + 7.3) * 0.28 + noise(p * 4.3 + 3.1) * 0.12; }
+            float above(float v, float limit) { float w = max(fwidth(v), 0.004); return smoothstep(limit - w, limit + w, v); }
 
-            // Teinte claire ou foncée du motif : −1 sombre, 0 la teinte, 1 claire ; w : ce qui reste peint.
-            float2 pattern(float kind, float2 p)
+            // Part claire et part foncée du motif ; z : ce qui reste peint.
+            float3 pattern(float kind, float2 p)
             {
-                if (kind < 0.5) return float2(0, 1);
-                if (kind < 1.5) { float n = cloud(p * 22.0); return float2(n > 0.60 ? 1.0 : n < 0.42 ? -1.0 : 0.0, 1); }
-                if (kind < 2.5) { float n = cloud(floor(p * 190.0) / 190.0 * 26.0); return float2(n > 0.58 ? 1.0 : n < 0.43 ? -1.0 : 0.0, 1); }
-                if (kind < 3.5) { float n = sin((p.x * 1.0 + p.y * 0.45) * 105.0 + cloud(p * 16.0) * 9.0); return float2(n > 0.45 ? -1.0 : 0.0, 1); }
+                if (kind < 0.5) return float3(0, 0, 1);
+                if (kind < 1.5) { float n = cloud(p * 22.0); return float3(above(n, 0.60), 1.0 - above(n, 0.42), 1); }
+                if (kind < 2.5) { float n = cloud(floor(p * 190.0) / 190.0 * 26.0); return float3(n > 0.58, n < 0.43, 1); }
+                if (kind < 3.5) { float n = sin((p.x + p.y * 0.45) * 105.0 + cloud(p * 16.0) * 9.0); return float3(0, above(n, 0.45), 1); }
                 if (kind < 4.5)
                 {
                     float2 q = p * 24.0; q.x += q.y * 0.5;
                     float2 i = floor(q), f = frac(q);
                     float n = hash(i + (f.x + f.y > 1.0 ? 0.37 : 0.0));
-                    return float2(n > 0.66 ? 1.0 : n < 0.33 ? -1.0 : 0.0, 1);
+                    return float3(n > 0.66, n < 0.33, 1);
                 }
                 float worn = cloud(p * 45.0) * 0.65 + noise(p * 240.0) * 0.35;
-                return float2(0, smoothstep(0.38, 0.44, worn));
+                return float3(0, 0, smoothstep(0.38, 0.44, worn));
             }
 
             half4 frag(Varyings i) : SV_Target
@@ -94,26 +108,42 @@ Shader "VRFPS/WeaponPaint"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float zone = _Whole >= 0.0 ? _Whole : i.at.z < _Cuts.x ? 2.0 : i.at.z > _Cuts.y ? 1.0 : 0.0;
                 float4 paint = zone < 0.5 ? _Paint0 : zone < 1.5 ? _Paint1 : zone < 2.5 ? _Paint2 : _Paint3;
-                clip(paint.a - 0.5);
                 float metal = zone < 0.5 ? _Metals.x : zone < 1.5 ? _Metals.y : zone < 2.5 ? _Metals.z : _Metals.w;
+                half4 mask = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, i.uvFog.xy);
                 float3 face = abs(i.facing);
                 float2 flat = face.x > face.y && face.x > face.z ? i.at.zy : face.y > face.z ? i.at.zx + 3.7 : i.at.xy + 7.1;
-                float2 look = pattern(paint.a - 1.0, flat);
-                clip(look.y - 0.02);
-                float3 albedo = paint.rgb;
-                albedo = look.x > 0.5 ? lerp(albedo, albedo * 1.5 + 0.10, 0.75) : look.x < -0.5 ? albedo * 0.38 : albedo;
+                float3 look = pattern(paint.a - 1.0, flat);
+                float cover = mask.b * look.z;
+                clip(min(paint.a - 0.5, cover - 0.02));
 
-                float3 n = normalize(i.normal), v = normalize(GetWorldSpaceViewDir(i.world));
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
-                float3 light = sun.color * (sun.shadowAttenuation * sun.distanceAttenuation);
-                float3 h = normalize(sun.direction + v);
-                float lit = saturate(dot(n, sun.direction));
-                float gloss = lerp(24.0, 90.0, metal);
-                float3 spec = lerp(float3(0.04, 0.04, 0.04), albedo, metal) * pow(saturate(dot(n, h)), gloss) * (gloss + 8.0) / 25.0;
-                float3 around = GlossyEnvironmentReflection(reflect(-v, n), lerp(0.62, 0.22, metal), 1.0);
-                float edge = pow(1.0 - saturate(dot(n, v)), 5.0);
-                float3 c = albedo * (1.0 - metal * 0.85) * (light * lit + SampleSH(n)) + spec * light * lit + around * (lerp(0.04, albedo, metal) + edge * 0.12);
-                return half4(MixFog(c, i.fog), look.y * 0.94);
+                // Couche fine : passée à la main, un peu inégale, salie dans les creux comme le reste de l'arme.
+                float3 albedo = lerp(paint.rgb, paint.rgb * 1.5 + 0.06, 0.7 * look.x);
+                albedo = lerp(albedo, paint.rgb * 0.38, look.y);
+                albedo *= (0.86 + 0.28 * cloud(flat * 34.0)) * lerp(0.72, 1.0, mask.g);
+
+                float3 n = normalize(i.normal), t = normalize(i.tangent.xyz);
+                half3 bump = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uvFog.xy), 1.0);
+                n = normalize(TransformTangentToWorld(bump, half3x3(t, cross(n, t) * i.tangent.w, n)));
+
+                InputData seen = (InputData)0;
+                seen.positionWS = i.world;
+                seen.positionCS = i.positionCS;
+                seen.normalWS = n;
+                seen.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.world);
+                seen.shadowCoord = TransformWorldToShadowCoord(i.world);
+                seen.bakedGI = SampleSH(n);
+                seen.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
+                seen.shadowMask = half4(1, 1, 1, 1);
+                SurfaceData coat = (SurfaceData)0;
+                coat.albedo = albedo;
+                coat.metallic = metal * 0.9;
+                // Mate, façon peinture cuite ; les teintes métal brillent. Les variations de l'arme dessous s'y devinent.
+                coat.smoothness = saturate(lerp(0.36, 0.64, metal) + (mask.a - 0.5) * 0.35);
+                coat.occlusion = mask.g;
+                coat.normalTS = bump;
+                coat.alpha = 1;
+                half4 c = UniversalFragmentPBR(seen, coat);
+                return half4(MixFog(c.rgb, i.uvFog.z), cover);
             }
             ENDHLSL
         }

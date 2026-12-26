@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using VRFPS.Core;
+using VRFPS.UI;
 using VRFPS.Range;
 using VRFPS.Weapons;
 
@@ -437,6 +438,7 @@ namespace VRFPS.Desktop
             if (!Ready || Later(Interact)) return;
             foreach (var h in Hands)
                 if (_loadout.HandFree(h) && HoldsAnything(h)) { Begin(PutAway(h)); return; }
+            if (AimedScreen is PointerScreen s && s) { FlatMenu.Current.Use(s); return; }
             Begin(ReachOut());
         }
 

@@ -68,6 +68,8 @@ namespace VRFPS.Net
         public Fighter[] Fighters = new Fighter[0];
         [Tooltip("Lequel des combattants.")]
         public int Figure;
+        /// <summary>Toujours le maillage entier : montré de près par une autre caméra que celle du joueur (essayage au magasin).</summary>
+        [System.NonSerialized] public bool Detailed;
         /// <summary>Os des maillages articulés, dans l'ordre de leurs poids.</summary>
         public static readonly Part[] SkinParts =
         {
@@ -270,7 +272,7 @@ namespace VRFPS.Net
             }
             var eye = Camera.main;
             float d = eye ? Vector3.Distance(eye.transform.position, Pose.Torso.position) : 0f;
-            bool far = f.FarBody && f.FarHead && d > (_far ? FarAt * 0.9f : FarAt);
+            bool far = !Detailed && f.FarBody && f.FarHead && d > (_far ? FarAt * 0.9f : FarAt);
             if (figure == _wornFigure && far == _far) return;
             bool changed = figure != _wornFigure;
             _wornFigure = figure;

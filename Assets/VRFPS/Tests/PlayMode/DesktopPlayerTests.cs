@@ -1005,6 +1005,25 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Selector_TurnsUnderTheThumb()
+        {
+            yield return Draw(WeaponId.Rifle);
+            var view = PlayerAvatar.Local.GetComponent<WeaponRig>().ViewOf(Item);
+            var s = view.Selector;
+            Assert.IsNotNull(s, "sélecteur");
+            Assert.AreEqual(s.Id == WeaponId.Rifle ? 4 * 4 : 0, view.HandFit.ThumbModes.Length, "pouce calé pour chaque mode");
+            for (int n = 0; n < 4; n++)
+            {
+                var was = s.Moving.localRotation;
+                float hold = 0f;
+                _p.FireMode();
+                yield return Wait(() => { hold = Mathf.Max(hold, s.Hold); return hold > 0.9f && s.Hold == 0f; }, 2f, "le pouce y va, tourne, revient");
+                Assert.Greater(Quaternion.Angle(was, s.Moving.localRotation), 30f, "le sélecteur a tourné");
+                Assert.AreEqual(SelectorRules.IndexOf(WeaponId.Rifle, _loadout.Inventory.Get(Item).Mode), s.At, 1e-3f);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Menu_OpensInFront_AndAClickPressesItsButton([Values(false, true)] bool armed)
         {
             if (armed) yield return Draw(WeaponId.Rifle);
@@ -1014,10 +1033,13 @@ namespace VRFPS.Tests
             Assert.IsTrue(tablet.Tablet.IsOpen);
             // Le bouton qui ferme la tablette : le seul effet visible de n'importe quelle page.
             var close = tablet.Tablet.ButtonCenter(new TabletButton(TabletButtonKind.Close, 0));
-            _p.LookAt(close);
-            yield return new WaitForSeconds(0.3f);
-            yield return Click();
+            Assert.IsTrue(FlatMenu.IsOpen, "à plat, devant l'image");
+            int shots = armed ? Rounds : 0;
+            FlatMenu.Current.Click(close);
             yield return null;
+            yield return null;
+            Assert.IsFalse(FlatMenu.IsOpen);
+            Assert.AreEqual(shots, armed ? Rounds : 0, "aucun tir");
             Assert.IsFalse(tablet.Tablet.IsOpen, "le clic ferme la tablette");
             yield return Wait(() => !tablet.Tablet.gameObject.activeSelf, 1f, "puis elle disparaît");
         }

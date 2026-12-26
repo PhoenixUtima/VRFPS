@@ -35,6 +35,7 @@ namespace VRFPS.UI
         readonly List<Item> _items = new List<Item>();
         readonly List<Material> _owned = new List<Material>();
         TextMeshPro _mode, _goal, _codeTitle, _code, _players, _count, _say, _arm;
+        Transform _desk;
         float _next;
 
         static MatchDirector Director => MatchDirector.Current;
@@ -198,14 +199,18 @@ namespace VRFPS.UI
             _players.fontSizeMax = 1.75f;
             _players.fontSizeMin = 1.1f;
 
-            Screen = Desk.AddComponent<PointerScreen>();
+            // Objet à part du boîtier : au clavier et au téléphone, l'écran vient seul devant l'image.
+            _desk = new GameObject("Ecran").transform;
+            _desk.SetParent(Desk.transform, false);
+            Screen = _desk.gameObject.AddComponent<PointerScreen>();
             Screen.Size = DeskSize;
-            Back(Desk.transform, DeskSize);
+            Screen.Flat = () => FlatMenu.Current.Show(Screen, Panel);
+            Back(_desk, DeskSize);
             var mode = Director.State.Mode;
             bool teams = MatchModes.TwoTeams(mode);
-            _say = Words(Desk.transform, "", new Vector2(0f, 0.205f), new Vector2(0.92f, 0.05f), 0.32f, PanelKit.TextOff, FontStyles.Normal);
+            _say = Words(_desk, "", new Vector2(0f, 0.205f), new Vector2(0.92f, 0.05f), 0.32f, PanelKit.TextOff, FontStyles.Normal);
             _say.alignment = TextAlignmentOptions.Center;
-            _arm = Words(Desk.transform, "", new Vector2(0f, teams ? 0.12f : 0.08f), new Vector2(0.92f, 0.1f), 0.36f, PanelKit.TextOn, FontStyles.Normal);
+            _arm = Words(_desk, "", new Vector2(0f, teams ? 0.12f : 0.08f), new Vector2(0.92f, 0.1f), 0.36f, PanelKit.TextOn, FontStyles.Normal);
             _arm.alignment = TextAlignmentOptions.Center;
             if (teams)
                 for (byte side = 0; side < 2; side++)
@@ -251,7 +256,7 @@ namespace VRFPS.UI
         void Add(Vector2 at, Vector2 size, float font, Func<string> label, Func<bool> on, Func<bool> shown, Action press, Color chosen)
         {
             var root = new GameObject("Bouton").transform;
-            root.SetParent(Desk.transform, false);
+            root.SetParent(_desk, false);
             root.localPosition = new Vector3(at.x, at.y, -0.002f);
             var b = root.gameObject.AddComponent<ScreenButton>();
             b.Size = size;

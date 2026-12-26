@@ -193,7 +193,11 @@ namespace VRFPS.Net
             }
             host.Open();
             yield return EnterCity(nm);
-            if (request.Shop && Shop.ShopRoom.Current) Settle(new Pose(Shop.ShopRoom.Current.Entry.position, Shop.ShopRoom.Current.Entry.rotation));
+            if (request.Shop && Shop.ShopRoom.Current)
+            {
+                Settle(new Pose(Shop.ShopRoom.Current.Entry.position, Shop.ShopRoom.Current.Entry.rotation));
+                Shop.ShopRoom.OpenOnArrival = DesktopMode.Keyboard == true;
+            }
             if (launch.MeasureSeconds > 0) NetworkProbe.Attach(nm, launch.MeasureSeconds);
             if (Request != null || launch.Bots <= 0) yield break;
             while (nm && nm.IsListening && !(SessionSettings.Current && SessionSettings.Current.IsSpawned)) yield return null;

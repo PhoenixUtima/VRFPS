@@ -22,6 +22,7 @@ namespace VRFPS.Weapons
             view.transform.localPosition = Vector3.zero;
             view.transform.localRotation = Quaternion.identity;
             if (view.MuzzleFlash) view.MuzzleFlash.SetActive(false);
+            if (view.Selector) view.Selector.Set(slot.Mode, true);
             if (!keepZones)
                 foreach (var c in view.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
 

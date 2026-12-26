@@ -8,7 +8,7 @@ namespace VRFPS.Shop
 {
     /// <summary>
     /// Couche de peinture sur une arme affichée : un second dessin de ses pièces, seulement si elle est peinte. Suit l'arme partout : en main, à
-    /// l'étui, au sol, chez les autres joueurs.
+    /// l'étui, au sol, chez les autres joueurs. Elle lit la matière cuite de chaque pièce : son relief, et ce qui ne se peint pas.
     /// </summary>
     public sealed class PaintCoat : MonoBehaviour
     {
@@ -17,7 +17,9 @@ namespace VRFPS.Shop
         static Shader s_shader;
 
         WeaponView _view;
-        Material _body, _magazine;
+        /// <summary>Une couche par matière cuite, et à part pour les chargeurs (une seule zone).</summary>
+        readonly Dictionary<(Material, bool), Material> _looks = new Dictionary<(Material, bool), Material>();
+        static readonly int[] Maps = { Shader.PropertyToID("_BaseMap"), Shader.PropertyToID("_BumpMap"), Shader.PropertyToID("_MetallicGlossMap") };
         readonly List<(Renderer from, MeshRenderer coat)> _coats = new List<(Renderer, MeshRenderer)>();
 
         public PaintJob Job { get; private set; }
@@ -41,11 +43,7 @@ namespace VRFPS.Shop
         {
             if (!s_shader) s_shader = Shader.Find("VRFPS/WeaponPaint");
             if (!s_shader) return;
-            _body = new Material(s_shader) { name = "Peinture" };
-            _magazine = new Material(s_shader) { name = "Peinture du chargeur" };
             var cuts = CutsOf(_view);
-            _body.SetVector(Cuts, cuts);
-            _magazine.SetFloat(Whole, (float)PaintZone.Magazine);
             foreach (var filter in _view.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (!filter.sharedMesh || !filter.TryGetComponent(out MeshRenderer from) || Skips(filter.transform)) continue;
@@ -53,14 +51,24 @@ namespace VRFPS.Shop
                 go.transform.SetParent(filter.transform, false);
                 go.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
                 var r = go.AddComponent<MeshRenderer>();
-                var look = IsMagazine(filter.transform) ? _magazine : _body;
-                var all = new Material[filter.sharedMesh.subMeshCount];
-                for (int i = 0; i < all.Length; i++) all[i] = look;
+                bool magazine = IsMagazine(filter.transform);
+                var all = from.sharedMaterials;
+                for (int i = 0; i < all.Length; i++) all[i] = LookOver(all[i], magazine, cuts);
                 r.sharedMaterials = all;
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 r.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
                 _coats.Add((from, r));
             }
+        }
+
+        Material LookOver(Material own, bool magazine, Vector4 cuts)
+        {
+            if (_looks.TryGetValue((own, magazine), out var look)) return look;
+            look = new Material(s_shader) { name = "Peinture" };
+            foreach (int map in Maps) if (own && own.HasProperty(map) && own.GetTexture(map)) look.SetTexture(map, own.GetTexture(map));
+            look.SetVector(Cuts, cuts);
+            look.SetFloat(Whole, magazine ? (float)PaintZone.Magazine : -1f);
+            return _looks[(own, magazine)] = look;
         }
 
         /// <summary>Crosse derrière la poignée, avant à partir du garde-main. Sans crosse ni garde-main : tout est « corps ».</summary>
@@ -94,35 +102,30 @@ namespace VRFPS.Shop
         void Show(PaintJob job)
         {
             Job = job;
-            if (!_body) return;
             var metals = Vector4.zero;
             for (int z = 0; z < PaintJob.Zones; z++)
             {
                 int c = job.Color((PaintZone)z);
                 var paint = (Vector4)ShopRules.ColorOf(c).linear;
                 paint.w = c == 0 ? 0f : 1f + job.Pattern((PaintZone)z);
-                _body.SetVector(Paints[z], paint);
-                _magazine.SetVector(Paints[z], paint);
+                foreach (var look in _looks.Values) look.SetVector(Paints[z], paint);
                 metals[z] = ShopRules.Metal(c);
             }
-            _body.SetVector(Metals, metals);
-            _magazine.SetVector(Metals, metals);
+            foreach (var look in _looks.Values) look.SetVector(Metals, metals);
         }
 
         void LateUpdate()
         {
-            if (!_body) return;
+            if (_looks.Count == 0) return;
             var to = transform.worldToLocalMatrix;
-            _body.SetMatrix(ToWeapon, to);
-            _magazine.SetMatrix(ToWeapon, to);
+            foreach (var look in _looks.Values) look.SetMatrix(ToWeapon, to);
             foreach (var (from, coat) in _coats)
                 if (from && coat.enabled != (from.enabled && !Job.Bare)) coat.enabled = from.enabled && !Job.Bare;
         }
 
         void OnDestroy()
         {
-            if (_body) Destroy(_body);
-            if (_magazine) Destroy(_magazine);
+            foreach (var look in _looks.Values) if (look) Destroy(look);
         }
     }
 }

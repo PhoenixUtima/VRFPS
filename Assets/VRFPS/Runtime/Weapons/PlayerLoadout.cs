@@ -244,7 +244,7 @@ namespace VRFPS.Weapons
             + (IsSpawned ? DroppedWeapon.CountOf(NetworkManager, OwnerClientId, model) : 0);
 
         /// <summary>Limite d'exemplaires pas atteinte et une main libre (les étuis pleins n'empêchent pas de tenir).</summary>
-        public bool CanTakeFromRack(WeaponId model) => RoomFor(model) && ShopRules.HasWeapon(VRFPS.Shop.ProgressFile.Now, model);
+        public bool CanTakeFromRack(WeaponId model) => RoomFor(model);
 
         /// <summary>Propriétaire : allume ou éteint la lampe ou le laser de cette arme ; faux sans l'un ni l'autre.</summary>
         public bool SwitchSide(ItemId item)

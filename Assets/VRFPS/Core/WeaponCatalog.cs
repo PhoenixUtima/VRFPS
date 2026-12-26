@@ -29,7 +29,7 @@ namespace VRFPS.Core
             new WeaponSpec(WeaponId.Smg, "Pistolet-mitrailleur", true, 32, AmmoType.Smg9, FeedKind.DetachableMag, 96, 850f, 2.0f,
                 new[] { FireMode.Safe, FireMode.Semi, FireMode.Auto }, 1, 20f, 0f,
                 AllOptics, 0f, 0.14f, 0.05f),
-            // Armes du magasin : une autre façon de jouer, pas une meilleure arme (mêmes chargeurs que le fusil d'assaut).
+            // Variantes du fusil : une autre façon de jouer, pas une meilleure arme (mêmes chargeurs que le fusil d'assaut).
             new WeaponSpec(WeaponId.Dmr, "Fusil semi-automatique", true, 30, AmmoType.Rifle556, FeedKind.DetachableMag, 60, 240f, 2.4f,
                 SafeSemi, 1, 42f, 0f,
                 AllOptics, 0f, 0.18f, 0.08f),

@@ -2,6 +2,7 @@ using Unity.Netcode;
 using UnityEngine;
 using VRFPS.Audio;
 using VRFPS.Core;
+using VRFPS.Desktop;
 using VRFPS.Net;
 using VRFPS.UI;
 using VRFPS.Weapons;
@@ -158,6 +159,7 @@ namespace VRFPS.Player
             bool press = held && !_triggerWas;
             _triggerWas = held;
             if (!pointing) return false;
+            if (FlatMenu.Current) { if (press && Screen) FlatMenu.Current.Use(Screen); return true; } // sa page s'ouvre à plat
             if (press && Menu) Menu.TryPressAt(Point); // clic, refus ou réglage : le son vient de la tablette
             else if (press && Button) Click(Button);
             return true;
@@ -190,10 +192,10 @@ namespace VRFPS.Player
             if (!IsSpawned || !IsOwner) return;
             var lastMenu = Menu;
             bool on = Refresh();
-            Hover(on ? Button : null);
+            Hover(on && !FlatMenu.Current ? Button : null);
             if (lastMenu && lastMenu != Menu) lastMenu.LaserPoint = null;
             if (Menu) Menu.LaserPoint = Point;
-            if (!on)
+            if (!on || FlatMenu.Current)
             {
                 if (_line) _line.enabled = false;
                 if (_dot) _dot.gameObject.SetActive(false);

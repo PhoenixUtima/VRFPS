@@ -434,6 +434,7 @@ class Look:
             col = mix(math_('MULTIPLY', math_('SUBTRACT', 1.0, peak), 0.5), col, dust)
         height = math_('SUBTRACT', height, math_('MULTIPLY', wear, 0.00005))
         height = math_('SUBTRACT', height, math_('MULTIPLY', lines, 0.00003))
+        kept = math_('MAXIMUM', wear, math_('MULTIPLY', scratch, 0.8))  # l'usure et les marquages restent nus sous une peinture
         # Marquages : images projetées de gauche et de droite (rouge : creux, vert : peinture blanche, bleu : rouge vif).
         for img, sign in (engraving or []):
             sep = N('ShaderNodeSeparateXYZ'); K(geo.outputs['Position'], sep.inputs[0])
@@ -453,14 +454,18 @@ class Look:
             col = mix(math_('MULTIPLY', g, worn_paint), col, (0.55, 0.55, 0.52))
             col = mix(math_('MULTIPLY', b, worn_paint), col, (0.5, 0.03, 0.02))
             metal = math_('MULTIPLY', metal, math_('SUBTRACT', 1.0, math_('MAXIMUM', g, b)))
+            kept = math_('MAXIMUM', kept, math_('MAXIMUM', math_('MULTIPLY', r, 0.8), math_('MULTIPLY', math_('MAXIMUM', g, b), worn_paint)))
         bump = N('ShaderNodeBump'); bump.inputs['Strength'].default_value = 1.0; bump.inputs['Distance'].default_value = 1.0
         K(height, bump.inputs['Height'])
         rnd = N('ShaderNodeBevel'); rnd.samples = 16; rnd.inputs['Radius'].default_value = ATELIER['round']
         K(rnd.outputs[0], bump.inputs['Normal'])
         o = N('ShaderNodeOutputMaterial')
-        if mode in ('color', 'mask'):
+        if mode in ('color', 'mask', 'paint'):
             e = N('ShaderNodeEmission')
             if mode == 'color': K(col, e.inputs[0])
+            elif mode == 'paint':
+                cover = math_('MULTIPLY', math_('SUBTRACT', 1.0, kept, clamp=True), math_('SUBTRACT', 1.0, math_('MULTIPLY', dirt, 0.45)))
+                K(math_('MULTIPLY', cover, 1.0 if name in PAINTED else 0.0), e.inputs[0])
             else:
                 cc = N('ShaderNodeCombineColor'); K(metal, cc.inputs[0]); K(ao.outputs['AO'], cc.inputs[1]); K(rough, cc.inputs[2]); K(cc.outputs[0], e.inputs[0])
             K(e.outputs[0], o.inputs[0])
@@ -472,6 +477,8 @@ class Look:
 
 # edge : largeur d'usure ; round : arrondi vu dans le relief ; ao : portée des creux sales ; dust : teinte ajoutée par la poussière.
 # zoom : échelle des taches et des rayures (1 pour une arme, 0,06 pour un meuble).
+# Matières que la peinture du magasin peut couvrir (masque bleu) ; vide : objet qui ne se peint pas. Canon, vis, commandes, caoutchouc et plaquettes restent nus.
+PAINTED = set()
 ATELIER = dict(zoom=1.0, edge=0.0011, round=0.0006, ao=0.012, dust=(0.010, 0.0085, 0.0065))
 
 
@@ -557,7 +564,7 @@ def bake(name, size=2048, engraving=None, samples=24, coats=None):
     s.render.bake.margin = 8
     s.render.bake.margin_type = 'EXTEND'
     s.view_settings.view_transform = 'Raw' if 'Raw' in [v.identifier for v in s.view_settings.bl_rna.properties['view_transform'].enum_items] else 'Standard'
-    for mode, kind in (('color', 'EMIT'), ('mask', 'EMIT'), ('normal', 'NORMAL')):
+    for mode, kind in (('color', 'EMIT'), ('mask', 'EMIT'), ('normal', 'NORMAL')) + ((('paint', 'EMIT'),) if PAINTED else ()):
         img = bpy.data.images.new(f'{name}_{mode}', size, size, alpha=False, float_buffer=mode == 'normal', is_data=mode != 'color')
         imgs[mode] = img
         for n in _mats:
@@ -602,6 +609,7 @@ def save_maps(name, imgs, size):
     if 'mask' not in imgs: return
     m = fill(px(imgs['mask']), known)
     k = np.zeros_like(m); k[..., 0] = m[..., 0]; k[..., 1] = m[..., 1]; k[..., 3] = 1 - m[..., 2]
+    if 'paint' in imgs: k[..., 2] = fill(px(imgs['paint']), known)[..., 0]
     write(k, os.path.join(TEX, name + '_masque.png'))
     n = fill(px(imgs['normal']), known); n[..., 3] = 1
     write(n, os.path.join(TEX, name + '_relief.png'))

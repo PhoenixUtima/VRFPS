@@ -51,14 +51,16 @@ namespace VRFPS.Tests
             yield return Enter();
             var shop = ShopRoom.Current;
             Assert.IsTrue(shop.CounterScreen.Press("Soigneur"));
-            Assert.AreEqual("", ProgressFile.Now.Kit, "pas assez de points");
+            Assert.AreEqual("depart-soigneur", ProgressFile.Now.Kit, "gratuit pour tous");
+            shop.CounterScreen.Press("Tigre");
+            shop.CounterScreen.Press("Tigre");
+            Assert.IsFalse(ProgressFile.Now.Owns("motif-tigre"), "pas assez de points");
             ProgressFile.Do(p => { p.Earn(700); return true; });
-            shop.CounterScreen.Press("Soigneur");
-            Assert.IsFalse(ProgressFile.Now.Owns("depart-soigneur"), "un seul appui demande");
-            shop.CounterScreen.Press("Soigneur");
-            Assert.IsTrue(ProgressFile.Now.Owns("depart-soigneur"));
-            Assert.AreEqual("depart-soigneur", ProgressFile.Now.Kit);
-            Assert.AreEqual(450, ProgressFile.Now.Points);
+            shop.CounterScreen.Press("Tigre");
+            Assert.IsFalse(ProgressFile.Now.Owns("motif-tigre"), "un seul appui demande");
+            shop.CounterScreen.Press("Tigre");
+            Assert.IsTrue(ProgressFile.Now.Owns("motif-tigre"));
+            Assert.AreEqual(400, ProgressFile.Now.Points);
             var me = PlayerAvatar.Local;
             yield return Wait(() => me.GetComponent<PlayerStyle>().Style.StartKit.Bandages == 2, 2f, "vu par tous");
             var care = me.GetComponent<PlayerCare>();
@@ -127,6 +129,121 @@ namespace VRFPS.Tests
             yield return new WaitForSeconds(0.4f);
             Shoot("magasin-glace-2");
             rig.SetPersonal(SettingId.OutfitColor, was);
+        }
+
+        static ShopScreen Page => ShopRoom.Current.FlatScreens[1];
+        static bool Tab(string name) => ShopRoom.Current.FlatScreens[0].Press(name);
+
+        [UnityTest]
+        public IEnumerator FlatShop_IsClicked_NotAimed()
+        {
+            yield return Enter();
+            var shop = ShopRoom.Current;
+            ProgressFile.Do(p => { p.Earn(9000); return true; });
+            Stand(In(shop, 0f, 0f, -1.2f));
+            _p.LookAt(shop.CounterScreen.transform.position);
+            yield return Wait(() => _p.AimedScreen, 2f, "écran regardé");
+            _p.Interact();
+            Assert.IsTrue(FlatMenu.IsOpen, "le comptoir s'ouvre à plat");
+            Assert.IsTrue(_p.Pointing);
+            yield return new WaitForSeconds(0.4f);
+            Shoot("plat-comptoir");
+            Page.Press("Soigneur");
+            Assert.AreEqual("depart-soigneur", ProgressFile.Now.Kit);
+            Page.Press("Teintes vives");
+            Page.Press("Teintes vives");
+            Assert.IsTrue(ProgressFile.Now.Owns("teintes-vives"));
+            Assert.IsTrue(Tab("PEINTURE"));
+            yield return new WaitForSeconds(0.4f);
+            Shoot("plat-peinture-origine");
+            ProgressFile.Do(p => { foreach (var g in ShopRules.All) p.Buy(g.Id, 0); return true; });
+            ProgressFile.Do(p => { p.SetPaint("Rifle", new PaintJob().With(PaintZone.Body, 8, 1).With(PaintZone.Guard, 3, 3).With(PaintZone.Stock, 5, 0).With(PaintZone.Magazine, 18, 0)); return true; });
+            Page.Press("<");
+            Page.Press(">");
+            yield return new WaitForSeconds(0.5f);
+            Shoot("plat-peinture-fusil");
+            for (int i = 0; i < 6; i++)
+            {
+                Page.Press(">");
+                Page.Press("Taches");
+                yield return new WaitForSeconds(0.2f);
+                Shoot("plat-peinture-" + i);
+            }
+            Assert.IsTrue(Tab("TENUE"));
+            int was = PlayerAvatar.Local.GetComponent<HolsterRig>().Personal(SettingId.OutfitColor);
+            yield return new WaitForSeconds(0.5f);
+            Shoot("plat-tenue");
+            Page.Press(">");
+            Assert.AreNotEqual(was, PlayerAvatar.Local.GetComponent<HolsterRig>().Personal(SettingId.OutfitColor));
+            PlayerAvatar.Local.GetComponent<HolsterRig>().SetPersonal(SettingId.OutfitColor, was);
+            Assert.IsTrue(Tab("FERMER"));
+            Assert.IsFalse(FlatMenu.IsOpen);
+            _p.Menu();
+            yield return new WaitForSeconds(0.8f);
+            Shoot("plat-menu");
+            _p.Menu();
+            yield return null;
+            Assert.IsFalse(FlatMenu.IsOpen);
+        }
+
+        /// <summary>Sur chaque arme, le pouce arrive vraiment sur le sélecteur, à chaque cran ; une image de près par arme.</summary>
+        [UnityTest]
+        public IEnumerator Thumb_ReachesTheSelector_OfEveryGun()
+        {
+            yield return Enter();
+            var load = PlayerAvatar.Local.GetComponent<PlayerLoadout>();
+            var rig = PlayerAvatar.Local.GetComponent<WeaponRig>();
+            var log = "";
+            float worst = 0f;
+            foreach (WeaponId id in System.Enum.GetValues(typeof(WeaponId)))
+            {
+                Assert.IsTrue(load.TakeFromRack(id, HandSide.Right), id + " en main, sans rien payer");
+                yield return new WaitForSeconds(0.6f);
+                var item = load.SoleItem.Value;
+                var view = rig.ViewOf(item);
+                var hand = System.Array.Find(PlayerAvatar.Local.GetComponentsInChildren<VRFPS.Player.Hands.HandVisual>(), h => h.Side == HandSide.Right);
+                for (int n = 0; n < WeaponCatalog.Get(id).FireModes.Count; n++)
+                {
+                    _p.FireMode();
+                    yield return Wait(() => view.Selector.Hold >= 1f, 1f, id + " : le pouce y va");
+                    yield return null;
+                    float gap = Vector3.Distance(hand.Bones[VRFPS.Player.Hands.HandSkeleton.ThumbIp].position, view.Selector.Moving.TransformPoint(view.Selector.Tip));
+                    log += $"{id} {n} : {gap * 1000f:0} mm\n";
+                    worst = Mathf.Max(worst, gap);
+                    if (n == 0) Close(view, "pouce-" + id);
+                    yield return Wait(() => view.Selector.Hold == 0f, 1f, id + " : il revient");
+                }
+                load.ReturnToRack(item);
+                yield return new WaitForSeconds(0.2f);
+            }
+            Debug.Log("[pouce] " + log);
+            Assert.Less(worst, 0.045f, "phalange au plus loin du levier (elle fait 3 cm)\n" + log);
+        }
+
+        static void Close(WeaponView view, string name)
+        {
+            var cam = new GameObject("Photo").AddComponent<Camera>();
+            cam.enabled = false;
+            cam.nearClipPlane = 0.02f;
+            cam.fieldOfView = 40f;
+            var at = view.Selector.Moving.position;
+            cam.transform.position = at + view.transform.rotation * new Vector3(-0.34f, 0.10f, 0.02f);
+            cam.transform.LookAt(at);
+            var lamp = cam.gameObject.AddComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.range = 2f;
+            lamp.intensity = 0.05f;
+            var rt = new RenderTexture(900, 506, 24);
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var t = new Texture2D(900, 506, TextureFormat.RGB24, false);
+            t.ReadPixels(new Rect(0, 0, 900, 506), 0, 0);
+            RenderTexture.active = null;
+            File.WriteAllBytes($".superpowers/photos/{name}.png", t.EncodeToPNG());
+            Object.Destroy(cam.gameObject);
+            Object.Destroy(rt);
+            Object.Destroy(t);
         }
     }
 }

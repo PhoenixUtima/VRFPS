@@ -16,6 +16,8 @@ namespace VRFPS.Weapons
         public Transform RailEnd;
         /// <summary>Face d'appui d'une lampe ou d'un laser ; l'accessoire s'étend vers son +X.</summary>
         public Transform SidePoint;
+        [Tooltip("Sélecteur de tir, ou sûreté.")]
+        public FireSelector Selector;
         public GameObject IronSights;
         /// <summary>Zones qui épousent la poignée et le garde-main : on n'attrape que si la paume les touche.</summary>
         public Collider GripZone;

@@ -15,7 +15,7 @@ namespace VRFPS.Desktop
 
         void OnGUI()
         {
-            if (!Player || UI.LoadingScreen.Covering) return;
+            if (!Player || UI.LoadingScreen.Covering || FlatMenu.IsOpen) return;
             float unit = Mathf.Max(12f, Screen.height / (TouchControls.Wanted ? 30f : 48f)); // un téléphone se lit de plus loin que sa taille
             _text ??= new GUIStyle(GUI.skin.label) { richText = false, wordWrap = false };
             _center ??= new GUIStyle(_text) { alignment = TextAnchor.MiddleCenter };
@@ -34,6 +34,7 @@ namespace VRFPS.Desktop
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
             if (Player.Toast == null && Player.CanRaise) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("relever"), _center); }
             else if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "PRENDRE" : PressTo("prendre"), _center);
+            else if (Player.Toast == null && Player.AimedScreen) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "OUVRIR" : PressTo("ouvrir"), _center);
             else if (Player.Toast == null && !TouchControls.Wanted && Player.DoorHint is string door) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo(door), _center);
             else if (Player.Toast == null && !TouchControls.Wanted && !Player.Nailing && Player.CanNail) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("clouer"), _center);
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);

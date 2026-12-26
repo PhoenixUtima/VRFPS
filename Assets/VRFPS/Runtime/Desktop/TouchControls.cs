@@ -30,7 +30,7 @@ namespace VRFPS.Desktop
         static GUIStyle s_label;
         static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI.", "SOIN", "PLAQUE", "PARLER", "LAMPE" };
         internal static string NameOf(TouchButton b) => Names[(int)b];
-        const string PrefKey = "VRFPS.Boutons2", OldPrefKey = "VRFPS.Boutons";
+        const string PrefKey = "VRFPS.Boutons3", SwappedKey = "VRFPS.Boutons2", OldPrefKey = "VRFPS.Boutons";
         static TouchLayout s_layout;
         /// <summary>Places choisies sur ce téléphone.</summary>
         public static TouchLayout Choice => s_layout ??= Kept();
@@ -38,8 +38,10 @@ namespace VRFPS.Desktop
         static TouchLayout Kept()
         {
             if (PlayerPrefs.HasKey(PrefKey)) return TouchLayout.Parse(PlayerPrefs.GetString(PrefKey, ""));
-            var old = TouchLayout.Parse(PlayerPrefs.GetString(OldPrefKey, ""));
-            TouchPad.FromBefore(old, Screen.safeArea);
+            bool swapped = PlayerPrefs.HasKey(SwappedKey);
+            var old = TouchLayout.Parse(PlayerPrefs.GetString(swapped ? SwappedKey : OldPrefKey, ""));
+            if (!swapped) TouchPad.FromBefore(old, Screen.safeArea);
+            TouchPad.FromSwapped(old);
             return old;
         }
         static int s_version;
@@ -62,12 +64,13 @@ namespace VRFPS.Desktop
             if (!Player) { _following = false; return; }
             Pad.Layout(Screen.safeArea, Choice, _version != s_version);
             _version = s_version;
-            if (TouchEditor.Open)
+            if (TouchEditor.Open || FlatMenu.IsOpen)
             {
                 Pad.Release();
                 _following = false;
-                Player.Move = Vector2.zero;
-                Player.Fire = Player.Sprint = false;
+                _tap = 0;
+                Player.Still();
+                Voice.PlayerVoice.Held = false;
                 return;
             }
             HideUseless();
@@ -79,8 +82,10 @@ namespace VRFPS.Desktop
         void HideUseless()
         {
             if (!Player.Ready) return;
-            Pad.Hide(TouchButton.Talk, !Voice.PlayerVoice.ByPressing);
+            // Micro toujours ouvert : rien à toucher. Éteint : le même bouton l'allume.
+            Pad.Hide(TouchButton.Talk, Player.MicAlways);
             Voice.PlayerVoice.Held = Pad.Holds(TouchButton.Talk);
+            if (Voice.PlayerVoice.Held && !Voice.PlayerVoice.ByPressing) Player.MicByPressing();
             bool gun = Player.Armed;
             foreach (var b in new[] { TouchButton.Mode, TouchButton.Optic, TouchButton.Drop, TouchButton.Reload, TouchButton.Cycle, TouchButton.Fire }) Pad.Hide(b, !gun);
             Pad.Hide(TouchButton.Aim, !gun || Player.TwoGuns);
@@ -174,17 +179,32 @@ namespace VRFPS.Desktop
                     return;
                 }
             }
+            if (!Player.Frozen && !Player.HandsOn && !Pad.OnButton(at)) (_tap, _tapAt, _tapFrom) = (id, Time.unscaledTime, at);
             Pad.Down(id, at);
         }
 
+        /// <summary>Doigt posé hors des boutons : levé vite et sans glisser, il ouvre l'écran du décor qu'il a touché.</summary>
+        int _tap;
+        float _tapAt;
+        Vector2 _tapFrom;
+        const float TapSeconds = 0.3f, TapSlide = 0.025f;
+
         void Drag(int id, Vector2 at)
         {
+            if (_tap == id && Vector2.Distance(at, _tapFrom) > TapSlide * Screen.height) _tap = 0;
             if (_grabbing == id) PointAt(at); else Pad.Drag(id, at);
         }
 
         void Up(int id)
         {
-            if (_grabbing != id) { Pad.Up(id); return; }
+            if (_grabbing != id)
+            {
+                Pad.Up(id);
+                if (_tap != id) return;
+                _tap = 0;
+                if (Time.unscaledTime - _tapAt < TapSeconds) Player.TouchScreen(_tapFrom);
+                return;
+            }
             _grabbing = null;
             Player.PointerHeld = false;
         }
@@ -255,7 +275,7 @@ namespace VRFPS.Desktop
 
         void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || !Player || !Player.Ready || UI.LoadingScreen.Covering || TouchEditor.Open) return;
+            if (Event.current.type != EventType.Repaint || !Player || !Player.Ready || UI.LoadingScreen.Covering || TouchEditor.Open || FlatMenu.IsOpen) return;
             if (Player.Frozen)
             {
                 TouchEditor.Plate(EditRect, "Boutons", false);
@@ -265,9 +285,9 @@ namespace VRFPS.Desktop
             else foreach (var s in Pad.Spots)
             {
                 if (Pad.Hidden(s.Button)) continue;
-                string name = s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.CanRaise ? "RELEVER" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : s.Button == TouchButton.Take && !Player.CanTake && Player.CanNail ? "CLOUER" : Names[(int)s.Button];
+                string name = s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.CanRaise ? "RELEVER" : s.Button == TouchButton.Take && Player.AimedScreen ? "OUVRIR" : s.Button == TouchButton.Talk && !Voice.PlayerVoice.ByPressing ? "MICRO" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : s.Button == TouchButton.Take && !Player.CanTake && Player.CanNail ? "CLOUER" : Names[(int)s.Button];
                 bool lit = Pad.Holds(s.Button) || (s.Button == TouchButton.Aim && Pad.Aim) || (s.Button == TouchButton.Crouch && Player.Crouch);
-                Draw(s, name, lit);
+                Draw(s, name, lit, HolsterOf(s.Button) is WeaponLocation l ? Player.WeaponIn(l) is WeaponId w ? Short[(int)w] : "ranger" : null);
             }
             if (Pad.Stick is (Vector2 center, Vector2 thumb))
             {
@@ -277,8 +297,18 @@ namespace VRFPS.Desktop
             }
         }
 
-        /// <summary>Un bouton rond et son nom.</summary>
-        internal static void Draw(in TouchPad.Spot s, string name, bool lit)
+        static readonly string[] Short = { "pistolet", "fusil", "pompe", "précision", "mitraill.", "tireur", "carabine" };
+
+        static WeaponLocation? HolsterOf(TouchButton b) => b switch
+        {
+            TouchButton.BackLeft => WeaponLocation.BackLeft,
+            TouchButton.BackRight => WeaponLocation.BackRight,
+            TouchButton.Thigh => WeaponLocation.Thigh,
+            _ => null,
+        };
+
+        /// <summary>Un bouton rond et son nom ; dessous, en petit, l'arme rangée là.</summary>
+        internal static void Draw(in TouchPad.Spot s, string name, bool lit, string under = null)
         {
             s_label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
             var tint = s.Button == TouchButton.Fire ? new Color(0.75f, 0.12f, 0.08f) : new Color(0.05f, 0.07f, 0.09f);
@@ -286,7 +316,11 @@ namespace VRFPS.Desktop
             Round(s.Center, s.Radius, lit ? new Color(0.95f, 0.72f, 0.2f, 0.6f) : new Color(tint.r, tint.g, tint.b, 0.42f));
             s_label.fontSize = Mathf.RoundToInt(s.Radius * Mathf.Min(0.46f, 2.3f / name.Length)); // un mot long tient dans son rond
             s_label.normal.textColor = new Color(1f, 1f, 1f, 0.92f);
-            GUI.Label(Box(s.Center, s.Radius), name, s_label);
+            GUI.Label(Box(s.Center + Vector2.up * (under == null ? 0f : s.Radius * 0.2f), s.Radius), name, s_label);
+            if (under == null) return;
+            s_label.fontSize = Mathf.RoundToInt(s.Radius * Mathf.Min(0.36f, 2.7f / under.Length));
+            s_label.normal.textColor = new Color(1f, 0.86f, 0.6f, 0.92f);
+            GUI.Label(Box(s.Center - Vector2.up * (s.Radius * 0.3f), s.Radius), under, s_label);
         }
 
         static Rect Box(Vector2 center, float r) => new Rect(center.x - r, Screen.height - center.y - r, 2f * r, 2f * r);

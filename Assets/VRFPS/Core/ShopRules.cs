@@ -34,14 +34,12 @@ namespace VRFPS.Core
     {
         public static readonly Goods[] All =
         {
-            new Goods("arme-carabine", "Carabine courte", "Plus maniable, moins forte de loin", GoodsKind.Weapon, 700, (byte)WeaponId.Carbine),
-            new Goods("arme-semi", "Fusil semi-automatique", "Canon long, un coup à la fois", GoodsKind.Weapon, 900, (byte)WeaponId.Dmr),
-            new Goods("depart-tireur", "Tireur", "Deux chargeurs de pistolet de plus", GoodsKind.Kit, 150),
-            new Goods("depart-soigneur", "Soigneur", "Deux bandages", GoodsKind.Kit, 250),
-            new Goods("depart-eclaireur", "Éclaireur", "Deux fumigènes", GoodsKind.Kit, 250),
-            new Goods("depart-bricoleur", "Bricoleur", "Six planches", GoodsKind.Kit, 250),
-            new Goods("depart-blinde", "Blindé", "Une plaque", GoodsKind.Kit, 400),
-            new Goods("depart-artificier", "Artificier", "Une grenade", GoodsKind.Kit, 400),
+            new Goods("depart-tireur", "Tireur", "Deux chargeurs de pistolet de plus", GoodsKind.Kit, 0),
+            new Goods("depart-soigneur", "Soigneur", "Deux bandages", GoodsKind.Kit, 0),
+            new Goods("depart-eclaireur", "Éclaireur", "Deux fumigènes", GoodsKind.Kit, 0),
+            new Goods("depart-bricoleur", "Bricoleur", "Six planches", GoodsKind.Kit, 0),
+            new Goods("depart-blinde", "Blindé", "Une plaque", GoodsKind.Kit, 0),
+            new Goods("depart-artificier", "Artificier", "Une grenade", GoodsKind.Kit, 0),
             new Goods("teintes-terre", "Teintes de terre", "Sable, brun, rouille, ocre", GoodsKind.Colors, 100, 1),
             new Goods("teintes-vives", "Teintes vives", "Rouge, orange, jaune, bleu, violet, rose", GoodsKind.Colors, 200, 2),
             new Goods("teintes-metal", "Métaux", "Bronze, acier, laiton, or", GoodsKind.Colors, 500, 3),
@@ -58,14 +56,14 @@ namespace VRFPS.Core
             return null;
         }
 
-        /// <summary>Article qui donne cette arme ; null : elle est à tout le monde.</summary>
-        public static Goods Selling(WeaponId w)
-        {
-            foreach (var g in All) if (g.Kind == GoodsKind.Weapon && g.What == (byte)w) return g;
-            return null;
-        }
+        /// <summary>À lui, ou à tout le monde : rien de ce qui aide en combat ne se paie, le magasin ne vend que de l'apparence.</summary>
+        public static bool Has(Progress p, Goods g) => g.Price == 0 || p.Owns(g.Id);
 
-        public static bool HasWeapon(Progress p, WeaponId w) => !(Selling(w) is Goods g) || p.Owns(g.Id);
+        /// <summary>Ce qui se vendait avant la 0.6.2 et ne se vend plus : les points dépensés sont rendus à la lecture de la progression.</summary>
+        public static readonly (string id, int price)[] Refunded =
+        {
+            ("arme-carabine", 700), ("arme-semi", 900), ("depart-tireur", 150), ("depart-soigneur", 250), ("depart-eclaireur", 250), ("depart-bricoleur", 250), ("depart-blinde", 400), ("depart-artificier", 400),
+        };
 
         public static StartKit KitOf(string id) => id switch
         {

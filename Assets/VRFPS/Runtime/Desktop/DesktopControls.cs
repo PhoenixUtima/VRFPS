@@ -23,11 +23,27 @@ namespace VRFPS.Desktop
             var keys = Keyboard.current;
             var mouse = Mouse.current;
             if (keys == null || mouse == null || !Player) return;
+            if (FlatMenu.IsOpen)
+            {
+                // Page à plat : la souris est libre et la clique ; Échap la ferme.
+                Cursor.lockState = CursorLockMode.None;
+                _flat = true;
+                Player.PointerHeld = false;
+                Player.Still();
+                if (keys.escapeKey.wasPressedThisFrame) FlatMenu.Current.Close();
+                return;
+            }
+            if (_flat)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                if (mouse.leftButton.isPressed) return; // le clic qui a fermé la page ne tire pas
+                _flat = false;
+            }
             if (Player.HandsOn) { Inspect(keys, mouse); return; }
             if (_handsOn) { _handsOn = false; Player.PointerHeld = false; Cursor.lockState = CursorLockMode.Locked; } // vue refermée d'elle-même
             if (keys.escapeKey.wasPressedThisFrame)
             {
-                // Le menu se vise du regard : la souris reste prise. À terre il n'y en a pas : Échap la rend.
+                // À terre il n'y a pas de menu : Échap rend la souris.
                 Cursor.lockState = Player.Frozen ? CursorLockMode.None : CursorLockMode.Locked;
                 if (!Player.Frozen) Player.Menu();
             }
@@ -45,7 +61,7 @@ namespace VRFPS.Desktop
             Read(keys, mouse);
         }
 
-        bool _handsOn;
+        bool _handsOn, _flat;
 
         /// <summary>Arme inclinée (viseur, rechargement) ou inventaire ouvert : on peut marcher, la souris attrape et déplace.</summary>
         void Inspect(Keyboard keys, Mouse mouse)

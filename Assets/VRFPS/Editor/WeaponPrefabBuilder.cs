@@ -30,7 +30,7 @@ namespace VRFPS.EditorTools
         {
             WeaponId.Pistol => new Shape { Rear = -0.04f, MuzzleZ = 0.16f, BodyH = 0.035f, BodyW = 0.028f, BarrelZ = 0.03f, BarrelLen = 0.09f, BarrelR = 0.035f, RailStartZ = 0.06f, Rake = 18f },
             WeaponId.Rifle => new Shape { Rear = -0.12f, MuzzleZ = 0.533f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.27f, BarrelLen = 0.22f, BarrelR = 0.035f, RailStartZ = -0.06f, Rake = 18f },
-            WeaponId.Dmr => new Shape { Rear = -0.12f, MuzzleZ = 0.690f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.31f, BarrelLen = 0.28f, BarrelR = 0.035f, RailStartZ = -0.06f, Rake = 18f },
+            WeaponId.Dmr => new Shape { Rear = -0.12f, MuzzleZ = 0.690f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.232f, BarrelLen = 0.15f, BarrelR = 0.035f, RailStartZ = -0.06f, Rake = 18f },
             WeaponId.Carbine => new Shape { Rear = -0.12f, MuzzleZ = 0.392f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.205f, BarrelLen = 0.12f, BarrelR = 0.035f, RailStartZ = -0.06f, Rake = 18f },
             WeaponId.Smg => new Shape { Rear = -0.11f, MuzzleZ = 0.30f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.197f, BarrelLen = 0.10f, BarrelR = 0.035f, RailStartZ = -0.05f, Rake = 18f },
             WeaponId.Shotgun => new Shape { Rear = -0.10f, MuzzleZ = 0.66f, BodyH = 0.055f, BodyW = 0.045f, BarrelZ = 0.33f, BarrelLen = 0.18f, BarrelR = 0.04f, RailStartZ = -0.04f, Rake = 18f },
@@ -45,8 +45,8 @@ namespace VRFPS.EditorTools
         {
             WeaponId.Pistol => (new Vector3(0f, 0.0283f, 0.112f), -90f),
             WeaponId.Rifle => (new Vector3(0.0208f, 0.0685f, 0.352f), 0f),
-            WeaponId.Dmr => (new Vector3(0.0208f, 0.0685f, 0.462f), 0f),
-            WeaponId.Carbine => (new Vector3(0.0208f, 0.0685f, 0.222f), 0f),
+            WeaponId.Dmr => (new Vector3(0.0190f, 0.0660f, 0.292f), 0f),
+            WeaponId.Carbine => (new Vector3(0.0208f, 0.0600f, 0.222f), 0f),
             WeaponId.Sniper => (new Vector3(0.0208f, 0.0685f, 0.452f), 0f),
             WeaponId.Smg => (new Vector3(0.0185f, 0.0680f, 0.205f), 0f),
             WeaponId.Shotgun => (new Vector3(0.0100f, 0.0590f, 0.590f), 0f),
@@ -199,6 +199,23 @@ namespace VRFPS.EditorTools
                 v.ChamberRoundRest = v.ChamberRound.transform.localPosition;
                 v.ChamberPort = Point(root, "ChamberPort", new Vector3(0.026f, d.BoreY + 0.003f, SniperPortZ0 + SniperPortLength / 2f));
             }
+            // Sélecteur de tir (tools/blender/armes.py) : pièce à part, autour de son axe ; le pouce appuie à gauche, au bout du levier.
+            var (axle, tip) = spec.Id switch
+            {
+                WeaponId.Pistol => (new Vector3(0f, 0.0355f, -0.0385f), new Vector3(-0.0168f, 0.0046f, 0.0125f)),
+                WeaponId.Shotgun => (new Vector3(0f, 0.0445f, 0f), new Vector3(-0.0183f, 0f, 0f)),
+                WeaponId.Sniper => (new Vector3(0f, 0.0450f, -0.0300f), new Vector3(-0.0226f, 0f, 0.0090f)),
+                WeaponId.Smg => (new Vector3(0f, 0.0490f, -0.0300f), new Vector3(-0.0178f, 0f, 0.0112f)),
+                _ => (new Vector3(0f, 0.0490f, -0.0300f), new Vector3(-0.0168f, 0f, 0.0112f)),
+            };
+            var turning = new MeshKit();
+            turning.Cylinder(Steel, new Vector3(tip.x, 0f, 0f), Quaternion.Euler(0f, 90f, 0f), 0.005f, 0f, -2f * tip.x, 0.0005f, 14);
+            v.Selector = root.AddComponent<FireSelector>();
+            v.Selector.Id = spec.Id;
+            v.Selector.Moving = turning.Build("Selector", root.transform, $"{MeshDir}/{spec.Id}_Selector.asset", mats).transform;
+            v.Selector.Rest = axle;
+            v.Selector.Tip = tip;
+            v.Selector.Place(SelectorRules.IndexOf(spec.Id, FireMode.Semi));
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
             if (spec.Id != WeaponId.Shotgun)
             {
@@ -245,7 +262,7 @@ namespace VRFPS.EditorTools
             GripFit.SnapTriggerPoint(v);
             v.HandFit = GripFit.SolveOnce(v, out var fitLog);
             if (v.HandFit == null) Debug.LogWarning(fitLog + " | aucun calage trouvé : pose crosse par défaut");
-            else Debug.Log(fitLog);
+            else { Debug.Log(fitLog); GripFit.FitThumbToSelector(v); }
 
             // Autres chargeurs du fusil d'assaut, éteints : hors de l'enveloppe et du calage de la main.
             var others = new List<WeaponView.MagazineVariant>();

@@ -271,6 +271,68 @@ namespace VRFPS.EditorTools
                 }
         }
 
+        /// <summary>
+        /// Pouce sur le sélecteur de tir, cran par cran : les quatre angles qui amènent sa pulpe sur le bout du levier, en bougeant le moins
+        /// possible depuis sa place de repos. Rend le plus grand écart restant (m).
+        /// </summary>
+        public static float FitThumbToSelector(WeaponView view)
+        {
+            var s = view.Selector;
+            int n = WeaponCatalog.Get(view.Id).FireModes.Count;
+            var angles = new float[HandJoint.Count];
+            HandPoses.Solve(HandPoseMode.Crosse, HandFlex.Open, angles, view.HandFit);
+            var rest = new[] { angles[0], angles[1], angles[2], angles[3] };
+            var m = new Matrix4x4[HandSkeleton.BoneCount];
+            var root = Root(view, view.HandFit, HandSide.Right);
+            float[] least = { -10f, -25f, -25f, -15f }, most = { 65f, 50f, 60f, 70f };
+            var all = new List<float>();
+            var slides = new List<Vector3>();
+            float worst = 0f, slid = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                s.Place(i);
+                var goal = WeaponLocal(view, s.Moving) + s.Moving.localRotation * s.Tip;
+                Vector3 Gap()
+                {
+                    Bones(HandSide.Right, root, angles, m);
+                    var l = LinkOf(HandSide.Right, m, HandSkeleton.ThumbIp);
+                    return goal + Vector3.left * (l.R * 0.85f) - Vector3.Lerp(l.A, l.B, 0.85f);
+                }
+                float Far() => Gap().magnitude;
+                float Cost()
+                {
+                    float c = Far();
+                    for (int j = 0; j < 4; j++) c += 0.00002f * Mathf.Abs(angles[j] - rest[j]);
+                    return c;
+                }
+                for (int j = 0; j < 4 && i == 0; j++) angles[j] = rest[j];
+                float best = Cost();
+                for (float step = 12f; step > 0.4f; step *= 0.6f)
+                    for (bool better = true; better;)
+                    {
+                        better = false;
+                        for (int j = 0; j < 4; j++)
+                            foreach (float d in new[] { step, -step })
+                            {
+                                float was = angles[j];
+                                angles[j] = Mathf.Clamp(was + d, least[j], most[j]);
+                                float c = Cost();
+                                if (c < best - 1e-7f) { best = c; better = true; } else angles[j] = was;
+                            }
+                    }
+                var slide = Vector3.ClampMagnitude(Gap(), CrosseFit.MostSlide);
+                slides.Add(slide);
+                slid = Mathf.Max(slid, slide.magnitude);
+                worst = Mathf.Max(worst, (Gap() - slide).magnitude);
+                for (int j = 0; j < 4; j++) all.Add(angles[j]);
+            }
+            s.Place(SelectorRules.IndexOf(view.Id, FireMode.Semi));
+            view.HandFit.ThumbModes = all.ToArray();
+            view.HandFit.ThumbSlide = slides.ToArray();
+            Debug.Log($"[VRFPS] pouce sur le sélecteur, {view.Id} : la main glisse de {slid * 1000f:0.0} mm, écart {worst * 1000f:0.0} mm");
+            return worst;
+        }
+
         // ------------------------------------------------------------------ calage
 
         /// <summary>Cale la pose crosse sur la poignée de l'arme (main droite ; la gauche en est le miroir).</summary>
