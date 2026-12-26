@@ -73,6 +73,7 @@ namespace VRFPS.Combat
 
         public static void Show(Vector3 ground)
         {
+            FurnitureMover.Boom(ground);
             var lib = FxLibrary.Load();
             bool phone = Application.isMobilePlatform;
             if (!s_root)

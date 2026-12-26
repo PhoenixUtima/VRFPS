@@ -43,6 +43,14 @@ namespace VRFPS.Core
         /// <summary>Un lit ou une palette se pousse, mais ne se couche pas.</summary>
         public static bool Tips(FurnitureKind k) => Movable(k) && k != FurnitureKind.Bed && k != FurnitureKind.DoubleBed && k != FurnitureKind.Pallet;
 
+        /// <summary>Haut et plus large que profond (étagère, armoire, rayon) : il ne tient pas dressé sur son petit côté, il tombe vers l'avant ou l'arrière.</summary>
+        public static bool Slim(FurnitureKind k) { var s = Furniture.Size(k); return s.y > Tall && s.x > s.z * 1.3f; }
+        /// <summary>Assez haut pour rester penché contre ce qui l'arrête.</summary>
+        public static bool Leans(FurnitureKind k) => Furniture.Size(k).y > Tall;
+        const float Tall = 1.2f;
+        /// <summary>Penché : entre ces parts d'une chute complète ; plus droit que la première, il retombe sur ses pieds.</summary>
+        public const float LeanFrom = 0.14f, LeanStep = 0.04f;
+
         /// <summary>Part des dégâts d'une balle qui traverse : mou, bois, métal ; 0 : béton ou fonte, elle s'arrête.</summary>
         public static float Through(FurnitureKind k)
         {
@@ -104,14 +112,14 @@ namespace VRFPS.Core
         }
 
         /// <summary>Boîte qui contient tout ce qui est solide, une fois couché ainsi (repère du meuble debout).</summary>
-        public static Bounds Space(FurnitureKind k, FurnitureTip tip)
+        public static Bounds Space(FurnitureKind k, FurnitureTip tip, float part = 1f)
         {
-            var at = Lying(k, tip);
+            var at = Lying(k, tip, part);
             Bounds? all = null;
-            foreach (var part in Furniture.Solids(k))
+            foreach (var solid in Furniture.Solids(k))
                 for (int i = 0; i < 8; i++)
                 {
-                    var p = at.position + at.rotation * (part.center + Vector3.Scale(part.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)));
+                    var p = at.position + at.rotation * (solid.center + Vector3.Scale(solid.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)));
                     if (!(all is Bounds b)) { all = new Bounds(p, Vector3.zero); continue; }
                     b.Encapsulate(p);
                     all = b;
@@ -120,14 +128,17 @@ namespace VRFPS.Core
         }
 
         /// <summary>Côtés où il peut tomber quand on le pousse dans ce sens (repère du meuble) : le plus proche d'abord, jamais vers celui qui pousse.</summary>
-        public static IEnumerable<FurnitureTip> Falls(Vector3 push)
+        public static IEnumerable<FurnitureTip> Falls(FurnitureKind k, Vector3 push)
         {
+            bool slim = Slim(k);
             var sides = new List<(FurnitureTip tip, float along)>
             {
                 (FurnitureTip.Front, push.z), (FurnitureTip.Back, -push.z), (FurnitureTip.Right, push.x), (FurnitureTip.Left, -push.x),
             };
             sides.Sort((a, b) => b.along.CompareTo(a.along));
-            for (int i = 0; i < 3; i++) yield return sides[i].tip;
+            foreach (var (tip, along) in sides)
+                if (!slim) { if (along > sides[3].along) yield return tip; }
+                else if ((tip == FurnitureTip.Front || tip == FurnitureTip.Back) && along > -0.35f * push.magnitude) yield return tip;
         }
 
         // ---------- Ce qui est posé dessus ----------
@@ -146,8 +157,10 @@ namespace VRFPS.Core
             }
         }
 
-        /// <summary>Livres d'une étagère : ils ne tombent que si elle se renverse.</summary>
-        public static bool Shelved(FurnitureKind k) => k == FurnitureKind.Bookcase;
+        /// <summary>Livres d'une étagère, produits d'un rayon : ils ne tombent que s'il se renverse, ou soufflés.</summary>
+        public static bool Shelved(FurnitureKind k) => k == FurnitureKind.Bookcase || k == FurnitureKind.Rack;
+        /// <summary>Quelque chose peut en tomber.</summary>
+        public static bool Laden(FurnitureKind k) => Shelved(k) || Table(k) > 0f;
 
         /// <summary>Sépare le meuble de ce qui est posé dessus : chaque objet est une liste de pièces qui se touchent vues de dessus.</summary>
         public static List<CityPiece> Split(FurnitureKind k, int look, List<List<CityPiece>> things)
@@ -157,7 +170,7 @@ namespace VRFPS.Core
             var loose = new List<(CityPiece piece, Rect on)>();
             foreach (var p in Furniture.Model(k, look))
             {
-                bool on = Shelved(k) ? p.Size.x < 0.08f && p.Size.y < 0.4f && p.Size.z < Furniture.Size(k).z - 0.02f : table > 0f && Low(p) > table - 0.012f;
+                bool on = k == FurnitureKind.Rack ? p.Size.x < 0.25f && p.Size.y < 0.3f && p.Size.x > 0.035f : Shelved(k) ? p.Size.x < 0.08f && p.Size.y < 0.4f && p.Size.z < Furniture.Size(k).z - 0.02f : table > 0f && Low(p) > table - 0.012f;
                 if (!on) { bare.Add(p); continue; }
                 var half = Flat(p);
                 loose.Add((p, Rect.MinMaxRect(p.Center.x - half.x, p.Center.z - half.y, p.Center.x + half.x, p.Center.z + half.y)));

@@ -411,7 +411,9 @@ def rack():
         for i in range(4): o.append(bx(-0.50 + i * 0.30, -0.43 + i * 0.30, y - 0.014, y + 0.020, dp + 0.007, dp + 0.0095, 'papier', 0))
         for s in (-1, 1):
             if r: o.append(bevel(side([(0.05, y), (dp - 0.02, y), (0.05, y - 0.09)], s * (hx - 0.016) - 0.0015, s * (hx - 0.016) + 0.0015, 'zinc'), 0.0006))
-        o += goods(-hx + 0.05, hx - 0.05, y + 0.018, dp, dp - 0.05, rng)
+        sold = goods(-hx + 0.05, hx - 0.05, y + 0.018, dp, dp - 0.05, rng)
+        for q in sold: q['objet'] = 1
+        o += sold
     return o, c
 
 
@@ -860,7 +862,7 @@ K = dict(Bed=(bed, 1024), DoubleBed=(double_bed, 1024), Wardrobe=(wardrobe, 1024
 
 
 # Ce qui est posé dessus tombe quand on pousse ou renverse le meuble (FurnitureMover) : maillages à part, même texture.
-TABLES = dict(Nightstand=0.5, CoffeeTable=0.42, DiningTable=0.76, Desk=0.75, Television=0.48, Bookcase=None)
+TABLES = dict(Nightstand=0.5, CoffeeTable=0.42, DiningTable=0.76, Desk=0.75, Television=0.48, Bookcase=None, Rack='objet')  # hauteur du plateau ; None : ce qui a la taille d'un livre ; 'objet' : marqué par le dessin
 
 
 def split(kind, parts):
@@ -872,7 +874,8 @@ def split(kind, parts):
     bare, loose = [], []
     for o in parts:
         lo, hi = span(o)
-        if top_ is not None: on = lo[2] > top_ - 0.006 and o['mat'].split('.')[0] != 'chene'
+        if top_ == 'objet': on = 'objet' in o
+        elif top_ is not None: on = lo[2] > top_ - 0.006 and o['mat'].split('.')[0] != 'chene'
         else: on = hi[0] - lo[0] < 0.30 and hi[2] - lo[2] < 0.32 and hi[1] - lo[1] < 0.27 and lo[1] > 0.03
         (loose if on else bare).append((o, lo, hi))
     things = []

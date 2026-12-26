@@ -598,12 +598,12 @@ namespace VRFPS.Fx
         static readonly Color32 PaneColor = new Color32(196, 214, 216, 255), PaneEdgeColor = new Color32(120, 150, 150, 255), PlankColor = new Color32(150, 112, 74, 255);
 
         /// <summary>Une vitre ou une porte qui vole en éclats, sur toute sa surface.</summary>
-        public void Shatter(Vector3 center, Quaternion turn, Vector2 size, bool glass)
+        public void Shatter(Vector3 center, Quaternion turn, Vector2 size, bool glass, float share = 1f)
         {
             var cam = Camera.main;
             float far = cam ? Vector3.Distance(cam.transform.position, center) : 0f;
             if (far > 80f) return;
-            int bits = Mathf.RoundToInt((glass ? 90 : 45) * Mathf.Lerp(1f, 0.3f, far / 60f) * (Application.isMobilePlatform ? 0.6f : 1f));
+            int bits = Mathf.RoundToInt((glass ? 90 : 45) * share * Mathf.Lerp(1f, 0.3f, far / 60f) * (Application.isMobilePlatform ? 0.6f : 1f));
             for (int i = 0; _chips && i < bits; i++)
             {
                 var ep = new ParticleSystem.EmitParams
@@ -617,7 +617,7 @@ namespace VRFPS.Fx
                 };
                 _chips.Emit(ep, 1);
             }
-            for (int i = 0; _dust && !glass && i < 8; i++)
+            for (int i = 0; _dust && !glass && i < 8 * share; i++)
             {
                 var ep = new ParticleSystem.EmitParams
                 {

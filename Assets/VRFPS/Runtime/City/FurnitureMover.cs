@@ -21,7 +21,11 @@ namespace VRFPS.Urban
         public float Yaw;
         public ushort Index;
         public FurnitureTip Tip;
-        public bool Equals(MovedNet o) => Index == o.Index && Tip == o.Tip && At == o.At && Yaw == o.Yaw;
+        /// <summary>Part de la chute faite, sur 200 : 200, à plat ; moins, penché contre ce qui l'a arrêté.</summary>
+        public byte Rest;
+        /// <summary>Ce qui était posé dessus a été soufflé.</summary>
+        public bool Shed;
+        public bool Equals(MovedNet o) => Index == o.Index && Tip == o.Tip && Rest == o.Rest && Shed == o.Shed && At == o.At && Yaw == o.Yaw;
     }
 
     /// <summary>
@@ -33,7 +37,7 @@ namespace VRFPS.Urban
         const float PalmReach = 0.09f, Slack = 0.65f, ServerReach = 4.5f, SendEvery = 0.08f, FallSeconds = 0.45f, ShakeAfter = 0.12f;
         /// <summary>Vitesse de la main (m/s) au-delà de laquelle, tenu par le haut, le meuble bascule.</summary>
         const float FlickSpeed = 1.6f;
-        const int MostThings = 40, MostThingsOnPhone = 15;
+        const int MostThings = 80, MostThingsOnPhone = 20, MostOfOne = 26, MostOfOneOnPhone = 10;
         const float ThingsLast = 20f;
 
         public static FurnitureMover Current { get; private set; }
@@ -54,6 +58,11 @@ namespace VRFPS.Urban
             public FurnitureTip Tip, Was;
             /// <summary>Bascule en cours : 0 à 1 ; 1 : finie.</summary>
             public float Fall = 1f;
+            /// <summary>Part de la chute où il s'arrête (1 : à plat), et d'où il part.</summary>
+            public float Rest = 1f, From;
+            public bool Shed;
+            public bool Leaning => Tip != FurnitureTip.Up && Rest < 1f;
+            public float CheckAt;
             public AudioSource Scrape;
             public float Speed, HeardAt;
             public bool Mine;
@@ -106,6 +115,9 @@ namespace VRFPS.Urban
         public static (Pose at, FurnitureTip tip) Where(int index) =>
             Current._pieces.TryGetValue(index, out var p) ? (p.Goal, p.Tip) : (Current._all.Home(index), FurnitureTip.Up);
 
+        /// <summary>Part de sa chute : 1, à plat ; moins, il est resté penché.</summary>
+        public static float RestOf(int index) => Current._pieces.TryGetValue(index, out var p) ? p.Rest : 1f;
+
         // ---------- État partagé ----------
 
         void OnChange(NetworkListEvent<MovedNet> e)
@@ -127,7 +139,7 @@ namespace VRFPS.Urban
             if (m.Index >= _all.Inside) return;
             var p = Take(m.Index);
             if (p.Mine) return; // je le tiens : c'est moi qui sais où il est
-            Place(p, new Pose(m.At, Quaternion.Euler(0f, m.Yaw, 0f)), m.Tip, live);
+            Place(p, new Pose(m.At, Quaternion.Euler(0f, m.Yaw, 0f)), m.Tip, m.Rest / 200f, m.Shed, live);
             if (!live) p.Body.SetPositionAndRotation(p.Goal.position, p.Goal.rotation);
         }
 
@@ -177,38 +189,43 @@ namespace VRFPS.Urban
         void Shape(Piece p)
         {
             if (!p.Block) return;
-            var space = FurnitureMoves.Space(p.Of.Kind, p.Tip);
+            var space = FurnitureMoves.Space(p.Of.Kind, p.Tip, p.Rest);
             p.Block.center = space.center;
             p.Block.size = space.size;
         }
 
-        void Place(Piece p, Pose at, FurnitureTip tip, bool live)
+        void Place(Piece p, Pose at, FurnitureTip tip, float rest, bool shed, bool live)
         {
             p.Goal = at;
-            bool falls = tip != p.Tip;
+            p.Shed |= shed;
+            if (tip == FurnitureTip.Up) rest = 1f;
+            bool falls = tip != p.Tip || Mathf.Abs(rest - p.Rest) > 0.004f;
             if (falls)
             {
+                // Relevé, il repart d'où il était ; penché dont l'appui s'en va, il finit sa chute.
+                p.From = tip == FurnitureTip.Up || tip == p.Tip ? p.Rest : 0f;
                 p.Was = p.Tip;
                 p.Tip = tip;
+                p.Rest = rest;
                 p.Fall = live ? 0f : 1f;
                 Shape(p);
                 if (!live) Lay(p);
             }
-            bool shaken = tip != FurnitureTip.Up || (!FurnitureMoves.Shelved(p.Of.Kind) && (at.position - _all.Home(p.Index).position).sqrMagnitude > ShakeAfter * ShakeAfter);
+            bool shaken = p.Shed || tip != FurnitureTip.Up || (!FurnitureMoves.Shelved(p.Of.Kind) && (at.position - _all.Home(p.Index).position).sqrMagnitude > ShakeAfter * ShakeAfter);
             if (!shaken || !p.Full) return;
             Destroy(p.Full);
             p.Full = null;
             p.Bare.SetActive(true);
             if (!live) return;
-            foreach (var t in p.Things) Drop(p, t);
-            if (p.Made.Things != null) foreach (var t in p.Made.Things) Drop(p, t.bounds, go => CityMesher.Show("Objet", go, t, p.Made.Look).transform.localPosition = -t.bounds.center);
+            Spill(p, p.Things.Count, i => FurnitureMoves.Around(p.Things[i]), (i, go, room) => _all.Show("Objet", go, p.Things[i].ConvertAll(q => new CityPiece(q.Mat, q.Center - room.center, q.Size, q.Euler, solid: false, shape: q.Shape))));
+            if (p.Made.Things != null) Spill(p, p.Made.Things.Length, i => p.Made.Things[i].bounds, (i, go, room) => CityMesher.Show("Objet", go, p.Made.Things[i], p.Made.Look).transform.localPosition = -room.center);
         }
 
         void Lay(Piece p)
         {
             // Il se couche en accélérant ; relevé, il refait le chemin à l'envers.
             float k = p.Fall * p.Fall;
-            var at = p.Tip != FurnitureTip.Up ? FurnitureMoves.Lying(p.Of.Kind, p.Tip, k) : FurnitureMoves.Lying(p.Of.Kind, p.Was, 1f - k);
+            var at = p.Tip != FurnitureTip.Up ? FurnitureMoves.Lying(p.Of.Kind, p.Tip, Mathf.Lerp(p.From, p.Rest, k)) : FurnitureMoves.Lying(p.Of.Kind, p.Was, p.From * (1f - k));
             p.Model.SetLocalPositionAndRotation(at.position, at.rotation);
         }
 
@@ -216,14 +233,44 @@ namespace VRFPS.Urban
 
         readonly List<(GameObject go, float until)> _things = new List<(GameObject, float)>();
 
-        /// <summary>Un objet posé dessus tombe : décor, chaque machine a les siens. Il ne gêne ni les corps, ni les balles, ni le regard.</summary>
-        void Drop(Piece p, List<CityPiece> pieces)
+        /// <summary>Dernière explosion montrée ici : ce qui tombe tout près s'envole loin d'elle.</summary>
+        static Vector3 s_boom;
+        static float s_boomAt = -10f;
+        public static void Boom(Vector3 at) => (s_boom, s_boomAt) = (at, Time.time);
+
+        /// <summary>
+        /// Tout ce qui était dessus s'en va : une partie tombe pour de vrai, quelques objets d'un rayon y restent coincés, le reste disparaît dessous.
+        /// Soufflé de près, une partie part en morceaux.
+        /// </summary>
+        void Spill(Piece p, int count, System.Func<int, Bounds> room, System.Action<int, Transform, Bounds> show)
         {
-            var room = FurnitureMoves.Around(pieces);
-            Drop(p, room, go => _all.Show("Objet", go, pieces.ConvertAll(q => new CityPiece(q.Mat, q.Center - room.center, q.Size, q.Euler, solid: false, shape: q.Shape))));
+            int most = Application.isMobilePlatform ? MostOfOneOnPhone : MostOfOne, step = Mathf.Max(1, Mathf.CeilToInt(count / (float)most)), burst = 0;
+            bool blown = Time.time - s_boomAt < 1.5f, shelved = FurnitureMoves.Shelved(p.Of.Kind);
+            for (int i = 0; i < count; i++)
+            {
+                var r = room(i);
+                if (shelved && i % 11 == 5)
+                {
+                    var stays = new GameObject("Resté").transform;
+                    stays.SetParent(p.Model, false);
+                    stays.localPosition = r.center;
+                    show(i, stays, r);
+                    continue;
+                }
+                if (i % step != 0) continue;
+                var at = p.Bare.transform.TransformPoint(r.center);
+                if (blown && burst < 5 && (at - s_boom).sqrMagnitude < 5f && Random.value < 0.5f)
+                {
+                    burst++;
+                    if (Fx.FxManager.Instance) Fx.FxManager.Instance.Shatter(at, Random.rotationUniform, new Vector2(0.2f, 0.2f), burst % 2 == 0, 0.25f);
+                    continue;
+                }
+                Drop(p, r, go => show(i, go, r), blown);
+            }
         }
 
-        void Drop(Piece p, Bounds room, System.Action<Transform> show)
+        /// <summary>Un objet posé dessus tombe : décor, chaque machine a les siens. Il ne gêne ni les corps, ni les balles, ni le regard.</summary>
+        void Drop(Piece p, Bounds room, System.Action<Transform> show, bool blown)
         {
             int most = Application.isMobilePlatform ? MostThingsOnPhone : MostThings;
             while (_things.Count >= most) { Destroy(_things[0].go); _things.RemoveAt(0); }
@@ -242,6 +289,12 @@ namespace VRFPS.Urban
             side.y = 0f;
             rb.linearVelocity = side.normalized * Random.Range(0.9f, 1.8f) + Vector3.up * Random.Range(0.4f, 1f);
             rb.angularVelocity = Random.insideUnitSphere * 5f;
+            var away = go.transform.position - s_boom;
+            if (blown && away.sqrMagnitude < 25f)
+            {
+                rb.linearVelocity = away.normalized * (Random.Range(3.5f, 6.5f) / (0.6f + away.magnitude * 0.5f)) + Vector3.up * Random.Range(0.8f, 2.2f);
+                rb.angularVelocity = Random.insideUnitSphere * 14f;
+            }
             _things.Add((go, Time.time + ThingsLast + Random.Range(0f, 3f)));
         }
 
@@ -341,8 +394,10 @@ namespace VRFPS.Urban
         {
             _sentAt = Time.time;
             if ((p.Goal.position - _all.Home(p.Index).position).sqrMagnitude < 1e-5f && p.Tip == FurnitureTip.Up && Mathf.Abs(Mathf.DeltaAngle(p.Goal.rotation.eulerAngles.y, _all.Get(p.Index).Yaw)) < 0.1f && !Shared(p.Index)) return;
-            MoveRpc(new MovedNet { Index = (ushort)p.Index, At = p.Goal.position, Yaw = p.Goal.rotation.eulerAngles.y, Tip = p.Tip });
+            MoveRpc(Net(p));
         }
+
+        static MovedNet Net(Piece p) => new MovedNet { Index = (ushort)p.Index, At = p.Goal.position, Yaw = p.Goal.rotation.eulerAngles.y, Tip = p.Tip, Rest = (byte)Mathf.RoundToInt(p.Rest * 200f), Shed = p.Shed };
 
         bool Shared(int index)
         {
@@ -364,12 +419,21 @@ namespace VRFPS.Urban
             if (!(Vector3.Distance(client.PlayerObject.GetComponent<PlayerAvatar>().Head.position, m.At) < ServerReach)) return;
             if (_owner.TryGetValue(m.Index, out var o) && o.who != who && Time.time < o.until) return;
             _owner[m.Index] = (who, Time.time + 0.5f);
+            Share(m);
+        }
+
+        /// <summary>Hôte : chez tout le monde, où que ce soit.</summary>
+        void Share(MovedNet m)
+        {
+            var kind = _all.Get(m.Index).Kind;
             var home = _all.Home(m.Index);
             if ((m.Tip != FurnitureTip.Up || (m.At - home.position).sqrMagnitude > ShakeAfter * ShakeAfter) && _spilled.Add(m.Index)) LootDirector.ServerSpill(home, FurnitureMoves.Space(kind, FurnitureTip.Up));
             for (int k = 0; k < _moved.Count; k++)
                 if (_moved[k].Index == m.Index) { if (!_moved[k].Equals(m)) _moved[k] = m; return; }
             _moved.Add(m);
         }
+
+        readonly List<(Piece, float)> _settled = new List<(Piece, float)>();
 
         void LateUpdate()
         {
@@ -381,6 +445,8 @@ namespace VRFPS.Urban
             if (first != null) Push(first.Piece, dt);
             if (_hold[0] != null && _hold[1] != null && _hold[0].Piece != _hold[1].Piece) Push(_hold[1].Piece, dt);
             foreach (var p in _pieces.Values) Step(p, dt);
+            foreach (var (p, rest) in _settled) { Place(p, p.Goal, p.Tip, rest, false, true); Share(Net(p)); }
+            _settled.Clear();
         }
 
         /// <summary>Le meuble suit les mains à l'horizontale, à l'allure de son poids, et s'arrête contre ce qu'il touche.</summary>
@@ -412,7 +478,7 @@ namespace VRFPS.Urban
             }
             gap /= hands;
             gap.y = 0f;
-            float pace = FurnitureMoves.Pace(p.Of.Kind);
+            float pace = p.Leaning ? 0f : FurnitureMoves.Pace(p.Of.Kind); // calé contre quelque chose : il faut d'abord le relever
             var before = p.Goal;
             // Tourner d'abord, autour de la prise ; puis glisser, le long du mur s'il le faut.
             float turn = Mathf.MoveTowardsAngle(0f, Mathf.DeltaAngle(before.rotation.eulerAngles.y, yaw), pace * 75f * dt);
@@ -422,7 +488,7 @@ namespace VRFPS.Urban
                 var about = hands == 2 ? first + (palm - first) * 0f : first;
                 var spin = Quaternion.Euler(0f, turn, 0f);
                 var next = new Pose(about + spin * (at.position - about), spin * at.rotation);
-                if (Free(p, next, p.Tip, false)) at = next;
+                if (Free(p, next, p.Tip, 1f, false)) at = next;
             }
             var step = Vector3.ClampMagnitude(gap, pace * dt);
             if (step.sqrMagnitude > 1e-8f)
@@ -433,14 +499,14 @@ namespace VRFPS.Urban
                 {
                     if (s.sqrMagnitude < 1e-8f) continue;
                     var next = new Pose(at.position + s, at.rotation);
-                    if (!Free(p, next, p.Tip, false)) continue;
+                    if (!Free(p, next, p.Tip, 1f, false)) continue;
                     at = next;
                     gap -= s;
                     break;
                 }
             }
             if (Legs) Legs.Strain = gap;
-            if (at.position != before.position || at.rotation != before.rotation) Place(p, at, p.Tip, true);
+            if (at.position != before.position || at.rotation != before.rotation) Place(p, at, p.Tip, p.Rest, false, true);
             if (Time.time - _sentAt > SendEvery) Send(p);
             for (int i = 0; i < 2; i++)
             {
@@ -463,7 +529,10 @@ namespace VRFPS.Urban
         static float Twist(Quaternion q) => Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(q.y, q.w) * Mathf.Rad2Deg);
 
         /// <summary>Renverse ce meuble dans ce sens (ou, déjà couché, le relève). Faux : pas la place, ou il ne se couche pas.</summary>
-        public static bool Tip(int index, Vector3 toward)
+        public static bool Tip(int index, Vector3 toward) => Tip(index, toward, false);
+
+        /// <param name="host">Demandé par l'hôte (explosion) : partagé sans passer par la main d'un joueur.</param>
+        static bool Tip(int index, Vector3 toward, bool host)
         {
             if (!Up) return false;
             var c = Current;
@@ -472,23 +541,38 @@ namespace VRFPS.Urban
             var p = c.Take(index);
             if (p.Fall < 1f) return false;
             FurnitureTip? to = null;
-            if (p.Tip != FurnitureTip.Up) { if (c.Free(p, p.Goal, FurnitureTip.Up, true)) to = FurnitureTip.Up; }
+            float rest = 1f;
+            if (p.Tip != FurnitureTip.Up) { if (c.Free(p, p.Goal, FurnitureTip.Up, 1f, true)) to = FurnitureTip.Up; }
             else
-                foreach (var side in FurnitureMoves.Falls(Quaternion.Inverse(p.Goal.rotation) * toward))
-                    if (c.Free(p, p.Goal, side, true)) { to = side; break; }
+                foreach (var side in FurnitureMoves.Falls(kind, Quaternion.Inverse(p.Goal.rotation) * toward))
+                    if ((rest = c.Settle(p, side, 0f)) > 0f) { to = side; break; }
             if (to == null) return false;
             for (int i = 0; i < 2; i++) if (c._hold[i] != null && c._hold[i].Piece == p) c._hold[i] = null;
             c.Mine(p, false);
-            c.Place(p, p.Goal, to.Value, true);
-            c.Send(p);
+            c.Place(p, p.Goal, to.Value, rest, false, true);
+            if (host) c.Share(Net(p)); else c.Send(p);
             return true;
+        }
+
+        /// <summary>Jusqu'où il tombe de ce côté : 1, à plat ; moins, penché contre ce qui l'arrête ; 0, il ne tombe pas (pas la place, ou quelqu'un dessous).</summary>
+        float Settle(Piece p, FurnitureTip side, float from)
+        {
+            if (Free(p, p.Goal, side, 1f, true)) return 1f;
+            if (_onSomeone || !FurnitureMoves.Leans(p.Of.Kind)) return 0f;
+            float last = 0f;
+            for (float part = Mathf.Max(from, FurnitureMoves.LeanStep); part < 1f; part += FurnitureMoves.LeanStep)
+            {
+                if (!Free(p, p.Goal, side, part, true)) { if (_onSomeone) return 0f; break; }
+                last = part;
+            }
+            return last >= FurnitureMoves.LeanFrom ? last : 0f;
         }
 
         /// <summary>Hôte : une explosion renverse les meubles debout autour d'elle, sauf derrière un mur.</summary>
         public static void ServerBlast(Vector3 at, float reach)
         {
             if (!Up) return;
-            for (int i = 0, tipped = 0; i < Current._all.Inside && tipped < 6; i++)
+            for (int i = 0, tipped = 0, swept = 0; i < Current._all.Inside && tipped < 6; i++)
             {
                 var kind = Current._all.Get(i).Kind;
                 if (!FurnitureMoves.Tips(kind) || (Current._all.Home(i).position - at).sqrMagnitude > 400f) continue;
@@ -496,7 +580,13 @@ namespace VRFPS.Urban
                 var way = pose.position + Vector3.up * 0.5f - at;
                 if (tip != FurnitureTip.Up || way.magnitude > reach) continue;
                 if (Ballistics.Scenery(at, way.normalized, way.magnitude, out var hit) && !(Current._all.Find(hit.collider, out _, out int first) && first == i)) continue;
-                if (Tip(i, Vector3.ProjectOnPlane(way, Vector3.up))) tipped++;
+                if (Tip(i, Vector3.ProjectOnPlane(way, Vector3.up), true)) { tipped++; continue; }
+                // Il tient debout, contre son mur : ce qu'il porte est soufflé.
+                if (!FurnitureMoves.Laden(kind) || swept++ >= 6) continue;
+                var p = Current.Take(i);
+                if (p.Shed) continue;
+                Current.Place(p, p.Goal, p.Tip, p.Rest, true, true);
+                Current.Share(Net(p));
             }
         }
 
@@ -506,10 +596,11 @@ namespace VRFPS.Urban
         /// Rien dans cette place, et un sol dessous. Ce qu'il touche déjà ne compte pas (dos au mur, meuble voisin). <paramref name="bodies"/> :
         /// moi compris.
         /// </summary>
-        bool Free(Piece p, Pose at, FurnitureTip tip, bool bodies)
+        bool Free(Piece p, Pose at, FurnitureTip tip, float fall, bool bodies)
         {
             const float thin = 0.03f;
-            var lie = FurnitureMoves.Lying(p.Of.Kind, tip);
+            _onSomeone = false;
+            var lie = FurnitureMoves.Lying(p.Of.Kind, tip, fall);
             foreach (var part in Furniture.Solids(p.Of.Kind))
             {
                 var turn = at.rotation * lie.rotation;
@@ -530,12 +621,12 @@ namespace VRFPS.Urban
                     for (float y = 0f; y < 1.5f; y += 0.35f)
                     {
                         var near = Quaternion.Inverse(turn) * (feet + Vector3.up * y - middle);
-                        if (Mathf.Abs(near.x) < half.x + 0.2f && Mathf.Abs(near.y) < half.y + 0.05f && Mathf.Abs(near.z) < half.z + 0.2f) return false;
+                        if (Mathf.Abs(near.x) < half.x + 0.2f && Mathf.Abs(near.y) < half.y + 0.05f && Mathf.Abs(near.z) < half.z + 0.2f) { _onSomeone = true; return false; }
                     }
                 }
             }
             // Le sol, au milieu et aux coins : ni dans l'escalier, ni par-dessus un bord.
-            var space = FurnitureMoves.Space(p.Of.Kind, tip);
+            var space = FurnitureMoves.Space(p.Of.Kind, tip, fall);
             for (int i = 0; i < 5; i++)
             {
                 var side = i == 4 ? Vector3.zero : new Vector3((i & 1) * 2 - 1, 0f, (i & 2) - 1) * 0.8f;
@@ -547,6 +638,9 @@ namespace VRFPS.Urban
             }
             return true;
         }
+
+        /// <summary>Le dernier <see cref="Free"/> a buté sur quelqu'un.</summary>
+        bool _onSomeone;
 
         static ICombatant Me => PlayerAvatar.Local ? PlayerAvatar.Local.GetComponent<PlayerHealth>() : null;
 
@@ -575,6 +669,13 @@ namespace VRFPS.Urban
                 p.Fall = Mathf.Min(1f, p.Fall + dt / FallSeconds);
                 Lay(p);
                 if (p.Fall >= 1f && p.Tip != FurnitureTip.Up) Thud(p);
+            }
+            else if (IsServer && p.Leaning && !p.Mine && Time.time > p.CheckAt)
+            {
+                // Ce qui le retenait a bougé : il finit de tomber.
+                p.CheckAt = Time.time + 0.7f;
+                float rest = Settle(p, p.Tip, p.Rest);
+                if (rest > p.Rest + FurnitureMoves.LeanStep * 1.5f) _settled.Add((p, rest));
             }
             float speed = dt > 0f ? (p.Body.position - from).magnitude / dt : 0f;
             p.Speed = Mathf.Lerp(p.Speed, speed, 1f - Mathf.Exp(-10f * dt));

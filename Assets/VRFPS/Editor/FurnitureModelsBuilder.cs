@@ -34,6 +34,9 @@ namespace VRFPS.EditorTools
             return asset;
         }
 
+        /// <summary>Refait les meubles sans refaire la scène.</summary>
+        public static void Patch() { Build(); AssetDatabase.SaveAssets(); Debug.Log("MEUBLES OK"); }
+
         static bool Load(string name, out FurnitureModels.Entry e)
         {
             e = default;

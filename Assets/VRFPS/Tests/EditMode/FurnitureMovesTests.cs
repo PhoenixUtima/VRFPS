@@ -48,8 +48,24 @@ namespace VRFPS.Tests
         [Test]
         public void Falls_AwayFromWhoPushes_NeverTowardHim()
         {
-            var sides = FurnitureMoves.Falls(new Vector3(0.3f, 0f, -1f)).ToArray();
+            var sides = FurnitureMoves.Falls(FurnitureKind.DiningTable, new Vector3(0.3f, 0f, -1f)).ToArray();
             CollectionAssert.AreEqual(new[] { FurnitureTip.Back, FurnitureTip.Right, FurnitureTip.Left }, sides);
+        }
+
+        /// <summary>Rayon, étagère, armoire : jamais dressés sur leur petit côté.</summary>
+        [Test]
+        public void TallAndWide_FallsForwardOrBackward_Only()
+        {
+            foreach (var k in new[] { FurnitureKind.Rack, FurnitureKind.Bookcase, FurnitureKind.Wardrobe })
+                for (int a = 0; a < 360; a += 15)
+                {
+                    var push = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
+                    var sides = FurnitureMoves.Falls(k, push).ToArray();
+                    Assert.IsNotEmpty(sides);
+                    foreach (var s in sides) Assert.IsTrue(s == FurnitureTip.Front && push.z > -0.4f || s == FurnitureTip.Back && push.z < 0.4f, $"{k} {a}° {s}");
+                }
+            Assert.IsFalse(FurnitureMoves.Slim(FurnitureKind.Fridge), "carré au sol : il peut tomber de côté");
+            Assert.IsFalse(FurnitureMoves.Leans(FurnitureKind.DiningTable));
         }
 
         [Test]
@@ -70,6 +86,7 @@ namespace VRFPS.Tests
             Assert.IsNotEmpty(Of(FurnitureKind.Nightstand));
             Assert.IsNotEmpty(Of(FurnitureKind.Television));
             Assert.Greater(Of(FurnitureKind.Bookcase).Count, 20, "les livres");
+            Assert.Greater(Of(FurnitureKind.Rack).Count, 10, "les produits");
             Assert.IsEmpty(Of(FurnitureKind.Sofa));
         }
 

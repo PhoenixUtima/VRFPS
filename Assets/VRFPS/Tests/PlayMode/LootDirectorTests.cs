@@ -429,6 +429,7 @@ namespace VRFPS.Tests
                 var (at, tip) = FurnitureMover.Where(i);
                 if (!fell) { blocked++; continue; }
                 Assert.AreNotEqual(FurnitureTip.Front, tip, "jamais vers celui qui pousse");
+                if (FurnitureMover.RestOf(i) < 1f) continue; // penché contre ce qui l'arrête
                 var space = FurnitureMoves.Space(kind, tip);
                 Assert.IsFalse(Physics.OverlapBox(at.position + at.rotation * space.center, space.extents - Vector3.one * 0.12f, at.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                     .Any(c => !(c is CharacterController) && !c.attachedRigidbody && !(all.Find(c, out _, out int o) && o == i)), $"{kind} couché {tip} dans un mur");
