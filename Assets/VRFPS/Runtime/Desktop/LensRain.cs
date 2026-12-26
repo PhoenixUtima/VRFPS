@@ -175,8 +175,8 @@ namespace VRFPS.Desktop
                 desc.filterMode = FilterMode.Bilinear;
                 desc.wrapMode = TextureWrapMode.Clamp;
                 var copy = graph.CreateTexture(desc);
-                graph.AddBlitPass(res.activeColorTexture, copy, Vector2.one, Vector2.zero, passName: "Copie pour les gouttes");
-                using var pass = graph.AddRasterRenderPass<Data>("Gouttes sur l'objectif", out var data);
+                graph.AddBlitPass(res.activeColorTexture, copy, Vector2.one, Vector2.zero, passName: "Copie pour les gouttes", file: "LensRain");
+                using var pass = graph.AddRasterRenderPass<Data>("Gouttes sur l'objectif", out var data, "LensRain", 0); // sans quoi le chemin du dossier de travail part dans le jeu
                 data.Copy = copy;
                 data.Mesh = Mesh;
                 data.Look = Look;

@@ -6,10 +6,12 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 
 ## Reprendre ici (2026-12-26, nuit)
 0.5.0 (magasin) et 0.5.1 (voix) sont écrites et compilent, mais **pas encore dans le projet ni essayées dans Unity**. Copie à l'abri : `.superpowers/reprise/copie` (hors git).
-1. La 0.4.2 doit être commitée avant (`git log`). `python .superpowers/reporter.py` montre ce qui sera reporté ; `--ecrire` le fait, et refuse s'il y a un conflit. Unity fermé.
+1. La 0.4.2 est commitée, installée et sur GitHub. `python .superpowers/reporter.py` montre ce qui sera reporté ; `--ecrire` le fait, et refuse s'il y a un conflit. Unity fermé.
 2. `bundleVersion` 0.5.1, puis `bash .superpowers/va.sh scenes "ProgressTests;WeaponCatalogTests;RackSceneTests;GeneratedAssetsTests;VoiceTests" "ShopTests;VoiceNetworkTests;RackTests"`. Regarder les photos `magasin-*` (glace : gauche et droite dans le bon sens).
 3. `tout.sh`, `mesure.sh`, `python .superpowers/docs050.py magasin` puis `voix`, retirer cette partie, `commit.sh`, `installer-apres.sh`.
-4. APK, résumé global, puis lui demander une seule fois l'accord pour publier (« on poussera à la fin »). Sans autre question (« Que sans question stp »).
+4. APK (`android.sh`), archive PC (`tools/paquet-maj.sh`), chercher le nom du compte dans les deux fichiers avant toute mise en ligne, résumé global, puis lui demander l'accord pour publier. Sans autre question (« Que sans question stp »).
+
+GitHub (dépôt privé, sa demande du 2026-12-26) : tout l'historique, commit par commit, par `BRANCHE=feat/ratelier bash tools/publier-github.sh --envoyer` (copie nettoyée, jamais de `git push` direct) ; une étiquette `code-<version>` par version ; jeux à installer dans les publications.
 
 ## En cours (2026-12-23, soir)
 Consigne de l'utilisateur : **enchaîner les étapes 4, 5 et 6 seul**, sans attendre ses essais, puis lui donner **une seule liste de tout ce qu'il y a à tester**.
