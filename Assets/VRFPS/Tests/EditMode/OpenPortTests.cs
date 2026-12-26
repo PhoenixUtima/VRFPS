@@ -19,8 +19,28 @@ namespace VRFPS.Tests
         /// <summary>Flanc extérieur de la carcasse à hauteur de la fenêtre (x, repère de l'arme).</summary>
         static float OuterWall(WeaponId id) => id == WeaponId.Rifle ? 0.0115f : id == WeaponId.Shotgun ? 0.0145f : 0.016f;
 
-        static WeaponView Load(WeaponId id) =>
-            Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{id}.prefab")).GetComponent<WeaponView>();
+        /// <summary>Volet ouvert, comme après le premier tir.</summary>
+        static WeaponView Load(WeaponId id)
+        {
+            var v = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{id}.prefab")).GetComponent<WeaponView>();
+            if (v.Cover) v.Cover.Place(1f);
+            return v;
+        }
+
+        /// <summary>Neuve, l'arme a son volet fermé : il couvre toute la fenêtre, sans dépasser du flanc de plus de 2 mm.</summary>
+        [Test]
+        public void Prefab_Cover_StartsClosed_OverTheWholePort([Values(WeaponId.Rifle, WeaponId.Dmr, WeaponId.Carbine)] WeaponId id)
+        {
+            var v = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{id}.prefab").GetComponent<WeaponView>();
+            Assert.IsNotNull(v.Cover);
+            var t = v.Cover.Moving;
+            Assert.Less(Quaternion.Angle(t.localRotation, Quaternion.identity), 0.1f, "fermé");
+            var b = t.GetComponent<MeshFilter>().sharedMesh.bounds;
+            var (lo, hi) = (t.localPosition + b.min, t.localPosition + b.max);
+            Assert.LessOrEqual(lo.y, 0.0680f); Assert.GreaterOrEqual(hi.y, 0.0844f);
+            Assert.LessOrEqual(lo.z, 0.0020f); Assert.GreaterOrEqual(hi.z, 0.0580f);
+            Assert.Less(hi.x, 0.0145f);
+        }
 
         /// <summary>Pose comme en jeu (ActionAnimator.Place) : pièce mobile à la course, levier levé, culasse vue dans la fenêtre.</summary>
         static void Pose(WeaponView v, float travel) =>

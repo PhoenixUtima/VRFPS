@@ -8,10 +8,10 @@ namespace VRFPS.Net
     /// <summary>Viseur monté, position sur le rail et mode de tir d'une arme.</summary>
     public struct WeaponSlotNet : INetworkSerializable, IEquatable<WeaponSlotNet>
     {
-        byte _optic; float _railPos; byte _mode; bool _suppressed; byte _side; bool _lit;
+        byte _optic; float _railPos; byte _mode; bool _suppressed; byte _side; bool _lit; bool _portOpen;
 
-        public WeaponSlotNet(Optic optic, float railPos, FireMode mode, bool suppressed = false, Optic side = Optic.None, bool lit = false)
-        { _optic = (byte)optic; _railPos = railPos; _mode = (byte)mode; _suppressed = suppressed; _side = (byte)side; _lit = lit; }
+        public WeaponSlotNet(Optic optic, float railPos, FireMode mode, bool suppressed = false, Optic side = Optic.None, bool lit = false, bool portOpen = false)
+        { _optic = (byte)optic; _railPos = railPos; _mode = (byte)mode; _suppressed = suppressed; _side = (byte)side; _lit = lit; _portOpen = portOpen; }
 
         public Optic Optic => (Optic)_optic;
         public float RailPos => _railPos;
@@ -19,8 +19,9 @@ namespace VRFPS.Net
         public bool Suppressed => _suppressed;
         public Optic Side => (Optic)_side;
         public bool Lit => _lit;
+        public bool PortOpen => _portOpen;
 
-        public static WeaponSlotNet From(WeaponState s) => new WeaponSlotNet(s.Optic, s.RailPos, s.Mode, s.Suppressed, s.Side, s.Lit);
+        public static WeaponSlotNet From(WeaponState s) => new WeaponSlotNet(s.Optic, s.RailPos, s.Mode, s.Suppressed, s.Side, s.Lit, s.PortOpen);
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -30,11 +31,12 @@ namespace VRFPS.Net
             serializer.SerializeValue(ref _suppressed);
             serializer.SerializeValue(ref _side);
             serializer.SerializeValue(ref _lit);
+            serializer.SerializeValue(ref _portOpen);
         }
 
-        public bool Equals(WeaponSlotNet o) => _optic == o._optic && _railPos.Equals(o._railPos) && _mode == o._mode && _suppressed == o._suppressed && _side == o._side && _lit == o._lit;
+        public bool Equals(WeaponSlotNet o) => _optic == o._optic && _railPos.Equals(o._railPos) && _mode == o._mode && _suppressed == o._suppressed && _side == o._side && _lit == o._lit && _portOpen == o._portOpen;
         public override bool Equals(object obj) => obj is WeaponSlotNet o && Equals(o);
-        public override int GetHashCode() => HashCode.Combine(_optic, _railPos, _mode, _suppressed, _side, _lit);
+        public override int GetHashCode() => HashCode.Combine(_optic, _railPos, _mode, _suppressed, _side, _lit, _portOpen);
     }
 
     /// <summary>Sérialisation d'un numéro d'objet (son entier de 32 bits).</summary>

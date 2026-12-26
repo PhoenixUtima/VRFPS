@@ -16,6 +16,8 @@ namespace VRFPS.Core
         /// <summary>Lampe ou laser sur le côté du garde-main (<see cref="Optic.None"/> : rien), et s'il est allumé.</summary>
         public Optic Side;
         public bool Lit;
+        /// <summary>Volet de la fenêtre d'éjection ouvert : elle a tiré, ou sa culasse a été tirée.</summary>
+        public bool PortOpen;
 
         public WeaponState(ItemId item, WeaponId model) { Item = item; Model = model; }
 

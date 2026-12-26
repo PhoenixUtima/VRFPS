@@ -79,6 +79,7 @@ namespace VRFPS.Weapons
             s.Suppressed = w.Slot.Suppressed;
             s.Side = w.Slot.Side;
             s.Lit = w.Slot.Lit;
+            s.PortOpen = w.Slot.PortOpen;
             return s;
         }
 

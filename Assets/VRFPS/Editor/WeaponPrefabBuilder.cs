@@ -74,6 +74,15 @@ namespace VRFPS.EditorTools
             return views;
         }
 
+        /// <summary>Refait seulement la famille du fusil d'assaut.</summary>
+        public static void BuildRifles()
+        {
+            s_magazines.Clear();
+            foreach (var spec in WeaponCatalog.All) if (spec.Id.Family() == WeaponId.Rifle) Build(spec);
+            UnityEditor.AssetDatabase.SaveAssets();
+            Debug.Log("BANDES OK");
+        }
+
         static WeaponView Build(WeaponSpec spec)
         {
             var s = For(spec.Id);
@@ -216,6 +225,15 @@ namespace VRFPS.EditorTools
             v.Selector.Rest = axle;
             v.Selector.Tip = tip;
             v.Selector.Place(SelectorRules.IndexOf(spec.Id, FireMode.Semi));
+            if (spec.Id.Family() == WeaponId.Rifle)
+            {
+                // Volet de la fenêtre d'éjection (tools/blender/armes.py, port_cover) : fermé sur le prefab, autour de son axe.
+                var plate = new MeshKit();
+                plate.Box(Met, new Vector3(-0.0003f, 0.009f, 0f), new Vector3(0.001f, 0.0168f, 0.0574f), 0.0002f);
+                v.Cover = root.AddComponent<PortCover>();
+                v.Cover.Moving = plate.Build("PortCover", root.transform, $"{MeshDir}/{spec.Id}_Cover.asset", mats).transform;
+                v.Cover.Moving.localPosition = new Vector3(0.0126f, 0.0676f, 0.030f);
+            }
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
             if (spec.Id != WeaponId.Shotgun)
             {

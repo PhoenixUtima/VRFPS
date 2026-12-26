@@ -18,6 +18,8 @@ namespace VRFPS.Weapons
         public Transform SidePoint;
         [Tooltip("Sélecteur de tir, ou sûreté.")]
         public FireSelector Selector;
+        [Tooltip("Volet de la fenêtre d'éjection, s'il y en a un.")]
+        public PortCover Cover;
         public GameObject IronSights;
         /// <summary>Zones qui épousent la poignée et le garde-main : on n'attrape que si la paume les touche.</summary>
         public Collider GripZone;

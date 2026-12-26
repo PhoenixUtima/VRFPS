@@ -219,10 +219,25 @@ namespace VRFPS.Weapons
             Place(v, v.HandleStaysForward ? 0f : travel, travel, 0f);
         }
 
+        bool _opened;
+
         void LateUpdate()
         {
             if (!IsSpawned || !_rig) return;
             foreach (var v in _rig.Views) Animate(v);
+            if (!_opened) return;
+            _opened = false;
+            _loadout.Publish();
+        }
+
+        /// <summary>Volet de la fenêtre : la culasse qui recule l'ouvre, à la main ou au tir ; le propriétaire le retient pour tous.</summary>
+        void StepCover(WeaponView v, float travel)
+        {
+            bool known = _loadout && _loadout.Loadout.Value.TryFind(v.Item, out var e) && e.Slot.PortOpen;
+            bool open = known || travel > 0.004f || _shotAt.ContainsKey(v.Item);
+            v.Cover.Show(v.Item, open);
+            if (!open || known || !IsOwner || !_loadout || !_loadout.Inventory.Contains(v.Item)) return;
+            _loadout.Inventory.Get(v.Item).PortOpen = _opened = true; // publié une fois toutes les vues posées
         }
 
         void Animate(WeaponView v)
@@ -230,6 +245,7 @@ namespace VRFPS.Weapons
             if (!v || !v.ActionMoving || v.Item.IsNone) return;
             if (v.Selector && _loadout && _loadout.Loadout.Value.TryFind(v.Item, out var entry)) v.Selector.Set(entry.Slot.Mode); // chez tous
             float travel = TravelOf(v);
+            if (v.Cover) StepCover(v, travel);
             float handle = travel;
             if (v.HandleStaysForward)
             {

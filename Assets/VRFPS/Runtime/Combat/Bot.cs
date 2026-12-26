@@ -621,6 +621,7 @@ namespace VRFPS.Combat
         void ShotRpc(Vector3 origin, Vector3 direction, Vector3[] points, Vector3[] normals, byte[] kinds)
         {
             if (Gun) _puppet.PointAt(direction);
+            if (Gun && Gun.Cover) Gun.Cover.Show(Gun.Item, true);
             var muzzle = Gun && Gun.Muzzle ? Gun.Muzzle.position : origin;
             FxManager.Ensure().Shot(Gun, Weapon, muzzle, direction, transform);
             VRFPS.Audio.SfxPlayer.Ensure().PlayShot(Weapon, muzzle, 1f);

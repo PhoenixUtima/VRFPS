@@ -20,7 +20,7 @@ namespace VRFPS.Tests
             {
                 if (!mf.sharedMesh || (v.MuzzleFlash && mf.transform.IsChildOf(v.MuzzleFlash.transform))) continue;
                 if (v.MagWellGlow && mf.transform.IsChildOf(v.MagWellGlow.transform)) continue;
-                if (System.Array.Exists(v.OtherMagazines, o => o.Model == mf.gameObject)) continue; // tambour, petit chargeur : éteints, l'enveloppe est celle de l'arme d'origine
+                if (System.Array.Exists(v.OtherMagazines, o => o.Model && mf.transform.IsChildOf(o.Model.transform))) continue; // tambour, petit chargeur : éteints, l'enveloppe est celle de l'arme d'origine
                 var m = v.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
                 foreach (var p in mf.sharedMesh.vertices) pts.Add(m.MultiplyPoint3x4(p));
             }

@@ -114,10 +114,8 @@ def rifle(guard_end, mz, poly='poly', grip='grip', style=None):
     fa = [lathe([(-0.0300, 0), (-0.0300, 0.0056), (-0.0292, 0.0064), (0.004, 0.0064), (0.010, 0.0040), (0.010, 0)], (0.0126, 0.0805, -0.024), rot=(0, 14, 0), seg=22, mat='metal'),
           lathe([(-0.0385, 0), (-0.0385, 0.0040), (-0.0375, 0.0050), (-0.0325, 0.0050), (-0.0315, 0.0040), (-0.0300, 0.0036), (-0.029, 0.0036), (-0.029, 0)], (0.0126, 0.0805, -0.024), rot=(0, 14, 0), seg=18)]
     if style != 'courte': out += fa
-    # Volet de la fenêtre, ouvert : tôle emboutie, axe, ressort.
-    door = bevel(side([(0.0025, 0.0578, 0.0015), (0.0575, 0.0578, 0.0015), (0.0575, 0.0672), (0.0025, 0.0672)], 0.0117, 0.0126, 'metal2'), 0.0003)
-    out += [door, bevel(side([(0.008, 0.0600, 0.001), (0.052, 0.0600, 0.001), (0.052, 0.0645, 0.001), (0.008, 0.0645, 0.001)], 0.0125, 0.0131, 'metal2'), 0.0004),
-            cyl((0.0126, 0.0676, 0.030), 0.0010, 0.066, 'z', 8), cyl((0.0126, 0.0676, 0.030), 0.0016, 0.012, 'z', 10)]
+    # Axe et ressort du volet de la fenêtre ; le volet lui-même est à part (port_cover).
+    out += [cyl((0.0126, 0.0676, 0.030), 0.0010, 0.066, 'z', 8), cyl((0.0126, 0.0676, 0.030), 0.0016, 0.012, 'z', 10)]
     out += rail(ry, -0.072, fr - 0.001, 0.0940)
     # Carcasse inférieure : plate vers la poignée, puits évasé et creux, renforts, pontet.
     low = side([(rear, 0.0606), (rear, 0.0500, 0.004), (-0.050, 0.0360, 0.008), (-0.020, 0.0340, 0.004), (0.0505, 0.0340), (0.112, 0.0340), (0.121, 0.0450, 0.004), (fr, 0.0510, 0.003), (fr, 0.0606)], -0.0110, 0.0110, 'metal')
@@ -152,6 +150,7 @@ def rifle(guard_end, mz, poly='poly', grip='grip', style=None):
     {'courte': front_carbine, 'tireur': front_marksman}.get(style, guard_rifle)(out, by, ry, rear, fr, guard_end, mz, poly)
     Piece('Weapons/' + ID, *out)
     selector(0.0490, -0.0300, 0.0110, 0.0128)
+    port_cover()
 
     irons = rear_aperture(-0.062, ry) + front_post(guard_end - 0.016, ry - 0.002, ry + 0.010)
     Piece('Weapons/' + ID + '_Irons', *irons)
@@ -166,6 +165,15 @@ def rifle(guard_end, mz, poly='poly', grip='grip', style=None):
     Piece('Weapons/' + ID + '_Handle', bar, wing, latch, lathe([(-0.0040, 0), (-0.0040, 0.0013), (0.0040, 0.0013), (0.0040, 0)], (-0.0112, hy, -0.0790), 'y', 10))
 
     carrier(by)
+
+
+def port_cover():
+    """Volet de la fenêtre d'éjection, fermé : il monte depuis son axe ; ouvert, il pend dehors (PortCover)."""
+    door = bevel(side([(-0.0287, 0.0006, 0.0008), (0.0287, 0.0006, 0.0008), (0.0287, 0.0174, 0.002), (-0.0287, 0.0174, 0.002)], -0.0008, 0.0002, 'metal2'), 0.0003)
+    boss = bevel(side([(-0.0225, 0.0042, 0.0015), (0.0225, 0.0042, 0.0015), (0.0225, 0.0138, 0.0015), (-0.0225, 0.0138, 0.0015)], 0.0001, 0.0009, 'metal2'), 0.0005)
+    catch = bevel(box((-0.0014, 0.0110, 0.0), (0.0016, 0.0050, 0.0090), 'steel'), 0.0004)
+    knuckles = [cyl((0, 0, z), 0.0015, 0.010, 'z', 12) for z in (-0.0200, 0.0200)]
+    Piece('Weapons/' + ID + '_Cover', door, boss, catch, *knuckles, at=(0.0126, 0.0676, 0.030))
 
 
 def guard_rifle(out, by, ry, rear, fr, guard_end, mz, poly):

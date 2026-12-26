@@ -66,6 +66,7 @@ namespace VRFPS.Tests
                 if (v.MagWellGlow && r.transform.IsChildOf(v.MagWellGlow.transform)) continue; // surbrillance Holo
                 var mf = r.GetComponent<MeshFilter>();
                 if (mf && mf.sharedMesh && mf.sharedMesh.name.StartsWith("Round_")) continue; // munition (E11), matériaux unis
+                if (r.GetComponent<MagazineWindow>()) continue; // bande transparente des chargeurs : dessinée par son shader
                 foreach (var m in r.sharedMaterials)
                 {
                     Assert.IsNotNull(m, $"{v.name}/{r.name}");

@@ -457,6 +457,7 @@ namespace VRFPS.Audio
                     var part = loadout.Get(item).Side;
                     if (part != _lastLoadout.Get(item).Side) PlayNow(part != Optic.None ? SoundId.OpticAttach : SoundId.OpticDetach, RailPosition(item), 1f, true, 1.15f);
                     else if (loadout.Get(item).Lit != _lastLoadout.Get(item).Lit) PlayNow(SoundId.OpticAttach, RailPosition(item), 0.35f, true, 1.9f); // petit clic
+                    if (loadout.Get(item).PortOpen && !_lastLoadout.Get(item).PortOpen) PlayNow(SoundId.OpticDetach, RailPosition(item), 0.4f, true, 1.7f); // volet de la fenêtre
                 }
                 _lastLoadout = loadout;
             }

@@ -767,6 +767,26 @@ namespace VRFPS.Tests
             yield return null;
         }
 
+        /// <summary>Volet de la fenêtre d'éjection : fermé tant qu'on n'a pas manœuvré, ouvert ensuite, même arme rangée puis reprise.</summary>
+        [UnityTest]
+        public IEnumerator PortCover_OpensWithTheBolt_AndStaysOpen()
+        {
+            yield return Draw(WeaponId.Rifle);
+            var state = _loadout.Inventory.Get(Item);
+            state.PortOpen = false;
+            _loadout.Publish();
+            Assert.IsFalse(state.PortOpen);
+            yield return Do(_p.Cycle);
+            Assert.IsTrue(View.Cover.Open, "culasse tirée : ouvert");
+            Assert.IsTrue(state.PortOpen);
+            Assert.IsTrue(_loadout.Loadout.Value.Get(Item).PortOpen, "vu par tous");
+            yield return new WaitForSeconds(0.2f);
+            Assert.Less(Quaternion.Angle(View.Cover.Moving.localRotation, Quaternion.Euler(0f, 0f, PortCover.OpenDegrees)), 1f, "il pend dehors");
+            yield return Draw(WeaponId.Pistol);
+            yield return Draw(WeaponId.Rifle);
+            Assert.IsTrue(View.Cover.Open, "il le reste");
+        }
+
         /// <summary>Rechargement à la souris : le chargeur sort et tombe, un autre entre, la culasse se tire, puis l'arme reprend sa place.</summary>
         [UnityTest]
         public IEnumerator Reload_ByHand_StepByStep([Values(WeaponId.Rifle, WeaponId.Sniper, WeaponId.Pistol)] WeaponId model)
