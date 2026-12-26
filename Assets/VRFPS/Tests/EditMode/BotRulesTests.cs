@@ -32,6 +32,21 @@ namespace VRFPS.Tests
             Assert.IsNull(At(new Vector3(0f, 0.4f, 10f)), "rien sous la tête");
         }
 
+        /// <summary>Allongé face au tireur : la tête et les épaules seulement ; de côté, tout le corps, au ras du sol.</summary>
+        [Test]
+        public void Ray_Lying_FollowsTheBody()
+        {
+            var eyes = new Pose(new Vector3(0f, 0.42f, 10f), Quaternion.Euler(0f, 180f, 0f));
+            HitZone? At(Vector3 gun, Vector3 p) => BodyHit.Ray(gun, (p - gun).normalized, eyes, 0f, 100f, out _, out var z, default, Vector3.forward) ? z : (HitZone?)null;
+            var front = new Vector3(0f, 1.5f, 0f);
+            var side = new Vector3(-10f, 0.3f, 11f);
+            Assert.AreEqual(HitZone.Head, At(front, new Vector3(0f, 0.42f, 10f)));
+            Assert.IsNull(At(front, new Vector3(0f, 0.9f, 10f)), "plus rien à hauteur de buste");
+            Assert.AreEqual(HitZone.Torso, At(side, new Vector3(0f, 0.2f, 10.45f)));
+            Assert.AreEqual(HitZone.Legs, At(side, new Vector3(0f, 0.12f, 11.2f)));
+            Assert.IsNull(At(side, new Vector3(0f, 0.5f, 11.2f)), "au-dessus des jambes");
+        }
+
         [Test]
         public void Level_ChangesSkill_NeverHealth()
         {

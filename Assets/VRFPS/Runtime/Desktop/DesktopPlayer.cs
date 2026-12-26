@@ -300,7 +300,7 @@ namespace VRFPS.Desktop
         {
             FindPlayer();
             float dt = Time.deltaTime;
-            _eyes = Mathf.MoveTowards(_eyes, Crouch || Raising ? CrouchedEyes : StandingEyes, CrouchSpeed * dt);
+            StepProne(dt);
             var bob = _avatar && !_frozen && !Preferences.Steady ? Vector2.Scale(_body.Feet.Bob, ScreenBob) * Mathf.Lerp(1f, 0.2f, _aim) : Vector2.zero;
             _bob = Vector2.MoveTowards(_bob, bob, 1.4f * dt);
             StepLean(dt);
@@ -314,7 +314,7 @@ namespace VRFPS.Desktop
             _pad.Move = Vector2.ClampMagnitude(Move, 1f);
             _pad.Run = Sprint && !Crouch && !Aim;
             if (!_walk) _walk = FindAnyObjectByType<RigLocomotion>();
-            if (_walk) _walk.Speed = Sprint && Aim && !Crouch ? RunRules.AimedHurry : RunRules.Walk;
+            if (_walk) _walk.Speed = Prone ? CrawlSpeed : Sprint && Aim && !Crouch ? RunRules.AimedHurry : RunRules.Walk;
             if (Inspecting && (!_view || Aim)) Inspecting = false;
             _inspect = Mathf.MoveTowards(_inspect, Inspecting || Reloading || Bagging ? 1f : 0f, dt / InspectSeconds);
             StepCant(dt);
@@ -344,7 +344,7 @@ namespace VRFPS.Desktop
             float before = _aim;
             _aim = Mathf.MoveTowards(_aim, Aim && !Striking && !_second && (!Busy || _auto) ? 1f : 0f, dt / WeaponWeight.AimSeconds(id));
             if (!_view) { _weight.Rest(); return; }
-            _weight.Step(new Vector2(_yaw, -_pitch), _body.Feet.Velocity, _body.Feet.Bob, id, Crouch, dt);
+            _weight.Step(new Vector2(_yaw, -_pitch), _body.Feet.Velocity, _body.Feet.Bob, id, Crouch, dt, Prone);
             if (_aim >= 1f && before < 1f) _weight.Seat(id);
         }
 

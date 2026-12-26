@@ -159,7 +159,7 @@ namespace VRFPS.Net
             float turn = StockAtShoulder() is StockInput stock ? BodySolver.ShoulderTurn(head, yaw, eye, dims, chest, stock, aside) : 0f;
             _shoulderTurn = Mathf.Lerp(_shoulderTurn, turn, 1f - Mathf.Exp(-ShoulderTurnSmoothing * Time.deltaTime));
             var pose = BodySolver.Solve(head, yaw, eye, dims, GloveWrist(left), GloveWrist(right), chest,
-                FeetInput.From(_feet, dims.Factor), _shoulderTurn, aside);
+                FeetInput.From(_feet, dims.Factor), _shoulderTurn, aside, _holsters ? _holsters.Lying : default);
             Apply(pose, dims, owner, _bag && _bag.SeenOpen);
         }
 

@@ -182,7 +182,7 @@ namespace VRFPS.Desktop
         {
             float speed = _avatar ? new Vector2(_body.Feet.Velocity.x, _body.Feet.Velocity.z).magnitude : 0f;
             float walk = Mathf.InverseLerp(0.3f, 1.8f, speed), run = Mathf.InverseLerp(2.4f, 4f, speed);
-            float hip = Mathf.Lerp(Mathf.Lerp(HipSpread, WalkSpread, walk), RunSpread, run) * (Crouch ? 0.65f : 1f);
+            float hip = Mathf.Lerp(Mathf.Lerp(HipSpread, WalkSpread, walk), RunSpread, run) * (Prone ? 0.5f : Crouch ? 0.65f : 1f);
             float wanted = Mathf.Lerp(hip, 0f, _aim);
             _scatter = Mathf.MoveTowards(_scatter, wanted, (wanted > _scatter ? 24f : 30f) * dt);
             if (_firing) _firing.Scatter = _scatter;

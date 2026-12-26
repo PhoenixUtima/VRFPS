@@ -26,3 +26,21 @@ Demandé le 2026-12-26, après le test de la 0.6.2 au clavier (stand, mêlée, s
 
 ## Mécaniques : toutes validées par lui le 2026-12-26 (choix : `docs/superpowers/specs/2026-12-26-mecaniques-design.md`)
 Dans l'ordre : se pencher et difficulté des bots, puis tutoriel court, ennemi abattu confirmé, coup de crosse, s'allonger, signaler un lieu.
+
+## Pris en compte, à faire (rangé par la session qui code)
+Rien pour l'instant.
+
+## Nouvelles demandes (boîte de dépôt, toujours en bas du fichier)
+**Consigne pour la session qui code**, à chaque lecture de ce fichier :
+1. Lire tout ce qui se trouve sous la ligne « Dépôt » ci-dessous.
+2. L'intégrer à la suite du travail, à la bonne place dans l'ordre, sans interrompre la tâche en cours.
+3. **Déplacer** (pas copier) chaque demande lue dans « Pris en compte, à faire », dans l'ordre prévu. Ce qui reste sous « Dépôt » n'a donc pas encore été lu.
+4. Relire ce fichier à la fin de chaque tâche et avant chaque commit. Une autre session y écrit : le relire juste avant de le modifier, ne changer que les lignes utiles, ne jamais le réécrire en entier. Laisser cette consigne et la ligne « Dépôt » en place.
+
+### Dépôt
+Demandes du 2026-12-26 :
+- **Réglages accessibles en partie.** Aujourd'hui volume, souris, image, écran, vue en marchant, rendu et touches ne sont qu'à l'accueil (`StartMenuModel.LayoutSettings`, `LayoutControls`) ; la tablette (`TabletMenuModel`) ne les a pas. Seule la page « Boutons » du téléphone s'ouvre déjà en partie. Mêmes valeurs des deux côtés, effet immédiat.
+- **Accueil : le titre VRFPS reste à sa place dans le décor** pendant le trajet de la caméra d'une page à l'autre, et ensuite, même quand on lui tourne le dos. Aujourd'hui `StartMenu.Show` l'éteint dès que la page change (`_logo.gameObject.SetActive(surface == MenuSurface.Air)`).
+- **Accueil : les personnages bougent vraiment.** Aujourd'hui ils restent sur place : respiration, tête, regard vers le joueur (`MenuFighter`).
+- **Accueil : le paysage change de temps en temps.** Aujourd'hui une seule photo fixe de rue au crépuscule derrière la brèche (`HideoutBuilder`).
+- **Accueil : un clin d'œil à la caméra qui filme** : une caméra sport dans le décor, discrète ou non, qui n'est pas toujours au même endroit d'un lancement à l'autre.

@@ -42,6 +42,26 @@ namespace VRFPS.Tests
             Assert.Less(Vector3.Distance(p.RightLeg.Ankle, r1), 0.02f);
         }
 
+        /// <summary>Allongé : tout au sol et rien dessous, le corps derrière la tête, jambes à leur longueur ; sur une pente, il la suit.</summary>
+        [Test]
+        public void Lying_FlatBehindTheHead([Values(-20f, 0f, 20f)] float slope)
+        {
+            var dims = BodyDims.Reference;
+            var head = new Pose(new Vector3(0f, 0.42f, 0f), Quaternion.identity);
+            var p = BodySolver.Solve(head, Yaw(0f), 0.42f, dims, new Vector3(-0.12f, 0.2f, 0.35f), new Vector3(0.12f, 0.2f, 0.3f), lying: new Lying(1f, slope));
+            float Ground(Vector3 at) => at.z * Mathf.Tan(slope * Mathf.Deg2Rad); // plus bas derrière quand la pente est positive
+            foreach (var (at, room) in new[] { (p.Torso.position, 0.10f), (p.Pelvis.position, 0.08f), (p.LeftLeg.Knee, 0.03f), (p.RightLeg.Knee, 0.03f), (p.LeftLeg.Ankle, 0.03f), (p.RightLeg.Ankle, 0.03f), (p.Left.Elbow, -0.02f), (p.Right.Elbow, -0.02f) })
+            {
+                Assert.Greater(at.y - Ground(at), room, "au-dessus du sol : " + at);
+                Assert.Less(at.y - Ground(at), 0.36f, "près du sol : " + at);
+            }
+            Assert.Less(p.Pelvis.position.z, -0.35f);
+            Assert.Less(p.LeftLeg.Ankle.z, -1.1f);
+            Assert.AreEqual(dims.Thigh, Vector3.Distance(p.LeftLeg.Hip, p.LeftLeg.Knee), 0.01f);
+            Assert.AreEqual(dims.Shin, Vector3.Distance(p.LeftLeg.Knee, p.LeftLeg.Ankle), 0.01f);
+            Assert.Greater(Vector3.Dot(p.Torso.rotation * Vector3.forward, Vector3.down), 0.7f, "sur le ventre");
+        }
+
         [Test]
         public void Shoulders_TurnWithBodyYaw()
         {

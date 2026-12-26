@@ -32,7 +32,11 @@ namespace VRFPS.Player
         Vector2 _body; // point du corps au sol (repère du rig), voir BodyAnchor
         bool _bodyKnown;
 
-        void Awake() => _cc = GetComponent<CharacterController>();
+        void Awake()
+        {
+            _cc = GetComponent<CharacterController>();
+            _cc.minMoveDistance = 0f; // sinon, en rampant, une image très courte ne fait pas avancer du tout
+        }
 
         /// <summary>Au casque, part du balancement du corps que la vue suit : assez pour sentir ses pas, assez peu pour ne pas être malade.</summary>
         const float HeadsetBob = 0.65f;

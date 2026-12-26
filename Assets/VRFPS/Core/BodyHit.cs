@@ -8,13 +8,16 @@ namespace VRFPS.Core
     public static class BodyHit
     {
         public const float HeadRadius = 0.13f, TorsoRadius = 0.20f, LegsRadius = 0.16f;
+        /// <summary>Couché : demi-épaisseur du buste et des jambes (m).</summary>
+        public const float LyingTorso = 0.17f, LyingLegs = 0.13f;
         /// <summary>Le centre de la tête est derrière les yeux (m).</summary>
         public const float HeadBack = 0.07f;
 
         /// <param name="eyes">Yeux (position et regard).</param>
         /// <param name="feetY">Hauteur du sol sous ce corps.</param>
+        /// <param name="lying">Couché : direction de la tête vers les pieds (monde, 1 m) ; nul debout.</param>
         /// <param name="aside">Écart de la tête penchée de côté (monde) : les jambes restent en arrière, le buste entre les deux.</param>
-        public static bool Ray(Vector3 origin, Vector3 direction, Pose eyes, float feetY, float max, out float distance, out HitZone zone, Vector3 aside = default)
+        public static bool Ray(Vector3 origin, Vector3 direction, Pose eyes, float feetY, float max, out float distance, out HitZone zone, Vector3 aside = default, Vector3 lying = default)
         {
             distance = max;
             zone = HitZone.Torso;
@@ -33,6 +36,14 @@ namespace VRFPS.Core
             Vector3 At(float y) => axis - aside * 0.35f + Vector3.up * y;
             Vector3 Leg(float y) => axis - aside * 0.9f + Vector3.up * y;
             Take(Sphere(origin, direction, head, HeadRadius), HitZone.Head, ref distance, ref zone);
+            if (lying != Vector3.zero)
+            {
+                // Couché : des boules le long du corps, qui suivent la pente.
+                Vector3 On(float along, float up) => new Vector3(head.x, feetY + up, head.z) + lying * along;
+                for (float a = 0.16f; a < 0.6f; a += 0.13f) Take(Sphere(origin, direction, On(a, LyingTorso), LyingTorso), HitZone.Torso, ref distance, ref zone);
+                for (float a = 0.68f; a < 1.6f; a += 0.13f) Take(Sphere(origin, direction, On(a, LyingLegs), LyingLegs), HitZone.Legs, ref distance, ref zone);
+                return any;
+            }
             Take(Capsule(origin, direction, At(hips), At(Mathf.Max(hips, neck - TorsoRadius)), TorsoRadius), HitZone.Torso, ref distance, ref zone);
             Take(Capsule(origin, direction, Leg(feetY + LegsRadius), Leg(hips), LegsRadius), HitZone.Legs, ref distance, ref zone);
             return any;

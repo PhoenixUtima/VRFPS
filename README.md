@@ -94,7 +94,8 @@ Toutes les touches se changent dans Réglages, page « Touches ». Celles d'orig
 | Touche | Action |
 |---|---|
 | Z Q S D, souris | se déplacer, regarder |
-| Maj (tenue) / C | courir / s'accroupir |
+| Maj (tenue) | courir |
+| C | s'accroupir, se relever ; tenue : s'allonger |
 | Ctrl gauche / Espace (tenues) | se pencher à gauche / à droite |
 | W | coup de crosse (ou de poing) |
 | Tab | signaler un lieu à son équipe |

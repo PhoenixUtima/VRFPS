@@ -19,7 +19,7 @@ namespace VRFPS.Core
         const float FineTurn = 20f, FastTurn = 140f;
         /// <summary>D'un coup (degrés en une image) : le regard a été posé ailleurs, il n'a pas tourné.</summary>
         const float Jump = 45f;
-        const float CrouchFactor = 0.6f;
+        const float CrouchFactor = 0.6f, ProneFactor = 0.35f;
         /// <summary>Épaule, vue de l'œil (m, x du côté de la main de tir) : l'arme pivote autour.</summary>
         static readonly Vector3 Shoulder = new Vector3(0.10f, -0.16f, -0.05f);
         /// <summary>Glissement en plus du pivot (m par degré, et au plus) : l'œil n'est plus en face, l'ombre mange un bord de la lunette, puis tout si on tourne vite.</summary>
@@ -49,10 +49,10 @@ namespace VRFPS.Core
         /// <param name="look">Regard (degrés) : lacet vers la droite, puis hauteur vers le haut.</param>
         /// <param name="velocity">Vitesse du corps au sol (monde, m/s).</param>
         /// <param name="bob">Balancement du corps au rythme des pas (m) : <see cref="FeetState.Bob"/>.</param>
-        public void Step(Vector2 look, Vector3 velocity, Vector2 bob, WeaponId id, bool crouched, float dt)
+        public void Step(Vector2 look, Vector3 velocity, Vector2 bob, WeaponId id, bool crouched, float dt, bool prone = false)
         {
             if (dt <= 0f) return;
-            float heft = Heft(id) * (crouched ? CrouchFactor : 1f);
+            float heft = Heft(id) * (prone ? ProneFactor : crouched ? CrouchFactor : 1f);
             if (_known)
             {
                 var turned = new Vector2(Mathf.DeltaAngle(_look.x, look.x), look.y - _look.y);

@@ -103,7 +103,7 @@ namespace VRFPS.Desktop
             Player.Aim = Held(GameKey.Aim) && !Player.TwoGuns;
             Player.FireOther = Held(GameKey.Aim) && Player.TwoGuns; // une arme par main : le bouton de visée tire la seconde
             Player.Peek = (Held(GameKey.LeanRight) ? 1 : 0) - (Held(GameKey.LeanLeft) ? 1 : 0);
-            if (Pressed(GameKey.Crouch)) Player.Crouch = !Player.Crouch;
+            Player.CrouchKey(Pressed(GameKey.Crouch), Held(GameKey.Crouch));
 
             Player.Throw = Held(GameKey.Frag) ? GrenadeKind.Frag : Held(GameKey.Smoke) ? GrenadeKind.Smoke : (GrenadeKind?)null;
             Player.Care = Held(GameKey.Bandage) ? CareKind.Bandage : Held(GameKey.Plate) ? CareKind.Plate : (CareKind?)null;

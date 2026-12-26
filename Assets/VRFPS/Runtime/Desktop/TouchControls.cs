@@ -250,6 +250,7 @@ namespace VRFPS.Desktop
             Player.Fire = Pad.Fire;
             if (Player.TwoGuns) Pad.Aim = false;
             Player.Aim = Pad.Aim;
+            Player.CrouchKey(System.Linq.Enumerable.Contains(pressed, TouchButton.Crouch), Pad.Holds(TouchButton.Crouch));
             foreach (var b in pressed)
                 switch (b)
                 {
@@ -257,7 +258,6 @@ namespace VRFPS.Desktop
                     case TouchButton.LeftHand: Player.TakeWith(HandSide.Left); break;
                     case TouchButton.Reload: Player.ReloadByHand(); break;
                     case TouchButton.Cycle: Player.Cycle(); break;
-                    case TouchButton.Crouch: Player.Crouch = !Player.Crouch; break;
                     case TouchButton.BackRight: Draw(WeaponLocation.BackRight); break;
                     case TouchButton.BackLeft: Draw(WeaponLocation.BackLeft); break;
                     case TouchButton.Thigh: Draw(WeaponLocation.Thigh); break;

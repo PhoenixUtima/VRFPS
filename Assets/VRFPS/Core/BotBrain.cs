@@ -21,6 +21,8 @@ namespace VRFPS.Core
         public float Straight = 12f, SideSight = 20f;
         /// <summary>Accroupi, on se voit et s'entend de moins loin.</summary>
         public float CrouchFactor = 0.55f;
+        /// <summary>Allongé, moins loin encore (part de <see cref="CrouchFactor"/>).</summary>
+        public const float ProneShare = 0.6f;
         /// <summary>Temps en vue avant d'être remarqué (s) : de tout près, et à la limite de sa vue.</summary>
         public float NoticeNear = 0.1f, NoticeFar = 1.4f;
         /// <summary>Un tir s'entend jusque-là (m) : il va voir.</summary>

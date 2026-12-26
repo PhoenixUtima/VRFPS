@@ -157,6 +157,73 @@ namespace VRFPS.Tests
             yield return Wait(() => Mathf.Abs(cam.fieldOfView - DesktopPlayer.FilmFov) < 0.1f, 2f, "champ rendu");
         }
 
+        /// <summary>Même touche : un appui accroupit, tenue elle allonge, un appui relève ; un mur derrière l'en empêche.</summary>
+        [UnityTest]
+        public IEnumerator Prone_HoldTheCrouchKey_Crawl_ShootAndReload_StandUp()
+        {
+            float Height() => _p.Eye.position.y - _p.transform.position.y;
+            IEnumerator Press(float seconds)
+            {
+                _p.CrouchKey(true, true);
+                for (float t = Time.time; Time.time < t + seconds;) { yield return null; _p.CrouchKey(false, true); }
+                _p.CrouchKey(false, false);
+            }
+            var rig = PlayerAvatar.Local.GetComponent<HolsterRig>();
+            var body = PlayerAvatar.Local.GetComponent<PlayerBody>();
+            yield return Draw(WeaponId.Rifle);
+            yield return MakeReady();
+            var cc = UnityEngine.Object.FindAnyObjectByType<CharacterController>(); // au large, derrière lui rien
+            cc.enabled = false;
+            cc.transform.position += new Vector3(0f, 0.05f, 14f);
+            cc.enabled = true;
+            yield return new WaitForSeconds(0.3f);
+            yield return Press(0.1f);
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsTrue(_p.Crouch && !_p.Prone, "accroupi");
+            yield return Press(0.1f);
+            Assert.IsFalse(_p.Crouch, "debout");
+            yield return Press(DesktopPlayer.ProneHold + 0.15f);
+            Assert.IsTrue(_p.Prone, "allongé : " + _p.Toast);
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(DesktopPlayer.ProneEyes, Height(), 0.05f);
+            Assert.AreEqual(1f, rig.Lying.Amount, 1e-3f);
+            Assert.Less(body.Pose.Pelvis.position.y - _p.transform.position.y, 0.35f, "bassin au sol");
+            Assert.Greater(Vector3.Dot(_p.Eye.position - body.Pose.LeftLeg.Ankle, _p.Eye.rotation * Vector3.forward), 1f, "les pieds derrière");
+            var life = PlayerAvatar.Local.GetComponent<VRFPS.Combat.PlayerHealth>();
+            Assert.Less(Vector3.Angle(life.Lying, body.Pose.LeftLeg.Ankle - _p.Eye.position), 25f, "les tirs le trouvent où il est");
+            var from = _p.transform.position;
+            _p.Sprint = true;
+            _p.Move = Vector2.up;
+            yield return new WaitForSeconds(1f);
+            _p.Move = Vector2.zero;
+            _p.Sprint = false;
+            Assert.That(Vector3.Distance(from, _p.transform.position), Is.InRange(0.3f, 1.1f), "il rampe");
+            int rounds = Rounds;
+            yield return Click();
+            yield return new WaitForSeconds(0.3f);
+            Assert.AreEqual(rounds - 1, Rounds, "il tire : " + _p.Toast);
+            yield return Do(_p.Reload);
+            Assert.Greater(Rounds, rounds - 1, "il recharge : " + _p.Toast);
+            _p.Peek = 1;
+            yield return new WaitForSeconds(0.3f);
+            Assert.AreEqual(0f, _p.Peeking, 0.01f, "couché, on ne se penche pas");
+            _p.Peek = 0;
+            yield return Press(0.1f);
+            yield return new WaitForSeconds(1.2f);
+            Assert.AreEqual(DesktopPlayer.StandingEyes, Height(), 0.05f, "debout d'un appui");
+            Assert.AreEqual(0f, rig.Lying.Amount, 1e-3f);
+
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.localScale = new Vector3(3f, 3f, 0.1f);
+            wall.transform.position = _p.transform.position - Vector3.ProjectOnPlane(_p.Eye.rotation * Vector3.forward, Vector3.up).normalized * 0.7f + Vector3.up * 1.4f;
+            wall.transform.rotation = Quaternion.Euler(0f, _p.Eye.rotation.eulerAngles.y, 0f);
+            Physics.SyncTransforms();
+            yield return Press(DesktopPlayer.ProneHold + 0.15f);
+            Assert.IsFalse(_p.Prone, "un mur derrière");
+            Assert.IsTrue(_p.Crouch, "il reste accroupi");
+            UnityEngine.Object.Destroy(wall);
+        }
+
         /// <summary>Penché : la tête va de côté, les pieds restent, les autres le sauront ; courir redresse, un mur arrête.</summary>
         [UnityTest]
         public IEnumerator Lean_MovesTheHead_NotTheFeet()

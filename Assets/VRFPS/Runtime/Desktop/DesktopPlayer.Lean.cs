@@ -18,7 +18,7 @@ namespace VRFPS.Desktop
 
         void StepLean(float dt)
         {
-            bool stands = _avatar && !_frozen && !HandsOn && !Raising && !Nailing && !(Sprint && !Crouch && !Aim && Move.y > 0.1f);
+            bool stands = _avatar && !_frozen && !Prone && !HandsOn && !Raising && !Nailing && !(Sprint && !Crouch && !Aim && Move.y > 0.1f);
             float goal = stands ? Mathf.Clamp(Peek, -1, 1) : 0f;
             _peek = Mathf.MoveTowards(_peek, goal, dt / LeanSeconds);
             // Un mur arrête la tête, aussi quand on marche vers lui déjà penché.

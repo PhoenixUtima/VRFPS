@@ -59,6 +59,52 @@ namespace VRFPS.Weapons
             if (cm != _asideNet.Value && (cm == 0 || Mathf.Abs(cm - _asideNet.Value) >= 4)) _asideNet.Value = cm;
         }
 
+        /// <summary>Allongé (clavier et doigt) : on ne peut pas le deviner de la hauteur de la tête.</summary>
+        readonly NetworkVariable<bool> _proneNet = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        float _prone, _slope, _crawled;
+        Vector3 _proneAt;
+        static readonly RaycastHit[] s_ground = new RaycastHit[8];
+        /// <summary>Temps pour s'allonger ou se relever (s).</summary>
+        public const float ProneSeconds = 0.55f;
+        /// <summary>Corps couché : avancée du geste, pente du sol, distance rampée.</summary>
+        public Lying Lying => _prone > 0f ? new Lying(Mathf.SmoothStep(0f, 1f, _prone), _slope, _crawled) : default;
+
+        /// <summary>Propriétaire : s'allonge ou se relève.</summary>
+        public void Lie(bool on)
+        {
+            if (IsSpawned && IsOwner && _proneNet.Value != on) _proneNet.Value = on;
+        }
+
+        void StepProne()
+        {
+            _prone = Mathf.MoveTowards(_prone, _proneNet.Value ? 1f : 0f, Time.deltaTime / ProneSeconds);
+            if (_prone <= 0f) { _slope = _crawled = 0f; _proneAt = _avatar.Head.position; return; }
+            var head = _avatar.Head.position;
+            var moved = Vector3.ProjectOnPlane(head - _proneAt, Vector3.up);
+            _proneAt = head;
+            if (moved.magnitude < 0.5f) _crawled += Vector3.Dot(moved, BodyYaw * Vector3.forward) < -0.001f ? -moved.magnitude : moved.magnitude;
+            float slope = _slope;
+            if (GroundAt(head) is float here && GroundAt(head + BodyYaw * Vector3.back * LyingLength) is float there)
+                slope = Mathf.Atan2(here - there, LyingLength) * Mathf.Rad2Deg;
+            _slope = Mathf.Lerp(_slope, Mathf.Clamp(slope, -Lying.MaxSlope, Lying.MaxSlope), 1f - Mathf.Exp(-10f * Time.deltaTime));
+        }
+
+        const float LyingLength = 1.3f;
+
+        /// <summary>Sol sous ce point : le décor seulement ; null : rien à cette hauteur.</summary>
+        float? GroundAt(Vector3 p)
+        {
+            int n = Physics.RaycastNonAlloc(p + Vector3.up * 0.35f, Vector3.down, s_ground, 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float? best = null;
+            for (int i = 0; i < n; i++)
+            {
+                var c = s_ground[i].collider;
+                if (c is CharacterController || (c.attachedRigidbody && !c.attachedRigidbody.isKinematic) || c.transform.IsChildOf(transform)) continue;
+                if (!best.HasValue || s_ground[i].point.y > best.Value) best = s_ground[i].point.y;
+            }
+            return best;
+        }
+
         /// <summary>Corps du joueur réglé au menu (main forte, place et sensibilité du plastron et de l'étui).</summary>
         public BodyFit Fit => BodyFit.From(_personal.Value.Values);
         /// <summary>Gaucher (réglage personnel du menu ≡) : étui de cuisse à gauche, vu ainsi par tous.</summary>
@@ -128,7 +174,7 @@ namespace VRFPS.Weapons
             {
                 UpdateYaw();
                 var h = _avatar.Head;
-                return BodySolver.Anchors(new Pose(h.position, h.rotation), BodyYaw, EyeHeight, Dims, Fit.ChestOffset, _body ? _body.ShoulderTurn : 0f, _aside);
+                return BodySolver.Anchors(new Pose(h.position, h.rotation), BodyYaw, EyeHeight, Dims, Fit.ChestOffset, _body ? _body.ShoulderTurn : 0f, _aside, Lying);
             }
         }
 
@@ -174,6 +220,7 @@ namespace VRFPS.Weapons
         {
             if (!IsSpawned || !_avatar.Head) return;
             if (!IsOwner) _aside = Mathf.MoveTowards(_aside, _asideNet.Value * 0.01f, 1.5f * Time.deltaTime);
+            StepProne();
             var anchors = Anchors;
             PoseThighHolster(anchors.Hips);
             var net = _loadout.Loadout.Value;

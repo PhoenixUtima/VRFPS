@@ -59,6 +59,7 @@ namespace VRFPS.Combat
 
         public Pose Eyes => new Pose(_avatar.Head.position, _avatar.Head.rotation);
         public Vector3 Aside => _posture && _posture.Aside != 0f ? _posture.BodyYaw * new Vector3(_posture.Aside, 0f, 0f) : Vector3.zero;
+        public Vector3 Lying => _posture && _posture.Lying.Amount > 0.5f ? _posture.BodyYaw * Quaternion.Euler(-_posture.Lying.Slope, 0f, 0f) * Vector3.back : Vector3.zero;
         VRFPS.Weapons.HolsterRig _posture;
         public float FeetY => _body && _body.Built ? _body.Pose.FloorY : _avatar.Head.position.y - BodyDims.ReferenceEye;
         public bool Alive => IsSpawned && !_vitality.Out && Ballistics.CombatOn;
