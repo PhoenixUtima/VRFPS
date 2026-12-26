@@ -696,7 +696,7 @@ def mag_curved():
     # Gaufrage : nervures en travers, rainure du dos, fenêtre de comptage graduée.
     for i in range(8):
         s0 = 0.004 + i * 0.0136
-        pts = [on(s0, -0.0265), on(s0, 0.0235), on(s0 + 0.0085, 0.0235), on(s0 + 0.0085, -0.0265)]
+        pts = [on(s0, -0.0070), on(s0, 0.0235), on(s0 + 0.0085, 0.0235), on(s0 + 0.0085, -0.0070)]  # derrière : bande transparente (MagazineWindows)
         for s in (-1, 1): out.append(bevel(side([(*p, 0.0012) for p in pts], *sorted((s * 0.0105, s * 0.0121)), 'poly', 2), 0.0005))
     for i in range(6): out.append(bevel(box((0, on(0.012 + i * 0.016, 0)[1] - 0.004, on(0.012 + i * 0.016, 0.0305)[0]), (0.0150, 0.0050, 0.0022), 'poly', (-math.degrees((0.012 + i * 0.016) / R), 0, 0)), 0.0005))
     for s in (-1, 1): out.append(bevel(side([(-0.0290, -0.0002), (-0.0290, -0.0034), (0.0100, -0.0034), (0.0070, -0.0002)], *sorted((s * 0.0098, s * 0.0058)), 'poly'), 0.0006))
@@ -729,10 +729,10 @@ def mag_drum():
 def magazine(name):
     if name == 'Rifle556': mag_curved()
     elif name == 'RifleDrum': mag_drum()
-    elif name == 'Pistol9': shell_mag('Ammo/Magazine_Pistol9', 0.0118, -0.0160, 0.0160, 0.120, 0.0130, holes=[(-0.036 - i * 0.012, -0.009) for i in range(6)])
-    elif name == 'Smg9': shell_mag('Ammo/Magazine_Smg9', 0.0118, -0.0160, 0.0160, 0.200, 0.0130, ribs=[(-0.110, 0.007, 0.0)] and [], holes=[(-0.036 - i * 0.0135, -0.009) for i in range(11)])
-    elif name == 'RifleShort': shell_mag('Ammo/Magazine_RifleShort', 0.0114, -0.0300, 0.0300, 0.090, 0.0125, ribs=[(-0.052, 0, 0.044), (-0.060, 0, 0.044), (-0.068, 0, 0.044)])
-    elif name == 'Sniper308': shell_mag('Ammo/Magazine_Sniper308', 0.0110, -0.0350, 0.0350, 0.090, 0.0156, mat='tan', heel='poly', ribs=[(-0.050, 0, 0.052), (-0.060, 0, 0.052), (-0.070, 0, 0.052)])
+    elif name == 'Pistol9': shell_mag('Ammo/Magazine_Pistol9', 0.0118, -0.0160, 0.0160, 0.120, 0.0130, holes=[])
+    elif name == 'Smg9': shell_mag('Ammo/Magazine_Smg9', 0.0118, -0.0160, 0.0160, 0.200, 0.0130, ribs=[(-0.110, 0.007, 0.0)] and [], holes=[])
+    elif name == 'RifleShort': shell_mag('Ammo/Magazine_RifleShort', 0.0114, -0.0300, 0.0300, 0.090, 0.0125, ribs=[(-0.052, 0.013, 0.018), (-0.060, 0.013, 0.018), (-0.068, 0.013, 0.018)])
+    elif name == 'Sniper308': shell_mag('Ammo/Magazine_Sniper308', 0.0110, -0.0350, 0.0350, 0.090, 0.0156, mat='tan', heel='poly', ribs=[(-0.050, 0.015, 0.024), (-0.060, 0.015, 0.024), (-0.070, 0.015, 0.024)])
 
 
 def carrier(by):

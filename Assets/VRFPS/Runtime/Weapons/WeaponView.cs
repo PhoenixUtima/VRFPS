@@ -69,6 +69,17 @@ namespace VRFPS.Weapons
             if (Magazine && Magazine.activeSelf != own) Magazine.SetActive(own);
         }
 
+        /// <summary>Balles visibles par la bande transparente du chargeur engagé.</summary>
+        public void ShowRounds(int rounds)
+        {
+            var mag = ShownMagazine;
+            if (!mag || !mag.activeSelf) return;
+            if (mag != _windowOf) { _windowOf = mag; _window = mag.GetComponentInChildren<MagazineWindow>(true); }
+            if (_window) _window.Show(rounds);
+        }
+        GameObject _windowOf;
+        MagazineWindow _window;
+
         /// <summary>Surbrillance de l'entrée du puits (Holo), allumée quand un chargeur compatible approche.</summary>
         public GameObject MagWellGlow;
 

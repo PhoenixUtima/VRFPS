@@ -280,15 +280,14 @@ namespace VRFPS.Core
 
         /// <summary>
         /// La main sort le chargeur engagé dans cette arme. Refusé si l'arme est inconnue ou à tube, sans chargeur
-        /// engagé, si la main tient déjà un chargeur, ou s'il reste des balles et que l'arme n'est pas en SÉCU
-        /// (<paramref name="safe"/>). La chambre ne change pas (rechargement tactique).
+        /// engagé, ou si la main tient déjà un chargeur. Garni ou non, sûreté mise ou non : comme une vraie arme. La chambre ne change pas (rechargement tactique).
         /// </summary>
-        public bool TakeFromWeapon(ItemId weapon, HandSide hand, bool safe)
+        public bool TakeFromWeapon(ItemId weapon, HandSide hand)
         {
             var c = Chamber(weapon);
             if (c == null || IsTube(c) || InHand(hand) != null || RoundInHand(hand).HasValue) return false;
             var m = Mag(c.Inserted);
-            if (m == null || (m.Rounds > 0 && !safe)) return false;
+            if (m == null) return false;
             PutInHand(m, hand);
             c.Inserted = ItemId.None;
             return true;

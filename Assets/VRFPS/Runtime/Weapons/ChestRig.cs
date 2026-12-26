@@ -383,13 +383,19 @@ namespace VRFPS.Weapons
             return v;
         }
 
+        /// <summary>Écran et doigt : la main tient le chargeur par le talon, on voit ses balles.</summary>
+        public bool HoldByTheBase;
+        /// <summary>Milieu de la main par rapport au bas du chargeur (m) : pris du bout des doigts.</summary>
+        public const float BaseHold = -0.012f;
+
         /// <summary>Le point de prise du chargeur sur le repère de prise de la main.</summary>
-        static void HoldAt(MagazineView v, Transform frame)
+        void HoldAt(MagazineView v, Transform frame)
         {
             var root = v.transform;
             if (!v.GripPoint) { root.SetPositionAndRotation(frame.position, frame.rotation); return; }
             var localRot = Quaternion.Inverse(root.rotation) * v.GripPoint.rotation;
             var localPos = root.InverseTransformPoint(v.GripPoint.position);
+            if (HoldByTheBase && IsOwner) localPos.y = -v.Height + BaseHold;
             var rot = frame.rotation * Quaternion.Inverse(localRot);
             root.SetPositionAndRotation(frame.position - rot * Vector3.Scale(root.lossyScale, localPos), rot);
         }
@@ -464,7 +470,7 @@ namespace VRFPS.Weapons
         void PoseHeldLabel(HandSide hand, MagazineView v, MagazineState m, Vector3 head)
         {
             int i = (int)hand;
-            if (!v || m == null)
+            if (!v || m == null || HoldByTheBase) // écran et doigt : on compte les balles à travers la bande
             {
                 if (_heldLabels[i]) _heldLabels[i].gameObject.SetActive(false);
                 return;

@@ -11,6 +11,8 @@ namespace VRFPS.Weapons
     {
         public AmmoType Type;
         public Transform GripPoint;
+        /// <summary>Hauteur du chargeur (m).</summary>
+        public float Height = 0.12f;
         /// <summary>Chargeur représenté (copies affichées).</summary>
         public ItemId Item;
 
@@ -18,6 +20,8 @@ namespace VRFPS.Weapons
         public GameObject[] TopRounds = new GameObject[2];
         /// <summary>Hauteur de la cartouche du dessus, puis de celle d'en dessous (repère du chargeur).</summary>
         public float RoundTopY, RoundSecondY;
+
+        MagazineWindow _window;
 
         /// <summary>Balles affichées en dernier (−1 : jamais).</summary>
         public int ShownRounds { get; private set; } = -1;
@@ -27,6 +31,8 @@ namespace VRFPS.Weapons
         {
             if (rounds == ShownRounds) return;
             ShownRounds = rounds;
+            if (!_window) _window = GetComponentInChildren<MagazineWindow>(true);
+            if (_window) _window.Show(rounds);
             var (top, second) = MagazineTop.Shown(rounds);
             int side = MagazineTop.TopSide(rounds);
             for (int i = 0; i < TopRounds.Length && i < 2; i++)

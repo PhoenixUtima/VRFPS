@@ -274,7 +274,10 @@ namespace VRFPS.Weapons
                 var chamber = _mags ? _mags.Mirror.Chamber(entry.Item) : null;
                 ActionAnimator.ShowAtRest(s.View, chamber); // culasse bloquée : en arrière, même rangée
                 if (s.View.Magazine)
+                {
                     s.View.ShowMagazine(_mags ? _mags.Mirror.InsertedType(entry.Item, id) : WeaponCatalog.Get(id).Ammo);
+                    if (_mags) s.View.ShowRounds(_mags.Mirror.LoadedRounds(entry.Item));
+                }
             }
         }
 

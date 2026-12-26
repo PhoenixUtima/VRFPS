@@ -10,8 +10,8 @@ namespace VRFPS.Desktop
     public enum ReloadStep { None, TakeOut, Insert, Action }
 
     /// <summary>
-    /// Rechargement à la souris, avec les mêmes gestes qu'au casque : l'arme s'incline dans la main, on tire le chargeur dehors (il tombe), on en amène un
-    /// autre dans le puits, on tire la culasse, et l'arme reprend sa place d'elle-même. La main libre suit la souris ; les prises sont les vraies.
+    /// Rechargement à la souris, avec les mêmes gestes qu'au casque : l'arme s'incline dans la main, on tire le chargeur dehors ; vide, il tombe,
+    /// garni il reste en main, on voit ses balles : on le remet, ou on en amène un autre dans le puits, on tire la culasse, et l'arme reprend sa place d'elle-même. La main libre suit la souris ; les prises sont les vraies.
     /// </summary>
     public partial class DesktopPlayer
     {
@@ -157,9 +157,10 @@ namespace VRFPS.Desktop
         }, 0.18f);
 
         /// <summary>Attend que la souris prenne ce qui est à cette place.</summary>
-        IEnumerator Press(WeaponView view, Func<Rect?> where, Func<bool> or = null)
+        IEnumerator Press(WeaponView view, Func<Rect?> where, Func<bool> or = null, bool held = false)
         {
-            bool was = true; // un bouton déjà tenu ne compte pas
+            bool was = !held; // un bouton déjà tenu ne compte pas
+            if (held && PointerHeld) yield break;
             while (Going(view) && !(or != null && or()))
             {
                 if (PointerHeld && !was && where() is Rect r && r.Contains(Pointer)) yield break;
@@ -177,9 +178,8 @@ namespace VRFPS.Desktop
             _stopReload = false;
             DropSupport();
             if (HoldsAnything(h)) { Say("Main prise (E pour poser)"); yield return Support(); yield break; }
-            if (Stock().Count == 0 && (tube || _wells.IsInserted(item))) { Say(tube ? "Plus de cartouche" : "Plus de chargeur"); yield return Support(); yield break; }
+            if (Stock().Count == 0 && (tube || (_wells.IsInserted(item) && _mags.Mirror.LoadedRounds(item) == 0))) { Say(tube ? "Plus de cartouche" : "Plus de chargeur"); yield return Support(); yield break; }
             if (tube && Chamber != null && Chamber.TubeRounds >= MagazineLedger.TubeCapacity(view.Id) && Chamber.Chambered) { Say("Déjà plein"); yield return Support(); yield break; }
-            var mode = _loadout.Inventory.Get(item).Mode;
             Inspecting = false;
             Reloading = true;
             WaitBelow(h);
@@ -191,7 +191,6 @@ namespace VRFPS.Desktop
                 yield return PullByHand(view, h);
             Step = ReloadStep.None;
             Reloading = false;
-            for (int i = 0; i < 4 && _loadout.Inventory.Contains(item) && _loadout.Inventory.Get(item).Mode != mode; i++) { FireMode(); yield return null; }
             yield return Until(() => _inspect <= 0.1f, 0.4f);
             yield return Support();
         }
@@ -199,19 +198,24 @@ namespace VRFPS.Desktop
         IEnumerator MagazineByHand(WeaponView view, HandSide h)
         {
             var item = view.Item;
+            AmmoType? chosen = null;
             while (Going(view) && _wells.IsInserted(item))
             {
                 Step = ReloadStep.TakeOut;
                 yield return Press(view, StepRect);
                 if (!Going(view)) yield break;
-                // Un chargeur encore garni ne sort qu'en sécurité.
-                for (int i = 0; i < 4 && _mags.Mirror.LoadedRounds(item) > 0 && _loadout.Inventory.Get(item).Mode != Core.FireMode.Safe; i++) { FireMode(); yield return null; }
-                Physics.SyncTransforms();
-                var zone = view.transform.InverseTransformPoint(view.MagZone.bounds.center);
+                bool loaded = _mags.Mirror.LoadedRounds(item) > 0;
+                var zone = MagazineBase(view);
                 yield return MoveHand(h, () => OnShownWeapon(h, zone), 0.1f);
-                _pad.SetGrip(h, true);
-                yield return null;
+                yield return GripMagazine(h);
                 if (!_chest.Carries(h)) { _pad.SetGrip(h, false); Say("Le chargeur ne sort pas"); WaitBelow(h); continue; }
+                if (loaded)
+                {
+                    yield return MoveHand(h, () => OnShownWeapon(h, zone + Vector3.down * 0.14f), 0.14f);
+                    yield return HoldMagazine(view, h, x => chosen = x);
+                    if (_wells.IsInserted(item)) yield break; // le même est revenu : rien n'a changé
+                    continue;
+                }
                 // Il sort du puits, puis suit la souris jusqu'à ce qu'on le lâche.
                 var start = Pointer;
                 SetGoal(h, () => new Pose(UnderPointer(zone), OnShownWeapon(h, zone).rotation), 0.06f);
@@ -226,39 +230,136 @@ namespace VRFPS.Desktop
             {
                 Step = ReloadStep.Insert;
                 if (Stock().Count == 0) { Say("Plus de chargeur"); _stopReload = true; yield break; }
-                yield return Press(view, FirstStock);
+                yield return Press(view, FirstStock, null, chosen.HasValue);
                 if (!Going(view)) yield break;
-                var ammo = PointedMag();
+                var ammo = chosen ?? PointedMag();
+                bool quick = chosen.HasValue; // touché puis relâché pendant que l'autre se rangeait : celui-ci vient seul
+                chosen = null;
                 yield return MoveHand(h, () => OnBody(PouchPoint(ammo)), 0.12f);
                 _pad.SetGrip(h, true);
                 yield return Until(() => _chest.HandMagView(h), 0.5f);
                 yield return null;
                 var mag = _chest.HandMagView(h);
                 if (!mag) { _pad.SetGrip(h, false); WaitBelow(h); continue; }
-                var below = MagazineAt(view, h, mag);
-                var well = view.transform.InverseTransformPoint(view.MagWell.position);
-                bool snapped = false;
-                float since = 0f;
-                // Droit sous la souris ; arrivé près du puits, il y entre.
-                SetGoal(h, () =>
-                {
-                    var seat = below(snapped ? Mathf.Lerp(0.09f, 0.01f, (Time.time - since) / 0.14f) : 0.09f);
-                    if (snapped) return seat;
-                    var free = below(0f);
-                    var mouth = _weapon.position + _rig.WallShift(view) + _weapon.rotation * well;
-                    return new Pose(free.position + UnderPointer(well) - mouth, free.rotation);
-                }, 0.12f);
-                while (Going(view) && PointerHeld && !_wells.IsInserted(item))
-                {
-                    if (!snapped && PointerNear(well)) { snapped = true; since = Time.time; SetGoal(h, _reach[(int)h].Goal, 0.05f); }
-                    yield return null;
-                }
-                if (snapped) yield return Until(() => _wells.IsInserted(item), 0.4f);
+                yield return SlideIn(view, h, mag, quick && !PointerHeld);
                 if (!_wells.IsInserted(item)) yield return MoveHand(h, () => OnBody(PouchPoint(ammo)), 0.15f); // lâché à côté : il retourne dans sa poche
                 _pad.SetGrip(h, false);
                 yield return Until(() => !_chest.Carries(h));
                 WaitBelow(h);
             }
+        }
+
+        /// <summary>La main se ferme sur le chargeur engagé, pour le sortir.</summary>
+        IEnumerator GripMagazine(HandSide h)
+        {
+            _wells.Wanted = _wells.Shut = true;
+            _pad.SetGrip(h, true);
+            yield return null;
+            _wells.Wanted = false;
+        }
+
+        /// <summary>Talon du chargeur engagé (repère de l'arme) : c'est par là qu'on le tire.</summary>
+        Vector3 MagazineBase(WeaponView view)
+        {
+            var type = _mags.Mirror.InsertedType(view.Item, view.Id) ?? WeaponCatalog.Get(view.Id).Ammo;
+            float height = _chest.MagazinePrefabs[(int)type] ? _chest.MagazinePrefabs[(int)type].Height : 0.12f;
+            if (view.ShownMagazine && view.ShownMagazine.GetComponentInChildren<MagazineWindow>(true))
+                return view.transform.InverseTransformPoint(view.ShownMagazine.transform.TransformPoint(Vector3.down * (height - ChestRig.BaseHold)));
+            Physics.SyncTransforms();
+            var b = view.MagZone.bounds;
+            return view.transform.InverseTransformPoint(b.center) + Quaternion.Inverse(view.transform.rotation) * view.MagWell.rotation * Vector3.down * 0.02f;
+        }
+
+        /// <summary>Droit sous la souris ; arrivé près du puits, il y entre.</summary>
+        IEnumerator SlideIn(WeaponView view, HandSide h, MagazineView mag, bool now = false)
+        {
+            var item = view.Item;
+            var below = MagazineAt(view, h, mag);
+            var well = view.transform.InverseTransformPoint(view.MagWell.position);
+            _wells.Shut = false;
+            bool snapped = now;
+            float since = Time.time;
+            SetGoal(h, () =>
+            {
+                var seat = below(snapped ? Mathf.Lerp(0.09f, 0.01f, (Time.time - since) / 0.14f) : 0.09f);
+                if (snapped) return seat;
+                var free = below(0f);
+                var mouth = _weapon.position + _rig.WallShift(view) + _weapon.rotation * well;
+                return new Pose(free.position + UnderPointer(well) - mouth, free.rotation);
+            }, 0.12f);
+            while (Going(view) && PointerHeld && !snapped && !_wells.IsInserted(item))
+            {
+                if (PointerNear(well)) { snapped = true; since = Time.time; SetGoal(h, _reach[(int)h].Goal, 0.05f); }
+                yield return null;
+            }
+            if (snapped) yield return Until(() => _wells.IsInserted(item), 0.6f);
+        }
+
+        /// <summary>Chargeur garni sorti, tenu devant soi par le talon, flanc vers soi (repère de l'œil ; x du côté de la main de tir).</summary>
+        static readonly Vector3 ShownAt = new Vector3(-0.09f, 0.015f, 0.34f);
+
+        /// <summary>Le chargeur sorti, à l'écran, tant qu'on le regarde ; null sinon.</summary>
+        public Rect? HeldMagRect() => _lookingAt ? Grown(ScreenRect(_lookingAt.transform, 6f)) : null;
+        MagazineView _lookingAt;
+
+        /// <summary>
+        /// On voit ses balles. Le toucher ou le glisser vers l'arme : il y retourne ; toucher un chargeur de la rangée : il va au plastron et
+        /// l'autre vient. S'arrêter là : il retourne dans l'arme.
+        /// </summary>
+        IEnumerator HoldMagazine(WeaponView view, HandSide h, Action<AmmoType> choose)
+        {
+            var item = view.Item;
+            var mag = _chest.HandMagView(h);
+            if (!mag) yield break;
+            var hand = _avatar.Hand(h);
+            var rel = new Pose(Quaternion.Inverse(hand.rotation) * (mag.transform.position - hand.position), Quaternion.Inverse(hand.rotation) * mag.transform.rotation);
+            float s = GunHand == HandSide.Right ? 1f : -1f;
+            Pose Shown()
+            {
+                var eye = Eye;
+                var rot = eye.rotation * Quaternion.Euler(6f, s > 0f ? 194f : -14f, 0f); // balles vers le canon, flanc vers soi
+                var turn = rot * Quaternion.Inverse(rel.rotation);
+                return new Pose(eye.position + eye.rotation * new Vector3(ShownAt.x * s, ShownAt.y + mag.Height * 0.5f, ShownAt.z) - turn * rel.position, turn);
+            }
+            Step = ReloadStep.Insert;
+            _lookingAt = mag;
+            SetGoal(h, Shown, 0.2f);
+            bool was = true;
+            while (Going(view) && !_wells.IsInserted(item) && _chest.Carries(h))
+            {
+                bool down = PointerHeld && !was;
+                was = PointerHeld;
+                if (down && Stock().Count > 0 && FirstStock() is Rect row && row.Contains(Pointer))
+                {
+                    var next = PointedMag();
+                    var kind = _chest.CarriedMag(h).Type;
+                    _lookingAt = null;
+                    yield return MoveHand(h, () => OnBody(PouchPoint(kind)), 0.18f);
+                    _pad.SetGrip(h, false);
+                    yield return Until(() => !_chest.Carries(h) && _mags.Mirror.InHand(h) == null);
+                    choose(next);
+                    yield break;
+                }
+                if (down && ((HeldMagRect() is Rect m && m.Contains(Pointer)) || (StepRect() is Rect w && w.Contains(Pointer))))
+                {
+                    var start = Pointer;
+                    while (Going(view) && PointerHeld && Vector2.Distance(start, Pointer) < Cam.pixelHeight * 0.02f) yield return null;
+                    yield return SlideIn(view, h, mag, !PointerHeld); // touché sans glisser : il y va seul
+                    if (!_wells.IsInserted(item)) { _wells.Shut = true; SetGoal(h, Shown, 0.15f); }
+                    was = true;
+                    continue;
+                }
+                yield return null;
+            }
+            _lookingAt = null;
+            if (!_wells.IsInserted(item) && _chest.Carries(h))
+            {
+                if (_view == view && mag) yield return SlideIn(view, h, mag, true);
+                if (!_wells.IsInserted(item) && _chest.CarriedMag(h) is MagazineState left) yield return MoveHand(h, () => OnBody(PouchPoint(left.Type)), 0.15f);
+            }
+            _pad.SetGrip(h, false);
+            yield return Until(() => !_chest.Carries(h), 0.5f);
+            WaitBelow(h);
         }
 
         Rect? FirstStock()

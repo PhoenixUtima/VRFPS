@@ -287,6 +287,7 @@ namespace VRFPS.EditorTools
             go.transform.SetPositionAndRotation(v.MagWell.position + v.MagWell.up * depth, v.MagWell.rotation);
             go.AddComponent<MeshFilter>().sharedMesh = from.GetComponent<MeshFilter>().sharedMesh;
             go.AddComponent<MeshRenderer>().sharedMaterials = from.GetComponent<MeshRenderer>().sharedMaterials;
+            MagazineWindows.Fit(go.transform, type);
             return go;
         }
 
@@ -675,7 +676,9 @@ namespace VRFPS.EditorTools
             v.Type = type;
             k.Build("Model", root.transform, $"{AmmoMeshDir}/Magazine_{type}.asset",
                 Palette(type == AmmoType.Pistol9 || type == AmmoType.Smg9 ? WeaponId.Pistol : type == AmmoType.Sniper308 ? WeaponId.Sniper : WeaponId.Rifle));
+            MagazineWindows.Fit(root.transform.Find("Model"), type);
             v.GripPoint = Point(root, "GripPoint", new Vector3(0f, -Mathf.Min(0.045f, height * 0.4f), 0f));
+            v.Height = height;
             v.GripPoint.localRotation = Quaternion.Euler(0f, 90f, 0f); // avant de la main (+z) = balles (+x)
             // Haut du chargeur (E11) : deux cartouches couchées, pointe vers l'avant (+x), sur deux rangs décalés (±z) ;
             // MagazineView place la plus haute selon le nombre de balles.

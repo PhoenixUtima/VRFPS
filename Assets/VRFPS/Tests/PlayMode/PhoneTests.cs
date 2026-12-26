@@ -134,12 +134,15 @@ namespace VRFPS.Tests
             var mag = Player.StepRect().Value.center;
             yield return Slide(mag, mag + new Vector2(0f, h * 0.25f));
             yield return Wait(() => Player.Step == ReloadStep.Insert, 3f, "chargeur sorti : " + Player.Toast);
-            // Fermer, vider la chambre, rouvrir : il faudra aussi tirer la culasse.
             yield return Tap(TouchButton.Thigh); // FERMER
             yield return Wait(() => !Player.Reloading && !Player.Busy, 4f, "fermé par son bouton");
-            if (Chamber.Chambered) { yield return Tap(TouchButton.Cycle); yield return Wait(() => !Player.Busy, 5f, "chambre vidée"); }
+            Assert.AreEqual(old, Chamber.Inserted, "fermé là : il est revenu dans l'arme, rien de perdu");
             yield return Tap(TouchButton.Reload);
-            yield return Wait(() => Player.Step == ReloadStep.Insert, 2f, "rouvert");
+            yield return Wait(() => Player.Step == ReloadStep.TakeOut, 2f, "rouvert");
+            yield return new WaitForSeconds(0.3f);
+            mag = Player.StepRect().Value.center;
+            yield return Slide(mag, mag + new Vector2(0f, h * 0.25f));
+            yield return Wait(() => Player.HeldMagRect().HasValue, 2f, "en main, ses balles se voient");
             yield return new WaitForSeconds(0.3f);
             yield return Slide(DesktopPlayer.StockRect(0, Player.Stock().Count, Screen.width, h).center, Player.StepRect().Value.center);
             yield return Wait(() => !Chamber.Inserted.IsNone && Chamber.Inserted != old, 3f, "chargeur neuf : " + Player.Toast);

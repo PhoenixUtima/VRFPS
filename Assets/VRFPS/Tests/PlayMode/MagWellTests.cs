@@ -133,6 +133,24 @@ namespace VRFPS.Tests
             Assert.AreEqual("29", HostChest.HeldLabel(HandSide.Left));
         }
 
+        /// <summary>Casque, sans la sûreté : la main posée sur un chargeur garni ne le sort pas ; tirée d'un coup vers le bas, si.</summary>
+        [UnityTest]
+        public IEnumerator Unsafe_HandOnLoadedMag_NeedsATug()
+        {
+            yield return Stand();
+            yield return HostEquip(WeaponId.Rifle);
+            yield return SetMode(FireMode.Semi);
+            HostAvatar.LeftHand.position = HostRig.Current.MagZone.bounds.center;
+            yield return null; yield return null;
+            HostHands.GripPressed(HandSide.Left);
+            for (int i = 0; i < 10; i++) { HostAvatar.LeftHand.position += Vector3.down * 0.002f; yield return null; }
+            Assert.IsNull(HostChest.HandMagView(HandSide.Left), "appui seulement");
+            for (int i = 0; i < 12 && !HostChest.HandMagView(HandSide.Left); i++) { HostAvatar.LeftHand.position += Vector3.down * Mathf.Min(0.03f, 1.5f * Time.deltaTime); yield return null; }
+            Assert.IsNotNull(HostChest.HandMagView(HandSide.Left), "sorti d'un coup sec");
+            yield return null; yield return null;
+            Assert.IsTrue(HostMags.Mirror.Chamber(HostRifle).Inserted.IsNone);
+        }
+
         /// <summary>Juste sorti, le chargeur est encore dans le puits : il ne s'y remet qu'après en être sorti.</summary>
         [UnityTest]
         public IEnumerator TakenOutMag_ReseatsOnlyAfterLeavingTheWell()

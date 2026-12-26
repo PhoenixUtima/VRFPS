@@ -276,6 +276,8 @@ namespace VRFPS.Desktop
             _chest = local.GetComponent<ChestRig>();
             _shells = local.GetComponent<ShellBandolier>();
             _wells = local.GetComponent<MagWellHands>();
+            if (_wells) _wells.OnDemand = true;
+            if (_chest) _chest.HoldByTheBase = true;
             _action = local.GetComponent<ActionGrip>();
             _rail = local.GetComponent<RailMount>();
             _optics = local.GetComponent<OpticMount>();

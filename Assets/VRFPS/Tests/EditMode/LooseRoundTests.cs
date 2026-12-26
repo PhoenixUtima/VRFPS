@@ -75,7 +75,7 @@ namespace VRFPS.Tests
             Assert.IsTrue(l.StripRound(HandSide.Right, out _));
             Assert.IsTrue(l.PickRound(HandSide.Left, AmmoType.Rifle556));
             Assert.IsTrue(l.StoreInChest(HandSide.Right));
-            Assert.IsTrue(l.TakeFromWeapon(rifle, HandSide.Right, true));
+            Assert.IsTrue(l.TakeFromWeapon(rifle, HandSide.Right));
             Assert.IsTrue(l.StoreInChest(HandSide.Right));
             var c = l.Chamber(rifle);
             c.Chambered = false;
@@ -145,7 +145,7 @@ namespace VRFPS.Tests
         {
             var l = New();
             var sniper = W(WeaponId.Sniper);
-            Assert.IsTrue(l.TakeFromWeapon(sniper, HandSide.Right, true));
+            Assert.IsTrue(l.TakeFromWeapon(sniper, HandSide.Right));
             Assert.IsTrue(l.StripRound(HandSide.Right, out _));
             Assert.IsTrue(l.PickRound(HandSide.Left, AmmoType.Sniper308));
             l.Chamber(sniper).Chambered = false;
@@ -171,7 +171,7 @@ namespace VRFPS.Tests
             Assert.IsFalse(l.ChamberRound(rifle, HandSide.Left), "chargeur engagé : refusé");
             Assert.IsTrue(l.StoreInChest(HandSide.Right));
             l.ForceState(rifle, 0, false);
-            Assert.IsTrue(l.TakeFromWeapon(rifle, HandSide.Right, true));
+            Assert.IsTrue(l.TakeFromWeapon(rifle, HandSide.Right));
             Assert.IsTrue(l.Chamber(rifle).BoltLocked);
             Assert.IsTrue(l.ChamberRound(rifle, HandSide.Left));
             var c = l.Chamber(rifle);
@@ -191,12 +191,12 @@ namespace VRFPS.Tests
             Assert.IsTrue(l.PickRound(HandSide.Left, AmmoType.Rifle556));
             Assert.IsTrue(l.StoreInChest(HandSide.Right));
             var pistol = W(WeaponId.Pistol);
-            Assert.IsTrue(l.TakeFromWeapon(pistol, HandSide.Right, true));
+            Assert.IsTrue(l.TakeFromWeapon(pistol, HandSide.Right));
             Assert.IsTrue(l.StoreInChest(HandSide.Right));
             l.Chamber(pistol).Chambered = false;
             Assert.IsFalse(l.ChamberRound(pistol, HandSide.Left), "5,56 dans le pistolet");
             var rifle = W(WeaponId.Rifle);
-            Assert.IsTrue(l.TakeFromWeapon(rifle, HandSide.Right, true));
+            Assert.IsTrue(l.TakeFromWeapon(rifle, HandSide.Right));
             Assert.IsTrue(l.Chamber(rifle).Chambered);
             Assert.IsFalse(l.ChamberRound(rifle, HandSide.Left), "chambre déjà pleine");
             Assert.IsFalse(l.ChamberRound(W(WeaponId.Shotgun), HandSide.Left));

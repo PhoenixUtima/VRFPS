@@ -23,7 +23,7 @@ namespace VRFPS.Tests
             var l = With(WeaponId.Rifle);
             Assert.IsTrue(l.GiveMag(type));
             Assert.AreEqual(rounds, l.View(Gun).Reserve, "compté dans la réserve de l'arme");
-            Assert.IsTrue(l.TakeFromWeapon(Gun, HandSide.Left, true));
+            Assert.IsTrue(l.TakeFromWeapon(Gun, HandSide.Left));
             Assert.IsNull(l.InsertedType(Gun, WeaponId.Rifle));
             Assert.IsTrue(l.StoreInChest(HandSide.Left));
             Assert.IsTrue(l.TakeFromChest(type, HandSide.Left));
@@ -37,7 +37,7 @@ namespace VRFPS.Tests
         {
             var l = With(WeaponId.Smg);
             Assert.AreEqual(31, l.LoadedRounds(Gun));
-            l.TakeFromWeapon(Gun, HandSide.Left, true);
+            l.TakeFromWeapon(Gun, HandSide.Left);
             Assert.IsTrue(l.StripRound(HandSide.Left, out var round));
             Assert.AreEqual(AmmoType.Pistol9, round);
             l.StoreInChest(HandSide.Left);

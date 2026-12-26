@@ -750,13 +750,12 @@ namespace VRFPS.Weapons
 
         /// <summary>
         /// Hôte : la main sort le chargeur de l'arme en main. Refusé si l'arme n'est pas en main ou si cette main la
-        /// tient ; s'il reste des balles, l'arme doit être en SÉCU (mode publié par le propriétaire).
+        /// tient.
         /// </summary>
         public bool ServerTakeFromWeapon(ItemId weapon, HandSide hand)
         {
-            if (!WeaponInOtherHand(weapon, hand, out var entry)) return false;
-            bool safe = entry.Slot.Mode == FireMode.Safe;
-            return ServerApply(l => l.TakeFromWeapon(weapon, hand, safe));
+            if (!WeaponInOtherHand(weapon, hand, out _)) return false;
+            return ServerApply(l => l.TakeFromWeapon(weapon, hand));
         }
 
         /// <summary>Hôte : le chargeur de cette main s'engage dans l'arme en main (mêmes contrôles d'arme et de main).</summary>

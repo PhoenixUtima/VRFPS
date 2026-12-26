@@ -285,21 +285,20 @@ namespace VRFPS.Tests
         // --- E4 : retirer et insérer à la main ---
 
         [Test]
-        public void TakeFromWeapon_RequiresSafe_WhenRoundsLeft()
+        public void TakeFromWeapon_WithRoundsLeft_KeepsThem()
         {
             var l = New(); var r = W(WeaponId.Rifle);
-            Assert.IsFalse(l.TakeFromWeapon(r, HandSide.Left, safe: false));
-            Assert.IsTrue(l.TakeFromWeapon(r, HandSide.Left, safe: true));
+            Assert.IsTrue(l.TakeFromWeapon(r, HandSide.Left));
             Assert.AreEqual(29, l.InHand(HandSide.Left).Rounds);
             Assert.IsTrue(l.Chamber(r).Inserted.IsNone);
             Assert.IsTrue(l.Chamber(r).Chambered, "rechargement tactique : la chambre reste");
         }
 
         [Test]
-        public void TakeFromWeapon_EmptyMag_NoSafeNeeded()
+        public void TakeFromWeapon_EmptyMag()
         {
             var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 0, false);
-            Assert.IsTrue(l.TakeFromWeapon(r, HandSide.Left, safe: false));
+            Assert.IsTrue(l.TakeFromWeapon(r, HandSide.Left));
         }
 
         [Test]
@@ -307,17 +306,17 @@ namespace VRFPS.Tests
         {
             var l = New(); var r = W(WeaponId.Rifle);
             l.TakeFromChest(AmmoType.Rifle556, HandSide.Left);
-            Assert.IsFalse(l.TakeFromWeapon(r, HandSide.Left, true), "main déjà chargée");
-            Assert.IsTrue(l.TakeFromWeapon(r, HandSide.Right, true));
-            Assert.IsFalse(l.TakeFromWeapon(r, HandSide.Right, true), "plus de chargeur engagé");
-            Assert.IsFalse(l.TakeFromWeapon(W(WeaponId.Shotgun), HandSide.Right, true), "tube");
+            Assert.IsFalse(l.TakeFromWeapon(r, HandSide.Left), "main déjà chargée");
+            Assert.IsTrue(l.TakeFromWeapon(r, HandSide.Right));
+            Assert.IsFalse(l.TakeFromWeapon(r, HandSide.Right), "plus de chargeur engagé");
+            Assert.IsFalse(l.TakeFromWeapon(W(WeaponId.Shotgun), HandSide.Right), "tube");
         }
 
         [Test]
         public void Insert_Rifle_DoesNotChamber_BoltStaysLocked()
         {
             var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 0, false);
-            l.TakeFromWeapon(r, HandSide.Right, false);
+            l.TakeFromWeapon(r, HandSide.Right);
             l.TakeFromChest(AmmoType.Rifle556, HandSide.Left);
             Assert.IsTrue(l.Insert(r, HandSide.Left));
             Assert.IsNull(l.InHand(HandSide.Left));
@@ -384,7 +383,7 @@ namespace VRFPS.Tests
         {
             var l = New(); var p = W(WeaponId.Pistol); l.ForceState(p, 0, false);
             Assert.IsTrue(l.Chamber(p).BoltLocked);
-            l.TakeFromWeapon(p, HandSide.Right, false);
+            l.TakeFromWeapon(p, HandSide.Right);
             l.TakeFromChest(AmmoType.Pistol9, HandSide.Left);
             Assert.IsTrue(l.Insert(p, HandSide.Left));
             Assert.AreEqual(new AmmoState(15, false, 15), l.View(p), "culasse à armer à la main");
@@ -396,7 +395,7 @@ namespace VRFPS.Tests
         {
             var l = New(); var w = W(WeaponId.Sniper); l.ForceState(w, 0, false);
             Assert.IsFalse(l.Chamber(w).BoltLocked, "verrou : jamais bloqué ouvert");
-            l.TakeFromWeapon(w, HandSide.Right, false);
+            l.TakeFromWeapon(w, HandSide.Right);
             l.TakeFromChest(AmmoType.Sniper308, HandSide.Left);
             Assert.IsTrue(l.Insert(w, HandSide.Left));
             Assert.IsFalse(l.Chamber(w).Chambered, "verrou à manœuvrer (E9)");
@@ -454,7 +453,7 @@ namespace VRFPS.Tests
         public void Rack_NoMag_EjectsRound_SlideCloses()
         {
             var l = New(); var p = W(WeaponId.Pistol);
-            l.TakeFromWeapon(p, HandSide.Right, true);
+            l.TakeFromWeapon(p, HandSide.Right);
             var r = l.Rack(p);
             Assert.IsTrue(r.EjectedLive);
             Assert.IsFalse(r.Chambered);
@@ -474,7 +473,7 @@ namespace VRFPS.Tests
         public void Insert_Refused_WrongType()
         {
             var l = New(); var r = W(WeaponId.Rifle);
-            l.TakeFromWeapon(r, HandSide.Right, true);
+            l.TakeFromWeapon(r, HandSide.Right);
             l.TakeFromChest(AmmoType.Pistol9, HandSide.Left);
             Assert.IsFalse(l.Insert(r, HandSide.Left));
             Assert.IsNotNull(l.InHand(HandSide.Left));
@@ -496,7 +495,7 @@ namespace VRFPS.Tests
             var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 12, true);
             var old = l.Chamber(r).Inserted;
             int before = 12 + 1 + l.ChestRounds(AmmoType.Rifle556);
-            Assert.IsTrue(l.TakeFromWeapon(r, HandSide.Left, true));
+            Assert.IsTrue(l.TakeFromWeapon(r, HandSide.Left));
             Assert.IsTrue(l.StoreInChest(HandSide.Left));
             Assert.IsTrue(l.TakeFromChest(AmmoType.Rifle556, HandSide.Left));
             Assert.IsTrue(l.Insert(r, HandSide.Left));

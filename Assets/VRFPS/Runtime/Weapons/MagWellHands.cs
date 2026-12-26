@@ -83,14 +83,17 @@ namespace VRFPS.Weapons
 
         /// <summary>
         /// Propriétaire : la main saisit le chargeur engagé dans l'arme de l'autre main et le sort. Refusé si elle tient
-        /// l'arme ou un chargeur, hors de la zone, sans chargeur engagé, ou s'il reste des balles hors SÉCU.
+        /// l'arme ou un chargeur, hors de la zone ou sans chargeur engagé. Encore garni et hors SÉCU : au casque, la main d'appui se pose souvent
+        /// là ; il faut un geste net, serrer puis tirer d'un coup vers le bas (<see cref="StepTug"/>).
         /// </summary>
-        public bool TryTakeOut(HandSide hand, Vector3 palm)
+        public bool TryTakeOut(HandSide hand, Vector3 palm) => (!OnDemand || Wanted) && TakeOut(hand, palm, Wanted);
+
+        bool TakeOut(HandSide hand, Vector3 palm, bool sure)
         {
             if (!IsOwner || !IsSpawned || !_mags || !_chest || _chest.Carries(hand)) return false;
             if (_shells && _shells.Holds(hand)) return false; // cartouche en main (E8)
             var view = WeaponForOtherHand(hand);
-            if (!view || !view.MagZone || WeaponView.SurfaceDistance(view.MagZone, palm) > GripModel.ContactTolerance) return false;
+            if (!view || !view.MagZone || (!_tugging && !Wanted && WeaponView.SurfaceDistance(view.MagZone, palm) > GripModel.ContactTolerance)) return false;
             var item = view.Item;
             if (!IsInserted(item)) return false;
             var chamber = _mags.Mirror.Chamber(item);
@@ -99,7 +102,7 @@ namespace VRFPS.Weapons
             foreach (var m in _mags.Mirror.Magazines) if (m.Id == chamber.Inserted) mag = m;
             if (mag == null) return false;
             bool safe = _loadout.Inventory.Contains(item) && _loadout.Inventory.Get(item).Mode == FireMode.Safe;
-            if (mag.Rounds > 0 && !safe) return false;
+            if (mag.Rounds > 0 && !safe && !sure) { _tug[(int)hand] = item; _tugFrom[(int)hand] = palm - view.transform.position; return false; }
             _chest.ShowInHand(hand, mag, palm);
             _mags.RequestTakeFromWeapon(item, hand);
             Predict(item, false);
@@ -110,15 +113,46 @@ namespace VRFPS.Weapons
             return true;
         }
 
+        /// <summary>Écran et doigt : le chargeur ne sort que par le geste du rechargement (<see cref="Wanted"/>), jamais par la main d'appui.</summary>
+        public bool OnDemand, Wanted;
+        /// <summary>Écran et doigt : on regarde le chargeur sorti ; passer près du puits ne le remet pas.</summary>
+        public bool Shut;
+        readonly ItemId[] _tug = new ItemId[2];
+        readonly Vector3[] _tugFrom = new Vector3[2];
+        bool _tugging;
+
+        /// <summary>Main fermée sur un chargeur garni : tirée d'un coup sec vers le bas du puits, elle le sort et lâche l'appui.</summary>
+        void StepTug(HandSide hand)
+        {
+            int i = (int)hand;
+            if (_tug[i].IsNone) return;
+            var view = Holds(Other(hand)) && _rig ? _rig.Current : null; // cette main peut être déjà à l'appui sous l'arme
+            if (!_hands) _hands = GetComponent<VRFPS.Player.HandInteraction>();
+            if (!_hands || !_hands.GripHeld(hand) || !view || view.Item != _tug[i]) { _tug[i] = ItemId.None; return; }
+            var palm = _avatar.Hand(hand).position;
+            var down = -view.MagWell.up;
+            float moved = Vector3.Dot(palm - view.transform.position - _tugFrom[i], down);
+            float speed = Vector3.Dot(_hands.PalmVelocity(hand) - _hands.PalmVelocity(Other(hand)), down);
+            if (!MagWellLayout.Tugged(moved, speed)) return;
+            _tug[i] = ItemId.None;
+            _hands.LetGoToTake(hand);
+            _tugging = true;
+            TakeOut(hand, palm, true);
+            _tugging = false;
+        }
+
+        VRFPS.Player.HandInteraction _hands;
+
         void LateUpdate()
         {
             if (!IsSpawned || !_mags || !_rig) return;
             var view = _rig.Current;
-            if (IsOwner) UpdateWell(view);
+            if (IsOwner) { StepTug(HandSide.Left); StepTug(HandSide.Right); UpdateWell(view); }
             if (view && view.Magazine && !view.Item.IsNone)
             {
                 if (!IsInserted(view.Item)) view.ShowMagazine(null);
                 else view.ShowMagazine(_mags.Mirror.InsertedType(view.Item, view.Id) ?? (_predItem == view.Item ? _predType : WeaponCatalog.Get(view.Id).Ammo));
+                view.ShowRounds(_mags.Mirror.LoadedRounds(view.Item));
             }
         }
 
@@ -126,7 +160,7 @@ namespace VRFPS.Weapons
         void UpdateWell(WeaponView view)
         {
             bool lit = false;
-            for (int i = 0; i < 2 && _chest; i++)
+            for (int i = 0; i < 2 && _chest && !Shut; i++)
             {
                 var hand = (HandSide)i;
                 var w = WeaponForOtherHand(hand);

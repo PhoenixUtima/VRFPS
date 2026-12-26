@@ -247,11 +247,11 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator Server_RefusesTakeOut_NotSafe_WithRounds()
+        public IEnumerator Server_TakesOut_WithRounds_WithoutTheSafety()
         {
             yield return ClientReady();
             yield return ClientEquip(WeaponId.Rifle, HandSide.Right);
-            Assert.IsFalse(ServerViewOfClientMags.ServerTakeFromWeapon(ClientRifle, HandSide.Left));
+            Assert.IsTrue(ServerViewOfClientMags.ServerTakeFromWeapon(ClientRifle, HandSide.Left));
         }
 
         [UnityTest]

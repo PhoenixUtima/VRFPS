@@ -169,6 +169,7 @@ namespace VRFPS.Weapons
             ActionAnimator.ShowAtRest(View, chamber);
             if (!View.Magazine) return;
             View.ShowMagazine(_mags ? _mags.Mirror.InsertedType(Item, View.Id) : WeaponCatalog.Get(View.Id).Ammo);
+            if (_mags) View.ShowRounds(_mags.Mirror.LoadedRounds(Item));
         }
 
         /// <summary>Preneur, juste après l'avoir ramassée : cache la copie en attendant sa disparition.</summary>

@@ -48,6 +48,8 @@ namespace VRFPS.Desktop
         void StopGestures()
         {
             StopAllCoroutines();
+            if (_wells) _wells.Shut = _wells.Wanted = false;
+            _lookingAt = null;
             _gesture = null;
             _next = null;
             _auto = false;
@@ -270,18 +272,13 @@ namespace VRFPS.Desktop
             var ammo = FirstMag();
             DropSupport();
             if (HoldsAnything(h) && !_chest.Carries(h)) { Say("Main prise (E pour poser)"); yield break; }
-            var mode = _loadout.Inventory.Get(item).Mode;
             if (_wells.IsInserted(item))
             {
                 int left = _mags.Mirror.LoadedRounds(item);
                 if (!Creative && StockMags().Count == 0) { Say("Plus de chargeur"); yield return Support(); yield break; }
-                // Un chargeur encore plein ne sort qu'en sécurité.
-                for (int i = 0; i < 4 && left > 0 && _loadout.Inventory.Get(item).Mode != Core.FireMode.Safe; i++) { FireMode(); yield return null; }
-                Physics.SyncTransforms(); // même raison que dans WorkAction
-                var zone = view.transform.InverseTransformPoint(view.MagZone.bounds.center);
+                var zone = MagazineBase(view);
                 yield return MoveHand(h, () => OnShownWeapon(h, zone));
-                _pad.SetGrip(h, true);
-                yield return null;
+                yield return GripMagazine(h);
                 if (_chest.Carries(h))
                 {
                     var old = _chest.CarriedMag(h).Type;
@@ -294,7 +291,6 @@ namespace VRFPS.Desktop
                 _pad.SetGrip(h, false);
             }
             if (!_wells.IsInserted(item)) yield return InsertMagazine(view, h, ammo);
-            for (int i = 0; i < 4 && _loadout.Inventory.Contains(item) && _loadout.Inventory.Get(item).Mode != mode; i++) { FireMode(); yield return null; }
             yield return Until(() => Chamber == null || !Chamber.Inserted.IsNone);
             if (Chamber != null && !Chamber.Inserted.IsNone && !Chamber.ReadyToFire) yield return WorkAction();
             yield return Support();
@@ -316,6 +312,7 @@ namespace VRFPS.Desktop
                 yield return null;
             }
             var mag = _chest.HandMagView(h);
+            _wells.Shut = false;
             if (!mag) { Say("Plus de chargeur"); yield break; }
             var below = MagazineAt(view, h, mag);
             yield return MoveHand(h, () => below(0.13f));

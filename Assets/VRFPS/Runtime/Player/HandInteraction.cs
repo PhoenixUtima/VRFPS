@@ -188,6 +188,9 @@ namespace VRFPS.Player
             return true;
         }
 
+        /// <summary>La main, toujours fermée, quitte ce qu'elle tenait (l'appui sous l'arme) pour emporter autre chose.</summary>
+        public void LetGoToTake(HandSide hand) => _grabs.Release(hand, Vector3.zero);
+
         public void GripReleased(HandSide hand)
         {
             if (!IsOwner) return;

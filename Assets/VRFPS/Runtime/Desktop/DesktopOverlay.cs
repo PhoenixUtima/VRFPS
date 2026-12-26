@@ -220,6 +220,7 @@ namespace VRFPS.Desktop
                 if (!shells) Label(new Rect(r.x, r.yMax - r.height * 0.32f, r.width, r.height * 0.3f), stock[i].ToString(), _center);
                 if (i == 0 && step == ReloadStep.Insert && !Player.PointerHeld) Frame(r, lit);
             }
+            if (Player.HeldMagRect() is Rect held && !Player.PointerHeld) Frame(held, lit);
             if (Player.StepRect() is Rect target && (step != ReloadStep.Insert || Player.PointerHeld)) Frame(target, lit);
         }
 

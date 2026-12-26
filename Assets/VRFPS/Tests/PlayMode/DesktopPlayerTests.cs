@@ -790,8 +790,44 @@ namespace VRFPS.Tests
             Assert.IsTrue(new Rect(0f, 0f, w, h).Contains(mag.center), "chargeur à l'écran : " + mag);
             yield return Drag(mag.center, mag.center + new Vector2(0f, h * 0.3f));
             yield return Wait(() => _p.Step == ReloadStep.Insert, 3f, "chargeur sorti (" + _p.Toast + ")");
-            Assert.IsTrue(DroppedMagazine.On(NetworkManager.Singleton).Any(m => m.Mag == old), "il est tombé par terre");
+            bool empty = DroppedMagazine.On(NetworkManager.Singleton).Any(m => m.Mag == old);
+            Assert.AreEqual(model == WeaponId.Pistol, empty, "vide, il tombe ; garni, il reste en main");
             Assert.AreEqual(spare, _p.Stock().Count, "les autres attendent");
+            if (!empty)
+            {
+                // On voit ses balles, puis on remet le même : rien de perdu.
+                yield return Wait(() => _p.HeldMagRect().HasValue, 2f, "chargeur en main");
+                yield return new WaitForSeconds(0.5f);
+                int left = _loadout.GetComponent<PlayerMagazines>().Mirror.InHand(HandSide.Left).Rounds;
+                var shown = _p.HeldMagRect().Value;
+                Assert.IsTrue(new Rect(0f, 0f, w, h).Contains(shown.center), "devant soi : " + shown);
+                yield return Drag(shown.center, shown.center, 0.05f);
+                yield return Wait(() => Chamber.Inserted == old, 3f, "le même est revenu (" + _p.Toast + ")");
+                Assert.AreEqual(left, Rounds);
+                yield return null; yield return null;
+                if (!Chamber.ReadyToFire) _p.StopReload(); // verrou : la culasse reste à tirer, on s'arrête là
+                yield return Wait(() => !_p.Reloading, 4f, "fini");
+                yield return Idle();
+                // De nouveau dehors, et arrêté là : il revient tout seul.
+                _p.ReloadByHand();
+                yield return Wait(() => _p.Step == ReloadStep.TakeOut, 2f, "rouvert");
+                yield return new WaitForSeconds(0.3f);
+                mag = _p.StepRect().Value;
+                yield return Drag(mag.center, mag.center, 0.05f);
+                yield return Wait(() => _p.HeldMagRect().HasValue, 2f, "de nouveau en main");
+                _p.StopReload();
+                yield return Wait(() => !_p.Reloading, 4f, "arrêté");
+                Assert.AreEqual(old, Chamber.Inserted, "revenu dans l'arme");
+                yield return Idle();
+                // Et pour de bon : l'ancien va au plastron, un autre le remplace.
+                _p.ReloadByHand();
+                yield return Wait(() => _p.Step == ReloadStep.TakeOut, 2f, "rouvert");
+                yield return new WaitForSeconds(0.3f);
+                mag = _p.StepRect().Value;
+                yield return Drag(mag.center, mag.center, 0.05f);
+                yield return Wait(() => _p.HeldMagRect().HasValue, 2f, "encore en main");
+                yield return new WaitForSeconds(0.3f);
+            }
             yield return Drag(DesktopPlayer.StockRect(0, spare, w, h).center, _p.StepRect().Value.center);
             yield return Wait(() => !Chamber.Inserted.IsNone && Chamber.Inserted != old, 3f, "chargeur neuf (" + _p.Toast + ")");
             yield return null; yield return null;
