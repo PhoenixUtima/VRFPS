@@ -14,7 +14,7 @@ namespace VRFPS.Urban
         const float Block = 50f;
         /// <summary>Quand dessiner : toujours, de moins de 120 m environ (intérieurs), de moins de 60 m (petits détails du dehors, et des
         /// pièces ; par carrés deux fois plus petits).</summary>
-        const int Always = 0, Indoors = 1, Details = 2, Rooms = 3, Trims = 4;
+        const int Always = 0, Indoors = 1, Details = 2, Rooms = 3, Trims = 4, Shade = 5;
         static float SizeOf(int level) => level == Details || level == Rooms ? Block * 0.5f : Block;
 
         sealed class Batch
@@ -105,7 +105,17 @@ namespace VRFPS.Urban
         /// <summary>Pièce d'un objet posé là ; tout un objet va dans le quartier de son origine.</summary>
         public void Add(in CityPiece piece, Vector3 origin, Quaternion turn)
         {
-            if (!piece.Visible) return;
+            if (!piece.Visible)
+            {
+                // Rampe sous les marches : on ne la voit pas, elle fait l'ombre de l'escalier.
+                if (piece.Indoor && !_asDrawn)
+                {
+                    var lean = Quaternion.Euler(piece.Euler);
+                    var under = new CityPiece(piece.Mat, piece.Center + lean * Vector3.down * 0.13f, new Vector3(piece.Size.x, 0.05f, piece.Size.z), piece.Euler);
+                    Box(For(origin == Vector3.zero ? piece.Center : origin, piece.Mat, Shade), under, origin + turn * under.Center, turn * lean);
+                }
+                return;
+            }
             if (!_asDrawn && piece.Shape != CityShape.Kit && Stand(piece, out int count, out bool quarter, out float inset) is var part && part != CityPart.None && CityKit.Find(part) != null)
             {
                 var way = Quaternion.Euler(piece.Euler);
@@ -389,7 +399,8 @@ namespace VRFPS.Urban
                     var block = (pair.Key.Item1, pair.Key.Item2, pair.Key.Item4);
                     if (!indoors.TryGetValue(block, out var parts)) indoors[block] = parts = new List<Renderer>();
                     var r = go.GetComponent<MeshRenderer>();
-                    r.shadowCastingMode = ShadowCastingMode.Off;
+                    // Cloisons, escaliers : le soleil d'une fenêtre ne les traverse pas.
+                    r.shadowCastingMode = pair.Key.Item4 == Shade ? ShadowCastingMode.ShadowsOnly : pair.Key.Item4 == Indoors && pair.Key.Item3 == CityMat.PlasterGrey ? ShadowCastingMode.On : ShadowCastingMode.Off;
                     parts.Add(r);
                 }
                 yield return go;

@@ -273,7 +273,7 @@ namespace VRFPS.Core
             const float thick = 0.2f;
             var normal = new Vector3(-Mathf.Sin(slope), Mathf.Cos(slope), 0f);
             _pieces.Add(new CityPiece(CityMat.Concrete, new Vector3((StairFrom + StairTo) * 0.5f, y + h * 0.5f, (z0 + z1) * 0.5f) - normal * (thick * 0.5f),
-                new Vector3(length, thick, z1 - z0), new Vector3(0f, 0f, slope * Mathf.Rad2Deg), visible: false));
+                new Vector3(length, thick, z1 - z0), new Vector3(0f, 0f, slope * Mathf.Rad2Deg), visible: false, indoor: true));
             // Rambarde de la volée, côté pièce, là où elle passe au-dessus du vide.
             if (overHole) Add(CityMat.MetalGreen, StairFrom + 1f, StairTo, y, y + 1f, z0 - 0.06f, z0, indoor: true);
         }
