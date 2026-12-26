@@ -43,6 +43,7 @@ namespace VRFPS.EditorTools
         public static void Build()
         {
             Branding.Apply();
+            PlayerSettings.enableFrameTimingStats = true; // durées par fil et par carte graphique, pour « -bilan »
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),

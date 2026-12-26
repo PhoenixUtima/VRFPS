@@ -57,8 +57,12 @@ namespace VRFPS.Urban
             public Mesh Mesh;
             public Material[] Mats;
             public bool Shadow;
-            public readonly List<Matrix4x4> At = new List<Matrix4x4>();
+            /// <summary>Près du joueur, avec une ombre ; plus loin, sans : une ombre de plus, c'est tout redessiner pour chaque zone d'ombre.</summary>
+            public readonly List<Matrix4x4> Near = new List<Matrix4x4>(), Distant = new List<Matrix4x4>();
         }
+
+        /// <summary>Un battant a une ombre jusque-là (m). Plus loin que <see cref="Beside"/>, il n'est dessiné que devant l'œil (cosinus d'un angle plus large que toute vue).</summary>
+        const float ShadowReach = 25f, Beside = 4f, Behind = 0.2f;
 
         List<CityPassage> _all = new List<CityPassage>();
         LeafState[] _state = Array.Empty<LeafState>();
@@ -151,7 +155,7 @@ namespace VRFPS.Urban
         {
             Gather(Vector3.zero, float.PositiveInfinity);
             foreach (var l in _looks.Values)
-                foreach (var m in l.At) CityMesher.Show("Battant", _root, l.Mesh, l.Mats).transform.SetPositionAndRotation(m.GetPosition(), m.rotation);
+                foreach (var at in new[] { l.Near, l.Distant }) foreach (var m in at) CityMesher.Show("Battant", _root, l.Mesh, l.Mats).transform.SetPositionAndRotation(m.GetPosition(), m.rotation);
         }
 
         // ---------- État partagé ----------
@@ -506,19 +510,41 @@ namespace VRFPS.Urban
                 if (!eye) return;
                 Gather(eye.transform.position, Application.isMobilePlatform ? FarOnPhone : Far);
             }
+            var view = Camera.main;
+            if (!view) return;
+            Vector3 from = view.transform.position, way = view.transform.forward;
             foreach (var l in _looks.Values)
             {
-                if (l.At.Count == 0) continue;
-                if (_batch.Length < l.At.Count) _batch = new Matrix4x4[Mathf.NextPowerOfTwo(l.At.Count)];
-                l.At.CopyTo(_batch);
+                Batch(l, l.Near, from, way, l.Shadow);
+                Batch(l, l.Distant, from, way, false);
+            }
+        }
+
+        void Batch(Look l, List<Matrix4x4> at, Vector3 from, Vector3 way, bool shadow)
+        {
+            if (at.Count == 0) return;
+            if (_batch.Length < at.Count) _batch = new Matrix4x4[Mathf.NextPowerOfTwo(at.Count)];
+            int n = 0;
+            for (int i = 0; i < at.Count; i++)
+            {
+                var m = at[i];
+                if (!shadow) // une ombre peut venir de derrière : celui-là reste
+                {
+                    float x = m.m03 - from.x, y = m.m13 - from.y, z = m.m23 - from.z, far = Mathf.Sqrt(x * x + y * y + z * z);
+                    if (far > Beside && x * way.x + y * way.y + z * way.z < Behind * far) continue;
+                }
+                _batch[n++] = m;
+            }
+            if (n == 0) return;
+            {
                 for (int s = 0; s < l.Mats.Length; s++)
                 {
                     var how = new RenderParams(l.Mats[s])
                     {
                         worldBounds = new Bounds(City.Center, new Vector3(400f, 200f, 400f)), receiveShadows = true, lightProbeUsage = LightProbeUsage.BlendProbes,
-                        reflectionProbeUsage = ReflectionProbeUsage.BlendProbes, shadowCastingMode = l.Shadow ? ShadowCastingMode.On : ShadowCastingMode.Off,
+                        reflectionProbeUsage = ReflectionProbeUsage.BlendProbes, shadowCastingMode = shadow ? ShadowCastingMode.On : ShadowCastingMode.Off,
                     };
-                    for (int first = 0; first < l.At.Count; first += 500) Graphics.RenderMeshInstanced(how, l.Mesh, s, _batch, Mathf.Min(500, l.At.Count - first), first);
+                    for (int first = 0; first < n; first += 500) Graphics.RenderMeshInstanced(how, l.Mesh, s, _batch, Mathf.Min(500, n - first), first);
                 }
             }
         }
@@ -526,21 +552,22 @@ namespace VRFPS.Urban
         /// <summary>Range chaque battant proche avec ses semblables. Portes et portails, qui cachent, se voient de partout.</summary>
         void Gather(Vector3 eye, float far)
         {
-            foreach (var l in _looks.Values) l.At.Clear();
+            foreach (var l in _looks.Values) { l.Near.Clear(); l.Distant.Clear(); }
             for (int i = 0; i < _all.Count; i++)
             {
                 var p = _all[i];
                 if (p.Bare || (p.Kind == OpeningKind.Window && (World(p.Foot) - eye).sqrMagnitude > far * far)) continue;
                 var look = LookOf(p, _state[i] == LeafState.Broken);
+                var at = look.Shadow && (World(p.Foot) - eye).sqrMagnitude < ShadowReach * ShadowReach ? look.Near : look.Distant;
                 float s = Mathf.SmoothStep(0f, 1f, _swing[i]), plane = CityPassages.Plane(p.Kind), half = p.Width * 0.5f;
                 if (p.Kind == OpeningKind.Gate)
                 {
-                    look.At.Add(Matrix4x4.TRS(World(p.At(p.Slide * s * (p.Width + 0.155f), 0f, plane)), p.Turn, Vector3.one));
+                    at.Add(Matrix4x4.TRS(World(p.At(p.Slide * s * (p.Width + 0.155f), 0f, plane)), p.Turn, Vector3.one));
                     continue;
                 }
                 float edge = p.Kind == OpeningKind.Window ? half - 0.05f : half, turn = s * (p.Kind == OpeningKind.Window ? 88f : 178f);
-                look.At.Add(Matrix4x4.TRS(World(p.At(-edge, 0f, plane)), p.Turn * Quaternion.Euler(0f, turn, 0f), Vector3.one));
-                look.At.Add(Matrix4x4.TRS(World(p.At(edge, 0f, plane)), p.Turn * Quaternion.Euler(0f, 180f - turn, 0f), Vector3.one));
+                at.Add(Matrix4x4.TRS(World(p.At(-edge, 0f, plane)), p.Turn * Quaternion.Euler(0f, turn, 0f), Vector3.one));
+                at.Add(Matrix4x4.TRS(World(p.At(edge, 0f, plane)), p.Turn * Quaternion.Euler(0f, 180f - turn, 0f), Vector3.one));
             }
         }
 

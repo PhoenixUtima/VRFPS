@@ -236,7 +236,7 @@ namespace VRFPS.EditorTools
             return c;
         }
 
-        /// <summary>Asset URP et renderer : HDR, MSAA 4x, échelle 1, ombres douces 4 cascades sur 80 m, post-traitement.</summary>
+        /// <summary>Asset URP et renderer : HDR, MSAA 4x, échelle 1, ombres douces 3 cascades sur 80 m, post-traitement.</summary>
         public static void ConfigurePipeline()
         {
             var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(UrpPath);
@@ -250,8 +250,8 @@ namespace VRFPS.EditorTools
                 Set(so, "m_MainLightShadowmapResolution", 2048);
                 Set(so, "m_AdditionalLightShadowsSupported", 0);
                 Set(so, "m_ShadowDistance", 80f);
-                Set(so, "m_ShadowCascadeCount", 4);
-                so.FindProperty("m_Cascade4Split").vector3Value = new Vector3(0.067f, 0.2f, 0.467f);
+                Set(so, "m_ShadowCascadeCount", 3); // chaque zone de plus redessine la ville : la quatrième ne se voyait pas
+                so.FindProperty("m_Cascade3Split").vector2Value = new Vector2(0.09f, 0.33f);
                 Set(so, "m_CascadeBorder", 0.2f);
                 Set(so, "m_SoftShadowsSupported", 1);
                 Set(so, "m_SoftShadowQuality", 2); // moyenne
