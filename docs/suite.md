@@ -7,7 +7,7 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 **À faire ensuite (2026-12-26) : `docs/a-faire.md`** (haut de l'écran avec boussole : lui proposer des versions d'abord ; trois corrections acceptées).
 
 ## Reprendre ici (2026-12-26, 23 h 15) : PAUSE
-**0.7.0a à 0.7.0v faites et commitées en local** (liste : `git log`, et les « FAIT 0.7.0x » de `docs/a-faire.md`). Pause du code demandée par lui (disque presque plein), puis code sur GitHub. À la reprise : **0.7.1a, 0.7.1b…**
+**0.7.0a à 0.7.0v faites et commitées en local** (liste : `git log`, et les « FAIT 0.7.0x » de `docs/a-faire.md`). Pause du code demandée par lui (disque presque plein). **Code envoyé sur GitHub le 2026-12-26 avec son accord** (étiquette `code-0.7.0`) ; ni installateur ni APK : la dernière version à télécharger reste la 0.6.9. À la reprise : **0.7.1a, 0.7.1b…**
 - **Prêt à poser, pas encore appliqué ni essayé** : les affiches des murs, `python .superpowers/a-poser/affiches.py` depuis la racine, puis `VRFPS.EditorTools.PosterBuilder.Build` dans Unity, puis essais `CityPosters` et photo en ville. C'est la 0.7.1a.
 - Avant une version à télécharger : suites complètes (pas refaites depuis la 0.6.8), jeu PC, APK, blocs de mise à jour, essais au casque et au téléphone.
 - Un seul Unity à la fois : deux ont fait manquer de mémoire au PC le 2026-12-26.
