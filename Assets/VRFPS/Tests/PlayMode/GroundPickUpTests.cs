@@ -224,6 +224,8 @@ namespace VRFPS.Tests
             var state = DroppedWeapon.StateFrom(w);
             Assert.IsTrue(ClientLoadout.PickUp(w, HandSide.Right, GripPart.Grip));
             yield return ClientHasRifleAmmo();
+            yield return WaitForConditionOrTimeOut(() => HostViewOfClientLoadout.Loadout.Value.Location(HostRifle) != null);
+            AssertOnTimeout("l'hôte n'a pas vu l'arme chez le client");
             // L'ancien porteur forge une copie et la lâche.
             Assert.IsTrue(HostLoadout.Inventory.TryAddInHand(state));
             HostLoadout.Publish();

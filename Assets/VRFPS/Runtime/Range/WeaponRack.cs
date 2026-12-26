@@ -10,7 +10,7 @@ namespace VRFPS.Range
 {
     /// <summary>
     /// Râtelier mural d'un poste (objet local, pas réseau) : un emplacement par modèle, avec une copie de l'arme
-    /// couchée sur ses crochets, canon vers la droite, armes empilées (pistolet en haut, précision en bas). Main fermée sur un emplacement → un exemplaire neuf en main
+    /// couchée sur ses crochets, canon vers la droite, sur cinq rangées ; deux armes courtes partagent une rangée. Main fermée sur un emplacement → un exemplaire neuf en main
     /// (<see cref="PlayerLoadout.TakeFromRack"/>) ; arme lâchée devant l'emplacement de son modèle → reposée
     /// (<see cref="PlayerLoadout.ReturnToRack"/>). Copie grisée quand le joueur local ne peut pas en prendre.
     /// </summary>
@@ -22,6 +22,8 @@ namespace VRFPS.Range
         public const float SlotSpacing = 0.27f;
         /// <summary>Hauteur de la poignée la plus basse.</summary>
         public const float LowestGrip = 0.61f;
+        /// <summary>Rangées : plus, la première ou la dernière arme ne serait plus à hauteur de main.</summary>
+        public const int Rows = 5;
         /// <summary>Position x locale des poignées (le canon s'étend vers +x).</summary>
         public const float GripX = -0.35f;
         /// <summary>Largeur du cadre.</summary>
@@ -44,10 +46,26 @@ namespace VRFPS.Range
         static int ModelCount => Enum.GetValues(typeof(WeaponId)).Length;
 
         /// <summary>
-        /// Emplacements standards : poignées l'une au-dessus de l'autre en <see cref="GripX"/>, de
-        /// <see cref="LowestGrip"/> vers le haut (mitraillette en bas, pistolet en haut), armes couchées canon vers +x,
-        /// profil vers le tireur (côté −z local).
+        /// Poignée d'une arme, dans le repère du râtelier : la plupart en <see cref="GripX"/>, le fusil à droite du pistolet, la carabine à
+        /// droite de la mitraillette. Armes couchées canon vers +x, profil vers le tireur (côté −z local).
         /// </summary>
+        public static Vector3 GripOf(WeaponId w)
+        {
+            var (row, x) = w switch
+            {
+                WeaponId.Pistol => (0, GripX),
+                WeaponId.Rifle => (0, 0.18f),
+                WeaponId.Dmr => (1, GripX),
+                WeaponId.Shotgun => (2, GripX),
+                WeaponId.Sniper => (3, GripX),
+                WeaponId.Smg => (4, GripX),
+                WeaponId.Carbine => (4, 0.33f),
+                _ => throw new ArgumentOutOfRangeException(nameof(w), w, "arme sans place au râtelier"),
+            };
+            return new Vector3(x, LowestGrip + (Rows - 1 - row) * SlotSpacing, 0f);
+        }
+
+        /// <summary>Emplacements, un par arme.</summary>
         public void CreateSlots()
         {
             int n = ModelCount;
@@ -56,7 +74,7 @@ namespace VRFPS.Range
             {
                 var s = new GameObject($"Slot {(WeaponId)i}").transform;
                 s.SetParent(transform, false);
-                s.localPosition = new Vector3(GripX, LowestGrip + (n - 1 - i) * SlotSpacing, 0f);
+                s.localPosition = GripOf((WeaponId)i);
                 s.localRotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
                 Slots[i] = s;
             }

@@ -244,6 +244,17 @@ namespace VRFPS.Net
             _headSkin.shadowCastingMode = self;
         }
 
+        /// <summary>Glace du magasin : chez soi, la tête n'est visible que dans la glace.</summary>
+        public void InMirror(bool on)
+        {
+            if (_renderers == null || !_renderers[(int)Part.Head] || !_avatar.IsOwner) return;
+            var how = on ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+            _renderers[(int)Part.Helmet].shadowCastingMode = how;
+            _renderers[(int)Part.Head].shadowCastingMode = how;
+            _renderers[(int)Part.Neck].shadowCastingMode = how;
+            if (_headSkin) _headSkin.shadowCastingMode = how;
+        }
+
         /// <summary>Habille du bon combattant, au détail qui convient à la distance.</summary>
         void Wear()
         {

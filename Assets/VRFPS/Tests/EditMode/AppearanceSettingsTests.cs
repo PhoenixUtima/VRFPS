@@ -20,7 +20,8 @@ namespace VRFPS.Tests
             Assert.AreEqual((int)SettingId.OutfitColor + 1, (int)SettingId.Helmet);
             Assert.AreEqual((int)SettingId.Helmet + 1, (int)SettingId.BodyShown);
             Assert.AreEqual((int)SettingId.BodyShown + 1, (int)SettingId.Figure);
-            Assert.AreEqual((int)SettingId.Immersion + 1, SessionValues.Count);
+            Assert.AreEqual((int)SettingId.Voice + 1, SessionValues.Count);
+            Assert.IsFalse(VoiceRules.OpensMic((VoiceChoice)SessionValues.Defaults.Get(SettingId.Voice)), "micro éteint tant qu'on ne l'allume pas");
             Assert.IsTrue(SessionRules.IsPersonal(SettingId.Immersion));
             Assert.AreEqual(0, SessionValues.Defaults.Get(SettingId.Immersion), "rien au casque sans l'avoir demandé");
             Assert.IsFalse(SessionRules.IsPersonal(SettingId.Weather), "la météo est à l'hôte");

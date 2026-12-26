@@ -8,7 +8,7 @@ namespace VRFPS.Core
         Suppressor }
     /// <summary>Safe = cran de sécurité du sélecteur A (ajouté en dernier : les octets déjà publiés ne bougent pas).</summary>
     public enum FireMode : byte { Semi, Burst, Auto, Safe }
-    public enum WeaponId : byte { Pistol, Rifle, Shotgun, Sniper, Smg }
+    public enum WeaponId : byte { Pistol, Rifle, Shotgun, Sniper, Smg, Dmr, Carbine }
     /// <summary>Type de munition : un bac par type ; plusieurs armes pourront partager un type.</summary>
     /// <summary>
     /// Sorte de chargeur (ou de cartouche à l'unité pour les quatre premières). Plusieurs chargeurs peuvent prendre la même cartouche

@@ -1589,6 +1589,8 @@ GameObject:
   - component: {fileID: 3170438845454258844}
   - component: {fileID: 5771638974921880643}
   - component: {fileID: 1774188598658570398}
+  - component: {fileID: 2816520271804187810}
+  - component: {fileID: 3050784498967287818}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -1706,6 +1708,8 @@ MonoBehaviour:
   - {fileID: 7673032722841679947, guid: 0a3d323f2b630b74f9f77d26d79dd568, type: 3}
   - {fileID: 1784764574865691662, guid: b8957e3dd0e067b47aa2f3ff0f592a5a, type: 3}
   - {fileID: 4203580071084125014, guid: b9081a5d47756774289e60568f470481, type: 3}
+  - {fileID: 1518828499251645517, guid: 3a8af2535c4a56c49a30932843658fff, type: 3}
+  - {fileID: 7442679380187743485, guid: 14f2638bef4d1cc4eaef0ee8304cea5e, type: 3}
 --- !u!114 &7782140486827021866
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2131,6 +2135,32 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 009f7f92d7cd4824694c259674f3c696, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.PlayerBoards
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &2816520271804187810
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 871e91fbaa882204cbb767d9435bd6f2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Shop.PlayerStyle
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &3050784498967287818
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8226706315450110393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e5d871c75fe4e447893195542cf763b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Voice.PlayerVoice
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &8501050505238767569
 GameObject:

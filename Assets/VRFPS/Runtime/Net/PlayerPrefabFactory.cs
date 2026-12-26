@@ -51,6 +51,8 @@ namespace VRFPS.Net
             root.AddComponent<PlayerGrenades>();
             root.AddComponent<PlayerCare>();
             root.AddComponent<PlayerBoards>();
+            root.AddComponent<VRFPS.Shop.PlayerStyle>();
+            root.AddComponent<VRFPS.Voice.PlayerVoice>();
 #if UNITY_EDITOR
             body.LoadMeshesFromAssets();
 #endif

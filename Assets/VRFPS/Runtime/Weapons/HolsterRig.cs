@@ -186,6 +186,7 @@ namespace VRFPS.Weapons
                     s = new Shown { View = WeaponDisplay.BuildCopy(prefab, _mount ? _mount.Prefabs : null, slot, transform, false), Slot = slot };
                     s.View.name = "Holstered " + prefab.name;
                     s.View.Item = entry.Item;
+                    VRFPS.Shop.PlayerStyle.Dress(this, s.View);
                     _shown[entry.Item] = s;
                 }
                 var pose = HolsterLayout.WeaponPose(loc, prefab.GripPoint ? prefab.GripPoint.localPosition : Vector3.zero,

@@ -1,0 +1,148 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace VRFPS.Core
+{
+    public enum GoodsKind : byte { Weapon, Kit, Colors, Pattern }
+
+    /// <summary>Une chose à vendre. <see cref="Id"/> est écrit dans la progression du joueur : ne jamais le changer.</summary>
+    public sealed class Goods
+    {
+        public string Id { get; }
+        public string Name { get; }
+        /// <summary>Ce qu'on y gagne, en une ligne.</summary>
+        public string About { get; }
+        public GoodsKind Kind { get; }
+        public int Price { get; }
+        /// <summary>Arme, ou numéro du lot de teintes ou du motif.</summary>
+        public byte What { get; }
+
+        public Goods(string id, string name, string about, GoodsKind kind, int price, byte what = 0) =>
+            (Id, Name, About, Kind, Price, What) = (id, name, about, kind, price, what);
+    }
+
+    /// <summary>Équipement de départ : ce qu'on reçoit en plus du pistolet et de son chargeur. De petites choses : personne ne part gagnant.</summary>
+    public readonly struct StartKit
+    {
+        public readonly byte Magazines, Bandages, Plates, Grenades, Smokes, Planks;
+        public StartKit(byte magazines = 0, byte bandages = 0, byte plates = 0, byte grenades = 0, byte smokes = 0, byte planks = 0) =>
+            (Magazines, Bandages, Plates, Grenades, Smokes, Planks) = (magazines, bandages, plates, grenades, smokes, planks);
+    }
+
+    /// <summary>Magasin : prix, gains d'une partie, teintes et motifs.</summary>
+    public static class ShopRules
+    {
+        public static readonly Goods[] All =
+        {
+            new Goods("arme-carabine", "Carabine courte", "Plus maniable, moins forte de loin", GoodsKind.Weapon, 700, (byte)WeaponId.Carbine),
+            new Goods("arme-semi", "Fusil semi-automatique", "Canon long, un coup à la fois", GoodsKind.Weapon, 900, (byte)WeaponId.Dmr),
+            new Goods("depart-tireur", "Tireur", "Deux chargeurs de pistolet de plus", GoodsKind.Kit, 150),
+            new Goods("depart-soigneur", "Soigneur", "Deux bandages", GoodsKind.Kit, 250),
+            new Goods("depart-eclaireur", "Éclaireur", "Deux fumigènes", GoodsKind.Kit, 250),
+            new Goods("depart-bricoleur", "Bricoleur", "Six planches", GoodsKind.Kit, 250),
+            new Goods("depart-blinde", "Blindé", "Une plaque", GoodsKind.Kit, 400),
+            new Goods("depart-artificier", "Artificier", "Une grenade", GoodsKind.Kit, 400),
+            new Goods("teintes-terre", "Teintes de terre", "Sable, brun, rouille, ocre", GoodsKind.Colors, 100, 1),
+            new Goods("teintes-vives", "Teintes vives", "Rouge, orange, jaune, bleu, violet, rose", GoodsKind.Colors, 200, 2),
+            new Goods("teintes-metal", "Métaux", "Bronze, acier, laiton, or", GoodsKind.Colors, 500, 3),
+            new Goods("motif-taches", "Taches", "Camouflage à grosses taches", GoodsKind.Pattern, 200, 1),
+            new Goods("motif-numerique", "Numérique", "Camouflage à petits carrés", GoodsKind.Pattern, 250, 2),
+            new Goods("motif-tigre", "Tigre", "Rayures irrégulières", GoodsKind.Pattern, 300, 3),
+            new Goods("motif-eclats", "Éclats", "Grands triangles", GoodsKind.Pattern, 300, 4),
+            new Goods("motif-usure", "Usure", "Peinture écaillée sur le métal", GoodsKind.Pattern, 150, 5),
+        };
+
+        public static Goods Find(string id)
+        {
+            foreach (var g in All) if (g.Id == id) return g;
+            return null;
+        }
+
+        /// <summary>Article qui donne cette arme ; null : elle est à tout le monde.</summary>
+        public static Goods Selling(WeaponId w)
+        {
+            foreach (var g in All) if (g.Kind == GoodsKind.Weapon && g.What == (byte)w) return g;
+            return null;
+        }
+
+        public static bool HasWeapon(Progress p, WeaponId w) => !(Selling(w) is Goods g) || p.Owns(g.Id);
+
+        public static StartKit KitOf(string id) => id switch
+        {
+            "depart-tireur" => new StartKit(magazines: 2),
+            "depart-soigneur" => new StartKit(bandages: 2),
+            "depart-eclaireur" => new StartKit(smokes: 2),
+            "depart-bricoleur" => new StartKit(planks: 6),
+            "depart-blinde" => new StartKit(plates: 1),
+            "depart-artificier" => new StartKit(grenades: 1),
+            _ => default,
+        };
+
+        // ---------- Gains ----------
+
+        public const int PerKill = 10, PerWave = 12, ForWinning = 40, PerMinute = 3, MostPerMatch = 400;
+        /// <summary>Une partie quittée tout de suite ne rapporte rien.</summary>
+        public const float LeastSeconds = 45f;
+
+        /// <summary>Points d'une manche finie : adversaires abattus, vagues tenues, temps joué, victoire. Perdre rapporte aussi.</summary>
+        public static int Earned(int kills, int waves, bool won, float seconds)
+        {
+            if (seconds < LeastSeconds) return 0;
+            int minutes = Mathf.Min(20, Mathf.FloorToInt(seconds / 60f));
+            return Mathf.Min(MostPerMatch, Mathf.Max(0, kills) * PerKill + Mathf.Max(0, waves) * PerWave + minutes * PerMinute + (won ? ForWinning : 0));
+        }
+
+        // ---------- Peinture ----------
+
+        /// <summary>Teintes, dans l'ordre de <see cref="PaintJob.Color"/> ; la première, 0, est « d'origine ». Toujours ajouter à la fin.</summary>
+        static readonly (string name, Color color, byte pack, float metal)[] Colors =
+        {
+            ("D'origine", Color.white, 0, 0f),
+            ("Noir", new Color(0.035f, 0.037f, 0.04f), 0, 0f), ("Gris", new Color(0.24f, 0.25f, 0.26f), 0, 0f), ("Olive", new Color(0.17f, 0.19f, 0.09f), 0, 0f),
+            ("Blanc cassé", new Color(0.72f, 0.71f, 0.66f), 0, 0f),
+            ("Sable", new Color(0.52f, 0.42f, 0.27f), 1, 0f), ("Brun", new Color(0.20f, 0.12f, 0.07f), 1, 0f), ("Rouille", new Color(0.36f, 0.13f, 0.05f), 1, 0f), ("Ocre", new Color(0.50f, 0.30f, 0.08f), 1, 0f),
+            ("Rouge", new Color(0.50f, 0.03f, 0.03f), 2, 0f), ("Orange", new Color(0.75f, 0.22f, 0.02f), 2, 0f), ("Jaune", new Color(0.78f, 0.55f, 0.03f), 2, 0f),
+            ("Bleu", new Color(0.03f, 0.12f, 0.42f), 2, 0f), ("Violet", new Color(0.20f, 0.05f, 0.34f), 2, 0f), ("Rose", new Color(0.72f, 0.20f, 0.38f), 2, 0f),
+            ("Bronze", new Color(0.36f, 0.22f, 0.11f), 3, 1f), ("Acier", new Color(0.56f, 0.57f, 0.58f), 3, 1f), ("Laiton", new Color(0.66f, 0.52f, 0.24f), 3, 1f), ("Or", new Color(0.90f, 0.66f, 0.20f), 3, 1f),
+        };
+
+        static readonly string[] Patterns = { "Uni", "Taches", "Numérique", "Tigre", "Éclats", "Usure" };
+
+        public static int ColorCount => Colors.Length;
+        public static int PatternCount => Patterns.Length;
+        public static string ColorName(int c) => Colors[Mathf.Clamp(c, 0, Colors.Length - 1)].name;
+        public static Color ColorOf(int c) => Colors[Mathf.Clamp(c, 0, Colors.Length - 1)].color;
+        public static byte PackOf(int c) => Colors[Mathf.Clamp(c, 0, Colors.Length - 1)].pack;
+        public static float Metal(int c) => Colors[Mathf.Clamp(c, 0, Colors.Length - 1)].metal;
+        public static string PatternName(int p) => Patterns[Mathf.Clamp(p, 0, Patterns.Length - 1)];
+        public static string ZoneName(PaintZone z) => z switch { PaintZone.Body => "Corps", PaintZone.Guard => "Avant", PaintZone.Stock => "Crosse", _ => "Chargeur" };
+
+        static bool Has(Progress p, GoodsKind kind, int what)
+        {
+            if (what == 0) return true;
+            foreach (var g in All) if (g.Kind == kind && g.What == what) return p.Owns(g.Id);
+            return false;
+        }
+
+        /// <summary>Teinte à lui : celles de base sont à tout le monde.</summary>
+        public static bool HasColor(Progress p, int c) => c >= 0 && c < Colors.Length && Has(p, GoodsKind.Colors, Colors[c].pack);
+        public static bool HasPattern(Progress p, int n) => n >= 0 && n < Patterns.Length && Has(p, GoodsKind.Pattern, n);
+
+        /// <summary>Peinture venue d'une autre machine, ou d'une version plus récente : ce qu'on ne connaît pas redevient d'origine.</summary>
+        public static PaintJob Clean(PaintJob job)
+        {
+            for (int z = 0; z < PaintJob.Zones; z++)
+            {
+                var zone = (PaintZone)z;
+                int c = job.Color(zone), n = job.Pattern(zone);
+                if (c >= Colors.Length || n >= Patterns.Length) job = job.With(zone, c >= Colors.Length ? 0 : c, n >= Patterns.Length ? 0 : n);
+            }
+            return job;
+        }
+
+        public static IEnumerable<Goods> Of(GoodsKind kind)
+        {
+            foreach (var g in All) if (g.Kind == kind) yield return g;
+        }
+    }
+}

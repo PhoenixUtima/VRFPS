@@ -15,10 +15,10 @@ namespace VRFPS.EditorTools
         /// Carabine moderne aux proportions d'une vraie M4 (docs/da/recherche-realisme.md) : 84 cm crosse sortie, canon de 37 cm, boîtier
         /// de 20 cm, axe de crosse dans l'axe du canon ; garde-main flottant à fentes, rail continu, crosse évidée réglable. Dessin à nous.
         /// </summary>
-        static void Rifle(MeshKit k, MeshKit ir, MeshKit handle, Dims d)
+        static void Rifle(MeshKit k, MeshKit ir, MeshKit handle, Dims d, float guardEnd = 0.405f)
         {
             float by = d.BoreY;
-            const float rear = -0.080f, front = 0.127f, guardEnd = 0.405f;
+            const float rear = -0.080f, front = 0.127f;
 
             // Carcasse supérieure : fenêtre d'éjection, déflecteur, assistance de fermeture inclinée.
             RifleUpper(k, rear, front);
@@ -85,10 +85,11 @@ namespace VRFPS.EditorTools
                 k.Cylinder(Steel, new Vector3(-0.0190f, 0.0440f, front + 0.010f + i * 0.014f), AlongX, 0.0026f, 0f, 0.0380f, 0.0005f, 12);
 
             // Canon : épais sous le garde-main, tube de gaz, gorge, bouche filetée, cache-flamme à fentes.
-            float mz = d.MuzzleZ;
-            k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(front - 0.002f, 0f), V(front - 0.002f, 0.0125f), V(0.160f, 0.0125f), V(0.164f, 0.0092f), V(0.330f, 0.0092f),
-                V(0.330f, 0.0135f), V(0.352f, 0.0135f), V(0.352f, 0.0088f), V(0.432f, 0.0088f), V(0.435f, 0.0076f), V(0.462f, 0.0076f), V(0.465f, 0.0092f), V(0.492f, 0.0092f), V(0.494f, 0.0070f), V(0.499f, 0.0070f), V(0.499f, 0f) }, 24);
-            k.Cylinder(Steel, new Vector3(0f, by + 0.0150f, 0f), default, 0.0024f, front, 0.340f, 0.0004f, 12);
+            float mz = d.MuzzleZ, gas = guardEnd - 0.075f; // emprunt de gaz, sous le garde-main
+            int round = guardEnd > 0.5f ? 20 : 24; // canon long : quelques facettes de moins, pour rester sous 15 000 triangles
+            k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(front - 0.002f, 0f), V(front - 0.002f, 0.0125f), V(0.160f, 0.0125f), V(0.164f, 0.0092f), V(gas, 0.0092f),
+                V(gas, 0.0135f), V(gas + 0.022f, 0.0135f), V(gas + 0.022f, 0.0088f), V(guardEnd + 0.027f, 0.0088f), V(guardEnd + 0.030f, 0.0076f), V(mz - 0.071f, 0.0076f), V(mz - 0.068f, 0.0092f), V(mz - 0.041f, 0.0092f), V(mz - 0.039f, 0.0070f), V(mz - 0.034f, 0.0070f), V(mz - 0.034f, 0f) }, round);
+            k.Cylinder(Steel, new Vector3(0f, by + 0.0150f, 0f), default, 0.0024f, front, gas + 0.010f, 0.0004f, 8);
             k.Lathe(Steel, new Vector3(0f, by, 0f), default, new[] { V(mz - 0.0400f, 0f), V(mz - 0.0400f, 0.0092f), V(mz - 0.0385f, 0.0108f), V(mz - 0.0020f, 0.0108f), V(mz, 0.0096f), V(mz, 0.0058f), V(mz - 0.026f, 0.0058f), V(mz - 0.026f, 0f) }, 28, 40f);
             for (int i = 0; i < 6; i++) // fentes du cache-flamme : rien dessous, pour ne pas soulever la poussière
             {

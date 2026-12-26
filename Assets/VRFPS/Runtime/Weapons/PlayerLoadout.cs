@@ -184,6 +184,7 @@ namespace VRFPS.Weapons
             if (TryGetComponent<PlayerCare>(out var care)) care.ServerStartKit();
             if (TryGetComponent<PlayerBoards>(out var boards)) boards.ServerStartKit();
             StartKitRpc((byte)main, (byte)optic, suppressed);
+            if (TryGetComponent<VRFPS.Shop.PlayerStyle>(out var style)) style.ServerStartKit();
             if (!mags || main == WeaponId.Pistol) return;
             var ammo = WeaponCatalog.Get(main).Ammo;
             if (ammo == AmmoType.Shell12) mags.ServerGiveShells(BandolierLayout.Capacity);
@@ -242,8 +243,9 @@ namespace VRFPS.Weapons
             + (IsSpawned ? DroppedWeapon.CountOf(NetworkManager, OwnerClientId, model) : 0);
 
         /// <summary>Limite d'exemplaires pas atteinte et une main libre (les étuis pleins n'empêchent pas de tenir).</summary>
-        public bool CanTakeFromRack(WeaponId model) =>
-            RackRules.CanTake(CopiesOf(model), CopyLimit, HandFree(HandSide.Left) || HandFree(HandSide.Right));
+        public bool CanTakeFromRack(WeaponId model) => RoomFor(model) && ShopRules.HasWeapon(VRFPS.Shop.ProgressFile.Now, model);
+
+        bool RoomFor(WeaponId model) => RackRules.CanTake(CopiesOf(model), CopyLimit, HandFree(HandSide.Left) || HandFree(HandSide.Right));
 
         /// <summary>Propriétaire : prend un exemplaire neuf au râtelier, en main par la poignée.</summary>
         public bool TakeFromRack(WeaponId model, HandSide hand)
@@ -285,7 +287,7 @@ namespace VRFPS.Weapons
         /// </summary>
         public bool TakeFromBag(BagItem item, HandSide hand)
         {
-            if (!IsOwner || item.Kind != BagKind.Weapon || !HandFree(hand) || !CanTakeFromRack(item.Model)) return false;
+            if (!IsOwner || item.Kind != BagKind.Weapon || !HandFree(hand) || !RoomFor(item.Model)) return false;
             var state = WeaponState.CreateDefault(Ids.Next(), WeaponCatalog.Get(item.Model));
             state.Optic = item.Optic;
             state.RailPos = item.RailPos;

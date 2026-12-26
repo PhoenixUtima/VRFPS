@@ -29,6 +29,7 @@ namespace VRFPS.Core
             WeaponId.Rifle => Optic.RedDot,
             WeaponId.Shotgun => Optic.Holo,
             WeaponId.Sniper => Optic.Scope8x,
+            WeaponId.Dmr => Optic.Scope4x,
             _ => Optic.None,
         };
     }

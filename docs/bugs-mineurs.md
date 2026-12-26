@@ -59,3 +59,4 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 - 2026-12-25 (0.3.8) : sur une tablette 4:3, la barre de la page « Boutons » recouvre TIRER G.
 - 2026-12-25 (0.3.9) : chaque machine calcule le vol d'une grenade ; deux joueurs peuvent la voir finir à des endroits un peu différents. L'hôte seul blesse.
 - 2026-12-25 (0.3.9) : la fumée du fumigène se coupe net là où elle touche le sol.
+- 2026-12-26 (tests) : `GroundPickUpTests.PickedByOther_FormerCarrierCannotDropIt` a échoué une fois machine chargée ; corrigé, l'essai attend maintenant que l'hôte ait reçu l'inventaire du client.

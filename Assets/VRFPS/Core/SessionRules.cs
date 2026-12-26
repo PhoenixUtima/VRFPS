@@ -17,18 +17,20 @@ namespace VRFPS.Core
         // Temps qu'il fait (hôte) : pris en compte à la prochaine ville.
         Weather,
         // Rendu caméra au casque : propre à chaque joueur, changé à tout moment.
-        Immersion
+        Immersion,
+        // Voix de proximité : propre à chaque joueur ; micro éteint au départ.
+        Voice
     }
 
     /// <summary>Valeurs de tous les réglages, un octet chacun, toujours bornées.</summary>
     public readonly struct SessionValues : IEquatable<SessionValues>
     {
-        public const int Count = (int)SettingId.Immersion + 1;
+        public const int Count = (int)SettingId.Voice + 1;
 
         // Pas de tableau : la structure reste une valeur copiable sans allocation (NetworkVariable).
         readonly byte _time, _casings, _mode, _pistol, _rifle, _sniper, _shells, _dropped, _delay, _copies, _optics, _bots, _map, _left,
             _chestHeight, _chestDistance, _chestReach, _thighHeight, _thighSide, _thighReach, _beltHeight, _beltSide, _beltReach,
-            _outfit, _helmet, _bodyShown, _figure, _weather, _immersion;
+            _outfit, _helmet, _bodyShown, _figure, _weather, _immersion, _voice;
 
         SessionValues(byte[] v)
         {
@@ -36,7 +38,7 @@ namespace VRFPS.Core
             _dropped = v[7]; _delay = v[8]; _copies = v[9]; _optics = v[10]; _bots = v[11]; _map = v[12]; _left = v[13];
             _chestHeight = v[14]; _chestDistance = v[15]; _chestReach = v[16]; _thighHeight = v[17]; _thighSide = v[18]; _thighReach = v[19];
             _beltHeight = v[20]; _beltSide = v[21]; _beltReach = v[22];
-            _outfit = v[23]; _helmet = v[24]; _bodyShown = v[25]; _figure = v[26]; _weather = v[27]; _immersion = v[28];
+            _outfit = v[23]; _helmet = v[24]; _bodyShown = v[25]; _figure = v[26]; _weather = v[27]; _immersion = v[28]; _voice = v[29];
         }
 
         public static SessionValues Defaults
@@ -90,6 +92,7 @@ namespace VRFPS.Core
                 case SettingId.Figure: return _figure;
                 case SettingId.Weather: return _weather;
                 case SettingId.Immersion: return _immersion;
+                case SettingId.Voice: return _voice;
                 default: return 0;
             }
         }
@@ -138,6 +141,7 @@ namespace VRFPS.Core
         static readonly string[] BodyShownNames = { "Corps entier", "Mains seules" };
         static readonly string[] FigureNames = { "Homme", "Femme" };
         /// <summary>Rendu caméra au casque : aucun par défaut, il peut gêner certains.</summary>
+        static readonly string[] VoiceNames = { "Sans voix", "Éteint, j'écoute", "En appuyant", "Toujours" };
         public static readonly string[] ImmersionNames = { "Net", "Léger", "Complet" };
 
         static string[] Names(SettingId id)
@@ -158,6 +162,7 @@ namespace VRFPS.Core
                 case SettingId.Figure: return FigureNames;
                 case SettingId.Weather: return WeatherRules.Names;
                 case SettingId.Immersion: return ImmersionNames;
+                case SettingId.Voice: return VoiceNames;
                 default: return null;
             }
         }
@@ -242,6 +247,7 @@ namespace VRFPS.Core
                 case SettingId.ThighReach: return 10;  // 20 cm, HolsterLayout.ThighReach
                 case SettingId.BeltSide: return 18;    // cartouchière sur la hanche, côté main faible
                 case SettingId.BeltReach: return 6;    // 12 cm
+                case SettingId.Voice: return (int)VoiceChoice.Listen; // on entend les autres, micro éteint
                 case SettingId.Helmet: return 1;       // casque porté ; tenue kaki (0), corps entier (0)
                 default: return 0;
             }
@@ -289,7 +295,8 @@ namespace VRFPS.Core
                 case SettingId.BodyShown:
                 case SettingId.Figure:
                 case SettingId.Weather:
-                case SettingId.Immersion: return true;
+                case SettingId.Immersion:
+                case SettingId.Voice: return true;
                 default: return false;
             }
         }
@@ -330,6 +337,7 @@ namespace VRFPS.Core
                 case SettingId.Figure: return "Silhouette";
                 case SettingId.Weather: return "Météo";
                 case SettingId.Immersion: return "Caméra au casque";
+                case SettingId.Voice: return "Micro";
                 default: return id.ToString();
             }
         }

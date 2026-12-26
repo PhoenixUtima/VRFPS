@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace VRFPS.Core
+{
+    /// <summary>Zones d'une arme qui se peignent.</summary>
+    public enum PaintZone : byte { Body, Guard, Stock, Magazine }
+
+    /// <summary>Peinture d'une arme : une teinte et un motif par zone. Tient dans un nombre, qui passe sur le réseau. 0 : d'origine.</summary>
+    public readonly struct PaintJob : IEquatable<PaintJob>
+    {
+        public const int Zones = 4;
+        /// <summary>Un octet par zone : teinte sur 5 bits (0 : d'origine), motif sur 3.</summary>
+        public readonly uint Raw;
+        public PaintJob(uint raw) => Raw = raw;
+
+        public int Color(PaintZone z) => (int)(Raw >> ((int)z * 8)) & 31;
+        public int Pattern(PaintZone z) => (int)(Raw >> ((int)z * 8 + 5)) & 7;
+        public bool Bare => Raw == 0;
+
+        public PaintJob With(PaintZone z, int color, int pattern)
+        {
+            int shift = (int)z * 8;
+            uint one = color <= 0 ? 0u : (uint)((color & 31) | ((pattern & 7) << 5));
+            return new PaintJob((Raw & ~(255u << shift)) | (one << shift));
+        }
+
+        public bool Equals(PaintJob o) => Raw == o.Raw;
+        public override bool Equals(object o) => o is PaintJob p && Equals(p);
+        public override int GetHashCode() => (int)Raw;
+    }
+
+    /// <summary>
+    /// Ce que le joueur a gagné sur cet appareil : points, achats, équipement de départ, peintures. Un texte simple, une ligne par chose. Une ligne
+    /// qu'une version ne connaît pas est gardée telle quelle : rien ne se perd en changeant de version, dans un sens ou dans l'autre.
+    /// </summary>
+    public sealed class Progress
+    {
+        const string Title = "VRFPS progression";
+        /// <summary>À augmenter si le sens d'une ligne change ; jamais pour un simple ajout.</summary>
+        public const int Version = 1;
+        public const int MostPoints = 9999999;
+
+        readonly SortedSet<string> _owned = new SortedSet<string>(StringComparer.Ordinal);
+        readonly SortedDictionary<string, uint> _paints = new SortedDictionary<string, uint>(StringComparer.Ordinal);
+        readonly List<string> _unknown = new List<string>();
+
+        public int Points { get; private set; }
+        /// <summary>Gagnés depuis le début, dépensés ou non.</summary>
+        public int Earned { get; private set; }
+        public int Matches { get; private set; }
+        /// <summary>Équipement de départ choisi ; vide : celui de tout le monde.</summary>
+        public string Kit { get; private set; } = "";
+        public IReadOnlyCollection<string> Owned => _owned;
+
+        public bool Owns(string id) => _owned.Contains(id);
+
+        public void Earn(int points)
+        {
+            Matches++;
+            if (points <= 0) return;
+            Points = Math.Min(MostPoints, Points + points);
+            Earned = Math.Min(MostPoints, Earned + points);
+        }
+
+        /// <summary>Faux : déjà à lui, ou pas assez de points.</summary>
+        public bool Buy(string id, int price)
+        {
+            if (string.IsNullOrEmpty(id) || price < 0 || Owns(id) || Points < price) return false;
+            Points -= price;
+            _owned.Add(id);
+            return true;
+        }
+
+        public bool Choose(string kit)
+        {
+            if (!string.IsNullOrEmpty(kit) && !Owns(kit)) return false;
+            Kit = kit ?? "";
+            return true;
+        }
+
+        /// <summary>Les armes sont rangées par nom : leur ordre peut changer d'une version à l'autre.</summary>
+        public PaintJob Paint(string weapon) => new PaintJob(_paints.TryGetValue(weapon, out var raw) ? raw : 0u);
+
+        public void SetPaint(string weapon, PaintJob job)
+        {
+            if (job.Bare) _paints.Remove(weapon); else _paints[weapon] = job.Raw;
+        }
+
+        // ---------- Texte ----------
+
+        public string Write()
+        {
+            var b = new StringBuilder();
+            b.Append(Title).Append(' ').Append(Version).Append('\n');
+            Line(b, "points", Points);
+            Line(b, "gagnes", Earned);
+            Line(b, "parties", Matches);
+            if (Kit != "") b.Append("depart=").Append(Kit).Append('\n');
+            foreach (var id in _owned) b.Append("achat=").Append(id).Append('\n');
+            foreach (var p in _paints) b.Append("peinture=").Append(p.Key).Append(':').Append(p.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            foreach (var l in _unknown) b.Append(l).Append('\n');
+            uint sum = Sum(b.ToString()); // avant d'écrire la dernière ligne
+            return b.Append("fin=").Append(sum.ToString(CultureInfo.InvariantCulture)).Append('\n').ToString();
+        }
+
+        static void Line(StringBuilder b, string key, int value) => b.Append(key).Append('=').Append(value.ToString(CultureInfo.InvariantCulture)).Append('\n');
+
+        /// <summary>Repère un fichier abîmé ou coupé en route (panne de courant).</summary>
+        static uint Sum(string text)
+        {
+            uint h = 2166136261;
+            foreach (char c in text) unchecked { h = (h ^ c) * 16777619; }
+            return h;
+        }
+
+        /// <summary>Null : ce texte n'est pas une progression entière.</summary>
+        public static Progress Read(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            text = text.Replace("\r\n", "\n");
+            int end = text.LastIndexOf("\nfin=", StringComparison.Ordinal);
+            if (!text.StartsWith(Title + " ", StringComparison.Ordinal) || end < 0) return null;
+            var body = text.Substring(0, end + 1);
+            if (!uint.TryParse(text.Substring(end + 5).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out uint sum) || sum != Sum(body)) return null;
+            var p = new Progress();
+            bool first = true;
+            foreach (var line in body.Split('\n'))
+            {
+                if (first) { first = false; continue; }
+                if (line == "") continue;
+                int eq = line.IndexOf('=');
+                var key = eq < 0 ? line : line.Substring(0, eq);
+                var value = eq < 0 ? "" : line.Substring(eq + 1);
+                switch (key)
+                {
+                    case "points": p.Points = Number(value); break;
+                    case "gagnes": p.Earned = Number(value); break;
+                    case "parties": p.Matches = Number(value); break;
+                    case "depart": p.Kit = value; break;
+                    case "achat": if (value != "") p._owned.Add(value); break;
+                    case "peinture":
+                        int at = value.LastIndexOf(':');
+                        if (at > 0 && uint.TryParse(value.Substring(at + 1), NumberStyles.None, CultureInfo.InvariantCulture, out uint raw)) p._paints[value.Substring(0, at)] = raw;
+                        break;
+                    default: p._unknown.Add(line); break;
+                }
+            }
+            return p;
+        }
+
+        static int Number(string s) => int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? Math.Min(n, MostPoints) : 0;
+    }
+}

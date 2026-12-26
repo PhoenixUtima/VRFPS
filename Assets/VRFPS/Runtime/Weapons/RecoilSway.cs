@@ -43,11 +43,11 @@ namespace VRFPS.Weapons
         /// <summary>Levée d'un coup isolé, arme tenue à deux mains (degrés).</summary>
         public static float KickDeg(WeaponId id) => id switch
         {
-            WeaponId.Pistol => 2.6f, WeaponId.Rifle => 1.1f, WeaponId.Shotgun => 7f, WeaponId.Smg => 0.75f, _ => 5.5f,
+            WeaponId.Pistol => 2.6f, WeaponId.Rifle => 1.1f, WeaponId.Shotgun => 7f, WeaponId.Smg => 0.75f, WeaponId.Carbine => 1.2f, WeaponId.Dmr => 2.1f, _ => 5.5f,
         };
 
         /// <summary>Recul de l'arme vers l'épaule pour un coup (m).</summary>
-        static float BackM(WeaponId id) => id switch { WeaponId.Pistol => 0.012f, WeaponId.Rifle => 0.010f, WeaponId.Smg => 0.007f, _ => 0.030f };
+        static float BackM(WeaponId id) => id switch { WeaponId.Pistol => 0.012f, WeaponId.Rifle => 0.010f, WeaponId.Smg => 0.007f, WeaponId.Carbine => 0.010f, WeaponId.Dmr => 0.014f, _ => 0.030f };
 
         public static float Factor(WeaponSpec spec, bool twoHanded) =>
             twoHanded ? 1f : spec.LongGun && spec.Id != WeaponId.Smg ? OneHandLongGunFactor : OneHandFactor;

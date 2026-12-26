@@ -194,6 +194,7 @@ namespace VRFPS.EditorTools
             BuildRacks(root);
             BuildLockers(root);
             BuildLobby(root);
+            ShopBuilder.Build(root);
         }
 
         /// <summary>
@@ -306,7 +307,7 @@ namespace VRFPS.EditorTools
         static void BuildRacks(Transform parent)
         {
             int n = System.Enum.GetValues(typeof(WeaponId)).Length;
-            float width = WeaponRack.Width, top = WeaponRack.LowestGrip + (n - 1) * WeaponRack.SlotSpacing + 0.3f;
+            float width = WeaponRack.Width, top = WeaponRack.LowestGrip + (WeaponRack.Rows - 1) * WeaponRack.SlotSpacing + 0.3f;
             const float panelZ = 0.1f, panelBottom = 0.4f;
             var k = new MeshKit();
             k.Box(0, new Vector3(0f, 0.03f, 0.05f), new Vector3(width, 0.06f, 0.36f), 0.006f);                   // socle
@@ -315,11 +316,15 @@ namespace VRFPS.EditorTools
             k.Box(0, new Vector3(0f, (top + panelBottom) * 0.5f, panelZ + 0.02f), new Vector3(width - 0.05f, top - panelBottom, 0.02f), 0.002f); // panneau
             for (int i = 0; i < n; i++)
             {
-                float y = WeaponRack.LowestGrip + (n - 1 - i) * WeaponRack.SlotSpacing - 0.05f;
-                foreach (float x in new[] { WeaponRack.GripX - 0.18f, WeaponRack.GripX + 0.42f })
-                    k.Box(1, new Vector3(x, y, panelZ * 0.5f), new Vector3(0.025f, 0.025f, panelZ), 0.003f);       // crochets
+                var w = (WeaponId)i;
+                var grip = WeaponRack.GripOf(w);
+                // Crochets sous l'arme, plus rapprochés pour une courte.
+                var (back, front) = w == WeaponId.Pistol ? (0.03f, 0.11f) : w == WeaponId.Smg ? (0.18f, 0.2f) : w == WeaponId.Carbine ? (0.18f, 0.3f) : (0.18f, 0.42f);
+                foreach (float x in new[] { grip.x - back, grip.x + front })
+                    k.Box(1, new Vector3(x, grip.y - 0.05f, panelZ * 0.5f), new Vector3(0.025f, 0.025f, panelZ), 0.003f);       // crochets
             }
-            var labels = new[] { "PISTOLET", "FUSIL", "POMPE", "PRÉCISION", "MITRAILLETTE" };
+            var labels = new[] { "PISTOLET", "FUSIL", "POMPE", "PRÉCISION", "MITRAILLETTE", "SEMI-AUTO", "CARABINE" };
+            var labelX = new[] { -0.3f, 0.52f, 0.48f, 0.48f, -0.14f, 0.48f, 0.55f };
             {
                 float laneX = (EquipmentLane - 2) * LaneWidth;
                 var pos = new Vector3(laneX + 1.2f, 0f, -1.2f);
@@ -336,7 +341,7 @@ namespace VRFPS.EditorTools
                 for (int s = 0; s < n && s < labels.Length; s++)
                 {
                     var local = rack.Slots[s].localPosition;
-                    Sign(go.transform, labels[s], new Vector3(0.48f, local.y + 0.11f, panelZ + 0.005f), 0.035f, true);
+                    Sign(go.transform, labels[s], new Vector3(labelX[s], local.y + (s < 2 ? 0.165f : 0.11f), panelZ + 0.005f), 0.035f, true); // rangée du haut, à hauteur des yeux : l'arme cacherait son nom
                     var sign = go.transform.Find("Sign " + labels[s]);
                     sign.localRotation = Quaternion.identity; // face au tireur
                     sign.GetComponent<TextMeshPro>().rectTransform.sizeDelta = new Vector2(0.4f, 0.05f); // une ligne

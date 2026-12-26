@@ -37,20 +37,20 @@ namespace VRFPS.Audio
             return t * t * (3f - 2f * t);
         }
 
-        public static SoundId ShotSound(WeaponId id) => id switch
+        public static SoundId ShotSound(WeaponId id) => id.Family() switch
         {
             WeaponId.Pistol => SoundId.ShotPistol, WeaponId.Rifle => SoundId.ShotRifle,
             WeaponId.Smg => SoundId.ShotSmg, WeaponId.Shotgun => SoundId.ShotShotgun, _ => SoundId.ShotSniper,
         };
 
-        public static SoundId FarShotSound(WeaponId id) => id switch
+        public static SoundId FarShotSound(WeaponId id) => id.Family() switch
         {
             WeaponId.Pistol => SoundId.ShotPistolFar, WeaponId.Rifle => SoundId.ShotRifleFar,
             WeaponId.Smg => SoundId.ShotSmgFar, WeaponId.Shotgun => SoundId.ShotShotgunFar, _ => SoundId.ShotSniperFar,
         };
 
         /// <summary>Tir avec un silencieux.</summary>
-        public static SoundId QuietShotSound(WeaponId id) => id switch
+        public static SoundId QuietShotSound(WeaponId id) => id.Family() switch
         {
             WeaponId.Pistol or WeaponId.Smg => SoundId.ShotPistolQuiet, WeaponId.Sniper => SoundId.ShotSniperQuiet, _ => SoundId.ShotRifleQuiet,
         };
@@ -58,7 +58,7 @@ namespace VRFPS.Audio
         public static SoundId CasingSound(WeaponId id) => id == WeaponId.Shotgun ? SoundId.CasingShell : SoundId.CasingBrass;
 
         /// <summary>Hauteur relative de la douille : la .308 du fusil de précision est plus grosse, donc plus grave.</summary>
-        public static float CasingPitch(WeaponId id) => id switch
+        public static float CasingPitch(WeaponId id) => id.Family() switch
         {
             WeaponId.Pistol or WeaponId.Smg => 1.12f, WeaponId.Sniper => 0.82f, _ => 1f,
         };

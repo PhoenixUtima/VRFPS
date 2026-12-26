@@ -373,7 +373,7 @@ namespace VRFPS.Weapons
             }
             var sound = bolt ? (e == ActionEvent.Opened ? SoundId.BoltOpen : SoundId.BoltClose)
                 : ActionRules.CyclesByHand(model) ? SoundId.PumpRack
-                : (model == WeaponId.Rifle || model == WeaponId.Smg) && e == ActionEvent.Opened ? SoundId.ChargingHandle : SoundId.SlideRelease;
+                : (model.Family() == WeaponId.Rifle || model == WeaponId.Smg) && e == ActionEvent.Opened ? SoundId.ChargingHandle : SoundId.SlideRelease;
             if (e == ActionEvent.Opened)
             {
                 var c = _mags ? _mags.Mirror.Chamber(item) : null;

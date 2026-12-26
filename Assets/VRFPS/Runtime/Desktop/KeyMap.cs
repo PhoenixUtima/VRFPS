@@ -19,7 +19,7 @@ namespace VRFPS.Desktop
         {
             (int)Key.W, (int)Key.S, (int)Key.A, (int)Key.D, (int)Key.LeftShift, (int)Key.C, MouseBase, MouseBase + 1, (int)Key.R, (int)Key.F,
             (int)Key.Digit1, (int)Key.Digit2, (int)Key.Digit3, (int)Key.E, (int)Key.G, (int)Key.Q, (int)Key.I, (int)Key.T, (int)Key.V, (int)Key.B,
-            (int)Key.X, (int)Key.Digit4, (int)Key.Digit5, (int)Key.H, (int)Key.J,
+            (int)Key.X, (int)Key.Digit4, (int)Key.Digit5, (int)Key.H, (int)Key.J, (int)Key.N,
         };
 
         static KeyChoices s_now;

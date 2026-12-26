@@ -6,10 +6,10 @@ namespace VRFPS.Core
     public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
-    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys }
+    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Shop }
 
     /// <summary>Un texte ou un bouton du panneau (m, panneau centré sur zéro).</summary>
     public readonly struct StartItem
@@ -146,6 +146,7 @@ namespace VRFPS.Core
                 case StartAction.OpenJoin: Go(StartPage.Join); break;
                 case StartAction.Back: Go(Page == StartPage.Controls ? StartPage.Settings : StartPage.Home); break;
                 case StartAction.Quit: return StartOrder.Quit;
+                case StartAction.Shop: return StartOrder.Shop;
                 case StartAction.Headset: return StartOrder.Headset;
                 case StartAction.Keyboard: return StartOrder.Keyboard;
                 case StartAction.Update: return StartOrder.Update;
@@ -232,12 +233,13 @@ namespace VRFPS.Core
                     Line(StartAction.Quit, "Quitter", -0.40f, 0.10f, 0.5f);
                     break;
                 case StartPage.Home:
-                    Line(StartAction.OpenCreate, "Créer une partie", 0.14f);
-                    Line(StartAction.OpenJoin, "Rejoindre", 0.00f);
-                    Line(StartAction.Range, "Stand de tir", -0.14f);
-                    Line(StartAction.OpenSettings, "Réglages", -0.265f, 0.09f, 0.5f);
-                    Button(StartAction.OpenUpdate, Update == null ? "Mise à jour" : "Mise à jour prête : " + Update, _middle, -0.36f, 1.1f, 0.09f, 0.5f, selected: Update != null);
-                    Line(StartAction.OpenQuit, "Quitter", -0.455f, 0.09f, 0.5f);
+                    Line(StartAction.OpenCreate, "Créer une partie", 0.155f, 0.108f, 0.78f);
+                    Line(StartAction.OpenJoin, "Rejoindre", 0.04f, 0.108f, 0.78f);
+                    Line(StartAction.Range, "Stand de tir", -0.075f, 0.108f, 0.78f);
+                    Line(StartAction.Shop, "Magasin", -0.19f, 0.108f, 0.78f);
+                    Line(StartAction.OpenSettings, "Réglages", -0.29f, 0.08f, 0.46f);
+                    Button(StartAction.OpenUpdate, Update == null ? "Mise à jour" : "Mise à jour prête : " + Update, _middle, -0.375f, 1.1f, 0.08f, 0.46f, selected: Update != null);
+                    Line(StartAction.OpenQuit, "Quitter", -0.46f, 0.08f, 0.46f);
                     break;
                 case StartPage.Update:
                     Note(Update == null ? "Mise à jour" : "La version " + Update + " est prête", 0.14f, 0.7f);

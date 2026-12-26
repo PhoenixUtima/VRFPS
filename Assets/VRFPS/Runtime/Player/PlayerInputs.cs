@@ -23,7 +23,7 @@ namespace VRFPS.Player
         readonly InputAction[] _grip = new InputAction[2];
         readonly InputAction[] _trigger = new InputAction[2];
         readonly InputAction[] _tracked = new InputAction[2];
-        InputAction _a, _x, _b, _menu, _move, _turn, _run;
+        InputAction _a, _x, _b, _menu, _move, _turn, _run, _talk;
 
         bool _suspended;
         readonly bool[] _frozenGrip = new bool[2];
@@ -60,6 +60,8 @@ namespace VRFPS.Player
         public Vector2 Move => _suspended ? Vector2.zero : Virtual != null ? Virtual.Move : _move?.ReadValue<Vector2>() ?? Vector2.zero;
         /// <summary>Joystick gauche enfoncé à cette image : lance ou arrête la course.</summary>
         public bool RunPressed => !_suspended && Virtual == null && _run != null && _run.WasPressedThisFrame();
+        /// <summary>Joystick droit enfoncé : parler (réglage « Micro » sur « En appuyant »).</summary>
+        public bool TalkHeld => Virtual == null && _talk != null && _talk.IsPressed();
         /// <summary>Touche de course tenue (clavier).</summary>
         public bool RunHeld => !_suspended && Virtual != null && Virtual.Run;
         public Vector2 Turn => _suspended || Virtual != null ? Vector2.zero : _turn?.ReadValue<Vector2>() ?? Vector2.zero;
@@ -142,6 +144,7 @@ namespace VRFPS.Player
             _x = Button("X", $"{Dev(HandSide.Left)}/{{PrimaryButton}}", () => RaiseFireMode(HandSide.Left), null);
             _b = Button("B", $"{Dev(HandSide.Right)}/{{SecondaryButton}}", RaiseBoltCatch, null);
             _menu = Button("Menu", $"{Dev(HandSide.Left)}/{{MenuButton}}", RaiseMenu, null); // ≡
+            _talk = Button("Talk", $"{Dev(HandSide.Right)}/{{Primary2DAxisClick}}", null, null);
             _run = Button("Run", $"{Dev(HandSide.Left)}/{{Primary2DAxisClick}}", null, null);
             _move = new InputAction("Move", InputActionType.Value, $"{Dev(HandSide.Left)}/{{Primary2DAxis}}", expectedControlType: "Vector2");
             _turn = new InputAction("Turn", InputActionType.Value, $"{Dev(HandSide.Right)}/{{Primary2DAxis}}", expectedControlType: "Vector2");

@@ -10,8 +10,8 @@ namespace VRFPS.Tests
         [Test]
         public void All_HasFourWeapons()
         {
-            Assert.AreEqual(5, WeaponCatalog.All.Count);
-            Assert.AreEqual(5, WeaponCatalog.All.Select(w => w.Id).Distinct().Count());
+            Assert.AreEqual(7, WeaponCatalog.All.Count);
+            Assert.AreEqual(7, WeaponCatalog.All.Select(w => w.Id).Distinct().Count());
         }
 
         /// <summary>Chaque arme a la SÉCU en premier cran et le coup par coup.</summary>

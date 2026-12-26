@@ -74,6 +74,9 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Shop_IsOnTheHomePage() => Assert.AreEqual(StartOrder.Shop, Press(new StartMenuModel(), StartAction.Shop));
+
+        [Test]
         public void Busy_StaysInTheMiddleOfAPlate_AndLeftAtHome()
         {
             var m = new StartMenuModel();

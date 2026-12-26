@@ -398,6 +398,9 @@ namespace VRFPS.UI
                 case StartOrder.Host:
                     Play(new MatchRequest { Setup = Model.Setup });
                     break;
+                case StartOrder.Shop:
+                    Play(new MatchRequest { Setup = MatchSetup.Range, Shop = true });
+                    break;
                 case StartOrder.Join:
                     _search = StartCoroutine(Search(Model.Code));
                     break;

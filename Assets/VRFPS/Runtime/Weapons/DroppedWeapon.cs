@@ -147,6 +147,7 @@ namespace VRFPS.Weapons
             var mount = loadout.GetComponent<VRFPS.Sights.OpticMount>();
             View = WeaponDisplay.BuildCopy(prefab, mount ? mount.Prefabs : null, Slot, transform, true);
             View.Item = Item;
+            VRFPS.Shop.PlayerStyle.Dress(CarrierLoadout(), View);
             Body = WeaponDisplay.EnsureBody(View, false);
             name = "Dropped " + prefab.name;
         }

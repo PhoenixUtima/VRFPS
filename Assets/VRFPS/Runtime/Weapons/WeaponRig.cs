@@ -180,6 +180,7 @@ namespace VRFPS.Weapons
                 if (!prefab) continue;
                 var view = Instantiate(prefab, transform);
                 view.Item = item;
+                VRFPS.Shop.PlayerStyle.Dress(this, view);
                 _held.Add(new Held
                 {
                     Item = item, View = view, Body = WeaponDisplay.EnsureBody(view, true),

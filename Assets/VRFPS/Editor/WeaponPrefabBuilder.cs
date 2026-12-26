@@ -30,6 +30,8 @@ namespace VRFPS.EditorTools
         {
             WeaponId.Pistol => new Shape { Rear = -0.04f, MuzzleZ = 0.16f, BodyH = 0.035f, BodyW = 0.028f, BarrelZ = 0.03f, BarrelLen = 0.09f, BarrelR = 0.035f, RailStartZ = 0.06f, Rake = 18f },
             WeaponId.Rifle => new Shape { Rear = -0.12f, MuzzleZ = 0.533f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.27f, BarrelLen = 0.22f, BarrelR = 0.035f, RailStartZ = -0.06f, Rake = 18f },
+            WeaponId.Dmr => new Shape { Rear = -0.12f, MuzzleZ = 0.690f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.31f, BarrelLen = 0.28f, BarrelR = 0.035f, RailStartZ = -0.06f, Rake = 18f },
+            WeaponId.Carbine => new Shape { Rear = -0.12f, MuzzleZ = 0.392f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.205f, BarrelLen = 0.12f, BarrelR = 0.035f, RailStartZ = -0.06f, Rake = 18f },
             WeaponId.Smg => new Shape { Rear = -0.11f, MuzzleZ = 0.30f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.197f, BarrelLen = 0.10f, BarrelR = 0.035f, RailStartZ = -0.05f, Rake = 18f },
             WeaponId.Shotgun => new Shape { Rear = -0.10f, MuzzleZ = 0.66f, BodyH = 0.055f, BodyW = 0.045f, BarrelZ = 0.33f, BarrelLen = 0.18f, BarrelR = 0.04f, RailStartZ = -0.04f, Rake = 18f },
             _ => new Shape { Rear = -0.12f, MuzzleZ = 0.80f, BodyH = 0.06f, BodyW = 0.045f, BarrelZ = 0.30f, BarrelLen = 0.24f, BarrelR = 0.035f, RailStartZ = -0.08f, Rake = 15f },
@@ -41,7 +43,7 @@ namespace VRFPS.EditorTools
         static Material[] Palette(WeaponId id) => new[]
         {
             Materials.GunMetal, Materials.GunWorn,
-            id == WeaponId.Sniper ? Materials.GunPolymerTan : Materials.GunPolymer,
+            id == WeaponId.Sniper || id == WeaponId.Dmr ? Materials.GunPolymerTan : id == WeaponId.Carbine ? Materials.GunPolymerOd : Materials.GunPolymer,
             Materials.GunSteel, Materials.GunRubber,
         };
 
@@ -82,6 +84,8 @@ namespace VRFPS.EditorTools
             {
                 case WeaponId.Pistol: Pistol(model, irons, mag, slide, barrel, d); break;
                 case WeaponId.Rifle: Rifle(model, irons, slide, d); break;
+                case WeaponId.Dmr: Rifle(model, irons, slide, d, 0.515f); break;
+                case WeaponId.Carbine: Rifle(model, irons, slide, d, 0.268f); break;
                 case WeaponId.Smg: Smg(model, irons, slide, d); break;
                 case WeaponId.Shotgun: Shotgun(model, irons, slide, d); break;
                 default: Sniper(model, irons, mag, slide, lift, d); break;
@@ -133,7 +137,7 @@ namespace VRFPS.EditorTools
                 v.ChamberRound = ChamberRoundAt(AmmoType.Shell12, root.transform, new Vector3(0f, d.BoreY, EjectPortZ0 + EjectionPort.RoundSetback), 0.87f, 0.77f);
                 v.ChamberRoundRest = v.ChamberRound.transform.localPosition;
             }
-            if (spec.Id == WeaponId.Rifle || spec.Id == WeaponId.Smg) // même mécanisme ; à la mitraillette, le levier est un bouton à gauche
+            if (spec.Id.Family() == WeaponId.Rifle || spec.Id == WeaponId.Smg) // même mécanisme ; à la mitraillette, le levier est un bouton à gauche
             {
                 // Levier d'armement en T (E10) : il ne suit que la main ; la culasse vue dans la fenêtre suit la course, le
                 // recul et le blocage. Zone (T des deux côtés) derrière le rail : pas sur un viseur monté en arrière.
@@ -185,10 +189,10 @@ namespace VRFPS.EditorTools
             v.IronSights = irons.Build("IronSights", sightsParent, $"{MeshDir}/{spec.Id}_Irons.asset", mats);
             if (spec.Id != WeaponId.Shotgun)
             {
-                if (spec.Id != WeaponId.Smg && spec.Id != WeaponId.Rifle) v.Magazine = mag.Build("Magazine", root.transform, $"{MeshDir}/{spec.Id}_Magazine.asset", mats);
+                if (spec.Id != WeaponId.Smg && spec.Id.Family() != WeaponId.Rifle) v.Magazine = mag.Build("Magazine", root.transform, $"{MeshDir}/{spec.Id}_Magazine.asset", mats);
                 MagWellParts(root, v, spec.Id, s);
                 if (spec.Id == WeaponId.Smg) v.Magazine = Seated(v, AmmoType.Smg9, 0.105f);
-                if (spec.Id == WeaponId.Rifle) v.Magazine = Seated(v, AmmoType.Rifle556, RifleMagDepth);
+                if (spec.Id.Family() == WeaponId.Rifle) v.Magazine = Seated(v, AmmoType.Rifle556, RifleMagDepth);
             }
 
             // Repères (inchangés : les mains, le recul et les viseurs s'y fient).
@@ -1215,7 +1219,7 @@ namespace VRFPS.EditorTools
         {
             Vector3 mouth, insert;
             Vector2 footprint; // largeur (x), profondeur (z du chargeur)
-            switch (id)
+            switch (id.Family())
             {
                 case WeaponId.Pistol:
                     mouth = new Vector3(0f, -0.070f, -0.029f);

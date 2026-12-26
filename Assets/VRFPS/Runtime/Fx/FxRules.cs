@@ -94,7 +94,7 @@ namespace VRFPS.Fx
         /// <summary>Douille éjectée au tir : non pour une arme à manœuvrer après chaque tir (douille gardée en chambre).</summary>
         public static bool EjectsOnShot(WeaponId id) => !ActionRules.CyclesByHand(id);
 
-        public static EjectionSpec Ejection(WeaponId id) => id switch
+        public static EjectionSpec Ejection(WeaponId id) => id.Family() switch
         {
             WeaponId.Pistol => new EjectionSpec(new Vector3(0.015f, 0.061f, 0.032f), new Vector3(1.8f, 1.6f, -0.3f),
                 new Vector3(0.5f, 0.5f, 0.25f), 18f, CasingKind.Pistol),
@@ -135,7 +135,7 @@ namespace VRFPS.Fx
 
         // ---------- Bouche du canon ----------
 
-        public static MuzzleProfile Muzzle(WeaponId id) => id switch
+        public static MuzzleProfile Muzzle(WeaponId id) => id.Family() switch
         {
             //                                     étoile  pétale  larg.  cône  nb  jets   lum.  portée fumée taille
             WeaponId.Pistol => new MuzzleProfile(0.07f, 0.07f, 0.035f, 7f, 3, false, 1.6f, 2.5f, 2, 0.045f),
@@ -158,7 +158,7 @@ namespace VRFPS.Fx
         public static ImpactRecipe Impact(WeaponId id, ImpactSurface surface)
         {
             if (surface == ImpactSurface.Steel)
-                return id switch
+                return id.Family() switch
                 {
                     WeaponId.Pistol or WeaponId.Smg => new ImpactRecipe(ImpactKind.Sparks, 8, 3, 0, 0, 0.10f, 0.018f, 9f),
                     WeaponId.Rifle => new ImpactRecipe(ImpactKind.Sparks, 12, 4, 0, 0, 0.13f, 0.024f, 9f),
@@ -169,7 +169,7 @@ namespace VRFPS.Fx
                 return new ImpactRecipe(ImpactKind.Dirt, 0, 0, id == WeaponId.Shotgun ? 1 : 3, 0, 0f, 0f, 0f);
             if (surface == ImpactSurface.Wood) // éclats d'une porte ; pas de marque : elle resterait en l'air quand le battant tourne
                 return new ImpactRecipe(ImpactKind.Dirt, 0, 0, id == WeaponId.Shotgun ? 1 : 3, id == WeaponId.Shotgun ? 2 : 6, 0f, 0f, 0f);
-            return id switch
+            return id.Family() switch
             {
                 WeaponId.Pistol or WeaponId.Smg => new ImpactRecipe(ImpactKind.Dirt, 0, 0, 5, 4, 0f, 0.06f, 8f),
                 WeaponId.Rifle => new ImpactRecipe(ImpactKind.Dirt, 0, 0, 6, 5, 0f, 0.07f, 8f),

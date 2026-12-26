@@ -28,6 +28,9 @@ namespace VRFPS.Tests
                     Assert.AreEqual(System.Enum.GetValues(typeof(WeaponId)).Length, r.Slots.Length);
                     Assert.IsTrue(r.Slots.All(s => s), $"{r.name} : emplacements");
                     foreach (var s in r.Slots) Assert.That(s.position.y, Is.InRange(0.6f, 1.7f), $"{s.name} à hauteur de main");
+                    for (int i = 0; i < r.Slots.Length; i++)
+                        for (int j = 0; j < i; j++)
+                            Assert.Greater(Vector3.Distance(r.Slots[i].position, r.Slots[j].position), RackRules.ReturnReach, $"{r.Slots[i].name} trop près de {r.Slots[j].name}");
                 }
                 var rig = all.First(t => t.name == "XR Rig");
                 float nearest = racks.Min(r => Vector3.Distance(Flat(r.transform.position), Flat(rig.position)));

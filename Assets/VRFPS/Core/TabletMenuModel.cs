@@ -60,7 +60,7 @@ namespace VRFPS.Core
 
         static readonly SettingId[][] PageRows =
         {
-            new[] { SettingId.Mode, SettingId.Time, SettingId.Weather, SettingId.Bots, SettingId.Map, SettingId.Immersion },
+            new[] { SettingId.Mode, SettingId.Time, SettingId.Weather, SettingId.Bots, SettingId.Map, SettingId.Immersion, SettingId.Voice },
             new[] { SettingId.PistolMags, SettingId.RifleMags, SettingId.SniperMags, SettingId.Shells, SettingId.DroppedMags, SettingId.DroppedDelay },
             new[] { SettingId.Casings, SettingId.CopiesPerModel, SettingId.DetachedOptics },
             new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach,
@@ -71,7 +71,7 @@ namespace VRFPS.Core
         };
 
         public static readonly string[] PageNames = { "Partie", "Munitions", "Objets", "Joueur", "Équipement", "Armes" };
-        static readonly string[] WeaponNames = { "Pistolet", "Fusil", "Pompe", "Précision", "Mitraillette" };
+        static readonly string[] WeaponNames = { "Pistolet", "Fusil", "Pompe", "Précision", "Mitraillette", "Semi-auto", "Carabine" };
 
         /// <summary>Hôte : change les réglages de la partie. Les réglages personnels se changent toujours.</summary>
         public bool CanEdit { get; set; }

@@ -105,6 +105,7 @@ namespace VRFPS.UI
         {
             if (s.Phase == GamePhase.Prepare) return MatchModes.Goal(s.Mode);
             string kills = "Abattus : " + me.Kills;
+            if (s.Phase == GamePhase.Over && Shop.MatchEarnings.Last > 0) return $"{kills}   +{Shop.MatchEarnings.Last} points";
             switch (s.Mode)
             {
                 case MatchMode.LastStanding: return $"Retours : {me.Lives}   {kills}";

@@ -29,7 +29,17 @@ namespace VRFPS.Core
             new WeaponSpec(WeaponId.Smg, "Pistolet-mitrailleur", true, 32, AmmoType.Smg9, FeedKind.DetachableMag, 96, 850f, 2.0f,
                 new[] { FireMode.Safe, FireMode.Semi, FireMode.Auto }, 1, 20f, 0f,
                 AllOptics, 0f, 0.14f, 0.05f),
+            // Armes du magasin : une autre façon de jouer, pas une meilleure arme (mêmes chargeurs que le fusil d'assaut).
+            new WeaponSpec(WeaponId.Dmr, "Fusil semi-automatique", true, 30, AmmoType.Rifle556, FeedKind.DetachableMag, 60, 240f, 2.4f,
+                SafeSemi, 1, 42f, 0f,
+                AllOptics, 0f, 0.18f, 0.08f),
+            new WeaponSpec(WeaponId.Carbine, "Carabine courte", true, 30, AmmoType.Rifle556, FeedKind.DetachableMag, 90, 780f, 2.1f,
+                new[] { FireMode.Safe, FireMode.Semi, FireMode.Auto }, 1, 26f, 0f,
+                AllOptics, 0f, 0.16f, 0.06f),
         };
+
+        /// <summary>Même famille que le fusil d'assaut (culasse, chargeurs, sons) ; les autres sont leur propre famille.</summary>
+        public static WeaponId Family(this WeaponId id) => id == WeaponId.Dmr || id == WeaponId.Carbine ? WeaponId.Rifle : id;
 
         public static IReadOnlyList<WeaponSpec> All => Specs;
 
@@ -47,7 +57,7 @@ namespace VRFPS.Core
         static readonly Dictionary<WeaponId, AmmoType[]> OneMag = Specs.ToDictionary(s => s.Id, s => new[] { s.Ammo });
 
         /// <summary>Chargeurs qui vont dans cette arme, le sien d'abord.</summary>
-        public static IReadOnlyList<AmmoType> MagazinesFor(WeaponId id) => id == WeaponId.Rifle ? RifleMags : OneMag[id];
+        public static IReadOnlyList<AmmoType> MagazinesFor(WeaponId id) => id.Family() == WeaponId.Rifle ? RifleMags : OneMag[id];
 
         public static bool Accepts(WeaponId id, AmmoType magazine)
         {

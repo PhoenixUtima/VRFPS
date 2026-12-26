@@ -54,7 +54,7 @@ namespace VRFPS.Core
         /// <summary>Recul de la main du canon ignoré avant que la pompe ne bouge (visée à deux mains : pas de tremblement).</summary>
         public const float PumpDeadZone = 0.01f;
 
-        public static ActionRule For(WeaponId id) => id switch
+        public static ActionRule For(WeaponId id) => id.Family() switch
         {
             WeaponId.Pistol => new ActionRule(0.040f, 0.045f),
             WeaponId.Rifle => new ActionRule(0.040f, 0.070f),

@@ -43,7 +43,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(30, l.ChestRounds(AmmoType.Pistol9));
             Assert.AreEqual(15, l.ChestRounds(AmmoType.Sniper308));
             Assert.AreEqual(8, l.ChestRounds(AmmoType.Shell12));
-            Assert.AreEqual(4 + 10, l.Magazines.Count, "4 insérés + 3 + 3 + 2 + 2 en poche");
+            Assert.AreEqual(6 + 10, l.Magazines.Count, "6 insérés + 3 + 3 + 2 + 2 en poche");
             CollectionAssert.AreEqual(new[] { 0, 1, 2 },
                 l.Magazines.Where(m => m.Where == MagLocation.Chest && m.Type == AmmoType.Rifle556).Select(m => m.Slot).OrderBy(s => s));
         }
@@ -78,7 +78,7 @@ namespace VRFPS.Tests
             var l = New();
             var inserted = l.Chamber(W(WeaponId.Rifle)).Inserted;
             l.FillChest();
-            Assert.AreEqual(4 + 10, l.Magazines.Count);
+            Assert.AreEqual(6 + 10, l.Magazines.Count);
             Assert.IsTrue(l.Magazines.Any(m => m.Id == inserted && m.Where == MagLocation.InWeapon));
         }
 
@@ -511,7 +511,7 @@ namespace VRFPS.Tests
             var l = New(); var r = W(WeaponId.Rifle); l.ForceState(r, 0, false); l.RefillAll();
             Assert.AreEqual(29, l.LoadedRounds(r));
             Assert.AreEqual(90, l.ChestRounds(AmmoType.Rifle556));
-            Assert.AreEqual(4 + 10, l.Magazines.Count, "aucun chargeur en trop");
+            Assert.AreEqual(6 + 10, l.Magazines.Count, "aucun chargeur en trop");
         }
 
         // --- E3 : prendre, ranger, lâcher, ramasser ---

@@ -3,6 +3,23 @@
 Coché : essayé par l'utilisateur. Le reste n'a pas encore été essayé au casque. Note « ok » ou ce qui cloche, une ligne suffit.
 Lancer : « VRFPS à tester » sur le bureau (ou `tools\jouer.cmd`), puis « Jouer au casque » dans le jeu.
 
+## Magasin (0.5.0)
+- [ ] Accueil, « Magasin » : on arrive dans la boutique, on y marche. Casque, PC, téléphone.
+- [ ] Finir une manche (plus de 45 s) : points gagnés affichés à la fin.
+- [ ] Comptoir : acheter demande deux appuis. Textes lisibles, à portée au casque ?
+- [ ] Établi : peindre chaque partie d'une arme ; les autres joueurs voient la peinture.
+- [ ] Glace : se voir bouger, changer de tenue. Au casque, l'image est-elle à la bonne distance ?
+- [ ] Équipement de départ : il est là en début de manche.
+- [ ] Fusil semi-automatique et carabine courte : gris au râtelier tant que pas achetés ; tenue, visée, rechargement.
+- [ ] Après une mise à jour : points et achats toujours là.
+
+## Voix (0.5.1)
+- [ ] Au départ, micro éteint : aucun témoin affiché, les autres ne t'entendent pas.
+- [ ] Menu ≡, « Micro » : En appuyant (casque : joystick droit enfoncé ; PC : N ; téléphone : PARLER) ou Toujours. Le témoin s'affiche.
+- [ ] Téléphone : Android demande l'accord ; refusé, le jeu continue sans micro.
+- [ ] À deux : voix claire, qui vient du joueur, plus faible de loin et derrière un mur. Retard supportable ?
+- [ ] Parler près d'un bot ennemi : il vient voir.
+
 ## Troisième passe de corrections du 2026-12-24
 Détail : `docs/retours-2026-12-24.md`, points 25 à 29.
 - [ ] Tirer sans viser : plus de réticule, balles très dispersées ; en joue, précis. PC et téléphone.

@@ -82,7 +82,7 @@ namespace VRFPS.Tests
                     v.ChamberRound.SetActive(false);
                     v.ChamberRoundRest = v.ChamberRound.transform.localPosition;
                 }
-                if ((WeaponId)i == WeaponId.Rifle || (WeaponId)i == WeaponId.Smg)
+                if (((WeaponId)i).Family() == WeaponId.Rifle || (WeaponId)i == WeaponId.Smg)
                 {
                     // Levier d'armement en T (E10) : il ne suit que la main ; la culasse vue dans la fenêtre suit tout.
                     v.ActionMoving = Child(go.transform, "ChargingHandle", Vector3.zero);
