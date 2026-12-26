@@ -42,7 +42,7 @@ namespace VRFPS.Desktop
                 if (!_eye) _eye = Camera.main;
                 var eye = _eye ? new Pose(_eye.transform.position, _eye.transform.rotation) : Player.Eye;
                 var safe = Screen.safeArea;
-                _compass.Draw(new Rect(safe.x, h - safe.yMax, safe.width, safe.height), unit, TouchControls.Wanted, eye, hud);
+                _compass.Draw(new Rect(safe.x, h - safe.yMax, safe.width, safe.height), unit, TouchControls.Wanted, eye, hud, Player.MarkedPlaces);
             }
             // Au doigt, la règle prend le haut : la date descend dessous, sauf quand c'est la règle qui descend sous les boutons.
             if (Preferences.Film && !Player.Pointing) ShowStamp(w, h, unit, TouchControls.Wanted && compass && !_compass.Lowered ? _compass.Bottom + unit * 0.3f : unit * (TouchControls.Wanted ? 0.5f : 1.5f));
@@ -62,9 +62,11 @@ namespace VRFPS.Desktop
             else if (Player.Filling) ShowFilling(w, h, unit);
             else if (!TouchControls.Wanted && Cursor.lockState != CursorLockMode.Locked) Label(new Rect(0f, h * 0.55f, w, unit * 2f), "Cliquer pour jouer", _center);
             if (MatchStatus.Line.Length > 0) Label(new Rect(0f, unit * 8f, w, unit * 1.6f), MatchStatus.Line, _center);
+            var under = new Rect(0f, _compass.Bottom + unit * (TouchControls.Wanted ? 1.8f : 0.3f), w, unit * 1.5f);
+            if (Player.DownedLine is string downed) _compass.Strong(under, downed, unit * 0.9f, true, 22f);
             if (hud)
             {
-                _compass.Strong(new Rect(0f, _compass.Bottom + unit * (TouchControls.Wanted ? 1.8f : 0.3f), w, unit * 1.5f), hud.Under, unit * 0.9f, true, 46f);
+                if (Player.DownedLine == null) _compass.Strong(under, hud.Under, unit * 0.9f, true, 46f);
                 _big.fontSize = Mathf.RoundToInt(unit * 1.5f);
                 Label(new Rect(0f, h * 0.22f, w, unit * 3f), hud.Big, _big);
             }

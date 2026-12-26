@@ -166,6 +166,70 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Strike_HurtsWhoeverIsAhead_TwoBlowsDown_AndSaysSo()
+        {
+            yield return SetBots(1, true);
+            var bot = Bots[0];
+            float full = bot.Health;
+            _p.LookAt(_p.Eye.position + Vector3.forward * 5f);
+            bot.ServerPlace(_p.transform.position + new Vector3(0f, 0f, 3.5f), 180f);
+            yield return null;
+            _p.Strike();
+            yield return new WaitForSeconds(MeleeRules.Every + 0.1f);
+            Assert.AreEqual(full, bot.Health, 1e-3f, "hors de portée");
+            bot.ServerPlace(_p.transform.position + new Vector3(0f, 0f, 1.2f), 180f);
+            yield return null;
+            _p.LookAt(_p.Eye.position + Vector3.back * 5f);
+            _p.Strike();
+            yield return new WaitForSeconds(MeleeRules.Every + 0.1f);
+            Assert.AreEqual(full, bot.Health, 1e-3f, "dans le dos");
+            bot.ServerPlace(_p.transform.position + new Vector3(0f, 0f, 1.2f), 180f);
+            yield return null;
+            _p.LookAt(Chest(bot.Eyes.position));
+            _p.Strike();
+            Assert.IsTrue(_p.Striking);
+            yield return new WaitForSeconds(MeleeRules.Every + 0.1f);
+            Assert.AreEqual(full - MeleeRules.Damage, bot.Health, 1e-3f, "un coup blesse fort");
+            Assert.IsNull(_p.DownedLine, "toucher sans abattre ne dit rien");
+            bot.ServerPlace(_p.transform.position + new Vector3(0f, 0f, 1.2f), 180f);
+            yield return null;
+            _p.LookAt(Chest(bot.Eyes.position));
+            _p.Strike();
+            yield return Wait(() => bot.Down, 1f, "à terre au second");
+            yield return Wait(() => _p.DownedLine == "Ennemi abattu", 1f, "confirmé");
+            yield return new WaitForSeconds(PlayerHealth.DownedSeconds + 0.1f);
+            Assert.IsNull(_p.DownedLine, "la ligne s'en va");
+        }
+
+        [UnityTest]
+        public IEnumerator SomeoneElsesKill_IsNotAnnounced()
+        {
+            yield return SetBots(1, true);
+            Bots[0].ServerHit(1000f, _p.Eye.position);
+            yield return Wait(() => Bots[0].Down, 1f, "à terre");
+            yield return null;
+            Assert.IsNull(_p.DownedLine);
+        }
+
+        [UnityTest]
+        public IEnumerator Mark_ShowsAPlace_ThenGoes_TheNewOneReplacesIt()
+        {
+            _p.LookAt(_p.transform.position + new Vector3(0f, 0f, 12f));
+            yield return null;
+            _p.MarkPlace();
+            yield return Wait(() => _p.MarkedPlaces.Count == 1, 1f, "repère");
+            var first = _p.MarkedPlaces[0];
+            Assert.Less(Vector3.Angle(first - _p.Eye.position, _p.Eye.rotation * Vector3.forward), 1f, "là où il regarde");
+            yield return new WaitForSeconds(PlaceMarks.Every + 0.05f);
+            _p.LookAt(_p.transform.position + new Vector3(4f, 0f, 9f));
+            yield return null;
+            _p.MarkPlace();
+            yield return Wait(() => _p.MarkedPlaces.Count == 1 && _p.MarkedPlaces[0] != first, 1f, "le nouveau remplace l'ancien");
+            yield return new WaitForSeconds(PlaceMarks.Seconds + 0.2f);
+            Assert.AreEqual(0, _p.MarkedPlaces.Count);
+        }
+
+        [UnityTest]
         public IEnumerator Wall_StopsTheShot()
         {
             yield return SetBots(1, true);

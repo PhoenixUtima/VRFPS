@@ -160,6 +160,13 @@ namespace VRFPS.Urban
             foreach (var s in spots) arms.Add(new LootNet { At = Floor(s.at), Yaw = s.yaw, Kind = s.weapon ? LootKind.Weapon : LootKind.Magazine });
             Deal(arms);
             if (MatchDirector.Wanted)
+                for (int i = 0; i < 2 * 4; i++) // le long du mur du fond de chaque base
+                {
+                    var home = City.Current.Base(i / 4);
+                    arms.Add(new LootNet { At = home.position + home.rotation * new Vector3((i % 4 - 1.5f) * 2f, 0f, -3.5f), Yaw = home.rotation.eulerAngles.y + 90f,
+                        Kind = LootKind.Magazine, What = (byte)AmmoType.Pistol9 });
+                }
+            if (MatchDirector.Wanted)
                 for (int i = 0; i < plan.Spawns.Count; i++)
                 {
                     var home = City.Current.Spawn(i);

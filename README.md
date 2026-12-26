@@ -96,6 +96,8 @@ Toutes les touches se changent dans Réglages, page « Touches ». Celles d'orig
 | Z Q S D, souris | se déplacer, regarder |
 | Maj (tenue) / C | courir / s'accroupir |
 | Ctrl gauche / Espace (tenues) | se pencher à gauche / à droite |
+| W | coup de crosse (ou de poing) |
+| Tab | signaler un lieu à son équipe |
 | Clic gauche / droit | tirer / viser (une arme dans chaque main : le clic droit tire la seconde) |
 | 1, 2, 3 | arme du dos à droite, à gauche, pistolet |
 | R / F / B | recharger / actionner la culasse / arrêtoir de culasse |

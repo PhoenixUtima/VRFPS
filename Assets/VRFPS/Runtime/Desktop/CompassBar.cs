@@ -10,7 +10,7 @@ namespace VRFPS.Desktop
     /// </summary>
     public sealed class CompassBar
     {
-        static readonly Color Ink = new Color(0.925f, 0.918f, 0.886f), Dim = new Color(0.80f, 0.80f, 0.78f), Amber = new Color(0.941f, 0.541f, 0.141f);
+        static readonly Color Ink = new Color(0.925f, 0.918f, 0.886f), Dim = new Color(0.80f, 0.80f, 0.78f), Amber = new Color(0.941f, 0.541f, 0.141f), Marked = new Color(1f, 0.93f, 0.7f);
         /// <summary>Demi-longueur de la règle et largeur d'un texte de côté, en unités de l'affichage.</summary>
         const float Half = 13f, HalfTouch = 9f, HalfLeast = 5f, Side = 7.5f;
         /// <summary>Place prise par les boutons du haut, de chaque côté d'un téléphone.</summary>
@@ -25,7 +25,8 @@ namespace VRFPS.Desktop
         public bool Lowered { get; private set; }
 
         /// <param name="hud">Manche en cours, ou null : la boussole seule.</param>
-        public void Draw(Rect safe, float unit, bool touch, Pose eye, MatchHud hud)
+        /// <param name="marks">Lieux signalés par son camp.</param>
+        public void Draw(Rect safe, float unit, bool touch, Pose eye, MatchHud hud, System.Collections.Generic.IReadOnlyList<Vector3> marks)
         {
             float cx = safe.center.x, half = touch ? HalfTouch : Half, y = safe.yMin + unit * 0.75f, side = hud ? Side : 1.5f;
             Lowered = false;
@@ -57,11 +58,13 @@ namespace VRFPS.Desktop
                 Write(new Rect(x - unit * 2f, y + unit * (point ? 0.55f : 0.62f), unit * 4f, unit * 1.1f), text, _middle, unit * (point ? 0.82f : 0.58f), Fade(point ? Ink : Dim, strong));
             }
             if (hud)
-                for (int i = 0; i < hud.Goals.Count; i++)
-                {
-                    float place = CompassRules.Held(CompassRules.Place(CompassRules.Heading(hud.Goals[i] - eye.position), cap));
-                    Image(new Rect(cx + place * half - unit * 0.32f, y - unit * 0.34f, unit * 0.64f, unit * 0.64f), _goal, Amber);
-                }
+                for (int i = 0; i < hud.Goals.Count; i++) Point(hud.Goals[i], Amber);
+            for (int i = 0; i < marks.Count; i++) Point(marks[i], Marked);
+            void Point(Vector3 at, Color c)
+            {
+                float place = CompassRules.Held(CompassRules.Place(CompassRules.Heading(at - eye.position), cap));
+                Image(new Rect(cx + place * half - unit * 0.32f, y - unit * 0.34f, unit * 0.64f, unit * 0.64f), _goal, c);
+            }
             Image(new Rect(cx - unit * 0.34f, y - unit * 0.45f, unit * 0.68f, unit * 0.48f), _caret, Amber);
             if (!hud) return;
             float gap = half + unit * 0.35f;

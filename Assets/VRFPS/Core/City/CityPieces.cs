@@ -400,6 +400,31 @@ namespace VRFPS.Core
     public static class CityShelter
     {
         public static readonly Vector2 Half = new Vector2(2.1f, 2.1f);
+        /// <summary>Base d'une équipe : une plateforme pour tous, au large.</summary>
+        public static readonly Vector2 BaseHalf = new Vector2(5f, 4f);
+        public const int BasePlaces = 12;
+        /// <summary>Drapeau de l'équipe, sur le devant de la plateforme.</summary>
+        public static readonly Vector3 BaseFlag = new Vector3(0f, 0f, 2.9f);
+
+        /// <summary>Place de chacun dans sa base : trois rangs de quatre, tournés vers la sortie.</summary>
+        public static Vector3 BasePlace(int rank)
+        {
+            rank = (rank % BasePlaces + BasePlaces) % BasePlaces;
+            return new Vector3((rank % 4 - 1.5f) * 2f, 0f, 0.9f - 1.7f * (rank / 4));
+        }
+
+        /// <summary>Murs derrière et sur les côtés, muret troué devant, auvent sur la moitié du fond.</summary>
+        public static readonly CityPiece[] Base =
+        {
+            Box(CityMat.Concrete, -5f, 5f, -1.2f, 0f, -4f, 4f),
+            Box(CityMat.Concrete, -5f, 5f, 0f, 2.6f, -4f, -3.8f),
+            Box(CityMat.Concrete, -5f, -4.8f, 0f, 2.6f, -3.8f, 1.6f),
+            Box(CityMat.Concrete, 4.8f, 5f, 0f, 2.6f, -3.8f, 1.6f),
+            Box(CityMat.Concrete, -5f, -2.4f, 0f, 1.15f, 3.8f, 4f),
+            Box(CityMat.Concrete, 2.4f, 5f, 0f, 1.15f, 3.8f, 4f),
+            Box(CityMat.MetalGreen, -5.1f, 5.1f, 2.6f, 2.72f, -4.1f, 0f),
+        };
+
         /// <summary>Dessus de la table, et place du bac, du râtelier, des deux casiers et des chargeurs par rapport au joueur (les mêmes au stand).</summary>
         public static readonly Vector3 Crate = new Vector3(-1.35f, 0.9f, 1.3f), Rack = new Vector3(0.9f, 0f, 0.02f), Locker = new Vector3(0.2f, 0f, -1.25f),
             Accessories = new Vector3(-0.66f, 0f, -1.19f), Magazines = new Vector3(-1.21f, 0f, -0.74f);

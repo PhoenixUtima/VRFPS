@@ -384,6 +384,11 @@ namespace VRFPS.Tests
             yield return Wait(() => FurnitureMover.Where(table).tip != FurnitureTip.Up, 2f, "renversée (" + player.Toast + ")");
             yield return new WaitForSeconds(0.7f);
             Shoot("table-3");
+            // Couchée, elle montre ses pieds, et le regard passe entre eux : un pas vers elle.
+            player.LookAt(Center());
+            player.Move = Vector2.up;
+            yield return new WaitForSeconds(0.35f);
+            player.Move = Vector2.zero;
             player.LookAt(Center());
             yield return null;
             player.Interact();

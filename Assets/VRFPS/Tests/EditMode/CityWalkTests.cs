@@ -60,6 +60,9 @@ namespace VRFPS.Tests
             bool Between(Vector3 from, Vector3 to) => NavMesh.SamplePosition(from, out var a, 0.6f, NavMesh.AllAreas)
                 && NavMesh.SamplePosition(to, out var hit, 0.6f, NavMesh.AllAreas) && NavMesh.CalculatePath(a.position, hit.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
             for (int i = 1; i < CityPlan.SpawnCount; i++) Assert.IsTrue(Reach(_city.Spawn(i).position), "départ " + i);
+            for (int side = 0; side < 2; side++)
+                for (int i = 0; i < CityShelter.BasePlaces; i++) Assert.IsTrue(Reach(_city.BasePlace(side, i).position), $"base {side}, place {i}");
+            Assert.IsTrue(Reach(City.Center + _city.Plan.Middle), "milieu");
             if (mountain)
             {
                 // La route d'un bout à l'autre, puis le sentier, chacun par lui-même.

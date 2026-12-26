@@ -473,6 +473,7 @@ namespace VRFPS.Core
                 if (!_plan.Edge.Contains(f) || _plan.StreetEnds(f.Center)) return false;
                 foreach (var b in _plan.Buildings) if (b.Ground.Gap(f) < (b == own ? 0.02f : soft ? 0.1f : 0.3f)) return false;
                 foreach (var o in _plan.Shelters) if (o.Gap(f) < 1.6f) return false;
+                if (_plan.MiddleGround.Gap(f) < 0.5f) return false;
                 foreach (var o in _plan.Props) if (o.Ground.Gap(f) < (soft ? 0.05f : 0.8f)) return false;
                 foreach (var t in _plan.Trees) if (f.Distance(new Vector2(t.Position.x, t.Position.z)) < 0.6f) return false;
                 foreach (var o in _put) if (o.Gap(f) < 0.12f) return false;

@@ -290,6 +290,7 @@ namespace VRFPS.Desktop
             _boards = local.GetComponent<PlayerBoards>();
             _life = local.GetComponent<VRFPS.Combat.PlayerHealth>();
             _rescuer = local.GetComponent<VRFPS.Combat.Rescuer>();
+            _places = local.GetComponent<VRFPS.Combat.PlaceMarks>();
             UseBagByKey();
         }
 
@@ -322,11 +323,12 @@ namespace VRFPS.Desktop
             PoseWeapon();
             foreach (var h in Hands) StepHand(h, dt);
             var gun = GunHand;
-            _pad.SetTrigger(Other(gun), FireOther && _second && !Inspecting && !Reloading && !Bagging && !_passing);
-            _pad.SetTrigger(gun, Fire && !Filling && !Inspecting && !Reloading && !Bagging && !_passing);
+            _pad.SetTrigger(Other(gun), FireOther && _second && !Striking && !Inspecting && !Reloading && !Bagging && !_passing);
+            _pad.SetTrigger(gun, Fire && !Striking && !Filling && !Inspecting && !Reloading && !Bagging && !_passing);
             if (!Ready) return;
             WatchAction();
             StepReady();
+            StepStrike();
             StepThrow();
             StepCare();
             StepRaise();
@@ -340,7 +342,7 @@ namespace VRFPS.Desktop
         {
             var id = _view ? _view.Id : WeaponId.Pistol;
             float before = _aim;
-            _aim = Mathf.MoveTowards(_aim, Aim && !_second && (!Busy || _auto) ? 1f : 0f, dt / WeaponWeight.AimSeconds(id));
+            _aim = Mathf.MoveTowards(_aim, Aim && !Striking && !_second && (!Busy || _auto) ? 1f : 0f, dt / WeaponWeight.AimSeconds(id));
             if (!_view) { _weight.Rest(); return; }
             _weight.Step(new Vector2(_yaw, -_pitch), _body.Feet.Velocity, _body.Feet.Bob, id, Crouch, dt);
             if (_aim >= 1f && before < 1f) _weight.Seat(id);
@@ -368,6 +370,7 @@ namespace VRFPS.Desktop
             _raise = Mathf.MoveTowards(_raise, RaiseNeeded(), Time.deltaTime / RaiseSeconds);
             _weapon = Raised(_weapon, _raise);
             _weapon.position += ArmShift(GunHand) * (1f - _aim);
+            _weapon = Struck(_weapon);
         }
 
         /// <summary>Plus petit relèvement qui dégage l'arme du décor ; devant un écran, aucun : le laser doit l'atteindre.</summary>
@@ -481,7 +484,7 @@ namespace VRFPS.Desktop
                 var from = World(r.From);
                 goal = new Pose(Vector3.Lerp(from.position, goal.position, k), Quaternion.Slerp(from.rotation, goal.rotation, k));
             }
-            Place(h, goal);
+            Place(h, Punch(h, goal));
         }
 
         void SetGoal(HandSide h, Func<Pose> goal, float seconds)

@@ -15,5 +15,14 @@ Demandé le 2026-12-26, après le test de la 0.6.2 au clavier (stand, mêlée, s
 ## À décider avec lui
 - La boussole au casque : à essayer à part, une bande fixe devant les yeux peut gêner.
 
+## Départs (sa demande du 2026-12-26, faite en 0.6.5)
+Équipes : une grande plateforme commune par camp (`CityPlan.Bases`, `CityShelter.Base`), les deux à la même distance du milieu. Drapeau du centre : tous les abris sur un cercle (`CityPlan.RingCount`), le drapeau au centre exact (`CityPlan.Middle`). Zone : toujours aussi loin d'une base que de l'autre. Tout est posé avant les bâtiments : les villes d'une même graine ont changé.
+
+## Mise à jour légère (sa demande du 2026-12-26) : ne télécharger que ce qui a changé, dans le jeu
+- Mesuré 0.6.4 → 0.6.5 par blocs découpés selon le contenu : PC environ 1 Mo au lieu de 497. APK : 244 Mo sur 304, parce que `data.unity3d` est compressé par tranches fixes qui se décalent toutes.
+- Voie choisie : l'archive PC reste un zip normal, mais chaque bloc y est décompressable seul (vidage complet) ; un petit sommaire à côté dit où ils sont ; le jeu compare avec ses propres fichiers et ne demande que les morceaux manquants (requêtes « Range »). Rien de plus à envoyer. Contrôle : empreinte de chaque fichier.
+- Téléphone : même principe sur l'APK (relu depuis l'appli installée, refait à l'identique, installé par `PackageInstaller`), après avoir redécoupé `data.unity3d` par fichier. Android demande toujours l'accord la première fois.
+- La première version qui sait le faire se télécharge encore en entier.
+
 ## Mécaniques : toutes validées par lui le 2026-12-26 (choix : `docs/superpowers/specs/2026-12-26-mecaniques-design.md`)
 Dans l'ordre : se pencher et difficulté des bots, puis tutoriel court, ennemi abattu confirmé, coup de crosse, s'allonger, signaler un lieu.

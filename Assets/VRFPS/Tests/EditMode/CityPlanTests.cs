@@ -228,6 +228,40 @@ namespace VRFPS.Tests
             }
         }
 
+        /// <summary>Drapeau du centre : même distance pour chaque abri. Bases : même distance du milieu, au large, et tout au plat.</summary>
+        [Test]
+        public void Starts_AreFair_BasesShared()
+        {
+            foreach (var p in Plans)
+            {
+                float Far(Vector3 a) => new Vector2(a.x - p.Middle.x, a.z - p.Middle.z).magnitude;
+                var ring = p.Spawns.Take(CityPlan.RingCount).Select(s => Far(s.Position)).ToList();
+                Assert.Less(ring.Max() - ring.Min(), 0.1f, Name(p) + " cercle");
+                Assert.Greater(ring.Min(), 49f, Name(p));
+                Assert.AreEqual(2, p.Bases.Count);
+                Assert.AreEqual(Far(p.Bases[0].Position), Far(p.Bases[1].Position), 0.1f, Name(p) + " bases");
+                Assert.Greater(Vector3.Distance(p.Bases[0].Position, p.Bases[1].Position), 115f, Name(p));
+                foreach (var b in p.Buildings) Assert.Greater(b.Ground.Gap(p.MiddleGround), 3f, Name(p) + " milieu");
+                foreach (var o in p.Props) Assert.Greater(o.Ground.Gap(p.MiddleGround), 1f, Name(p) + " milieu");
+                Assert.Greater(p.Terrain.Normal(p.Middle.x, p.Middle.z, 1f).y, 0.99f, Name(p) + " à plat");
+                Assert.AreEqual(p.Terrain.Height(p.Middle.x, p.Middle.z), p.Middle.y, 0.02f);
+            }
+            for (int seed = 1; seed <= 150; seed++) Assert.AreEqual(CityPlan.SpawnCount, new CityPlan(seed * 31).Spawns.Count, "toujours de la place");
+        }
+
+        [Test]
+        public void Base_HoldsAWholeTeam()
+        {
+            var places = Enumerable.Range(0, CityShelter.BasePlaces).Select(CityShelter.BasePlace).ToList();
+            Assert.GreaterOrEqual(places.Count, MatchRules.MaxPlaces);
+            for (int i = 0; i < places.Count; i++)
+            {
+                Assert.Less(Mathf.Abs(places[i].x), CityShelter.BaseHalf.x - 0.7f);
+                Assert.Less(Mathf.Abs(places[i].z), CityShelter.BaseHalf.y - 0.7f);
+                for (int j = i + 1; j < places.Count; j++) Assert.Greater(Vector3.Distance(places[i], places[j]), 1.5f);
+            }
+        }
+
         [Test]
         public void Building_HasADoor_AndStairsToEveryFloor()
         {

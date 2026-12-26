@@ -119,6 +119,8 @@ namespace VRFPS.Desktop
             if (Pressed(GameKey.Inspect) || KeyMap.SpareWheel(mouse)) Player.Inspect();
             if (Pressed(GameKey.Bag)) Player.ToggleBag();
             if (Pressed(GameKey.Drop)) Player.Drop();
+            if (Pressed(GameKey.Strike)) Player.Strike();
+            if (Pressed(GameKey.Mark)) Player.MarkPlace();
         }
 
         /// <summary>Temps d'appui sur la touche d'une main au-delà duquel elle déplace ce bras au lieu de prendre (s).</summary>

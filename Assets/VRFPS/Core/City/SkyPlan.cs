@@ -150,6 +150,8 @@ namespace VRFPS.Core
             foreach (var b in plan.Buildings) if (b.Ground.Distance(p) < room) return false;
             foreach (var o in plan.Props) if (o.Ground.Distance(p) < room - 2.5f) return false;
             foreach (var s in plan.Spawns) if ((new Vector2(s.Position.x, s.Position.z) - p).magnitude < Blast + 5f) return false;
+            foreach (var s in plan.Bases) if ((new Vector2(s.Position.x, s.Position.z) - p).magnitude < Blast + 8f) return false;
+            if ((plan.MiddleGround.Center - p).magnitude < room) return false;
             foreach (var t in plan.Trees) if ((new Vector2(t.Position.x, t.Position.z) - p).magnitude < room - 2f) return false;
             return true;
         }

@@ -13,7 +13,7 @@ namespace VRFPS.Combat
     /// Santé d'un joueur, tenue par l'hôte. Chez lui, l'image rougit quand il est touché. À zéro, son corps s'écroule
     /// (<see cref="FallenBody"/>, chez tous) et il le voit de l'extérieur (<see cref="DeathView"/>), puis revient avec ses armes.
     /// </summary>
-    public class PlayerHealth : NetworkBehaviour, ICombatant
+    public partial class PlayerHealth : NetworkBehaviour, ICombatant
     {
         /// <summary>Durée hors combat, avant le retour (s).</summary>
         public const float OutSeconds = DeathRules.Seconds;

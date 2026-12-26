@@ -49,6 +49,8 @@ namespace VRFPS.Core
     {
         /// <summary>Plus de départs que de joueurs : ceux qui sont mal placés à un moment de la partie peuvent être écartés.</summary>
         public const int SpawnCount = 16;
+        /// <summary>Les premiers départs, un par joueur au plus : tous à la même distance du milieu, où est le drapeau du chacun pour soi.</summary>
+        public const int RingCount = MatchRules.MaxPlaces;
         /// <summary>Passage libre entre deux bâtiments, autour d'un bâtiment, et entre deux objets (m).</summary>
         public const float BuildingGap = 5.5f, WallGap = 1.6f, PropGap = 1.3f;
         /// <summary>Au-delà, un endroit découvert reçoit un abri (m).</summary>
@@ -69,13 +71,19 @@ namespace VRFPS.Core
         public IReadOnlyList<CityProp> Props => _props;
         public IReadOnlyList<CityTree> Trees => _trees;
         public IReadOnlyList<CitySpawn> Spawns => _spawns;
+        /// <summary>Base commune de chaque équipe : une grande plateforme, à la même distance du milieu que celle d'en face.</summary>
+        public IReadOnlyList<CitySpawn> Bases => _bases;
+        /// <summary>Le milieu du jeu : à plat, à ciel ouvert, et gardé libre.</summary>
+        public Vector3 Middle { get; private set; }
+        public Footprint MiddleGround { get; private set; }
+        /// <summary>Emprises des bases, puis des départs.</summary>
         public IReadOnlyList<Footprint> Shelters => _shelters;
 
         readonly List<CityStreet> _streets = new List<CityStreet>();
         readonly List<CityBuilding> _buildings = new List<CityBuilding>();
         readonly List<CityProp> _props = new List<CityProp>();
         readonly List<CityTree> _trees = new List<CityTree>();
-        readonly List<CitySpawn> _spawns = new List<CitySpawn>();
+        readonly List<CitySpawn> _spawns = new List<CitySpawn>(), _bases = new List<CitySpawn>();
         readonly List<Footprint> _shelters = new List<Footprint>();
         readonly CityRandom _rng;
         readonly float _ruins;
@@ -143,6 +151,7 @@ namespace VRFPS.Core
             Terrain = new CityTerrain(ground, relief, mountain, rise);
             Edge = new CityEdge(seed, mountain);
             LayStreets();
+            LayStarts();
             LayBuildings(buildings);
             LaySpawns();
             var houses = CityBeyond.Houses(this);
@@ -175,6 +184,7 @@ namespace VRFPS.Core
             if (Terrain.Mountain != null && Terrain.Mountain.OnPath(f.Center, Mathf.Max(f.Extent.x, f.Extent.y) + 0.4f)) return false;
             foreach (var b in _buildings) if (b.Ground.Gap(f) < fromBuildings) return false;
             foreach (var s in _shelters) if (s.Gap(f) < fromBuildings) return false;
+            if (MiddleGround.Half.x > 0f && MiddleGround.Gap(f) < fromBuildings) return false;
             foreach (var p in _props) if (p.Ground.Gap(f) < fromProps) return false;
             foreach (var t in _trees) if (f.Distance(new Vector2(t.Position.x, t.Position.z)) < 0.9f) return false;
             return true;
@@ -277,18 +287,101 @@ namespace VRFPS.Core
             }
         }
 
-        /// <summary>Les départs, chacun aussi loin que possible des autres.</summary>
+        // ---------- Départs ----------
+
+        /// <summary>Ouvert vers le milieu, à un quart de tour près.</summary>
+        static float Facing(Vector2 way) => Mathf.Abs(way.x) > Mathf.Abs(way.y) ? (way.x > 0f ? 270f : 90f) : (way.y > 0f ? 180f : 0f);
+
+        bool CanStart(in Footprint f) => !NearMountain(f) && Free(f, BuildingGap, 0f) && !OnStreet(f, CityStreet.HalfRoad + CityStreet.Sidewalk + 1f);
+
+        /// <summary>
+        /// Le milieu, les deux bases et le cercle des départs, avant les bâtiments : ils ont la place qu'il faut, et des distances égales.
+        /// </summary>
+        void LayStarts()
+        {
+            const int turns = 120;
+            var dirs = new Vector2[turns];
+            for (int i = 0; i < turns; i++) // arrondi : pareil sur tous les processeurs
+                dirs[i] = new Vector2((float)System.Math.Round(System.Math.Cos(i * 2.0 * System.Math.PI / turns), 5), (float)System.Math.Round(System.Math.Sin(i * 2.0 * System.Math.PI / turns), 5));
+            int first = _rng.Int(0, turns - 1);
+            List<int> ring = null;
+            float ringFar = 0f;
+            for (float off = 0f; off <= 60f && ring == null; off += 4f)
+                for (int k = 0; k < (off == 0f ? 1 : 12) && ring == null; k++)
+                {
+                    var middle = dirs[(first + k * 10) % turns] * off;
+                    var ground = new Footprint(middle, new Vector2(2.5f, 2.5f), 0f);
+                    MiddleGround = default;
+                    _shelters.Clear();
+                    if (!CanStart(ground)) continue;
+                    MiddleGround = ground;
+                    if (!LayBases(middle)) continue;
+                    ring = Ring(middle, out ringFar);
+                }
+            if (ring == null) throw new System.InvalidOperationException("ville sans place pour les départs : " + Seed);
+            foreach (int i in ring) _shelters.Add(new Footprint(MiddleGround.Center + dirs[i] * ringFar, CityShelter.Half, Facing(dirs[i])));
+
+            // Face à face autant que possible, et le plus loin possible.
+            bool LayBases(Vector2 middle)
+            {
+                for (float far = 110f; far >= 60f; far -= 5f)
+                    for (int aside = 0; aside <= 10; aside += 2)
+                        for (int t = 0; t < turns; t++)
+                        {
+                            Vector2 a = dirs[(first + t) % turns], b = dirs[(first + t + turns / 2 + aside) % turns];
+                            Footprint one = new Footprint(middle + a * far, CityShelter.BaseHalf, Facing(a)), two = new Footprint(middle + b * far, CityShelter.BaseHalf, Facing(b));
+                            if (!CanStart(one) || !CanStart(two)) continue;
+                            _shelters.Add(one);
+                            _shelters.Add(two);
+                            return true;
+                        }
+                return false;
+            }
+
+            // Tous à la même distance ; de toutes les distances possibles, celle où les voisins sont le plus loin les uns des autres.
+            List<int> Ring(Vector2 middle, out float radius)
+            {
+                List<int> best = null;
+                float widest = 26f;
+                radius = 0f;
+                for (float far = 100f; far >= 50f; far -= 2.5f)
+                {
+                    var can = new List<int>();
+                    for (int i = 0; i < turns; i++) if (CanStart(new Footprint(middle + dirs[i] * far, CityShelter.Half, 0f))) can.Add(i);
+                    if (can.Count < RingCount) continue;
+                    var chosen = new List<int> { can[first % can.Count] };
+                    float least = float.PositiveInfinity;
+                    while (chosen.Count < RingCount)
+                    {
+                        int next = can[0];
+                        float away = -1f;
+                        foreach (int c in can)
+                        {
+                            float near = 1000f;
+                            foreach (int o in chosen) near = Mathf.Min(near, Vector2.Distance(dirs[c], dirs[o]) * far);
+                            if (near > away) (away, next) = (near, c);
+                        }
+                        least = Mathf.Min(least, away);
+                        chosen.Add(next);
+                    }
+                    if (least > widest) (widest, best, radius) = (least, chosen, far);
+                }
+                return best;
+            }
+        }
+
+        /// <summary>Les autres départs, chacun aussi loin que possible de tous.</summary>
         void LaySpawns()
         {
             var free = new List<Vector2>();
             for (int tries = 0; tries < 6000 && free.Count < 400; tries++)
             {
                 var at = Anywhere(2f);
-                var f = new Footprint(at, CityShelter.Half, 0f);
-                if (!NearMountain(f) && Free(new Footprint(at, CityShelter.Half * 1.42f, 0f), BuildingGap, 0f) && !OnStreet(f, CityStreet.HalfRoad + CityStreet.Sidewalk + 1f)) free.Add(at);
+                if (CanStart(new Footprint(at, CityShelter.Half, 0f))) free.Add(at);
             }
             var chosen = new List<Vector2>();
-            while (chosen.Count < SpawnCount)
+            foreach (var s in _shelters) chosen.Add(s.Center);
+            while (chosen.Count < 2 + SpawnCount)
             {
                 var best = free[0];
                 float far = -1f;
@@ -299,12 +392,7 @@ namespace VRFPS.Core
                     if (near > far) { far = near; best = c; }
                 }
                 chosen.Add(best);
-            }
-            foreach (var at in chosen)
-            {
-                // Ouvert vers le centre de la carte, à un quart de tour près.
-                float yaw = Mathf.Abs(at.x) > Mathf.Abs(at.y) ? (at.x > 0f ? 270f : 90f) : (at.y > 0f ? 180f : 0f);
-                _shelters.Add(new Footprint(at, CityShelter.Half, yaw));
+                _shelters.Add(new Footprint(best, CityShelter.Half, Facing(best)));
             }
         }
 
@@ -314,6 +402,7 @@ namespace VRFPS.Core
             foreach (var b in _buildings) pads.Add(new CityPad { Ground = b.Ground, Height = Terrain.Natural(b.Ground.Center.x, b.Ground.Center.y) });
             foreach (var s in _shelters) pads.Add(new CityPad { Ground = s, Height = Terrain.Natural(s.Center.x, s.Center.y) });
             foreach (var b in houses) pads.Add(new CityPad { Ground = b.Ground, Height = Terrain.Natural(b.Ground.Center.x, b.Ground.Center.y) });
+            pads.Add(new CityPad { Ground = MiddleGround, Height = Terrain.Natural(MiddleGround.Center.x, MiddleGround.Center.y) });
             CityTerrain.Relax(pads);
             Terrain.Shape(pads);
             for (int i = 0; i < _buildings.Count; i++) _buildings[i].FloorY = pads[i].Height + CityBuilding.FloorLift;
@@ -321,8 +410,9 @@ namespace VRFPS.Core
             for (int i = 0; i < _shelters.Count; i++)
             {
                 var s = _shelters[i];
-                _spawns.Add(new CitySpawn(new Vector3(s.Center.x, pads[_buildings.Count + i].Height + CityBuilding.FloorLift, s.Center.y), s.Yaw));
+                (i < 2 ? _bases : _spawns).Add(new CitySpawn(new Vector3(s.Center.x, pads[_buildings.Count + i].Height + CityBuilding.FloorLift, s.Center.y), s.Yaw));
             }
+            Middle = new Vector3(MiddleGround.Center.x, pads[pads.Count - 1].Height, MiddleGround.Center.y);
         }
 
         // ---------- Couverts et arbres ----------
@@ -370,6 +460,7 @@ namespace VRFPS.Core
             if (Terrain.Mountain != null && Terrain.Mountain.OnPath(at, 0.6f)) return false;
             foreach (var b in _buildings) if (b.Ground.Distance(at) < room) return false;
             foreach (var s in _shelters) if (s.Distance(at) < room) return false;
+            if (MiddleGround.Distance(at) < room) return false;
             foreach (var p in _props) if (p.Ground.Distance(at) < 1f) return false;
             foreach (var t in _trees) if ((new Vector2(t.Position.x, t.Position.z) - at).sqrMagnitude < 2.6f * 2.6f) return false;
             _trees.Add(new CityTree(kind, _rng.Int(0, TreeModels - 1), new Vector3(at.x, Terrain.Height(at) - 0.05f, at.y), _rng.Range(0f, 360f), _rng.Range(0.75f, 1.25f)));
@@ -435,6 +526,7 @@ namespace VRFPS.Core
             foreach (var p in _props) { Mix(p.Ground.Center.x); Mix(p.Ground.Center.y); Mix((int)p.Kind); }
             foreach (var t in _trees) { Mix(t.Position.x); Mix(t.Position.z); }
             foreach (var s in _spawns) { Mix(s.Position.x); Mix(s.Position.z); }
+            foreach (var s in _bases) { Mix(s.Position.x); Mix(s.Position.z); }
             return h;
         }
     }

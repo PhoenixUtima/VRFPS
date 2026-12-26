@@ -644,6 +644,7 @@ namespace VRFPS.Core
             foreach (var b in plan.Buildings) if (b.Ground.Distance(p) < 0.9f) return true;
             foreach (var o in plan.Props) if (o.Ground.Distance(p) < 0.5f) return true;
             foreach (var s in plan.Shelters) if (s.Distance(p) < 1f) return true;
+            if (plan.MiddleGround.Distance(p) < 0.5f) return true;
             foreach (var t in plan.Trees) if ((new Vector2(t.Position.x, t.Position.z) - p).sqrMagnitude < 2f) return true;
             return false;
         }

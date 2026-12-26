@@ -59,6 +59,13 @@ namespace VRFPS.Audio.Synth
             Dsp.Mix(b, Reverb.Wet(b, 0.35f, 0.5f, 0.6f), 0.2f);
         }
 
+        /// <summary>Ennemi abattu : un coup sec et mat (deux partiels de bois à 420 et 910 Hz, 25 ms) et son claquement, sans note ni écho.</summary>
+        public static void Confirm(float[] b, Rng r)
+        {
+            Dsp.AddModes(b, 0, new[] { new Mode(420f, 0.028f, 1f), new Mode(910f, 0.016f, 0.55f), new Mode(2250f, 0.007f, 0.3f) }, 0.7f);
+            Dsp.AddNoise(b, 0, 0.012, t => Dsp.Decay(t, 0.002), r, 0.5f, Biquad.BandPass(1800, 0.9));
+        }
+
         /// <summary>
         /// Refus : son mat, deux impulsions graves (sinus 230 → 195 Hz saturé, donc presque carré, puis passe-bas 700 Hz),
         /// 35 ms chacune, à 90 ms d'intervalle.

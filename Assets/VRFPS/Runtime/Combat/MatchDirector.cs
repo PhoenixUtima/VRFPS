@@ -48,8 +48,7 @@ namespace VRFPS.Combat
         float _launchAt = -1f;
         /// <summary>Arme de départ tant qu'on n'a rien choisi.</summary>
         public const WeaponId FirstArm = WeaponId.Rifle;
-        readonly List<int> _order = new List<int>();
-        readonly List<Vector3> _others = new List<Vector3>(), _spots = new List<Vector3>();
+        readonly List<Vector3> _others = new List<Vector3>();
 
         public MatchStateNet State => _state.Value;
         public NetworkList<FighterNet> Fighters => _fighters;
@@ -164,8 +163,19 @@ namespace VRFPS.Combat
             return fa != null && fb != null && MatchGame.Enemies(fa.Side, fb.Side);
         }
 
+        /// <summary>Même camp, soi compris. Hors d'une manche (stand, salle de préparation) : tous ceux qui ne se battent pas entre eux.</summary>
+        public static bool SameSide(ICombatant a, ICombatant b)
+        {
+            if (ReferenceEquals(a, b)) return true;
+            if (!Wanted) return !Ballistics.Enemies(a, b);
+            if (!Current || Current._game == null) return true;
+            Fighter fa = Current._game.Find(a.Id), fb = Current._game.Find(b.Id);
+            return fa != null && fb != null && !MatchGame.Enemies(fa.Side, fb.Side);
+        }
+
         public static void ServerDown(ICombatant who, ICombatant shooter)
         {
+            PlayerHealth.ServerConfirm(shooter, who);
             if (!Current || Current._game == null) return;
             // Où il est, tout de suite ; tombé en l'air : au sol dessous.
             var feet = new Vector3(who.Eyes.position.x, who.FeetY, who.Eyes.position.z);
@@ -291,7 +301,6 @@ namespace VRFPS.Combat
             _game.Said += s => SayRpc(new FixedString64Bytes(s));
             _game.PhaseChanged += () => Debug.Log($"[VRFPS] manche {_game.Round} ({_game.Mode}) : {_game.Phase}"
                 + (_game.Phase == GamePhase.Over ? $", gagne {_game.Winner}, après {_lastPhase:F0} s" : ""));
-            OrderShelters();
         }
 
         // ---------- Salle de préparation ----------
@@ -524,42 +533,19 @@ namespace VRFPS.Combat
 
         // ---------- Lieux ----------
 
-        /// <summary>Abris rangés du camp 0 au camp 1 : les deux plus éloignés sont les bases.</summary>
-        void OrderShelters()
-        {
-            var city = City.Current;
-            int n = city.Plan.Spawns.Count, a = 0, b = 1;
-            float far = -1f;
-            for (int i = 0; i < n; i++)
-                for (int j = i + 1; j < n; j++)
-                {
-                    float d = Vector3.Distance(city.Spawn(i).position, city.Spawn(j).position);
-                    if (d > far) { far = d; a = i; b = j; }
-                }
-            Vector3 pa = city.Spawn(a).position, pb = city.Spawn(b).position;
-            float Rank(int i) => i == a ? -10000f : i == b ? 10000f : Vector3.Distance(city.Spawn(i).position, pa) - Vector3.Distance(city.Spawn(i).position, pb);
-            _order.Clear();
-            for (int i = 0; i < n; i++) _order.Add(i);
-            _order.Sort((x, y) => Rank(x).CompareTo(Rank(y)));
-        }
-
-        /// <summary>Abri d'un combattant : près de la base de son camp, ou le sien pour toute la manche.</summary>
+        /// <summary>
+        /// Départ d'un combattant. En équipe : une place dans la base commune. Chacun pour soi : un abri à lui pour toute la manche, et pour le
+        /// drapeau du centre, un de ceux qui en sont tous à la même distance.
+        /// </summary>
         Pose ShelterOf(Fighter f)
         {
             // Survie : tous au milieu des armes tant que la vague suivante n'est pas là.
             if (!f.Bot && _game.ArmsOut && LootDirector.Current.ArmoryPlace(f.Seat) is Pose among) return among;
-            int n = _order.Count;
-            if (f.Side >= MatchModes.FirstSolo) return City.Current.Spawn(_order[(f.Seat + _game.Round * 3) % n]);
+            if (f.Side >= MatchModes.FirstSolo)
+                return City.Current.Spawn((f.Seat + _game.Round * 3) % (_game.Mode == MatchMode.FlagSolo ? CityPlan.RingCount : CityPlan.SpawnCount));
             int rank = 0;
             foreach (var o in _game.Fighters) if (o != f && o.Side == f.Side && o.Seat < f.Seat) rank++;
-            rank %= n;
-            if (_game.Mode == MatchMode.Hold)
-            {
-                _spots.Clear();
-                for (int i = 0; i < n; i++) _spots.Add(City.Current.Spawn(_order[f.Side == 0 ? i : n - 1 - i]).position);
-                rank = _game.StartAwayFromZone(f, _spots);
-            }
-            return City.Current.Spawn(_order[f.Side == 0 ? rank : n - 1 - rank]);
+            return City.Current.BasePlace(f.Side, rank);
         }
 
         Pose ReturnPlace(Fighter f)
@@ -574,26 +560,38 @@ namespace VRFPS.Combat
 
         Vector3 BaseOf(Fighter f)
         {
-            var home = f.Side < MatchModes.FirstSolo ? City.Current.Spawn(_order[f.Side == 0 ? 0 : _order.Count - 1]) : ShelterOf(f);
-            var p = OnGround(home.position + home.rotation * Vector3.forward * BaseAhead);
+            bool team = f.Side < MatchModes.FirstSolo;
+            var home = team ? City.Current.Base(f.Side) : ShelterOf(f);
+            var p = OnGround(home.position + home.rotation * (team ? CityShelter.BaseFlag : Vector3.forward * BaseAhead));
             return NavMesh.SamplePosition(p, out var hit, 2f, NavMesh.AllAreas) ? hit.position : home.position;
         }
 
-        /// <summary>Lieu disputé : à ciel ouvert, où l'on peut aller à pied, plutôt au milieu.</summary>
+        /// <summary>
+        /// Lieu disputé : à ciel ouvert, où l'on peut aller à pied. Drapeau du centre : le milieu exact. Zone : aussi loin d'une base que de l'autre.
+        /// </summary>
         Vector3 PlaceOf(int number)
         {
             var from = City.Current.Spawn(0).position;
             var path = new NavMeshPath();
-            for (int i = 0; i < 60; i++)
+            var plan = City.Current.Plan;
+            if (_game.Mode == MatchMode.FlagSolo) return OnGround(City.Center + plan.Middle);
+            var across = Vector3.Cross(plan.Bases[1].Position - plan.Bases[0].Position, Vector3.up).normalized;
+            for (int i = 0; i < 120; i++)
             {
-                var off = Random.insideUnitCircle * (_game.Mode == MatchMode.Hold ? 85f : 15f + i);
+                var off = Random.insideUnitCircle * (15f + i * 0.5f);
+                if (_game.Mode == MatchMode.Hold)
+                {
+                    var on = plan.Middle + across * Random.Range(-75f, 75f);
+                    off = new Vector2(on.x, on.z);
+                    if (!plan.Edge.Contains(off, MatchGame.ZoneRadius)) continue;
+                }
                 var p = OnGround(City.Center + new Vector3(off.x, 0f, off.y));
                 if (!NavMesh.SamplePosition(p, out var hit, 1f, NavMesh.AllAreas)) continue;
                 if (Physics.Raycast(hit.position + Vector3.up * 0.5f, Vector3.up, 60f)) continue;
                 if (City.Current.Plan.Terrain.Normal(off.x, off.y, 3f).y < 0.95f) continue; // à plat : on doit pouvoir s'y tenir
                 if (NavMesh.CalculatePath(from, hit.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete) return hit.position;
             }
-            return OnGround(City.Center);
+            return OnGround(City.Center + plan.Middle);
         }
 
         // ---------- Cercle ----------

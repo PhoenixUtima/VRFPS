@@ -28,7 +28,7 @@ namespace VRFPS.Desktop
 
         static Texture2D s_disc;
         static GUIStyle s_label;
-        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI.", "SOIN", "PLAQUE", "PARLER", "LAMPE", "PENCHER G", "PENCHER D" };
+        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI.", "SOIN", "PLAQUE", "PARLER", "LAMPE", "PENCHER G", "PENCHER D", "COUP", "SIGNALER" };
         internal static string NameOf(TouchButton b) => Names[(int)b];
         const string PrefKey = "VRFPS.Boutons3", SwappedKey = "VRFPS.Boutons2", OldPrefKey = "VRFPS.Boutons";
         static TouchLayout s_layout;
@@ -270,6 +270,8 @@ namespace VRFPS.Desktop
                     case TouchButton.Light: Player.SwitchSide(); break;
                     case TouchButton.LeanLeft: Player.Peek = Player.Peek < 0 ? 0 : -1; break;
                     case TouchButton.LeanRight: Player.Peek = Player.Peek > 0 ? 0 : 1; break;
+                    case TouchButton.Strike: Player.Strike(); break;
+                    case TouchButton.Mark: Player.MarkPlace(); break;
                     case TouchButton.Menu: Player.Menu(); break;
                 }
         }

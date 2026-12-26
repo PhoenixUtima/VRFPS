@@ -82,7 +82,7 @@ namespace VRFPS.Tests
             Assert.IsFalse(Ballistics.CombatOn);
             var mine = Game.Find(_me.Id);
             Assert.AreEqual(2, Game.Fighters.Count(f => f.Side == mine.Side));
-            Assert.Less(City.Current.Plan.Spawns.Select((_, i) => Vector3.Distance(City.Current.Spawn(i).position, Rig.position)).Min(), 0.6f, "dans un abri");
+            Assert.Less(Vector3.Distance(City.Current.Base(Game.Find(_me.Id).Side).position, Rig.position), 5f, "dans la base de son équipe");
             yield return Playing();
             var ally = Bots.Single(b => Game.Find(b.Id).Side == mine.Side);
             var foes = Bots.Where(b => b != ally).ToArray();
@@ -132,7 +132,7 @@ namespace VRFPS.Tests
             yield return Wait(() => Game.Round == 2, 14f, "deuxième manche");
             yield return Wait(() => !_me.Out && !_me.View, 3f, "debout");
             yield return new WaitForSeconds(0.3f);
-            Assert.Less(City.Current.Plan.Spawns.Select((_, i) => Vector3.Distance(City.Current.Spawn(i).position, Rig.position)).Min(), 0.6f, "dans un abri");
+            Assert.Less(Vector3.Distance(City.Current.Base(Game.Find(_me.Id).Side).position, Rig.position), 5f, "dans la base de son équipe");
         }
 
         [UnityTest]
@@ -146,6 +146,7 @@ namespace VRFPS.Tests
             foe.ServerHit(500f, _me.Eyes.position, _me); // au calme
             var flag = Game.Flags.Single(f => f.Side != mine.Side);
             Assert.Greater(Vector3.Distance(flag.Home, Game.Base(mine)), 100f, "bases éloignées");
+            Assert.Less(Vector3.Distance(flag.Home, City.Current.Base(flag.Side).position), 4f, "le drapeau sur la plateforme");
             SessionBootstrap.Settle(new Pose(flag.Home + Vector3.up * 0.05f, Quaternion.identity));
             yield return Wait(() => flag.Carrier == mine, 2f, "drapeau pris");
             yield return new WaitForSeconds(0.4f);
@@ -184,10 +185,37 @@ namespace VRFPS.Tests
         static bool Near(Bot b) => Vector3.Distance(b.transform.position, Rig.position) < 25f;
 
         [UnityTest]
+        public IEnumerator FlagSolo_EveryoneStartsAsFarFromTheFlag()
+        {
+            yield return Open(MatchMode.FlagSolo, 9);
+            Blind();
+            yield return null;
+            var flag = Game.Flags.Single();
+            float Far(Vector3 p) => new Vector2(p.x - flag.Home.x, p.z - flag.Home.z).magnitude;
+            var far = Bots.Select(b => Far(b.transform.position)).Append(Far(Rig.position)).ToList();
+            Assert.AreEqual(10, far.Count);
+            Assert.Less(far.Max() - far.Min(), 1f, string.Join(" ; ", far));
+        }
+
+        [UnityTest]
+        public IEnumerator Teams_StartTogether_OnOnePlatform()
+        {
+            yield return Open(MatchMode.Teams, 9);
+            Blind();
+            yield return null;
+            foreach (var b in Bots) Assert.Less(Vector3.Distance(City.Current.Base(Game.Find(b.Id).Side).position, b.transform.position), 5f, "avec les siens");
+            var all = Bots.Select(b => b.transform.position).Append(Rig.position).ToList();
+            for (int i = 0; i < all.Count; i++)
+                for (int j = i + 1; j < all.Count; j++) Assert.Greater(Vector3.Distance(all[i], all[j]), 1f, "chacun sa place");
+        }
+
+        [UnityTest]
         public IEnumerator Hold_BotsGoToTheZone()
         {
             yield return Open(MatchMode.Hold, 4);
             Blind();
+            float a = Vector3.Distance(Game.Zone, City.Current.Base(0).position), b = Vector3.Distance(Game.Zone, City.Current.Base(1).position);
+            Assert.AreEqual(a, b, 4f, "la zone aussi loin d'une base que de l'autre");
             yield return Playing();
             Time.timeScale = 4f;
             yield return Wait(() => Game.Fighters.Any(f => f.Bot && Vector3.Distance(f.At, Game.Zone) < MatchGame.ZoneRadius), 40f, "un bot dans la zone");

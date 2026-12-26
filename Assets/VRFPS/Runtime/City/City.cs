@@ -283,6 +283,7 @@ namespace VRFPS.Urban
                 yield return null;
             }
             for (int i = 0; i < plan.Spawns.Count; i++) Put("Départ", CityShelter.Of(plan.Seed + i), plan.Spawns[i].Position, Quaternion.Euler(0f, plan.Spawns[i].Yaw, 0f));
+            foreach (var b in plan.Bases) Put("Base", CityShelter.Base, b.Position, Quaternion.Euler(0f, b.Yaw, 0f));
             Put("Rues", CityDetail.Streets(plan), Vector3.zero, Quaternion.identity);
             yield return null;
             // Les barrages, par tranches : il y en a tout autour.
@@ -456,6 +457,16 @@ namespace VRFPS.Urban
         {
             var s = Plan.Spawns[(spot % Plan.Spawns.Count + Plan.Spawns.Count) % Plan.Spawns.Count];
             return new Pose(Center + s.Position, Quaternion.Euler(0f, s.Yaw, 0f));
+        }
+
+        /// <summary>Base d'une équipe (0 ou 1) : son repère, au milieu de la plateforme.</summary>
+        public Pose Base(int side) => new Pose(Center + Plan.Bases[side].Position, Quaternion.Euler(0f, Plan.Bases[side].Yaw, 0f));
+
+        /// <summary>Place d'un joueur dans la base de son équipe.</summary>
+        public Pose BasePlace(int side, int rank)
+        {
+            var home = Base(side);
+            return new Pose(home.position + home.rotation * CityShelter.BasePlace(rank), home.rotation);
         }
 
         /// <summary>Départ le plus loin de tous ces gens.</summary>

@@ -24,7 +24,7 @@ namespace VRFPS.Audio
 
         // Interface (menus en rond, viseurs, prise de l'arme).
         MenuOpen = 50, MenuClose = 51, MenuHover = 52, MenuSelect = 53, MenuDenied = 54,
-        OpticAttach = 55, OpticDetach = 56, WeaponGrab = 57, WeaponRelease = 58,
+        OpticAttach = 55, OpticDetach = 56, WeaponGrab = 57, WeaponRelease = 58, Confirm = 59,
 
         // Ambiance.
         WindLoop = 60, BirdCall = 61, FootstepGravel = 62,
