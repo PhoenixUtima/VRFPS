@@ -49,7 +49,8 @@ namespace VRFPS.Tests
         {
             foreach (var b in new CityPlan(seed, CityStyle.Town).Buildings)
             {
-                var dress = CityDetail.Of(b).Where(p => p.Mat != CityMat.Glass && p.Mat != CityMat.Dark && p.Euler == Vector3.zero).ToList();
+                var dress = CityDetail.Of(b).Where(p => p.Mat != CityMat.Glass && p.Mat != CityMat.Dark && p.Euler == Vector3.zero
+                    && p.Part != CityPart.Window && p.Part != CityPart.Doorway && p.Part != CityPart.Balcony).ToList(); // ceux-là entourent le trou (CityKitTests), et on tire entre les barreaux
                 foreach (var o in b.Openings)
                 {
                     bool lengthwise = o.Side < 2;

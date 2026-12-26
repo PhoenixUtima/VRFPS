@@ -42,20 +42,49 @@ namespace VRFPS.EditorTools
         {
             Directory.CreateDirectory(MeshDir);
             Directory.CreateDirectory(PrefabDir);
-            city.CarPaints = new Material[CityDetail.CarPaints];
-            for (int i = 0; i < city.CarPaints.Length; i++) city.CarPaints[i] = PaintOf(i);
-            city.Burnt = Materials.Textured("CarBurnt", "PaintedSteel", 1.1f, new Color(0.16f, 0.10f, 0.075f), "White");
+            string[] names = { "Berline", "Ancienne", "Compacte", "Fourgon", "Minibus" };
+            city.CarPaints = new Material[names.Length * CityDetail.CarPaints];
+            city.Burnt = new Material[names.Length];
+            var burnt = Materials.Textured("CarBurnt", "PaintedSteel", 1.1f, new Color(0.16f, 0.10f, 0.075f), "White");
+            for (int m = 0; m < names.Length; m++)
+            {
+                bool made = BlenderModels.Has($"{MeshDir}/{names[m]}.asset");
+                for (int i = 0; i < CityDetail.CarPaints; i++) city.CarPaints[m * CityDetail.CarPaints + i] = made ? BlenderModels.Tinted("Voiture_" + names[m], "peinture" + i, Paints[i]) : PaintOf(i);
+                city.Burnt[m] = made ? BlenderModels.Coat("Voiture_" + names[m], "_brule") : burnt;
+            }
             var mats = new[]
             {
-                city.CarPaints[0], Materials.Get("CityCarGlass", new Color(0.10f, 0.13f, 0.15f), smoothness: 0.93f), Materials.Textured("CityDark", "Rubber", 0.6f, new Color(0.75f, 0.75f, 0.78f)),
+                PaintOf(0), Materials.Get("CityCarGlass", new Color(0.10f, 0.13f, 0.15f), smoothness: 0.93f), Materials.Textured("CityDark", "Rubber", 0.6f, new Color(0.75f, 0.75f, 0.78f)),
                 Materials.Get("CarRim", new Color(0.55f, 0.56f, 0.58f), smoothness: 0.7f), Materials.Get("CarLamp", new Color(0.82f, 0.85f, 0.86f), smoothness: 0.95f), Materials.Get("CarRed", new Color(0.45f, 0.03f, 0.02f), smoothness: 0.9f),
                 Materials.Textured("CarSeat", "Cordura", 0.16f, new Color(0.42f, 0.40f, 0.37f), normalScale: 0.6f),
             };
             city.Cars = new[] { Save("Berline", Sedan, mats), Save("Ancienne", Old, mats), Save("Compacte", Hatch, mats), Save("Fourgon", k => Van(k, false), mats), Save("Minibus", k => Van(k, true), mats) };
         }
 
+        /// <summary>Voiture faite dans Blender : tôle teintée par le jeu, le reste, et chaque vitre à part.</summary>
+        static GameObject Made(string name)
+        {
+            var go = new GameObject(name);
+            var shown = new List<Renderer>();
+            void Part(string part, string file, Material look)
+            {
+                if (!BlenderModels.TryLoad($"{MeshDir}/{file}.asset", out var mesh, out var own)) return;
+                shown.Add(CityMesher.Show(part, go.transform, mesh, look ? look : own).GetComponent<Renderer>());
+            }
+            Part("Caisse", name, BlenderModels.Tinted("Voiture_" + name, "peinture0", Paints[0]));
+            Part("Reste", name + "_reste", null);
+            for (int i = 0; i < CarShape.Panes; i++) Part("Vitre " + i, $"{name}_vitre{i}", CityAssets.CarGlass());
+            var lod = go.AddComponent<LODGroup>();
+            lod.SetLODs(new[] { new LOD(0.008f, shown.ToArray()) });
+            lod.RecalculateBounds();
+            var prefab = PrefabUtility.SaveAsPrefabAsset(go, $"{PrefabDir}/{name}.prefab");
+            Object.DestroyImmediate(go);
+            return prefab;
+        }
+
         static GameObject Save(string name, System.Action<MeshKit> shape, Material[] mats)
         {
+            if (BlenderModels.Has($"{MeshDir}/{name}.asset")) return Made(name);
             var k = new MeshKit();
             s_panes = new MeshKit[CarShape.Panes];
             for (int i = 0; i < s_panes.Length; i++) s_panes[i] = new MeshKit();

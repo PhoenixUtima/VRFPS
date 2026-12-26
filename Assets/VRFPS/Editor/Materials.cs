@@ -44,6 +44,8 @@ namespace VRFPS.EditorTools
         /// Matériau Lit texturé : couleur (variante), normal map, masque métal/occlusion/lissé.
         /// tile = taille d'une répétition de texture, en mètres.
         /// </summary>
+        const string Sheet = "Matiere_Tole";
+
         public static Material Textured(string name, string set, float tile, Color tint, string variant = "",
             float normalScale = 1f, float smoothScale = 1f, float occlusion = 1f)
         {
@@ -67,8 +69,48 @@ namespace VRFPS.EditorTools
             mat.SetFloat("_OcclusionStrength", occlusion);
             mat.EnableKeyword("_OCCLUSIONMAP");
             var scale = Vector2.one / tile;
+            if (set == "PaintedSteel" && BlenderModels.HasSet(Sheet))
+            {
+                // Tôle peinte cuite dans Blender (tools/blender/matiere.py) : claire, teintée par chaque peinture ; 2,20 m de côté.
+                var (color, normal, paint) = BlenderModels.Set(Sheet);
+                mat.SetTexture("_BaseMap", color);
+                mat.SetTexture("_MainTex", color);
+                mat.SetTexture("_BumpMap", normal);
+                mat.SetTexture("_MetallicGlossMap", paint);
+                mat.SetTexture("_OcclusionMap", paint);
+                var full = tint * (variant == "Orange" ? new Color(0.95f, 0.42f, 0.10f) : variant == "Green" ? new Color(0.45f, 0.52f, 0.38f) : Color.white);
+                full.a = tint.a;
+                mat.SetColor("_BaseColor", full);
+                mat.SetColor("_Color", full);
+                scale = Vector2.one / 2.2f;
+            }
             mat.SetTextureScale("_BaseMap", scale);
             mat.SetTextureScale("_MainTex", scale);
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>Matière cuite dans Blender : une image de chaque sorte pour tout l'objet, dépliée une fois.</summary>
+        public static Material Cooked(string name, Texture color, Texture normal, Texture mask)
+        {
+            var mat = LoadOrCreate(name, Lit);
+            mat.shader = Lit;
+            mat.SetTexture("_BaseMap", color);
+            mat.SetTexture("_MainTex", color);
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetTexture("_BumpMap", normal);
+            mat.SetFloat("_BumpScale", 1f);
+            mat.EnableKeyword("_NORMALMAP");
+            mat.SetTexture("_MetallicGlossMap", mask);
+            mat.SetFloat("_Metallic", 1f);
+            mat.SetFloat("_Smoothness", 1f);
+            mat.SetFloat("_SmoothnessTextureChannel", 0f);
+            mat.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
+            mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+            mat.SetTexture("_OcclusionMap", mask);
+            mat.SetFloat("_OcclusionStrength", 1f);
+            mat.EnableKeyword("_OCCLUSIONMAP");
             mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
@@ -100,7 +142,7 @@ namespace VRFPS.EditorTools
         /// <summary>Peinture gris clair de l'intérieur des meubles : les objets noirs s'y détachent.</summary>
         public static Material SteelPale => Textured("PaintedPale", "PaintedSteel", 2.3f, new Color(0.80f, 0.81f, 0.78f), "White");
         public static Material SteelOrange => Textured("TargetOrange", "PaintedSteel", 1f, Color.white, "Orange");
-        public static Material SteelGreen => Textured("PaintedGreen", "PaintedSteel", 2.3f, Color.white, "Green");
+        public static Material SteelGreen => BlenderModels.Repeated("Matiere_ToleVerte", 2.2f) ?? Textured("PaintedGreen", "PaintedSteel", 2.3f, Color.white, "Green");
         public static Material PaintWhite => Textured("LineWhite", "PaintedSteel", 0.6f, new Color(0.95f, 0.95f, 0.92f), "White", 0.5f);
         public static Material PaintYellow => Textured("LineYellow", "PaintedSteel", 0.6f, new Color(0.95f, 0.75f, 0.12f), "White", 0.5f);
         public static Material Sandbag => Textured("Sandbag", "Burlap", 0.5f, Color.white);

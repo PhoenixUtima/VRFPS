@@ -88,6 +88,9 @@ namespace VRFPS.EditorTools
                 k.Box(metal, new Vector3(gx, gy + s * (gh * 0.5f + 0.04f), gz), new Vector3(0.08f, 0.08f, gw), 0.01f);
             }
             k.Build("Piece", root, $"{RangeDecor.MeshDir}/ShopRoom.asset", mats);
+            // Faits dans Blender (tools/blender/auvent.py) : la pièce nue d'un côté, les meubles et la marchandise de l'autre.
+            if (BlenderModels.TryLoad($"{RangeDecor.MeshDir}/ShopProps.asset", out var goods, out var look))
+                RangeDecor.Place("Meubles", root, goods, new[] { look }, Vector3.zero, Quaternion.identity);
 
             Solid(root, "Dalle", new Vector3(0f, top - 0.1f, 0.75f), new Vector3(Width + 0.3f, 0.2f, Depth + 1.5f));
             Solid(root, "Comptoir", new Vector3(0f, 0.5f, -z + 0.74f), new Vector3(3.4f, 1f, 0.62f));

@@ -164,7 +164,7 @@ namespace VRFPS.EditorTools
             else go.transform.SetPositionAndRotation(pos, rot);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterials = mats;
+            r.sharedMaterials = BlenderModels.LooksOf(mesh, mats);
             r.shadowCastingMode = ShadowCastingMode.Off;
         }
 

@@ -70,10 +70,13 @@ namespace VRFPS.EditorTools
             return new Vector2(v.x * c - v.y * s, v.x * s + v.y * c);
         }
 
+        static string Relief(string name) => $"{ProceduralTextures.Dir}/Rameau{name}_N.png";
+
         static Texture2D LeafTexture(string name)
         {
             var path = $"{ProceduralTextures.Dir}/Leaves{name}.png";
             const int size = 512;
+            if (File.Exists(Relief(name))) return AssetDatabase.LoadAssetAtPath<Texture2D>(path); // faits dans Blender : tools/blender/rameaux.py
             var rng = new System.Random(name.Length * 97 + name[0]);
             float R(float a, float b) => a + (b - a) * (float)rng.NextDouble();
             var leaves = new List<Leaf>();
@@ -143,6 +146,11 @@ namespace VRFPS.EditorTools
             var mat = Materials.Get("Leaves" + name, Color.white, smoothness: 0.08f);
             mat.SetTexture("_BaseMap", LeafTexture(name));
             mat.SetTexture("_MainTex", LeafTexture(name));
+            var relief = AssetDatabase.LoadAssetAtPath<Texture2D>(Relief(name));
+            mat.SetTexture("_BumpMap", relief);
+            mat.SetFloat("_BumpScale", 0.8f);
+            if (relief) mat.EnableKeyword("_NORMALMAP"); else mat.DisableKeyword("_NORMALMAP");
+            if (relief) { mat.SetFloat("_Smoothness", 0.28f); mat.SetColor("_BaseColor", new Color(0.86f, 0.84f, 0.80f)); }
             mat.SetFloat("_AlphaClip", 1f);
             mat.SetFloat("_Cutoff", Cutoff);
             mat.SetFloat("_AlphaToMask", 1f); // bords adoucis par le MSAA
@@ -334,8 +342,7 @@ namespace VRFPS.EditorTools
             for (int i = 0; i < b.At.Count; i += skip)
             {
                 if (i + skip >= b.At.Count) i = b.At.Count - 1; // toujours jusqu'au bout
-                float r = Mathf.Lerp(b.From, b.To, i / (b.At.Count - 1f));
-                if (b.Level == 0 && i == 0) r *= 1.35f; // pied évasé
+                float r = Mathf.Lerp(b.From, b.To, b.Level == 0 ? Mathf.InverseLerp(b.At[0].y, b.At[b.At.Count - 1].y, b.At[i].y) : i / (b.At.Count - 1f));
                 var axis = (b.At[Mathf.Min(i + 1, b.At.Count - 1)] - b.At[Mathf.Max(i - 1, 0)]).normalized;
                 var x = Vector3.Cross(axis, Mathf.Abs(axis.z) > 0.9f ? Vector3.right : Vector3.forward).normalized;
                 var y = Vector3.Cross(axis, x);
@@ -345,7 +352,10 @@ namespace VRFPS.EditorTools
                 {
                     float a = 2f * Mathf.PI * s / sides;
                     var n = x * Mathf.Cos(a) + y * Mathf.Sin(a);
-                    ring[s] = m.V(b.At[i] + n * r, n, new Vector2(s / (float)sides * Mathf.Max(0.3f, 2f * Mathf.PI * b.From), run));
+                    // Pied évasé, avec le départ des racines ; tronc un peu bosselé.
+                    float high = b.At[i].y, wide = r;
+                    if (b.Level == 0) wide *= 1f + Mathf.Exp(-Mathf.Max(0f, high) * 3.2f) * (0.42f + 0.34f * Mathf.Cos(a * 5f + b.From * 90f)) + 0.05f * Mathf.Sin(a * 3f + high * 2.1f);
+                    ring[s] = m.V(b.At[i] + n * wide, n, new Vector2(s / (float)sides * Mathf.Max(0.3f, 2f * Mathf.PI * b.From), run));
                 }
                 if (last != null)
                     for (int s = 0; s < sides; s++) m.Quad(0, last[s], last[s + 1], ring[s + 1], ring[s]);
@@ -353,7 +363,20 @@ namespace VRFPS.EditorTools
             }
         }
 
-        static void Card(MeshKit m, Tuft t, Vector3 crown, float size, Vector3 flat)
+        /// <summary>Tranches de plus au pied du tronc, là où il s'évase.</summary>
+        static void Rings(Branch b)
+        {
+            var foot = b.At[0];
+            var next = b.At[1];
+            int k = 1;
+            foreach (float high in new[] { 0f, 0.12f, 0.3f, 0.6f, 1.1f })
+            {
+                float t = (high - foot.y) / (next.y - foot.y);
+                if (t > 0.02f && t < 0.95f) b.At.Insert(k++, Vector3.Lerp(foot, next, t));
+            }
+        }
+
+        static void Card(MeshKit m, Tuft t, Vector3 crown, float size, Vector3 flat, bool curved = false)
         {
             var side = Vector3.Cross(t.Dir, flat).normalized * (size * 0.5f);
             var end = t.Dir * size;
@@ -364,6 +387,23 @@ namespace VRFPS.EditorTools
                 return m.V(p, n, uv);
             }
             var at = t.At - t.Dir * (size * 0.06f);
+            if (curved)
+            {
+                // De près, le rameau retombe et se creuse au lieu d'être une feuille de carton.
+                const int n = 3;
+                var down = Vector3.down * (size * 0.16f);
+                var dish = flat * (size * 0.07f);
+                int[] last = null;
+                for (int i = 0; i <= n; i++)
+                {
+                    float v = i / (float)n;
+                    var mid = at + end * v + down * (v * v);
+                    var row = new[] { Corner(mid - side + dish, new Vector2(0f, v)), Corner(mid - dish * 0.4f, new Vector2(0.5f, v)), Corner(mid + side + dish, new Vector2(1f, v)) };
+                    if (last != null) for (int s = 0; s < 2; s++) m.Quad(1, last[s], last[s + 1], row[s + 1], row[s]);
+                    last = row;
+                }
+                return;
+            }
             m.Quad(1, Corner(at - side, new Vector2(0f, 0f)), Corner(at + side, new Vector2(1f, 0f)), Corner(at + side + end, new Vector2(1f, 1f)), Corner(at - side + end, new Vector2(0f, 1f)));
         }
 
@@ -376,7 +416,8 @@ namespace VRFPS.EditorTools
             {
                 int thinnest = kind == TreeKind.Dead ? 3 - detail : 2 - detail;
                 if (b.Level > thinnest) continue;
-                int sides = b.Level == 0 ? (detail == 0 ? 10 : detail == 1 ? 6 : 4) : b.Level == 1 ? (detail == 0 ? 5 : 3) : 3;
+                int sides = b.Level == 0 ? (detail == 0 ? 20 : detail == 1 ? 8 : 4) : b.Level == 1 ? (detail == 0 ? 7 : 3) : detail == 0 ? 4 : 3;
+                if (b.Level == 0 && detail < 2) Rings(b);
                 Tube(m, b, sides, detail == 0 ? 1 : detail == 1 ? 2 : 4);
             }
             int every = detail == 0 ? 1 : detail == 1 ? 2 : 6;
@@ -384,7 +425,7 @@ namespace VRFPS.EditorTools
             for (int i = 0; i < k.Tufts.Count; i += every)
             {
                 var t = k.Tufts[i];
-                Card(m, t, k.Crown, t.Size * grow, t.Flat);
+                Card(m, t, k.Crown, t.Size * grow, t.Flat, detail == 0);
                 if (detail < 2 && kind != TreeKind.Pine) Card(m, t, k.Crown, t.Size * grow, Vector3.Cross(t.Dir, t.Flat).normalized);
             }
             return MeshKit.Save(m.ToMesh($"{kind}{model + 1}_{detail}"), $"{MeshDir}/{kind}{model + 1}_{detail}.asset");

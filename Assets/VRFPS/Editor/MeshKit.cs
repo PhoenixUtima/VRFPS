@@ -501,6 +501,7 @@ namespace VRFPS.EditorTools
         /// <summary>Enregistre le maillage en asset ; s'il existe, son contenu est remplacé (même GUID).</summary>
         public static Mesh Save(Mesh mesh, string path)
         {
+            if (BlenderModels.TryLoad(path, out var made, out _)) { Object.DestroyImmediate(mesh); return made; }
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (existing)
@@ -522,6 +523,16 @@ namespace VRFPS.EditorTools
         /// </summary>
         public GameObject Build(string name, Transform parent, string assetPath, IList<Material> mats, bool castShadows = true)
         {
+            if (BlenderModels.TryLoad(assetPath, out var made, out var look))
+            {
+                var o = new GameObject(name);
+                if (parent) o.transform.SetParent(parent, false);
+                o.AddComponent<MeshFilter>().sharedMesh = made;
+                var draw = o.AddComponent<MeshRenderer>();
+                draw.sharedMaterials = look ? new[] { look } : BlenderModels.Pick(assetPath, mats);
+                draw.shadowCastingMode = castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                return o;
+            }
             // Retire les sous-maillages vides.
             var keptMats = new List<Material>();
             var keptSubs = new List<List<int>>();

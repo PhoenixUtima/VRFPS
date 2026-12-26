@@ -12,9 +12,10 @@ namespace VRFPS.Urban
     public sealed class CityMesher
     {
         const float Block = 50f;
-        /// <summary>Quand dessiner : toujours, de moins de 120 m environ (intérieurs), de moins de 60 m (petits détails, par carrés deux fois plus petits).</summary>
-        const int Always = 0, Indoors = 1, Details = 2;
-        static float SizeOf(int level) => level == Details ? Block * 0.5f : Block;
+        /// <summary>Quand dessiner : toujours, de moins de 120 m environ (intérieurs), de moins de 60 m (petits détails du dehors, et des
+        /// pièces ; par carrés deux fois plus petits).</summary>
+        const int Always = 0, Indoors = 1, Details = 2, Rooms = 3, Trims = 4;
+        static float SizeOf(int level) => level == Details || level == Rooms ? Block * 0.5f : Block;
 
         sealed class Batch
         {
@@ -29,7 +30,7 @@ namespace VRFPS.Urban
         static readonly Vector2[] Corners = { new Vector2(-1f, -1f), new Vector2(1f, -1f), new Vector2(1f, 1f), new Vector2(-1f, 1f) };
 
         /// <summary>L'intérieur d'un quartier n'est plus dessiné sous cette part de la hauteur de l'image : environ 120 m à l'œil, bien plus à la lunette.</summary>
-        const float IndoorUntil = 0.21f;
+        const float IndoorUntil = 0.21f, DetailUntil = 0.28f; // petits détails du dehors : 45 m
 
         Batch For(Vector3 at, CityMat mat, int level)
         {
@@ -41,8 +42,8 @@ namespace VRFPS.Urban
         /// <summary>Un seul maillage pour quelques pièces (battant, avion…) : un sous-maillage par matière, dans l'ordre de <paramref name="mats"/>.</summary>
         public static Mesh Bake(string name, IEnumerable<CityPiece> pieces, List<CityMat> mats)
         {
-            var one = new CityMesher();
-            foreach (var p in pieces) one.Add(new CityPiece(p.Mat, p.Center, p.Size, p.Euler, shape: p.Shape), Vector3.one * 0.001f, Quaternion.identity);
+            var one = new CityMesher { _asDrawn = true };
+            foreach (var p in pieces) one.Add(new CityPiece(p.Mat, p.Center, p.Size, p.Euler, shape: p.Shape, part: p.Part, second: p.Second, mirror: p.Mirror), Vector3.one * 0.001f, Quaternion.identity);
             var mesh = new Mesh { name = name };
             var v = new List<Vector3>();
             var n = new List<Vector3>();
@@ -67,18 +68,141 @@ namespace VRFPS.Urban
             return mesh;
         }
 
+        /// <summary>Petits objets : leurs boîtes restent des boîtes.</summary>
+        bool _asDrawn;
+
+        /// <summary>Modèle de Blender qui remplace une boîte de la ville, d'après sa matière et sa forme. <paramref name="inset"/> : de loin, on garde la boîte,
+        /// plus petite d'autant (cachée dans le modèle de près) ; 0 : le modèle se voit de partout.</summary>
+        static CityPart Stand(in CityPiece p, out int count, out bool quarter, out float inset)
+        {
+            var s = p.Size;
+            count = 1;
+            quarter = false;
+            inset = 0f;
+            int Along(float each) => Mathf.Max(1, Mathf.RoundToInt(Mathf.Max(s.x, s.z) / each));
+            bool tumbled = !p.Indoor && p.Euler.x != 0f && p.Euler.z != 0f;
+            switch (p.Mat)
+            {
+                case CityMat.Sandbag when p.Shape == CityShape.Pillow: quarter = s.z > s.x; count = Along(0.62f); inset = 0.1f; return CityPart.Bag;
+                case CityMat.Sandbag when p.Shape == CityShape.Bevel: inset = 0.16f; return CityPart.Gabion;
+                case CityMat.Concrete when p.Shape == CityShape.Foot: count = Along(2f); return CityPart.Block;
+                case CityMat.Concrete when p.Shape == CityShape.Bevel && s.y > 2f: inset = 0.05f; return CityPart.TWall;
+                case CityMat.Concrete when p.Indoor && Mathf.Abs(s.y - 0.28f) < 0.001f && s.x < 0.35f: return CityPart.Step;
+                case CityMat.Hay when p.Shape == CityShape.Box && s.y > 0.8f && s.x > 1f: inset = 0.16f; return CityPart.Bale;
+                case CityMat.Bark when s.x > 2f && !p.Indoor: inset = 0.24f; return CityPart.Trunk;
+                case CityMat.Rubble when tumbled && s.x > 2f: return CityPart.Heap;
+                case CityMat.Rubble when p.Shape == CityShape.Taper:
+                case CityMat.Rubble when tumbled:
+                case CityMat.Brick when tumbled:
+                case CityMat.Concrete when tumbled: return Mathf.RoundToInt(p.Center.x * 100f) % 2 == 0 ? CityPart.Stone : CityPart.Stone2;
+                case CityMat.MetalRust when s.y > 1.3f && s.x < 0.2f && s.z < 0.2f: return CityPart.Beam;
+                case CityMat.MetalGreen when Mathf.Abs(s.y - 1f) < 0.001f && Mathf.Min(s.x, s.z) < 0.07f: quarter = s.z > s.x; count = Along(1.6f); return CityPart.Guard;
+                case CityMat.Wood when p.Shape == CityShape.Box && !p.Fine && Mathf.Min(s.x, s.y, s.z) > 0.05f: return CityPart.Board;
+                case CityMat.Planks when p.Shape == CityShape.Box && !p.Fine && Mathf.Min(s.x, s.y, s.z) > 0.05f: return CityPart.Board;
+                default: return CityPart.None;
+            }
+        }
+
         /// <summary>Pièce d'un objet posé là ; tout un objet va dans le quartier de son origine.</summary>
         public void Add(in CityPiece piece, Vector3 origin, Quaternion turn)
         {
             if (!piece.Visible) return;
+            if (!_asDrawn && piece.Shape != CityShape.Kit && Stand(piece, out int count, out bool quarter, out float inset) is var part && part != CityPart.None && CityKit.Find(part) != null)
+            {
+                var way = Quaternion.Euler(piece.Euler);
+                var s = quarter ? new Vector3(piece.Size.z, piece.Size.y, piece.Size.x) : piece.Size;
+                var along = way * (quarter ? Vector3.forward : Vector3.right);
+                var turned = quarter ? (way * Quaternion.Euler(0f, 90f, 0f)).eulerAngles : piece.Euler;
+                s.x /= count;
+                for (int i = 0; i < count; i++)
+                    Add(new CityPiece(piece.Mat, piece.Center + along * ((i - (count - 1) * 0.5f) * s.x), s, turned, shape: CityShape.Kit, indoor: piece.Indoor, fine: piece.Fine || inset > 0f, part: part, second: piece.Mat,
+                        mirror: (Mathf.RoundToInt(piece.Center.z * 100f) + i) % 2 == 0), origin, turn);
+                if (inset == 0f) return;
+                AddShape(new CityPiece(piece.Mat, piece.Center, Vector3.Max(piece.Size - Vector3.one * inset, piece.Size * 0.3f), piece.Euler, shape: piece.Shape, indoor: piece.Indoor), origin, turn);
+                return;
+            }
+            AddShape(piece, origin, turn);
+        }
+
+        void AddShape(in CityPiece piece, Vector3 origin, Quaternion turn)
+        {
             // Les pièces de rue partent toutes de l'origine : elles se rangent d'après leur propre place.
-            var b = For(origin == Vector3.zero ? piece.Center : origin, piece.Mat, piece.Fine ? Details : piece.Indoor ? Indoors : Always);
+            var place = origin == Vector3.zero ? piece.Center : origin;
+            int level = piece.Fine ? Details : !piece.Indoor ? Always : piece.Shape == CityShape.Kit && piece.Part != CityPart.Step && piece.Part != CityPart.Guard ? Rooms : Indoors;
             var own = Quaternion.Euler(piece.Euler);
+            if (piece.Shape == CityShape.Kit && CityKit.Find(piece.Part) is CityKit.Entry e)
+            {
+                if (level == Always && !_asDrawn)
+                {
+                    // Reliefs collés au mur ou au trottoir : toujours là, sans ombre. Objets détaillés : une forme simple de loin et pour l'ombre, le modèle de près.
+                    if (Flush(piece.Part)) level = Trims;
+                    else if (Simple(piece, out var plain))
+                    {
+                        AddShape(plain, origin, turn);
+                        if (FarOnly) return;
+                        level = Details;
+                    }
+                }
+                foreach (var sub in e.Subs) Model(For(place, sub.Slot == CityKit.First ? piece.Mat : sub.Slot == CityKit.Second ? piece.Second : (CityMat)(sub.Slot - CityKit.Fixed), level), e, sub, piece, origin, turn, own);
+                return;
+            }
+            var b = For(place, piece.Mat, level);
             if (piece.Shape == CityShape.Prism) Prism(b, piece, origin, turn);
-            else if (piece.Shape == CityShape.Box) Box(b, piece, origin + turn * piece.Center, turn * own);
+            else if (piece.Shape == CityShape.Box || piece.Shape == CityShape.Kit) Box(b, piece, origin + turn * piece.Center, turn * own);
             else if (piece.Shape == CityShape.Stain || piece.Shape == CityShape.Drip) Veil(b, piece, origin, turn);
             else if (piece.Shape == CityShape.Wheel) Wheel(b, piece, origin + turn * piece.Center, turn * own);
             else Rings(b, piece, origin + turn * piece.Center, turn * own);
+        }
+
+        /// <summary>Décor au-delà des barrages : jamais vu de près.</summary>
+        public bool FarOnly;
+
+        static bool Flush(CityPart p) => p == CityPart.Kerb || p == CityPart.Course || p == CityPart.Coping || p == CityPart.Skirt;
+
+        /// <summary>Forme simple qui tient dans le modèle.</summary>
+        static bool Simple(in CityPiece p, out CityPiece plain)
+        {
+            Vector3 size = Vector3.one, shift = Vector3.zero;
+            var shape = CityShape.Box;
+            switch (p.Part)
+            {
+                case CityPart.Beam: size = new Vector3(0.5f, 0.98f, 0.8f); break;
+                case CityPart.Block: size = new Vector3(0.96f, 0.92f, 0.86f); shift.y = -0.03f; shape = CityShape.Foot; break;
+                case CityPart.Chimney: size = new Vector3(0.72f, 0.8f, 0.7f); shift.y = -0.1f; break;
+                case CityPart.Antenna: size = new Vector3(0.03f, 0.98f, 0.06f); break;
+                case CityPart.Guard: size = new Vector3(0.98f, 0.04f, 0.5f); shift.y = 0.47f; break;
+                case CityPart.Dish: size = new Vector3(0.55f, 0.55f, 0.12f); break;
+                case CityPart.Crate: size = Vector3.one * 0.9f; break;
+                default: plain = default; return false;
+            }
+            var own = Quaternion.Euler(p.Euler);
+            plain = new CityPiece(p.Mat, p.Center + own * Vector3.Scale(shift, p.Size), Vector3.Scale(size, p.Size), p.Euler, solid: false, shape: shape, indoor: p.Indoor);
+            return true;
+        }
+
+        /// <summary>Pièce modelée, étirée à sa taille ; textures posées comme sur les boîtes, en mètres.</summary>
+        static void Model(Batch b, CityKit.Entry e, CityKit.Sub sub, in CityPiece piece, Vector3 origin, Quaternion turn, Quaternion own)
+        {
+            int first = b.V.Count;
+            Vector3 size = piece.Size, model = e.Size, margin = e.Margin;
+            for (int i = 0; i < sub.V.Length; i++)
+            {
+                Vector3 v = sub.V[i], n = sub.N[i];
+                v = new Vector3(CityKit.Stretch(v.x, model.x, margin.x, size.x), CityKit.Stretch(v.y, model.y, margin.y, size.y), CityKit.Stretch(v.z, model.z, margin.z, size.z));
+                if (piece.Mirror) { v.x = -v.x; n.x = -n.x; }
+                var at = piece.Center + own * v;
+                // Quart de tour des façades de côté : l'axe de la facette tourne avec la pièce.
+                var way = own * Axes[sub.Axis[i]];
+                float x = Mathf.Abs(way.x), y = Mathf.Abs(way.y), z = Mathf.Abs(way.z);
+                int k = x > y && x > z ? 0 : y > z ? 1 : 2, u = k == 0 ? 2 : 0;
+                Vertex(b, origin + turn * at, turn * (own * n), turn * Axes[u], new Vector2(at[u], at[k == 1 ? 2 : 1]));
+            }
+            for (int i = 0; i < sub.I.Length; i += 3)
+            {
+                b.I.Add(first + sub.I[i]);
+                b.I.Add(first + sub.I[i + (piece.Mirror ? 2 : 1)]);
+                b.I.Add(first + sub.I[i + (piece.Mirror ? 1 : 2)]);
+            }
         }
 
         /// <summary>Boîtes resserrées ou biseautées : des tours empilés, puis un couvercle.</summary>
@@ -250,8 +374,8 @@ namespace VRFPS.Urban
                 mesh.UploadMeshData(true);
                 owned.Add(mesh);
                 var go = Show(mesh.name, parent, mesh, materials[(int)pair.Key.Item3]);
-                if (pair.Key.Item3 == CityMat.Grime) go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-                if (pair.Key.Item4 != Always)
+                if (pair.Key.Item3 == CityMat.Grime || pair.Key.Item4 == Trims) go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                if (pair.Key.Item4 != Always && pair.Key.Item4 != Trims)
                 {
                     var block = (pair.Key.Item1, pair.Key.Item2, pair.Key.Item4);
                     if (!indoors.TryGetValue(block, out var parts)) indoors[block] = parts = new List<Renderer>();
@@ -263,12 +387,12 @@ namespace VRFPS.Urban
             }
             foreach (var pair in indoors)
             {
-                var go = new GameObject($"{(pair.Key.Item3 == Details ? "Habillage" : "Intérieurs")} {pair.Key.Item1} {pair.Key.Item2}");
+                var go = new GameObject($"{(pair.Key.Item3 == Details ? "Habillage" : pair.Key.Item3 == Rooms ? "Pièces" : "Intérieurs")} {pair.Key.Item1} {pair.Key.Item2}");
                 go.transform.SetParent(parent, false);
                 foreach (var r in pair.Value) r.transform.SetParent(go.transform, true);
                 var group = go.AddComponent<LODGroup>();
                 // Seuil corrigé du réglage de qualité, qui sinon multiplie les distances.
-                group.SetLODs(new[] { new LOD(Mathf.Min(0.95f, IndoorUntil * QualitySettings.lodBias), pair.Value.ToArray()) });
+                group.SetLODs(new[] { new LOD(Mathf.Min(0.95f, (pair.Key.Item3 == Details ? DetailUntil : IndoorUntil) * QualitySettings.lodBias), pair.Value.ToArray()) });
                 group.RecalculateBounds();
                 group.size = SizeOf(pair.Key.Item3); // même distance pour tous les quartiers
                 yield return go;

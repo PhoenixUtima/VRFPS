@@ -29,6 +29,7 @@ namespace VRFPS.EditorTools
         /// <summary>Matériaux dans l'ordre des sous-maillages.</summary>
         public static Material[] Mats(AmmoType t)
         {
+            if (BlenderModels.Has($"{Dir}/Round_{t}.asset")) return new[] { BlenderModels.Look("Equip_Munitions") };
             // Matériaux unis (les textures d'armes marbrent le laiton) : laiton, cuivre, nickel, plastique rouge.
             var primer = Metal(Materials.Get("RoundPrimer", new Color(0.78f, 0.74f, 0.68f), smoothness: 0.6f), 0.9f);
             if (t == AmmoType.Shell12)

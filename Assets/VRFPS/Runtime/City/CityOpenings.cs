@@ -54,15 +54,16 @@ namespace VRFPS.Urban
         /// <summary>Un modèle de battant, et toutes ses copies à dessiner.</summary>
         sealed class Look
         {
-            public Mesh Mesh;
-            public Material[] Mats;
+            /// <summary>Le modèle de près, et le simple : de loin, et pour l'ombre.</summary>
+            public Mesh Mesh, Plain;
+            public Material[] Mats, PlainMats;
             public bool Shadow;
-            /// <summary>Près du joueur, avec une ombre ; plus loin, sans : une ombre de plus, c'est tout redessiner pour chaque zone d'ombre.</summary>
-            public readonly List<Matrix4x4> Near = new List<Matrix4x4>(), Distant = new List<Matrix4x4>();
+            /// <summary>Près du joueur ; plus loin ; et ceux qui ont une ombre : une ombre de plus, c'est tout redessiner pour chaque zone d'ombre.</summary>
+            public readonly List<Matrix4x4> Near = new List<Matrix4x4>(), Distant = new List<Matrix4x4>(), Shadows = new List<Matrix4x4>();
         }
 
         /// <summary>Un battant a une ombre jusque-là (m). Plus loin que <see cref="Beside"/>, il n'est dessiné que devant l'œil (cosinus d'un angle plus large que toute vue).</summary>
-        const float ShadowReach = 25f, Beside = 4f, Behind = 0.2f;
+        const float ShadowReach = 25f, Close = 14f, Beside = 4f, Behind = 0.2f;
 
         List<CityPassage> _all = new List<CityPassage>();
         LeafState[] _state = Array.Empty<LeafState>();
@@ -155,7 +156,7 @@ namespace VRFPS.Urban
         {
             Gather(Vector3.zero, float.PositiveInfinity);
             foreach (var l in _looks.Values)
-                foreach (var at in new[] { l.Near, l.Distant }) foreach (var m in at) CityMesher.Show("Battant", _root, l.Mesh, l.Mats).transform.SetPositionAndRotation(m.GetPosition(), m.rotation);
+                foreach (var at in new[] { l.Near, l.Distant }) foreach (var m in at) CityMesher.Show("Battant", _root, l.Mesh, l.Mats).transform.SetPositionAndRotation(m.GetPosition(), m.rotation); // les captures s'approchent
         }
 
         // ---------- État partagé ----------
@@ -515,12 +516,13 @@ namespace VRFPS.Urban
             Vector3 from = view.transform.position, way = view.transform.forward;
             foreach (var l in _looks.Values)
             {
-                Batch(l, l.Near, from, way, l.Shadow);
-                Batch(l, l.Distant, from, way, false);
+                Batch(l.Mesh, l.Mats, l.Near, from, way, false);
+                Batch(l.Plain, l.PlainMats, l.Distant, from, way, false);
+                Batch(l.Plain, l.PlainMats, l.Shadows, from, way, true);
             }
         }
 
-        void Batch(Look l, List<Matrix4x4> at, Vector3 from, Vector3 way, bool shadow)
+        void Batch(Mesh mesh, Material[] mats, List<Matrix4x4> at, Vector3 from, Vector3 way, bool shadow)
         {
             if (at.Count == 0) return;
             if (_batch.Length < at.Count) _batch = new Matrix4x4[Mathf.NextPowerOfTwo(at.Count)];
@@ -537,14 +539,14 @@ namespace VRFPS.Urban
             }
             if (n == 0) return;
             {
-                for (int s = 0; s < l.Mats.Length; s++)
+                for (int s = 0; s < mats.Length; s++)
                 {
-                    var how = new RenderParams(l.Mats[s])
+                    var how = new RenderParams(mats[s])
                     {
                         worldBounds = new Bounds(City.Center, new Vector3(400f, 200f, 400f)), receiveShadows = true, lightProbeUsage = LightProbeUsage.BlendProbes,
-                        reflectionProbeUsage = ReflectionProbeUsage.BlendProbes, shadowCastingMode = shadow ? ShadowCastingMode.On : ShadowCastingMode.Off,
+                        reflectionProbeUsage = ReflectionProbeUsage.BlendProbes, shadowCastingMode = shadow ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.Off,
                     };
-                    for (int first = 0; first < n; first += 500) Graphics.RenderMeshInstanced(how, l.Mesh, s, _batch, Mathf.Min(500, n - first), first);
+                    for (int first = 0; first < n; first += 500) Graphics.RenderMeshInstanced(how, mesh, s, _batch, Mathf.Min(500, n - first), first);
                 }
             }
         }
@@ -552,22 +554,29 @@ namespace VRFPS.Urban
         /// <summary>Range chaque battant proche avec ses semblables. Portes et portails, qui cachent, se voient de partout.</summary>
         void Gather(Vector3 eye, float far)
         {
-            foreach (var l in _looks.Values) { l.Near.Clear(); l.Distant.Clear(); }
+            foreach (var l in _looks.Values) { l.Near.Clear(); l.Distant.Clear(); l.Shadows.Clear(); }
             for (int i = 0; i < _all.Count; i++)
             {
                 var p = _all[i];
                 if (p.Bare || (p.Kind == OpeningKind.Window && (World(p.Foot) - eye).sqrMagnitude > far * far)) continue;
                 var look = LookOf(p, _state[i] == LeafState.Broken);
-                var at = look.Shadow && (World(p.Foot) - eye).sqrMagnitude < ShadowReach * ShadowReach ? look.Near : look.Distant;
+                float away = (World(p.Foot) - eye).sqrMagnitude;
+                var at = away < Close * Close ? look.Near : look.Distant;
+                bool shadow = look.Shadow && away < ShadowReach * ShadowReach;
                 float s = Mathf.SmoothStep(0f, 1f, _swing[i]), plane = CityPassages.Plane(p.Kind), half = p.Width * 0.5f;
                 if (p.Kind == OpeningKind.Gate)
                 {
-                    at.Add(Matrix4x4.TRS(World(p.At(p.Slide * s * (p.Width + 0.155f), 0f, plane)), p.Turn, Vector3.one));
+                    var slid = Matrix4x4.TRS(World(p.At(p.Slide * s * (p.Width + 0.155f), 0f, plane)), p.Turn, Vector3.one);
+                    at.Add(slid);
+                    if (shadow) look.Shadows.Add(slid);
                     continue;
                 }
                 float edge = p.Kind == OpeningKind.Window ? half - 0.05f : half, turn = s * (p.Kind == OpeningKind.Window ? 88f : 178f);
                 at.Add(Matrix4x4.TRS(World(p.At(-edge, 0f, plane)), p.Turn * Quaternion.Euler(0f, turn, 0f), Vector3.one));
                 at.Add(Matrix4x4.TRS(World(p.At(edge, 0f, plane)), p.Turn * Quaternion.Euler(0f, 180f - turn, 0f), Vector3.one));
+                if (!shadow) continue;
+                look.Shadows.Add(at[at.Count - 2]);
+                look.Shadows.Add(at[at.Count - 1]);
             }
         }
 
@@ -584,7 +593,15 @@ namespace VRFPS.Urban
             var mesh = CityMesher.Bake($"Battant {p.Kind}{(broken ? " cassé" : "")}", pieces, mats);
             if (broken && p.Kind == OpeningKind.Window) mats.Add(LeafShapes.Shards(mesh, p.Width * 0.5f - 0.05f, p.Height));
             var all = GetComponent<City>().Materials;
-            return _looks[key] = l = new Look { Mesh = mesh, Mats = mats.ConvertAll(m => all[(int)m]).ToArray(), Shadow = p.Kind != OpeningKind.Window };
+            l = new Look { Mesh = mesh, Mats = mats.ConvertAll(m => all[(int)m]).ToArray(), Shadow = p.Kind != OpeningKind.Window };
+            (l.Plain, l.PlainMats) = (l.Mesh, l.Mats);
+            if (p.Kind == OpeningKind.Window || (p.Kind == OpeningKind.Door && !broken))
+            {
+                var few = new List<CityMat>();
+                l.Plain = CityMesher.Bake($"Battant {p.Kind} de loin", LeafShapes.Plain(p.Kind, p.Kind == OpeningKind.Window ? p.Width * 0.5f - 0.05f : p.Width * 0.5f, p.Height, p.Mat, broken), few);
+                l.PlainMats = few.ConvertAll(m => all[(int)m]).ToArray();
+            }
+            return _looks[key] = l;
         }
     }
 }

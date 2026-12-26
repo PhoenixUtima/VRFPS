@@ -43,7 +43,7 @@ namespace VRFPS.EditorTools
                 if (!mf.sharedMesh || !r || !r.enabled || !mf.gameObject.activeInHierarchy) continue;
                 var mc = mf.gameObject.AddComponent<MeshCollider>();
                 mc.sharedMesh = mf.sharedMesh;
-                _mesh[mc] = (mf.sharedMesh.vertices, mf.sharedMesh.triangles);
+                _mesh[mc] = (mf.sharedMesh.vertices, BlenderModels.Triangles(mf.sharedMesh));
             }
             Physics.SyncTransforms();
         }
@@ -322,7 +322,7 @@ namespace VRFPS.EditorTools
                     if (!mf.sharedMesh || !r || !r.enabled || !mf.gameObject.activeInHierarchy) continue; // comme GripProbe
                     At(mf.transform);
                     foreach (var v in mf.sharedMesh.vertices) Vec(v);
-                    foreach (int i in mf.sharedMesh.triangles) w.Write(i);
+                    foreach (int i in BlenderModels.Triangles(mf.sharedMesh)) w.Write(i);
                 }
                 w.Flush();
                 using (var md5 = System.Security.Cryptography.MD5.Create())

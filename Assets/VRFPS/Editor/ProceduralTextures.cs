@@ -583,7 +583,9 @@ namespace VRFPS.EditorTools
     /// <summary>Réglages d'import des textures générées, selon le suffixe du fichier.</summary>
     public class TextureImportRules : AssetPostprocessor
     {
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 9;
+
+        static readonly string[] Held = { "Pistol", "Rifle", "Carbine", "Smg", "Shotgun", "Sniper", "Dmr", "Chargeur_", "Viseur_", "Main_", "Equip_", "Matiere_" };
 
         void OnPreprocessTexture()
         {
@@ -591,6 +593,28 @@ namespace VRFPS.EditorTools
             if (assetPath.StartsWith(ProceduralTextures.Dir + "/Fx/")) return; // textures des particules : réglées par FxBuilder
             var ti = (TextureImporter)assetImporter;
             var name = Path.GetFileNameWithoutExtension(assetPath);
+            if (assetPath.StartsWith(ProceduralTextures.Dir + "/Cuites/"))
+            {
+                // Images cuites dans Blender : couleur, relief, masque (métal, ombre, et brillance dans la transparence).
+                bool relief = name.EndsWith("_relief"), mask = name.EndsWith("_masque");
+                ti.textureType = relief ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                ti.sRGBTexture = !relief && !mask;
+                ti.alphaSource = mask ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+                ti.alphaIsTransparency = false;
+                ti.mipmapEnabled = true;
+                ti.wrapMode = TextureWrapMode.Repeat;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.anisoLevel = 4;
+                // Ce qu'on tient contre son œil garde toute sa finesse ; le reste se contente de la moitié.
+                bool held = System.Array.Exists(Held, name.StartsWith);
+                ti.maxTextureSize = mask ? (held ? 1024 : 512) : relief ? (held ? 2048 : 1024) : name.Contains("_brule") ? 1024 : 2048;
+                ti.textureCompression = held || mask ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Compressed;
+                ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+                {
+                    name = "Android", overridden = true, maxTextureSize = held && !mask ? 1024 : 512, format = TextureImporterFormat.ASTC_6x6,
+                });
+                return;
+            }
             if (assetPath.StartsWith(SkyPhotos.Dir + "/"))
             {
                 ti.textureType = TextureImporterType.Default;

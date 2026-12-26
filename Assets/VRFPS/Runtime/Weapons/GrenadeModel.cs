@@ -19,6 +19,16 @@ namespace VRFPS.Weapons
         public static Transform Build(GrenadeKind kind, Transform parent)
         {
             bool frag = kind == GrenadeKind.Frag;
+            string made = frag ? "Grenade" : "Fumigene";
+            if (HeldModels.Find(made, out var body, out var look))
+            {
+                var all = new GameObject(GrenadeRules.Name(kind)).transform;
+                all.SetParent(parent, false);
+                Part("Corps", body, look, all);
+                if (HeldModels.Find(made + "_goupille", out var pin, out look)) Part(Pin, pin, look, all);
+                if (HeldModels.Find(made + "_cuillere", out var spoon, out look)) Part(Spoon, spoon, look, all);
+                return all;
+            }
             if (s_paint == null || !s_paint[0][0]) Paint();
             if (!s_bodies[(int)kind]) s_bodies[(int)kind] = frag ? Body(FragShape, FragBand, 0.0285f) : Body(SmokeShape, SmokeBand, 0.0282f);
             if (!s_ring) { s_ring = Ringed(); s_spoon = Lever(); }

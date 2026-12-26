@@ -6,13 +6,15 @@ using VRFPS.Core;
 namespace VRFPS.Urban
 {
     /// <summary>
-    /// Meubles des bâtiments, et collisions de tout le mobilier. Dedans, chaque modèle n'est fabriqué qu'une fois et se redessine par lots, seulement près du joueur : les fondre dans la ville
+    /// Meubles des bâtiments, mobilier des rues, et leurs collisions. Chaque modèle n'existe qu'une fois et se redessine par lots, dedans seulement près du joueur : les fondre dans la ville
     /// prendrait des centaines de mégaoctets. Les collisions sont des boîtes, partout, comme pour les murs.
     /// </summary>
     public sealed class CityFurnishing : MonoBehaviour
     {
         /// <summary>Chez soi, et chez les voisins par une fenêtre : là, seulement les gros meubles à peu près à sa hauteur (m). En zoomant, plus loin.</summary>
         const float Far = 24f, FarOnPhone = 14f, NextDoor = 16f, NextDoorOnPhone = 9f, NextDoorHeight = 5f, SmallShare = 0.5f;
+        /// <summary>Dehors : gros mobilier et petits objets ; leur ombre (m).</summary>
+        const float Street = 190f, StreetOnPhone = 80f, StreetSmall = 70f, StreetSmallOnPhone = 32f, ShadowUntil = 28f;
         /// <summary>Marge autour du regard : la tête tourne encore entre le tri et l'image.</summary>
         const float Margin = 2.5f;
 
@@ -21,10 +23,13 @@ namespace VRFPS.Urban
             public Mesh Mesh;
             public Material[] Mats;
             public bool Small;
-            public readonly List<Matrix4x4> At = new List<Matrix4x4>();
+            /// <summary>Plus grande dimension (m).</summary>
+            public float Size;
+            /// <summary>Places à dessiner, par niveau de détail ; dehors, celles qui font de l'ombre à part.</summary>
+            public readonly List<Matrix4x4>[] At = { new List<Matrix4x4>(), new List<Matrix4x4>(), new List<Matrix4x4>(), new List<Matrix4x4>(), new List<Matrix4x4>(), new List<Matrix4x4>() };
         }
 
-        struct Item { public Matrix4x4 Place; public Vector3 At; public Look Look; public int Index; }
+        struct Item { public Matrix4x4 Place; public Vector3 At; public Look Look; public int Index; public byte List; }
 
         sealed class Group
         {
@@ -41,6 +46,7 @@ namespace VRFPS.Urban
         Matrix4x4[] _batch = new Matrix4x4[64];
         Material[] _materials;
         List<Object> _owned;
+        FurnitureModels _models;
         float _nextGather;
 
         // ---------- Meubles d'intérieur, un par un ----------
@@ -85,12 +91,21 @@ namespace VRFPS.Urban
             return CityMesher.Show(name, parent, mesh, mats.ConvertAll(m => _materials[(int)m]).ToArray());
         }
 
+        /// <summary>Le même, fait dans Blender : garni, nu, ou un des objets posés dessus. Faux : ce meuble n'a pas de modèle.</summary>
+        public bool ModelOf(FurnitureKind kind, int look, out FurnitureModels.Entry model)
+        {
+            bool has = _models && _models.Has(kind);
+            model = has ? _models.Of(kind, look) : default;
+            return has;
+        }
+
         /// <summary>Meubles en tout (journal, essais).</summary>
         public int Count { get; private set; }
 
-        public IEnumerable<int> Raise(CityPlan plan, CityFurniture all, Material[] materials, List<Object> owned)
+        public IEnumerable<int> Raise(CityPlan plan, CityFurniture all, Material[] materials, FurnitureModels models, List<Object> owned)
         {
             _materials = materials;
+            _models = models;
             _owned = owned;
             for (int i = 0; i < plan.Buildings.Count; i++)
             {
@@ -129,7 +144,7 @@ namespace VRFPS.Urban
                 }
                 var turn = Quaternion.Euler(0f, f.Yaw, 0f);
                 var at = transform.position + f.At;
-                if (inside != null) g.Items.Add(new Item { At = at, Place = Matrix4x4.TRS(at, turn, Vector3.one), Look = LookOf(f), Index = index });
+                if (inside != null || (_models && _models.Has(f.Kind))) g.Items.Add(new Item { At = at, Place = Matrix4x4.TRS(at, turn, Vector3.one), Look = LookOf(f), Index = index });
                 sum += at;
                 float quarter = Mathf.DeltaAngle(yaw, f.Yaw) / 90f;
                 bool square = Mathf.Abs(quarter - Mathf.Round(quarter)) < 0.001f;
@@ -151,7 +166,7 @@ namespace VRFPS.Urban
                     box.size = Mathf.RoundToInt(quarter) % 2 == 0 ? part.size : new Vector3(part.size.z, part.size.y, part.size.x);
                 }
             }
-            if (inside == null) return; // dessiné avec la ville
+            if (g.Items.Count == 0) return; // dessiné avec la ville
             g.Middle = sum / list.Count;
             foreach (var i in g.Items) g.Radius = Mathf.Max(g.Radius, Vector3.Distance(i.At, g.Middle));
             _groups.Add(g);
@@ -161,11 +176,16 @@ namespace VRFPS.Urban
         {
             var key = (f.Kind, (int)f.Look);
             if (_looks.TryGetValue(key, out var l)) return l;
-            var mats = new List<CityMat>();
-            var mesh = CityMesher.Bake($"Meuble {f.Kind} {f.Look}", Furniture.Model(f.Kind, f.Look), mats);
-            _owned.Add(mesh);
             var size = Furniture.Size(f.Kind);
-            l = new Look { Mesh = mesh, Mats = mats.ConvertAll(m => _materials[(int)m]).ToArray(), Small = Mathf.Max(size.x, size.y, size.z) < 1f };
+            float most = Mathf.Max(size.x, size.y, size.z);
+            l = new Look { Size = most, Small = most < 1f || f.Kind == FurnitureKind.Litter };
+            if (ModelOf(f.Kind, f.Look, out var model)) { l.Mesh = model.Full; l.Mats = new[] { model.Look }; }
+            else
+            {
+                var mats = new List<CityMat>();
+                _owned.Add(l.Mesh = CityMesher.Bake($"Meuble {f.Kind} {f.Look}", Furniture.Model(f.Kind, f.Look), mats));
+                l.Mats = mats.ConvertAll(m => _materials[(int)m]).ToArray();
+            }
             return _looks[key] = l;
         }
 
@@ -181,19 +201,21 @@ namespace VRFPS.Urban
                 Gather(eye.transform.position, (Application.isMobilePlatform ? FarOnPhone : Far) * zoom, (Application.isMobilePlatform ? NextDoorOnPhone : NextDoor) * zoom);
             }
             Sort(eye);
-            foreach (var l in _looks.Values)
+            foreach (var l in _looks.Values) for (int d = 0; d < l.At.Length; d++)
             {
-                if (l.At.Count == 0) continue;
-                if (_batch.Length < l.At.Count) _batch = new Matrix4x4[Mathf.NextPowerOfTwo(l.At.Count)];
-                l.At.CopyTo(_batch);
+                var places = l.At[d];
+                if (places.Count == 0) continue;
+                if (_batch.Length < places.Count) _batch = new Matrix4x4[Mathf.NextPowerOfTwo(places.Count)];
+                places.CopyTo(_batch);
                 for (int s = 0; s < l.Mats.Length; s++)
                 {
                     var how = new RenderParams(l.Mats[s])
                     {
                         worldBounds = new Bounds(City.Center, new Vector3(400f, 200f, 400f)), receiveShadows = true, lightProbeUsage = LightProbeUsage.BlendProbes,
-                        reflectionProbeUsage = ReflectionProbeUsage.BlendProbes, shadowCastingMode = ShadowCastingMode.Off,
+                        reflectionProbeUsage = ReflectionProbeUsage.BlendProbes, shadowCastingMode = d >= 3 ? ShadowCastingMode.On : ShadowCastingMode.Off,
+                        forceMeshLod = (short)Mathf.Min(d % 3, l.Mesh.lodCount - 1),
                     };
-                    for (int first = 0; first < l.At.Count; first += 500) Graphics.RenderMeshInstanced(how, l.Mesh, s, _batch, Mathf.Min(500, l.At.Count - first), first);
+                    for (int first = 0; first < places.Count; first += 500) Graphics.RenderMeshInstanced(how, l.Mesh, s, _batch, Mathf.Min(500, places.Count - first), first);
                 }
             }
         }
@@ -201,13 +223,13 @@ namespace VRFPS.Urban
         /// <summary>Range ce qui est dans le regard avec ses semblables.</summary>
         void Sort(Camera eye)
         {
-            foreach (var l in _looks.Values) l.At.Clear();
+            foreach (var l in _looks.Values) foreach (var a in l.At) a.Clear();
             if (eye) GeometryUtility.CalculateFrustumPlanes(eye.cullingMatrix, _view);
             foreach (var i in _near)
             {
                 bool seen = true;
                 for (int k = 0; eye && seen && k < 4; k++) seen = _view[k].GetDistanceToPoint(i.At) > -Margin;
-                if (seen) i.Look.At.Add(i.Place);
+                if (seen) i.Look.At[i.List].Add(i.Place);
             }
         }
 
@@ -216,6 +238,7 @@ namespace VRFPS.Urban
             _near.Clear();
             foreach (var g in _groups)
             {
+                if (g.Building == null) { GatherStreet(g, eye, own); continue; }
                 bool home = g.Building.Ground.Distance(new Vector2(eye.x - City.Center.x, eye.z - City.Center.z)) <= 0f;
                 float far = home ? own : next;
                 if ((g.Middle - eye).sqrMagnitude > (far + g.Radius) * (far + g.Radius)) continue;
@@ -225,9 +248,28 @@ namespace VRFPS.Urban
                 {
                     if ((!home && i.Look.Small) || _lifted.Contains(i.Index)) continue;
                     float reach = i.Look.Small ? far * SmallShare : far;
-                    if ((i.At - eye).sqrMagnitude < reach * reach && Mathf.Abs(i.At.y + 1.5f - eye.y) < storeys) _near.Add(i);
+                    if ((i.At - eye).sqrMagnitude < reach * reach && Mathf.Abs(i.At.y + 1.5f - eye.y) < storeys) Keep(i, Vector3.Distance(i.At, eye) * Far / own, false);
                 }
             }
+        }
+
+        /// <summary>Dehors : de loin, seulement ce qui se voit encore, et allégé.</summary>
+        void GatherStreet(Group g, Vector3 eye, float own)
+        {
+            bool phone = Application.isMobilePlatform;
+            float zoom = own / (phone ? FarOnPhone : Far), big = (phone ? StreetOnPhone : Street) * zoom, small = (phone ? StreetSmallOnPhone : StreetSmall) * zoom;
+            if ((g.Middle - eye).sqrMagnitude > (big + g.Radius) * (big + g.Radius)) return;
+            foreach (var i in g.Items)
+            {
+                float far = (i.At - eye).magnitude;
+                if (far < (i.Look.Small ? small : big)) Keep(i, far / zoom, far < ShadowUntil && !phone);
+            }
+        }
+
+        void Keep(Item i, float distance, bool shadow)
+        {
+            i.List = (byte)(FurnitureModels.Detail(distance, Mathf.Clamp(i.Look.Size, 0.6f, 2f)) + (shadow ? 3 : 0));
+            _near.Add(i);
         }
 
         /// <summary>Éditeur (captures) : de vrais objets autour de ce point.</summary>
@@ -236,7 +278,7 @@ namespace VRFPS.Urban
             Gather(eye, far, far);
             Sort(null);
             foreach (var l in _looks.Values)
-                foreach (var m in l.At) CityMesher.Show("Meuble vu", transform, l.Mesh, l.Mats).transform.SetPositionAndRotation(m.GetPosition(), m.rotation);
+                foreach (var a in l.At) foreach (var m in a) CityMesher.Show("Meuble vu", transform, l.Mesh, l.Mats).transform.SetPositionAndRotation(m.GetPosition(), m.rotation);
         }
     }
 }

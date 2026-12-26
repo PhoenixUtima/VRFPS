@@ -140,6 +140,7 @@ namespace VRFPS.EditorTools
             city.RainLook.SetFloat("_Alpha", 0.42f);
             city.LensDrop = Shader.Find("Hidden/VRFPS/LensDrop");
             CarMeshes.Fill(city);
+            city.Furnitures = FurnitureModelsBuilder.Build();
             return city;
         }
 
@@ -219,7 +220,7 @@ namespace VRFPS.EditorTools
                 var car = Object.Instantiate(city.Cars[i], stage + new Vector3(i * 5.4f - 11f, 0f, 0f), Quaternion.Euler(0f, 60f, 0f));
                 var r = car.GetComponentInChildren<MeshRenderer>();
                 var mats = r.sharedMaterials;
-                mats[0] = city.CarPaints[i];
+                mats[0] = city.CarPaints[i * CityDetail.CarPaints + i];
                 r.sharedMaterials = mats;
                 foreach (var pane in car.GetComponentsInChildren<MeshRenderer>()) if (pane != r) Debug.Log($"[VRFPS]   {pane.name} : {pane.bounds.size}");
                 Debug.Log($"[VRFPS] {car.name} : {r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3} triangles, {r.bounds.size}");
@@ -291,7 +292,8 @@ namespace VRFPS.EditorTools
                     var mats = new List<CityMat>();
                     var mesh = VRFPS.Urban.CityMesher.Bake("m", Furniture.Model(kinds[i], i % 3), mats);
                     x += w * 0.5f;
-                    VRFPS.Urban.CityMesher.Show(kinds[i].ToString(), null, mesh, mats.ConvertAll(m => city.Materials[(int)m]).ToArray()).transform.SetPositionAndRotation(at + way * new Vector3(x, 0f, 0f), way);
+                    if (city.Furnitures.Has(kinds[i])) { mesh = city.Furnitures.Of(kinds[i], i % 3).Full; VRFPS.Urban.CityMesher.Show(kinds[i].ToString(), null, mesh, city.Furnitures.Of(kinds[i], i % 3).Look).transform.SetPositionAndRotation(at + way * new Vector3(x, 0f, 0f), way); }
+                    else VRFPS.Urban.CityMesher.Show(kinds[i].ToString(), null, mesh, mats.ConvertAll(m => city.Materials[(int)m]).ToArray()).transform.SetPositionAndRotation(at + way * new Vector3(x, 0f, 0f), way);
                     x += w * 0.5f + 0.55f;
                 }
                 float mid = (x - 8.5f - 0.55f) * 0.5f;

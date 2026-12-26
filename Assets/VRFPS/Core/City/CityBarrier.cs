@@ -75,20 +75,17 @@ namespace VRFPS.Core
             // Repère du morceau : x le long du contour, z vers la ville ; à plat, enterré de ce que la pente demande.
             float yaw = Mathf.Atan2(-(b.y - a.y), b.x - a.x) * Mathf.Rad2Deg, sink = high - low + 0.25f;
             var turn = Quaternion.Euler(0f, yaw, 0f);
-            void Box(CityMat mat, float x, float y0, float z, float w, float h, float d, float tilt = 0f, float skew = 0f, float lean = 0f, bool solid = true, CityShape shape = CityShape.Box, bool fine = false)
+            void Box(CityMat mat, float x, float y0, float z, float w, float h, float d, float tilt = 0f, float skew = 0f, float lean = 0f, bool solid = true, CityShape shape = CityShape.Box, bool fine = false, CityPart part = CityPart.None)
             {
                 float bury = y0 <= 0f ? sink : 0f;
                 var at = new Vector3(m.x, high, m.y) + turn * new Vector3(x, y0 + (h - bury) * 0.5f, z);
-                all.Add(new CityPiece(mat, at, new Vector3(w, h + bury, d), new Vector3(lean, yaw + skew, tilt), solid: solid, shape: shape, fine: fine));
+                all.Add(new CityPiece(mat, at, new Vector3(w, h + bury, d), new Vector3(lean, yaw + skew, tilt), solid: solid, shape: part == CityPart.None ? shape : CityShape.Kit, fine: fine, part: part));
             }
             void Wire(float y, float z)
             {
-                // Rouleau de barbelés : des brins croisés d'un piquet à l'autre.
-                for (int k = 0; k < 3; k++)
-                {
-                    Box(CityMat.Zinc, 0f, y + k * 0.16f, z, wide, 0.012f, 0.012f, solid: false, fine: true);
-                    Box(CityMat.Zinc, 0f, y + 0.16f, z + (k - 1) * 0.1f, wide * 1.02f, 0.012f, 0.012f, tilt: (k - 1) * 9f, solid: false, fine: true);
-                }
+                // Rouleau de barbelés, d'un piquet à l'autre ; de loin, un simple fil.
+                Box(CityMat.Zinc, 0f, y + 0.4f, z, wide, 0.012f, 0.012f, solid: false);
+                Box(CityMat.Zinc, 0f, y - 0.12f, z, wide, 0.56f, 0.56f, solid: false, fine: true, part: CityPart.Razor);
             }
             float jog = rng.Range(-0.05f, 0.05f), twist = rng.Range(-1.5f, 1.5f);
             switch (kind)
@@ -107,7 +104,6 @@ namespace VRFPS.Core
                 case Kind.Gabions:
                     Box(CityMat.Sandbag, 0f, 0f, jog, wide - 0.05f, 1.35f, 1.1f, skew: twist, shape: CityShape.Bevel);
                     if (rng.Chance(0.55f)) Box(CityMat.Sandbag, 0f, 1.34f, jog, wide - 0.12f, 0.85f, 0.95f, skew: -twist, shape: CityShape.Bevel);
-                    foreach (float y in new[] { 0.45f, 0.9f }) Box(CityMat.Zinc, 0f, y, jog, wide - 0.02f, 0.02f, 1.13f, skew: twist, solid: false, fine: true);
                     break;
                 case Kind.Bags:
                     for (int k = 0; k < 5; k++)
@@ -119,8 +115,7 @@ namespace VRFPS.Core
                     Box(CityMat.Concrete, -wide * 0.5f, 0f, 0f, 0.4f, 0.25f, 0.4f);
                     Box(CityMat.Zinc, -wide * 0.5f, 0.2f, 0f, 0.07f, 2.3f, 0.07f);
                     foreach (float y in new[] { 0.3f, 1.35f, 2.4f }) Box(CityMat.Zinc, 0f, y, 0f, wide, 0.045f, 0.045f, solid: false);
-                    for (int k = 1; k < 12; k++) Box(CityMat.Zinc, wide * (k / 12f - 0.5f), 0.3f, 0f, 0.014f, 2.1f, 0.014f, solid: false, fine: true);
-                    for (int k = 1; k < 6; k++) Box(CityMat.Zinc, 0f, 0.3f + k * 0.35f, 0f, wide, 0.012f, 0.012f, solid: false, fine: true);
+                    Box(CityMat.Zinc, 0f, 0.3f, 0f, wide, 2.1f, 0.05f, solid: false, fine: true, part: CityPart.Fence);
                     Box(CityMat.Concrete, 0f, 0f, -0.55f, wide * 0.8f, 0.75f, 0.5f, skew: twist, shape: CityShape.Foot);
                     break;
                 default:

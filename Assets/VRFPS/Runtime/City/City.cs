@@ -34,7 +34,9 @@ namespace VRFPS.Urban
         [Tooltip("Voitures puis camionnettes (CityDetail.CarModels, VanModels) ; leurs peintures ; tôle brûlée.")]
         public GameObject[] Cars;
         public Material[] CarPaints;
-        public Material Burnt;
+        public Material[] Burnt;
+        [Tooltip("Meubles et mobilier de rue.")]
+        public FurnitureModels Furnitures;
         [Tooltip("Pluie autour de la tête ; gouttes sur l'objectif.")]
         public Material RainLook;
         public Shader LensDrop;
@@ -291,6 +293,7 @@ namespace VRFPS.Urban
                 yield return null;
             }
             // Au-delà : des maisons qu'on ne fait que voir.
+            mesher.FarOnly = true;
             foreach (var b in plan.Beyond.Buildings)
             {
                 var turn = Quaternion.Euler(0f, b.Ground.Yaw, 0f);
@@ -299,11 +302,13 @@ namespace VRFPS.Urban
                 Dress(CityPassages.Panels(b), Vector3.zero, Quaternion.identity);
                 yield return null;
             }
-            // Mobilier des rues, des murs et des toits : fondu avec le reste, il ne coûte aucun dessin de plus.
+            mesher.FarOnly = false;
+            // Mobilier des rues, des murs et des toits : ses modèles se dessinent par lots (CityFurnishing) ; seules les vitres se fondent avec le reste.
             var looks = new Dictionary<(FurnitureKind, int), List<CityPiece>>();
             foreach (var f in rooms.Outdoors())
             {
-                if (!looks.TryGetValue((f.Kind, f.Look), out var pieces)) looks[(f.Kind, f.Look)] = pieces = Furniture.Outdoors(f.Kind, f.Look);
+                if (!looks.TryGetValue((f.Kind, f.Look), out var pieces)) looks[(f.Kind, f.Look)] = pieces = Furniture.Outdoors(f.Kind, f.Look).FindAll(q => !Furnitures || !Furnitures.Has(f.Kind) || (f.Kind == FurnitureKind.BusShelter && q.Mat == CityMat.Glass));
+                if (pieces.Count == 0) continue;
                 Dress(pieces, f.At, Quaternion.Euler(0f, f.Yaw, 0f));
                 yield return null;
             }
@@ -313,7 +318,7 @@ namespace VRFPS.Urban
             var furniture = new GameObject("Mobilier");
             furniture.transform.SetParent(_root, false);
             Furnishing = furniture.AddComponent<CityFurnishing>();
-            foreach (var _ in Furnishing.Raise(plan, rooms, Materials, _owned)) yield return null;
+            foreach (var _ in Furnishing.Raise(plan, rooms, Materials, Furnitures, _owned)) yield return null;
             if (TryGetComponent<FurnitureMover>(out var mover)) mover.Raise(Furnishing);
             foreach (var _ in CityGrass.Build(grass, _root, GroundMaterials[4], _owned)) yield return null;
             foreach (var t in plan.Trees)
@@ -344,7 +349,8 @@ namespace VRFPS.Urban
         void Park(CityProp p, int number, Vector3 at, Quaternion turn, CityOpenings glazier)
         {
             var (model, paint) = CityDetail.CarLook(p);
-            var go = Instantiate(Cars[(p.Kind == PropKind.Van ? CityDetail.CarModels : 0) + model], _root);
+            model += p.Kind == PropKind.Van ? CityDetail.CarModels : 0;
+            var go = Instantiate(Cars[model], _root);
             go.transform.localPosition = at;
             go.transform.localRotation = turn;
             // Les vitres : dessinées à part, et une collision chacune qui n'arrête que les corps.
@@ -370,8 +376,8 @@ namespace VRFPS.Urban
                 if (r.name.StartsWith("Vitre")) continue;
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
-                    if (paint < 0) mats[i] = Burnt;
-                    else if (mats[i] == CarPaints[0]) mats[i] = CarPaints[paint];
+                    if (paint < 0) mats[i] = Burnt[model];
+                    else if (mats[i] == CarPaints[model * CityDetail.CarPaints]) mats[i] = CarPaints[model * CityDetail.CarPaints + paint];
                 r.sharedMaterials = mats;
             }
         }

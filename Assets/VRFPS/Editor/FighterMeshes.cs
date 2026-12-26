@@ -49,6 +49,7 @@ namespace VRFPS.EditorTools
             var mesh = new Mesh { name = name, vertices = p, normals = n, uv = uv, boneWeights = w, bindposes = binds, triangles = t };
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
+            BlenderModels.Lighter(mesh);
             return mesh;
         }
 

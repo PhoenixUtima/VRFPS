@@ -104,6 +104,40 @@ namespace VRFPS.Net
                 yield return Turn(player, $"sans {group.Key.Name} ({all.Length})", 0.25f);
                 foreach (var b in all) if (b) b.enabled = true;
             }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-bilan-detail") >= 0)
+            {
+                // Ce que gagne un passage plus rapide aux modèles simplifiés.
+                float threshold = QualitySettings.meshLodThreshold, reach = QualitySettings.lodBias;
+                QualitySettings.meshLodThreshold = 10f;
+                yield return Turn(player, "seuil 10");
+                QualitySettings.meshLodThreshold = threshold;
+                foreach (float more in new[] { 1f, 2f })
+                {
+                    foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)) r.meshLodSelectionBias = more;
+                    yield return Turn(player, "simplifié de " + more);
+                }
+                foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)) r.meshLodSelectionBias = 0f;
+                QualitySettings.lodBias = reach * 0.7f;
+                yield return Turn(player, "habillage à 42 m");
+                QualitySettings.lodBias = reach;
+            }
+            // Une famille d'objets de la ville à la fois : ce qu'elle coûte vraiment, ombres et niveaux de détail compris.
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-bilan-familles") >= 0)
+            {
+                foreach (var family in FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled).GroupBy(Family).Where(g => g.Count() > 3).OrderBy(g => g.Key).ToArray())
+                {
+                    foreach (var r in family) if (r) r.forceRenderingOff = true;
+                    yield return Turn(player, "sans " + family.Key, 0.4f);
+                    foreach (var r in family) if (r) r.forceRenderingOff = false;
+                }
+                foreach (var b in new MonoBehaviour[] { FindAnyObjectByType<Urban.CityFurnishing>(), FindAnyObjectByType<Urban.CityOpenings>() })
+                {
+                    if (!b) continue;
+                    b.enabled = false;
+                    yield return Turn(player, "sans " + b.GetType().Name, 0.4f);
+                    b.enabled = true;
+                }
+            }
             if (cam)
             {
                 int mask = cam.cullingMask;
@@ -114,6 +148,17 @@ namespace VRFPS.Net
             yield return Turn(player, "tout, à la fin");
             Census();
             Application.Quit();
+        }
+
+        static string Family(Renderer r)
+        {
+            var root = r.transform.root;
+            var next = r.transform;
+            while (next.parent && next.parent != root) next = next.parent;
+            if (next == root || next.name != "Ville" || r.transform == next) return root.name.Split('(')[0];
+            var kind = r.transform;
+            while (kind.parent != next) kind = kind.parent;
+            return "Ville " + (kind.GetComponent<LODGroup>() && kind.name.Contains("(Clone)") ? kind.name.Split('(')[0].TrimEnd('1', '2') : kind.name.Split(' ', '-')[0]);
         }
 
         /// <summary>Ce qui est dessiné ou porte une ombre en ce moment, par famille d'objets.</summary>
@@ -130,11 +175,18 @@ namespace VRFPS.Net
                 var next = r.transform;
                 while (next.parent && next.parent != root) next = next.parent;
                 var key = System.Text.RegularExpressions.Regex.Replace(root.name + " / " + (next == root ? "" : next.name), "[0-9]+", "#");
+                // La ville tient sous un seul objet : une ligne par sorte de chose, et par arbre.
+                if (next != root && next.name == "Ville" && r.transform != next)
+                {
+                    var kind = r.transform;
+                    while (kind.parent != next) kind = kind.parent;
+                    key = "Ville / " + kind.name.Split(' ', '-')[0];
+                }
                 by.TryGetValue(key, out var v);
                 bool casts = r.shadowCastingMode != ShadowCastingMode.Off;
                 by[key] = (v.count + 1, v.casters + (casts ? 1 : 0), v.tris + tris, v.shadow + (casts ? tris : 0));
             }
-            foreach (var p in by.OrderByDescending(p => p.Value.tris).Take(25))
+            foreach (var p in by.OrderByDescending(p => p.Value.tris).Take(40))
                 Debug.Log($"[VRFPS] bilan | objets {p.Key} : {p.Value.count}, {p.Value.tris} triangles ; ombres : {p.Value.casters}, {p.Value.shadow}");
         }
 
@@ -155,6 +207,7 @@ namespace VRFPS.Net
             var sums = new double[_counts.Count];
             float seconds = _seconds * part;
             int n = 0;
+            var worst = new List<(double gpu, string what)>();
             for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
             {
                 if (player) player.Look(new Vector2(360f / seconds * Time.unscaledDeltaTime, 0f));
@@ -166,6 +219,9 @@ namespace VRFPS.Net
                     main.Add((float)(_timing[0].cpuMainThreadFrameTime - _timing[0].cpuMainThreadPresentWaitTime));
                     render.Add((float)_timing[0].cpuRenderThreadFrameTime);
                     if (_timing[0].gpuFrameTime > 0) gpu.Add((float)_timing[0].gpuFrameTime);
+                    // Les pires images, et ce qu'on y voyait.
+                    if (_timing[0].gpuFrameTime > 7.0 && what == "tout")
+                        worst.Add((_timing[0].gpuFrameTime, $"{t:0.00} s, cap {Camera.main.transform.eulerAngles.y:0}, œil {Camera.main.transform.position}, {string.Join(", ", _counts.Select(k => k.name + " " + k.rec.LastValue))}, fumées {FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None).Count(q => q.particleCount > 0)}"));
                 }
                 for (int i = 0; i < sums.Length; i++) sums[i] += _counts[i].rec.LastValue;
                 n++;
@@ -175,6 +231,7 @@ namespace VRFPS.Net
                 frames.Percentile(50), frames.Percentile(99), main.Percentile(50), render.Percentile(50), gpu.Percentile(50), gpu.Percentile(95));
             for (int i = 0; i < sums.Length; i++) line += string.Format(c, " | {0} {1:0}", _counts[i].name.Replace(" Count", ""), sums[i] / Math.Max(1, n));
             Debug.Log(line);
+            foreach (var w in worst.OrderByDescending(w => w.gpu).Where((_, i) => i % 6 == 0).Take(12)) Debug.Log($"[VRFPS] bilan | pire image {w.gpu:0.0} ms : {w.what}");
         }
 
         void OnDestroy() { foreach (var (_, r) in _counts) r.Dispose(); }

@@ -123,7 +123,7 @@ namespace VRFPS.EditorTools
             go.transform.localScale = Vector3.one * scale;
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = mats;
+            mr.sharedMaterials = BlenderModels.LooksOf(mesh, mats);
             mr.shadowCastingMode = shadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
             return go;
         }
@@ -406,7 +406,8 @@ namespace VRFPS.EditorTools
             // Un sac d'appui sur chaque établi.
             for (int i = 0; i < 5; i++)
                 Sandbag(k, 0, new Vector3(LaneX(i) + (i == 2 ? 0.2f : 0f), BenchSize.y + 0.06f, 0.5f), (Noise.Rand(i, 3, 5) - 0.5f) * 10f, seed++);
-            Make(k, "Sandbags", fp, Materials.Sandbag);
+            if (!BlenderModels.Has($"{MeshDir}/Sandbags0.asset")) Make(k, "Sandbags", fp, Materials.Sandbag);
+            else for (int i = 0; i < 3; i++) Make(new MeshKit(), "Sandbags" + i, fp, Materials.Sandbag); // trois sacs différents, répétés
         }
 
         // ---------- Marquages au sol ----------

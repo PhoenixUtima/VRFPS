@@ -22,7 +22,17 @@ namespace VRFPS.Core
         /// <summary>Disque épais, axe z.</summary>
         Wheel,
         /// <summary>Voile de crasse sur une façade, seulement sa face dehors : sale en bas ; <see cref="Drip"/> : sale en haut, il coule.</summary>
-        Stain, Drip
+        Stain, Drip,
+        /// <summary>Pièce modelée (<see cref="CityPart"/>), étirée à la taille voulue. Dehors = −z.</summary>
+        Kit
+    }
+
+    /// <summary>Pièces modelées dans Blender : tools/blender/facade.py, mêmes noms. Ajouter à la fin.</summary>
+    public enum CityPart : byte
+    {
+        None, Window, Doorway, Shutter, Balcony, Awning, Porch, Canopy, Lantern, Conditioner, Dish, Planter, Course, Skirt, Quoin, Downspout, Gutter, Eave, Ridge, Chimney, Coping, Antenna, Meter, Vent, Cables,
+        Radiator, Curtain, Rod, Ceiling, Picture, Skirting, Lamp, Kerb, Barrier, Container, Crate, Leaf, Sash, SashBroken,
+        Stone, Stone2, Heap, Jagged, Bag, Gabion, Block, TWall, Fence, Razor, Beam, Step, Guard, Bale, Trunk, Board
     }
 
     /// <summary>Pièce d'un bâtiment ou d'un objet, dans son repère (m, degrés). L'étape des décors réalistes changera l'apparence, pas les places.</summary>
@@ -36,9 +46,18 @@ namespace VRFPS.Core
         public readonly bool Indoor;
         /// <summary>Petit détail : dessiné de près seulement.</summary>
         public readonly bool Fine;
+        public readonly CityPart Part;
+        /// <summary>Seconde matière d'une pièce modelée (la première est <see cref="Mat"/>).</summary>
+        public readonly CityMat Second;
+        /// <summary>Pièce modelée retournée, gauche pour droite.</summary>
+        public readonly bool Mirror;
 
-        public CityPiece(CityMat mat, Vector3 center, Vector3 size, Vector3 euler = default, bool visible = true, bool solid = true, CityShape shape = CityShape.Box, bool indoor = false, bool fine = false)
+        public CityPiece(CityMat mat, Vector3 center, Vector3 size, Vector3 euler = default, bool visible = true, bool solid = true, CityShape shape = CityShape.Box, bool indoor = false, bool fine = false,
+            CityPart part = CityPart.None, CityMat second = default, bool mirror = false)
         {
+            Part = part;
+            Second = second;
+            Mirror = mirror;
             Mat = mat;
             Fine = fine;
             Center = center;

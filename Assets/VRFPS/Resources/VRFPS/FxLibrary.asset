@@ -40,13 +40,9 @@ MonoBehaviour:
   - {fileID: 4300000, guid: 6e0f4b5deccd9df4db9941370cae8001, type: 2}
   - {fileID: 4300000, guid: 062796318a69f8c4f95ec4a3c1528b10, type: 2}
   RoundMats:
-  - {fileID: 2100000, guid: ad37a71ac6e5bce4cb72372e47a2014e, type: 2}
-  - {fileID: 2100000, guid: c4a412b1dd32bd44588a22592ad78bc3, type: 2}
-  - {fileID: 2100000, guid: a3474168d12cd7e4694f842ed58a7f51, type: 2}
+  - {fileID: 2100000, guid: 770c248a3a61644418dd1d2b4cc65e20, type: 2}
   ShellRoundMats:
-  - {fileID: 2100000, guid: e65ab925325e23e499dd0342ff0649c5, type: 2}
-  - {fileID: 2100000, guid: 06f6642a2f697444c9877b4b6f339be2, type: 2}
-  - {fileID: 2100000, guid: a3474168d12cd7e4694f842ed58a7f51, type: 2}
+  - {fileID: 2100000, guid: 770c248a3a61644418dd1d2b4cc65e20, type: 2}
   MarkPrefab: {fileID: 7171811574862356434, guid: 7f61c51ad3e1b9b4a8e26ea07f95b4e0, type: 3}
   SteelMark: {fileID: 2100000, guid: 48af75ed576b88045840c212a99a0ce5, type: 2}
   GroundMark: {fileID: 2100000, guid: a833f1e24a7270d4e97368131b875485, type: 2}

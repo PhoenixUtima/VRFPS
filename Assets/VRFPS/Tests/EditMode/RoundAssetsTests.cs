@@ -24,7 +24,7 @@ namespace VRFPS.Tests
             {
                 var m = AssetDatabase.LoadAssetAtPath<Mesh>($"Assets/VRFPS/Meshes/Ammo/Round_{t}.asset");
                 Assert.IsNotNull(m, t.ToString());
-                Assert.AreEqual(3, m.subMeshCount, $"{t} : étui, balle (ou culot), amorce");
+                Assert.AreEqual(VRFPS.EditorTools.RoundMeshes.Mats(t).Length, m.subMeshCount, $"{t} : une matière par morceau");
                 Assert.AreEqual(len, m.bounds.size.z, 0.0015f, $"{t} : longueur");
                 Assert.Greater(m.vertexCount, 600, $"{t} : assez de détail");
             }
@@ -109,8 +109,8 @@ namespace VRFPS.Tests
             var lib = AssetDatabase.LoadAssetAtPath<FxLibrary>("Assets/VRFPS/Resources/VRFPS/FxLibrary.asset");
             for (int k = 0; k < 4; k++) Assert.IsNotNull(lib.RoundMeshes[k], ((CasingKind)k).ToString());
             Assert.AreEqual("Round_Shell12", lib.RoundMeshes[(int)CasingKind.Shell].name);
-            Assert.AreEqual(3, lib.RoundMats.Length);
-            Assert.IsNotNull(lib.RoundMats[1]);
+            Assert.AreEqual(lib.RoundMeshes[(int)CasingKind.Rifle].subMeshCount, lib.RoundMats.Length);
+            foreach (var m in lib.RoundMats) Assert.IsNotNull(m);
         }
     }
 }

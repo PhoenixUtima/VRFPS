@@ -12,14 +12,18 @@ namespace VRFPS.Weapons
 
         public static Transform Build(CareKind kind, Transform parent)
         {
-            if (s_paint == null || !s_paint[0][0]) Paint();
-            if (!s_mesh[(int)kind]) s_mesh[(int)kind] = kind == CareKind.Bandage ? Roll() : Tile();
+            if (!HeldModels.Find(kind == CareKind.Bandage ? "Bandage" : "Plaque", out var mesh, out var look))
+            {
+                if (s_paint == null || !s_paint[0][0]) Paint();
+                if (!s_mesh[(int)kind]) s_mesh[(int)kind] = kind == CareKind.Bandage ? Roll() : Tile();
+                (mesh, look) = (s_mesh[(int)kind], s_paint[(int)kind]);
+            }
             var root = new GameObject(CareRules.Name(kind)).transform;
             root.SetParent(parent, false);
             var go = new GameObject("Corps");
             go.transform.SetParent(root, false);
-            go.AddComponent<MeshFilter>().sharedMesh = s_mesh[(int)kind];
-            go.AddComponent<MeshRenderer>().sharedMaterials = s_paint[(int)kind];
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = look;
             return root;
         }
 

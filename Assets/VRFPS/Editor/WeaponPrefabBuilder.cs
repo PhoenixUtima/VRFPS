@@ -1293,7 +1293,7 @@ namespace VRFPS.EditorTools
                 if (v.MuzzleFlash && mf.transform.IsChildOf(v.MuzzleFlash.transform)) continue;
                 if (v.MagWellGlow && mf.transform.IsChildOf(v.MagWellGlow.transform)) continue;
                 var m = mf.sharedMesh;
-                WeaponHull.SampleTriangles(m.vertices, m.triangles, v.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix, pts);
+                WeaponHull.SampleTriangles(m.vertices, BlenderModels.Triangles(m), v.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix, pts);
             }
             return WeaponHull.Fit(pts).ToArray();
         }

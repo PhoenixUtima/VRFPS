@@ -21,6 +21,8 @@ namespace VRFPS.EditorTools
         public static void BuildAll()
         {
             RoundMeshes.Reset();
+            HeldModelsBuilder.Build(); // grenades, soins, marteau, planche
+            CityKitBuilder.Build(); // fenêtres, volets, balcons… de la ville
             FxBuilder.BuildAll(); // effets (particules, douilles, marques) : Prefabs/Fx, Resources/VRFPS/FxLibrary
             var weapons = WeaponPrefabBuilder.BuildAll();
             var optics = OpticPrefabBuilder.BuildAll();
@@ -63,6 +65,7 @@ namespace VRFPS.EditorTools
             root.GetComponent<VRFPS.Sights.OpticDrops>().DroppedPrefab = BuildDroppedOptic();
             root.GetComponent<PlayerMagazines>().DroppedPrefab = BuildDroppedMagazine();
             VRFPS.Player.Hands.GloveAssets.SaveAndAssign(root); // matériau, texture et maillages des gants
+            HandSkins.Assign(root); // gant fait dans Blender
             var body = root.GetComponent<PlayerBody>(); // maillages déjà chargés par la fabrique (Meshes/Body)
             body.Outfit = BodyOutfit;
             body.Gear = BodyGear;
@@ -116,6 +119,7 @@ namespace VRFPS.EditorTools
             VRFPS.Player.Hands.HandVisual.Create(bot.Visual, VRFPS.Core.HandSide.Left);
             VRFPS.Player.Hands.HandVisual.Create(bot.Visual, VRFPS.Core.HandSide.Right);
             VRFPS.Player.Hands.GloveAssets.SaveAndAssign(root);
+            HandSkins.Assign(root); // gant fait dans Blender
             var body = bot.Visual.gameObject.AddComponent<PlayerBody>();
             body.LoadMeshesFromAssets();
             body.Outfit = BodyOutfit;

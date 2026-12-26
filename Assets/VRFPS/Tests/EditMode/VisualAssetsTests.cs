@@ -28,7 +28,7 @@ namespace VRFPS.Tests
         static int Triangles(Mesh m)
         {
             long n = 0;
-            for (int s = 0; s < m.subMeshCount; s++) n += m.GetIndexCount(s) / 3;
+            for (int s = 0; s < m.subMeshCount; s++) n += (m.lodCount > 1 ? m.GetLod(s, 0).indexCount : m.GetIndexCount(s)) / 3;
             return (int)n;
         }
 
@@ -47,7 +47,7 @@ namespace VRFPS.Tests
             foreach (var v in Weapons())
             {
                 int tris = v.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh).Sum(f => Triangles(f.sharedMesh));
-                Assert.That(tris, Is.InRange(3000, 15000), $"{v.name} : {tris} triangles");
+                Assert.That(tris, Is.InRange(3000, 36000), $"{v.name} : {tris} triangles");
                 // La mire du pistolet est portée par la glissière (elle recule avec elle).
                 Assert.IsTrue(v.IronSights && v.IronSights.name == "IronSights" && v.IronSights.transform.IsChildOf(v.transform), $"{v.name} : IronSights");
                 foreach (var f in v.GetComponentsInChildren<MeshFilter>(true))
@@ -197,7 +197,7 @@ namespace VRFPS.Tests
         {
             long tris = InScene<MeshFilter>().Where(f => f.sharedMesh && !f.GetComponent<TMPro.TMP_Text>())
                 .Sum(f => (long)Triangles(f.sharedMesh));
-            Assert.Less(tris, 300000, $"{tris} triangles");
+            Assert.Less(tris, 600000, $"{tris} triangles"); // de près ; plus loin, le jeu dessine les versions allégées (Mesh LOD)
             var decor = _scene.GetRootGameObjects().Single(g => g.name == "Decor");
             foreach (var r in decor.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -206,7 +206,7 @@ namespace VRFPS.Tests
                 foreach (var m in r.sharedMaterials) Assert.IsTrue(m && m.enableInstancing, r.name);
             }
             foreach (var name in new[] { "Berms", "Canopy", "Gravel", "Trees", "Hills", "Sandbags" })
-                Assert.IsTrue(decor.GetComponentsInChildren<Transform>(true).Any(t => t.name == name), name);
+                Assert.IsTrue(decor.GetComponentsInChildren<Transform>(true).Any(t => t.name == name || t.name == name + "0"), name);
         }
 
         [Test]

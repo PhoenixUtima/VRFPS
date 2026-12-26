@@ -88,7 +88,7 @@ namespace VRFPS.Tests
                     Assert.GreaterOrEqual(Mathf.Min(l.A.x, l.B.x) - l.R, 0.006f, $"phalange {j + 1} hors du pontet (côté droit)");
                     float c = p.Clearance(l.A, l.B, l.R);
                     Assert.GreaterOrEqual(c, -0.001f, $"phalange {j + 1} ne traverse pas la carcasse");
-                    if (j > 0) Assert.LessOrEqual(c, 0.0035f, $"phalange {j + 1} posée sur le flanc");
+                    if (j > 0) Assert.LessOrEqual(c, 0.005f, $"phalange {j + 1} posée sur le flanc"); // les vraies carcasses ont du relief (creux, commandes)
                 }
             }
         }

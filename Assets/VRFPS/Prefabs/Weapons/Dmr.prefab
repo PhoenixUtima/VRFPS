@@ -56,7 +56,7 @@ Transform:
   m_GameObject: {fileID: 504098230026227228}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.0216, z: 0.02975}
+  m_LocalPosition: {x: 0, y: 0.0216, z: 0.030850014}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -181,9 +181,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: ad37a71ac6e5bce4cb72372e47a2014e, type: 2}
-  - {fileID: 2100000, guid: c4a412b1dd32bd44588a22592ad78bc3, type: 2}
-  - {fileID: 2100000, guid: a3474168d12cd7e4694f842ed58a7f51, type: 2}
+  - {fileID: 2100000, guid: 770c248a3a61644418dd1d2b4cc65e20, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -304,11 +302,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: f88d0eb0a9fd40446bf09ab1f8e81121, type: 2}
-  - {fileID: 2100000, guid: 988bff0beef94f44d8af479fa0f57afc, type: 2}
-  - {fileID: 2100000, guid: 890078f5072411047a162c06f1c5b674, type: 2}
-  - {fileID: 2100000, guid: 51103d74745166c449377f48d72b5158, type: 2}
-  - {fileID: 2100000, guid: de3ae240d23ab6641835ed0e3860861d, type: 2}
+  - {fileID: 2100000, guid: 1ff597d719aad14408a5ad391e350073, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -398,8 +392,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: f88d0eb0a9fd40446bf09ab1f8e81121, type: 2}
-  - {fileID: 2100000, guid: 988bff0beef94f44d8af479fa0f57afc, type: 2}
+  - {fileID: 2100000, guid: 1ff597d719aad14408a5ad391e350073, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -815,9 +808,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: f88d0eb0a9fd40446bf09ab1f8e81121, type: 2}
-  - {fileID: 2100000, guid: 988bff0beef94f44d8af479fa0f57afc, type: 2}
-  - {fileID: 2100000, guid: b728d15e48f186c4d8dfac18e20d9804, type: 2}
+  - {fileID: 2100000, guid: 0315264d98da6dc48a08cfbbab940ae8, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -916,69 +907,69 @@ MonoBehaviour:
   GripZone: {fileID: 8467130263547810136}
   BarrelZone: {fileID: 5157082557679121317}
   BodyParts:
-  - m_Center: {x: 0, y: 0.031739186, z: -0.29337966}
-    m_Extent: {x: 0.0195, y: 0.063540906, z: 0.019999996}
-  - m_Center: {x: 0, y: 0.03858772, z: -0.25337967}
-    m_Extent: {x: 0.01922, y: 0.055372912, z: 0.020000003}
-  - m_Center: {x: 0, y: 0.054032132, z: -0.21337968}
-    m_Extent: {x: 0.01922, y: 0.039292656, z: 0.020000003}
-  - m_Center: {x: 0, y: 0.06555063, z: -0.17337967}
-    m_Extent: {x: 0.01922, y: 0.027297271, z: 0.019999996}
-  - m_Center: {x: 0, y: 0.070999995, z: -0.13337968}
-    m_Extent: {x: 0.0146, y: 0.016600002, z: 0.02}
-  - m_Center: {x: -0.0018295143, y: 0.07005, z: -0.09337968}
-    m_Extent: {x: 0.021829516, y: 0.02505, z: 0.02}
-  - m_Center: {x: 0, y: 0.023999996, z: -0.05337968}
-    m_Extent: {x: 0.0145, y: 0.094, z: 0.02}
-  - m_Center: {x: 0.0022428324, y: 0.015500002, z: -0.013379682}
-    m_Extent: {x: 0.017342832, y: 0.0855, z: 0.02}
-  - m_Center: {x: 0, y: 0.039857153, z: 0.026620317}
-    m_Extent: {x: 0.0150999995, y: 0.061142843, z: 0.02}
-  - m_Center: {x: 0, y: -0.011753075, z: 0.06662032}
-    m_Extent: {x: 0.0146, y: 0.11275307, z: 0.02}
-  - m_Center: {x: 0, y: -0.008406863, z: 0.10662032}
-    m_Extent: {x: 0.0146, y: 0.10940686, z: 0.020000003}
-  - m_Center: {x: 0, y: -0.0017144382, z: 0.14662032}
-    m_Extent: {x: 0.0212687, y: 0.102714434, z: 0.019999996}
-  - m_Center: {x: 0, y: 0.07061565, z: 0.3266203}
-    m_Extent: {x: 0.0212687, y: 0.03038435, z: 0.16}
-  - m_Center: {x: 0, y: 0.07661565, z: 0.5066203}
-    m_Extent: {x: 0.0212687, y: 0.036384348, z: 0.02000001}
-  - m_Center: {x: 0, y: 0.0741, z: 0.60831016}
-    m_Extent: {x: 0.0108, y: 0.010900002, z: 0.081689835}
+  - m_Center: {x: 0, y: 0.031544838, z: -0.2938797}
+    m_Extent: {x: 0.02, y: 0.06373526, z: 0.019999996}
+  - m_Center: {x: 0.000009005889, y: 0.039734162, z: -0.2538797}
+    m_Extent: {x: 0.018990993, y: 0.054277312, z: 0.020000003}
+  - m_Center: {x: 0.000009523705, y: 0.054633, z: -0.2138797}
+    m_Extent: {x: 0.018967494, y: 0.03878818, z: 0.020000003}
+  - m_Center: {x: -0.0000046752393, y: 0.06632726, z: -0.1738797}
+    m_Extent: {x: 0.019004675, y: 0.02652822, z: 0.019999996}
+  - m_Center: {x: 0, y: 0.07115, z: -0.1338797}
+    m_Extent: {x: 0.0146, y: 0.01645, z: 0.02}
+  - m_Center: {x: -0.0014999993, y: 0.06985, z: -0.0938797}
+    m_Extent: {x: 0.023, y: 0.02535, z: 0.02}
+  - m_Center: {x: 0, y: 0.023506194, z: -0.053879704}
+    m_Extent: {x: 0.0152, y: 0.0937062, z: 0.02}
+  - m_Center: {x: 0.0020637903, y: 0.0154, z: -0.013879705}
+    m_Extent: {x: 0.01771379, y: 0.0856, z: 0.02}
+  - m_Center: {x: 0, y: 0.03739825, z: 0.026120294}
+    m_Extent: {x: 0.015000001, y: 0.063601755, z: 0.02}
+  - m_Center: {x: 0, y: -0.011820897, z: 0.0661203}
+    m_Extent: {x: 0.0155, y: 0.11282091, z: 0.02}
+  - m_Center: {x: 0, y: -0.008529998, z: 0.106120296}
+    m_Extent: {x: 0.0155, y: 0.10953, z: 0.020000003}
+  - m_Center: {x: 0, y: -0.0020383298, z: 0.1461203}
+    m_Extent: {x: 0.0232, y: 0.10303834, z: 0.019999996}
+  - m_Center: {x: 0, y: 0.07075, z: 0.3261203}
+    m_Extent: {x: 0.021, y: 0.030250002, z: 0.16}
+  - m_Center: {x: 0, y: 0.07715, z: 0.5061203}
+    m_Extent: {x: 0.021, y: 0.03665, z: 0.02000001}
+  - m_Center: {x: 0, y: 0.074, z: 0.6080601}
+    m_Extent: {x: 0.0109, y: 0.010899998, z: 0.08193985}
   MuzzleFlash: {fileID: 7732787335214046816}
   TriggerPoint: {fileID: 4342484274624122439}
   HandFit:
-    Offset: {x: -0.0032636719, y: -0.005, z: -0.05}
+    Offset: {x: -0.0044238283, y: -0.02, z: -0.045}
     Wrap:
-    - 6
-    - 76
-    - 20.5
-    - 3.25
-    - 53.5
-    - 58.5
-    - 0
-    - 1
-    - 71.5
-    Thumb:
-    - -1.5
-    - 28.5
-    - -15
-    - 47.5
-    IndexSafe:
-    - 3.125
-    - 0
+    - 4.75
+    - 87.25
     - 5
-    IndexSafeSpread: 15
+    - 1
+    - 80.75
+    - 18.25
+    - 0
+    - 0
+    - 80
+    Thumb:
+    - 6
+    - 6
+    - 30
+    - 0
+    IndexSafe:
+    - 2.5
+    - 0
+    - 0
+    IndexSafeSpread: 18.75
     IndexRest:
     - -1.25
-    - 42.5
-    - 50
-    IndexRestSpread: 8.75
+    - 37.5
+    - 45
+    IndexRestSpread: 26.25
     IndexPulled:
     - 0.75
-    - 48.5
-    - 54
+    - 43.5
+    - 49
   MagWell: {fileID: 7348259006359075341}
   MagZone: {fileID: 4738602135288872076}
   Magazine: {fileID: 5331642956611113290}
@@ -1069,8 +1060,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: f88d0eb0a9fd40446bf09ab1f8e81121, type: 2}
-  - {fileID: 2100000, guid: b728d15e48f186c4d8dfac18e20d9804, type: 2}
+  - {fileID: 2100000, guid: 03f0e0c5a5fde6f4c98694b1aba20fd2, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1161,10 +1151,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: f88d0eb0a9fd40446bf09ab1f8e81121, type: 2}
-  - {fileID: 2100000, guid: 988bff0beef94f44d8af479fa0f57afc, type: 2}
-  - {fileID: 2100000, guid: 51103d74745166c449377f48d72b5158, type: 2}
-  - {fileID: 2100000, guid: de3ae240d23ab6641835ed0e3860861d, type: 2}
+  - {fileID: 2100000, guid: 1ff597d719aad14408a5ad391e350073, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1309,10 +1296,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: f88d0eb0a9fd40446bf09ab1f8e81121, type: 2}
-  - {fileID: 2100000, guid: 988bff0beef94f44d8af479fa0f57afc, type: 2}
-  - {fileID: 2100000, guid: b728d15e48f186c4d8dfac18e20d9804, type: 2}
-  - {fileID: 2100000, guid: 51103d74745166c449377f48d72b5158, type: 2}
+  - {fileID: 2100000, guid: a928414b98c15904f9fec223965b9e9a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1586,8 +1570,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: f88d0eb0a9fd40446bf09ab1f8e81121, type: 2}
-  - {fileID: 2100000, guid: 51103d74745166c449377f48d72b5158, type: 2}
+  - {fileID: 2100000, guid: 1ff597d719aad14408a5ad391e350073, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

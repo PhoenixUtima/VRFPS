@@ -49,6 +49,7 @@ namespace VRFPS.Urban
             public NavMeshObstacle Block;
             public GameObject Full, Bare;
             public List<List<CityPiece>> Things;
+            public FurnitureModels.Entry Made;
             public Pose Goal;
             public FurnitureTip Tip, Was;
             /// <summary>Bascule en cours : 0 à 1 ; 1 : finie.</summary>
@@ -143,8 +144,14 @@ namespace VRFPS.Urban
             p.Body.gameObject.AddComponent<Rigidbody>().isKinematic = true;
             p.Model = new GameObject("Modèle").transform;
             p.Model.SetParent(p.Body, false);
-            var bare = FurnitureMoves.Split(of.Kind, of.Look, p.Things);
-            p.Bare = _all.Show("Nu", p.Model, bare);
+            if (_all.ModelOf(of.Kind, of.Look, out var made))
+            {
+                p.Made = made;
+                bool laden = made.Things != null && made.Things.Length > 0;
+                p.Bare = CityMesher.Show("Nu", p.Model, laden ? made.Bare : made.Full, made.Look);
+                if (laden) { p.Full = CityMesher.Show("Garni", p.Model, made.Full, made.Look); p.Bare.SetActive(false); }
+            }
+            else p.Bare = _all.Show("Nu", p.Model, FurnitureMoves.Split(of.Kind, of.Look, p.Things));
             if (p.Things.Count > 0)
             {
                 p.Full = _all.Show("Garni", p.Model, Furniture.Model(of.Kind, of.Look));
@@ -192,7 +199,9 @@ namespace VRFPS.Urban
             Destroy(p.Full);
             p.Full = null;
             p.Bare.SetActive(true);
-            if (live) foreach (var t in p.Things) Drop(p, t);
+            if (!live) return;
+            foreach (var t in p.Things) Drop(p, t);
+            if (p.Made.Things != null) foreach (var t in p.Made.Things) Drop(p, t.bounds, go => CityMesher.Show("Objet", go, t, p.Made.Look).transform.localPosition = -t.bounds.center);
         }
 
         void Lay(Piece p)
@@ -210,14 +219,19 @@ namespace VRFPS.Urban
         /// <summary>Un objet posé dessus tombe : décor, chaque machine a les siens. Il ne gêne ni les corps, ni les balles, ni le regard.</summary>
         void Drop(Piece p, List<CityPiece> pieces)
         {
+            var room = FurnitureMoves.Around(pieces);
+            Drop(p, room, go => _all.Show("Objet", go, pieces.ConvertAll(q => new CityPiece(q.Mat, q.Center - room.center, q.Size, q.Euler, solid: false, shape: q.Shape))));
+        }
+
+        void Drop(Piece p, Bounds room, System.Action<Transform> show)
+        {
             int most = Application.isMobilePlatform ? MostThingsOnPhone : MostThings;
             while (_things.Count >= most) { Destroy(_things[0].go); _things.RemoveAt(0); }
-            var room = FurnitureMoves.Around(pieces);
             var go = new GameObject("Tombé") { layer = 2 };
             go.transform.SetParent(_all.transform, false);
             var body = p.Bare.transform;
             go.transform.SetPositionAndRotation(body.TransformPoint(room.center), body.rotation);
-            _all.Show("Objet", go.transform, pieces.ConvertAll(q => new CityPiece(q.Mat, q.Center - room.center, q.Size, q.Euler, solid: false, shape: q.Shape)));
+            show(go.transform);
             var box = go.AddComponent<BoxCollider>();
             box.size = Vector3.Max(room.size, Vector3.one * 0.02f);
             foreach (var c in p.Boxes) if (p.Tip != FurnitureTip.Up) Physics.IgnoreCollision(box, c);

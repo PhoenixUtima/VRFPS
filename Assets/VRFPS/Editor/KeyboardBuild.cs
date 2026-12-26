@@ -49,7 +49,7 @@ namespace VRFPS.EditorTools
                 scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
                 locationPathName = Output,
                 target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.None,
+                options = BuildOptions.None, // sans compression : tools/paquet-maj.sh doit pouvoir y chercher les données privées
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new Exception("[VRFPS] construction du jeu : " + report.SummarizeErrors());

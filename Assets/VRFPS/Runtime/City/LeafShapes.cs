@@ -10,8 +10,12 @@ namespace VRFPS.Urban
         static CityPiece Box(CityMat m, float x0, float x1, float y0, float y1, float deep, float z = 0f, Vector3 euler = default) =>
             new CityPiece(m, new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, z), new Vector3(x1 - x0, y1 - y0, deep), euler);
 
+        static List<CityPiece> Kit(CityPart part, CityMat mat, float w, float h, float deep) => new List<CityPiece>
+        { new CityPiece(mat, new Vector3(w * 0.5f, h * 0.5f, 0f), new Vector3(w, h, deep), shape: CityShape.Kit, part: part, second: mat) };
+
         public static List<CityPiece> Window(float w, float h, CityMat frame, bool broken)
         {
+            if (CityKit.Find(broken ? CityPart.SashBroken : CityPart.Sash) != null) return Kit(broken ? CityPart.SashBroken : CityPart.Sash, frame, w, h, 0.13f);
             const float bar = 0.055f, deep = 0.04f, y0 = 0.045f;
             float y1 = h - 0.055f, x1 = w - 0.003f, mid = Mathf.Lerp(y0, y1, 0.62f);
             var all = new List<CityPiece>
@@ -25,8 +29,22 @@ namespace VRFPS.Urban
             return all;
         }
 
+        /// <summary>Le même battant vu de loin, et pour son ombre : le contour et la vitre.</summary>
+        public static List<CityPiece> Plain(OpeningKind kind, float w, float h, CityMat paint, bool broken)
+        {
+            if (kind == OpeningKind.Door) return new List<CityPiece> { Box(paint, 0.003f, w - 0.003f, 0.012f, h - 0.01f, 0.036f), Box(CityMat.Zinc, w - 0.16f, w - 0.043f, 1.02f, 1.06f, 0.1f) };
+            const float bar = 0.055f, deep = 0.04f, y0 = 0.045f;
+            float y1 = h - 0.055f, x1 = w - 0.003f, mid = Mathf.Lerp(y0, y1, 0.62f);
+            var all = new List<CityPiece> { Box(paint, 0f, bar, y0, y1, deep), Box(paint, x1 - bar, x1, y0, y1, deep), Box(paint, bar, x1 - bar, y0, y0 + bar, deep), Box(paint, bar, x1 - bar, y1 - bar, y1, deep) };
+            if (broken) return all;
+            all.Add(Box(paint, bar, x1 - bar, mid - 0.013f, mid + 0.013f, 0.028f));
+            all.Add(Box(CityMat.Glass, bar, x1 - bar, y0 + bar, y1 - bar, 0.006f));
+            return all;
+        }
+
         public static List<CityPiece> Door(float w, float h, CityMat paint)
         {
+            if (CityKit.Find(CityPart.Leaf) != null) return Kit(CityPart.Leaf, paint, w, h, 0.15f);
             float y1 = h - 0.01f, x1 = w - 0.003f;
             var all = new List<CityPiece> { Box(paint, 0.003f, x1, 0.012f, y1, 0.036f) };
             foreach (float z in new[] { -0.021f, 0.021f })

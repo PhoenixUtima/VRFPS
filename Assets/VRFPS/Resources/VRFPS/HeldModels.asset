@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6536c44a4b6b64b40b8095b7c4ae91e1, type: 3}
+  m_Name: HeldModels
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Fx.HeldModels
+  All:
+  - Name: Grenade
+    Mesh: {fileID: 4300000, guid: 907bbe4af277ba94a86c7f0bc452dc71, type: 2}
+    Look: {fileID: 2100000, guid: d18b03b6c8ab57b46a679263e21b558e, type: 2}
+  - Name: Grenade_goupille
+    Mesh: {fileID: 4300000, guid: 151b5d4a0952f0741b4929d010449021, type: 2}
+    Look: {fileID: 2100000, guid: d18b03b6c8ab57b46a679263e21b558e, type: 2}
+  - Name: Grenade_cuillere
+    Mesh: {fileID: 4300000, guid: ab2d482bdc1640648b632257ba87a8d6, type: 2}
+    Look: {fileID: 2100000, guid: d18b03b6c8ab57b46a679263e21b558e, type: 2}
+  - Name: Fumigene
+    Mesh: {fileID: 4300000, guid: 8d3713aed89d43749af68c2f9eca22d6, type: 2}
+    Look: {fileID: 2100000, guid: b6f711bf31f166e469b607e33aa997c8, type: 2}
+  - Name: Fumigene_goupille
+    Mesh: {fileID: 4300000, guid: 84a0cef9449fb714dbcebd78d950ca6c, type: 2}
+    Look: {fileID: 2100000, guid: b6f711bf31f166e469b607e33aa997c8, type: 2}
+  - Name: Fumigene_cuillere
+    Mesh: {fileID: 4300000, guid: 3b513d4f022958040b912be113b631ed, type: 2}
+    Look: {fileID: 2100000, guid: b6f711bf31f166e469b607e33aa997c8, type: 2}
+  - Name: Bandage
+    Mesh: {fileID: 4300000, guid: ebd758c6eff85de4a904e898edae0cb6, type: 2}
+    Look: {fileID: 2100000, guid: fd5d9e9295f40244fa3faab6379257df, type: 2}
+  - Name: Plaque
+    Mesh: {fileID: 4300000, guid: 87b618c743e092c48a546b96b03a4ad9, type: 2}
+    Look: {fileID: 2100000, guid: c101d2200d5f1df4fb98e61af34df948, type: 2}
+  - Name: Marteau
+    Mesh: {fileID: 4300000, guid: ffebab68a61d4134084e1a4705297a62, type: 2}
+    Look: {fileID: 2100000, guid: 8591cd63fabd5534991ff91dc5085df3, type: 2}
+  - Name: Planche
+    Mesh: {fileID: 4300000, guid: 1143469601fbf0146b04c9033a02d35b, type: 2}
+    Look: {fileID: 2100000, guid: 7fd28115bc5e18242ba3bb798a5b0d70, type: 2}

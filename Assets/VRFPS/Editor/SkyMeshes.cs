@@ -65,9 +65,19 @@ namespace VRFPS.EditorTools
             return all;
         }
 
+        /// <summary>Modèle fait dans Blender (tools/blender/aero.py), s'il existe.</summary>
+        static bool Made(string file, string name, Transform under, out GameObject part)
+        {
+            part = BlenderModels.TryLoad($"{MeshDir}/{file}.asset", out var mesh, out var look) ? CityMesher.Show(name, under, mesh, look) : null;
+            return part;
+        }
+
         /// <summary>Chasseur biréacteur d'une quinzaine de mètres.</summary>
         static GameObject Jet()
         {
+            var made = new GameObject("Jet");
+            if (Made("Jet", "Corps", made.transform, out _)) return made;
+            Object.DestroyImmediate(made);
             var k = new MeshKit(); // 0 peau, 1 sombre, 2 verrière, 3 métal nu
             JetFront(k, true);
             JetBack(k);
@@ -123,6 +133,13 @@ namespace VRFPS.EditorTools
         static GameObject Cargo()
         {
             var go = new GameObject("Cargo");
+            if (Made("Cargo", "Corps", go.transform, out _))
+            {
+                int i = 0;
+                foreach (float x in new[] { -10.4f, -5.4f, 5.4f, 10.4f })
+                    if (Made("Helice0", "Hélice " + i++, go.transform, out var blades)) blades.transform.localPosition = new Vector3(x, 1.72f + Mathf.Abs(x) * 0.026f, 5.6f);
+                return go;
+            }
             var k = new MeshKit();
             k.Lathe(0, Vector3.zero, V(-15f, 0f, -14.6f, 0.4f, -9f, 1.55f, -4f, 2.1f, 9f, 2.1f, 11.6f, 1.75f, 13.2f, 0.95f, 13.9f, 0f), 26);
             k.At(new Vector3(0f, 1.05f, 11.3f), Quaternion.identity, new Vector3(1.2f, 0.75f, 1f), () => k.Lathe(2, Vector3.zero, V(-1.2f, 0f, -0.9f, 0.8f, 0.6f, 0.8f, 1.5f, 0f), 14));
@@ -158,9 +175,14 @@ namespace VRFPS.EditorTools
             var mats = new[] { Burnt, Burnt, Burnt, Bare };
             Transform Part(string name, Vector3 at, Vector3 turn, System.Action<MeshKit> shape, IList<Material> look, params (Vector3 c, Vector3 s)[] boxes)
             {
-                var k = new MeshKit();
-                shape(k);
-                var part = k.Build(name, go.transform, $"{MeshDir}/Epave{name}.asset", look).transform;
+                Transform part;
+                if (Made("Epave" + name, name, go.transform, out var made)) part = made.transform;
+                else
+                {
+                    var k = new MeshKit();
+                    shape(k);
+                    part = k.Build(name, go.transform, $"{MeshDir}/Epave{name}.asset", look).transform;
+                }
                 part.localPosition = at;
                 part.localRotation = Quaternion.Euler(turn);
                 foreach (var (c, s) in boxes)

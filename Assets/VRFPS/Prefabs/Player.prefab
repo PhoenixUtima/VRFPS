@@ -299,7 +299,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 503f08eea822d994bb6042a9906e5e8a, type: 2}
+  - {fileID: 2100000, guid: a9cdde02e2c073c4eb74aa330d8b1d7f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -323,10 +323,10 @@ SkinnedMeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   serializedVersion: 2
-  m_Quality: 1
+  m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: 4300000, guid: 64e5567406997b44085f5b5f7bc159c5, type: 2}
+  m_Mesh: {fileID: 4300000, guid: 710a1201991821a47a732eb9093098ef, type: 2}
   m_Bones:
   - {fileID: 6870294195507265267}
   - {fileID: 1773537392476712922}
@@ -507,7 +507,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 503f08eea822d994bb6042a9906e5e8a, type: 2}
+  - {fileID: 2100000, guid: a9cdde02e2c073c4eb74aa330d8b1d7f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -531,10 +531,10 @@ SkinnedMeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   serializedVersion: 2
-  m_Quality: 1
+  m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: 4300000, guid: 92585d8818fa3e446a5623a4675ef7b7, type: 2}
+  m_Mesh: {fileID: 4300000, guid: d136ebd6a4397a748811ffaee6378e03, type: 2}
   m_Bones:
   - {fileID: 2688580279402726913}
   - {fileID: 1876378905015384674}

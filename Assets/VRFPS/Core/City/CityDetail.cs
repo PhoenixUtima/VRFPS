@@ -31,10 +31,10 @@ namespace VRFPS.Core
 
         internal static int SeedOf(Vector2 p) => unchecked((int)(Mathf.RoundToInt(p.x * 10f) * 73856093 ^ Mathf.RoundToInt(p.y * 10f) * 19349663));
 
-        void Box(CityMat mat, float x0, float x1, float y0, float y1, float z0, float z1, bool fine = false, bool indoor = false, CityShape shape = CityShape.Box, Vector3 euler = default)
+        void Box(CityMat mat, float x0, float x1, float y0, float y1, float z0, float z1, bool fine = false, bool indoor = false, CityShape shape = CityShape.Box, Vector3 euler = default, CityPart part = CityPart.None)
         {
             if (x1 - x0 < 0.002f || y1 - y0 < 0.002f || z1 - z0 < 0.002f) return;
-            _out.Add(new CityPiece(mat, new Vector3(x0 + x1, y0 + y1, z0 + z1) * 0.5f, new Vector3(x1 - x0, y1 - y0, z1 - z0), euler, solid: false, shape: shape, indoor: indoor, fine: fine));
+            _out.Add(new CityPiece(mat, new Vector3(x0 + x1, y0 + y1, z0 + z1) * 0.5f, new Vector3(x1 - x0, y1 - y0, z1 - z0), euler, solid: false, shape: shape, indoor: indoor, fine: fine, part: part));
         }
 
         /// <summary>Boîte accrochée à une façade : s le long du mur, d vers l'extérieur depuis le nu du mur (négatif : dedans).</summary>
@@ -45,6 +45,25 @@ namespace VRFPS.Core
             else { float face = side == 1 ? _hz : _hx; lo = face + d0; hi = face + d1; }
             if (side < 2) Box(mat, s0, s1, y0, y1, lo, hi, fine, indoor, shape, euler: new Vector3(0f, 0f, roll));
             else Box(mat, lo, hi, y0, y1, s0, s1, fine, indoor, shape, euler: new Vector3(roll, 0f, 0f));
+        }
+
+        /// <summary>Pièce modelée accrochée à une façade, mêmes cotes que <see cref="On"/>. <paramref name="mirror"/> : retournée le long du mur.</summary>
+        void Kit(int side, CityPart part, CityMat mat, float s0, float s1, float y0, float y1, float d0, float d1, CityMat second = CityMat.PaintWhite, bool fine = true, bool indoor = false, bool mirror = false, float roll = 0f)
+        {
+            float s = (s0 + s1) * 0.5f, d = (d0 + d1) * 0.5f, y = (y0 + y1) * 0.5f;
+            var at = side == 0 ? new Vector3(s, y, -_hz - d) : side == 1 ? new Vector3(s, y, _hz + d) : side == 2 ? new Vector3(-_hx - d, y, s) : new Vector3(_hx + d, y, s);
+            // Fond et gauche : le sens du mur est retourné par le quart ou le demi-tour.
+            bool back = side == 1 || side == 2;
+            _out.Add(new CityPiece(mat, at, new Vector3(s1 - s0, y1 - y0, d1 - d0), new Vector3(0f, side == 0 ? 0f : side == 1 ? 180f : side == 2 ? 90f : 270f, back ? -roll : roll),
+                solid: false, shape: CityShape.Kit, indoor: indoor, fine: fine, part: part, second: second, mirror: mirror != back));
+        }
+
+        /// <summary>Longue pièce modelée, en morceaux de la longueur du modèle à peu près.</summary>
+        void Run(int side, CityPart part, CityMat mat, float s0, float s1, float each, float y0, float y1, float d0, float d1, bool fine = true, bool indoor = false)
+        {
+            int n = Mathf.Max(1, Mathf.RoundToInt((s1 - s0) / each));
+            float w = (s1 - s0) / n;
+            for (int i = 0; i < n; i++) Kit(side, part, mat, s0 + i * w, s0 + (i + 1) * w, y0, y1, d0, d1, fine: fine, indoor: indoor);
         }
 
         // ---------- Bâtiments ----------
@@ -87,10 +106,6 @@ namespace VRFPS.Core
                     if (o.Kind == OpeningKind.Gate) Sliding(o, z);
                     continue;
                 }
-                // Encadrement et appui.
-                On(o.Side, trim, a - 0.13f, a, o.Bottom, o.Top + 0.16f, 0f, 0.035f, true);
-                On(o.Side, trim, z, z + 0.13f, o.Bottom, o.Top + 0.16f, 0f, 0.035f, true);
-                On(o.Side, trim, a, z, o.Top, o.Top + 0.16f, 0f, 0.035f, true);
                 if (o.Kind == OpeningKind.Window) Window(o, a, z, trim, paint, shutters, balconies, tower);
                 else Door(o, a, z, paint, house);
             }
@@ -105,7 +120,7 @@ namespace VRFPS.Core
                 if (!tower) Quoins(side, half, full, trim);
                 if (!house)
                     for (int s = 1; s <= _b.Storeys - (_b.Ruined ? 1 : 0); s++)
-                        On(side, trim, -half - 0.05f, half + 0.05f, s * h - 0.22f, s * h - 0.04f, 0f, 0.05f);
+                        Kit(side, CityPart.Course, trim, -half - 0.045f, half + 0.045f, s * h - 0.23f, s * h - 0.03f, 0f, 0.09f, fine: false);
                 if (!tower) continue;
                 int cells = Mathf.RoundToInt(half * 2f / CityBuilding.Cell);
                 for (int c = 0; c <= cells; c++)
@@ -114,13 +129,27 @@ namespace VRFPS.Core
                     On(side, CityMat.Concrete, s - 0.15f, s + 0.15f, 0f, full, 0f, 0.09f);
                 }
             }
+            // Murs arrachés du dernier étage, là où le mur s'arrête à ciel ouvert.
+            if (_b.Ruined)
+                foreach (var w in _b.Walls)
+                    if (w.y1 > full + 0.2f && w.s1 - w.s0 > 0.25f)
+                        Run(w.side, CityPart.Jagged, _b.WallMat, w.s0, w.s1, 1.1f, w.y1 - 0.03f, w.y1 + 0.16f + 0.14f * Mathf.Abs(Mathf.Sin(w.s0 * 7f + w.side)), -CityBuilding.Wall, 0f);
             // Descentes d'eau aux coins de derrière.
             if (_b.Ruined) return;
             foreach (float s in new[] { -_hx + 0.12f, _hx - 0.12f })
             {
-                On(1, CityMat.Zinc, s - 0.045f, s + 0.045f, 0.1f, top, 0.04f, 0.13f);
-                if (house || hangar) On(0, CityMat.Zinc, s - 0.045f, s + 0.045f, 0.1f, top, 0.04f, 0.13f);
+                Pipe(1, s, top);
+                if (house || hangar) Pipe(0, s, top);
             }
+        }
+
+        /// <summary>Descente d'eau : de loin une simple boîte, de près le tuyau et ses colliers, étage par étage.</summary>
+        void Pipe(int side, float s, float top)
+        {
+            On(side, CityMat.Zinc, s - 0.027f, s + 0.027f, 0.1f, top, 0.048f, 0.1f);
+            int n = Mathf.Max(1, Mathf.RoundToInt((top - 0.1f) / 3f));
+            float tall = (top - 0.1f) / n;
+            for (int i = 0; i < n; i++) Kit(side, CityPart.Downspout, CityMat.Zinc, s - 0.07f, s + 0.07f, 0.1f + i * tall, 0.1f + (i + 1) * tall, 0f, 0.14f);
         }
 
         /// <summary>Boue rejaillie au pied des murs, et coulures sous le toit.</summary>
@@ -143,21 +172,17 @@ namespace VRFPS.Core
             for (int i = 0; 0.5f + (i + 1) * tall < full - 0.22f; i++)
             {
                 float w = i % 2 == 0 == side < 2 ? 0.46f : 0.27f, y = 0.5f + i * tall;
-                On(side, stone, -half - 0.03f, -half + w, y + 0.01f, y + tall - 0.01f, 0f, 0.03f, true);
-                On(side, stone, half - w, half + 0.03f, y + 0.01f, y + tall - 0.01f, 0f, 0.03f, true);
+                Kit(side, CityPart.Quoin, stone, -half - 0.035f, -half + w, y + 0.005f, y + tall - 0.005f, 0f, 0.035f);
+                Kit(side, CityPart.Quoin, stone, half - w, half + 0.035f, y + 0.005f, y + tall - 0.005f, 0f, 0.035f);
             }
         }
 
         void Window(CityOpening o, float a, float z, CityMat trim, CityMat paint, bool shutters, bool balconies, bool tower)
         {
-            On(o.Side, trim, a - 0.18f, z + 0.18f, o.Bottom - 0.09f, o.Bottom, -0.02f, 0.11f, true);
             if (_rng.Chance(0.75f)) On(o.Side, CityMat.Grime, a - 0.16f, z + 0.16f, o.Bottom - 0.09f - _rng.Range(0.45f, 0.85f), o.Bottom - 0.09f, 0.036f, 0.04f, shape: CityShape.Drip);
             // Dormant ; les battants sont à part (CityPassages).
             var frame = tower ? CityMat.Zinc : CityMat.PaintWhite;
-            On(o.Side, frame, a, a + 0.05f, o.Bottom, o.Top, -0.15f, -0.08f, true);
-            On(o.Side, frame, z - 0.05f, z, o.Bottom, o.Top, -0.15f, -0.08f, true);
-            On(o.Side, frame, a, z, o.Top - 0.05f, o.Top, -0.15f, -0.08f, true);
-            On(o.Side, frame, a, z, o.Bottom, o.Bottom + 0.04f, -0.15f, -0.08f, true);
+            Kit(o.Side, CityPart.Window, trim, a - 0.2f, z + 0.2f, o.Bottom - 0.14f, o.Top + 0.18f, -0.18f, 0.12f, frame);
             _rng.Chance(0.7f); // les battants bougent : CityPassages
             bool balcony = balconies && o.Side < 2 && o.Storey > 0 && _rng.Chance(0.4f);
             if (balcony) Balcony(o, a, z);
@@ -167,48 +192,41 @@ namespace VRFPS.Core
             {
                 if (_rng.Chance(0.07f)) continue; // arraché
                 float w = o.Width * 0.5f - 0.02f, s0 = k < 0 ? a - 0.05f - w : z + 0.05f, roll = _rng.Chance(0.06f) ? k * 5f : 0f;
-                On(o.Side, paint, s0, s0 + w, o.Bottom, o.Top, 0.04f, 0.075f, roll: roll);
-                if (roll != 0f) continue;
-                foreach (float y in new[] { o.Bottom + 0.14f, o.Top - 0.26f }) On(o.Side, paint, s0 + 0.03f, s0 + w - 0.03f, y, y + 0.1f, 0.075f, 0.1f, true);
-                for (int i = 1; i < 5; i++) On(o.Side, CityMat.Dark, s0 + w * i / 5f - 0.004f, s0 + w * i / 5f + 0.004f, o.Bottom, o.Top, 0.075f, 0.077f, true);
+                On(o.Side, paint, s0 + 0.02f, s0 + w - 0.02f, o.Bottom + 0.02f, o.Top - 0.02f, 0.03f, 0.052f, roll: roll); // de loin
+                Kit(o.Side, CityPart.Shutter, paint, s0, s0 + w, o.Bottom, o.Top, 0.03f, 0.105f, mirror: k < 0, roll: roll);
             }
         }
 
         void Door(CityOpening o, float a, float z, CityMat paint, bool house)
         {
-            On(o.Side, CityMat.Concrete, a - 0.15f, z + 0.15f, -0.02f, 0.03f, -0.25f, 0.3f, true);
+            Kit(o.Side, CityPart.Doorway, Palette(_b).trim, a - 0.16f, z + 0.16f, o.Bottom - 0.02f, o.Top + 0.18f, -0.25f, 0.31f);
             if (o.Side != 0) return;
             if (house)
             {
                 // Petit auvent de tuiles sur deux consoles.
-                On(0, CityMat.Roof, a - 0.35f, z + 0.35f, o.Top + 0.32f, o.Top + 0.42f, 0f, 0.8f);
-                foreach (float c in new[] { a - 0.2f, z + 0.12f }) On(0, CityMat.Wood, c, c + 0.08f, o.Top + 0.02f, o.Top + 0.32f, 0f, 0.55f, true);
+                Box(CityMat.Roof, a - 0.33f, z + 0.33f, o.Top + 0.52f, o.Top + 0.55f, -_hz - 0.84f, -_hz, euler: new Vector3(-22f, 0f, 0f)); // de loin
+                Kit(0, CityPart.Porch, CityMat.Roof, a - 0.35f, z + 0.35f, o.Top + 0.2f, o.Top + 0.82f, 0f, 0.95f);
             }
-            else On(0, CityMat.Concrete, a - 0.4f, z + 0.4f, o.Top + 0.25f, o.Top + 0.39f, 0f, 1f);
+            else Kit(0, CityPart.Canopy, CityMat.Concrete, a - 0.4f, z + 0.4f, o.Top + 0.23f, o.Top + 0.45f, 0f, 1.05f, fine: false);
             // Lanterne et numéro.
-            On(0, CityMat.Dark, z + 0.25f, z + 0.41f, 1.85f, 2.13f, 0f, 0.16f, true);
+            Kit(0, CityPart.Lantern, CityMat.Dark, z + 0.25f, z + 0.43f, 1.83f, 2.17f, 0f, 0.22f);
             On(0, CityMat.PaintBlue, a - 0.45f, a - 0.25f, 1.7f, 1.85f, 0f, 0.015f, true);
         }
 
         void Balcony(CityOpening o, float a, float z)
         {
             float y = o.Bottom - 0.1f, s0 = a - 0.25f, s1 = z + 0.25f, reach = 0.75f;
-            On(o.Side, CityMat.Concrete, s0, s1, y - 0.14f, y, 0f, reach);
-            On(o.Side, CityMat.Dark, s0, s1, y + 0.95f, y + 1f, reach - 0.05f, reach);
-            On(o.Side, CityMat.Dark, s0, s1, y + 0.08f, y + 0.11f, reach - 0.04f, reach - 0.01f, true);
-            foreach (float s in new[] { s0, s1 - 0.04f })
-            {
-                On(o.Side, CityMat.Dark, s, s + 0.04f, y + 0.95f, y + 1f, 0f, reach, true);
-                On(o.Side, CityMat.Dark, s, s + 0.04f, y, y + 1f, reach - 0.045f, reach - 0.005f);
-            }
-            for (float s = s0 + 0.13f; s < s1 - 0.08f; s += 0.13f) On(o.Side, CityMat.Dark, s, s + 0.016f, y, y + 0.95f, reach - 0.033f, reach - 0.017f, true);
+            // De loin : la dalle et la main courante ; de près, tout le fer forgé.
+            On(o.Side, CityMat.Concrete, s0 + 0.02f, s1 - 0.02f, y - 0.12f, y - 0.02f, 0f, reach - 0.04f);
+            On(o.Side, CityMat.Dark, s0 + 0.03f, s1 - 0.03f, y + 0.986f, y + 0.998f, reach - 0.035f, reach - 0.015f);
+            Kit(o.Side, CityPart.Balcony, CityMat.Concrete, s0, s1, y - 0.36f, y + 1f, 0f, 0.78f);
         }
 
         void Conditioner(CityOpening o, float z)
         {
             float y = o.Bottom - 0.75f, s = z - 0.75f;
-            On(o.Side, CityMat.PaintWhite, s, s + 0.8f, y, y + 0.55f, 0.06f, 0.36f);
-            On(o.Side, CityMat.Dark, s + 0.08f, s + 0.5f, y + 0.07f, y + 0.48f, 0.36f, 0.37f, true);
+            On(o.Side, CityMat.PaintWhite, s + 0.03f, s + 0.77f, y + 0.04f, y + 0.52f, 0.1f, 0.34f);
+            Kit(o.Side, CityPart.Conditioner, CityMat.PaintWhite, s - 0.03f, s + 0.83f, y - 0.035f, y + 0.585f, 0f, 0.4f);
         }
 
         /// <summary>Aucune ouverture, ni ses volets, dans ce morceau de façade.</summary>
@@ -236,22 +254,14 @@ namespace VRFPS.Core
                 if (awnings && o.Storey == 0 && o.Side == 0)
                 {
                     // Store de toile, une bande sur deux.
-                    for (int i = 0; i < 6; i++)
-                    {
-                        float w = (o.Width + 0.4f) / 6f, s = a - 0.2f + i * w;
-                        Box(i % 2 == 0 ? stripe : CityMat.PaintWhite, s, s + w, o.Top + 0.24f, o.Top + 0.26f, -_hz - 1.02f, -_hz + 0.02f, euler: new Vector3(-24f, 0f, 0f));
-                    }
+                    Kit(0, CityPart.Awning, stripe, a - 0.22f, z + 0.22f, o.Top + 0.07f, o.Top + 0.53f, 0f, 1.06f, fine: false);
                     continue;
                 }
                 if (o.Storey == 0 ? house && _rng.Chance(0.4f) : _rng.Chance(0.16f))
                 {
                     // Jardinière sous l'appui.
-                    On(o.Side, CityMat.Roof, a + 0.15f, z - 0.15f, o.Bottom - 0.3f, o.Bottom - 0.1f, 0.05f, 0.24f, true);
-                    for (int i = 0; i < 8; i++)
-                    {
-                        float s = a + 0.24f + i * (o.Width - 0.48f) / 7f;
-                        On(o.Side, i % 3 == 1 ? stripe : CityMat.Leaf, s - 0.05f, s + 0.05f, o.Bottom - 0.12f, o.Bottom - 0.02f + _rng.Range(0f, 0.06f), 0.08f, 0.21f, true, shape: CityShape.Pillow);
-                    }
+                    for (int i = 0; i < 8; i++) _rng.Range(0f, 0.06f); // le reste garde son tirage
+                    Kit(o.Side, CityPart.Planter, stripe, a + 0.15f, z - 0.15f, o.Bottom - 0.395f, o.Bottom + 0.125f, 0f, 0.3f);
                 }
                 else if (!house && o.Storey > 0 && _rng.Chance(0.13f))
                 {
@@ -276,10 +286,7 @@ namespace VRFPS.Core
                 int side = _rng.Int(0, 1);
                 float s = _rng.Range(-_hx + 0.8f, _hx - 0.8f), y = _rng.Int(house ? _b.Storeys - 1 : 1, _b.Storeys) * h - _rng.Range(0.9f, 1.4f);
                 if (y < 1.8f || !_rng.Chance(0.6f) || !Bare(side, s - 0.4f, s + 0.4f, y - 0.4f, y + 0.4f)) continue;
-                On(side, CityMat.Zinc, s - 0.02f, s + 0.02f, y - 0.02f, y + 0.02f, 0f, 0.3f, true);
-                On(side, CityMat.PaintWhite, s - 0.32f, s + 0.32f, y - 0.32f, y + 0.32f, 0.28f, 0.32f, shape: CityShape.Wheel);
-                On(side, CityMat.Zinc, s - 0.01f, s + 0.01f, y - 0.2f, y - 0.18f, 0.32f, 0.62f, true);
-                On(side, CityMat.Dark, s - 0.035f, s + 0.035f, y - 0.22f, y - 0.14f, 0.58f, 0.66f, true);
+                Kit(side, CityPart.Dish, CityMat.PaintWhite, s - 0.35f, s + 0.35f, y - 0.36f, y + 0.36f, 0f, 0.7f, fine: false);
             }
             for (int side = 0; side < 4; side++)
             {
@@ -289,9 +296,7 @@ namespace VRFPS.Core
                 {
                     if (house || _rng.Chance(0.5f))
                     {
-                        On(side, CityMat.Zinc, at - 0.2f, at + 0.2f, 0.8f, 1.4f, 0f, 0.14f, true);
-                        On(side, CityMat.Dark, at - 0.12f, at + 0.12f, 1.12f, 1.3f, 0.14f, 0.145f, true);
-                        On(side, CityMat.Dark, at - 0.02f, at + 0.02f, 0f, 0.8f, 0f, 0.05f, true);
+                        Kit(side, CityPart.Meter, CityMat.Zinc, at - 0.22f, at + 0.22f, 0f, 1.42f, 0f, 0.17f);
                     }
                     else for (int i = 0; i < 2; i++)
                     {
@@ -304,14 +309,13 @@ namespace VRFPS.Core
                 if (!house && _rng.Chance(0.6f))
                 {
                     float y = _rng.Int(1, _b.Storeys) * h - 0.27f;
-                    foreach (float d in new[] { 0f, 0.035f }) On(side, CityMat.Dark, -half + 0.2f, half - 0.2f, y - d, y - d + 0.02f, 0f, 0.025f, true);
+                    Run(side, CityPart.Cables, CityMat.Dark, -half + 0.2f, half - 0.2f, 2f, y - 0.04f, y + 0.02f, 0f, 0.05f);
                 }
                 for (int i = 0; i < 3; i++)
                 {
                     float s = _rng.Range(-half + 0.5f, half - 0.5f), y = _rng.Int(0, _b.Storeys - 1) * h + 2.3f;
                     if (!Bare(side, s - 0.12f, s + 0.12f, y, y + 0.2f, 0.25f)) continue;
-                    On(side, CityMat.Zinc, s - 0.12f, s + 0.12f, y, y + 0.2f, 0f, 0.02f, true);
-                    for (int k = 0; k < 4; k++) On(side, CityMat.Dark, s - 0.1f, s + 0.1f, y + 0.03f + k * 0.04f, y + 0.045f + k * 0.04f, 0.02f, 0.022f, true);
+                    Kit(side, CityPart.Vent, CityMat.Zinc, s - 0.13f, s + 0.13f, y, y + 0.22f, 0f, 0.035f);
                 }
             }
         }
@@ -338,7 +342,12 @@ namespace VRFPS.Core
             {
                 bool free = true;
                 foreach (var o in _b.Openings) free &= o.Side != side || Mathf.Abs(o.At - s) > o.Width * 0.5f + 0.2f;
-                if (free) On(side, _b.WallMat, s - 0.05f, s + 0.05f, 0f, top, 0f, 0.035f, true);
+                // Mur arraché : la nervure s'arrête avec lui.
+                float up = _b.Ruined ? 0f : top;
+                if (_b.Ruined)
+                    foreach (var w in _b.Walls)
+                        if (w.side == side && s >= w.s0 && s < w.s1) up = Mathf.Max(up, w.y1);
+                if (free && up > 0f) On(side, _b.WallMat, s - 0.05f, s + 0.05f, 0f, up, 0f, 0.035f, true);
             }
         }
 
@@ -348,10 +357,10 @@ namespace VRFPS.Core
             float from = -half - 0.03f;
             foreach (var o in Doors(side))
             {
-                On(side, CityMat.Concrete, from, o.At - o.Width * 0.5f - 0.13f, -0.3f, 0.5f, 0f, 0.03f);
-                from = o.At + o.Width * 0.5f + 0.13f;
+                Kit(side, CityPart.Skirt, CityMat.Concrete, from, o.At - o.Width * 0.5f - 0.148f, -0.3f, 0.5f, 0f, 0.037f, fine: false);
+                from = o.At + o.Width * 0.5f + 0.148f;
             }
-            On(side, CityMat.Concrete, from, half + 0.03f, -0.3f, 0.5f, 0f, 0.03f);
+            Kit(side, CityPart.Skirt, CityMat.Concrete, from, half + 0.03f, -0.3f, 0.5f, 0f, 0.037f, fine: false);
         }
 
         /// <summary>Portes et portails de ce côté, de gauche à droite.</summary>
@@ -376,31 +385,44 @@ namespace VRFPS.Core
                 foreach (int k in new[] { -1, 1 })
                 {
                     float z = k * (_hz + 0.44f);
-                    Box(CityMat.Zinc, -_hx - 0.42f, _hx + 0.42f, top - 0.04f, top + 0.09f, z - 0.07f, z + 0.07f); // gouttière
+                    Box(CityMat.Zinc, -_hx - 0.4f, _hx + 0.4f, top - 0.03f, top + 0.02f, z - 0.05f, z + 0.05f); // gouttière, de loin
+                    Run(k < 0 ? 0 : 1, CityPart.Gutter, CityMat.Zinc, -_hx - 0.42f, _hx + 0.42f, 1f, top - 0.055f, top + 0.105f, 0.345f, 0.535f);
+                    if (house) Eaves(k, top, rise);
                 }
                 if (!house) return;
-                Box(CityMat.Roof, -_hx - 0.42f, _hx + 0.42f, top + rise - 0.06f, top + rise + 0.07f, -0.13f, 0.13f); // faîtage
+                Box(CityMat.Roof, -_hx - 0.4f, _hx + 0.4f, top + rise - 0.06f, top + rise + 0.05f, -0.09f, 0.09f); // faîtage, de loin
+                int tiles = Mathf.RoundToInt((_hx * 2f + 0.84f) / 0.4f);
+                float long_ = (_hx * 2f + 0.84f) / tiles;
+                for (int i = 0; i < tiles; i++)
+                    _out.Add(new CityPiece(CityMat.Roof, new Vector3(-_hx - 0.42f + (i + 0.5f) * long_, top + rise + 0.015f, 0f), new Vector3(long_, 0.17f, 0.3f), solid: false, shape: CityShape.Kit, fine: true, part: CityPart.Ridge));
                 int stacks = _rng.Int(1, 2);
                 for (int i = 0; i < stacks; i++)
                 {
                     float x = (i == 0 ? 1f : -1f) * (_hx - _rng.Range(0.7f, 1.4f)), z = _rng.Range(-0.5f, 0.5f), y = top + rise + 0.75f;
-                    Box(CityMat.Brick, x - 0.32f, x + 0.32f, top + rise * 0.55f, y, z - 0.26f, z + 0.26f);
-                    Box(CityMat.Concrete, x - 0.39f, x + 0.39f, y, y + 0.09f, z - 0.33f, z + 0.33f);
-                    foreach (float p in new[] { -0.15f, 0.15f }) Box(CityMat.Roof, x + p - 0.09f, x + p + 0.09f, y + 0.09f, y + 0.4f, z - 0.09f, z + 0.09f, true);
+                    Box(CityMat.Brick, x - 0.4f, x + 0.4f, top + rise * 0.55f, y + 0.4f, z - 0.34f, z + 0.34f, shape: CityShape.Kit, part: CityPart.Chimney);
                 }
                 return;
             }
             // Couvertine de l'acrotère.
-            float c = top + 1f;
-            Box(CityMat.Zinc, -_hx - 0.05f, _hx + 0.05f, c, c + 0.05f, -_hz - 0.05f, -_hz + CityBuilding.Wall + 0.04f);
-            Box(CityMat.Zinc, -_hx - 0.05f, _hx + 0.05f, c, c + 0.05f, _hz - CityBuilding.Wall - 0.04f, _hz + 0.05f);
-            Box(CityMat.Zinc, -_hx - 0.05f, -_hx + CityBuilding.Wall + 0.04f, c, c + 0.05f, -_hz, _hz);
-            Box(CityMat.Zinc, _hx - CityBuilding.Wall - 0.04f, _hx + 0.05f, c, c + 0.05f, -_hz, _hz);
+            float c = top + 1f, inside = CityBuilding.Wall + 0.04f;
+            for (int side = 0; side < 4; side++)
+            {
+                float half = side < 2 ? _hx + 0.05f : _hz - inside;
+                Run(side, CityPart.Coping, CityMat.Zinc, -half, half, 2f, c - 0.03f, c + 0.06f, -inside, 0.05f, fine: false);
+            }
             // Antenne dans un coin, loin de l'escalier.
             float ax = _hx - 0.5f, az = -_hz + 0.5f, tall = _rng.Range(2.5f, 4.5f);
-            Box(CityMat.Zinc, ax - 0.025f, ax + 0.025f, top, top + tall, az - 0.025f, az + 0.025f);
-            for (int i = 0; i < 5; i++)
-                Box(CityMat.Zinc, ax - 0.5f + i * 0.05f, ax + 0.5f - i * 0.05f, top + tall - 0.1f - i * 0.16f, top + tall - 0.08f - i * 0.16f, az - 0.01f, az + 0.01f, true);
+            Box(CityMat.Zinc, ax - 0.55f, ax + 0.55f, top, top + tall, az - 0.25f, az + 0.25f, shape: CityShape.Kit, part: CityPart.Antenna);
+        }
+
+        /// <summary>Tuiles du bas du toit, posées dans la pente (de près).</summary>
+        void Eaves(int k, float top, float rise)
+        {
+            float edge = _hz + 0.4f, slope = Mathf.Atan2(rise, edge), sin = Mathf.Sin(slope), cos = Mathf.Cos(slope), length = _hx * 2f + 0.8f;
+            int n = Mathf.RoundToInt(length);
+            for (int i = 0; i < n; i++)
+                _out.Add(new CityPiece(CityMat.Roof, new Vector3(-_hx - 0.4f + (i + 0.5f) * length / n, top + 0.16f * sin + 0.035f * cos, k * (edge - 0.16f * cos + 0.035f * sin)), new Vector3(length / n, 0.16f, 0.44f),
+                    new Vector3(-slope * Mathf.Rad2Deg, k < 0 ? 0f : 180f, 0f), solid: false, shape: CityShape.Kit, fine: true, part: CityPart.Eave));
         }
 
         // ---------- Intérieurs ----------
@@ -428,8 +450,7 @@ namespace VRFPS.Core
                 {
                     // Plafonnier.
                     float lz = (z0 + (_b.HasStairs ? _b.StairEdge : -z0)) * 0.5f, ly = y + h - CityBuilding.Slab;
-                    Box(CityMat.Dark, -0.01f, 0.01f, ly - 0.4f, ly, lz - 0.01f, lz + 0.01f, true, true);
-                    Box(CityMat.PaintWhite, -0.17f, 0.17f, ly - 0.56f, ly - 0.38f, lz - 0.17f, lz + 0.17f, true, true, CityShape.Taper);
+                    Box(CityMat.PaintWhite, -0.2f, 0.2f, ly - 0.58f, ly, lz - 0.2f, lz + 0.2f, true, true, CityShape.Kit, part: CityPart.Ceiling);
                 }
             }
             // Plinthes, et ce qui s'accroche aux murs : cadres, rideaux et radiateurs près des fenêtres. Rien n'avance de plus de 12 cm.
@@ -438,12 +459,11 @@ namespace VRFPS.Core
             {
                 int storey = Mathf.RoundToInt(w.y0 / h);
                 if (Mathf.Abs(w.y0 - storey * h) > 0.01f) continue;
-                On(w.side, CityMat.Trim, w.s0, w.s1, w.y0, w.y0 + 0.1f, inner - 0.03f, inner - 0.012f, true, true);
+                Kit(w.side, CityPart.Skirting, CityMat.Trim, w.s0, w.s1, w.y0, w.y0 + 0.11f, inner - 0.034f, inner - 0.012f, indoor: true);
                 bool steps = w.side == 1 || w.side == 2; // volée de l'escalier
                 if (w.s1 - w.s0 < 1.5f || w.y1 - w.y0 < 2.5f || (steps && _b.HasStairs) || !_rng.Chance(0.6f)) continue;
                 float at = _rng.Range(w.s0 + 0.6f, w.s1 - 0.6f), half = _rng.Range(0.18f, 0.34f), up = w.y0 + 1.6f, tall = _rng.Range(0.18f, 0.28f);
-                On(w.side, CityMat.Wood, at - half, at + half, up - tall, up + tall, inner - 0.035f, inner - 0.012f, true, true);
-                On(w.side, _rng.Pick(CityMat.Paper, CityMat.PaintBlue, CityMat.PlasterRose, CityMat.Hay), at - half + 0.04f, at + half - 0.04f, up - tall + 0.04f, up + tall - 0.04f, inner - 0.038f, inner - 0.035f, true, true);
+                Kit(w.side, CityPart.Picture, _rng.Pick(CityMat.Paper, CityMat.PaintBlue, CityMat.PlasterRose, CityMat.Hay), at - half, at + half, up - tall, up + tall, inner - 0.042f, inner - 0.012f, indoor: true);
             }
             var cloth = _rng.Pick(CityMat.Rug, CityMat.Hay, CityMat.Sandbag);
             bool curtains = _b.Kind != BuildingKind.Tower && _rng.Chance(0.7f);
@@ -453,14 +473,16 @@ namespace VRFPS.Core
                 float a = o.At - o.Width * 0.5f, z = o.At + o.Width * 0.5f;
                 if (curtains && _rng.Chance(0.75f))
                 {
-                    On(o.Side, CityMat.Dark, a - 0.4f, z + 0.4f, o.Top + 0.1f, o.Top + 0.125f, inner - 0.09f, inner - 0.065f, true, true);
-                    foreach (float s in new[] { a - 0.36f, z + 0.02f })
-                        for (int i = 0; i < 4; i++) On(o.Side, cloth, s + i * 0.085f, s + i * 0.085f + 0.08f, o.Bottom - 0.5f, o.Top + 0.1f, inner - (i % 2 == 0 ? 0.1f : 0.08f), inner - 0.04f, false, true);
+                    Kit(o.Side, CityPart.Rod, CityMat.Dark, a - 0.46f, z + 0.46f, o.Top + 0.09f, o.Top + 0.14f, inner - 0.122f, inner - 0.022f, indoor: true);
+                    foreach (float s in new[] { a - 0.4f, z })
+                    {
+                        On(o.Side, cloth, s + 0.03f, s + 0.37f, o.Bottom - 0.5f, o.Top + 0.08f, inner - 0.086f, inner - 0.083f, false, true); // de loin
+                        Kit(o.Side, CityPart.Curtain, cloth, s, s + 0.4f, o.Bottom - 0.52f, o.Top + 0.135f, inner - 0.127f, inner - 0.017f, indoor: true);
+                    }
                 }
                 if (!_rng.Chance(0.6f)) continue;
                 float foot = o.Bottom - 0.88f;
-                for (int i = 0; i < 9; i++) On(o.Side, CityMat.PaintWhite, o.At - 0.5f + i * 0.11f, o.At - 0.5f + i * 0.11f + 0.085f, foot, foot + 0.6f, inner - 0.12f, inner - 0.04f, true, true);
-                On(o.Side, CityMat.PaintWhite, o.At - 0.5f, o.At + 0.465f, foot + 0.06f, foot + 0.1f, inner - 0.1f, inner - 0.05f, true, true);
+                Kit(o.Side, CityPart.Radiator, CityMat.PaintWhite, o.At - 0.5f, o.At + 0.5f, foot - 0.1f, foot + 0.56f, inner - 0.15f, inner - 0.01f, indoor: true);
             }
             foreach (var p in _b.Pieces)
                 if (p.Indoor && p.Solid && p.Mat == CityMat.PlasterGrey)
@@ -509,7 +531,7 @@ namespace VRFPS.Core
         // ---------- Objets de rue ----------
 
         /// <summary>L'habillage remplace l'apparence d'origine (les collisions restent celles des pièces).</summary>
-        public static bool Replaces(PropKind kind) => kind == PropKind.Car || kind == PropKind.Van || kind == PropKind.Barrier || kind == PropKind.Sandbags;
+        public static bool Replaces(PropKind kind) => kind == PropKind.Car || kind == PropKind.Van || kind == PropKind.Barrier || kind == PropKind.Sandbags || kind == PropKind.Container || kind == PropKind.Crates;
 
         public static List<CityPiece> Of(CityProp p)
         {
@@ -517,10 +539,7 @@ namespace VRFPS.Core
             switch (p.Kind)
             {
                 case PropKind.Barrier:
-                    d.Box(CityMat.Concrete, -1.1f, 1.1f, -0.3f, 0.12f, -0.35f, 0.35f);
-                    d.Box(CityMat.Concrete, -1.1f, 1.1f, 0.12f, 0.38f, -0.35f, 0.35f, shape: CityShape.Foot);
-                    d.Box(CityMat.Concrete, -1.1f, 1.1f, 0.36f, 1f, -0.15f, 0.15f);
-                    foreach (float x in new[] { -0.7f, 0.7f }) d.Box(CityMat.PaintRed, x - 0.18f, x + 0.18f, 0.62f, 0.78f, -0.156f, 0.156f, true);
+                    d.Box(CityMat.Concrete, -1.1f, 1.1f, -0.33f, 1.03f, -0.37f, 0.37f, shape: CityShape.Kit, part: CityPart.Barrier);
                     break;
                 case PropKind.Sandbags:
                     for (int row = 0; row < 4; row++)
@@ -533,35 +552,31 @@ namespace VRFPS.Core
                     break;
                 case PropKind.Container:
                     var skin = p.Pieces[0].Mat;
-                    for (float x = -2.8f; x < 2.9f; x += 0.28f)
-                        foreach (int k in new[] { -1, 1 }) d.Box(skin, x - 0.07f, x + 0.07f, 0.2f, 2.4f, k > 0 ? 1.25f : -1.285f, k > 0 ? 1.285f : -1.25f, true);
-                    foreach (float x in new[] { -3f, 2.9f })
-                        foreach (float z in new[] { -1.29f, 1.19f }) d.Box(CityMat.Dark, x, x + 0.1f, 0f, 2.55f, z, z + 0.1f);
+                    d.Box(CityMat.Dark, -2.9f, 2.9f, -0.3f, 0.06f, -1.15f, 1.15f); // socle, sur les pentes
+                    d.Box(skin, -3.01f, 3.01f, -0.02f, 2.55f, -1.27f, 1.27f, shape: CityShape.Kit, part: CityPart.Container);
+                    for (int i = 5; i < p.Pieces.Count; i++) d.Crate(p.Pieces[i]);
+                    break;
+                case PropKind.BrokenWall:
+                    foreach (var w in p.Pieces)
+                    {
+                        float up = w.Center.y + w.Size.y * 0.5f;
+                        d.Box(w.Mat, w.Center.x - w.Size.x * 0.5f, w.Center.x + w.Size.x * 0.5f, up - 0.03f, up + d._rng.Range(0.16f, 0.32f), w.Center.z - w.Size.z * 0.5f, w.Center.z + w.Size.z * 0.5f, shape: CityShape.Kit, part: CityPart.Jagged);
+                    }
                     break;
                 case PropKind.Crates:
-                    foreach (var c in p.Pieces) d.Battens(c);
+                    foreach (var c in p.Pieces) d.Crate(c);
                     break;
             }
             return d._out;
         }
 
-        void Battens(in CityPiece c)
+        /// <summary>Caisse à la place d'une boîte : au-dessus du sol si elle y est enfoncée.</summary>
+        void Crate(in CityPiece c)
         {
             Vector3 lo = c.Center - c.Size * 0.5f, hi = c.Center + c.Size * 0.5f;
-            const float w = 0.09f, t = 0.022f;
-            foreach (float z in new[] { lo.z - t, hi.z })
-            {
-                Box(CityMat.Planks, lo.x, hi.x, hi.y - w, hi.y, z, z + t, true);
-                Box(CityMat.Planks, lo.x, hi.x, Mathf.Max(lo.y, 0.02f), Mathf.Max(lo.y, 0.02f) + w, z, z + t, true);
-                Box(CityMat.Planks, lo.x, lo.x + w, lo.y, hi.y, z, z + t, true);
-                Box(CityMat.Planks, hi.x - w, hi.x, lo.y, hi.y, z, z + t, true);
-            }
-            foreach (float x in new[] { lo.x - t, hi.x })
-            {
-                Box(CityMat.Planks, x, x + t, hi.y - w, hi.y, lo.z, hi.z, true);
-                Box(CityMat.Planks, x, x + t, lo.y, hi.y, lo.z, lo.z + w, true);
-                Box(CityMat.Planks, x, x + t, lo.y, hi.y, hi.z - w, hi.z, true);
-            }
+            const float over = 0.012f;
+            Box(CityMat.Wood, lo.x + 0.03f, hi.x - 0.03f, lo.y, hi.y - 0.03f, lo.z + 0.03f, hi.z - 0.03f); // ce qu'on voit de loin, et le pied dans la pente
+            Box(CityMat.Planks, lo.x - over, hi.x + over, Mathf.Max(lo.y, -0.03f), hi.y + over, lo.z - over, hi.z + over, true, shape: CityShape.Kit, part: CityPart.Crate);
         }
 
         /// <summary>Modèles de voiture et de camionnette, et peintures : dessinés par l'éditeur (CarMeshes).</summary>
@@ -595,7 +610,7 @@ namespace VRFPS.Core
                 // Bordures de trottoir.
                 for (float s = -reach; s < reach - 1f; s += 1f)
                     if (!Crossing(s + 0.5f, 0.5f))
-                        foreach (int k in new[] { -1, 1 }) d.Paint(plan, street, s + 0.005f, s + 0.995f, k * (CityStreet.HalfRoad + 0.04f), 0.08f, CityMat.Trim, 0.2f, -0.03f, false);
+                        foreach (int k in new[] { -1, 1 }) d.Kerb(plan, street, s, k);
                 // Passages piétons aux carrefours, un peu effacés, et rustines de goudron.
                 foreach (var o in plan.Streets)
                 {
@@ -645,15 +660,27 @@ namespace VRFPS.Core
                 street.AlongX ? new Vector3(0f, 0f, tilt) : new Vector3(-tilt, 0f, 0f), solid: false, fine: fine));
         }
 
+        /// <summary>Un mètre de bordure, face côté chaussée, qui suit la pente.</summary>
+        void Kerb(CityPlan plan, CityStreet street, float from, int k)
+        {
+            float aside = k * (CityStreet.HalfRoad + 0.04f);
+            Vector2 a = street.Point(from, aside), b = street.Point(from + 1f, aside), m = (a + b) * 0.5f;
+            float ya = plan.Terrain.Height(a.x, a.y), yb = plan.Terrain.Height(b.x, b.y), tilt = Mathf.Atan2(yb - ya, 1f) * Mathf.Rad2Deg;
+            float bump = Mathf.Max(0f, plan.Terrain.Height(m.x, m.y) - (ya + yb) * 0.5f);
+            bool along = street.AlongX == k > 0; // le long de la pièce va dans le sens de la rue
+            _out.Add(new CityPiece(CityMat.Trim, new Vector3(m.x, (ya + yb) * 0.5f + bump - 0.05f, m.y), new Vector3(1f, 0.24f, 0.18f),
+                new Vector3(0f, street.AlongX ? (k > 0 ? 0f : 180f) : k > 0 ? 90f : 270f, along ? tilt : -tilt), solid: false, shape: CityShape.Kit, part: CityPart.Kerb));
+        }
+
         void Lamp(Vector2 p, float y, bool alongX, float toRoad)
         {
-            const float tall = 5.2f, arm = 1.3f;
-            Box(CityMat.Dark, p.x - 0.1f, p.x + 0.1f, y - 0.2f, y + 0.5f, p.y - 0.1f, p.y + 0.1f);
+            const float tall = 5.2f;
             // Le seul habillage qui arrête : on ne traverse pas un lampadaire.
-            _out.Add(new CityPiece(CityMat.Dark, new Vector3(p.x, y + tall * 0.5f, p.y), new Vector3(0.1f, tall, 0.1f)));
-            Vector2 way = alongX ? new Vector2(0f, toRoad) : new Vector2(toRoad, 0f), end = p + way * arm;
-            Box(CityMat.Dark, Mathf.Min(p.x, end.x) - 0.03f, Mathf.Max(p.x, end.x) + 0.03f, y + tall - 0.06f, y + tall, Mathf.Min(p.y, end.y) - 0.03f, Mathf.Max(p.y, end.y) + 0.03f);
-            Box(CityMat.Zinc, end.x - 0.17f, end.x + 0.17f, y + tall - 0.12f, y + tall + 0.02f, end.y - 0.17f, end.y + 0.17f);
+            _out.Add(new CityPiece(CityMat.Dark, new Vector3(p.x, y + tall * 0.5f, p.y), new Vector3(0.1f, tall, 0.1f), visible: false));
+            // Le bras va vers −z, le pied est à 66 cm du milieu de la pièce ; l'embase est au sol, le bas du fût dessous.
+            Vector2 way = alongX ? new Vector2(0f, toRoad) : new Vector2(toRoad, 0f), mid = p + way * 0.66f;
+            _out.Add(new CityPiece(CityMat.Dark, new Vector3(mid.x, y + 2.6f, mid.y), new Vector3(0.44f, 5.6f, 1.72f), new Vector3(0f, alongX ? (toRoad > 0f ? 180f : 0f) : toRoad > 0f ? 270f : 90f, 0f),
+                solid: false, shape: CityShape.Kit, part: CityPart.Lamp));
         }
     }
 }

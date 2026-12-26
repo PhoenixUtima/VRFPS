@@ -345,7 +345,18 @@ namespace VRFPS.Urban
         {
             int key = Mathf.RoundToInt(width * 50f);
             var mats = new List<CityMat>();
-            if (!_planks.TryGetValue(key, out var mesh))
+            if (!_planks.TryGetValue(key, out var mesh) && HeldModels.Find("Planche", out var board, out var wood))
+            {
+                // Planche de 1 m : on l'allonge entre les clous, qui gardent leur forme.
+                _planks[key] = mesh = Instantiate(board);
+                var at = mesh.vertices;
+                float more = (key / 50f - 1f) * 0.5f;
+                for (int i = 0; i < at.Length; i++) at[i].x += Mathf.Clamp(at[i].x / 0.42f, -1f, 1f) * more;
+                mesh.vertices = at;
+                mesh.RecalculateBounds();
+                _paint = wood;
+            }
+            if (!mesh)
             {
                 var all = new List<CityPiece> { new CityPiece(CityMat.Wood, Vector3.zero, new Vector3(key / 50f, 0.17f, 0.028f), solid: false) };
                 foreach (int x in new[] { -1, 1 })

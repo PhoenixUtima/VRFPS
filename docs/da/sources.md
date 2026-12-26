@@ -48,5 +48,8 @@ Adresses : `https://ambientcg.com/a/<nom>` et `https://polyhaven.com/a/<nom>`.
 Deux fichiers par silhouette : le modèle articulé (corps) et le modèle complet, textures 4096 (tête et casque).
 Découpés, allégés et préparés par `tools/combattants.py` (usage en tête du fichier).
 
+## Modèles (0.6.0)
+Armes, accessoires, gants, équipement, stand, planque, meubles, voitures, avions, pièces de ville et feuillages : dessinés pour ce jeu par les programmes de `tools/blender/` (Blender 5.3), aucun modèle repris ailleurs. Leurs images (`Textures/Cuites`, `Rameau*`) sont calculées par Blender à partir de matières elles aussi écrites là. Les pièces de ville portent les matières photographiées ci-dessus.
+
 ## Logo
 Dessiné par `docs/da/logo.py` (polygones, aucune police).

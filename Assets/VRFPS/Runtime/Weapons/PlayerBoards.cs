@@ -233,6 +233,7 @@ namespace VRFPS.Weapons
         /// <summary>Marteau de charpentier : manche, tête ronde devant, panne fendue derrière.</summary>
         static void Hammer()
         {
+            if (VRFPS.Fx.HeldModels.Find("Marteau", out s_hammer, out s_hammerPaint)) return;
             var mats = new List<CityMat>();
             s_hammer = CityMesher.Bake("Marteau", new List<CityPiece>
             {

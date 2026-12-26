@@ -3,6 +3,16 @@
 Coché : essayé par l'utilisateur. Le reste n'a pas encore été essayé au casque. Note « ok » ou ce qui cloche, une ligne suffit.
 Lancer : « VRFPS à tester » sur le bureau (ou `tools\jouer.cmd`), puis « Jouer au casque » dans le jeu.
 
+## Tous les modèles refaits (0.6.0)
+- [ ] Stand : les armes, chargeurs, râteliers, casiers et établis paraissent vrais de près. Rien ne brille comme du plastique mouillé.
+- [ ] Gants : les doigts se plient sur la poignée et la détente ; la main ne traverse pas l'arme.
+- [ ] Prendre, ranger, recharger chaque arme : les gestes tombent au même endroit qu'avant (poignées, chargeurs, viseurs).
+- [ ] Plastron, cartouchière, sac, grenades, soins, marteau, planches : on les trouve et on les prend comme avant.
+- [ ] Ville : portes, fenêtres, volets, balcons, toits, barrages, sacs de sable, gravats. Regarder de près puis s'éloigner : rien ne saute à l'œil quand le détail change.
+- [ ] Intérieurs : escaliers et garde-corps ; monter reste doux, sans secousse.
+- [ ] Barrages au bord de la carte : on ne passe toujours pas.
+- [ ] Fluidité au casque, en ville avec des bots, comme en 0.5.3.
+
 ## Magasin (0.5.0)
 - [ ] Accueil, « Magasin » : on arrive dans la boutique, on y marche. Casque, PC, téléphone.
 - [ ] Finir une manche (plus de 45 s) : points gagnés affichés à la fin.

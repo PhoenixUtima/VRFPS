@@ -105,6 +105,26 @@ namespace VRFPS.EditorTools
             return MakeCamera(new Color(0.42f, 0.44f, 0.47f));
         }
 
+        /// <summary>Armes refaites (sans la scène) : reconstruites, puis vues de près, à droite, à gauche et au boîtier.</summary>
+        public static void CaptureMadeWeapons()
+        {
+            WeaponPrefabBuilder.BuildAll();
+            var cam = Studio();
+            foreach (VRFPS.Core.WeaponId id in System.Enum.GetValues(typeof(VRFPS.Core.WeaponId)))
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{id}.prefab"));
+                var b = Bounds(go);
+                float dist = b.extents.magnitude / Mathf.Tan(15f * Mathf.Deg2Rad) * 0.62f;
+                Shoot(cam, b.center + new Vector3(0.85f, 0.25f, 0.45f).normalized * dist, b.center, $"made_{id}_d", 30f);
+                Shoot(cam, b.center + new Vector3(-0.85f, 0.25f, 0.35f).normalized * dist, b.center, $"made_{id}_g", 30f);
+                var near = new Vector3(0f, 0.05f, 0.03f);
+                Shoot(cam, near + new Vector3(0.30f, 0.10f, 0.10f), near, $"made_{id}_pres", 45f);
+                Shoot(cam, new Vector3(-0.02f, 0.17f, -0.36f), new Vector3(0f, 0.08f, 0.1f), $"made_{id}_visee", 50f);
+                Object.DestroyImmediate(go);
+            }
+            Debug.Log("[VRFPS] captures armes refaites OK");
+        }
+
         /// <summary>Mitraillette, chargeurs du fusil d'assaut, silencieux.</summary>
         public static void CaptureNewArms()
         {
@@ -216,7 +236,7 @@ namespace VRFPS.EditorTools
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
                 var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
                 var frame = new GameObject("Frame").transform;
-                var hand = VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Right, VRFPS.Player.Hands.GloveTexture.Fallback());
+                var hand = HandSkins.Dress(VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Right, VRFPS.Player.Hands.GloveTexture.Fallback()));
                 hand.Skin.forceMatrixRecalculationPerRender = true;
                 var pose = VRFPS.Player.Hands.HandVisual.CrossePose(view, VRFPS.Core.HandSide.Right);
                 hand.transform.SetPositionAndRotation(pose.position, pose.rotation);
@@ -393,13 +413,13 @@ namespace VRFPS.EditorTools
             var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Weapons/Pistol.prefab"));
             var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
             var frame = new GameObject("Frame").transform;
-            var right = VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Right, VRFPS.Player.Hands.GloveTexture.Fallback());
+            var right = HandSkins.Dress(VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Right, VRFPS.Player.Hands.GloveTexture.Fallback()));
             right.Skin.forceMatrixRecalculationPerRender = true;
             var rp = VRFPS.Player.Hands.HandVisual.CrossePose(view, VRFPS.Core.HandSide.Right);
             right.transform.SetPositionAndRotation(rp.position, rp.rotation);
             VRFPS.Core.HandPoses.Crosse(0f, 0f, angles, view.HandFit);
             right.ApplyAngles(angles);
-            var left = VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Left, VRFPS.Player.Hands.GloveTexture.Fallback());
+            var left = HandSkins.Dress(VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Left, VRFPS.Player.Hands.GloveTexture.Fallback()));
             left.Skin.forceMatrixRecalculationPerRender = true;
             left.transform.SetPositionAndRotation(view.SupportHold.position, VRFPS.Core.HandPoseSnap.UnderGrip(go.transform.rotation, -1f));
             VRFPS.Core.HandPoses.Solve(VRFPS.Core.HandPoseMode.Support, new VRFPS.Core.HandFlex(1f, 1f, 1f), angles);
@@ -899,7 +919,7 @@ namespace VRFPS.EditorTools
 
             var frame = new GameObject("Grip").transform; // repère de prise : avant = tir, haut = côté pouce
             frame.position = new Vector3(0f, 1.2f, 0f);
-            var hand = VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Right, VRFPS.Player.Hands.GloveTexture.Fallback());
+            var hand = HandSkins.Dress(VRFPS.Player.Hands.HandVisual.Create(frame, VRFPS.Core.HandSide.Right, VRFPS.Player.Hands.GloveTexture.Fallback()));
             hand.Skin.forceMatrixRecalculationPerRender = true;
             var angles = new float[VRFPS.Core.HandJoint.Count];
             VRFPS.Core.HandPoses.Free(new VRFPS.Core.HandFlex(0.6f, 0.3f, 1f), angles);

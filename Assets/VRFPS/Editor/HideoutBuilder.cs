@@ -92,8 +92,32 @@ namespace VRFPS.EditorTools
             Materials.Textured("MenuMetal", "PaintedSteel", 1.1f, new Color(0.42f, 0.46f, 0.38f), "Green"), Materials.GunPolymer,
         };
 
+        /// <summary>Pose cette pièce faite dans Blender (tools/blender/planque.py), déjà à sa place dans la scène ; faux : elle n'existe pas.</summary>
+        static bool Made(Transform decor, string name, bool shadows = true)
+        {
+            string path = $"{RangeDecor.MeshDir}/{name}.asset";
+            if (!BlenderModels.TryLoad(path, out var mesh, out _)) return false;
+            var go = new GameObject(name);
+            go.transform.SetParent(decor, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = BlenderModels.LooksOf(mesh, Stuff);
+            if (!shadows) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return true;
+        }
+
         static void Walls(Transform decor)
         {
+            if (Made(decor, "MenuRuin"))
+            {
+                Made(decor, "MenuDoor");
+                Made(decor, "MenuCrates");
+                Made(decor, "MenuProps", shadows: false); // les abat-jour sont autour des lampes
+                Lay(decor, "Shotgun", new Vector3(2.2f, 1.04f, 1.5f), Quaternion.Euler(0f, 172f, 90f));
+                Lay(decor, "Pistol", new Vector3(-2.2f, 0.52f, 2.1f), Quaternion.Euler(0f, 60f, 90f));
+                Made(decor, "MenuHelmet");
+                return;
+            }
             var k = new MeshKit();
             var random = new System.Random(11);
             float R(float a, float b) => a + (b - a) * (float)random.NextDouble();
@@ -230,6 +254,7 @@ namespace VRFPS.EditorTools
                     k.Cylinder(Metal, new Vector3(at.x, at.y, 0f), Quaternion.identity, 0.011f, -0.006f, 0.008f, 0.002f, 12); // punaises
             });
             k.Box(Wood, new Vector3(0f, 0.90f, 1.10f), new Vector3(0.9f, 0.42f, 0.03f), 0.004f); // ce qui la tient penchée
+            Made(decor, "MenuTray");
             k.Build("Table", decor, RangeDecor.MeshDir + "/MenuTable.asset", Stuff);
             var paper = Materials.Get("MenuPaper", Color.white, smoothness: 0.08f);
             paper.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(CinemaStudio.Paper));
