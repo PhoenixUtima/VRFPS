@@ -3,7 +3,7 @@
 FPS réaliste où l'on manipule ses armes à la main : au **casque VR sur PC**, au **clavier et à la souris**, ou sur **téléphone Android**.
 Tous jouent dans la même partie, jusqu'à 10 places, avec des bots si on veut. Projet en cours, Unity 6.
 
-Version : **0.6.3**. À installer depuis les [publications](../../releases/latest) ; ensuite, le bouton « Mise à jour » du menu s'en charge.
+Version : **0.6.9**. À installer depuis les [publications](../../releases/latest) ; ensuite, le bouton « Mise à jour » du menu s'en charge.
 
 ## Le jeu
 
