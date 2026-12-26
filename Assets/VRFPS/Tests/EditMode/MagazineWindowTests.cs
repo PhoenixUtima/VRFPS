@@ -7,7 +7,7 @@ using VRFPS.Weapons;
 
 namespace VRFPS.Tests
 {
-    /// <summary>Bande transparente : une rangée par balle sur chaque chargeur, jamais rien sur la pompe.</summary>
+    /// <summary>Bande transparente : toutes ses balles, en quinconce, sur chaque chargeur, jamais rien sur la pompe.</summary>
     public class MagazineWindowTests
     {
         [Test]
@@ -22,7 +22,7 @@ namespace VRFPS.Tests
                 Assert.IsNotNull(window, "bande");
                 float rows = 0f;
                 foreach (var uv in window.GetComponent<MeshFilter>().sharedMesh.uv) rows = Mathf.Max(rows, uv.y);
-                Assert.AreEqual(WeaponCatalog.MagazineCapacity(type), rows, 0.001f, "une rangée par balle");
+                Assert.AreEqual(WeaponCatalog.MagazineCapacity(type) + 1, rows, 0.001f, "en quinconce : la dernière balle finit un demi-rang plus bas");
                 go.GetComponentInChildren<MagazineView>(true).ShowRounds(3);
                 Assert.AreEqual(3, window.Shown);
             }

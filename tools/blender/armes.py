@@ -704,7 +704,7 @@ def mag_curved():
     # Gaufrage : nervures en travers, rainure du dos, fenêtre de comptage graduée.
     for i in range(8):
         s0 = 0.004 + i * 0.0136
-        pts = [on(s0, -0.0070), on(s0, 0.0235), on(s0 + 0.0085, 0.0235), on(s0 + 0.0085, -0.0070)]  # derrière : bande transparente (MagazineWindows)
+        pts = [on(s0, -0.0130), on(s0, 0.0235), on(s0 + 0.0085, 0.0235), on(s0 + 0.0085, -0.0130)]  # derrière : bande transparente (MagazineWindows)
         for s in (-1, 1): out.append(bevel(side([(*p, 0.0012) for p in pts], *sorted((s * 0.0105, s * 0.0121)), 'poly', 2), 0.0005))
     for i in range(6): out.append(bevel(box((0, on(0.012 + i * 0.016, 0)[1] - 0.004, on(0.012 + i * 0.016, 0.0305)[0]), (0.0150, 0.0050, 0.0022), 'poly', (-math.degrees((0.012 + i * 0.016) / R), 0, 0)), 0.0005))
     for s in (-1, 1): out.append(bevel(side([(-0.0290, -0.0002), (-0.0290, -0.0034), (0.0100, -0.0034), (0.0070, -0.0002)], *sorted((s * 0.0098, s * 0.0058)), 'poly'), 0.0006))
@@ -726,11 +726,13 @@ def mag_drum():
     dr = lathe([(-half, 0), (-half, 0.0390), (-half + 0.0030, 0.0465), (-half + 0.0080, 0.0500), (half - 0.0080, 0.0500), (half - 0.0030, 0.0465), (half, 0.0390), (half, 0)], (0, cy, cz), 'x', 44, 'poly')
     cut(dr, lathe([(-0.0010, 0.0490), (0.0010, 0.0490), (0.0010, 0.06), (-0.0010, 0.06), (-0.0010, 0.0490)], (0, cy, cz), 'x', 44, 'poly'))
     for s in (-1, 1):
-        cut(dr, [side([(cz + math.sin(a - 0.30) * 0.036, cy + math.cos(a - 0.30) * 0.036, 0.002), (cz + math.sin(a + 0.30) * 0.036, cy + math.cos(a + 0.30) * 0.036, 0.002), (cz + math.sin(a + 0.24) * 0.016, cy + math.cos(a + 0.24) * 0.016, 0.002), (cz + math.sin(a - 0.24) * 0.016, cy + math.cos(a - 0.24) * 0.016, 0.002)], *sorted((s * 0.0345, s * 0.05)), 'poly', 3) for a in [math.radians(45 * i) for i in range(8)]])
+        cut(dr, [side([(cz + math.sin(a - 0.30) * 0.028, cy + math.cos(a - 0.30) * 0.028, 0.002), (cz + math.sin(a + 0.30) * 0.028, cy + math.cos(a + 0.30) * 0.028, 0.002), (cz + math.sin(a + 0.24) * 0.016, cy + math.cos(a + 0.24) * 0.016, 0.002), (cz + math.sin(a - 0.24) * 0.016, cy + math.cos(a - 0.24) * 0.016, 0.002)], *sorted((s * 0.0345, s * 0.05)), 'poly', 3) for a in [math.radians(45 * i) for i in range(8)]])
     ribs = [bevel(box((0, cy + math.cos(a) * 0.0500, cz + math.sin(a) * 0.0500), (0.0520, 0.0030, 0.0060), 'poly', (math.degrees(a), 0, 0)), 0.0008) for a in [math.radians(22.5 * i) for i in range(16) if i not in (0, 1, 15)]]
     hub = lathe([(-0.0385, 0), (-0.0385, 0.0085), (-0.0375, 0.0095), (0.0375, 0.0095), (0.0385, 0.0085), (0.0385, 0)], (0, cy, cz), 'x', 22, 'metal')
     crank = bevel(side([(cz - 0.0045, cy - 0.0060, 0.003), (cz + 0.0045, cy - 0.0060, 0.003), (cz + 0.0040, cy + 0.0270, 0.003), (cz - 0.0040, cy + 0.0270, 0.003)], -0.0415, -0.0380, 'metal'), 0.0008)
     knob = lathe([(-0.0465, 0), (-0.0465, 0.0036), (-0.0455, 0.0042), (-0.0410, 0.0036), (-0.0410, 0)], (0, cy + 0.0225, cz), 'x', 16, 'poly')
+    # Le rond regarde vers l'avant : les cartouches y sont couchées dans le sens du canon ; manivelle devant.
+    for o in (dr, *ribs, hub, crank, knob): bend(o, lambda x, y, z: (z - cz, y, cz - x))
     turned('Ammo/Magazine_RifleDrum', neck, *lips, fol, sh, dr, *ribs, hub, crank, knob)
 
 
