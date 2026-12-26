@@ -7,7 +7,7 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 **À faire ensuite (2026-12-26) : `docs/a-faire.md`** (haut de l'écran avec boussole : lui proposer des versions d'abord ; trois corrections acceptées).
 
 ## Reprendre ici (2026-12-26, 17 h)
-**0.6.4 à 0.6.9 faites, commitées en local et installées sur son PC (`Builds/Diagnostic`), PAS en ligne : attendre son accord.** 0.6.3 est en ligne, dépôt public. Mécaniques, départs égaux, mise à jour légère et entraînement : voir `docs/a-faire.md`, qui range aussi toutes ses nouvelles demandes (« Pris en compte »). Plusieurs y attendent sa réponse : ne pas les coder avant.
+**0.6.4 à 0.6.9 faites, commitées en local et installées sur son PC (`Builds/Diagnostic`), 0.6.9 EN LIGNE depuis le 2026-12-26 (son accord), dépôt public.** Chaque nouvelle publication redemande son accord. Mécaniques, départs égaux, mise à jour légère et entraînement : voir `docs/a-faire.md`, qui range aussi toutes ses nouvelles demandes (« Pris en compte »). Plusieurs y attendent sa réponse : ne pas les coder avant.
 **Publier** : les cinq fichiers listés dans `docs/a-faire.md`, « Mise à jour légère », par `gh release`, après `tools/publier-github.sh`. Ordre : APK (`.superpowers/android.sh`) copié en `Builds/VRFPS-<version>.apk`, puis `tools/paquet-maj.sh` et `tools/passage.sh`.
 
 ### Avant (2026-12-26, 10 h 15)
