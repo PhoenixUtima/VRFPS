@@ -495,26 +495,103 @@ def rock(size, seed, mat, sub=2, rough=0.22, flat=0.55):
 
 
 @part((1.0, 0.6, 0.7), (0, 0, 0))
-def Stone(): return [rock((1.0, 0.6, 0.7), 5, 'A')]
+def Stone(): return [rock((1.0, 0.6, 0.7), 5, 'A', 1, flat=0.35)]
 
 
 @part((1.0, 0.6, 0.7), (0, 0, 0))
-def Stone2(): return [rock((1.0, 0.6, 0.7), 12, 'A', flat=0.45)]
+def Stone2(): return [rock((1.0, 0.6, 0.7), 12, 'A', 1, flat=0.32)]
 
 
-@part((2.6, 0.8, 2.1), (0, 0, 0))
+def debris(o, rng, H, n, spots, bricks, lumps, boards, bars):
+    """Débris à demi enfouis dans un monticule de hauteur H(x, z) : ils suivent sa pente, rien ne flotte."""
+    from mathutils import Vector as V3
+    def lay(objs, x, z, sink, tilt):
+        e = 0.08; g = (H(x + e, z) - H(x - e, z)) / (2 * e), (H(x, z + e) - H(x, z - e)) / (2 * e)
+        put(objs, (0, 0, 0), (0, rng.uniform(0, 360), 0)); put(objs, (x, H(x, z) - sink, z), (math.degrees(math.atan(g[1])) + rng.gauss(0, tilt), 0, -math.degrees(math.atan(g[0])) + rng.gauss(0, tilt)))
+        o.extend(objs if isinstance(objs, list) else [objs])
+    for i in range(bricks):
+        x, z = spots(); half = rng.random() < 0.45
+        lay(box((0, 0.03, 0), (0.105 if half else 0.215, 0.062, 0.102), 'Brick'), x, z, rng.uniform(0.012, 0.035), 11)
+    for i in range(lumps):
+        x, z = spots(); s = rng.uniform(0.11, 0.27); lay(rock((s, s * rng.uniform(0.45, 0.7), s * 0.8), 60 + i, ('Concrete', 'Concrete', 'A')[i % 3], 1, flat=0.35), x, z, -s * 0.06, 14)
+    for i in range(boards):
+        x, z = spots(0.6); L = rng.uniform(0.7, 1.25); lay(bx(-L / 2, L / 2, 0, 0.028, -0.05, 0.05, 'Planks', 0.003), x, z, 0.012, 4)
+    for i in range(bars):
+        x, z = spots(0.7); a = rng.uniform(0, 6.28); y = H(x, z); c, s = math.cos(a), math.sin(a)
+        o.append(tube([(x, y - 0.15, z), (x + c * 0.05, y + 0.08, z + s * 0.05), (x + c * 0.18, y + 0.15, z + s * 0.16), (x + c * 0.40, y + 0.16, z + s * 0.36)], 0.007, 'MetalRust', 5))
+
+
+def mound(X, Z, n, m, H, mat='A', z0=None):
+    """Peau d'un monticule, tournée vers le haut ; elle finit sous le sol."""
+    z0 = -Z if z0 is None else z0; P = lambda i, k: (-X + 2 * X * i / n, z0 + (Z - z0) * k / m)
+    v = [(x, H(x, z), z) for i in range(n + 1) for k in range(m + 1) for x, z in (P(i, k),)]; w = m + 1
+    t = atelier._obj('tas', v, [(i * w + k, (i + 1) * w + k, (i + 1) * w + k + 1, i * w + k + 1) for i in range(n) for k in range(m)], mat)
+    if sum(p.normal.z * p.area for p in t.data.polygons) < 0: t.data.flip_normals()  # feuille ouverte : _obj la tourne vers le bas
+    return t
+
+
+@part((3.80, 1.00, 3.20), (0, 0, 0))
 def Heap():
-    """Tas de gravats : monticule et morceaux à demi enfouis."""
-    rng = random.Random(9); n = 14; v, f = [], []; H = lambda x, z: max(0.0, 1 - (x * x + z * z)) ** 0.7 * (0.62 + 0.20 * mnoise(x * 2.3, z * 2.3))
-    for i in range(n + 1):
-        for k in range(n + 1): x, z = i / n * 2 - 1, k / n * 2 - 1; v.append((x * 1.28, -0.38 + H(x, z), z * 1.03))
-    f = [(i * (n + 1) + k, (i + 1) * (n + 1) + k, (i + 1) * (n + 1) + k + 1, i * (n + 1) + k + 1) for i in range(n) for k in range(n)]  # vers le haut
-    o = [atelier._obj('tas', v, f, 'A')]
-    if sum(p.normal.z * p.area for p in o[0].data.polygons) < 0: o[0].data.flip_normals()  # feuille ouverte : _obj la tourne vers le bas
-    for i in range(34):
-        a, r = rng.uniform(0, 6.28), rng.uniform(0.1, 0.92) ** 0.6; x, z = math.cos(a) * r, math.sin(a) * r; s = rng.uniform(0.10, 0.30)
-        o.append(put(rock((s, s * 0.6, s * 0.75), 20 + i, ('Concrete', 'Brick', 'A')[i % 3], 1), (x * 1.2, -0.38 + H(x, z) + s * 0.08, z * 0.95), (rng.uniform(-40, 40), rng.uniform(0, 360), rng.uniform(-40, 40))))
-    for i in range(3): a = rng.uniform(0, 6.28); o.append(tube([(math.cos(a) * 0.3, 0.0, math.sin(a) * 0.3), (math.cos(a) * 0.5, 0.28, math.sin(a) * 0.45), (math.cos(a) * 0.75, 0.33, math.sin(a) * 0.6)], 0.008, 'MetalRust', 5))
+    """Tas de gravats d'immeuble : monticule, briques, morceaux de béton, planches, ferraille. Sol à −0,20 ; les pans de mur se posent à part (Masonry, Slab)."""
+    rng = random.Random(9)
+    def H(x, z):
+        r = math.hypot(x / 1.86, z / 1.56); r *= 1.06 + 0.30 * mnoise(x * 1.1 + 7, z * 1.1) + 0.16 * mnoise(x * 3.1, z * 3.1 + 5)
+        k = max(0.0, 1 - r); return -0.20 - 0.12 * min(1, max(0, r - 0.86) / 0.14) + 0.62 * (k * k * (3 - 2 * k)) ** 0.75 + (0.07 * mnoise(x * 2.6, z * 2.6) + 0.035 * mnoise(x * 6, z * 6)) * min(1, k * 4)
+    def spots(f=0.93): a, r = rng.uniform(0, 6.28), math.sqrt(rng.uniform(0.02, 1)) * f; return math.cos(a) * r * 1.80, math.sin(a) * r * 1.50
+    o = [mound(1.89, 1.59, 24, 20, H)]; debris(o, rng, H, 0, spots, 90, 18, 5, 3)
+    def around(f=1): a, r = rng.uniform(0, 6.28), rng.uniform(0.82, 1.03); return math.cos(a) * r * 1.78, math.sin(a) * r * 1.48
+    debris(o, rng, lambda x, z: max(-0.20, H(x, z)), 0, around, 44, 12, 0, 0); return o  # le bord s'éparpille
+
+
+@part((2.00, 0.60, 0.90), (0, 0, 0))
+def Scree():
+    """Éboulis au pied d'un mur : le mur est à +z, l'éboulis descend vers −z. Sol à −0,20."""
+    rng = random.Random(31)
+    def H(x, z):
+        u = (z + 0.42) / 0.87; e = max(0.0, 1 - (x / 0.99) ** 4); return -0.24 + (0.40 + 0.16 * mnoise(x * 1.7, 4)) * max(0, u) ** 1.25 * e + 0.05 * mnoise(x * 4, z * 4) * e * max(0, min(1, u * 3))
+    def spots(f=0.9): return rng.uniform(-0.9, 0.9) * f, 0.40 - 0.78 * rng.random() ** 1.3
+    o = [mound(0.99, 0.45, 16, 8, H, z0=-0.44)]; debris(o, rng, H, 0, spots, 34, 8, 1, 0); return o
+
+
+ROW = 1.25 / 16  # rang de briques de la texture
+
+
+def masonry(rows, half, seed):
+    """Pan de mur tombé d'un bloc : bord cassé en escalier le long des rangs, enduit resté sur une face. Épaisseur selon z."""
+    rng = random.Random(seed); o = []; T = 0.125; a, b = -half, half; n0 = -rows // 2
+    for r in range(rows):
+        u = abs((r + 0.5) / rows * 2 - 1); lim = half * (1 - 0.45 * u ** 3)
+        a = max(-lim, min(-half * 0.45, a + rng.choice((-0.156, 0, 0.078, 0.156)))) if r else -lim * 0.8; b = min(lim, max(half * 0.45, b + rng.choice((-0.156, -0.078, 0, 0.156)))) if r else lim * 0.8
+        y = (n0 + r) * ROW; o.append(box(((a + b) / 2, y + ROW / 2, 0), (b - a, ROW, 2 * T), 'A'))
+        for s, x in ((-1, a), (1, b)):  # briques à moitié arrachées
+            if rng.random() < 0.55: w = rng.uniform(0.03, 0.09); z = rng.choice((-1, 1)) * T * 0.48; o.append(box((x + s * w / 2, y + ROW / 2, z), (w, ROW - 0.012, T * 0.9), 'A'))
+        if 0 < r < rows - 1:
+            p, q = a + rng.uniform(0.03, 0.22), b - rng.uniform(0.03, 0.30)
+            if r > rows * 0.25: o.append(box(((p + q) / 2, y + ROW / 2, T + 0.007), (q - p, ROW, 0.016), 'B'))
+    return o
+
+
+@part((1.40, 1.10, 0.30), (0, 0, 0))
+def Masonry(): return masonry(14, 0.68, 4)
+
+
+@part((0.90, 0.63, 0.30), (0, 0, 0))
+def Masonry2(): return masonry(8, 0.43, 12)
+
+
+@part((1.50, 0.18, 1.00), (0, 0, 0))
+def Slab():
+    """Dalle de béton cassée : bords déchiquetés, ferraille qui dépasse. Épaisseur selon y."""
+    rng = random.Random(17); n = 15; P = []
+    for i in range(n):
+        a = 2 * math.pi * i / n; c, s = math.cos(a), math.sin(a); k = 1 / max(abs(c), abs(s)) ** 0.8; r = rng.uniform(0.80, 0.98); P.append((max(-0.64, min(0.64, c * k * 0.66 * r)), max(-0.44, min(0.44, s * k * 0.46 * r))))
+    lo = [(x * rng.uniform(0.86, 0.99), z * rng.uniform(0.86, 0.99)) for x, z in P]; mi = [(x * 1.03 * rng.uniform(0.95, 1.0), z * 1.03 * rng.uniform(0.95, 1.0)) for x, z in P]
+    v = [(x, y, z) for y, q in ((-0.08, lo), (0.0, mi), (0.08, P)) for x, z in q]
+    o = [atelier._obj('dalle', v, [tuple(range(n)), tuple(range(2 * n, 3 * n))[::-1]] + [(r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i) for r in (0, 1) for i in range(n)], 'A')]
+    for i, z in enumerate((-0.27, -0.09, 0.09, 0.27)):
+        for s in (-1, 1):
+            if (i + s) % 3 == 0: continue
+            L = rng.uniform(0.68, 0.74); o.append(tube([(s * 0.40, 0.01, z), (s * 0.62, 0.012, z), (s * L, rng.uniform(-0.05, 0.05), z + rng.uniform(-0.05, 0.05))], 0.0065, 'MetalRust', 5))
     return o
 
 

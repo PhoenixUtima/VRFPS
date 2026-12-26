@@ -32,7 +32,8 @@ namespace VRFPS.Core
     {
         None, Window, Doorway, Shutter, Balcony, Awning, Porch, Canopy, Lantern, Conditioner, Dish, Planter, Course, Skirt, Quoin, Downspout, Gutter, Eave, Ridge, Chimney, Coping, Antenna, Meter, Vent, Cables,
         Radiator, Curtain, Rod, Ceiling, Picture, Skirting, Lamp, Kerb, Barrier, Container, Crate, Leaf, Sash, SashBroken,
-        Stone, Stone2, Heap, Jagged, Bag, Gabion, Block, TWall, Fence, Razor, Beam, Step, Guard, Bale, Trunk, Board
+        Stone, Stone2, Heap, Jagged, Bag, Gabion, Block, TWall, Fence, Razor, Beam, Step, Guard, Bale, Trunk, Board,
+        Scree, Masonry, Masonry2, Slab
     }
 
     /// <summary>Pièce d'un bâtiment ou d'un objet, dans son repère (m, degrés). L'étape des décors réalistes changera l'apparence, pas les places.</summary>
@@ -375,14 +376,16 @@ namespace VRFPS.Core
                     _pieces.AddRange(CarShape.Solids(this));
                     break;
                 case PropKind.Rubble:
-                    var stone = rng.Pick(CityMat.Brick, CityMat.Concrete, CityMat.Rubble);
-                    Add(CityMat.Rubble, 0f, 0f, 0f, 2.6f, 0.5f, 2.1f, new Vector3(4f, 20f, -5f));
-                    for (int i = 0; i < 7; i++)
-                    {
-                        float s = rng.Range(0.4f, 1f);
-                        Add(i % 3 == 0 ? CityMat.Concrete : stone, rng.Range(-1.1f, 1.1f), 0.12f + rng.Range(0f, 0.35f), rng.Range(-0.9f, 0.9f),
-                            s * 1.2f, s * 0.7f, s * 0.8f, new Vector3(rng.Range(-35f, 35f), rng.Range(0f, 180f), rng.Range(-35f, 35f)));
-                    }
+                    // Monticule modelé (sol à −0,20 dans le modèle) ; ce qui arrête : trois gradins sous sa peau, et les pans de mur tombés d'un bloc.
+                    _pieces.Add(new CityPiece(CityMat.Rubble, new Vector3(0f, 0.2f, 0f), new Vector3(3.8f, 1f, 3.2f), solid: false, shape: CityShape.Kit, part: CityPart.Heap, mirror: rng.Chance(0.5f)));
+                    foreach (var (w, top, d) in new[] { (2.5f, 0.18f, 2.1f), (1.8f, 0.36f, 1.5f), (1f, 0.5f, 0.85f) })
+                        _pieces.Add(new CityPiece(CityMat.Rubble, new Vector3(0f, (top - 0.3f) * 0.5f, 0f), new Vector3(w, top + 0.3f, d), visible: false));
+                    var coat = rng.Pick(CityMat.PlasterCream, CityMat.PlasterOchre, CityMat.PlasterGrey);
+                    void Fallen(CityPart part, CityMat mat, float x, float y, float z, Vector3 size, Vector3 lean) =>
+                        _pieces.Add(new CityPiece(mat, new Vector3(x, y, z), size, lean + new Vector3(rng.Range(-5f, 5f), rng.Range(-14f, 14f), rng.Range(-5f, 5f)), shape: CityShape.Kit, part: part, second: coat));
+                    Fallen(CityPart.Masonry, CityMat.Brick, -0.4f, 0.68f, 0.2f, new Vector3(1.4f, 1.1f, 0.3f), new Vector3(-20f, 12f, 9f));
+                    Fallen(CityPart.Masonry2, CityMat.Brick, 0.95f, 0.33f, -0.55f, new Vector3(0.9f, 0.63f, 0.3f), new Vector3(66f, -35f, 0f));
+                    Fallen(CityPart.Slab, CityMat.Concrete, 0.75f, 0.52f, 0.5f, new Vector3(1.5f, 0.18f, 1f), new Vector3(8f, 25f, -24f));
                     break;
                 case PropKind.Hay:
                     Add(CityMat.Hay, 0f, 0f, 0f, 2.1f, 1.15f, 1.2f);

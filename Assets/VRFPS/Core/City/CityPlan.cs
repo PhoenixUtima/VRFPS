@@ -428,16 +428,36 @@ namespace VRFPS.Core
         bool TryProp(PropKind kind, Vector2 at, float yaw)
         {
             // Sur la montagne : ce qu'on y trouverait. Une voiture n'y tiendrait pas.
-            if (StreetEnds(at) && Terrain.Normal(at.x, at.y).y < 0.94f) kind = _rng.Pick(PropKind.Log, PropKind.Rubble, PropKind.Rubble);
+            if (StreetEnds(at) && Terrain.Normal(at.x, at.y).y < 0.94f) kind = _rng.Pick(PropKind.Log, PropKind.Log, PropKind.BrokenWall);
+            // Des gravats : seulement là où un immeuble s'est écroulé.
+            if (kind == PropKind.Rubble && !NearRuin(at, 5f)) kind = Paved && OnStreet(new Footprint(at, Vector2.one, 0f), CityStreet.HalfRoad) ? PropKind.Barrier : PropKind.BrokenWall;
             var ground = new Footprint(at, CityProp.HalfSize(kind), yaw);
             if (!Free(ground, WallGap, PropGap)) return false;
             _props.Add(new CityProp(kind, at, yaw, _rng) { Y = Terrain.Height(at), Up = Terrain.Normal(at.x, at.y) });
             return true;
         }
 
+        bool NearRuin(Vector2 at, float reach)
+        {
+            foreach (var b in _buildings) if (b.Ruined && b.Ground.Distance(at) < reach) return true;
+            return false;
+        }
+
         void LayProps(int count)
         {
             int placed = 0;
+            // D'abord un tas au pied de chaque ruine, s'il y a la place.
+            foreach (var b in _buildings)
+                for (int i = 0; b.Ruined && i < 3; i++)
+                {
+                    int side = _rng.Int(0, 3);
+                    float out_ = WallGap + CityProp.HalfSize(PropKind.Rubble).y + 0.1f, s = _rng.Range(-0.7f, 0.7f);
+                    var local = side < 2 ? new Vector3(s * b.Ground.Half.x, 0f, (side == 0 ? -1f : 1f) * (b.Ground.Half.y + out_)) : new Vector3((side == 2 ? -1f : 1f) * (b.Ground.Half.x + out_), 0f, s * b.Ground.Half.y);
+                    var at = b.ToCity(local);
+                    if (!TryProp(PropKind.Rubble, new Vector2(at.x, at.z), b.Ground.Yaw + (side < 2 ? 0f : 90f))) continue;
+                    placed++;
+                    break;
+                }
             for (int tries = 0; placed < count && tries < count * 8; tries++)
             {
                 bool street = Paved && _streets.Count > 0 && _rng.Chance(0.4f);

@@ -90,7 +90,6 @@ namespace VRFPS.Urban
                 case CityMat.Concrete when p.Indoor && Mathf.Abs(s.y - 0.28f) < 0.001f && s.x < 0.35f: return CityPart.Step;
                 case CityMat.Hay when p.Shape == CityShape.Box && s.y > 0.8f && s.x > 1f: inset = 0.16f; return CityPart.Bale;
                 case CityMat.Bark when s.x > 2f && !p.Indoor: inset = 0.24f; return CityPart.Trunk;
-                case CityMat.Rubble when tumbled && s.x > 2f: return CityPart.Heap;
                 case CityMat.Rubble when p.Shape == CityShape.Taper:
                 case CityMat.Rubble when tumbled:
                 case CityMat.Brick when tumbled:
@@ -159,6 +158,8 @@ namespace VRFPS.Urban
 
         static bool Flush(CityPart p) => p == CityPart.Kerb || p == CityPart.Course || p == CityPart.Coping || p == CityPart.Skirt;
 
+        static bool Fallen(CityPart p) => p == CityPart.Masonry || p == CityPart.Masonry2 || p == CityPart.Slab;
+
         /// <summary>Forme simple qui tient dans le modèle.</summary>
         static bool Simple(in CityPiece p, out CityPiece plain)
         {
@@ -185,6 +186,7 @@ namespace VRFPS.Urban
         {
             int first = b.V.Count;
             Vector3 size = piece.Size, model = e.Size, margin = e.Margin;
+            bool fallen = Fallen(piece.Part);
             for (int i = 0; i < sub.V.Length; i++)
             {
                 Vector3 v = sub.V[i], n = sub.N[i];
@@ -192,6 +194,13 @@ namespace VRFPS.Urban
                 if (piece.Mirror) { v.x = -v.x; n.x = -n.x; }
                 var at = piece.Center + own * v;
                 // Quart de tour des façades de côté : l'axe de la facette tourne avec la pièce.
+                if (fallen)
+                {
+                    // Morceau tombé : ses rangs de briques sont tombés avec lui.
+                    int a = sub.Axis[i], along = a == 0 ? 2 : 0;
+                    Vertex(b, origin + turn * at, turn * (own * n), turn * (own * Axes[along]), new Vector2(v[along], v[a == 1 ? 2 : 1]));
+                    continue;
+                }
                 var way = own * Axes[sub.Axis[i]];
                 float x = Mathf.Abs(way.x), y = Mathf.Abs(way.y), z = Mathf.Abs(way.z);
                 int k = x > y && x > z ? 0 : y > z ? 1 : 2, u = k == 0 ? 2 : 0;
@@ -436,7 +445,7 @@ namespace VRFPS.Urban
             foreach (var p in pieces)
             {
                 if (!p.Solid) continue;
-                if (p.Euler == Vector3.zero && p.Shape == CityShape.Box)
+                if (p.Euler == Vector3.zero && (p.Shape == CityShape.Box || p.Shape == CityShape.Kit))
                 {
                     var box = go.AddComponent<BoxCollider>();
                     box.center = p.Center;
@@ -447,7 +456,7 @@ namespace VRFPS.Urban
                 part.SetParent(go.transform, false);
                 part.localPosition = p.Center;
                 part.localRotation = Quaternion.Euler(p.Euler);
-                if (p.Shape == CityShape.Box) part.gameObject.AddComponent<BoxCollider>().size = p.Size;
+                if (p.Shape == CityShape.Box || p.Shape == CityShape.Kit) part.gameObject.AddComponent<BoxCollider>().size = p.Size;
                 else
                 {
                     part.localScale = p.Size;

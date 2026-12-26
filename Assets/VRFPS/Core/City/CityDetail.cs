@@ -240,8 +240,21 @@ namespace VRFPS.Core
         }
 
         /// <summary>Ce que les gens accrochent : paraboles, jardinières, linge, stores, compteurs, affiches, câbles.</summary>
+        /// <summary>Éboulis au pied des murs d'une ruine, jamais devant une ouverture basse.</summary>
+        void Debris()
+        {
+            foreach (var w in _b.Walls)
+            {
+                if (w.y0 > 0.05f) continue;
+                float wide = _rng.Range(1.3f, 2.4f), room = w.s1 - w.s0 - wide, high = _rng.Range(0.45f, 0.8f), at = w.s0 + _rng.Range(0f, Mathf.Max(0f, room));
+                if (!_rng.Chance(0.55f) || room < 0f || Doors(w.side).Exists(o => at < o.At + o.Width * 0.5f + 0.3f && at + wide > o.At - o.Width * 0.5f - 0.3f)) continue;
+                Kit(w.side, CityPart.Scree, CityMat.Rubble, at, at + wide, -0.05f - high * 0.17f, -0.05f + high * 0.83f, 0f, 0.95f, fine: false, mirror: _rng.Chance(0.5f));
+            }
+        }
+
         void Extras()
         {
+            if (_b.Ruined) Debris();
             if (_b.Kind == BuildingKind.Hangar || _b.Ruined) return;
             bool house = _b.Kind == BuildingKind.House, block = _b.Kind == BuildingKind.Block;
             float h = _b.StoreyHeight, top = _b.Storeys * h;
@@ -561,6 +574,12 @@ namespace VRFPS.Core
                     {
                         float up = w.Center.y + w.Size.y * 0.5f;
                         d.Box(w.Mat, w.Center.x - w.Size.x * 0.5f, w.Center.x + w.Size.x * 0.5f, up - 0.03f, up + d._rng.Range(0.16f, 0.32f), w.Center.z - w.Size.z * 0.5f, w.Center.z + w.Size.z * 0.5f, shape: CityShape.Kit, part: CityPart.Jagged);
+                    }
+                    // Ce qui est tombé du haut, des deux côtés.
+                    for (int i = 0; i < 2; i++)
+                    {
+                        float x = d._rng.Range(-1f, 1f), wide = d._rng.Range(1.5f, 2.4f);
+                        d._out.Add(new CityPiece(CityMat.Rubble, new Vector3(x, 0.17f, i == 0 ? -0.55f : 0.55f), new Vector3(wide, 0.55f, 0.85f), new Vector3(0f, i * 180f, 0f), solid: false, shape: CityShape.Kit, part: CityPart.Scree));
                     }
                     break;
                 case PropKind.Crates:
