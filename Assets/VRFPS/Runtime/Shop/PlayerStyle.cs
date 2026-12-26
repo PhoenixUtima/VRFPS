@@ -12,11 +12,11 @@ namespace VRFPS.Shop
         public const int Weapons = 8;
         /// <summary>0 : celui de tout le monde ; sinon sa place dans <see cref="ShopRules.All"/>, plus un.</summary>
         public byte Kit;
-        uint _p0, _p1, _p2, _p3, _p4, _p5, _p6, _p7;
+        ulong _p0, _p1, _p2, _p3, _p4, _p5, _p6, _p7;
 
         public PaintJob this[int weapon]
         {
-            get => new PaintJob(weapon switch { 0 => _p0, 1 => _p1, 2 => _p2, 3 => _p3, 4 => _p4, 5 => _p5, 6 => _p6, 7 => _p7, _ => 0u });
+            get => new PaintJob(weapon switch { 0 => _p0, 1 => _p1, 2 => _p2, 3 => _p3, 4 => _p4, 5 => _p5, 6 => _p6, 7 => _p7, _ => 0ul });
             set
             {
                 switch (weapon)
@@ -50,7 +50,7 @@ namespace VRFPS.Shop
             return true;
         }
         public override bool Equals(object o) => o is StyleNet s && Equals(s);
-        public override int GetHashCode() => Kit ^ (int)_p0 ^ (int)_p1;
+        public override int GetHashCode() => Kit ^ _p0.GetHashCode() ^ _p1.GetHashCode();
     }
 
     /// <summary>

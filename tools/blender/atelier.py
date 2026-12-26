@@ -510,7 +510,7 @@ class Look:
 
 # edge : largeur d'usure ; round : arrondi vu dans le relief ; ao : portée des creux sales ; dust : teinte ajoutée par la poussière.
 # zoom : échelle des taches et des rayures (1 pour une arme, 0,06 pour un meuble).
-# Matières que la peinture du magasin peut couvrir (masque bleu) ; vide : objet qui ne se peint pas. Canon, vis, commandes, caoutchouc et plaquettes restent nus.
+# Matières que la peinture du magasin peut couvrir (masque bleu) ; vide : objet qui ne se peint pas. Canon, vis, commandes et caoutchouc restent nus ; les plaquettes ont leur zone, « Poignée ».
 PAINTED = set()
 ATELIER = dict(zoom=1.0, edge=0.0011, round=0.0006, ao=0.012, dust=(0.010, 0.0085, 0.0065))
 

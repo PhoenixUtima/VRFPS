@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -112,6 +113,26 @@ namespace VRFPS.Tests
             Assert.That(ShopRules.Earned(8, 0, true, 400f), Is.InRange(100, 180));
             Assert.That(ShopRules.Earned(2, 0, false, 400f), Is.InRange(30, 60), "perdre rapporte aussi");
             Assert.AreEqual(ShopRules.MostPerMatch, ShopRules.Earned(200, 10, true, 4000f));
+        }
+
+        /// <summary>Une progression d'avant la zone « Poignée » : rien ne change sur l'arme, et la suite garde les deux.</summary>
+        [Test]
+        public void OldPaints_KeepTheirGrip_AndTheNewOneIsSaved()
+        {
+            var p = new Progress();
+            p.SetPaint("Rifle", new PaintJob().With(PaintZone.Body, 8, 3).With(PaintZone.Magazine, 18, 1));
+            var lines = p.Write().Replace("poignee=Rifle:0\n", "");
+            lines = lines.Substring(0, lines.LastIndexOf("fin=", StringComparison.Ordinal));
+            uint sum = 2166136261;
+            foreach (char c in lines) unchecked { sum = (sum ^ c) * 16777619; }
+            var old = Progress.Read(lines + "fin=" + sum + "\n");
+            var job = old.Paint("Rifle");
+            Assert.AreEqual((8, 3, 18, 1), (job.Color(PaintZone.Grip), job.Pattern(PaintZone.Grip), job.Color(PaintZone.Magazine), job.Pattern(PaintZone.Magazine)));
+            old.SetPaint("Rifle", job.With(PaintZone.Grip, 0, 0));
+            old.SetPaint("Pistol", new PaintJob().With(PaintZone.Grip, 5, 2));
+            var again = Progress.Read(old.Write());
+            Assert.AreEqual((0, 8), (again.Paint("Rifle").Color(PaintZone.Grip), again.Paint("Rifle").Color(PaintZone.Body)), "remise d'origine, elle le reste");
+            Assert.AreEqual((5, 2, 0), (again.Paint("Pistol").Color(PaintZone.Grip), again.Paint("Pistol").Pattern(PaintZone.Grip), again.Paint("Pistol").Color(PaintZone.Body)));
         }
 
         [Test]

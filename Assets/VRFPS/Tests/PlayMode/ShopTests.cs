@@ -96,7 +96,7 @@ namespace VRFPS.Tests
             {
                 foreach (var g in ShopRules.All) p.Buy(g.Id, 0);
                 p.SetPaint("Rifle", new PaintJob().With(PaintZone.Body, 8, 1).With(PaintZone.Guard, 3, 3).With(PaintZone.Stock, 5, 0).With(PaintZone.Magazine, 18, 0));
-                p.SetPaint("Pistol", new PaintJob().With(PaintZone.Body, 12, 4));
+                p.SetPaint("Pistol", new PaintJob().With(PaintZone.Body, 12, 4).With(PaintZone.Grip, 5, 1));
                 return true;
             });
             shop.BenchScreen.Press("<");
@@ -165,7 +165,11 @@ namespace VRFPS.Tests
             for (int i = 0; i < 6; i++)
             {
                 Page.Press(">");
+                Page.Press("Corps");
+                Page.Press("Tigre");
+                Page.Press("Poignée");
                 Page.Press("Taches");
+                Assert.AreNotEqual(0, ProgressFile.Now.Paint(ShopRoom.Current.Weapon.ToString()).Color(PaintZone.Grip), "poignée peinte");
                 yield return new WaitForSeconds(0.2f);
                 Shoot("plat-peinture-" + i);
             }

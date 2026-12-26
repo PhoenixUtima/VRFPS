@@ -162,10 +162,11 @@ namespace VRFPS.Shop
             s.Add(new Vector2(-x + 0.13f, y - 0.11f), new Vector2(0.18f, 0.13f), 0.8f, () => "<", () => false, () => Next(-1));
             s.Add(new Vector2(x - 0.13f, y - 0.11f), new Vector2(0.18f, 0.13f), 0.8f, () => ">", () => false, () => Next(1));
             s.Words(new Vector2(0f, y - 0.11f), new Vector2(1.25f, 0.13f), 0.85f, () => WeaponCatalog.Get(_weapon).DisplayName, PanelKit.Accent, style: FontStyles.Bold);
+            float wide = (BenchSize.x - 0.06f) / PaintJob.Zones;
             for (int z = 0; z < PaintJob.Zones; z++)
             {
                 var zone = (PaintZone)z;
-                s.Add(new Vector2(-x + 0.24f + z * 0.44f, y - 0.29f), new Vector2(0.42f, 0.12f), 0.55f, () => ShopRules.ZoneName(zone), () => _zone == zone, () => _zone = zone);
+                s.Add(new Vector2(-x + 0.03f + (z + 0.5f) * wide, y - 0.29f), new Vector2(wide - 0.015f, 0.12f), 0.5f, () => ShopRules.ZoneName(zone), () => _zone == zone, () => _zone = zone);
             }
             // Teintes : une case de sa couleur, la choisie marquée ; pas encore à lui : son prix se demande en appuyant.
             const int across = 10;

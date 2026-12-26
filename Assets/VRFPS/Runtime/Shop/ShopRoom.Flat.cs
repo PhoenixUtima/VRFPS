@@ -155,11 +155,11 @@ namespace VRFPS.Shop
             s.Add(new Vector2(-x + 0.065f, y - 0.06f), new Vector2(0.10f, 0.09f), 0.6f, () => "<", () => false, () => Next(-1));
             s.Add(new Vector2(x - 0.065f, y - 0.06f), new Vector2(0.10f, 0.09f), 0.6f, () => ">", () => false, () => Next(1));
             s.Words(new Vector2(0f, y - 0.06f), new Vector2(w - 0.26f, 0.08f), 0.44f, () => WeaponCatalog.Get(_weapon).DisplayName, PanelKit.Accent, style: FontStyles.Bold);
-            float quarter = (w - 0.03f) / PaintJob.Zones;
+            float part = (w - 0.03f) / PaintJob.Zones;
             for (int z = 0; z < PaintJob.Zones; z++)
             {
                 var zone = (PaintZone)z;
-                s.Add(new Vector2(-x + 0.015f + (z + 0.5f) * quarter, y - 0.155f), new Vector2(quarter - 0.01f, 0.08f), 0.32f, () => ShopRules.ZoneName(zone), () => _zone == zone, () => _zone = zone);
+                s.Add(new Vector2(-x + 0.015f + (z + 0.5f) * part, y - 0.155f), new Vector2(part - 0.006f, 0.08f), 0.255f, () => ShopRules.ZoneName(zone), () => _zone == zone, () => _zone = zone);
             }
             const int across = 7;
             float cell = (w - 0.03f) / across;

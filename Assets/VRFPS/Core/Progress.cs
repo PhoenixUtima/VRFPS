@@ -5,16 +5,16 @@ using System.Text;
 
 namespace VRFPS.Core
 {
-    /// <summary>Zones d'une arme qui se peignent.</summary>
-    public enum PaintZone : byte { Body, Guard, Stock, Magazine }
+    /// <summary>Zones d'une arme qui se peignent. Toujours ajouter à la fin.</summary>
+    public enum PaintZone : byte { Body, Guard, Stock, Magazine, Grip }
 
     /// <summary>Peinture d'une arme : une teinte et un motif par zone. Tient dans un nombre, qui passe sur le réseau. 0 : d'origine.</summary>
     public readonly struct PaintJob : IEquatable<PaintJob>
     {
-        public const int Zones = 4;
+        public const int Zones = 5;
         /// <summary>Un octet par zone : teinte sur 5 bits (0 : d'origine), motif sur 3.</summary>
-        public readonly uint Raw;
-        public PaintJob(uint raw) => Raw = raw;
+        public readonly ulong Raw;
+        public PaintJob(ulong raw) => Raw = raw;
 
         public int Color(PaintZone z) => (int)(Raw >> ((int)z * 8)) & 31;
         public int Pattern(PaintZone z) => (int)(Raw >> ((int)z * 8 + 5)) & 7;
@@ -23,13 +23,13 @@ namespace VRFPS.Core
         public PaintJob With(PaintZone z, int color, int pattern)
         {
             int shift = (int)z * 8;
-            uint one = color <= 0 ? 0u : (uint)((color & 31) | ((pattern & 7) << 5));
-            return new PaintJob((Raw & ~(255u << shift)) | (one << shift));
+            ulong one = color <= 0 ? 0ul : (ulong)((color & 31) | ((pattern & 7) << 5));
+            return new PaintJob((Raw & ~(255ul << shift)) | (one << shift));
         }
 
         public bool Equals(PaintJob o) => Raw == o.Raw;
         public override bool Equals(object o) => o is PaintJob p && Equals(p);
-        public override int GetHashCode() => (int)Raw;
+        public override int GetHashCode() => Raw.GetHashCode();
     }
 
     /// <summary>
@@ -44,7 +44,7 @@ namespace VRFPS.Core
         public const int MostPoints = 9999999;
 
         readonly SortedSet<string> _owned = new SortedSet<string>(StringComparer.Ordinal);
-        readonly SortedDictionary<string, uint> _paints = new SortedDictionary<string, uint>(StringComparer.Ordinal);
+        readonly SortedDictionary<string, ulong> _paints = new SortedDictionary<string, ulong>(StringComparer.Ordinal);
         readonly List<string> _unknown = new List<string>();
 
         public int Points { get; private set; }
@@ -82,7 +82,7 @@ namespace VRFPS.Core
         }
 
         /// <summary>Les armes sont rangées par nom : leur ordre peut changer d'une version à l'autre.</summary>
-        public PaintJob Paint(string weapon) => new PaintJob(_paints.TryGetValue(weapon, out var raw) ? raw : 0u);
+        public PaintJob Paint(string weapon) => new PaintJob(_paints.TryGetValue(weapon, out var raw) ? raw : 0ul);
 
         public void SetPaint(string weapon, PaintJob job)
         {
@@ -100,7 +100,9 @@ namespace VRFPS.Core
             Line(b, "parties", Matches);
             if (Kit != "") b.Append("depart=").Append(Kit).Append('\n');
             foreach (var id in _owned) b.Append("achat=").Append(id).Append('\n');
-            foreach (var p in _paints) b.Append("peinture=").Append(p.Key).Append(':').Append(p.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            // Les quatre premières zones comme avant, la poignée sur sa ligne : une version plus ancienne relit les siennes et garde l'autre.
+            foreach (var p in _paints) b.Append("peinture=").Append(p.Key).Append(':').Append(((uint)p.Value).ToString(CultureInfo.InvariantCulture)).Append('\n');
+            foreach (var p in _paints) b.Append("poignee=").Append(p.Key).Append(':').Append((p.Value >> 32).ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (var l in _unknown) b.Append(l).Append('\n');
             uint sum = Sum(b.ToString()); // avant d'écrire la dernière ligne
             return b.Append("fin=").Append(sum.ToString(CultureInfo.InvariantCulture)).Append('\n').ToString();
@@ -127,6 +129,7 @@ namespace VRFPS.Core
             if (!uint.TryParse(text.Substring(end + 5).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out uint sum) || sum != Sum(body)) return null;
             var p = new Progress();
             bool first = true;
+            var grips = new Dictionary<string, uint>(StringComparer.Ordinal);
             foreach (var line in body.Split('\n'))
             {
                 if (first) { first = false; continue; }
@@ -142,14 +145,31 @@ namespace VRFPS.Core
                     case "depart": p.Kit = value; break;
                     case "achat": if (value != "") p._owned.Add(value); break;
                     case "peinture":
-                        int at = value.LastIndexOf(':');
-                        if (at > 0 && uint.TryParse(value.Substring(at + 1), NumberStyles.None, CultureInfo.InvariantCulture, out uint raw)) p._paints[value.Substring(0, at)] = raw;
+                        if (Coat(value, out var gun, out uint raw)) p._paints[gun] = raw;
+                        break;
+                    case "poignee":
+                        if (Coat(value, out gun, out raw)) grips[gun] = raw & 255u;
                         break;
                     default: p._unknown.Add(line); break;
                 }
             }
+            // Peinte avant que la poignée ait sa zone : elle faisait partie du corps, elle en garde la peinture.
+            foreach (var gun in new List<string>(p._paints.Keys))
+            {
+                ulong grip = grips.TryGetValue(gun, out uint own) ? own : p._paints[gun] & 255ul;
+                if ((p._paints[gun] |= grip << 32) == 0) p._paints.Remove(gun);
+            }
             foreach (var (id, price) in ShopRules.Refunded) if (p._owned.Remove(id)) p.Points = Math.Min(MostPoints, p.Points + price);
             return p;
+        }
+
+        /// <summary>« arme:nombre ».</summary>
+        static bool Coat(string value, out string gun, out uint raw)
+        {
+            int at = value.LastIndexOf(':');
+            gun = at > 0 ? value.Substring(0, at) : "";
+            raw = 0;
+            return at > 0 && uint.TryParse(value.Substring(at + 1), NumberStyles.None, CultureInfo.InvariantCulture, out raw);
         }
 
         static int Number(string s) => int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? Math.Min(n, MostPoints) : 0;

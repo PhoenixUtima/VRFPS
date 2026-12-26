@@ -1,6 +1,6 @@
 // Peinture d'arme : redessine l'arme par-dessus elle-même, là où une zone est peinte. L'arme d'origine et ses matières ne changent pas.
 // La peinture suit la matière cuite de l'arme : même relief, mêmes creux. Son masque (bleu, tools/blender « PAINTED ») dit ce qui se peint :
-// canon, vis, commandes, plaquettes, caoutchouc, marquages et arêtes usées restent nus, comme sur une arme peinte au pistolet.
+// canon, vis, commandes, caoutchouc, marquages et arêtes usées restent nus, comme sur une arme peinte au pistolet.
 // Le motif se calcule dans le repère de l'arme (z vers la bouche) : zones coupées par _Cuts, projeté selon la face.
 Shader "VRFPS/WeaponPaint"
 {
@@ -40,8 +40,9 @@ Shader "VRFPS/WeaponPaint"
                 float4 _Cuts;
                 float _Whole;
                 float4x4 _ToWeapon;   // du monde au repère de l'arme
-                float4 _Paint0, _Paint1, _Paint2, _Paint3; // rgb : teinte ; a : 0 d'origine, sinon 1 + motif
+                float4 _Paint0, _Paint1, _Paint2, _Paint3, _Paint4; // rgb : teinte ; a : 0 d'origine, sinon 1 + motif
                 float4 _Metals;
+                float _GripMetal;
             CBUFFER_END
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
@@ -103,12 +104,15 @@ Shader "VRFPS/WeaponPaint"
                 return float3(0, 0, smoothstep(0.38, 0.44, worn));
             }
 
+            // Poignée : la même place sur toutes les armes, l'origine de l'arme est dans la paume (tools/blender/armes.py, pistol_grip).
+            bool onGrip(float3 at) { return at.y < 0.024 && at.z > -0.060 && at.z < 0.0150 + at.y * 0.25; }
+
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                float zone = _Whole >= 0.0 ? _Whole : i.at.z < _Cuts.x ? 2.0 : i.at.z > _Cuts.y ? 1.0 : 0.0;
-                float4 paint = zone < 0.5 ? _Paint0 : zone < 1.5 ? _Paint1 : zone < 2.5 ? _Paint2 : _Paint3;
-                float metal = zone < 0.5 ? _Metals.x : zone < 1.5 ? _Metals.y : zone < 2.5 ? _Metals.z : _Metals.w;
+                float zone = _Whole >= 0.0 ? _Whole : onGrip(i.at) ? 4.0 : i.at.z < _Cuts.x ? 2.0 : i.at.z > _Cuts.y ? 1.0 : 0.0;
+                float4 paint = zone < 0.5 ? _Paint0 : zone < 1.5 ? _Paint1 : zone < 2.5 ? _Paint2 : zone < 3.5 ? _Paint3 : _Paint4;
+                float metal = zone < 0.5 ? _Metals.x : zone < 1.5 ? _Metals.y : zone < 2.5 ? _Metals.z : zone < 3.5 ? _Metals.w : _GripMetal;
                 half4 mask = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, i.uvFog.xy);
                 float3 face = abs(i.facing);
                 float2 flat = face.x > face.y && face.x > face.z ? i.at.zy : face.y > face.z ? i.at.zx + 3.7 : i.at.xy + 7.1;

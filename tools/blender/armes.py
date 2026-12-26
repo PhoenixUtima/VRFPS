@@ -778,7 +778,7 @@ def build(name, trial):
     global ID
     ID = name
     clean()
-    atelier.PAINTED = {'metal', 'metal2', 'poly', 'tan', 'od', 'noyer.y', 'noyer.z'} | ({'steel'} if name not in MARKS or not MARKS[name] else set())
+    atelier.PAINTED = {'metal', 'metal2', 'poly', 'tan', 'od', 'grip', 'griptan', 'gripod', 'noyer.y', 'noyer.z'} | ({'steel'} if name not in MARKS or not MARKS[name] else set())
     MODELS[name]()
     if name in ('Rifle556', 'RifleDrum', 'RifleShort', 'Smg9', 'Pistol9', 'Sniper308'):
         make('Chargeur_' + name, 1024, bake_it=not trial, views=[dict(yaw=25, pitch=18), dict(yaw=-140, pitch=30)])

@@ -113,7 +113,7 @@ namespace VRFPS.Core
         public static byte PackOf(int c) => Colors[Mathf.Clamp(c, 0, Colors.Length - 1)].pack;
         public static float Metal(int c) => Colors[Mathf.Clamp(c, 0, Colors.Length - 1)].metal;
         public static string PatternName(int p) => Patterns[Mathf.Clamp(p, 0, Patterns.Length - 1)];
-        public static string ZoneName(PaintZone z) => z switch { PaintZone.Body => "Corps", PaintZone.Guard => "Avant", PaintZone.Stock => "Crosse", _ => "Chargeur" };
+        public static string ZoneName(PaintZone z) => z switch { PaintZone.Body => "Corps", PaintZone.Guard => "Avant", PaintZone.Stock => "Crosse", PaintZone.Grip => "Poignée", _ => "Chargeur" };
 
         static bool Has(Progress p, GoodsKind kind, int what)
         {

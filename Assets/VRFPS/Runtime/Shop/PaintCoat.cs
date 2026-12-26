@@ -12,8 +12,8 @@ namespace VRFPS.Shop
     /// </summary>
     public sealed class PaintCoat : MonoBehaviour
     {
-        static readonly int ToWeapon = Shader.PropertyToID("_ToWeapon"), Cuts = Shader.PropertyToID("_Cuts"), Whole = Shader.PropertyToID("_Whole"), Metals = Shader.PropertyToID("_Metals");
-        static readonly int[] Paints = { Shader.PropertyToID("_Paint0"), Shader.PropertyToID("_Paint1"), Shader.PropertyToID("_Paint2"), Shader.PropertyToID("_Paint3") };
+        static readonly int ToWeapon = Shader.PropertyToID("_ToWeapon"), Cuts = Shader.PropertyToID("_Cuts"), Whole = Shader.PropertyToID("_Whole"), Metals = Shader.PropertyToID("_Metals"), GripMetal = Shader.PropertyToID("_GripMetal");
+        static readonly int[] Paints = { Shader.PropertyToID("_Paint0"), Shader.PropertyToID("_Paint1"), Shader.PropertyToID("_Paint2"), Shader.PropertyToID("_Paint3"), Shader.PropertyToID("_Paint4") };
         static Shader s_shader;
 
         WeaponView _view;
@@ -90,9 +90,10 @@ namespace VRFPS.Shop
             return false;
         }
 
-        /// <summary>Ni l'éclair du tir, ni les repères lumineux, ni la balle dans la chambre.</summary>
+        /// <summary>Ni l'éclair du tir, ni les repères lumineux, ni la balle dans la chambre, ni la bande transparente des chargeurs.</summary>
         bool Skips(Transform t)
         {
+            if (t.TryGetComponent(out MagazineWindow _)) return true;
             if (_view.MuzzleFlash && t.IsChildOf(_view.MuzzleFlash.transform)) return true;
             if (_view.MagWellGlow && t.IsChildOf(_view.MagWellGlow.transform)) return true;
             if (_view.ChamberRound && t.IsChildOf(_view.ChamberRound.transform)) return true;
@@ -109,7 +110,7 @@ namespace VRFPS.Shop
                 var paint = (Vector4)ShopRules.ColorOf(c).linear;
                 paint.w = c == 0 ? 0f : 1f + job.Pattern((PaintZone)z);
                 foreach (var look in _looks.Values) look.SetVector(Paints[z], paint);
-                metals[z] = ShopRules.Metal(c);
+                if (z < 4) metals[z] = ShopRules.Metal(c); else foreach (var look in _looks.Values) look.SetFloat(GripMetal, ShopRules.Metal(c));
             }
             foreach (var look in _looks.Values) look.SetVector(Metals, metals);
         }
