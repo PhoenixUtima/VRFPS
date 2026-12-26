@@ -193,6 +193,10 @@ namespace VRFPS.Net
             }
             host.Open();
             yield return EnterCity(nm);
+            // « -magasin 0|1|2 » : droit à cette page (essais du jeu construit).
+            var args = System.Environment.GetCommandLineArgs();
+            int page = System.Array.IndexOf(args, "-magasin");
+            if (page >= 0) { request.Shop = true; if (page + 1 < args.Length && byte.TryParse(args[page + 1], out byte wanted)) Shop.ShopRoom.FirstPage = (Shop.ShopPage)(wanted % 3); }
             if (request.Shop && Shop.ShopRoom.Current)
             {
                 Settle(new Pose(Shop.ShopRoom.Current.Entry.position, Shop.ShopRoom.Current.Entry.rotation));

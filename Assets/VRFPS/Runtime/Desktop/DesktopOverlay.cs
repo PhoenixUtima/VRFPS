@@ -135,7 +135,7 @@ namespace VRFPS.Desktop
             _small.fontSize = Mathf.RoundToInt(unit * (TouchControls.Wanted ? 0.55f : 0.72f));
             float wide = _small.fontSize * 12.5f, dot = _small.fontSize * 0.6f;
             var safe = Screen.safeArea;
-            float x = TouchControls.Wanted ? safe.xMin + 0.34f * safe.height : w - wide - unit * 2f, y = unit * (TouchControls.Wanted ? 0.5f : 1.5f);
+            float x = TouchControls.Wanted ? safe.xMin + 0.60f * safe.height : w - wide - unit * 2f, y = unit * (TouchControls.Wanted ? 0.5f : 1.5f);
             if (now.Millisecond < 600) Fill(new Rect(x - dot * 1.7f, y + _small.fontSize * 0.42f, dot, dot), new Color(0.9f, 0.08f, 0.05f, 0.95f));
             Label(new Rect(x, y, wide, unit * 2.4f), _stamp, _small);
         }

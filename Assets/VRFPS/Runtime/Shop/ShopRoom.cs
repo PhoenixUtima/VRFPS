@@ -61,7 +61,7 @@ namespace VRFPS.Shop
             var me = PlayerAvatar.Local;
             if (!me || !me.Head || (me.Head.position - transform.position).sqrMagnitude > Near * Near) return;
             if (!CounterScreen) Build();
-            if (OpenOnArrival && !LoadingScreen.Covering && FlatMenu.Current) { OpenOnArrival = false; OpenFlat(ShopPage.Goods); }
+            if (OpenOnArrival && !LoadingScreen.Covering && FlatMenu.Current) { OpenOnArrival = false; OpenFlat(FirstPage); }
             if (_view) _view.transform.parent.Rotate(0f, 22f * Time.deltaTime, 0f, Space.Self);
             if (Time.time < _next) return;
             _next = Time.time + 0.25f;

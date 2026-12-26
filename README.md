@@ -8,12 +8,12 @@ Version du code : **0.6.1**. Les versions à installer sont dans les [publicatio
 ## Le jeu
 
 - **Sept armes** : pistolet, pistolet-mitrailleur, fusil d'assaut, carabine courte, fusil semi-automatique, fusil à pompe, fusil de précision.
-  Chargeurs, culasse, pompe et verrou se manœuvrent pour de vrai ; la carabine et le semi-automatique s'achètent au magasin.
+  Chargeurs, culasse, pompe et verrou se manœuvrent pour de vrai.
 - **À monter dessus** : point rouge, holo, lunettes ×4 et ×8, vision nocturne, thermique, silencieux, lampe, laser.
 - **Équipement** : grenade, fumigène, bandages, plaques, planches à clouer aux portes et aux fenêtres, sac.
 - **Villes** : une nouvelle à chaque partie (clairière, hameau, bourg ou ville dense), où l'on entre dans les bâtiments. Portes et fenêtres s'ouvrent
   et se cassent, les meubles se poussent et se renversent. Beau temps, pluie, brouillard ou orage.
-- **Magasin** : les points gagnés en jouant paient armes, tenues et peintures.
+- **Magasin** : les points gagnés en jouant paient des peintures ; armes et équipements de départ sont gratuits pour tous.
 - **Voix de proximité**, micro éteint au départ.
 
 | Mode | But |

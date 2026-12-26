@@ -23,6 +23,7 @@ namespace VRFPS.Shop
     {
         /// <summary>Venu du menu : la page s'ouvre toute seule en arrivant.</summary>
         public static bool OpenOnArrival;
+        public static ShopPage FirstPage;
 
         const float Gap = 0.02f, BarHeight = 0.105f, Top = 0.365f, Bottom = -0.485f;
         static readonly string[] PageNames = { "ÉQUIPEMENT", "PEINTURE", "TENUE" };
@@ -30,6 +31,7 @@ namespace VRFPS.Shop
         ShopPage _page;
         readonly List<ShopScreen> _flat = new List<ShopScreen>();
         WeaponView _shown;
+        float _halfLong;
         FighterPuppet _model;
         Transform _turning;
         Vector2 _turn;
@@ -194,6 +196,7 @@ namespace VRFPS.Shop
             var box = WeaponDisplay.LocalBounds(_shown);
             _shown.transform.localPosition = -box.center;
             holder.localScale = Vector3.one * Mathf.Min(_room * 0.94f / box.size.z, 0.62f / box.size.y);
+            _halfLong = holder.localScale.z * box.size.z * 0.5f;
             _turning.localPosition = new Vector3(_middle, (Top + Bottom) * 0.5f, 0f);
             PaintCoat.Set(_shown, Job);
         }
@@ -260,6 +263,10 @@ namespace VRFPS.Shop
             {
                 _turning.localRotation = Quaternion.Euler(-_turn.y, 0f, 0f) * Quaternion.Euler(0f, _turn.x, 0f);
                 _turning.localScale = Vector3.one * _zoom;
+                // Reculée d'autant que son bout avance vers l'œil : elle ne déborde pas de sa place en tournant.
+                var at = _turning.localPosition;
+                at.z = _halfLong * Mathf.Abs((_turning.localRotation * Vector3.forward).z);
+                _turning.localPosition = at;
                 return;
             }
             if (_model == null) return;
