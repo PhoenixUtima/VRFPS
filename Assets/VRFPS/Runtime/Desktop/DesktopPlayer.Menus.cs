@@ -13,7 +13,6 @@ namespace VRFPS.Desktop
             Arms[0] = Arms[1] = null;
             Move = Vector2.zero;
             Fire = FireOther = Aim = Sprint = false;
-            Throw = null;
             Care = null;
             Raising = Nailing = false;
             Peek = 0;

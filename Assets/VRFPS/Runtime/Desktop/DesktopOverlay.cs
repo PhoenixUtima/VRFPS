@@ -47,14 +47,14 @@ namespace VRFPS.Desktop
             // Au doigt, la règle prend le haut : la date descend dessous, sauf quand c'est la règle qui descend sous les boutons.
             if (Preferences.Film && !Player.Pointing) ShowStamp(w, h, unit, TouchControls.Wanted && compass && !_compass.Lowered ? _compass.Bottom + unit * 0.3f : unit * (TouchControls.Wanted ? 0.5f : 1.5f));
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
-            if (Player.Toast == null && Player.CanRaise) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("relever"), _center); }
+            if (Player.Toast == null && Player.InThrow.HasValue) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), Player.PinOut ? KeyMap.NameOf(Core.GameKey.Fire) + "  lancer" : KeyMap.NameOf(Core.GameKey.Aim) + "  goupille", _center); }
+            else if (Player.Toast == null && Player.CanRaise) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("relever"), _center); }
             else if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? Player.TakeWhat : PressTo(Player.TakeWhat), _center);
             else if (Player.Toast == null && Player.AimedScreen) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "OUVRIR" : PressTo("ouvrir"), _center);
             else if (Player.Toast == null && !TouchControls.Wanted && Player.DoorHint is string door) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo(door), _center);
             else if (Player.Toast == null && !TouchControls.Wanted && !Player.Nailing && Player.CanNail) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("clouer"), _center);
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
             if (!Player.Frozen && Player.WeaponLine is string weapon) _compass.Strong(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, unit, true, 32f);
-            if (!Player.Frozen && !TouchControls.Wanted && !Weapons.PlayerGrenades.Endless) ShowGrenades(w, h, unit);
             if (!Player.Frozen) ShowHealth(w, h, unit);
             if (Player.Bagging) ShowBag(w, h, unit);
             else if (Player.Inspecting) ShowInspect(w, h);
@@ -117,21 +117,6 @@ namespace VRFPS.Desktop
                 _careLine = (bandages > 0 ? $"Bandage {bandages}   " : "") + (plates > 0 ? $"Plaque {plates}   " : "") + (planks > 0 ? $"Planche {planks}" : "");
             }
             if (!Weapons.PlayerGrenades.Endless && _careLine.Length > 0) _compass.Strong(new Rect(x, y - unit * (armor > 0f ? 2.3f : 1.8f), w * 0.3f, unit * 1.5f), _careLine, unit, false, 17f);
-        }
-
-        int _carried = -1;
-        string _carriedLine;
-
-        /// <summary>Ce qui reste au plastron, en bas à gauche ; au doigt, ce sont les boutons qui le disent.</summary>
-        void ShowGrenades(float w, float h, float unit)
-        {
-            int frag = Player.GrenadesLeft(Core.GrenadeKind.Frag), smoke = Player.GrenadesLeft(Core.GrenadeKind.Smoke);
-            if (frag * 16 + smoke != _carried)
-            {
-                _carried = frag * 16 + smoke;
-                _carriedLine = (frag > 0 ? $"Grenade {frag}   " : "") + (smoke > 0 ? $"Fumigène {smoke}" : "");
-            }
-            if (_carriedLine.Length > 0) _compass.Strong(new Rect(unit * 2f, h - unit * 2f, w * 0.3f, unit * 1.5f), _carriedLine, unit, false, 17f);
         }
 
         static int s_takeCode;

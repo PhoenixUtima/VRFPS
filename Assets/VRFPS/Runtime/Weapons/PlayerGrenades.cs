@@ -150,6 +150,13 @@ namespace VRFPS.Weapons
             return true;
         }
 
+        /// <summary>Elle retourne au plastron, goupille ôtée ou non : rien ne part (écran : rangée, ou geste interrompu).</summary>
+        public void PutBack(HandSide hand)
+        {
+            if (IsOwner && IsSpawned && Holds(hand)) Set(hand, 0);
+            Toss = null;
+        }
+
         public bool Release(HandSide hand, Vector3 palm)
         {
             if (!IsOwner || !(InHand(hand) is GrenadeKind kind)) return false;

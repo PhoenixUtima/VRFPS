@@ -138,7 +138,7 @@ namespace VRFPS.Core
         public bool Hidden(TouchButton b) => _hidden.Contains(b);
 
         static bool IsHand(TouchButton b) => b == TouchButton.Take || b == TouchButton.LeftHand;
-        static bool IsTrigger(TouchButton b) => b == TouchButton.Fire || b == TouchButton.LeftFire || (b >= TouchButton.Frag && b < TouchButton.Light);
+        static bool IsTrigger(TouchButton b) => b == TouchButton.Fire || b == TouchButton.LeftFire || (b > TouchButton.Smoke && b < TouchButton.Light);
 
         /// <summary>L'appui en cours sur ce bouton de main a déjà servi : le lever ne prend rien.</summary>
         public void Spend(TouchButton hand)

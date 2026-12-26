@@ -325,13 +325,12 @@ namespace VRFPS.Desktop
             PoseWeapon();
             foreach (var h in Hands) StepHand(h, dt);
             var gun = GunHand;
-            _pad.SetTrigger(Other(gun), FireOther && _second && !Striking && !Inspecting && !Reloading && !Bagging && !_passing);
-            _pad.SetTrigger(gun, Fire && !Striking && !Filling && !Inspecting && !Reloading && !Bagging && !_passing);
+            _pad.SetTrigger(Other(gun), FireOther && _second && !InThrow.HasValue && !Striking && !Inspecting && !Reloading && !Bagging && !_passing);
+            _pad.SetTrigger(gun, TriggerFree() && Fire && !Striking && !Filling && !Inspecting && !Reloading && !Bagging && !_passing);
             if (!Ready) return;
             WatchAction();
             StepReady();
             StepStrike();
-            StepThrow();
             StepCare();
             StepRaise();
             StepNail();

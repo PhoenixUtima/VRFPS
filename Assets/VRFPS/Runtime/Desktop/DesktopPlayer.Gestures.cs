@@ -40,6 +40,7 @@ namespace VRFPS.Desktop
 
         bool Begin(IEnumerator gesture)
         {
+            if (InThrow.HasValue && !PinOut) _putBack = true; // un autre geste demandé : la grenade encore goupillée se range
             if (Busy || !Ready) return false;
             _gesture = StartCoroutine(Run(gesture));
             return true;
@@ -50,6 +51,9 @@ namespace VRFPS.Desktop
             StopAllCoroutines();
             if (_wells) _wells.Shut = _wells.Wanted = false;
             _lookingAt = null;
+            if (InThrow.HasValue && _grenades) foreach (var h in Hands) _grenades.PutBack(h);
+            InThrow = null;
+            PinOut = false;
             _gesture = null;
             _next = null;
             _auto = false;

@@ -117,6 +117,25 @@ namespace VRFPS.Tests
             }
         }
 
+        /// <summary>Grenade au doigt : son bouton la sort, puis un seul bouton, GOUPILLE et LANCER. Rien ne part avant.</summary>
+        [UnityTest]
+        public IEnumerator Grenade_WithAFinger_PinThenThrow()
+        {
+            var g = PlayerAvatar.Local.GetComponent<PlayerGrenades>();
+            yield return Tap(TouchButton.Frag);
+            yield return Wait(() => Player.InThrow == GrenadeKind.Frag && !g.Armed(HandSide.Left) && g.Holds(HandSide.Left), 3f, "sortie");
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(0, VRFPS.Combat.ThrownGrenade.All.Count);
+            yield return Tap(TouchButton.Fire);
+            yield return Wait(() => Player.PinOut, 2f, "goupille ôtée");
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(0, VRFPS.Combat.ThrownGrenade.All.Count, "pas encore lancée");
+            yield return Tap(TouchButton.Fire);
+            yield return Wait(() => VRFPS.Combat.ThrownGrenade.All.Count == 1, 2f, "lancée");
+            yield return Wait(() => !Player.Busy, 3f, "fini");
+            Assert.IsNull(Player.InThrow);
+        }
+
         /// <summary>Même rechargement que sur PC : le doigt sort le chargeur, en glisse un autre, tire la culasse.</summary>
         [UnityTest]
         public IEnumerator Reload_WithAFinger_StepByStep([Values(TouchButton.BackLeft, TouchButton.Thigh)] TouchButton slot)

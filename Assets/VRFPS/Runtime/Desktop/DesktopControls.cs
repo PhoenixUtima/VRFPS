@@ -52,7 +52,7 @@ namespace VRFPS.Desktop
             {
                 // Souris libre : rien ne bouge ; un clic dans la fenêtre la reprend (sans tirer).
                 Player.Arms[0] = Player.Arms[1] = null;
-                Player.FireOther = false; Player.Throw = null; Player.Care = null; Player.Raising = Player.Nailing = false; Player.Peek = 0;
+                Player.FireOther = false; Player.Care = null; Player.Raising = Player.Nailing = false; Player.Peek = 0;
                 Player.Move = Vector2.zero;
                 Player.Fire = Player.Aim = Player.Sprint = false;
                 if (Application.isFocused && mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
@@ -69,7 +69,7 @@ namespace VRFPS.Desktop
             Cursor.lockState = CursorLockMode.None;
             _handsOn = true;
             Player.Arms[0] = Player.Arms[1] = null;
-            Player.FireOther = false; Player.Throw = null; Player.Care = null; Player.Raising = Player.Nailing = false; Player.Peek = 0;
+            Player.FireOther = false; Player.Care = null; Player.Raising = Player.Nailing = false; Player.Peek = 0;
             Player.Fire = Player.Aim = Player.Sprint = false;
             Player.Move = Walk(keys, mouse);
             var at = mouse.position.ReadValue();
@@ -94,7 +94,7 @@ namespace VRFPS.Desktop
             if (Player.Frozen)
             {
                 Player.Move = Vector2.zero;
-                Player.Fire = Player.FireOther = Player.Aim = Player.Sprint = false; Player.Throw = null; Player.Care = null; Player.Raising = Player.Nailing = false; Player.Peek = 0;
+                Player.Fire = Player.FireOther = Player.Aim = Player.Sprint = false; Player.Care = null; Player.Raising = Player.Nailing = false; Player.Peek = 0;
                 return;
             }
             Player.Move = Walk(keys, mouse);
@@ -105,8 +105,9 @@ namespace VRFPS.Desktop
             Player.Peek = (Held(GameKey.LeanRight) ? 1 : 0) - (Held(GameKey.LeanLeft) ? 1 : 0);
             Player.CrouchKey(Pressed(GameKey.Crouch), Held(GameKey.Crouch));
 
-            Player.Throw = Held(GameKey.Frag) ? GrenadeKind.Frag : Held(GameKey.Smoke) ? GrenadeKind.Smoke : (GrenadeKind?)null;
             Player.Care = Held(GameKey.Bandage) ? CareKind.Bandage : Held(GameKey.Plate) ? CareKind.Plate : (CareKind?)null;
+            if (Pressed(GameKey.Frag)) Player.Grenade(GrenadeKind.Frag);
+            if (Pressed(GameKey.Smoke)) Player.Grenade(GrenadeKind.Smoke);
             if (Pressed(GameKey.Slot1)) Draw(WeaponLocation.BackRight);
             if (Pressed(GameKey.Slot2)) Draw(WeaponLocation.BackLeft);
             if (Pressed(GameKey.Slot3)) Draw(WeaponLocation.Thigh);
