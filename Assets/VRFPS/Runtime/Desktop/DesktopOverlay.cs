@@ -11,11 +11,13 @@ namespace VRFPS.Desktop
         public DesktopPlayer Player;
         GUIStyle _text, _center, _big, _small;
         readonly CompassBar _compass = new CompassBar();
+        readonly OverlayFilm _film = new OverlayFilm();
+        FilmLook _look;
         Camera _eye;
 
         void Awake() => useGUILayout = false; // tout est placé à la main : pas de passe de mise en page
 
-        void OnDestroy() { _compass.Dispose(); if (_heart) Destroy(_heart); }
+        void OnDestroy() { _compass.Dispose(); _film.Dispose(); if (_heart) Destroy(_heart); }
 
         void OnGUI()
         {
@@ -37,6 +39,10 @@ namespace VRFPS.Desktop
             var hud = VRFPS.UI.MatchHud.Current;
             if (hud && !hud.Shown) hud = null;
             bool compass = hud || !Player.Pointing;
+            // Ce que la caméra « incruste » est filmé avec le reste : boussole, date, cœur, manche.
+            if (!_look) _look = Player.GetComponent<FilmLook>();
+            float filmed = _look ? _look.Weight : 0f;
+            bool film = filmed > 0.01f && Event.current.type == EventType.Repaint && _film.Begin();
             if (compass)
             {
                 if (!_eye) _eye = Camera.main;
@@ -46,6 +52,11 @@ namespace VRFPS.Desktop
             }
             // Au doigt, la règle prend le haut : la date descend dessous, sauf quand c'est la règle qui descend sous les boutons.
             if (Preferences.Film && !Player.Pointing) ShowStamp(w, h, unit, TouchControls.Wanted && compass && !_compass.Lowered ? _compass.Bottom + unit * 0.3f : unit * (TouchControls.Wanted ? 0.5f : 1.5f));
+            var under = new Rect(0f, _compass.Bottom + unit * (TouchControls.Wanted ? 1.8f : 0.3f), w, unit * 1.5f);
+            if (Player.DownedLine is string downed) _compass.Strong(under, downed, unit * 0.9f, true, 22f);
+            else if (hud) _compass.Strong(under, hud.Under, unit * 0.9f, true, 46f);
+            if (!Player.Frozen || (Combat.HeartBeat.Local && Combat.HeartBeat.Local.State != Core.HeartState.Beats)) ShowHealth(w, h, unit);
+            if (film) _film.End(filmed, (under.yMax + unit * 2f) / h, unit * 7f / h);
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
             if (Player.Toast == null && Player.InThrow.HasValue) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), Player.PinOut ? KeyMap.NameOf(Core.GameKey.Fire) + "  lancer" : KeyMap.NameOf(Core.GameKey.Aim) + "  goupille", _center); }
             else if (Player.Toast == null && Player.CanRaise) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("relever"), _center); }
@@ -54,15 +65,12 @@ namespace VRFPS.Desktop
             else if (Player.Toast == null && !TouchControls.Wanted && Player.DoorHint is string door) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo(door), _center);
             else if (Player.Toast == null && !TouchControls.Wanted && !Player.Nailing && Player.CanNail) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("clouer"), _center);
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
-            if (!Player.Frozen || (Combat.HeartBeat.Local && Combat.HeartBeat.Local.State != Core.HeartState.Beats)) ShowHealth(w, h, unit);
             if (Player.Bagging) ShowBag(w, h, unit);
             else if (Player.Inspecting) ShowInspect(w, h);
             else if (Player.Reloading) ShowReload(w, h, unit);
             else if (Player.Filling) ShowFilling(w, h, unit);
             else if (!TouchControls.Wanted && Cursor.lockState != CursorLockMode.Locked) Label(new Rect(0f, h * 0.55f, w, unit * 2f), "Cliquer pour jouer", _center);
             if (MatchStatus.Line.Length > 0) Label(new Rect(0f, unit * 8f, w, unit * 1.6f), MatchStatus.Line, _center);
-            var under = new Rect(0f, _compass.Bottom + unit * (TouchControls.Wanted ? 1.8f : 0.3f), w, unit * 1.5f);
-            if (Player.DownedLine is string downed) _compass.Strong(under, downed, unit * 0.9f, true, 22f);
             if (!hud && Training.Current && !Player.Frozen)
             {
                 var (line, count) = Training.Current.Words();
@@ -74,7 +82,6 @@ namespace VRFPS.Desktop
             }
             if (hud)
             {
-                if (Player.DownedLine == null) _compass.Strong(under, hud.Under, unit * 0.9f, true, 46f);
                 _big.fontSize = Mathf.RoundToInt(unit * 1.5f);
                 Label(new Rect(0f, h * 0.22f, w, unit * 3f), hud.Big, _big);
             }
@@ -93,14 +100,14 @@ namespace VRFPS.Desktop
         {
             float health = Player.HealthShare, armor = Player.ArmorShare;
             if (health < 0.995f || Player.CareShare > 0f) _fineSince = Time.time;
-            float strong = Mathf.Lerp(1f, 0.5f, (Time.time - _fineSince - 2.5f) / 1.5f);
+            float strong = Mathf.Lerp(1f, 0.75f, (Time.time - _fineSince - 2.5f) / 1.5f);
             var safe = Screen.safeArea;
             bool touch = TouchControls.Wanted;
             float x = touch ? safe.xMin + unit * 2f : unit * 2f, wide = unit * 9f, tall = Mathf.Max(3f, unit * 0.3f), trace = unit * (touch ? 1.5f : 2.1f);
             float y = touch ? h - safe.yMin - unit * 0.5f - trace : h - unit * 1.2f - trace; // haut du tracé
             if (Event.current.type == EventType.Repaint && Combat.HeartBeat.Local is Combat.HeartBeat heart && heart)
             {
-                if (!_heart) _heart = Combat.HeartBeat.Look(wide / trace, 0.035f, 0.42f);
+                if (!_heart) _heart = Combat.HeartBeat.Look(wide / trace, 0.05f, 0.42f);
                 heart.Paint(_heart, strong);
                 Graphics.DrawTexture(new Rect(x, y, wide, trace), Texture2D.whiteTexture, _heart);
             }
