@@ -146,7 +146,12 @@ namespace VRFPS.Combat
 
         void OnHealth(float before, float now)
         {
-            if (IsOwner && now < before) _flash = 1f;
+            if (IsOwner && now < before)
+            {
+                _flash = 1f;
+                float lost = (before - now) / Vitality.Max;
+                if (lost > 0.04f || now <= 0f) Desktop.CameraGlitch.Kick(now <= 0f ? 1f : GlitchRules.Hit(lost), now <= 0f); // le feu et le cercle rongent sans secouer
+            }
             if (before > 0f && now <= 0f) Fall();
             else if (before <= 0f && now > 0f) Return();
         }

@@ -94,6 +94,7 @@ namespace VRFPS.Combat
             var at = ground + Vector3.up * 0.25f;
             Sfx.PlayPropagated(SoundId.Explosion, at, 0.85f);
             Shake.From(at, 3f, 26f, 0.7f);
+            Desktop.CameraGlitch.Blast(at);
 
             for (int i = 0; i < 14; i++) Puffs.Puff(s_fire, at + Random.insideUnitSphere * 0.8f, Random.insideUnitSphere * 7f + Vector3.up * 3f, Random.Range(2f, 4.4f), Random.Range(0.14f, 0.36f), i % 3 == 0 ? Puffs.Flame : Puffs.Hot);
             for (int i = 0; i < (phone ? 9 : 16); i++)

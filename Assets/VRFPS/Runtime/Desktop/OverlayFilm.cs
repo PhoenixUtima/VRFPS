@@ -8,7 +8,7 @@ namespace VRFPS.Desktop
     /// </summary>
     public sealed class OverlayFilm
     {
-        static readonly int WeightId = Shader.PropertyToID("_Weight");
+        static readonly int WeightId = Shader.PropertyToID("_Weight"), TearId = Shader.PropertyToID("_Tear"), BeatId = Shader.PropertyToID("_Beat");
         RenderTexture _sheet, _was;
         Material _look;
 
@@ -44,6 +44,8 @@ namespace VRFPS.Desktop
             RenderTexture.active = _was;
             _was = null;
             _look.SetFloat(WeightId, weight);
+            _look.SetFloat(TearId, CameraGlitch.Now);
+            _look.SetFloat(BeatId, CameraGlitch.Beat);
             Pose(0f, Mathf.Clamp01(top));
             Pose(1f - Mathf.Clamp01(bottom), 1f);
         }

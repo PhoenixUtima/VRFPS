@@ -192,6 +192,7 @@ namespace VRFPS.Desktop
             inputs.gameObject.AddComponent<FlatMenu>().Player = p;
             inputs.gameObject.AddComponent<FilmLook>().Player = p;
             inputs.gameObject.AddComponent<LensRain>().Player = p;
+            inputs.gameObject.AddComponent<CameraGlitch>();
             return p;
         }
 
