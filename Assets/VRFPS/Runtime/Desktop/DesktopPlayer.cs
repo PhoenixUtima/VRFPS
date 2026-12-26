@@ -257,6 +257,8 @@ namespace VRFPS.Desktop
             if (ReferenceEquals(local, _avatar)) return;
             _avatar = local;
             StopGestures(); // l'ancien joueur n'existe plus : son geste non plus
+            _kitSeen = 0;
+            _wantArm = false;
             if (!local) return;
             _loadout = local.GetComponent<PlayerLoadout>();
             _mags = local.GetComponent<PlayerMagazines>();
@@ -296,6 +298,7 @@ namespace VRFPS.Desktop
             StepScatter(dt);
             StepView(dt);
             ApplyHead();
+            WatchKit();
             if (_frozen) return;
             _pad.Move = Vector2.ClampMagnitude(Move, 1f);
             _pad.Run = Sprint && !Crouch && !Aim;
@@ -313,6 +316,7 @@ namespace VRFPS.Desktop
             _pad.SetTrigger(gun, Fire && !Filling && !Inspecting && !Reloading && !Bagging && !_passing);
             if (!Ready) return;
             WatchAction();
+            StepReady();
             StepThrow();
             StepCare();
             StepRaise();

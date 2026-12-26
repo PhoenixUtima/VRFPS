@@ -10,8 +10,12 @@ namespace VRFPS.Desktop
     {
         public DesktopPlayer Player;
         GUIStyle _text, _center, _big, _small;
+        readonly CompassBar _compass = new CompassBar();
+        Camera _eye;
 
         void Awake() => useGUILayout = false; // tout est placé à la main : pas de passe de mise en page
+
+        void OnDestroy() => _compass.Dispose();
 
         void OnGUI()
         {
@@ -30,10 +34,21 @@ namespace VRFPS.Desktop
                 Label(new Rect(0f, h * 0.5f - unit, w, unit * 2f), host ? "Démarrage…" : "Connexion à la partie…", _center);
                 return;
             }
-            if (Preferences.Film && !Player.Pointing) ShowStamp(w, h, unit);
+            var hud = VRFPS.UI.MatchHud.Current;
+            if (hud && !hud.Shown) hud = null;
+            bool compass = hud || !Player.Pointing;
+            if (compass)
+            {
+                if (!_eye) _eye = Camera.main;
+                var eye = _eye ? new Pose(_eye.transform.position, _eye.transform.rotation) : Player.Eye;
+                var safe = Screen.safeArea;
+                _compass.Draw(new Rect(safe.x, h - safe.yMax, safe.width, safe.height), unit, TouchControls.Wanted, eye, hud);
+            }
+            // Au doigt, la règle prend le haut : la date descend dessous, sauf quand c'est la règle qui descend sous les boutons.
+            if (Preferences.Film && !Player.Pointing) ShowStamp(w, h, unit, TouchControls.Wanted && compass && !_compass.Lowered ? _compass.Bottom + unit * 0.3f : unit * (TouchControls.Wanted ? 0.5f : 1.5f));
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
             if (Player.Toast == null && Player.CanRaise) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("relever"), _center); }
-            else if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "PRENDRE" : PressTo("prendre"), _center);
+            else if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? Player.TakeWhat : PressTo(Player.TakeWhat), _center);
             else if (Player.Toast == null && Player.AimedScreen) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "OUVRIR" : PressTo("ouvrir"), _center);
             else if (Player.Toast == null && !TouchControls.Wanted && Player.DoorHint is string door) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo(door), _center);
             else if (Player.Toast == null && !TouchControls.Wanted && !Player.Nailing && Player.CanNail) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("clouer"), _center);
@@ -47,11 +62,9 @@ namespace VRFPS.Desktop
             else if (Player.Filling) ShowFilling(w, h, unit);
             else if (!TouchControls.Wanted && Cursor.lockState != CursorLockMode.Locked) Label(new Rect(0f, h * 0.55f, w, unit * 2f), "Cliquer pour jouer", _center);
             if (MatchStatus.Line.Length > 0) Label(new Rect(0f, unit * 8f, w, unit * 1.6f), MatchStatus.Line, _center);
-            var hud = VRFPS.UI.MatchHud.Current;
-            if (hud && hud.Shown)
+            if (hud)
             {
-                Label(new Rect(0f, unit * 0.4f, w, unit * 1.6f), hud.Top, _center);
-                Label(new Rect(0f, unit * 1.7f, w, unit * 1.6f), hud.Own, _center);
+                if (hud.Under.Length > 0) Label(new Rect(0f, _compass.Bottom + unit * (TouchControls.Wanted ? 1.8f : 0.3f), w, unit * 1.6f), hud.Under, _center);
                 _big.fontSize = Mathf.RoundToInt(unit * 1.5f);
                 Label(new Rect(0f, h * 0.22f, w, unit * 3f), hud.Big, _big);
             }
@@ -127,7 +140,7 @@ namespace VRFPS.Desktop
         int _stampSecond = -1;
 
         /// <summary>Incrustation de la caméra portée : point rouge qui bat, date et heure. En haut à droite ; au doigt, entre le sac et le milieu.</summary>
-        void ShowStamp(float w, float h, float unit)
+        void ShowStamp(float w, float h, float unit, float y)
         {
             var now = System.DateTime.Now;
             if (now.Second != _stampSecond) { _stampSecond = now.Second; _stamp = now.ToString("yyyy-MM-dd  HH:mm:ss") + "\nCAM 07   VRFPS"; }
@@ -135,7 +148,7 @@ namespace VRFPS.Desktop
             _small.fontSize = Mathf.RoundToInt(unit * (TouchControls.Wanted ? 0.55f : 0.72f));
             float wide = _small.fontSize * 12.5f, dot = _small.fontSize * 0.6f;
             var safe = Screen.safeArea;
-            float x = TouchControls.Wanted ? safe.xMin + 0.60f * safe.height : w - wide - unit * 2f, y = unit * (TouchControls.Wanted ? 0.5f : 1.5f);
+            float x = TouchControls.Wanted ? safe.xMin + 0.60f * safe.height : w - wide - unit * 2f;
             if (now.Millisecond < 600) Fill(new Rect(x - dot * 1.7f, y + _small.fontSize * 0.42f, dot, dot), new Color(0.9f, 0.08f, 0.05f, 0.95f));
             Label(new Rect(x, y, wide, unit * 2.4f), _stamp, _small);
         }

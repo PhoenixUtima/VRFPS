@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using VRFPS.Core;
 using VRFPS.UI;
@@ -115,7 +116,42 @@ namespace VRFPS.Desktop
         /// <summary>Touches 1, 2, 3 : dos droit, dos gauche, cuisse. La même touche range l'arme qu'on en a sortie.</summary>
         public void Slot(WeaponLocation holster)
         {
+            if (_auto && _drawnFrom == holster) return; // elle en sort déjà toute seule : ne pas la ranger aussitôt
             if (!Later(() => Slot(holster))) Begin(DrawOrStow(holster));
+        }
+
+        /// <summary>Délai avant de sortir l'arme : le joueur est arrivé à sa place (s).</summary>
+        const float ReadyDelay = 0.25f;
+        int _kitSeen;
+        bool _wantArm;
+        float _armAt;
+        WeaponLocation? _drawnFrom;
+
+        /// <summary>Équipement reçu, ou retour après être tombé : il faudra une arme en main.</summary>
+        void WatchKit()
+        {
+            if (!Ready) return;
+            bool given = _loadout.KitsGiven != _kitSeen;
+            _kitSeen = _loadout.KitsGiven;
+            if (!given && !(_life && _life.Out)) return;
+            _wantArm = true;
+            _armAt = Time.time + ReadyDelay;
+        }
+
+        /// <summary>Départ et retour dans une manche : l'arme longue sort seule, sinon le pistolet. Pas dans la salle de préparation.</summary>
+        void StepReady()
+        {
+            if (!Busy) _drawnFrom = null;
+            if (!_wantArm || Time.time < _armAt || Busy || Pointing || LoadingScreen.Covering) return;
+            _wantArm = false;
+            if (!VRFPS.Combat.MatchDirector.Active || (VRFPS.Urban.City.Current && VRFPS.Urban.City.Current.IsLobby)) return;
+            foreach (var h in Hands) if (HoldsAnything(h)) return;
+            foreach (var l in new[] { WeaponLocation.BackRight, WeaponLocation.BackLeft, WeaponLocation.Thigh })
+            {
+                if (!_loadout.Inventory.At(l).HasValue) continue;
+                if (Begin(DrawOrStow(l))) (_auto, _drawnFrom) = (true, l); // une touche pressée entre-temps attend son tour
+                return;
+            }
         }
 
         IEnumerator DrawOrStow(WeaponLocation holster)
@@ -453,10 +489,15 @@ namespace VRFPS.Desktop
                 if (!Ready || Busy || Bagging || Inspecting || _frozen || CarriesObject(HandSide.Left) || CarriesObject(HandSide.Right)) return false;
                 if (Time.time < _hintAt) return _hint;
                 _hintAt = Time.time + 0.2f;
-                Target(out _, out _hint);
+                Target(out _, out _hint, out string name);
+                if (name != _hintName) (_hintName, TakeWhat) = (name, name == null ? "prendre" : "prendre : " + PickRules.InSentence(name));
                 return _hint;
             }
         }
+
+        string _hintName;
+        /// <summary>« prendre : fusil à pompe », pour ce que montre <see cref="CanTake"/>.</summary>
+        public string TakeWhat { get; private set; } = "prendre";
 
         float _doorAt;
         string _doorHint;
@@ -489,35 +530,59 @@ namespace VRFPS.Desktop
             if (armed) yield return Support();
         }
 
-        Vector3? Target(out bool weapon) => Target(out weapon, out _);
+        Vector3? Target(out bool weapon) => Target(out weapon, out _, out _);
 
-        /// <summary>Point à toucher au milieu de l'image : arme, viseur ou chargeur à portée, sinon le décor ; null si trop loin.</summary>
-        Vector3? Target(out bool weapon, out bool thing)
+        static readonly Dictionary<WeaponId, (Vector3 back, Vector3 front)> s_lengths = new Dictionary<WeaponId, (Vector3, Vector3)>();
+
+        /// <summary>De la crosse au bout du canon, dans le repère de l'arme.</summary>
+        static (Vector3 back, Vector3 front) LengthOf(WeaponView v)
+        {
+            if (s_lengths.TryGetValue(v.Id, out var found)) return found;
+            var b = WeaponDisplay.LocalBounds(v);
+            return s_lengths[v.Id] = (new Vector3(b.center.x, b.center.y, b.min.z), new Vector3(b.center.x, b.center.y, b.max.z));
+        }
+
+        /// <summary>
+        /// Point à toucher au milieu de l'image : arme, viseur ou chargeur à portée, sinon le décor ; null si trop loin. Une arme se vise n'importe
+        /// où sur sa longueur, la main va toujours à sa poignée.
+        /// </summary>
+        Vector3? Target(out bool weapon, out bool thing, out string name)
         {
             var eye = Eye;
             var dir = eye.rotation * Vector3.forward;
             Vector3? best = null;
             float bestOff = PickRadius;
             bool bestWeapon = false;
+            string bestName = null;
             float wall = LookHit(eye, HandReach, QueryTriggerInteraction.Ignore, out var hit) ?? HandReach;
-            void Consider(Vector3 p, bool isWeapon)
+            void Consider(Vector3 p, bool isWeapon, string what, Vector3 from, Vector3 to)
             {
-                float along = Vector3.Dot(p - eye.position, dir);
-                if (along < 0.1f || along > Mathf.Min(HandReach, wall + 0.4f)) return;
-                float off = (p - eye.position - dir * along).magnitude;
-                if (off >= bestOff) return;
+                if ((p - eye.position).sqrMagnitude > HandReach * HandReach) return;
+                float off = PickRules.Off(eye.position, dir, from, to, out float along);
+                if (along < 0.1f || along > Mathf.Min(HandReach, wall + 0.4f) || off >= bestOff) return;
                 best = p;
                 bestOff = off;
                 bestWeapon = isWeapon;
+                bestName = what;
             }
-            foreach (var r in WeaponRack.All) if (r) foreach (var s in r.Slots) if (s) Consider(s.position, true);
-            foreach (var l in OpticLocker.All) if (l) foreach (var s in l.Slots) if (s) Consider(s.position, false);
-            foreach (var r in MagazineRack.All) if (r) foreach (var s in r.Slots) if (s) Consider(s.position, false);
-            foreach (var (at, isWeapon) in VRFPS.Urban.LootDirector.Near(eye.position)) Consider(at, isWeapon);
-            foreach (var w in DroppedWeapon.On(_avatar.NetworkManager)) if (w.View && w.View.GripPoint) Consider(w.View.GripPoint.position, true);
-            foreach (var m in DroppedMagazine.On(_avatar.NetworkManager)) Consider(m.Body ? m.Body.bounds.center : m.transform.position, false);
-            foreach (var o in VRFPS.Sights.DroppedOptic.On(_avatar.NetworkManager)) Consider(o.transform.position, false);
+            void Small(Vector3 p, string what) => Consider(p, false, what, p, p);
+            void Gun(Vector3 grip, WeaponView v, WeaponId id)
+            {
+                var (back, front) = v ? LengthOf(v) : default;
+                Consider(grip, true, WeaponCatalog.Get(id).DisplayName, v ? v.transform.TransformPoint(back) : grip, v ? v.transform.TransformPoint(front) : grip);
+            }
+            foreach (var r in WeaponRack.All)
+                for (int i = 0; r && i < r.Slots.Length; i++) if (r.Slots[i]) Gun(r.Slots[i].position, r.CopyOf((WeaponId)i), (WeaponId)i);
+            foreach (var l in OpticLocker.All)
+                for (int i = 0; l && i < l.Slots.Length; i++) if (l.Slots[i]) Small(l.Slots[i].position, WeaponCatalog.OpticName(l.Holds[i]));
+            foreach (var r in MagazineRack.All)
+                for (int i = 0; r && i < r.Slots.Length; i++) if (r.Slots[i]) Small(r.Slots[i].position, WeaponCatalog.MagazineName(MagazineRack.Types[i]));
+            foreach (var (at, half, item) in VRFPS.Urban.LootDirector.Seen(eye.position)) Consider(at, item.Kind == LootKind.Weapon, item.Name, at - half, at + half);
+            foreach (var w in DroppedWeapon.On(_avatar.NetworkManager)) if (w.View && w.View.GripPoint) Gun(w.View.GripPoint.position, w.View, w.Id);
+            foreach (var m in DroppedMagazine.On(_avatar.NetworkManager)) Small(m.Body ? m.Body.bounds.center : m.transform.position, WeaponCatalog.MagazineName(m.Type));
+            foreach (var o in VRFPS.Sights.DroppedOptic.On(_avatar.NetworkManager)) Small(o.transform.position, WeaponCatalog.OpticName(o.Type));
             weapon = bestWeapon;
+            name = bestName;
             thing = best.HasValue;
             if (best.HasValue) return best;
             return hit.collider ? hit.point : (Vector3?)null;
@@ -526,7 +591,7 @@ namespace VRFPS.Desktop
         /// <param name="with">Main demandée ; null : la main libre, l'arme tenue étant d'abord rangée si c'en est une autre.</param>
         IEnumerator ReachOut(HandSide? with = null)
         {
-            var seen = Target(out bool weapon, out bool thing);
+            var seen = Target(out bool weapon, out bool thing, out _);
             if (!thing && AimedDoor(out var leafAt, out _) is int door && door >= 0) { yield return UseDoor(door, leafAt); yield break; }
             if (!thing && AimedFurniture(out var grip) is int piece && piece >= 0) { yield return Topple(with ?? (MainItem.HasValue ? FreeHand : GunHand), piece, grip); yield break; }
             if (!(seen is Vector3 point)) { Say("Rien à portée"); yield break; }

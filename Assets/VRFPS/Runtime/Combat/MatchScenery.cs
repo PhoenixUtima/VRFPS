@@ -188,17 +188,10 @@ namespace VRFPS.Combat
             var home = Vector3.zero;
             if (mine)
             {
-                home = MyBase(me);
+                home = Director.BaseSeen(me);
                 Mark(_baseLabel, home + Vector3.up * 2.5f, "TA BASE", Color.white, true);
             }
             else _baseLabel.gameObject.SetActive(false);
-        }
-
-        /// <summary>Où rapporter le drapeau : là où est (ou était) le sien, ou devant son abri en solo.</summary>
-        Vector3 MyBase(FighterNet me)
-        {
-            for (int i = 0; i < Director.Flags.Count; i++) if (Director.Flags[i].Side == me.Side) return Director.Flags[i].Home;
-            return SessionBootstrap.LastPlace;
         }
 
         void ShowZone(MatchStateNet s, FighterNet me)

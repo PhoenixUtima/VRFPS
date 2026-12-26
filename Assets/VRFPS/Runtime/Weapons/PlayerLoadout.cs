@@ -192,6 +192,9 @@ namespace VRFPS.Weapons
             mags.ServerGiveMag(AmmoType.Pistol9);
         }
 
+        /// <summary>Équipements de départ reçus : le joueur à l'écran sort son arme quand ce nombre change.</summary>
+        public int KitsGiven { get; private set; }
+
         [Rpc(SendTo.Owner)]
         void StartKitRpc(byte main, byte optic, bool suppressed)
         {
@@ -221,6 +224,7 @@ namespace VRFPS.Weapons
                 OpticRules.TakeOff(state, MountPlace.Side);
                 if (i == 1 && optic != (byte)Optic.None) OpticRules.TryAttach(state, (Optic)optic, WeaponCatalog.Get(kit[i]).RailDefault);
             }
+            KitsGiven++;
             Publish();
         }
 

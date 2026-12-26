@@ -97,6 +97,9 @@ namespace VRFPS.Tests
             Assert.IsTrue(foes[0].Down);
             Assert.AreEqual(1, mine.Kills);
             StringAssert.Contains("debout", MatchHud.Current.Top);
+            Assert.AreEqual(mine.Side == 0 ? "2 - 1" : "1 - 2", MatchHud.Current.Left, "à gauche de la boussole");
+            Assert.AreEqual("1 abattu", MatchHud.Current.RightSmall);
+            Assert.IsEmpty(MatchHud.Current.Goals, "aucun ennemi montré");
             foes[1].ServerHit(500f, _me.Eyes.position, _me);
             yield return new WaitForSeconds(0.6f);
             Assert.AreEqual(GamePhase.Over, Game.Phase);
@@ -147,6 +150,7 @@ namespace VRFPS.Tests
             yield return Wait(() => flag.Carrier == mine, 2f, "drapeau pris");
             yield return new WaitForSeconds(0.4f);
             StringAssert.Contains("Rapporte", MatchHud.Current.Big);
+            Assert.Less(Vector3.Distance(MatchHud.Current.Goals.Single(), Game.Base(mine)), 1f, "la boussole montre sa base");
             SessionBootstrap.Settle(new Pose(Game.Base(mine) + Vector3.up * 0.05f, Quaternion.identity));
             yield return Wait(() => (int)Game.Points(mine.Side) == 1, 2f, "drapeau rapporté");
             Assert.IsTrue(flag.AtHome);

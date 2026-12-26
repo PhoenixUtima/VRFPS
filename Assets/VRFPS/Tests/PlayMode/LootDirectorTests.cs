@@ -96,6 +96,15 @@ namespace VRFPS.Tests
             found(at.Value);
         }
 
+        /// <summary>Au départ, l'arme vient seule en main : la ranger, pour les essais qui se servent des mains directement.</summary>
+        IEnumerator HandsEmpty()
+        {
+            var player = UnityEngine.Object.FindAnyObjectByType<DesktopPlayer>();
+            yield return Wait(() => _loadout.SoleModel.HasValue && !player.Busy, 8f, "arme en main au départ");
+            player.Slot(_loadout.SoleModel == WeaponId.Pistol ? WeaponLocation.Thigh : WeaponLocation.BackRight);
+            yield return Wait(() => !player.Busy && _loadout.HandFree(HandSide.Left) && _loadout.HandFree(HandSide.Right), 5f, "arme rangée : " + player.Toast);
+        }
+
         [UnityTest]
         public IEnumerator Mode_StartsWithAPistol_AndEverythingIsFound()
         {
@@ -125,6 +134,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(0, _mags.Server.ChestShells);
             Assert.IsTrue(Bots.All(b => b.Weapon == WeaponId.Pistol), "les bots aussi commencent au pistolet");
 
+            yield return HandsEmpty();
             // Une arme : dans la main, et l'objet disparaît pour tous.
             int rifle = items.FindIndex(i => i.Kind == LootKind.Weapon && i.What == (byte)WeaponId.Rifle);
             Vector3 at = default;
@@ -158,6 +168,7 @@ namespace VRFPS.Tests
             yield return Wait(() => MatchDirector.Active, 10f, "manche ouverte");
             yield return Wait(() => MatchDirector.Fighting, 15f, "la manche commence");
             Assert.IsTrue(_loadout.Inventory.FindModel(MatchDirector.FirstArm).HasValue);
+            yield return HandsEmpty();
 
             Assert.IsFalse(Items.Any(i => i.Loose && !i.Taken));
             var bot = Bots[0];
@@ -323,6 +334,7 @@ namespace VRFPS.Tests
                 }
             }
             Assert.GreaterOrEqual(table, 0, "une table avec de la place");
+            yield return HandsEmpty();
             yield return new WaitForSeconds(0.4f);
             var start = all.Home(table);
             player.LookAt(rig.position - back * 0.85f + Vector3.up * 0.72f);
@@ -475,6 +487,37 @@ namespace VRFPS.Tests
             Assert.AreEqual(LootRules.ShellsPerBox, _mags.Server.ChestShells);
         }
 
+        /// <summary>Départ et retour : l'arme longue vient seule en main. Une arme sur sa caisse se prend en regardant son bout, avec son nom.</summary>
+        [UnityTest]
+        public IEnumerator Keyboard_ArmInHandAtStartAndBack_AndTakesAGunByItsEnd()
+        {
+            yield return Open(MatchMode.LastStanding, 1);
+            yield return Wait(() => MatchDirector.Active, 10f, "manche ouverte");
+            var player = UnityEngine.Object.FindAnyObjectByType<DesktopPlayer>();
+            yield return Wait(() => _loadout.SoleModel == MatchDirector.FirstArm && !player.Busy, 8f, "arme longue en main au départ : " + player.Toast);
+            Assert.IsTrue(_loadout.SoleGrip.TwoHanded);
+
+            var items = Items;
+            int i = items.FindIndex(n => n.Kind == LootKind.Weapon && WeaponCatalog.Get((WeaponId)n.What).LongGun && n.Car == 0);
+            yield return GoTo(i, _ => { });
+            yield return null;
+            var (at, half, item) = LootDirector.Seen(player.Eye.position).OrderBy(s => Vector3.Distance(s.at, items[i].At)).First();
+            Assert.Greater(half.magnitude, 0.3f, "longueur de l'arme");
+            player.LookAt(at + half * 0.85f);
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsTrue(player.CanTake, "proposée par son bout");
+            Assert.AreEqual("prendre : " + PickRules.InSentence(item.Name), player.TakeWhat);
+            player.Interact();
+            yield return Wait(() => Items[i].Taken && !player.Busy, 6f, "prise par son bout : " + player.Toast);
+
+            yield return Wait(() => MatchDirector.Fighting, 20f, "la manche commence");
+            var me = PlayerAvatar.Local.GetComponent<PlayerHealth>();
+            me.ServerHit(500f, me.Eyes.position + Vector3.back * 5f);
+            yield return Wait(() => me.Out, 3f, "à terre");
+            yield return Wait(() => !me.Out, 12f, "revenu");
+            yield return Wait(() => _loadout.SoleModel == MatchDirector.FirstArm && !player.Busy, 8f, "arme longue en main au retour : " + player.Toast);
+        }
+
         /// <summary>Au doigt, comme sur un téléphone : marcher, tourner, prendre, viser, tirer. L'image est gardée pour contrôle.</summary>
         [UnityTest]
         public IEnumerator Fingers_Walk_Take_Aim_AndShoot()
@@ -606,6 +649,7 @@ namespace VRFPS.Tests
             Assert.Greater(ring.Count(i => Items[i].Kind == LootKind.Weapon), 2);
             Vector3 Me() => PlayerAvatar.Local.GetComponent<PlayerHealth>().Eyes.position;
             Assert.Less(Vector3.Distance(Vector3.ProjectOnPlane(Me(), Vector3.up), Vector3.ProjectOnPlane(middle, Vector3.up)), 1.2f, "au centre");
+            yield return HandsEmpty();
             int gun = ring.First(i => Items[i].Kind == LootKind.Weapon);
             Vector3 at = default;
             yield return GoTo(gun, p => at = p);

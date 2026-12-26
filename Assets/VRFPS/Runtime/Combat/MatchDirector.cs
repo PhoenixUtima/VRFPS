@@ -103,6 +103,13 @@ namespace VRFPS.Combat
             return false;
         }
 
+        /// <summary>Où ce joueur-ci rapporte le drapeau : là où est (ou était) le sien, ou devant son abri en solo.</summary>
+        public Vector3 BaseSeen(FighterNet me)
+        {
+            for (int i = 0; i < _flags.Count; i++) if (_flags[i].Side == me.Side) return _flags[i].Home;
+            return VRFPS.Net.SessionBootstrap.LastPlace;
+        }
+
         /// <summary>Joueur ou bot de ce numéro sur cette machine, ou null.</summary>
         public ICombatant Body(ulong id) =>
             NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(id, out var o) && o ? o.GetComponent<ICombatant>() : null;

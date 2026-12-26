@@ -369,6 +369,36 @@ namespace VRFPS.Tests
             Assert.AreEqual(8, up.Count);
         }
 
+        /// <summary>Dix secondes avant que les caisses du centre s'en aillent, on prévient : au début, puis à chaque pause, une seule fois.</summary>
+        [Test]
+        public void Survival_WarnsTenSecondsBeforeTheArmsLeave()
+        {
+            var g = new MatchGame(MatchMode.Survival, Opposition.PlayersVsBots, 0);
+            var said = new List<string>();
+            g.Said += said.Add;
+            g.Join(1, false);
+            g.Join(100, true);
+            g.Start();
+            int Warned() => said.Count(s => s.Contains("s'en vont"));
+            Run(g, MatchGame.ArmingSeconds - MatchGame.ArmsWarning - 0.5f);
+            Assert.AreEqual(0, Warned());
+            Run(g, 1f);
+            Assert.AreEqual(1, Warned());
+            Assert.IsTrue(g.ArmsOut, "elles sont encore là");
+            Run(g, 10f);
+            Assert.IsFalse(g.ArmsOut);
+            for (int step = 0; step < 3000 && g.Break <= 0f; step++)
+            {
+                g.Tick(0.1f);
+                foreach (var b in g.Fighters.Where(f => f.Bot && f.Up).ToArray()) g.Down(b.Id, 1);
+            }
+            Run(g, MatchGame.BreakSeconds - MatchGame.ArmsWarning - 1f);
+            Assert.AreEqual(1, Warned());
+            Run(g, 1.5f);
+            Assert.AreEqual(2, Warned());
+            Assert.IsTrue(said.All(s => System.Text.Encoding.UTF8.GetByteCount(s) <= 61), "tient dans le message réseau");
+        }
+
         [Test]
         public void Survival_FallenPlayer_IsBackAfterTheWave_AllDownLose()
         {

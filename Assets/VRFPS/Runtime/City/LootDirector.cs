@@ -521,6 +521,22 @@ namespace VRFPS.Urban
                     yield return (Current._looks[i].Bounds.center, Current._items[i].Kind == LootKind.Weapon);
         }
 
+        /// <summary>Objets proches encore là, pour le regard : où va la main, la demi-longueur d'une arme (nulle pour le reste), et ce que c'est.</summary>
+        public static IEnumerable<(Vector3 at, Vector3 half, LootItem item)> Seen(Vector3 eye)
+        {
+            if (!Current || !Current.IsSpawned) yield break;
+            for (int i = 0; i < Current._looks.Count && i < Current._items.Count; i++)
+            {
+                if (!Current.CanSee(i)) continue;
+                var look = Current._looks[i];
+                if ((look.Bounds.center - eye).sqrMagnitude >= 9f) continue;
+                var ext = look.Bounds.extents;
+                var item = Current._items[i].Item;
+                // Couchée dans la longueur de sa caisse (BuildItem).
+                yield return (look.Bounds.center, item.Kind == LootKind.Weapon ? look.Item.transform.right * new Vector2(ext.x, ext.z).magnitude : Vector3.zero, item);
+            }
+        }
+
         /// <summary>Distance des yeux à une boîte où l'on peut en sortir des cartouches (m).</summary>
         public const float BoxReach = 1.6f;
 

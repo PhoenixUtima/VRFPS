@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -8,8 +9,8 @@ using VRFPS.Net;
 namespace VRFPS.UI
 {
     /// <summary>
-    /// Textes de la manche : score et temps, sa propre situation, annonces. Au casque, trois lignes en haut de la vue ; au clavier,
-    /// <c>DesktopOverlay</c> les dessine.
+    /// Textes de la manche : score et temps, sa propre situation, annonces. Au casque, trois lignes en haut de la vue ; à l'écran, la règle
+    /// de boussole (<c>CompassBar</c>) prend les textes de côté et les objectifs.
     /// </summary>
     public sealed class MatchHud : MonoBehaviour
     {
@@ -22,6 +23,15 @@ namespace VRFPS.UI
         public string Top { get; private set; } = "";
         public string Own { get; private set; } = "";
         public string Big { get; private set; } = "";
+        /// <summary>De chaque côté de la boussole : l'essentiel, et une précision en petit dessous.</summary>
+        public string Left { get; private set; } = "";
+        public string LeftSmall { get; private set; } = "";
+        public string Right { get; private set; } = "";
+        public string RightSmall { get; private set; } = "";
+        /// <summary>Sous la boussole : la règle du jeu avant le début, le résultat à la fin ; vide pendant la manche.</summary>
+        public string Under { get; private set; } = "";
+        /// <summary>Lieux montrés sur la boussole : drapeau, base, zone, prochain cercle. Jamais un ennemi sans drapeau.</summary>
+        public readonly List<Vector3> Goals = new List<Vector3>();
         public bool Shown => MatchDirector.Active;
 
         float _next;
@@ -48,6 +58,9 @@ namespace VRFPS.UI
             Top = TopLine(s, me);
             Own = known ? OwnLine(s, me) : "";
             Big = BigLine(s, me, known);
+            Sides(s, me);
+            Under = s.Phase == GamePhase.Prepare ? MatchModes.Goal(s.Mode) : s.Phase == GamePhase.Over ? Own : "";
+            FindGoals(s, me, known);
         }
 
         // ---------- Textes ----------
@@ -101,6 +114,76 @@ namespace VRFPS.UI
             }
         }
 
+        static string Fallen(int n) => n > 1 ? n + " abattus" : n + " abattu";
+
+        void Sides(MatchStateNet s, FighterNet me)
+        {
+            string mode = MatchModes.Name(s.Mode), kills = Fallen(me.Kills);
+            if (s.Phase == GamePhase.Prepare)
+            {
+                (Left, LeftSmall) = (mode, "");
+                (Right, RightSmall) = s.Lonely ? ("En attente", "d'un adversaire") : (Clock(s.Prepare - Director.PhaseSeconds), "avant le début");
+                return;
+            }
+            if (s.Phase == GamePhase.Over)
+            {
+                (Left, LeftSmall) = (mode, "");
+                (Right, RightSmall) = (Clock(MatchGame.OverSeconds - Director.PhaseSeconds), "avant la suite");
+                return;
+            }
+            float limit = MatchModes.TimeLimit(s.Mode);
+            (Right, RightSmall) = (limit > 0f ? Clock(limit - Director.PhaseSeconds) : "", kills);
+            bool team = me.Side < MatchModes.FirstSolo;
+            string sides = Team(s, 0) + " - " + Team(s, 1);
+            switch (s.Mode)
+            {
+                case MatchMode.Survival:
+                    bool pause = s.NextWaveAt > 0;
+                    (Left, LeftSmall) = ($"Vague {(pause ? s.Wave + 1 : s.Wave)}/10", kills);
+                    (Right, RightSmall) = pause ? (Clock(Director.BreakSeconds), "avant la vague") : (s.WaveLeft > 1 ? s.WaveLeft + " bots" : s.WaveLeft + " bot", "à abattre");
+                    return;
+                case MatchMode.LastStanding:
+                    int alive = 0;
+                    for (int i = 0; i < Director.Fighters.Count; i++) if (Director.Fighters[i].InPlay) alive++;
+                    (Left, LeftSmall) = (alive + " en vie", me.Lives > 1 ? me.Lives + " retours" : me.Lives + " retour");
+                    return;
+                case MatchMode.Teams:
+                    (Left, LeftSmall) = ($"{Standing(0)} - {Standing(1)}", sides);
+                    return;
+                case MatchMode.BattleRoyale:
+                    (Left, LeftSmall) = ($"{Standing(0)} - {Standing(1)}", sides);
+                    if (Director.Circle(out _, out _, out float moves)) (Right, RightSmall) = moves > 0f ? (Clock(moves), "avant le cercle") : ("Cercle", "se referme");
+                    return;
+            }
+            if (team) (Left, LeftSmall) = ($"{PointsOf(0)} - {PointsOf(1)}", sides);
+            else
+            {
+                int best = 0;
+                for (int i = 0; i < Director.Fighters.Count; i++) if (Director.Fighters[i].Side != me.Side) best = Mathf.Max(best, Director.Fighters[i].Points);
+                (Left, LeftSmall) = ($"{me.Points} - {best}", "Toi - meilleur");
+            }
+            if (s.Mode == MatchMode.Hold) RightSmall = s.ZoneSide == MatchModes.Nobody ? "zone à personne" : s.ZoneSide == me.Side ? "zone à toi" : "zone adverse";
+        }
+
+        void FindGoals(MatchStateNet s, FighterNet me, bool known)
+        {
+            Goals.Clear();
+            if (!known || s.Phase != GamePhase.Play) return;
+            if (s.Mode == MatchMode.Hold) Goals.Add(s.Zone);
+            // Cercle : seulement s'il faut bouger.
+            if (Director.Circle(out _, out var next, out _) && next.Radius >= 1f && !next.Contains(PlayerAvatar.Local.Head.position)) Goals.Add(new Vector3(next.Center.x, 0f, next.Center.y));
+            if (!MatchModes.HasFlags(s.Mode)) return;
+            for (int i = 0; i < Director.Flags.Count; i++)
+                if (Director.Flags[i].Carrier == me.Id) { Goals.Add(Director.BaseSeen(me)); return; } // il l'a : plus qu'à rentrer
+            for (int i = 0; i < Director.Flags.Count; i++)
+            {
+                var f = Director.Flags[i];
+                if (f.Side == me.Side && f.Carrier == 0 && f.At == f.Home) continue; // le sien, à sa place
+                var carrier = f.Carrier != 0 ? Director.Body(f.Carrier) : null;
+                Goals.Add(carrier != null ? carrier.Eyes.position : f.At);
+            }
+        }
+
         string OwnLine(MatchStateNet s, FighterNet me)
         {
             if (s.Phase == GamePhase.Prepare) return MatchModes.Goal(s.Mode);
@@ -118,7 +201,7 @@ namespace VRFPS.UI
         string BigLine(MatchStateNet s, FighterNet me, bool known)
         {
             if (s.Phase == GamePhase.Prepare)
-                return known && me.Side < MatchModes.FirstSolo && s.Opposition != Opposition.PlayersVsBots ? "Tu es avec les " + Team(s, me.Side) : "";
+                return known && me.Side < MatchModes.FirstSolo && s.Opposition != Opposition.PlayersVsBots ? "Tu es avec les " + Team(s, me.Side) : Time.time < Director.NewsUntil ? Director.News : "";
             if (s.Phase == GamePhase.Over)
             {
                 if (s.Mode == MatchMode.Survival) return s.Winner == 0 ? "Les 10 vagues sont repoussées !" : $"Vous êtes tombés à la vague {s.Wave}";

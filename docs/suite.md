@@ -4,6 +4,8 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 
 **Suite demandée le 2026-12-25 : `docs/superpowers/plans/2026-12-25-grande-suite.md`** (0.3.7 détails, puis meubles à déplacer, grenades, relever, barricades, météo, magasin, voix).
 
+**À faire ensuite (2026-12-26) : `docs/a-faire.md`** (haut de l'écran avec boussole : lui proposer des versions d'abord ; trois corrections acceptées).
+
 ## Reprendre ici (2026-12-26, 10 h 15)
 0.5.0 à 0.6.1 commitées et installées sur son PC ; code et page d'accueil (README) envoyés sur GitHub (privé) le 2026-12-26 avec son accord, puis publication d'essai `essai-0.6.1` (PC et Android), qu'il essaie sur son téléphone. Chaque envoi redemande son accord ; tenir le README à jour avec. Fichiers prêts, fouillés (rien de privé ; appli : `python .superpowers/fouille-apk.py`) : `Builds/VRFPS-0.6.1-PC.zip` (par `tools/paquet-maj.sh`, qui efface le nom du compte) et `Builds/VRFPS-0.6.1.apk`. Reste : ses essais (`docs/essais-casque.md`), puis publier et fusionner seulement quand il le dit.
 **État au 2026-12-26 12:30 : 0.6.2 commitée (local) et installée dans Builds/Diagnostic ; APK et archive PC prêts dans Builds/. PAS en ligne : attendre son accord.** Essais : EditMode 1493, PlayMode 551, tous réussis.

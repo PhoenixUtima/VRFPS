@@ -123,6 +123,8 @@ namespace VRFPS.Core
         public const float ZoneRadius = 8f, ZoneSeconds = 90f;
         /// <summary>Entre deux vagues : les armes du centre reviennent, le temps d'en changer et de refaire le plein.</summary>
         public const float BreakSeconds = 30f;
+        /// <summary>Survie : on prévient quand il reste ce temps avant que les armes du centre s'en aillent (s).</summary>
+        public const float ArmsWarning = 10f;
 
         public MatchMode Mode { get; }
         public Opposition Opposition { get; }
@@ -380,6 +382,7 @@ namespace VRFPS.Core
         public void Tick(float dt)
         {
             if (Phase == GamePhase.Off) return;
+            float before = PhaseSeconds;
             PhaseSeconds += dt;
             for (int i = _fighters.Count - 1; i >= 0; i--)
             {
@@ -391,6 +394,7 @@ namespace VRFPS.Core
             switch (Phase)
             {
                 case GamePhase.Prepare:
+                    if (Mode == MatchMode.Survival && !Lonely) WarnArms(Prepare - before, Prepare - PhaseSeconds);
                     if (PhaseSeconds < Prepare || Lonely) return;
                     Enter(GamePhase.Play);
                     if (Mode == MatchMode.Survival) NextWave();
@@ -628,10 +632,16 @@ namespace VRFPS.Core
             Said?.Invoke($"Vague {Wave} : {WaveLeft} ennemis");
         }
 
+        void WarnArms(float before, float now)
+        {
+            if (before > ArmsWarning && now <= ArmsWarning) Said?.Invoke("Les armes s'en vont dans 10 s");
+        }
+
         void TickWave(float dt)
         {
             if (Break > 0f)
             {
+                WarnArms(Break, Break - dt);
                 Break -= dt;
                 if (Break <= 0f) NextWave();
                 return;
