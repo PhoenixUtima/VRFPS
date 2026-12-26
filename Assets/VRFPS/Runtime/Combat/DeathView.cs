@@ -58,7 +58,7 @@ namespace VRFPS.Combat
             _label.fontStyle = FontStyles.Bold;
             _label.color = new Color(1f, 0.62f, 0.5f);
             bool burnt = Vector3.ProjectOnPlane(feet - from, Vector3.up).sqrMagnitude < 0.25f; // personne n'a tiré
-            _label.text = burnt ? "HORS DU CERCLE" : $"TIREUR\n<size=75%>{Mathf.RoundToInt(Vector3.Distance(feet, from))} m</size>";
+            _label.text = burnt ? Fires.JustBurnt ? "BRÛLÉ" : MatchDirector.Current && MatchDirector.Current.Circle(out var circle, out _, out _) && !circle.Contains(feet) ? "HORS DU CERCLE" : "" : $"TIREUR\n<size=75%>{Mathf.RoundToInt(Vector3.Distance(feet, from))} m</size>";
         }
 
         /// <summary>Pose la vue d'un coup derrière ces pieds, à l'opposé de <paramref name="from"/>.</summary>

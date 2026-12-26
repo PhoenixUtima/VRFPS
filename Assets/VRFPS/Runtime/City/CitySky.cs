@@ -178,7 +178,7 @@ namespace VRFPS.Urban
             return s;
         }
 
-        static AudioClip Clip(SoundId id)
+        internal static AudioClip Clip(SoundId id)
         {
             var bank = SfxPlayer.Ensure() ? SfxPlayer.Ensure().Bank : null;
             var e = bank ? bank.Get(id) : null;
@@ -323,6 +323,15 @@ namespace VRFPS.Urban
             turn = Quaternion.FromToRotation(Vector3.up, City.Current.Plan.Terrain.Normal(_site.x, _site.z)) * turn;
             _wreck = Instantiate(Wreck, Site, turn, _root);
             CityGrass.Burn(City.Current.transform, Site, 5.8f);
+            // Dedans on brûle, tant qu'elle est là ; ses flammes et son bruit sont déjà montrés ici.
+            var fire = new List<Vector3>();
+            for (float z = -3.2f; z <= 2.9f; z += FireRules.Cell)
+                for (float x = -1.75f; x <= 1.8f; x += FireRules.Cell)
+                {
+                    var p = Site + _wreck.transform.rotation * new Vector3(x, 0f, z);
+                    fire.Add(new Vector3(p.x, City.Center.y + City.Current.Plan.Terrain.Height(p.x - City.Center.x, p.z - City.Center.z), p.z));
+                }
+            Combat.Fire.Light(fire, float.PositiveInfinity, null, false, _wreck.transform);
             if (IsServer)
                 foreach (var box in _wreck.GetComponentsInChildren<BoxCollider>())
                 {

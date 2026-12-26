@@ -351,6 +351,15 @@ namespace VRFPS.Combat
                 var away = Vector3.ProjectOnPlane(transform.position - grenade, Vector3.up);
                 Go(transform.position + (away.sqrMagnitude > 0.01f ? away.normalized : transform.forward) * 9f, 5f);
             }
+            if (Fires.Fear(new Vector3(transform.position.x, FeetY, transform.position.z)) is Vector3 fire && now >= _fleeUntil - 0.8f)
+            {
+                // Pris dans les flammes : il en sort au plus court.
+                _fleeUntil = now + 1.2f;
+                _nextMove = _fleeUntil;
+                _agent.speed = FleeSpeed;
+                var out_ = Vector3.ProjectOnPlane(transform.position - fire, Vector3.up);
+                Go(transform.position + (out_.sqrMagnitude > 0.01f ? out_.normalized : transform.forward) * 4f, 3f);
+            }
             if (now < _fleeUntil) return;
             float pace = BotKinds.Pace(Kind);
             if (_target != null && Kind == BotKind.Runner && !MatchDirector.Hurries(this))
