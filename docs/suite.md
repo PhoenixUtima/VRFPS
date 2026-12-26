@@ -6,7 +6,14 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 
 **À faire ensuite (2026-12-26) : `docs/a-faire.md`** (haut de l'écran avec boussole : lui proposer des versions d'abord ; trois corrections acceptées).
 
-## Reprendre ici (2026-12-26, 17 h)
+## Reprendre ici (2026-12-26, 23 h 15) : PAUSE
+**0.7.0a à 0.7.0v faites et commitées en local** (liste : `git log`, et les « FAIT 0.7.0x » de `docs/a-faire.md`). Pause du code demandée par lui (disque presque plein), puis code sur GitHub. À la reprise : **0.7.1a, 0.7.1b…**
+- **Prêt à poser, pas encore appliqué ni essayé** : les affiches des murs, `python .superpowers/a-poser/affiches.py` depuis la racine, puis `VRFPS.EditorTools.PosterBuilder.Build` dans Unity, puis essais `CityPosters` et photo en ville. C'est la 0.7.1a.
+- Avant une version à télécharger : suites complètes (pas refaites depuis la 0.6.8), jeu PC, APK, blocs de mise à jour, essais au casque et au téléphone.
+- Un seul Unity à la fois : deux ont fait manquer de mémoire au PC le 2026-12-26.
+- `docs/preparation` ne part pas sur GitHub (l'histoire y est écrite) : `tools/publier-github.sh` le retire.
+
+### Avant (2026-12-26, 17 h)
 **0.6.4 à 0.6.9 faites, commitées en local et installées sur son PC (`Builds/Diagnostic`), 0.6.9 EN LIGNE depuis le 2026-12-26 (son accord), dépôt public.** Chaque nouvelle publication redemande son accord. Mécaniques, départs égaux, mise à jour légère et entraînement : voir `docs/a-faire.md`, qui range aussi toutes ses nouvelles demandes (« Pris en compte »). Plusieurs y attendent sa réponse : ne pas les coder avant.
 **Publier** : les cinq fichiers listés dans `docs/a-faire.md`, « Mise à jour légère », par `gh release`, après `tools/publier-github.sh`. Ordre : APK (`.superpowers/android.sh`) copié en `Builds/VRFPS-<version>.apk`, puis `tools/paquet-maj.sh` et `tools/passage.sh`.
 

@@ -25,6 +25,10 @@ namespace VRFPS.Core
             return leftHanded ? new Vector3(-at.x, at.y, at.z) : at;
         }
 
+        /// <summary>Écart du énième porté avec le premier : bandages deux par deux, plaques l'une contre l'autre vers le dehors.</summary>
+        public static Vector3 Beside(CareKind kind, int i, float side) =>
+            kind == CareKind.Bandage ? new Vector3(0f, -0.078f * (i / 2), 0.061f * (i % 2)) : new Vector3(side * 0.014f * i, 0f, 0f);
+
         /// <summary>Où se pose une plaque (même repère) ; un bandage va à l'autre avant-bras, si loin du poignet (m).</summary>
         public static readonly Vector3 Chest = new Vector3(0f, -0.50f, 0.10f);
         public const float ForearmBack = 0.12f;

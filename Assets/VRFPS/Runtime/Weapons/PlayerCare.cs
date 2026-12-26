@@ -37,7 +37,7 @@ namespace VRFPS.Weapons
         /// <summary>Posés, pas encore décomptés par l'hôte (propriétaire).</summary>
         readonly int[] _used = new int[CareRules.Kinds];
         readonly float[] _usedAt = new float[CareRules.Kinds];
-        readonly Transform[] _shown = new Transform[CareRules.Kinds];
+        readonly Transform[,] _shown = new Transform[CareRules.Kinds, 4];
         readonly Transform[,] _inHand = new Transform[2, CareRules.Kinds];
 
         void Awake()
@@ -212,7 +212,10 @@ namespace VRFPS.Weapons
                 var place = Place(kind);
                 // À plat contre la hanche.
                 float side = Mathf.Sign(CareRules.Carried(kind, _holsters && _holsters.LeftHanded).x);
-                Show(ref _shown[k], kind, body && Left(kind) > 0, place.position, place.rotation * Quaternion.Euler(0f, 90f * side, 0f));
+                // Autant d'objets que ce qu'il porte : aucun nombre n'est écrit à l'écran, on regarde sur soi.
+                int left = body ? Left(kind) : 0;
+                for (int i = 0; i < CareRules.Most(kind); i++)
+                    Show(ref _shown[k, i], kind, i < left, place.position + place.rotation * CareRules.Beside(kind, i, side), place.rotation * Quaternion.Euler(0f, 90f * side, 0f));
             }
             foreach (var h in BothHands.Sides)
             {

@@ -156,6 +156,10 @@ namespace VRFPS.Tests
             var small = new Rect(0f, 0f, 1280f, 720f);
             _pad.Layout(small, again);
             foreach (var s in _pad.Spots) Assert.IsTrue(small.Contains(s.Center), s.Button.ToString());
+            mine.Opacity = 0.3f;
+            Assert.AreEqual(0.3f, TouchLayout.Parse(mine.ToString()).Opacity, 1e-4f, "opacité gardée");
+            mine.Opacity = 0f;
+            Assert.AreEqual(TouchLayout.FaintLeast, mine.Opacity, 1e-4f, "jamais invisible");
             mine.Clear();
             Assert.AreEqual("", mine.ToString());
         }

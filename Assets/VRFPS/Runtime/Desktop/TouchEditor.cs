@@ -7,7 +7,7 @@ namespace VRFPS.Desktop
 {
     /// <summary>
     /// Page « Boutons » du téléphone : les boutons du jeu à leur vraie place, on les fait glisser où l'on veut, − et + changent la taille de celui
-    /// qu'on a touché. Gardé tout de suite sur ce téléphone.
+    /// qu'on a touché, ou l'opacité de tous si aucun n'est choisi. Gardé tout de suite sur ce téléphone.
     /// </summary>
     public class TouchEditor : MonoBehaviour
     {
@@ -82,6 +82,7 @@ namespace VRFPS.Desktop
                 s_open = null;
             }
             else if (i == 2) { TouchControls.Choice.Clear(); _chosen = null; }
+            else if (!_chosen.HasValue) TouchControls.Choice.Opacity += (i == 0 ? -1 : 1) * TouchLayout.FaintStep;
             else if (_chosen is TouchButton b) Move(b, _pad.Find(b).Center, TouchControls.Choice[b].z + (i == 0 ? -1 : 1) * TouchLayout.SizeStep);
         }
 
@@ -99,12 +100,12 @@ namespace VRFPS.Desktop
             if (Event.current.type != EventType.Repaint) return;
             GUI.depth = -100;
             var was = GUI.color;
-            GUI.color = new Color(0.02f, 0.03f, 0.04f, 0.88f);
+            GUI.color = new Color(0.10f, 0.13f, 0.14f, _chosen.HasValue ? 0.88f : 0.55f); // sans bouton choisi, on règle l'opacité : voir le jeu derrière
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = was;
             foreach (var s in _pad.Spots) TouchControls.Draw(s, TouchControls.NameOf(s.Button), _chosen == s.Button);
-            for (int i = 0; i < BarNames.Length; i++) Plate(Bar(i), BarNames[i], i < 2 && !_chosen.HasValue);
-            string line = _refused ? "Pas de place ici" : _chosen is TouchButton c ? TouchControls.NameOf(c) + "  " + Mathf.RoundToInt(TouchControls.Choice[c].z * 100f) + " %" : "Fais glisser un bouton";
+            for (int i = 0; i < BarNames.Length; i++) Plate(Bar(i), BarNames[i], false);
+            string line = _refused ? "Pas de place ici" : _chosen is TouchButton c ? TouchControls.NameOf(c) + "  " + Mathf.RoundToInt(TouchControls.Choice[c].z * 100f) + " %" : "Opacité des boutons  " + Mathf.RoundToInt(TouchControls.Choice.Opacity * 100f) + " %   -   touche un bouton pour le déplacer";
             Text(new Rect(0f, Bar(0).y + (Squarish(Screen.width, Screen.height) ? -Unit * 0.85f : Unit * 1.05f), Screen.width, Unit * 0.8f), line, Unit * 0.42f, Color.white);
         }
 

@@ -170,6 +170,14 @@ namespace VRFPS.Tests
             Assert.AreEqual(65f, _health.Health, "aux jambes, rien ne protège");
             Shoot("sante-1");
 
+            // Ce qu'il porte se compte en regardant sur soi.
+            while (care.HasRoom(CareKind.Bandage)) care.ServerGive(CareKind.Bandage);
+            yield return null; yield return null;
+            Assert.AreEqual(CareRules.Most(CareKind.Bandage), care.transform.GetComponentsInChildren<Transform>().Count(t => t.name == CareRules.Name(CareKind.Bandage)), "un objet par bandage");
+            _p.LookAt(care.Place(CareKind.Bandage).position);
+            yield return new WaitForSeconds(0.3f);
+            Shoot("ceinture");
+
             // Écran au poignet du casque, montré ici devant les yeux.
             WristGauge.Always = true;
             yield return null; yield return null;

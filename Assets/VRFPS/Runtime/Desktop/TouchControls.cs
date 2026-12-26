@@ -26,7 +26,7 @@ namespace VRFPS.Desktop
         public DesktopPlayer Player;
         public readonly TouchPad Pad = new TouchPad();
 
-        static Texture2D s_disc;
+        static Texture2D s_disc, s_ring;
         static GUIStyle s_label;
         static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI.", "SOIN", "PLAQUE", "PARLER", "LAMPE", "PENCHER G", "PENCHER D", "COUP", "SIGNALER", "MOLOTOV" };
         internal static string NameOf(TouchButton b) => Names[(int)b];
@@ -323,15 +323,17 @@ namespace VRFPS.Desktop
         internal static void Draw(in TouchPad.Spot s, string name, bool lit, string under = null)
         {
             s_label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-            var tint = s.Button == TouchButton.Fire ? new Color(0.75f, 0.12f, 0.08f) : new Color(0.05f, 0.07f, 0.09f);
-            Round(s.Center, s.Radius * 1.05f, new Color(1f, 1f, 1f, 0.22f)); // liseré clair : visible sur un fond sombre
-            Round(s.Center, s.Radius, lit ? new Color(0.95f, 0.72f, 0.2f, 0.6f) : new Color(tint.r, tint.g, tint.b, 0.42f));
+            // Un anneau fin, le milieu presque vide : on voit le jeu à travers. L'écrit s'efface moins vite que le reste.
+            float o = Choice.Opacity, ink = Mathf.Lerp(0.25f, 0.95f, o);
+            bool fire = s.Button == TouchButton.Fire;
+            Round(s.Center, s.Radius, lit ? new Color(0.94f, 0.54f, 0.14f, 0.55f * Mathf.Max(o, 0.4f)) : fire ? new Color(0.55f, 0.10f, 0.07f, 0.5f * o) : new Color(0.03f, 0.04f, 0.05f, 0.45f * o));
+            Ring(s.Center, s.Radius, lit || fire ? new Color(0.94f, 0.54f, 0.14f, Mathf.Max(0.35f, o)) : new Color(0.93f, 0.92f, 0.89f, 0.7f * o));
             s_label.fontSize = Mathf.RoundToInt(s.Radius * Mathf.Min(0.46f, 2.3f / name.Length)); // un mot long tient dans son rond
-            s_label.normal.textColor = new Color(1f, 1f, 1f, 0.92f);
+            s_label.normal.textColor = new Color(0.93f, 0.92f, 0.89f, ink);
             GUI.Label(Box(s.Center + Vector2.up * (under == null ? 0f : s.Radius * 0.2f), s.Radius), name, s_label);
             if (under == null) return;
             s_label.fontSize = Mathf.RoundToInt(s.Radius * Mathf.Min(0.36f, 2.7f / under.Length));
-            s_label.normal.textColor = new Color(1f, 0.86f, 0.6f, 0.92f);
+            s_label.normal.textColor = new Color(1f, 0.80f, 0.52f, ink);
             GUI.Label(Box(s.Center - Vector2.up * (s.Radius * 0.3f), s.Radius), under, s_label);
         }
 
@@ -346,17 +348,26 @@ namespace VRFPS.Desktop
             GUI.color = was;
         }
 
-        /// <summary>Disque blanc au bord adouci, un peu plus marqué sur son tour.</summary>
-        static Texture2D Disc()
+        static void Ring(Vector2 center, float r, Color c)
         {
-            const int n = 128;
+            if (!s_ring) s_ring = Disc(true);
+            var was = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(Box(center, r), s_ring);
+            GUI.color = was;
+        }
+
+        /// <summary>Disque blanc au bord adouci, ou seulement son tour.</summary>
+        static Texture2D Disc(bool ring = false)
+        {
+            const int n = 256;
             var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
             var px = new Color32[n * n];
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
                 {
                     float d = new Vector2(x + 0.5f - n * 0.5f, y + 0.5f - n * 0.5f).magnitude / (n * 0.5f);
-                    float a = Mathf.Clamp01((1f - d) * n * 0.25f) * (d > 0.92f ? 1f : 0.8f);
+                    float a = Mathf.Clamp01((1f - d) * n * 0.25f) * (ring ? Mathf.Clamp01((d - 0.955f) * n * 0.25f) : 1f);
                     px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255f));
                 }
             t.SetPixels32(px);

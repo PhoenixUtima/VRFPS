@@ -96,9 +96,8 @@ namespace VRFPS.Tests
             yield return new WaitForSeconds(0.5f);
             Assert.IsTrue(foes[0].Down);
             Assert.AreEqual(1, mine.Kills);
-            StringAssert.Contains("debout", MatchHud.Current.Top);
-            Assert.AreEqual(mine.Side == 0 ? "2 - 1" : "1 - 2", MatchHud.Current.Left, "à gauche de la boussole");
-            Assert.AreEqual("1 abattu", MatchHud.Current.RightSmall);
+            var words = MatchHud.Current;
+            Assert.AreEqual("", words.Top + words.Own + words.Left + words.LeftSmall + words.Right + words.RightSmall + words.Under, "vivant : aucun compte");
             Assert.IsEmpty(MatchHud.Current.Goals, "aucun ennemi montré");
             foes[1].ServerHit(500f, _me.Eyes.position, _me);
             yield return new WaitForSeconds(0.6f);
@@ -121,6 +120,8 @@ namespace VRFPS.Tests
             _me.ServerHit(500f, Bots[0].Eyes.position, Bots[0]);
             yield return new WaitForSeconds(0.6f);
             Assert.AreEqual("Éliminé", MatchHud.Current.Big);
+            StringAssert.Contains("Abattus", MatchHud.Current.Under, "à terre : son bilan");
+            Assert.IsNotEmpty(MatchHud.Current.Left);
             yield return Wait(() => _me.View && _me.View.Watching, 8f, "il regarde un autre");
             yield return null; // la tête de l'avatar suit à la fin de l'image
             yield return null;

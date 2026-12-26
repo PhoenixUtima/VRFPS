@@ -64,3 +64,5 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 - (2026-12-26, essai automatique) `Box_FillsAMagazine_RoundByRound` : 1 échec sur 7, boîte de cartouches posée au hasard trop bas ou trop loin de l'œil. Le jeu n'est pas en cause a priori.
 - **Pistolet en joue, vue du joueur** : le bout rond du gant, au poignet, se voit derrière la manche (0.7.0f, vu en photo ; ancien).
 - Planches, essai « trois images par seconde » : raté une fois sur cinq le 2026-12-26 (un bot 2 cm au-delà du milieu de la porte, planches encore là), PC très chargé (deux Unity à la fois). Pas revu en quatre passages seul.
+- (0.7.0v) Clavier : en baissant les yeux, l'arme et le bras cachent les bandages à la ceinture, alors que leur nombre ne s'écrit plus à l'écran. Trouver une place mieux visible.
+- (0.7.0v) Écran de mort (bilan sous « Retour dans… ») : contrôlé par essai automatique, pas encore vu en image.

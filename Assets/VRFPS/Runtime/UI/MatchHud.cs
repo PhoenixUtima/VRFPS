@@ -9,7 +9,8 @@ using VRFPS.Net;
 namespace VRFPS.UI
 {
     /// <summary>
-    /// Textes de la manche : score et temps, sa propre situation, annonces. Au casque, trois lignes en haut de la vue ; à l'écran, la règle
+    /// Textes de la manche : score et temps, sa propre situation, annonces. Vivant, pendant la manche : ni score, ni compte, ni temps (sa demande) ; tout
+    /// revient à terre, où l'on a le temps de lire. Au casque, trois lignes en haut de la vue ; à l'écran, la règle
     /// de boussole (<c>CompassBar</c>) prend les textes de côté et les objectifs.
     /// </summary>
     public sealed class MatchHud : MonoBehaviour
@@ -28,11 +29,15 @@ namespace VRFPS.UI
         public string LeftSmall { get; private set; } = "";
         public string Right { get; private set; } = "";
         public string RightSmall { get; private set; } = "";
-        /// <summary>Sous la boussole : la règle du jeu avant le début, le résultat à la fin ; vide pendant la manche.</summary>
+        /// <summary>Sous la boussole : la règle du jeu avant le début, le résultat à la fin ; son bilan à terre ; vide quand il se bat.</summary>
         public string Under { get; private set; } = "";
         /// <summary>Lieux montrés sur la boussole : drapeau, base, zone, prochain cercle. Jamais un ennemi sans drapeau.</summary>
         public readonly List<Vector3> Goals = new List<Vector3>();
         public bool Shown => MatchDirector.Active;
+        /// <summary>Il se bat : l'écran ne garde que la boussole, l'heure, la caméra et le cœur.</summary>
+        public bool Fighting { get; private set; }
+        /// <summary>À terre pendant la manche.</summary>
+        public bool Down { get; private set; }
 
         float _next;
         Transform _panel;
@@ -55,11 +60,13 @@ namespace VRFPS.UI
             var s = Director.State;
             bool known = PlayerAvatar.Local && Director.Find(PlayerAvatar.Local.NetworkObjectId, out _);
             Director.Find(PlayerAvatar.Local ? PlayerAvatar.Local.NetworkObjectId : 0, out var me);
-            Top = TopLine(s, me);
-            Own = known ? OwnLine(s, me) : "";
+            Fighting = known && me.Up && s.Phase == GamePhase.Play;
+            Down = known && !me.Up && s.Phase == GamePhase.Play;
+            Top = Fighting ? "" : TopLine(s, me);
+            Own = known && !Fighting ? OwnLine(s, me) : "";
             Big = BigLine(s, me, known);
-            Sides(s, me);
-            Under = s.Phase == GamePhase.Prepare ? MatchModes.Goal(s.Mode) : s.Phase == GamePhase.Over ? Own : "";
+            if (Fighting) Left = LeftSmall = Right = RightSmall = ""; else Sides(s, me);
+            Under = s.Phase == GamePhase.Prepare ? MatchModes.Goal(s.Mode) : s.Phase == GamePhase.Over || Down ? Own : "";
             FindGoals(s, me, known);
         }
 

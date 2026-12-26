@@ -28,7 +28,8 @@ namespace VRFPS.Desktop
         /// <param name="marks">Lieux signalés par son camp.</param>
         public void Draw(Rect safe, float unit, bool touch, Pose eye, MatchHud hud, System.Collections.Generic.IReadOnlyList<Vector3> marks)
         {
-            float cx = safe.center.x, half = touch ? HalfTouch : Half, y = safe.yMin + unit * 0.75f, side = hud ? Side : 1.5f;
+            bool words = hud && hud.Left.Length + hud.Right.Length > 0;
+            float cx = safe.center.x, half = touch ? HalfTouch : Half, y = safe.yMin + unit * 0.75f, side = words ? Side : 1.5f;
             Lowered = false;
             if (touch)
             {
@@ -66,7 +67,7 @@ namespace VRFPS.Desktop
                 Image(new Rect(cx + place * half - unit * 0.32f, y - unit * 0.34f, unit * 0.64f, unit * 0.64f), _goal, c);
             }
             Image(new Rect(cx - unit * 0.34f, y - unit * 0.45f, unit * 0.68f, unit * 0.48f), _caret, Amber);
-            if (!hud) return;
+            if (!words) return;
             float gap = half + unit * 0.35f;
             Sides(new Rect(cx - gap - Side * unit, y, Side * unit, unit), hud.Left, hud.LeftSmall, _right, unit);
             Sides(new Rect(cx + gap, y, Side * unit, unit), hud.Right, hud.RightSmall, _left, unit);
