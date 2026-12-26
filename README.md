@@ -3,7 +3,7 @@
 FPS réaliste où l'on manipule ses armes à la main : au **casque VR sur PC**, au **clavier et à la souris**, ou sur **téléphone Android**.
 Tous jouent dans la même partie, jusqu'à 10 places, avec des bots si on veut. Projet en cours, Unity 6.
 
-Version du code : **0.6.1**. Les versions à installer sont dans les [publications](../../releases) ; elles peuvent être plus anciennes que le code.
+Version : **0.6.3**. À installer depuis les [publications](../../releases/latest) ; ensuite, le bouton « Mise à jour » du menu s'en charge.
 
 ## Le jeu
 
@@ -15,6 +15,7 @@ Version du code : **0.6.1**. Les versions à installer sont dans les [publicatio
   et se cassent, les meubles se poussent et se renversent. Beau temps, pluie, brouillard ou orage.
 - **Magasin** : les points gagnés en jouant paient des peintures ; armes et équipements de départ sont gratuits pour tous.
 - **Voix de proximité**, micro éteint au départ.
+- **À l'écran** (clavier, téléphone) : une règle de boussole en haut, avec l'objectif de la manche.
 
 | Mode | But |
 |---|---|
@@ -107,7 +108,7 @@ Toutes les touches se changent dans Réglages, page « Touches ». Celles d'orig
 | H / J (tenues) | bandage / plaque |
 | L | lampe ou laser |
 | N | parler |
-| Échap / F11 | menu / plein écran ou fenêtre |
+| Échap / F11 | menu, ou retour à la page d'avant / plein écran ou fenêtre |
 
 ## Téléphone
 
