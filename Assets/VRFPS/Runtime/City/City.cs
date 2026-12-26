@@ -313,6 +313,8 @@ namespace VRFPS.Urban
                 Dress(pieces, f.At, Quaternion.Euler(0f, f.Yaw, 0f));
                 yield return null;
             }
+            CityLights.Raise(plan, _root);
+            yield return null;
             if (TryGetComponent<CityOpenings>(out var openings)) foreach (var _ in openings.Raise(plan, _root)) yield return null;
             if (TryGetComponent<Barricades>(out var boards)) boards.Raise(_root);
             foreach (var _ in mesher.Build(_root, Materials, _owned)) yield return null;

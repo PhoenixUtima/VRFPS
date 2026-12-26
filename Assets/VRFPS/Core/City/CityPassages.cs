@@ -65,7 +65,7 @@ namespace VRFPS.Core
 
         public static List<CityPassage> Of(CityPlan plan) => Of(plan.Buildings);
 
-        static List<CityPassage> Of(IReadOnlyList<CityBuilding> buildings)
+        public static List<CityPassage> Of(IReadOnlyList<CityBuilding> buildings)
         {
             var all = new List<CityPassage>();
             foreach (var b in buildings)

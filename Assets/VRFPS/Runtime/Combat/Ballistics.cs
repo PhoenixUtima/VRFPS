@@ -126,6 +126,7 @@ namespace VRFPS.Combat
                 force *= through;
             }
             CityOpenings.ServerShootGlass(origin, direction, reach);
+            CityLights.ServerShoot(origin, direction, reach);
             if (body != null)
             {
                 points.Add(origin + direction * reach);

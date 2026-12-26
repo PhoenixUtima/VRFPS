@@ -51,6 +51,8 @@ namespace VRFPS.Urban
         readonly NetworkList<PassageNet> _changes = new NetworkList<PassageNet>();
         /// <summary>Vitres de voiture brisées.</summary>
         readonly NetworkList<ushort> _carGlass = new NetworkList<ushort>();
+        /// <summary>Ampoules cassées des lampadaires.</summary>
+        readonly NetworkList<ushort> _bulbs = new NetworkList<ushort>();
         readonly Dictionary<int, CarPane> _panes = new Dictionary<int, CarPane>();
 
         /// <summary>Un modèle de battant, et toutes ses copies à dessiner.</summary>
@@ -97,12 +99,14 @@ namespace VRFPS.Urban
             Current = this;
             _changes.OnListChanged += OnChange;
             _carGlass.OnListChanged += OnCarGlass;
+            _bulbs.OnListChanged += OnBulb;
         }
 
         public override void OnNetworkDespawn()
         {
             _changes.OnListChanged -= OnChange;
             _carGlass.OnListChanged -= OnCarGlass;
+            _bulbs.OnListChanged -= OnBulb;
         }
 
         public override void OnDestroy()
@@ -123,6 +127,8 @@ namespace VRFPS.Urban
             Current = this;
             if (IsSpawned && IsServer && _changes.Count > 0) _changes.Clear();
             if (IsSpawned && IsServer && _carGlass.Count > 0) _carGlass.Clear();
+            if (IsSpawned && IsServer && _bulbs.Count > 0) _bulbs.Clear();
+            if (IsSpawned && CityLights.Current) foreach (var i in _bulbs) CityLights.Current.Break(i, false);
             _all = CityPassages.Of(plan);
             _state = new LeafState[_all.Count];
             _lost = new byte[_all.Count];
@@ -268,6 +274,7 @@ namespace VRFPS.Urban
             if (!Up || !c.IsServer) return;
             c._damage.Clear();
             if (c._carGlass.Count > 0) c._carGlass.Clear();
+            if (c._bulbs.Count > 0) c._bulbs.Clear();
             for (int k = 0; k < c._changes.Count; k++)
             {
                 var n = c._changes[k];
@@ -362,6 +369,23 @@ namespace VRFPS.Urban
                 if (s_panes[k].collider.TryGetComponent<PassageCollider>(out var p)) ServerSmashPane(p.Index, s_panes[k].point);
                 else if (s_panes[k].collider.TryGetComponent<CarPane>(out var pane)) ServerSmash(pane);
             }
+        }
+
+        // ---------- Lampadaires ----------
+
+        public static void ServerBreakLamp(int lamp)
+        {
+            if (!Up || !Current.IsServer || Current._bulbs.Contains((ushort)lamp)) return;
+            Current._bulbs.Add((ushort)lamp);
+            var at = World(CityLights.Get(lamp).Bulb);
+            foreach (var c in Ballistics.Combatants) if (c is Bot b) b.ServerHears(at, 0.3f);
+        }
+
+        void OnBulb(NetworkListEvent<ushort> e)
+        {
+            if (!CityLights.Current) return;
+            if (e.Type == NetworkListEvent<ushort>.EventType.Clear) CityLights.Current.Restore();
+            else if (e.Type == NetworkListEvent<ushort>.EventType.Add) CityLights.Current.Break(e.Value, true);
         }
 
         // ---------- Vitres des voitures ----------

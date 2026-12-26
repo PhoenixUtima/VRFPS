@@ -289,7 +289,8 @@ namespace VRFPS.Combat
         static Vector3 Chest(ICombatant c) => c.Eyes.position + Vector3.down * Mathf.Min(0.4f, (c.Eyes.position.y - c.FeetY) * 0.4f);
 
         /// <summary>Accroupi on se voit moins ; quelqu'un de déjà visé se suit de plus loin.</summary>
-        float Visibility(ICombatant c) => (c.Eyes.position.y - c.FeetY < 1.25f ? _skill.CrouchFactor * (c.Lying != Vector3.zero ? BotSkill.ProneShare : 1f) : 1f) * (ReferenceEquals(c, _target) ? 1.35f : 1f) * VRFPS.Sights.SideBeam.Seen(c, Eyes.position);
+        float Visibility(ICombatant c) => (c.Eyes.position.y - c.FeetY < 1.25f ? _skill.CrouchFactor * (c.Lying != Vector3.zero ? BotSkill.ProneShare : 1f) : 1f) * (ReferenceEquals(c, _target) ? 1.35f : 1f) * VRFPS.Sights.SideBeam.Seen(c, Eyes.position)
+            * VRFPS.Urban.CityLights.Seen(new Vector3(c.Eyes.position.x, c.FeetY, c.Eyes.position.z));
 
         /// <summary>Hôte : un adversaire vient de tirer de là. Occupé à rien, il se tourne et va voir.</summary>
         public void ServerHears(Vector3 shot, float loud = 1f)

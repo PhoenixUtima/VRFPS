@@ -52,6 +52,7 @@ namespace VRFPS.Combat
                 if ((City.Center + p.Foot + Vector3.up - at).magnitude < (p.Kind == OpeningKind.Window ? GrenadeRules.GlassBlast : GrenadeRules.DoorBlast)) CityOpenings.ServerBlow(i);
             }
             foreach (var way in Ways()) CityOpenings.ServerShootGlass(at, way, ShardReach); // vitres des voitures aussi
+            CityLights.ServerBlast(at, StreetLamps.Blast);
             FurnitureMover.ServerBlast(at, GrenadeRules.FurnitureBlast);
             Barricades.ServerBlast(at, GrenadeRules.FurnitureBlast);
             int n = Physics.OverlapSphereNonAlloc(at, GrenadeRules.Blast * 0.6f, s_near, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);

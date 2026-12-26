@@ -29,7 +29,7 @@ namespace VRFPS.Core
         CityRandom _rng;
         float _hx, _hz;
 
-        internal static int SeedOf(Vector2 p) => unchecked((int)(Mathf.RoundToInt(p.x * 10f) * 73856093 ^ Mathf.RoundToInt(p.y * 10f) * 19349663));
+        public static int SeedOf(Vector2 p) => unchecked((int)(Mathf.RoundToInt(p.x * 10f) * 73856093 ^ Mathf.RoundToInt(p.y * 10f) * 19349663));
 
         void Box(CityMat mat, float x0, float x1, float y0, float y1, float z0, float z1, bool fine = false, bool indoor = false, CityShape shape = CityShape.Box, Vector3 euler = default, CityPart part = CityPart.None)
         {
@@ -610,6 +610,14 @@ namespace VRFPS.Core
 
         // ---------- Rues ----------
 
+        /// <summary>Un carrefour, ou le bout de la rue.</summary>
+        internal static bool Crossing(CityPlan plan, CityStreet street, float along, float margin)
+        {
+            if (plan.StreetEnds(street.Point(along, 0f)) || plan.StreetEnds(street.Point(along - 3f, 0f)) || plan.StreetEnds(street.Point(along + 3f, 0f))) return true;
+            foreach (var o in plan.Streets) if (o.AlongX != street.AlongX && Mathf.Abs(o.At - along) < CityStreet.HalfRoad + margin) return true;
+            return false;
+        }
+
         /// <summary>Marques au sol et lampadaires des rues goudronnées (repère de la ville).</summary>
         public static List<CityPiece> Streets(CityPlan plan)
         {
@@ -618,12 +626,7 @@ namespace VRFPS.Core
             const float reach = CityTerrain.HalfSize; // elles passent sous les barrages et continuent
             foreach (var street in plan.Streets)
             {
-                bool Crossing(float along, float margin)
-                {
-                    if (plan.StreetEnds(street.Point(along, 0f)) || plan.StreetEnds(street.Point(along - 3f, 0f)) || plan.StreetEnds(street.Point(along + 3f, 0f))) return true;
-                    foreach (var o in plan.Streets) if (o.AlongX != street.AlongX && Mathf.Abs(o.At - along) < CityStreet.HalfRoad + margin) return true;
-                    return false;
-                }
+                bool Crossing(float along, float margin) => CityDetail.Crossing(plan, street, along, margin);
                 for (float s = -reach; s < reach - 3f; s += 6f)
                     if (!Crossing(s + 1.5f, 3f)) for (int k = 0; k < 4; k++) d.Paint(plan, street, s + k * 0.75f, s + k * 0.75f + 0.76f, 0f, 0.07f, thick: 0.01f); // par petits bouts : ils suivent la bosse
                 // Bordures de trottoir.
@@ -645,20 +648,12 @@ namespace VRFPS.Core
                 }
                 for (float s = -reach + 5f; s < reach - 5f; s += 17f)
                     if (d._rng.Chance(0.6f) && !Crossing(s, 3f)) d.Paint(plan, street, s, s + d._rng.Range(0.6f, 1f), d._rng.Pick(-1.6f, 1.5f), d._rng.Range(0.3f, 0.6f), CityMat.Dark, 0.01f, 0.002f);
-                int post = 0;
-                for (float s = -reach + 9f; s < reach - 6f; s += 24f, post++)
-                {
-                    if (Crossing(s, 3f)) continue;
-                    float aside = (post % 2 == 0 ? 1f : -1f) * (CityStreet.HalfRoad + 0.35f);
-                    var at = street.Point(s, aside);
-                    if (d.Near(plan, at)) continue;
-                    d.Lamp(at, plan.Terrain.Height(at.x, at.y), street.AlongX, aside > 0f ? -1f : 1f);
-                }
             }
+            foreach (var l in StreetLamps.Of(plan)) d.Lamp(new Vector2(l.Foot.x, l.Foot.z), l.Foot.y, l.AlongX, l.ToRoad);
             return d._out;
         }
 
-        bool Near(CityPlan plan, Vector2 p)
+        internal static bool Near(CityPlan plan, Vector2 p)
         {
             foreach (var b in plan.Buildings) if (b.Ground.Distance(p) < 0.9f) return true;
             foreach (var o in plan.Props) if (o.Ground.Distance(p) < 0.5f) return true;

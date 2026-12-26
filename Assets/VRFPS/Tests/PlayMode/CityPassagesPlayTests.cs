@@ -208,6 +208,30 @@ namespace VRFPS.Tests
             Assert.IsTrue(pane.Look.enabled, "neuve à la manche suivante");
         }
 
+        /// <summary>Lampadaires : éteints le jour, allumés la nuit, cassés d'une balle, neufs à la manche suivante ; dessous, un bot voit mieux.</summary>
+        [UnityTest]
+        public IEnumerator StreetLamps_LightAtNight_AndBreak()
+        {
+            yield return Open();
+            var day = VRFPS.Range.TimeOfDay.Current;
+            day.Preset = DayPreset.Noon;
+            yield return new WaitForSeconds(0.3f);
+            int i = Enumerable.Range(0, CityLights.Count).First(k => CityLights.Get(k).State == LampState.Works);
+            var bulb = City.Center + CityLights.Get(i).Bulb;
+            var feet = bulb + Vector3.down * 5.1f;
+            Assert.AreEqual(0f, CityLights.LitOf(i));
+            Assert.AreEqual(1f, CityLights.Seen(feet));
+            day.Preset = DayPreset.DarkNight;
+            yield return Wait(() => CityLights.LitOf(i) > 0.95f, 8f, "allumé");
+            Assert.AreEqual(StreetLamps.Seen, CityLights.Seen(feet), 0.01f);
+            Assert.AreEqual(1f, CityLights.Seen(feet + new Vector3(0f, 6f, 0f)), "au-dessus de la lampe");
+            CityLights.ServerShoot(bulb + Vector3.forward * 5f, Vector3.back, 20f);
+            yield return null; yield return null;
+            Assert.AreEqual(0f, CityLights.LitOf(i), "cassé");
+            CityOpenings.ServerRenew();
+            yield return Wait(() => CityLights.LitOf(i) > 0.95f, 8f, "réparé");
+        }
+
         [UnityTest]
         public IEnumerator Bot_PushesAClosedDoor()
         {
