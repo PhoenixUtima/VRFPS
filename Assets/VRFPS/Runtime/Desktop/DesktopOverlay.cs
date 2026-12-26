@@ -64,6 +64,15 @@ namespace VRFPS.Desktop
             if (MatchStatus.Line.Length > 0) Label(new Rect(0f, unit * 8f, w, unit * 1.6f), MatchStatus.Line, _center);
             var under = new Rect(0f, _compass.Bottom + unit * (TouchControls.Wanted ? 1.8f : 0.3f), w, unit * 1.5f);
             if (Player.DownedLine is string downed) _compass.Strong(under, downed, unit * 0.9f, true, 22f);
+            if (!hud && Training.Current && !Player.Frozen)
+            {
+                var (line, count) = Training.Current.Words();
+                float top = Mathf.Max(_compass.Bottom, unit * 2f) + unit * (TouchControls.Wanted ? 2.4f : 1.6f);
+                var row = new Rect(0f, top, w, unit * 1.9f);
+                _compass.Strong(row, line, unit * 1.15f, true, TouchControls.Wanted ? 36f : 42f);
+                _compass.Strong(new Rect(0f, top + unit * 1.8f, w, unit * 1.2f), count, unit * 0.72f, true, 34f);
+                Training.Current.Zone = new Rect(w * 0.3f, top - unit * 0.5f, w * 0.4f, unit * 4f);
+            }
             if (hud)
             {
                 if (Player.DownedLine == null) _compass.Strong(under, hud.Under, unit * 0.9f, true, 46f);

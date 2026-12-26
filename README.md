@@ -36,6 +36,11 @@ Version : **0.6.3**. À installer depuis les [publications](../../releases/lates
 - **Jouer à plusieurs** : l'hôte crée la partie, les autres entrent son code à 6 caractères, sur le réseau local ou par Internet.
   Un téléphone rejoint une partie par Internet mais ne peut pas en ouvrir une. Tout le monde doit avoir la même version.
 
+**Première fois ?** « Entraînement », à l'accueil, montre les gestes un par un au stand (clavier et téléphone ; chaque étape se passe).
+
+**Mises à jour** : dans le jeu, bouton « Mise à jour » ; à partir de la 0.6.8, il ne télécharge que ce qui a changé. Sur Android, il faut autoriser une fois le jeu à
+s'installer lui-même.
+
 La partie commence dans une salle de préparation : on y prend ses armes, on choisit son équipe, puis l'hôte lance.
 
 ## Au casque

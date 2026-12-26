@@ -20,6 +20,8 @@ namespace VRFPS.Net
         public bool Client;
         /// <summary>Au stand, dans le magasin.</summary>
         public bool Shop;
+        /// <summary>Au stand, avec les consignes de l'entraînement (<see cref="Desktop.Training"/>).</summary>
+        public bool Training;
         /// <summary>Invité : adresse de l'hôte, ou nom de domaine de son pont (<see cref="Bridge"/>).</summary>
         public string Address;
         public ushort? Port;
@@ -203,6 +205,7 @@ namespace VRFPS.Net
                 Settle(new Pose(Shop.ShopRoom.Current.Entry.position, Shop.ShopRoom.Current.Entry.rotation));
                 Shop.ShopRoom.OpenOnArrival = DesktopMode.Keyboard == true;
             }
+            if ((request.Training || System.Array.IndexOf(args, "-entrainement") >= 0) && DesktopMode.Keyboard == true) VRFPS.Desktop.Training.Begin();
             if (launch.MeasureSeconds > 0) NetworkProbe.Attach(nm, launch.MeasureSeconds);
             if (Request != null || launch.Bots <= 0) yield break;
             while (nm && nm.IsListening && !(SessionSettings.Current && SessionSettings.Current.IsSpawned)) yield return null;

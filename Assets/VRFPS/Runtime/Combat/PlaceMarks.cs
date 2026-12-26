@@ -35,7 +35,7 @@ namespace VRFPS.Combat
         }
 
         /// <summary>Un seul repère par joueur : le nouveau remplace l'ancien.</summary>
-        public void Show(ulong by, Vector3 at)
+        public void Show(ulong by, Vector3 at, bool quiet = false)
         {
             var mark = _marks.Find(m => m.By == by);
             if (mark == null) _marks.Add(mark = new Mark { By = by, Label = Make() });
@@ -43,7 +43,7 @@ namespace VRFPS.Combat
             mark.Until = Time.time + Seconds;
             mark.Meters = -1;
             List();
-            Sfx.Play2D(SoundId.MenuHover);
+            if (!quiet) Sfx.Play2D(SoundId.MenuHover);
         }
 
         void List()

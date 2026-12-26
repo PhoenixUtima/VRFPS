@@ -6,10 +6,10 @@ namespace VRFPS.Core
     public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
-    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Shop }
+    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Shop, Training }
 
     /// <summary>Un texte ou un bouton du panneau (m, panneau centré sur zéro).</summary>
     public readonly struct StartItem
@@ -62,6 +62,8 @@ namespace VRFPS.Core
         public string Headset { get; set; }
         /// <summary>On joue au casque : la page Réglages propose le clavier, sinon l'inverse.</summary>
         public bool InHeadset { get; set; }
+        /// <summary>L'entraînement n'a jamais été ouvert ici : il est mis en avant.</summary>
+        public bool Newcomer { get; set; }
         /// <summary>Téléphone : ni souris, ni casque, ni qualité d'image à régler.</summary>
         public bool Touch { get; set; }
         public MenuChoices Choices { get; private set; } = MenuChoices.Default;
@@ -155,6 +157,7 @@ namespace VRFPS.Core
                 case StartAction.Back: Go(Page == StartPage.Controls ? StartPage.Settings : StartPage.Home); break;
                 case StartAction.Quit: return StartOrder.Quit;
                 case StartAction.Shop: return StartOrder.Shop;
+                case StartAction.Training: return StartOrder.Training;
                 case StartAction.Headset: return StartOrder.Headset;
                 case StartAction.Keyboard: return StartOrder.Keyboard;
                 case StartAction.Update: return StartOrder.Update;
@@ -244,7 +247,12 @@ namespace VRFPS.Core
                 case StartPage.Home:
                     Line(StartAction.OpenCreate, "Créer une partie", 0.155f, 0.108f, 0.78f);
                     Line(StartAction.OpenJoin, "Rejoindre", 0.04f, 0.108f, 0.78f);
-                    Line(StartAction.Range, "Stand de tir", -0.075f, 0.108f, 0.78f);
+                    if (InHeadset) Line(StartAction.Range, "Stand de tir", -0.075f, 0.108f, 0.78f);
+                    else
+                    {
+                        Button(StartAction.Range, "Stand de tir", _middle - 0.28f, -0.075f, 0.54f, 0.108f, 0.6f);
+                        Button(StartAction.Training, "Entraînement", _middle + 0.34f, -0.075f, 0.66f, 0.108f, 0.6f, selected: Newcomer);
+                    }
                     Line(StartAction.Shop, "Magasin", -0.19f, 0.108f, 0.78f);
                     Line(StartAction.OpenSettings, "Réglages", -0.29f, 0.08f, 0.46f);
                     Button(StartAction.OpenUpdate, Update == null ? "Mise à jour" : "Mise à jour prête : " + Update, _middle, -0.375f, 1.1f, 0.08f, 0.46f, selected: Update != null);

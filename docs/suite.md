@@ -6,7 +6,11 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 
 **À faire ensuite (2026-12-26) : `docs/a-faire.md`** (haut de l'écran avec boussole : lui proposer des versions d'abord ; trois corrections acceptées).
 
-## Reprendre ici (2026-12-26, 10 h 15)
+## Reprendre ici (2026-12-26, 17 h)
+**0.6.4 à 0.6.8 faites, commitées en local et installées sur son PC (`Builds/Diagnostic`), PAS en ligne : attendre son accord.** 0.6.3 est en ligne, dépôt public. Mécaniques, départs égaux, mise à jour légère et entraînement : voir `docs/a-faire.md`, qui range aussi toutes ses nouvelles demandes (« Pris en compte »). Plusieurs y attendent sa réponse : ne pas les coder avant.
+**Publier** : zip, APK **et leurs deux fichiers `.blocs`** (sans eux, plus de mise à jour légère), par `gh release`, après `tools/publier-github.sh`. Ordre : APK (`.superpowers/android.sh`) copié en `Builds/VRFPS-<version>.apk`, puis `tools/paquet-maj.sh`.
+
+### Avant (2026-12-26, 10 h 15)
 0.5.0 à 0.6.1 commitées et installées sur son PC ; code et page d'accueil (README) envoyés sur GitHub (privé) le 2026-12-26 avec son accord, puis publication d'essai `essai-0.6.1` (PC et Android), qu'il essaie sur son téléphone. Chaque envoi redemande son accord ; tenir le README à jour avec. Fichiers prêts, fouillés (rien de privé ; appli : `python .superpowers/fouille-apk.py`) : `Builds/VRFPS-0.6.1-PC.zip` (par `tools/paquet-maj.sh`, qui efface le nom du compte) et `Builds/VRFPS-0.6.1.apk`. Reste : ses essais (`docs/essais-casque.md`), puis publier et fusionner seulement quand il le dit.
 **État au 2026-12-26 12:30 : 0.6.2 commitée (local) et installée dans Builds/Diagnostic ; APK et archive PC prêts dans Builds/. PAS en ligne : attendre son accord.** Essais : EditMode 1493, PlayMode 551, tous réussis.
 

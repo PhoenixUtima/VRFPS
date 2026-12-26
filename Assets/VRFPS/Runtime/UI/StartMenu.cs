@@ -85,6 +85,7 @@ namespace VRFPS.UI
             SessionBootstrap.Request = null;
             Model.Headset = XrStart.Software;
             Model.Touch = TouchControls.Wanted;
+            Model.Newcomer = !Training.Known;
             Model.Installed = Application.version;
             Model.KeyName = i => KeyMap.NameOf((GameKey)i);
             Model.Immersion = SessionRules.Clamp(SettingId.Immersion, PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Immersion), 0));
@@ -399,6 +400,9 @@ namespace VRFPS.UI
                 case StartOrder.Host:
                     Play(new MatchRequest { Setup = Model.Setup });
                     break;
+                case StartOrder.Training:
+                    Play(new MatchRequest { Setup = MatchSetup.Range, Training = true });
+                    break;
                 case StartOrder.Shop:
                     Play(new MatchRequest { Setup = MatchSetup.Range, Shop = true });
                     break;
@@ -661,12 +665,12 @@ namespace VRFPS.UI
         static Color TextColor(StartItem it, MenuSurface surface, bool hover) =>
             surface == MenuSurface.Paper
                 ? !it.Enabled ? InkOff : it.Selected && it.Action != StartAction.Map ? PanelKit.TextOn : it.Selected || hover ? InkRed : Ink
-                : !it.Enabled ? PanelKit.TextOff : hover && surface == MenuSurface.Air ? PanelKit.Accent : PanelKit.TextOn;
+                : !it.Enabled ? PanelKit.TextOff : (hover || it.Selected) && surface == MenuSurface.Air ? PanelKit.Accent : PanelKit.TextOn;
 
         static Color Fill(StartItem it, MenuSurface surface, bool photo, bool hover)
         {
             if (photo) return hover || it.Selected ? Color.white : new Color(0.72f, 0.70f, 0.66f);
-            if (surface == MenuSurface.Air) return hover ? PanelKit.Accent : new Color(PanelKit.TextOn.r, PanelKit.TextOn.g, PanelKit.TextOn.b, it.Enabled ? 0.28f : 0.10f);
+            if (surface == MenuSurface.Air) return hover || it.Selected ? PanelKit.Accent : new Color(PanelKit.TextOn.r, PanelKit.TextOn.g, PanelKit.TextOn.b, it.Enabled ? 0.28f : 0.10f);
             if (surface == MenuSurface.Paper) return it.Selected ? new Color(InkRed.r, InkRed.g, InkRed.b, 0.92f) : new Color(Ink.r, Ink.g, Ink.b, hover ? 0.16f : 0.03f);
             return !it.Enabled ? PanelKit.ButtonOff : it.Selected ? PanelKit.Selected : PanelKit.ButtonOn;
         }

@@ -225,6 +225,58 @@ namespace VRFPS.Tests
         }
 
         /// <summary>Penché : la tête va de côté, les pieds restent, les autres le sauront ; courir redresse, un mur arrête.</summary>
+        /// <summary>L'entraînement entier, avec les vrais gestes : chaque consigne se valide d'elle-même.</summary>
+        [UnityTest]
+        public IEnumerator Training_EveryStep_IsDoable()
+        {
+            var t = Training.Begin();
+            IEnumerator Next(LessonStep from) => Wait(() => t.Lesson.Step > from, 12f, "étape " + from + " (" + _p.Toast + ")");
+            Assert.AreEqual(LessonStep.Look, t.Lesson.Step);
+            StringAssert.Contains("marcher", t.Words().line);
+            _p.Move = Vector2.up;
+            for (int i = 0; i < 45; i++) { _p.Look(new Vector2(-2f, 0f)); yield return null; } // le long du stand : la place de courir
+            yield return Next(LessonStep.Look);
+            _p.Sprint = true;
+            yield return Next(LessonStep.Run);
+            _p.Sprint = false;
+            _p.Move = Vector2.zero;
+            _p.CrouchKey(true, true);
+            yield return null;
+            _p.CrouchKey(false, false);
+            yield return Next(LessonStep.Crouch);
+            _p.LieDown();
+            yield return Next(LessonStep.Prone);
+            for (int i = 0; i < 2 && (_p.Prone || _p.Crouch); i++)
+            {
+                _p.CrouchKey(true, true);
+                yield return null;
+                _p.CrouchKey(false, false);
+                yield return new WaitForSeconds(0.8f);
+            }
+            yield return Next(LessonStep.Stand);
+            _p.Peek = 1;
+            yield return Next(LessonStep.Lean);
+            _p.Peek = 0;
+            yield return Wait(() => _p.MarkedPlaces.Count == 1, 2f, "le râtelier est montré");
+            yield return Do(() => _p.Slot(WeaponLocation.BackRight));
+            Assert.IsTrue(_p.Armed, _p.Toast);
+            yield return Next(LessonStep.Take);
+            _p.Aim = true;
+            yield return Wait(() => _p.Aiming > 0.95f, 3f, "en joue");
+            for (int i = 0; i < Lesson.Shots; i++) { yield return Click(); yield return new WaitForSeconds(0.4f); }
+            yield return Next(LessonStep.Shoot);
+            _p.Aim = false;
+            yield return Do(() => _p.Reload());
+            yield return Next(LessonStep.Reload);
+            _p.Strike();
+            yield return Next(LessonStep.Strike);
+            _p.Look(new Vector2(0f, 20f));
+            yield return Wait(() => { _p.MarkPlace(); return _p.MarkedPlaces.Count > 0; }, 3f, "lieu signalé");
+            yield return Next(LessonStep.Mark);
+            t.Lesson.Skip();
+            yield return Wait(() => !Training.Current, 2f, "fini");
+        }
+
         [UnityTest]
         public IEnumerator Lean_MovesTheHead_NotTheFeet()
         {

@@ -68,6 +68,17 @@ namespace VRFPS.Desktop
             _life.MarkRpc(hit.point);
         }
 
+        /// <summary>Entraînement : montre un endroit à ce joueur seulement, sans bruit.</summary>
+        public void PointOut(Vector3 at) { if (_places) _places.Show(ulong.MaxValue, at, true); }
+
+        /// <summary>Ce que fait le joueur, pour l'entraînement.</summary>
+        public LessonSight Sight() => new LessonSight
+        {
+            Running = Sprint && Move.sqrMagnitude > 0.25f, Crouched = Crouch, Prone = Prone, Lean = Mathf.Abs(_peek), Armed = Armed && _view, Aiming = _aim > 0.8f,
+            Reloading = Reloading, Striking = Striking,
+            Rounds = Armed && _view && _mags.Mirror.Chamber(_view.Item) is ChamberState c ? _mags.Mirror.LoadedRounds(_view.Item) + (c.Chambered ? 1 : 0) : 0,
+        };
+
         /// <summary>« Ennemi abattu », juste après ; null : rien.</summary>
         public string DownedLine => _life ? _life.DownedLine : null;
         static readonly Vector3[] s_nowhere = new Vector3[0];
