@@ -705,6 +705,7 @@ namespace VRFPS.Tests
         {
             yield return Open(MatchMode.LastStanding, 0);
             yield return new WaitForSeconds(0.5f);
+            yield return HandsEmpty();
             int i = Items.FindIndex(n => n.Car > 0 && n.Kind == LootKind.Weapon);
             Assert.GreaterOrEqual(i, 0, "au moins une arme en voiture");
             var car = Items[i];
@@ -713,7 +714,9 @@ namespace VRFPS.Tests
             Assert.Greater(had, 1);
             Vector3 at = default;
             yield return GoTo(i, p => at = p);
-            Assert.IsTrue(LootDirector.TryTake(HandSide.Right, at, _loadout, PlayerAvatar.Local.GetComponent<RailMount>(), _mags));
+            var eye = PlayerAvatar.Local.Head.position;
+            string why = $"{(WeaponId)car.What}, à {Vector3.Distance(eye, at):0.00} m, main {_loadout.HandFree(HandSide.Right)}, obstacle " + (Physics.Linecast(eye, at, out var wall, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? wall.collider.name + " " + wall.collider.transform.parent?.name : "aucun");
+            Assert.IsTrue(LootDirector.TryTake(HandSide.Right, at, _loadout, PlayerAvatar.Local.GetComponent<RailMount>(), _mags), why);
             yield return null; yield return null;
             Assert.IsTrue(Items[i].Taken);
             Assert.AreEqual(had - 1, Whole(), "la vitre la plus proche est brisée");
