@@ -29,6 +29,7 @@ namespace VRFPS.Shop
         static readonly string[] PageNames = { "ÉQUIPEMENT", "PEINTURE", "TENUE" };
 
         ShopPage _page;
+        bool _tabs;
         readonly List<ShopScreen> _flat = new List<ShopScreen>();
         WeaponView _shown;
         float _halfLong;
@@ -40,8 +41,10 @@ namespace VRFPS.Shop
         /// <summary>Page ouverte à plat (essais) : la barre du haut, puis la page.</summary>
         public IReadOnlyList<ShopScreen> FlatScreens => _flat;
 
-        public void OpenFlat(ShopPage page)
+        /// <summary>Ouvre cette page seule : pour une autre, on va à son écran. <paramref name="tabs"/> : venu du menu d'accueil, les trois se suivent.</summary>
+        public void OpenFlat(ShopPage page, bool tabs = false)
         {
+            _tabs = tabs;
             var flat = FlatMenu.Current;
             if (!flat) return;
             if (!CounterScreen) Build();
@@ -101,8 +104,9 @@ namespace VRFPS.Shop
         void Bar(float w)
         {
             var s = Page("Barre", new Vector2(0f, 0.435f), new Vector2(w, BarHeight));
+            if (!_tabs) s.Words(new Vector2(-w * 0.5f + 0.32f, 0f), new Vector2(0.6f, 0.07f), 0.40f, () => PageNames[(int)_page], PanelKit.TextOn, TextAlignmentOptions.Left, FontStyles.Bold);
             float each = Mathf.Min(0.30f, (w - 0.62f) / 3f), at = -w * 0.5f + 0.01f + each * 0.5f;
-            for (int i = 0; i < PageNames.Length; i++)
+            for (int i = 0; i < PageNames.Length && _tabs; i++)
             {
                 var page = (ShopPage)i;
                 s.Add(new Vector2(at + i * (each + 0.01f), 0f), new Vector2(each, 0.085f), 0.31f, () => PageNames[(int)page], () => _page == page, () => { if (_page != page) Turn(page); });

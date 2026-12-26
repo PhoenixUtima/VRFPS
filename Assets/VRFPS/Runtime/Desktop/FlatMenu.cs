@@ -20,8 +20,8 @@ namespace VRFPS.Desktop
         static readonly Vector3 Place = new Vector3(0f, -300f, 0f);
         /// <summary>Distance où un mètre fait la hauteur de l'écran.</summary>
         public static readonly float Distance = 0.5f / Mathf.Tan(Field * 0.5f * Mathf.Deg2Rad);
-        /// <summary>Plus loin que l'écran des scores : on n'ouvre pas ce qu'on ne lit pas.</summary>
-        public const float OpenFrom = 6f;
+        /// <summary>Longueur de regard au plus ; ce qui compte est la portée de main, au sol (<see cref="Seen"/>).</summary>
+        const float Look = 6f;
 
         public static FlatMenu Current { get; private set; }
         /// <summary>Un menu à plat est ouvert : le joueur ne bouge ni ne tire, la souris est libre.</summary>
@@ -273,16 +273,19 @@ namespace VRFPS.Desktop
 
         // ---------- Écrans du décor ----------
 
-        /// <summary>Écran du décor sur ce rayon, à portée, et sa distance ; les murs ne comptent pas.</summary>
+        /// <summary>Écran du décor sur ce rayon, à portée de main, et sa distance ; les murs ne comptent pas. Portée comptée au sol : un écran accroché
+        /// haut s'ouvre quand on est devant.</summary>
         public static PointerScreen Seen(Ray ray, out float near)
         {
             PointerScreen best = null;
-            near = OpenFrom;
+            near = Look;
             foreach (var s in PointerScreen.All)
             {
                 if (!ScreenRay.Hit(ray.origin, ray.direction, s.Pose, s.Size * s.transform.lossyScale.x, out var p, out _, near)) continue;
                 near = Vector3.Distance(p, ray.origin);
-                best = s;
+                var flat = p - ray.origin;
+                flat.y = 0f;
+                best = flat.magnitude <= DesktopPlayer.HandReach ? s : null; // trop loin, il cache quand même ceux de derrière
             }
             return best;
         }

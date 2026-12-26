@@ -140,6 +140,30 @@ namespace VRFPS.Tests
             yield return Enter();
             var shop = ShopRoom.Current;
             ProgressFile.Do(p => { p.Earn(9000); return true; });
+            // De loin, rien ne s'ouvre ; devant chaque écran, si, et seulement sa page.
+            foreach (var (screen, page) in new[] { (shop.CounterScreen, "ÉQUIPEMENT"), (shop.BenchScreen, "PEINTURE"), (shop.DressScreen, "TENUE") })
+            {
+                var at = screen.transform.position;
+                var away = -screen.transform.forward;
+                away.y = 0f;
+                var floor = new Vector3(at.x, In(shop, 0f, 0f, 0f).y, at.z);
+                Stand(floor + away.normalized * 3.2f);
+                yield return null; yield return null;
+                _p.LookAt(at);
+                yield return new WaitForSeconds(0.2f);
+                Assert.IsNull(_p.AimedScreen, page + " : trop loin");
+                Stand(floor + away.normalized * 1.9f);
+                yield return null; yield return null;
+                _p.LookAt(at);
+                yield return Wait(() => _p.AimedScreen, 2f, page + " : à portée");
+                _p.Interact();
+                Assert.IsTrue(FlatMenu.IsOpen, page);
+                Assert.IsFalse(Tab("PEINTURE") || Tab("TENUE") || Tab("ÉQUIPEMENT"), "pas d'onglets");
+                yield return new WaitForSeconds(0.2f);
+                Shoot("plat-seul-" + page);
+                Assert.IsTrue(Tab("FERMER"));
+                yield return null;
+            }
             Stand(In(shop, 0f, 0f, -1.2f));
             _p.LookAt(shop.CounterScreen.transform.position);
             yield return Wait(() => _p.AimedScreen, 2f, "écran regardé");
@@ -153,6 +177,8 @@ namespace VRFPS.Tests
             Page.Press("Teintes vives");
             Page.Press("Teintes vives");
             Assert.IsTrue(ProgressFile.Now.Owns("teintes-vives"));
+            Assert.IsTrue(Tab("FERMER"));
+            shop.OpenFlat(ShopPage.Goods, true); // venu de l'accueil : les trois pages se suivent
             Assert.IsTrue(Tab("PEINTURE"));
             yield return new WaitForSeconds(0.4f);
             Shoot("plat-peinture-origine");
