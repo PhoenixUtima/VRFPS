@@ -33,7 +33,7 @@ namespace VRFPS.Core
         None, Window, Doorway, Shutter, Balcony, Awning, Porch, Canopy, Lantern, Conditioner, Dish, Planter, Course, Skirt, Quoin, Downspout, Gutter, Eave, Ridge, Chimney, Coping, Antenna, Meter, Vent, Cables,
         Radiator, Curtain, Rod, Ceiling, Picture, Skirting, Lamp, Kerb, Barrier, Container, Crate, Leaf, Sash, SashBroken,
         Stone, Stone2, Heap, Jagged, Bag, Gabion, Block, TWall, Fence, Razor, Beam, Step, Guard, Bale, Trunk, Board,
-        Scree, Masonry, Masonry2, Slab
+        Scree, Masonry, Masonry2, Slab, SashBlind, SashBlindBroken
     }
 
     /// <summary>Pièce d'un bâtiment ou d'un objet, dans son repère (m, degrés). L'étape des décors réalistes changera l'apparence, pas les places.</summary>

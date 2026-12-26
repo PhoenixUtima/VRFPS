@@ -746,6 +746,7 @@ def Board():
 
 
 # ---------- Battants ----------
+HANDLE = -1  # une fenêtre n'a qu'une poignée : un seul battant, côté pièce
 
 @part((0.70, 2.20, 0.15), (0.16, 0.5, 0.075))
 def Leaf():
@@ -766,13 +767,13 @@ def Leaf():
     return o
 
 
-def sash(broken):
+def sash(broken, handle=True):
     """Battant de fenêtre : moulures, petit bois, mastic, crémone. Gond à −x ; pied du trou à −0,60."""
     o = []; X, B, T = 0.325, -0.60 + 0.045, 0.60 - 0.055; w, m = 0.055, 'A'
     P = [(0, -0.020), (0, 0.020), (w - 0.014, 0.020), (w - 0.008, 0.012), (w, 0.009), (w, -0.004), (w - 0.012, -0.016), (w - 0.020, -0.020)]; k = len(P); x1 = X - 0.003
     ring = [(-X, B, 1, 1), (x1, B, -1, 1), (x1, T, -1, -1), (-X, T, 1, -1)]; v = [(x + sx * a, y + sy * a, z) for x, y, sx, sy in ring for a, z in P]
     o.append(atelier._obj('cadre', v, [(i * k + j, i * k + (j + 1) % k, ((i + 1) % 4) * k + (j + 1) % k, ((i + 1) % 4) * k + j) for i in range(4) for j in range(k)], m))
-    for k in (-1, 1): o += [bx(x1 - 0.036, x1 - 0.014, B + 0.42, B + 0.54, k * 0.018, k * 0.030, 'Dark', 0.003), tube([(x1 - 0.025, B + 0.48, k * 0.028), (x1 - 0.025, B + 0.48, k * 0.046), (x1 - 0.030, B + 0.39, k * 0.050)], 0.006, 'Dark', 6)]
+    if handle: k = HANDLE; o += [bx(x1 - 0.036, x1 - 0.014, B + 0.42, B + 0.54, k * 0.018, k * 0.030, 'Dark', 0.003), tube([(x1 - 0.025, B + 0.48, k * 0.028), (x1 - 0.025, B + 0.48, k * 0.046), (x1 - 0.030, B + 0.39, k * 0.050)], 0.006, 'Dark', 6)]
     for y in (B + 0.12, T - 0.12): o.append(rod(-X, 0.004, 0.007, y - 0.035, y + 0.035, 'Dark', 6, 0.002))
     if not broken:
         y = B + (T - B) * 0.62; o += [front([(-X + w - 0.004, y - 0.013), (x1 - w + 0.004, y - 0.013), (x1 - w + 0.004, y + 0.013), (-X + w - 0.004, y + 0.013)], -0.014, 0.014, m, 1), box((0, (B + T) / 2, 0.002), (2 * X - 2 * w + 0.01, T - B - 2 * w + 0.01, 0.005), 'Glass')]
@@ -785,6 +786,14 @@ def Sash(): return sash(False)
 
 @part((0.65, 1.20, 0.13), (0.09, 0.2, 0.065))
 def SashBroken(): return sash(True)
+
+
+@part((0.65, 1.20, 0.13), (0.09, 0.2, 0.065))
+def SashBlind(): return sash(False, False)
+
+
+@part((0.65, 1.20, 0.13), (0.09, 0.2, 0.065))
+def SashBlindBroken(): return sash(True, False)
 
 
 def main():

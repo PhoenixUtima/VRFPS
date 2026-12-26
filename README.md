@@ -113,7 +113,7 @@ Toutes les touches se changent dans Réglages, page « Touches ». Celles d'orig
 | A | inventaire |
 | I ou molette enfoncée | voir l'arme de près |
 | T | ôter le viseur |
-| 4 / 5 (tenues) | grenade / fumigène |
+| 4 / 5 | sortir une grenade / un fumigène, ou les ranger ; ensuite clic droit : ôter la goupille, clic gauche : lancer |
 | H / J (tenues) | bandage / plaque |
 | L | lampe ou laser |
 | N | parler |

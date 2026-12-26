@@ -49,7 +49,7 @@ namespace VRFPS.Combat
             {
                 var p = CityOpenings.Get(i);
                 if (CityOpenings.StateOf(i) != LeafState.Closed || p.Kind == OpeningKind.Gate) continue;
-                if ((City.Center + p.Foot + Vector3.up - at).magnitude < (p.Kind == OpeningKind.Window ? GrenadeRules.GlassBlast : GrenadeRules.DoorBlast)) CityOpenings.ServerSet(i, LeafState.Broken);
+                if ((City.Center + p.Foot + Vector3.up - at).magnitude < (p.Kind == OpeningKind.Window ? GrenadeRules.GlassBlast : GrenadeRules.DoorBlast)) CityOpenings.ServerBlow(i);
             }
             foreach (var way in Ways()) CityOpenings.ServerShootGlass(at, way, ShardReach); // vitres des voitures aussi
             FurnitureMover.ServerBlast(at, GrenadeRules.FurnitureBlast);

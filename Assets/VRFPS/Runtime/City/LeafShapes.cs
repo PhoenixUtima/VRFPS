@@ -13,19 +13,47 @@ namespace VRFPS.Urban
         static List<CityPiece> Kit(CityPart part, CityMat mat, float w, float h, float deep) => new List<CityPiece>
         { new CityPiece(mat, new Vector3(w * 0.5f, h * 0.5f, 0f), new Vector3(w, h, deep), shape: CityShape.Kit, part: part, second: mat) };
 
-        public static List<CityPiece> Window(float w, float h, CityMat frame, bool broken)
+        public static List<CityPiece> Window(float w, float h, CityMat frame, bool broken, bool handle)
         {
-            if (CityKit.Find(broken ? CityPart.SashBroken : CityPart.Sash) != null) return Kit(broken ? CityPart.SashBroken : CityPart.Sash, frame, w, h, 0.13f);
+            var part = handle ? broken ? CityPart.SashBroken : CityPart.Sash : broken ? CityPart.SashBlindBroken : CityPart.SashBlind;
+            if (CityKit.Find(part) != null) return Kit(part, frame, w, h, 0.13f);
             const float bar = 0.055f, deep = 0.04f, y0 = 0.045f;
             float y1 = h - 0.055f, x1 = w - 0.003f, mid = Mathf.Lerp(y0, y1, 0.62f);
             var all = new List<CityPiece>
             {
                 Box(frame, 0f, bar, y0, y1, deep), Box(frame, x1 - bar, x1, y0, y1, deep), Box(frame, bar, x1 - bar, y0, y0 + bar, deep), Box(frame, bar, x1 - bar, y1 - bar, y1, deep),
-                Box(CityMat.Dark, x1 - 0.035f, x1 - 0.015f, y0 + 0.42f, y0 + 0.54f, 0.09f),
             };
+            if (handle) all.Add(Box(CityMat.Dark, x1 - 0.035f, x1 - 0.015f, y0 + 0.42f, y0 + 0.54f, 0.03f, -0.035f));
             if (broken) return all;
             all.Add(Box(frame, bar, x1 - bar, mid - 0.013f, mid + 0.013f, 0.028f));
             all.Add(Box(CityMat.Glass, bar, x1 - bar, y0 + bar, y1 - bar, 0.006f));
+            return all;
+        }
+
+        /// <summary>Châssis arraché : il reste, le long du mur, le montant du gond en deux morceaux et des bouts de traverse.</summary>
+        public static List<CityPiece> TornSash(float w, float h, CityMat frame)
+        {
+            const float bar = 0.055f, deep = 0.04f;
+            return new List<CityPiece>
+            {
+                Box(frame, 0f, bar, 0.045f, h * 0.36f, deep, 0f, new Vector3(0f, 0f, -2f)), Box(CityMat.Wood, 0.008f, bar * 0.6f, h * 0.35f, h * 0.44f, deep * 0.5f, 0f, new Vector3(0f, 0f, -5f)),
+                Box(frame, 0f, bar, h * 0.7f, h - 0.055f, deep, 0f, new Vector3(0f, 0f, 1.5f)), Box(CityMat.Wood, 0.02f, bar * 0.9f, h * 0.63f, h * 0.71f, deep * 0.5f, 0f, new Vector3(0f, 0f, 6f)),
+                Box(frame, bar, w * 0.34f, 0.045f, 0.045f + bar, deep, 0f, new Vector3(0f, 7f, 0f)), Box(CityMat.Wood, w * 0.32f, w * 0.44f, 0.055f, 0.045f + bar * 0.6f, deep * 0.5f, -0.015f, new Vector3(0f, 9f, 4f)),
+                Box(frame, bar, w * 0.2f, h - 0.055f - bar, h - 0.055f, deep, 0f, new Vector3(0f, -6f, 0f)),
+            };
+        }
+
+        /// <summary>Morceaux du châssis tombés au pied du mur ; milieu de la fenêtre en x = 0, sol en y = 0.</summary>
+        public static List<CityPiece> Splinters(float width, float h, CityMat frame)
+        {
+            var all = new List<CityPiece>();
+            var rng = new CityRandom(31);
+            for (int i = 0; i < 8; i++)
+            {
+                float length = i < 4 ? rng.Range(0.3f, h * 0.6f) : rng.Range(0.08f, 0.2f);
+                all.Add(new CityPiece(i % 3 == 2 ? CityMat.Wood : frame, new Vector3(rng.Range(-0.5f, 0.5f) * width, 0.02f + (i % 2) * 0.012f, rng.Range(-0.35f, 0.35f)),
+                    new Vector3(length, 0.035f, i < 4 ? 0.05f : 0.025f), new Vector3(0f, rng.Range(0f, 180f), rng.Range(-3f, 3f)), solid: false));
+            }
             return all;
         }
 

@@ -16,8 +16,30 @@ namespace VRFPS.Tests
             Assert.AreEqual(plan.Buildings.Sum(x => x.Openings.Count), a.Count);
             CollectionAssert.AreEqual(a.Select(p => (p.Kind, p.Foot, p.Start)).ToList(), b.Select(p => (p.Kind, p.Foot, p.Start)).ToList());
             Assert.Less(a.Count, ushort.MaxValue);
-            foreach (var s in new[] { LeafState.Closed, LeafState.Open, LeafState.Broken })
-                Assert.IsTrue(a.Any(p => p.Kind == OpeningKind.Window && !p.Bare && p.Start == s), "des fenêtres " + s);
+            foreach (var s in new[] { LeafState.Closed, LeafState.Open })
+                Assert.IsTrue(a.Any(p => p.Kind == OpeningKind.Window && !p.Bare && p.Start == s && p.Lost == 0), "des fenêtres " + s);
+            foreach (byte lost in new[] { CityPassages.LeftPane, CityPassages.RightPane, CityPassages.BothPanes })
+                Assert.IsTrue(a.Any(p => p.Kind == OpeningKind.Window && p.Lost == lost && p.Start == LeafState.Closed), "vitres brisées, châssis entier : " + lost);
+            Assert.IsFalse(a.Any(p => p.Kind != OpeningKind.Window && p.Lost != 0));
+            CollectionAssert.AreEqual(a.Select(p => p.Lost).ToList(), b.Select(p => p.Lost).ToList());
+        }
+
+        /// <summary>Une seule poignée par fenêtre, sur un battant, côté pièce.</summary>
+        [Test]
+        public void Sash_OneHandle_Inside()
+        {
+            float[] Dark(CityPart part)
+            {
+                var e = VRFPS.Urban.CityKit.Find(part);
+                Assert.IsNotNull(e, part.ToString());
+                return e.Subs.Where(s => s.Slot == VRFPS.Urban.CityKit.Fixed + (int)CityMat.Dark).SelectMany(s => s.V).Where(v => v.x > 0.2f).Select(v => v.z).ToArray();
+            }
+            foreach (var part in new[] { CityPart.Sash, CityPart.SashBroken })
+            {
+                Assert.Greater(Dark(part).Length, 0, "une poignée");
+                Assert.Less(Dark(part).Max(), 0f, "rien dehors");
+            }
+            foreach (var part in new[] { CityPart.SashBlind, CityPart.SashBlindBroken }) Assert.AreEqual(0, Dark(part).Length, "l'autre battant n'en a pas");
         }
 
         /// <summary>Le repère de chaque ouverture regarde dehors, son pied est dans le trou du mur.</summary>

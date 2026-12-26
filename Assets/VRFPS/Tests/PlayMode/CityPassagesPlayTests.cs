@@ -69,7 +69,7 @@ namespace VRFPS.Tests
             for (int i = 0; i < CityOpenings.Count; i++)
             {
                 var p = CityOpenings.Get(i);
-                if (p.Kind != kind || p.Bare || CityOpenings.StateOf(i) != state || p.Sill > 1.3f) continue;
+                if (p.Kind != kind || p.Bare || CityOpenings.StateOf(i) != state || CityOpenings.LostOf(i) != 0 || p.Sill > 1.3f) continue;
                 if (!Physics.Raycast(World(p, 0f, 1f, 1.6f), Vector3.down, out var hit, 2f) || hit.distance > 1.5f || hit.distance < 0.7f) continue;
                 if (Physics.CheckCapsule(World(p, 0f, 0.9f, 0.9f), World(p, 0f, 1.6f, 2.4f), 0.45f)) continue;
                 if (Physics.CheckCapsule(World(p, 0f, 0.6f, -0.9f), World(p, 0f, 1.5f, -1.6f), 0.4f)) continue;
@@ -128,13 +128,17 @@ namespace VRFPS.Tests
         [UnityTest]
         public IEnumerator Window_RunningGoesThrough_WalkingDoesNot_ClosedOneShatters([Values(LeafState.Open, LeafState.Closed)] LeafState state)
         {
-            yield return Open();
+            yield return Open(1); // sans adversaire, personne ne se blesse
+            UnityEngine.Object.FindAnyObjectByType<Bot>().Blind = true;
             int i = Find(OpeningKind.Window, state);
             var p = CityOpenings.Get(i);
             Stand(p, 1.8f);
             yield return new WaitForSeconds(0.3f);
+            var me = PlayerAvatar.Local.GetComponent<PlayerHealth>();
+            float whole = me.Health;
             _p.Move = Vector2.up;
             yield return new WaitForSeconds(1.6f);
+            Assert.IsNull(_p.DoorHint == "ouvrir" ? _p.DoorHint : null, "de la rue, on ne l'ouvre pas");
             Assert.Greater(Side(p), 0f, "en marchant, on s'y poste");
             Assert.AreEqual(state, CityOpenings.StateOf(i));
             _p.Move = Vector2.zero;
@@ -148,18 +152,42 @@ namespace VRFPS.Tests
             yield return new WaitForSeconds(1f);
             Assert.Less(Side(p), -0.3f);
             Assert.AreEqual(state == LeafState.Open ? LeafState.Open : LeafState.Broken, CityOpenings.StateOf(i));
+            Assert.AreEqual(state == LeafState.Open ? whole : whole - VaultRules.Cut, me.Health, 2.5f, "la vitre coupe un peu, une fenêtre ouverte non");
             Assert.IsFalse(UnityEngine.Object.FindAnyObjectByType<RigLocomotion>().Vaulting);
         }
 
         [UnityTest]
         public IEnumerator Bullet_BreaksTheGlass()
         {
-            yield return Open();
+            yield return Open(1);
+            UnityEngine.Object.FindAnyObjectByType<Bot>().Blind = true;
             int i = Find(OpeningKind.Window, LeafState.Closed);
             var p = CityOpenings.Get(i);
             CityOpenings.ServerShootGlass(World(p, 0.25f, p.Sill + 0.5f, 5f), -p.Out, 20f);
             yield return null;
+            Assert.AreEqual(LeafState.Closed, CityOpenings.StateOf(i), "le châssis tient");
+            Assert.AreEqual(CityPassages.RightPane, CityOpenings.LostOf(i), "seule la vitre touchée");
+            // Une grenade lancée ne brise que celle qu'elle traverse, et passe.
+            var g = ThrownGrenade.Launch(GrenadeKind.Smoke, World(p, -0.3f, p.Sill + 0.6f, 1.5f), -p.Out * 9f + Vector3.up * 0.6f, null);
+            yield return Wait(() => CityOpenings.LostOf(i) == CityPassages.BothPanes, 1f, "l'autre vitre");
+            yield return new WaitForSeconds(0.3f);
+            Assert.Less(p.Local(g.transform.position - City.Center).z, -0.2f, "elle est entrée");
+            Assert.AreEqual(LeafState.Closed, CityOpenings.StateOf(i));
+            UnityEngine.Object.Destroy(g.gameObject);
+            // Vitres déjà brisées : le châssis cède au passage, sans blesser.
+            var me = PlayerAvatar.Local.GetComponent<PlayerHealth>();
+            float whole = me.Health;
+            Stand(p, 1.8f);
+            yield return new WaitForSeconds(0.2f);
+            (_p.Move, _p.Sprint) = (Vector2.up, true);
+            yield return Wait(() => Side(p) < -0.4f, 4f, "passé de l'autre côté");
+            (_p.Move, _p.Sprint) = (Vector2.zero, false);
+            yield return null;
             Assert.AreEqual(LeafState.Broken, CityOpenings.StateOf(i));
+            Assert.AreEqual(whole, me.Health, 0.01f);
+            CityOpenings.ServerRenew();
+            yield return null;
+            Assert.AreEqual((p.Start, p.Lost), (CityOpenings.StateOf(i), CityOpenings.LostOf(i)), "neuve à la manche suivante");
         }
 
         /// <summary>Voiture : la balle brise la vitre et passe ; plus bas, la portière l'arrête.</summary>
@@ -219,7 +247,7 @@ namespace VRFPS.Tests
             for (int i = 0; i < CityOpenings.Count; i++)
             {
                 var p = CityOpenings.Get(i);
-                if (p.Kind == OpeningKind.Window && !p.Bare && (City.Center + p.Foot - sky.Site).magnitude < 35f) Assert.AreNotEqual(LeafState.Closed, CityOpenings.StateOf(i), "vitres soufflées");
+                if (p.Kind == OpeningKind.Window && !p.Bare && CityOpenings.StateOf(i) == LeafState.Closed && (City.Center + p.Foot - sky.Site).magnitude < 35f) Assert.AreEqual(CityPassages.BothPanes, CityOpenings.LostOf(i), "vitres soufflées");
             }
             sky.Launch(SkyEventKind.Duel);
             yield return null;

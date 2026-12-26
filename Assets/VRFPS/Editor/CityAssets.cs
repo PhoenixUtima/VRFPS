@@ -249,7 +249,7 @@ namespace VRFPS.EditorTools
             foreach (var (kind, state, name) in new[] { (OpeningKind.Door, LeafState.Closed, "porte_fermee"), (OpeningKind.Door, LeafState.Open, "porte_ouverte"), (OpeningKind.Door, LeafState.Broken, "porte_cassee"),
                 (OpeningKind.Window, LeafState.Closed, "fenetre_fermee"), (OpeningKind.Window, LeafState.Open, "fenetre_ouverte"), (OpeningKind.Window, LeafState.Broken, "fenetre_cassee"), (OpeningKind.Gate, LeafState.Closed, "portail") })
             {
-                int i = all.FindIndex(p => p.Kind == kind && p.Start == state && !p.Bare && p.Sill < 1.5f);
+                int i = all.FindIndex(p => p.Kind == kind && (kind == OpeningKind.Window && state == LeafState.Broken ? p.Lost == CityPassages.BothPanes : p.Start == state && p.Lost == 0) && !p.Bare && p.Sill < 1.5f);
                 if (i < 0) { Debug.Log("[VRFPS] pas de " + name); continue; }
                 var p = all[i];
                 float far = kind == OpeningKind.Gate ? 7f : 2.6f;

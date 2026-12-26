@@ -25,9 +25,11 @@ namespace VRFPS.Core
         public readonly bool Bare;
         /// <summary>Portail : côté où il se gare (+1 ou −1 le long de x).</summary>
         public readonly float Slide;
+        /// <summary>Fenêtre : vitres déjà brisées au départ (<see cref="CityPassages.LeftPane"/>, <see cref="CityPassages.RightPane"/>) ; le châssis, lui, tient.</summary>
+        public readonly byte Lost;
 
-        public CityPassage(OpeningKind kind, Vector3 foot, Quaternion turn, float width, float height, float sill, LeafState start, CityMat mat, bool bare, float slide)
-        { Kind = kind; Foot = foot; Turn = turn; Width = width; Height = height; Sill = sill; Start = start; Mat = mat; Bare = bare; Slide = slide; }
+        public CityPassage(OpeningKind kind, Vector3 foot, Quaternion turn, float width, float height, float sill, LeafState start, CityMat mat, bool bare, float slide, byte lost = 0)
+        { Lost = lost; Kind = kind; Foot = foot; Turn = turn; Width = width; Height = height; Sill = sill; Start = start; Mat = mat; Bare = bare; Slide = slide; }
 
         /// <summary>Point du monde de la ville dans le repère de l'ouverture.</summary>
         public Vector3 Local(Vector3 p) => Quaternion.Inverse(Turn) * (p - Foot);
@@ -43,6 +45,12 @@ namespace VRFPS.Core
 
         /// <summary>Une balle qui traverse du bois garde cette part de sa force ; une porte cède après tant de dégâts.</summary>
         public const float ThroughWood = 0.65f, DoorHealth = 260f;
+
+        /// <summary>Vitre côté x négatif, côté x positif, les deux.</summary>
+        public const byte LeftPane = 1, RightPane = 2, BothPanes = 3;
+
+        /// <summary>Vitre d'une fenêtre à cet endroit de sa largeur.</summary>
+        public static byte PaneAt(float x) => x < 0f ? LeftPane : RightPane;
 
         public static bool Breaks(OpeningKind kind) => kind != OpeningKind.Gate;
 
@@ -76,13 +84,14 @@ namespace VRFPS.Core
                     var rng = new CityRandom(unchecked(CityDetail.SeedOf(new Vector2(foot.x, foot.z)) ^ Mathf.RoundToInt(foot.y * 10f) * 83492791));
                     float roll = rng.Range(0f, 1f);
                     var start = bare ? LeafState.Open
-                        : o.Kind == OpeningKind.Window ? roll < 0.5f ? LeafState.Closed : roll < 0.8f ? LeafState.Open : LeafState.Broken
+                        : o.Kind == OpeningKind.Window ? roll >= 0.5f && roll < 0.8f ? LeafState.Open : LeafState.Closed
                         : o.Kind == OpeningKind.Door ? roll < 0.5f ? LeafState.Closed : roll < 0.92f ? LeafState.Open : LeafState.Broken
                         : roll < 0.4f ? LeafState.Closed : LeafState.Open;
                     var mat = o.Kind == OpeningKind.Door ? paint : o.Kind == OpeningKind.Gate ? CityMat.MetalGreen
                         : hangar || b.Kind == BuildingKind.Tower ? CityMat.Zinc : CityMat.PaintWhite;
                     float slide = Mathf.Sign(Vector3.Dot(face * Vector3.right, turn * along));
-                    all.Add(new CityPassage(o.Kind, foot, face, o.Width, o.Top - o.Bottom, o.Bottom - o.Storey * b.StoreyHeight, start, mat, bare, slide));
+                    all.Add(new CityPassage(o.Kind, foot, face, o.Width, o.Top - o.Bottom, o.Bottom - o.Storey * b.StoreyHeight, start, mat, bare, slide,
+                        bare || o.Kind != OpeningKind.Window || roll < 0.8f ? (byte)0 : roll < 0.84f ? LeftPane : roll < 0.88f ? RightPane : BothPanes));
                 }
             }
             return all;
@@ -102,6 +111,8 @@ namespace VRFPS.Core
         public const float Reach = 0.8f, Beyond = 0.6f;
         /// <summary>Chute sans danger (m, sous l'appui).</summary>
         public const float SafeDrop = 2.1f;
+        /// <summary>Blessure de qui passe au travers d'une vitre encore en place.</summary>
+        public const float Cut = 8f;
         const float MiddleOfWall = -0.125f, Facing = 0.75f;
 
         /// <summary>Combien de temps pousser (s) avant de passer.</summary>

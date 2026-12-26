@@ -23,6 +23,7 @@ namespace VRFPS.EditorTools
             if (!asset) AssetDatabase.CreateAsset(asset = ScriptableObject.CreateInstance<CityKit>(), At);
             asset.All = all.ToArray();
             EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssetIfDirty(asset);
             CityKit.Forget();
         }
 

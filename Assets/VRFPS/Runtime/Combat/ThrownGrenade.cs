@@ -57,7 +57,13 @@ namespace VRFPS.Combat
         {
             float dt = Time.deltaTime;
             _age += dt;
-            for (_left = Mathf.Min(_left + dt, 0.2f); _left >= GrenadeFlight.Step; _left -= GrenadeFlight.Step) _flight.Move(Cast);
+            for (_left = Mathf.Min(_left + dt, 0.2f); _left >= GrenadeFlight.Step; _left -= GrenadeFlight.Step)
+            {
+                var from = _flight.At;
+                _flight.Move(Cast);
+                var gone = _flight.At - from;
+                if (gone.sqrMagnitude > 1e-6f) Urban.CityOpenings.ServerShootGlass(from, gone.normalized, gone.magnitude); // elle ne brise que la vitre qu'elle traverse
+            }
             transform.position = _flight.At;
             if (_flight.Hit > 0.8f)
             {

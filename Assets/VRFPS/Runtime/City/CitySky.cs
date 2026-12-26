@@ -144,7 +144,7 @@ namespace VRFPS.Urban
             {
                 var p = CityOpenings.Get(i);
                 if (CityOpenings.StateOf(i) == LeafState.Closed && p.Kind != OpeningKind.Gate
-                    && (City.Center + p.Foot - at).magnitude < (p.Kind == OpeningKind.Window ? SkyPlan.GlassBlast : SkyPlan.Blast)) CityOpenings.ServerSet(i, LeafState.Broken);
+                    && (City.Center + p.Foot - at).magnitude < (p.Kind == OpeningKind.Window ? SkyPlan.GlassBlast : SkyPlan.Blast)) CityOpenings.ServerBlow(i);
             }
         }
 

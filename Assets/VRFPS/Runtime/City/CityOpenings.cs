@@ -20,7 +20,9 @@ namespace VRFPS.Urban
     {
         public ushort Index;
         public LeafState State;
-        public bool Equals(PassageNet o) => Index == o.Index && State == o.State;
+        /// <summary>Vitres brisées d'une fenêtre.</summary>
+        public byte Lost;
+        public bool Equals(PassageNet o) => Index == o.Index && State == o.State && Lost == o.Lost;
     }
 
     /// <summary>Collision d'un battant fermé : dit de quelle ouverture il s'agit.</summary>
@@ -67,12 +69,15 @@ namespace VRFPS.Urban
 
         List<CityPassage> _all = new List<CityPassage>();
         LeafState[] _state = Array.Empty<LeafState>();
+        byte[] _lost = Array.Empty<byte>();
         /// <summary>Ouverture des battants, de 0 (fermé) à 1.</summary>
         float[] _swing = Array.Empty<float>();
         PassageCollider[] _colliders = Array.Empty<PassageCollider>();
         readonly List<int> _moving = new List<int>(), _doors = new List<int>();
         readonly Dictionary<int, float> _damage = new Dictionary<int, float>();
-        readonly Dictionary<(OpeningKind, bool, CityMat, int, int), Look> _looks = new Dictionary<(OpeningKind, bool, CityMat, int, int), Look>();
+        readonly Dictionary<(OpeningKind, Shape, CityMat, int, int), Look> _looks = new Dictionary<(OpeningKind, Shape, CityMat, int, int), Look>();
+        /// <summary>Ce qui est dessiné : entier ; sans sa vitre ; arraché ; les morceaux au sol. Une fenêtre n'a qu'une poignée, dedans : l'autre battant est « aveugle ».</summary>
+        enum Shape : byte { Whole, Bare, Torn, Splinters, Blind, BlindBare }
         Transform _root;
         Matrix4x4[] _batch = new Matrix4x4[256];
         float _nextGather, _nextBots;
@@ -81,6 +86,8 @@ namespace VRFPS.Urban
         public static int Count => Up ? Current._all.Count : 0;
         public static CityPassage Get(int i) => Current._all[i];
         public static LeafState StateOf(int i) => Current._state[i];
+        /// <summary>Vitres brisées de cette fenêtre.</summary>
+        public static byte LostOf(int i) => Current._lost[i];
         static Vector3 World(Vector3 city) => City.Center + city;
 
         void Awake() => Current = this;
@@ -118,6 +125,7 @@ namespace VRFPS.Urban
             if (IsSpawned && IsServer && _carGlass.Count > 0) _carGlass.Clear();
             _all = CityPassages.Of(plan);
             _state = new LeafState[_all.Count];
+            _lost = new byte[_all.Count];
             _swing = new float[_all.Count];
             _colliders = new PassageCollider[_all.Count];
             _moving.Clear();
@@ -129,6 +137,7 @@ namespace VRFPS.Urban
             {
                 var p = _all[i];
                 _state[i] = p.Start;
+                _lost[i] = p.Lost;
                 if (p.Bare) continue;
                 if (p.Kind != OpeningKind.Window) _doors.Add(i);
                 var go = new GameObject(p.Kind.ToString()) { layer = p.Kind == OpeningKind.Window ? GlassLayer : 0 };
@@ -140,7 +149,7 @@ namespace VRFPS.Urban
             }
             _root = root;
             if (IsSpawned) foreach (var i in _carGlass) Clear(i, false);
-            if (IsSpawned) foreach (var c in _changes) if (c.Index < _state.Length) _state[c.Index] = c.State;
+            if (IsSpawned) foreach (var c in _changes) if (c.Index < _state.Length) (_state[c.Index], _lost[c.Index]) = (c.State, c.Lost);
             for (int i = 0; i < _all.Count; i++) Settle(i);
             _nextGather = 0f;
             if (!Application.isPlaying) Freeze();
@@ -165,12 +174,14 @@ namespace VRFPS.Urban
 
         void OnChange(NetworkListEvent<PassageNet> e)
         {
-            if (e.Type == NetworkListEvent<PassageNet>.EventType.Add || e.Type == NetworkListEvent<PassageNet>.EventType.Value) Apply(e.Value.Index, e.Value.State);
+            if (e.Type == NetworkListEvent<PassageNet>.EventType.Add || e.Type == NetworkListEvent<PassageNet>.EventType.Value) Apply(e.Value.Index, e.Value.State, e.Value.Lost);
         }
 
-        void Apply(int i, LeafState now)
+        void Apply(int i, LeafState now, byte lost)
         {
-            if (!_root || i >= _state.Length || _state[i] == now) return;
+            if (!_root || i >= _state.Length) return;
+            Shed(i, lost);
+            if (_state[i] == now) return;
             var before = _state[i];
             _state[i] = now;
             var p = _all[i];
@@ -179,9 +190,8 @@ namespace VRFPS.Urban
             {
                 _moving.Remove(i);
                 Settle(i);
-                bool glass = p.Kind == OpeningKind.Window;
-                Sfx.PlayPropagated(glass ? SoundId.GlassBreak : SoundId.WoodBreak, middle);
-                if (FxManager.Instance) FxManager.Instance.Shatter(middle, p.Turn, new Vector2(p.Width, p.Height), glass);
+                Sfx.PlayPropagated(SoundId.WoodBreak, middle);
+                if (FxManager.Instance) FxManager.Instance.Shatter(middle, p.Turn, new Vector2(p.Width, p.Height), false);
             }
             else
             {
@@ -192,16 +202,56 @@ namespace VRFPS.Urban
             if (before != now) _nextGather = 0f;
         }
 
+        /// <summary>Les vitres qui viennent de céder volent en éclats, chacune à sa place.</summary>
+        void Shed(int i, byte lost)
+        {
+            int fallen = lost & ~_lost[i];
+            if (_lost[i] != lost) _nextGather = 0f;
+            _lost[i] = lost;
+            if (fallen == 0) return;
+            var p = _all[i];
+            float side = fallen == CityPassages.BothPanes ? 0f : fallen == CityPassages.LeftPane ? -0.25f : 0.25f;
+            var at = World(p.At(side * p.Width, p.Height * 0.5f, CityPassages.Plane(p.Kind)));
+            Sfx.PlayPropagated(SoundId.GlassBreak, at);
+            if (FxManager.Instance) FxManager.Instance.Shatter(at, p.Turn, new Vector2(side == 0f ? p.Width : p.Width * 0.5f, p.Height), true);
+        }
+
         /// <summary>Hôte : change cette ouverture chez tout le monde.</summary>
         public static void ServerSet(int i, LeafState now)
         {
             var c = Current;
             if (!Up || !c.IsServer || c._all[i].Bare || c._state[i] == now || c._state[i] == LeafState.Broken) return;
             if (now == LeafState.Broken && !CityPassages.Breaks(c._all[i].Kind)) return;
-            var net = new PassageNet { Index = (ushort)i, State = now };
-            for (int k = 0; k < c._changes.Count; k++)
-                if (c._changes[k].Index == i) { c._changes[k] = net; return; }
-            c._changes.Add(net);
+            c.Share(new PassageNet { Index = (ushort)i, State = now, Lost = now == LeafState.Broken && c._all[i].Kind == OpeningKind.Window ? CityPassages.BothPanes : c._lost[i] });
+        }
+
+        void Share(PassageNet net)
+        {
+            for (int k = 0; k < _changes.Count; k++)
+                if (_changes[k].Index == net.Index) { _changes[k] = net; return; }
+            _changes.Add(net);
+        }
+
+        /// <summary>Hôte : ces vitres d'une fenêtre fermée cèdent ; le châssis reste. Vrai s'il en restait une.</summary>
+        static bool ServerBreakPanes(int i, byte panes)
+        {
+            var c = Current;
+            if (!Up || !c.IsServer || c._all[i].Bare || c._all[i].Kind != OpeningKind.Window || c._state[i] != LeafState.Closed || (panes & ~c._lost[i]) == 0) return false;
+            c.Share(new PassageNet { Index = (ushort)i, State = c._state[i], Lost = (byte)(c._lost[i] | panes) });
+            return true;
+        }
+
+        static void ServerSmashPane(int i, Vector3 at)
+        {
+            if (!ServerBreakPanes(i, CityPassages.PaneAt(Current._all[i].Local(at - City.Center).x))) return;
+            foreach (var c in Ballistics.Combatants) if (c is Bot b) b.ServerHears(at, 0.3f);
+        }
+
+        /// <summary>Hôte : une explosion toute proche souffle ses vitres, ou sa porte.</summary>
+        public static void ServerBlow(int i)
+        {
+            if (Current._all[i].Kind == OpeningKind.Window) ServerBreakPanes(i, CityPassages.BothPanes);
+            else ServerSet(i, LeafState.Broken);
         }
 
         static void ServerSmash(int i, Vector3 at)
@@ -221,8 +271,9 @@ namespace VRFPS.Urban
             for (int k = 0; k < c._changes.Count; k++)
             {
                 var n = c._changes[k];
-                if (n.State == c._all[n.Index].Start) continue;
-                n.State = c._all[n.Index].Start;
+                var p = c._all[n.Index];
+                if (n.State == p.Start && n.Lost == p.Lost) continue;
+                (n.State, n.Lost) = (p.Start, p.Lost);
                 c._changes[k] = n;
             }
         }
@@ -235,7 +286,16 @@ namespace VRFPS.Urban
             var p = _all[i];
             var middle = World(p.At(0f, p.Height * 0.5f, -0.1f));
             if ((head - middle).sqrMagnitude > ServerReach * ServerReach) return;
-            if (now == LeafState.Broken) { if (p.Kind == OpeningKind.Window) ServerSmash(i, middle); return; }
+            if (now == LeafState.Broken)
+            {
+                // Quelqu'un passe au travers : tout cède, et la vitre qui restait le coupe un peu.
+                if (p.Kind != OpeningKind.Window || _state[i] != LeafState.Closed) return;
+                bool cuts = _lost[i] != CityPassages.BothPanes;
+                ServerSmash(i, middle);
+                if (cuts && client.PlayerObject.TryGetComponent<PlayerHealth>(out var health) && health.Alive) health.ServerHit(VaultRules.Cut, middle);
+                return;
+            }
+            if (Latched(i, head)) return;
             if (now == LeafState.Closed && Occupied(p)) return; // jamais sur quelqu'un
             ServerSet(i, now);
         }
@@ -259,7 +319,22 @@ namespace VRFPS.Urban
             return true;
         }
 
+        /// <summary>Fenêtre fermée : sa poignée est dedans, on ne l'ouvre pas depuis la rue.</summary>
+        static bool Latched(int i, Vector3 eye)
+        {
+            var p = Current._all[i];
+            return p.Kind == OpeningKind.Window && Current._state[i] == LeafState.Closed && p.Local(eye - City.Center).z > CityPassages.Plane(p.Kind);
+        }
+
         static void Smash(int i) => Current.AskRpc((ushort)i, LeafState.Broken);
+
+        /// <summary>Casque : le poing brise cette vitre.</summary>
+        [Rpc(SendTo.Server)]
+        void AskPaneRpc(ushort i, Vector3 at, RpcParams rpc = default)
+        {
+            if (!_root || i >= _all.Count || !NetworkManager.ConnectedClients.TryGetValue(rpc.Receive.SenderClientId, out var client) || !client.PlayerObject) return;
+            if ((client.PlayerObject.GetComponent<PlayerAvatar>().Head.position - at).sqrMagnitude < ServerReach * ServerReach) ServerSmashPane(i, at);
+        }
 
         // ---------- Balles (hôte) ----------
 
@@ -284,7 +359,7 @@ namespace VRFPS.Urban
             int n = Physics.RaycastNonAlloc(from, direction, s_panes, reach, 1 << GlassLayer, QueryTriggerInteraction.Ignore);
             for (int k = 0; k < n; k++)
             {
-                if (s_panes[k].collider.TryGetComponent<PassageCollider>(out var p)) ServerSmash(p.Index, s_panes[k].point);
+                if (s_panes[k].collider.TryGetComponent<PassageCollider>(out var p)) ServerSmashPane(p.Index, s_panes[k].point);
                 else if (s_panes[k].collider.TryGetComponent<CarPane>(out var pane)) ServerSmash(pane);
             }
         }
@@ -345,7 +420,7 @@ namespace VRFPS.Urban
             for (int i = 0; i < Current._all.Count; i++)
             {
                 var p = Current._all[i];
-                if (p.Bare || Current._state[i] == LeafState.Broken || (p.Foot - from).sqrMagnitude > 25f) continue;
+                if (p.Bare || Current._state[i] == LeafState.Broken || (p.Foot - from).sqrMagnitude > 25f || Latched(i, eye)) continue;
                 Vector3 o = p.Local(from), d = Quaternion.Inverse(p.Turn) * direction;
                 bool open = Current._state[i] == LeafState.Open;
                 float half = p.Width * 0.5f;
@@ -387,7 +462,7 @@ namespace VRFPS.Urban
         {
             if (!Up) return false;
             for (int i = 0; i < Current._all.Count; i++)
-                if (Touches(i, palm, PalmReach) && Toggle(i)) { Haptics.Pulse(hand, 0.35f, 0.05f); return true; }
+                if (Touches(i, palm, PalmReach) && !(PlayerAvatar.Local && Latched(i, PlayerAvatar.Local.Head.position)) && Toggle(i)) { Haptics.Pulse(hand, 0.35f, 0.05f); return true; }
             return false;
         }
 
@@ -418,7 +493,7 @@ namespace VRFPS.Urban
                 var hand = PlayerAvatar.Local.Hand(side);
                 if (!hand || hands.PalmVelocity(side).sqrMagnitude < PunchSpeed * PunchSpeed) continue;
                 for (int i = 0; i < _all.Count; i++)
-                    if (_all[i].Kind == OpeningKind.Window && _state[i] == LeafState.Closed && Touches(i, hand.position, 0.1f)) { Smash(i); Haptics.Pulse(side, 0.8f, 0.08f); }
+                    if (_all[i].Kind == OpeningKind.Window && _state[i] == LeafState.Closed && (CityPassages.PaneAt(_all[i].Local(hand.position - City.Center).x) & _lost[i]) == 0 && Touches(i, hand.position, 0.1f)) { AskPaneRpc((ushort)i, hand.position); Haptics.Pulse(side, 0.8f, 0.08f); }
             }
         }
 
@@ -561,7 +636,9 @@ namespace VRFPS.Urban
             {
                 var p = _all[i];
                 if (p.Bare || (p.Kind == OpeningKind.Window && (World(p.Foot) - eye).sqrMagnitude > far * far)) continue;
-                var look = LookOf(p, _state[i] == LeafState.Broken);
+                bool torn = _state[i] == LeafState.Broken, window = p.Kind == OpeningKind.Window;
+                Shape Leaf(byte pane, Shape whole, Shape bare) => torn ? Shape.Torn : window && (_lost[i] & pane) != 0 ? bare : whole;
+                var look = LookOf(p, Leaf(CityPassages.LeftPane, Shape.Whole, Shape.Bare));
                 float away = (World(p.Foot) - eye).sqrMagnitude;
                 var at = away < Close * Close ? look.Near : look.Distant;
                 bool shadow = look.Shadow && away < ShadowReach * ShadowReach;
@@ -575,7 +652,15 @@ namespace VRFPS.Urban
                 }
                 float edge = p.Kind == OpeningKind.Window ? half - 0.05f : half, turn = s * (p.Kind == OpeningKind.Window ? 88f : 178f);
                 at.Add(Matrix4x4.TRS(World(p.At(-edge, 0f, plane)), p.Turn * Quaternion.Euler(0f, turn, 0f), Vector3.one));
-                at.Add(Matrix4x4.TRS(World(p.At(edge, 0f, plane)), p.Turn * Quaternion.Euler(0f, 180f - turn, 0f), Vector3.one));
+                var other = Matrix4x4.TRS(World(p.At(edge, 0f, plane)), p.Turn * Quaternion.Euler(0f, 180f - turn, 0f), Vector3.one);
+                if (window)
+                {
+                    var second = LookOf(p, Leaf(CityPassages.RightPane, Shape.Blind, Shape.BlindBare));
+                    (at == look.Near ? second.Near : second.Distant).Add(other);
+                    if (torn) LookOf(p, Shape.Splinters).Distant.Add(Matrix4x4.TRS(World(p.At(0f, -p.Sill, -0.75f)), p.Turn, Vector3.one));
+                    continue;
+                }
+                at.Add(other);
                 if (!shadow) continue;
                 look.Shadows.Add(at[at.Count - 2]);
                 look.Shadows.Add(at[at.Count - 1]);
@@ -584,20 +669,23 @@ namespace VRFPS.Urban
 
         // ---------- Modèles ----------
 
-        Look LookOf(in CityPassage p, bool broken)
+        Look LookOf(in CityPassage p, Shape shape)
         {
-            var key = (p.Kind, broken, p.Mat, Mathf.RoundToInt(p.Width * 100f), Mathf.RoundToInt(p.Height * 100f));
+            bool broken = shape != Shape.Whole && shape != Shape.Blind;
+            var key = (p.Kind, shape, p.Mat, Mathf.RoundToInt(p.Width * 100f), Mathf.RoundToInt(p.Height * 100f));
             if (_looks.TryGetValue(key, out var l)) return l;
             var mats = new List<CityMat>();
             var pieces = p.Kind == OpeningKind.Gate ? LeafShapes.Gate(p.Width, p.Height, p.Mat) : p.Kind == OpeningKind.Door
                 ? broken ? LeafShapes.BrokenDoor(p.Width * 0.5f, p.Height, p.Mat) : LeafShapes.Door(p.Width * 0.5f, p.Height, p.Mat)
-                : LeafShapes.Window(p.Width * 0.5f - 0.05f, p.Height, p.Mat, broken);
+                : shape == Shape.Torn ? LeafShapes.TornSash(p.Width * 0.5f - 0.05f, p.Height, p.Mat) : shape == Shape.Splinters ? LeafShapes.Splinters(p.Width, p.Height, p.Mat)
+                : LeafShapes.Window(p.Width * 0.5f - 0.05f, p.Height, p.Mat, broken, shape <= Shape.Bare);
+            bool pane = p.Kind == OpeningKind.Window && shape != Shape.Torn && shape != Shape.Splinters;
             var mesh = CityMesher.Bake($"Battant {p.Kind}{(broken ? " cassé" : "")}", pieces, mats);
-            if (broken && p.Kind == OpeningKind.Window) mats.Add(LeafShapes.Shards(mesh, p.Width * 0.5f - 0.05f, p.Height));
+            if (broken && pane) mats.Add(LeafShapes.Shards(mesh, p.Width * 0.5f - 0.05f, p.Height));
             var all = GetComponent<City>().Materials;
             l = new Look { Mesh = mesh, Mats = mats.ConvertAll(m => all[(int)m]).ToArray(), Shadow = p.Kind != OpeningKind.Window };
             (l.Plain, l.PlainMats) = (l.Mesh, l.Mats);
-            if (p.Kind == OpeningKind.Window || (p.Kind == OpeningKind.Door && !broken))
+            if (pane || (p.Kind == OpeningKind.Door && !broken))
             {
                 var few = new List<CityMat>();
                 l.Plain = CityMesher.Bake($"Battant {p.Kind} de loin", LeafShapes.Plain(p.Kind, p.Kind == OpeningKind.Window ? p.Width * 0.5f - 0.05f : p.Width * 0.5f, p.Height, p.Mat, broken), few);
