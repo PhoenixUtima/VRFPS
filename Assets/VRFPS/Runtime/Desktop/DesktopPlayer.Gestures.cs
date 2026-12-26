@@ -510,6 +510,7 @@ namespace VRFPS.Desktop
             }
             foreach (var r in WeaponRack.All) if (r) foreach (var s in r.Slots) if (s) Consider(s.position, true);
             foreach (var l in OpticLocker.All) if (l) foreach (var s in l.Slots) if (s) Consider(s.position, false);
+            foreach (var r in MagazineRack.All) if (r) foreach (var s in r.Slots) if (s) Consider(s.position, false);
             foreach (var (at, isWeapon) in VRFPS.Urban.LootDirector.Near(eye.position)) Consider(at, isWeapon);
             foreach (var w in DroppedWeapon.On(_avatar.NetworkManager)) if (w.View && w.View.GripPoint) Consider(w.View.GripPoint.position, true);
             foreach (var m in DroppedMagazine.On(_avatar.NetworkManager)) Consider(m.Body ? m.Body.bounds.center : m.transform.position, false);
@@ -546,9 +547,25 @@ namespace VRFPS.Desktop
                 yield break;
             }
             if (_rail.Carried(h).HasValue) { yield return PutAway(h); yield break; } // monté si l'arme n'en a pas, sinon rangé
+            if (_chest.Carries(h) && MagazineRack.AnyNear(point, _chest.CarriedMag(h).Type, 0.02f)) { yield return Pocket(h); yield break; }
             if (HoldsAnything(h)) { Say("Main prise"); yield break; }
             _pad.SetGrip(h, false);
             yield return new WaitForSeconds(0.15f); // bouton ou caisse : le contact suffit
+            if (MainItem.HasValue) yield return Support();
+        }
+
+        /// <summary>Chargeur pris au râtelier : dans sa poche ; sans poche pour lui, ou pleine, dans l'inventaire ; sinon il retourne au râtelier.</summary>
+        IEnumerator Pocket(HandSide h)
+        {
+            yield return Until(() => !_chest.Carries(h) || !_mags.Mirror.CanTakeFromRack(_chest.CarriedMag(h).Type, h), 0.6f); // l'hôte a donné le sien
+            if (!_chest.Carries(h)) { _pad.SetGrip(h, false); yield break; }
+            var type = _chest.CarriedMag(h).Type;
+            bool pouch = false;
+            foreach (var p in _mags.Pouches) pouch |= p.Type == type;
+            if (pouch && _mags.Mirror.PouchCount(type) < ChestLayout.PouchCapacity) { yield return PutAway(h); yield break; }
+            Say(WeaponCatalog.MagazineName(type) + (_bag.StoreHeldMag(h) ? " : dans l'inventaire" : " : plus de place"));
+            _pad.SetGrip(h, false);
+            yield return null;
             if (MainItem.HasValue) yield return Support();
         }
 
@@ -557,9 +574,7 @@ namespace VRFPS.Desktop
         {
             if (_rail.Carried(h) is Optic optic && _view && OpticRules.Fits(_loadout.Inventory.Get(_view.Item), optic))
             {
-                var spec = WeaponCatalog.Get(_view.Id);
-                var rail = _view.RailStart.parent.TransformPoint(_view.RailStart.localPosition) + _view.transform.forward * spec.RailDefault;
-                var local = optic == Optic.Suppressor ? _view.BarrelEnd : _view.transform.InverseTransformPoint(rail);
+                var local = _view.MountPose(optic, WeaponCatalog.Get(_view.Id).RailDefault).position;
                 yield return MoveHand(h, () =>
                 {
                     var at = OnShownWeapon(h, local);

@@ -37,6 +37,9 @@ namespace VRFPS.Desktop
         /// <summary>Une arme dans chaque main : deux gâchettes, pas de visée.</summary>
         public bool TwoGuns => _second;
         public bool HasOptic => _view && _optics && _optics.OpticOn(_view.Item);
+        public bool HasSide => _view && _view.Side;
+        /// <summary>Allume ou éteint la lampe ou le laser de l'arme.</summary>
+        public void SwitchSide() { if (!_view || !_loadout.SwitchSide(_view.Item)) Say("Ni lampe ni laser sur l'arme"); }
         public bool HasBoltCatch => _view && ActionRules.HasBoltCatch(_view.Id);
         public bool InHolster(WeaponLocation l) => Ready && _loadout.Inventory.At(l).HasValue;
 

@@ -14,6 +14,8 @@ namespace VRFPS.Weapons
         public Transform Muzzle;
         public Transform RailStart;
         public Transform RailEnd;
+        /// <summary>Face d'appui d'une lampe ou d'un laser ; l'accessoire s'étend vers son +X.</summary>
+        public Transform SidePoint;
         public GameObject IronSights;
         /// <summary>Zones qui épousent la poignée et le garde-main : on n'attrape que si la paume les touche.</summary>
         public Collider GripZone;
@@ -134,7 +136,7 @@ namespace VRFPS.Weapons
         public float EjectionPortLength;
 
         /// <summary>Silencieux vissé sur cette arme affichée, viseur posé sur son rail ; null sans.</summary>
-        [System.NonSerialized] public VRFPS.Sights.OpticView Suppressor, Sight;
+        [System.NonSerialized] public VRFPS.Sights.OpticView Suppressor, Sight, Side;
         Vector3? _muzzleRest;
 
         /// <summary>Bout du canon nu (repère de l'arme) : là où se visse un silencieux.</summary>
@@ -150,6 +152,28 @@ namespace VRFPS.Weapons
             suppressor.transform.SetParent(transform, false);
             suppressor.transform.localPosition = BarrelEnd;
             suppressor.transform.localRotation = Quaternion.identity;
+        }
+
+        /// <summary>Fixe (ou retire, null) cette lampe ou ce laser sur le côté.</summary>
+        public void Fix(VRFPS.Sights.OpticView side)
+        {
+            Side = side;
+            if (!side) return;
+            var at = MountPose(side.Type, 0f);
+            side.transform.SetParent(transform, false);
+            side.transform.localPosition = at.position;
+            side.transform.localRotation = at.rotation;
+        }
+
+        /// <summary>Où cet accessoire se fixe (repère de l'arme) : sur le rail à cette position, au bout du canon, ou sur le côté.</summary>
+        public Pose MountPose(VRFPS.Core.Optic optic, float railPos)
+        {
+            switch (VRFPS.Core.OpticRules.PlaceOf(optic))
+            {
+                case VRFPS.Core.MountPlace.Muzzle: return new Pose(BarrelEnd, Quaternion.identity);
+                case VRFPS.Core.MountPlace.Side: return SidePoint ? new Pose(SidePoint.localPosition, SidePoint.localRotation) : new Pose(BarrelEnd, Quaternion.identity);
+                default: return new Pose(VRFPS.Sights.OpticMount.RailLocalPosition(this, railPos), Quaternion.identity);
+            }
         }
 
         /// <summary>Crosse d'épaule : l'arme dépasse d'au moins cette longueur derrière sa poignée (m) ; le pistolet, non.</summary>

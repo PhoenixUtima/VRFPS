@@ -8,6 +8,9 @@ namespace VRFPS.Core
         /// <summary>Arme lâchée à moins de 25 cm de l'emplacement de son modèle : elle y retourne.</summary>
         public const float ReturnReach = 0.25f;
 
+        /// <summary>Chargeurs d'une même sorte sur un joueur (poches, mains, sac) au-delà desquels le râtelier n'en donne plus.</summary>
+        public const int MagLimit = AmmoSettings.MaxMagsPerType + 4;
+
         /// <summary>Exemplaires de ce modèle (portés + au sol) sous la limite, et une main libre pour la prendre.</summary>
         public static bool CanTake(int copiesOfModel, int limit, bool handFree) => handFree && copiesOfModel < limit;
     }

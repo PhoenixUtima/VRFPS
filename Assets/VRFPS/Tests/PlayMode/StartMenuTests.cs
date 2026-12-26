@@ -145,7 +145,9 @@ namespace VRFPS.Tests
             var rig = UnityEngine.Object.FindAnyObjectByType<PlayerInputs>().transform;
             Assert.Less(Vector3.Distance(rig.position, city.Spawn(PlayerAvatar.Local.Spot).position), 0.5f);
             Assert.Less(Vector3.Distance(WeaponRack.All.Single().transform.position, rig.position), 1.2f);
-            Assert.Less(Vector3.Distance(OpticLocker.All.Single().transform.position, rig.position), 1.6f);
+            Assert.AreEqual(2, OpticLocker.All.Count);
+            foreach (var l in OpticLocker.All) Assert.Less(Vector3.Distance(l.transform.position, rig.position), 1.6f);
+            Assert.Less(Vector3.Distance(MagazineRack.All.Single().transform.position, rig.position), 1.6f);
             Assert.IsEmpty(UnityEngine.Object.FindObjectsByType<Target>(FindObjectsSortMode.None), "cibles effacées");
             var bots = UnityEngine.Object.FindObjectsByType<Bot>(FindObjectsSortMode.None);
             var before = bots.Select(b => b.transform.position).ToArray();

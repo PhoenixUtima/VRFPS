@@ -18,6 +18,7 @@ namespace VRFPS.Sights
 
         WeaponRig _rig;
         PlayerLoadout _loadout;
+        VRFPS.Combat.ICombatant _holder;
         readonly Dictionary<WeaponView, (Optic type, OpticView view)> _mounted = new Dictionary<WeaponView, (Optic, OpticView)>();
         readonly List<OpticView> _held = new List<OpticView>();
         readonly List<WeaponView> _gone = new List<WeaponView>();
@@ -33,6 +34,9 @@ namespace VRFPS.Sights
 
         /// <summary>Silencieux de la seule arme tenue, ou null.</summary>
         public OpticView CurrentSuppressor => _rig && _rig.Current ? _rig.Current.Suppressor : null;
+
+        /// <summary>Lampe ou laser de la seule arme tenue, ou null.</summary>
+        public OpticView CurrentSide => _rig && _rig.Current ? _rig.Current.Side : null;
 
         OpticView OpticOf(WeaponView v) => v && _mounted.TryGetValue(v, out var m) ? m.view : null;
 
@@ -89,6 +93,13 @@ namespace VRFPS.Sights
                     Remove(view.Suppressor);
                     if (prefab || view.Suppressor) view.Screw(prefab ? Instantiate(prefab) : null);
                 }
+                if (slot.Side != (view.Side ? view.Side.Type : Optic.None))
+                {
+                    Remove(view.Side);
+                    var prefab = slot.Side != Optic.None && (int)slot.Side < Prefabs.Length ? Prefabs[(int)slot.Side] : null;
+                    view.Fix(prefab ? Instantiate(prefab) : null);
+                }
+                SideBeam.Set(view, slot.Lit, _holder ??= GetComponent<VRFPS.Combat.ICombatant>());
                 if (m.view)
                 {
                     m.view.transform.localPosition = RailLocalPosition(view, slot.RailPos);

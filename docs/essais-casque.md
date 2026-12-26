@@ -13,6 +13,17 @@ Lancer : « VRFPS à tester » sur le bureau (ou `tools\jouer.cmd`), puis « Jou
 - [ ] Fusil semi-automatique et carabine courte : gris au râtelier tant que pas achetés ; tenue, visée, rechargement.
 - [ ] Après une mise à jour : points et achats toujours là.
 
+## Coin équipement (0.5.2)
+- [ ] Râtelier : armes debout, canon en haut, poignée vers toi. Prise et repose à la main au casque : à bonne hauteur ?
+- [ ] Six râteliers à chargeurs, un par sorte : prendre un chargeur plein, le ranger dans sa poche ou le reposer.
+- [ ] Deux casiers : viseurs d'un côté ; silencieux, lampe et laser de l'autre.
+- [ ] Lampe et laser sur chaque arme : à droite du garde-main, sous le canon pour le pistolet.
+- [ ] Allumer, éteindre : casque, gâchette de la main de soutien ; PC, touche L ; téléphone, bouton LAMPE.
+- [ ] Laser : le point tombe où l'arme pointe, visible de loin, vu par les autres joueurs.
+- [ ] Lampe : assez forte la nuit et dans les maisons ? Un bot éclairé te voit de plus loin.
+- [ ] Casque : le joystick droit enfoncé ouvre maintenant bien le micro (il ne marchait pas en 0.5.1).
+- [ ] Au stand : assez de place pour sortir du coin équipement (par la gauche) ?
+
 ## Voix (0.5.1)
 - [ ] Au départ, micro éteint : aucun témoin affiché, les autres ne t'entendent pas.
 - [ ] Menu ≡, « Micro » : En appuyant (casque : joystick droit enfoncé ; PC : N ; téléphone : PARLER) ou Toujours. Le témoin s'affiche.

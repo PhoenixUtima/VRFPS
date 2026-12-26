@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum TouchButton : byte { Fire, Aim, Take, Reload, Cycle, Crouch, BackRight, BackLeft, Thigh, Mode, Optic, Drop, Menu, Bag, Catch, Unmount, LeftHand, LeftFire, Frag, Smoke, Bandage, Plate, Talk }
+    public enum TouchButton : byte { Fire, Aim, Take, Reload, Cycle, Crouch, BackRight, BackLeft, Thigh, Mode, Optic, Drop, Menu, Bag, Catch, Unmount, LeftHand, LeftFire, Frag, Smoke, Bandage, Plate, Talk, Light }
 
     /// <summary>
     /// Commandes au doigt (calculs purs). Moitié gauche : un manche naît sous le pouce. À droite : le regard, partout où il n'y a pas de bouton.
@@ -91,6 +91,7 @@ namespace VRFPS.Core
             Right(TouchButton.Bandage, 0.555f, 0.55f, 0.055f);
             Right(TouchButton.Plate, 0.555f, 0.40f, 0.055f);
             Left(TouchButton.Talk, 0.37f, 0.90f, 0.05f);
+            Left(TouchButton.Light, 0.49f, 0.90f, 0.05f);
             Left(TouchButton.Menu, 0.09f, 0.90f, 0.06f);
             Left(TouchButton.Bag, 0.23f, 0.90f, 0.06f);
         }
@@ -115,7 +116,7 @@ namespace VRFPS.Core
         public bool Hidden(TouchButton b) => _hidden.Contains(b);
 
         static bool IsHand(TouchButton b) => b == TouchButton.Take || b == TouchButton.LeftHand;
-        static bool IsTrigger(TouchButton b) => b == TouchButton.Fire || b == TouchButton.LeftFire || b >= TouchButton.Frag;
+        static bool IsTrigger(TouchButton b) => b == TouchButton.Fire || b == TouchButton.LeftFire || (b >= TouchButton.Frag && b != TouchButton.Light);
 
         /// <summary>L'appui en cours sur ce bouton de main a déjà servi : le lever ne prend rien.</summary>
         public void Spend(TouchButton hand)

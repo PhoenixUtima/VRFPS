@@ -1881,6 +1881,8 @@ MonoBehaviour:
   - {fileID: 9083828578046734269, guid: 09c51423818f66c49a85bc2ca262251c, type: 3}
   - {fileID: 7665929436483804589, guid: 74d21503baeb80c4480f1f6b4f680df5, type: 3}
   - {fileID: 5049246938233468411, guid: e0ad0dcd61fa5ee4b8eb573bc18cef4b, type: 3}
+  - {fileID: 5784892882238216577, guid: 80c58ca032836c0469e124b1401ce9d7, type: 3}
+  - {fileID: 972763599565484557, guid: 812e2714e18ee5b418ab5cbbe1bf825b, type: 3}
 --- !u!114 &3649158197108676248
 MonoBehaviour:
   m_ObjectHideFlags: 0

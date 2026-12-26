@@ -28,7 +28,7 @@ namespace VRFPS.Desktop
 
         static Texture2D s_disc;
         static GUIStyle s_label;
-        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI.", "SOIN", "PLAQUE", "PARLER" };
+        static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI.", "SOIN", "PLAQUE", "PARLER", "LAMPE" };
         internal static string NameOf(TouchButton b) => Names[(int)b];
         const string PrefKey = "VRFPS.Boutons2", OldPrefKey = "VRFPS.Boutons";
         static TouchLayout s_layout;
@@ -91,6 +91,7 @@ namespace VRFPS.Desktop
             Pad.Hide(TouchButton.Plate, !Player.CanCare(CareKind.Plate));
             Pad.Hide(TouchButton.Catch, !Player.HasBoltCatch);
             Pad.Hide(TouchButton.Unmount, !Player.HasOptic);
+            Pad.Hide(TouchButton.Light, !Player.HasSide);
             Pad.Hide(TouchButton.BackRight, !gun && !Player.InHolster(WeaponLocation.BackRight));
             Pad.Hide(TouchButton.BackLeft, !gun && !Player.InHolster(WeaponLocation.BackLeft));
             Pad.Hide(TouchButton.Thigh, !gun && !Player.InHolster(WeaponLocation.Thigh));
@@ -245,6 +246,7 @@ namespace VRFPS.Desktop
                     case TouchButton.Bag: Player.ToggleBag(); break;
                     case TouchButton.Catch: Player.BoltCatch(); break;
                     case TouchButton.Unmount: Player.RemoveOptic(); break;
+                    case TouchButton.Light: Player.SwitchSide(); break;
                     case TouchButton.Menu: Player.Menu(); break;
                 }
         }

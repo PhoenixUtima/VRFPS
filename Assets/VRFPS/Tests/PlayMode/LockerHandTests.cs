@@ -176,6 +176,100 @@ namespace VRFPS.Tests
             Assert.AreEqual(bare.z, view.Muzzle.localPosition.z, 1e-4f);
         }
 
+        /// <summary>Le laser se fixe sur le côté, allumé ; son point tombe où le canon pointe ; la main de soutien l'éteint à la gâchette ; il se retire à la main.</summary>
+        [UnityTest]
+        public IEnumerator Laser_GoesOnTheSide_PointsWhereTheBarrelPoints_TriggerSwitches_ComesOff()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return Frames(2);
+            var item = Loadout.Inventory.Sole.Value;
+            var optic = Loadout.Inventory.Get(item).Optic;
+            yield return TakeAt(_locker, Optic.Laser, HandSide.Left);
+            var view = PlayerObj.GetComponent<WeaponRig>().Current;
+            yield return ReleaseLeftAt(view.transform.TransformPoint(view.MountPose(Optic.Laser, 0f).position) + view.transform.right * 0.03f);
+            var state = Loadout.Inventory.Get(item);
+            Assert.AreEqual(Optic.Laser, state.Side);
+            Assert.IsTrue(state.Lit, "allumé en le fixant");
+            Assert.AreEqual(optic, state.Optic, "le viseur ne bouge pas");
+            Assert.AreEqual(0, OnGround);
+            _floor.SetActive(false); // main au repos : l'arme pique vers le sol
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.position = view.Muzzle.position + view.Muzzle.forward * 6f;
+            wall.transform.rotation = view.Muzzle.rotation;
+            wall.transform.localScale = new Vector3(4f, 4f, 0.2f);
+            Physics.SyncTransforms();
+            yield return Frames(3);
+            var beam = view.Side.GetComponent<SideBeam>();
+            Assert.IsTrue(beam.Lit && beam.Point.HasValue, "point sur le mur");
+            var off = view.Muzzle.InverseTransformPoint(beam.Point.Value);
+            Assert.AreEqual(5.9f, off.z, 0.05f, "sur le mur");
+            Assert.Less(new Vector2(off.x, off.y).magnitude, 0.08f, "parallèle au canon");
+            Object.Destroy(wall);
+            _floor.SetActive(true);
+            // Main de soutien sur le garde-main : la gâchette éteint.
+            Avatar.LeftHand.position = view.BarrelPoint.position;
+            yield return null;
+            Hands.GripPressed(HandSide.Left);
+            yield return Frames(2);
+            Assert.IsTrue(PlayerObj.GetComponent<SightTuning>().TriggerPressed(HandSide.Left));
+            yield return Frames(2);
+            Assert.IsFalse(state.Lit || beam.Lit, "éteint");
+            Hands.GripReleased(HandSide.Left);
+            yield return Frames(2);
+            Avatar.LeftHand.position = view.Side.transform.position + view.transform.right * 0.02f;
+            yield return null;
+            Hands.GripPressed(HandSide.Left);
+            yield return Frames(3);
+            Assert.AreEqual(Optic.None, state.Side, "retiré");
+            Assert.AreEqual(Optic.Laser, Rail.Carried(HandSide.Left));
+        }
+
+        /// <summary>Une lampe braquée sur des yeux fait voir son porteur de plus loin ; éteinte ou tournée ailleurs, non.</summary>
+        [UnityTest]
+        public IEnumerator LitLamp_IsSeenFromFarther_OnlyWhenAimedAtYou()
+        {
+            yield return Stand();
+            Assert.IsTrue(Loadout.Equip(WeaponId.Rifle, HandSide.Right));
+            yield return Frames(2);
+            var item = Loadout.Inventory.Sole.Value;
+            Assert.IsTrue(OpticRules.TryAttach(Loadout.Inventory.Get(item), Optic.Flashlight, 0f));
+            Loadout.Publish();
+            yield return Frames(3);
+            var me = PlayerObj.GetComponent<VRFPS.Combat.ICombatant>();
+            Assert.IsNotNull(me);
+            var muzzle = PlayerObj.GetComponent<WeaponRig>().Current.Muzzle;
+            Assert.Greater(SideBeam.Seen(me, muzzle.position + muzzle.forward * 20f), 1f);
+            Assert.AreEqual(1f, SideBeam.Seen(me, muzzle.position + muzzle.right * 20f));
+            Assert.IsTrue(Loadout.SwitchSide(item));
+            yield return Frames(2);
+            Assert.AreEqual(1f, SideBeam.Seen(me, muzzle.position + muzzle.forward * 20f));
+        }
+
+        /// <summary>Une main libre prend un chargeur plein à son râtelier ; relâché devant, il y retourne.</summary>
+        [UnityTest]
+        public IEnumerator MagazineRack_GivesAFullOne_AndTakesItBack()
+        {
+            yield return Stand();
+            var rack = MagazineRack.CreateForTests(new Vector3(0f, 0f, 2f), Quaternion.identity);
+            var mags = PlayerObj.GetComponent<PlayerMagazines>();
+            for (int i = 0; i < MagazineRack.Types.Length; i++)
+            {
+                Avatar.LeftHand.position = rack.Slots[i].position;
+                yield return null;
+                Hands.GripPressed(HandSide.Left);
+                yield return Frames(3);
+                var held = mags.Mirror.InHand(HandSide.Left);
+                Assert.IsNotNull(held, MagazineRack.Types[i].ToString());
+                Assert.AreEqual(MagazineRack.Types[i], held.Type);
+                Assert.AreEqual(WeaponCatalog.MagazineCapacity(held.Type), held.Rounds);
+                yield return ReleaseLeftAt(rack.Slots[i].position);
+                Assert.IsNull(mags.Mirror.InHand(HandSide.Left));
+                Assert.IsEmpty(DroppedMagazine.On(m_ServerNetworkManager), "rangé, pas tombé");
+            }
+            Object.Destroy(rack.gameObject);
+        }
+
         [UnityTest]
         public IEnumerator OccupiedRail_NoGhost_ReleasedOptic_Drops()
         {

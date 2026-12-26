@@ -169,6 +169,12 @@ namespace VRFPS.Tests
                 var ov = go.AddComponent<OpticView>();
                 ov.Type = o;
                 ov.LensCenter = Child(go.transform, "Lens", new Vector3(0f, 0.03f, 0f));
+                if (OpticRules.PlaceOf(o) == MountPlace.Side)
+                {
+                    var beam = go.AddComponent<SideBeam>();
+                    if (o == Optic.Flashlight) (beam.Lamp = Child(go.transform, "Lamp", Vector3.zero).gameObject.AddComponent<Light>()).enabled = false;
+                    beam.enabled = false;
+                }
                 mount.Prefabs[(int)o] = ov;
             }
             return templates;

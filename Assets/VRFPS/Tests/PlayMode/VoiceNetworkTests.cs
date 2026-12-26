@@ -39,6 +39,25 @@ namespace VRFPS.Tests
             yield return null;
         }
 
+        /// <summary>Casque : chaque bouton écouté est bien allumé (celui pour parler ne l'était pas en 0.5.1).</summary>
+        [UnityTest]
+        public IEnumerator EveryHeadsetButton_IsEnabled()
+        {
+            var go = new GameObject("Entrées");
+            var inputs = go.AddComponent<VRFPS.Player.PlayerInputs>();
+            yield return null;
+            int seen = 0;
+            foreach (var f in typeof(VRFPS.Player.PlayerInputs).GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance))
+                foreach (var a in f.GetValue(inputs) is UnityEngine.InputSystem.InputAction one ? new[] { one } : f.GetValue(inputs) as UnityEngine.InputSystem.InputAction[] ?? new UnityEngine.InputSystem.InputAction[0])
+                {
+                    if (a == null) continue;
+                    seen++;
+                    Assert.IsTrue(a.enabled, a.name);
+                }
+            Assert.Greater(seen, 10);
+            UnityEngine.Object.Destroy(go);
+        }
+
         [UnityTest]
         public IEnumerator Voice_ReachesTheOtherPlayer_OnlyWhenOn_AndClose()
         {

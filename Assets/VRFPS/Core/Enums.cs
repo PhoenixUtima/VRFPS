@@ -5,7 +5,11 @@ namespace VRFPS.Core
     /// <summary>None = mires de l'arme. Valeurs envoyées sur le réseau : n'ajouter qu'à la fin.</summary>
     public enum Optic : byte { None, RedDot, Holo, Scope4x, Scope8x, NightVision, Thermal,
         /// <summary>Silencieux : pris, porté et rangé comme un viseur, mais vissé au bout du canon (<see cref="WeaponState.Suppressed"/>).</summary>
-        Suppressor }
+        Suppressor,
+        /// <summary>Accessoires de côté (<see cref="WeaponState.Side"/>) : un seul à la fois, en plus du viseur et du silencieux. Envoyé sur le réseau : ajouter à la fin.</summary>
+        Flashlight, Laser }
+    /// <summary>Où un accessoire se fixe sur une arme : sur le rail du dessus, au bout du canon, sur le côté du garde-main.</summary>
+    public enum MountPlace : byte { Rail, Muzzle, Side }
     /// <summary>Safe = cran de sécurité du sélecteur A (ajouté en dernier : les octets déjà publiés ne bougent pas).</summary>
     public enum FireMode : byte { Semi, Burst, Auto, Safe }
     public enum WeaponId : byte { Pistol, Rifle, Shotgun, Sniper, Smg, Dmr, Carbine }

@@ -111,7 +111,7 @@ namespace VRFPS.Tests
         {
             Assert.AreEqual(DesktopPlayer.StandingEyes, _p.Eye.position.y - _p.transform.position.y, 0.02f);
             var from = _p.transform.position;
-            _p.Look(new Vector2(90f, 0f));
+            _p.Look(new Vector2(-90f, 0f)); // le long du stand : passage libre
             _p.Move = Vector2.up;
             yield return new WaitForSeconds(0.5f);
             _p.Move = Vector2.zero;
@@ -809,6 +809,55 @@ namespace VRFPS.Tests
             Assert.IsTrue(_p.InspectChoices().Any(c => c.optic == Optic.Suppressor), "revenu dans l'inventaire");
         }
 
+        /// <summary>Lampe prise au casier : montée sur l'arme sans toucher au viseur, puis la touche l'éteint et la rallume.</summary>
+        [UnityTest]
+        public IEnumerator Lamp_FromTheLocker_GoesOnTheSide_AndTheKeySwitchesIt()
+        {
+            yield return Draw(WeaponId.Rifle);
+            var optic = _loadout.Inventory.Get(Item).Optic;
+            var locker = OpticLocker.All.First(l => l.gameObject.scene.name == SceneName && l.Holds.Contains(Optic.Flashlight));
+            var slot = locker.Slots[System.Array.IndexOf(locker.Holds, Optic.Flashlight)].position;
+            yield return GoTo(slot - locker.transform.forward * 0.9f, slot);
+            yield return Do(_p.Interact);
+            var state = _loadout.Inventory.Get(Item);
+            Assert.AreEqual(Optic.Flashlight, state.Side, "montée : " + _p.Toast);
+            Assert.AreEqual(optic, state.Optic, "le viseur reste");
+            Assert.IsTrue(state.Lit && _p.HasSide);
+            yield return null;
+            var beam = _loadout.GetComponent<WeaponRig>().Current.Side.GetComponent<VRFPS.Sights.SideBeam>();
+            Assert.IsTrue(beam.Lamp.enabled, "elle éclaire");
+            _p.SwitchSide();
+            yield return null;
+            yield return null;
+            Assert.IsFalse(state.Lit || beam.Lamp.enabled, "éteinte");
+            _p.Inspect();
+            yield return new WaitForSeconds(0.5f);
+            var at = _p.SideRect().Value;
+            yield return Drag(at.center, new Vector2(20f, 20f));
+            Assert.AreEqual(Optic.None, state.Side, "glissée hors de l'arme");
+            Assert.IsTrue(_p.InspectChoices().Any(c => c.optic == Optic.Flashlight), "dans l'inventaire");
+        }
+
+        /// <summary>Chargeur pris à son râtelier : il va dans sa poche.</summary>
+        [UnityTest]
+        public IEnumerator Magazine_FromItsRack_GoesInThePouch()
+        {
+            yield return Draw(WeaponId.Rifle);
+            var mags = _loadout.GetComponent<PlayerMagazines>();
+            var type = WeaponCatalog.Get(WeaponId.Rifle).Ammo;
+            if (mags.Mirror.PouchCount(type) >= ChestLayout.PouchCapacity) Assert.Ignore("poche déjà pleine");
+            int had = mags.Mirror.PouchCount(type);
+            var rack = MagazineRack.All.First(r => r.gameObject.scene.name == SceneName);
+            var slot = rack.Slots[System.Array.IndexOf(MagazineRack.Types, type)].position;
+            yield return GoTo(slot - rack.transform.forward * 0.9f, slot);
+            yield return Do(_p.Interact);
+            yield return new WaitForSeconds(0.2f);
+            bool creative = mags.Mirror.Settings.Mode == GameMode.Creative;
+            Assert.AreEqual(creative ? had : had + 1, mags.Mirror.PouchCount(type), _p.Toast);
+            Assert.IsNull(mags.Mirror.InHand(HandSide.Left));
+            Assert.IsNull(mags.Mirror.InHand(HandSide.Right));
+        }
+
         /// <summary>À la souris : un clic monte le viseur du sac sur l'arme ; glissé et relâché sur le sac, il y reste.</summary>
         [UnityTest]
         public IEnumerator Bag_ClickEquipsTheOptic_DragKeepsIt()
@@ -942,14 +991,14 @@ namespace VRFPS.Tests
             yield return Draw(WeaponId.Rifle);
             yield return Do(_p.RemoveOptic);
             yield return Do(_p.Drop); // tout lâcher
-            var locker = OpticLocker.All.First(l => l.gameObject.scene.name == SceneName);
+            var locker = OpticLocker.All.First(l => l.gameObject.scene.name == SceneName && l.Holds.Contains(Optic.Holo));
             yield return Do(() => _p.Slot(HolsterOf(WeaponId.Sniper)));
             yield return Do(() => _p.Slot(WeaponLocation.BackLeft));
             var rifle = DroppedWeapon.On(NetworkManager.Singleton).First(w => w.Id == WeaponId.Rifle);
             _p.LookAt(rifle.View.GripPoint.position);
             yield return Do(_p.Interact);
             Assert.AreEqual(WeaponId.Rifle, _loadout.SoleModel, "ramassé : " + _p.Toast);
-            var slot = locker.Slots[(int)Optic.Holo - 1].position;
+            var slot = locker.Slots[System.Array.IndexOf(locker.Holds, Optic.Holo)].position;
             yield return GoTo(slot - locker.transform.forward * 0.9f, slot);
             yield return Do(_p.Interact);
             Assert.AreNotEqual(Optic.None, _loadout.Inventory.Get(Item).Optic, "monté : " + _p.Toast);

@@ -34,6 +34,8 @@ namespace VRFPS.Weapons
             if (view.IronSights) view.IronSights.SetActive(!opticPrefab);
             if (slot.Suppressed && optics != null && (int)Optic.Suppressor < optics.Length && optics[(int)Optic.Suppressor])
                 view.Screw(BuildOpticCopy(optics[(int)Optic.Suppressor], view.transform));
+            if (slot.Side != Optic.None && optics != null && (int)slot.Side < optics.Length && optics[(int)slot.Side])
+                view.Fix(BuildOpticCopy(optics[(int)slot.Side], view.transform));
             return view;
         }
 

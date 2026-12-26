@@ -360,6 +360,30 @@ namespace VRFPS.Weapons
             if (IsOwner && m) PickUpMagRpc(m.NetworkObjectId, (byte)hand);
         }
 
+        /// <summary>Propriétaire : cette main prend un chargeur plein au râtelier, ou y remet le sien.</summary>
+        public void RequestRackTake(AmmoType type, HandSide hand) { if (IsOwner) RackTakeRpc((byte)type, (byte)hand); }
+        public void RequestRackReturn(HandSide hand) { if (IsOwner) RackReturnRpc((byte)hand); }
+
+        [Rpc(SendTo.Server)]
+        void RackTakeRpc(byte type, byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId == OwnerClientId) ServerRackTake((AmmoType)type, (HandSide)hand);
+        }
+
+        [Rpc(SendTo.Server)]
+        void RackReturnRpc(byte hand, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId == OwnerClientId && Server != null) ServerApply(l => l.ReturnToRack((HandSide)hand));
+        }
+
+        /// <summary>Hôte : un chargeur du râtelier. En ville avec un mode de jeu, il n'y a pas de râtelier : refusé.</summary>
+        public bool ServerRackTake(AmmoType type, HandSide hand)
+        {
+            if (Server == null || HandHoldsWeapon(hand) || System.Array.IndexOf(VRFPS.Range.MagazineRack.Types, type) < 0) return false;
+            if (Combat.MatchDirector.HasMode && !Urban.City.InLobby) return false;
+            return ServerApply(l => l.TakeFromRack(type, hand));
+        }
+
         [Rpc(SendTo.Server)]
         void TakeFromChestRpc(byte type, byte hand, uint wanted, RpcParams rpc = default)
         {

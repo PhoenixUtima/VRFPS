@@ -100,6 +100,7 @@ Transform:
   - {fileID: 5576045960763803638}
   - {fileID: 6463359935604710991}
   - {fileID: 445684304422563163}
+  - {fileID: 7812401770811401282}
   - {fileID: 7068303182482822063}
   - {fileID: 5867560742653544769}
   - {fileID: 753465512820911759}
@@ -124,6 +125,7 @@ MonoBehaviour:
   Muzzle: {fileID: 445684304422563163}
   RailStart: {fileID: 7068303182482822063}
   RailEnd: {fileID: 5867560742653544769}
+  SidePoint: {fileID: 7812401770811401282}
   IronSights: {fileID: 552536239227270007}
   GripZone: {fileID: 1851682546684749426}
   BarrelZone: {fileID: 1765811597073848029}
@@ -716,6 +718,37 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0.03, z: 0.09}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1802498303740108493}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4061635870110609013
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7812401770811401282}
+  m_Layer: 0
+  m_Name: SidePoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7812401770811401282
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4061635870110609013}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.01, y: 0.059, z: 0.59}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

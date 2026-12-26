@@ -172,7 +172,7 @@ namespace VRFPS.EditorTools
                 }
                 Object.DestroyImmediate(h);
             }
-            foreach (var name in new[] { "RedDot", "Holo", "Scope4x", "Scope8x", "NightVision", "Thermal", "Suppressor" })
+            foreach (var name in new[] { "RedDot", "Holo", "Scope4x", "Scope8x", "NightVision", "Thermal", "Suppressor", "Flashlight", "Laser" })
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{name}.prefab");
                 if (!prefab) continue;
@@ -1012,6 +1012,59 @@ namespace VRFPS.EditorTools
             ReportBudget();
         }
 
+        /// <summary>Lampe et laser allumés dans une pièce sombre : le rond de lumière, le point, le verre éclairé.</summary>
+        public static void CaptureBeams()
+        {
+            ShaderUtil.allowAsyncCompilation = false; // sinon la photo part avant la bonne matière
+            foreach (var type in new[] { "Flashlight", "Laser" })
+            {
+                var cam = Studio();
+                foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) l.intensity *= 0.1f;
+                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+                RenderSettings.ambientLight = Color.white * 0.02f;
+                cam.backgroundColor = Color.black;
+                var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                wall.transform.position = new Vector3(0f, 0f, 6f);
+                wall.transform.localScale = new Vector3(12f, 6f, 0.2f);
+                wall.GetComponent<Renderer>().sharedMaterial = Materials.Concrete;
+                var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                ground.transform.position = new Vector3(0f, -1.5f, 3f);
+                ground.transform.localScale = new Vector3(12f, 0.2f, 8f);
+                ground.GetComponent<Renderer>().sharedMaterial = Materials.Concrete;
+                var view = ((GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VRFPS/Prefabs/Weapons/Rifle.prefab"))).GetComponent<VRFPS.Weapons.WeaponView>();
+                var side = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{type}.prefab"));
+                side.transform.SetParent(view.transform, false);
+                view.Fix(side.GetComponent<VRFPS.Sights.OpticView>());
+                var beam = side.GetComponent<VRFPS.Sights.SideBeam>();
+                VRFPS.Sights.SideBeam.Set(view, true, null);
+                Physics.SyncTransforms();
+                beam.Aim(cam.transform);
+                Shoot(cam, new Vector3(-0.35f, 0.35f, -0.6f), new Vector3(0f, 0f, 4f), "beam_" + type, 60f, 1200, 800);
+                Shoot(cam, side.transform.position + new Vector3(0.25f, 0.06f, 0.35f), side.transform.position, "beam_front_" + type, 40f, 900, 600);
+            }
+            Debug.Log("[VRFPS] captures faisceaux OK");
+        }
+
+        /// <summary>Lampe et laser posés sur chaque arme, vus de l'avant droit.</summary>
+        public static void CaptureSides()
+        {
+            var cam = Studio();
+            foreach (VRFPS.Core.WeaponId id in System.Enum.GetValues(typeof(VRFPS.Core.WeaponId)))
+                foreach (var type in new[] { "Flashlight", "Laser" })
+                {
+                    if (type == "Laser" && id != VRFPS.Core.WeaponId.Pistol && id != VRFPS.Core.WeaponId.Rifle) continue;
+                    var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{id}.prefab"));
+                    var view = go.GetComponent<VRFPS.Weapons.WeaponView>();
+                    var side = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Optics/{type}.prefab"));
+                    side.transform.SetParent(view.transform, false);
+                    view.Fix(side.GetComponent<VRFPS.Sights.OpticView>());
+                    var at = side.transform.position;
+                    Shoot(cam, at + new Vector3(0.24f, 0.07f, 0.22f), at, $"side_{id}_{type}", 45f, 900, 600);
+                    Object.DestroyImmediate(go);
+                }
+            Debug.Log("[VRFPS] captures lampes OK");
+        }
+
         /// <summary>Râtelier du poste central (R2), copies des armes posées comme en jeu : depuis l'apparition et de face.</summary>
         public static void CaptureRack()
         {
@@ -1021,9 +1074,16 @@ namespace VRFPS.EditorTools
             var mount = player.GetComponent<VRFPS.Sights.OpticMount>();
             foreach (var r in Object.FindObjectsByType<VRFPS.Range.WeaponRack>(FindObjectsSortMode.None))
                 r.BuildCopies(rig.Prefabs, mount ? mount.Prefabs : null, true);
+            foreach (var l in Object.FindObjectsByType<VRFPS.Range.OpticLocker>(FindObjectsSortMode.None)) l.BuildCopies(mount ? mount.Prefabs : null);
             var cam = MakeCamera(Color.black);
             cam.clearFlags = CameraClearFlags.Skybox;
             cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            foreach (var name in new[] { "AccessoryLocker", "MagazineRack", "OpticLocker" })
+            {
+                var t = GameObject.Find(name).transform;
+                Shoot(cam, t.TransformPoint(new Vector3(0f, 1.45f, -1.15f)), t.TransformPoint(new Vector3(0f, 1.1f, 0f)), "corner_" + name, 60f, 1400, 900);
+            }
+            Shoot(cam, SceneBuilder.RigSpawn + new Vector3(0.6f, 2.6f, 1.6f), SceneBuilder.RigSpawn + new Vector3(0f, 0.8f, -0.4f), "corner_all", 75f, 1400, 900);
             var rack = GameObject.Find("WeaponRack").transform;
             var eye = SceneBuilder.RigSpawn + new Vector3(0f, 1.6f, 0f);
             Shoot(cam, eye, rack.position + Vector3.up * 1.1f, "warmup", 70f, 64, 64);

@@ -23,11 +23,13 @@ namespace VRFPS.Tests
             Assert.IsTrue(arms.All(i => i.Kind == LootKind.Weapon));
             Assert.AreEqual(10, arms.Count(i => i.What == (byte)WeaponId.Rifle));
             Assert.AreEqual(4, arms.Count(i => i.What == (byte)WeaponId.Sniper));
-            var rest = LootRules.OtherDeck(102, new CityRandom(seed)); // deux tours entiers;
+            var rest = LootRules.OtherDeck(110, new CityRandom(seed)); // deux tours entiers;
             Assert.IsFalse(rest.Any(i => i.Kind == LootKind.Weapon));
             Assert.AreEqual(2, rest.Count(i => i.Kind == LootKind.Optic && i.What == (byte)Optic.Thermal));
             Assert.AreEqual(8, rest.Count(i => i.Kind == LootKind.Shells));
             Assert.AreEqual(4, rest.Count(i => i.Kind == LootKind.Optic && i.What == (byte)Optic.Suppressor));
+            Assert.AreEqual(4, rest.Count(i => i.Kind == LootKind.Optic && i.What == (byte)Optic.Flashlight));
+            Assert.AreEqual(4, rest.Count(i => i.Kind == LootKind.Optic && i.What == (byte)Optic.Laser));
             Assert.AreEqual(4, rest.Count(i => i.Kind == LootKind.Magazine && i.What == (byte)AmmoType.RifleDrum));
             Assert.AreEqual(14, rest.Count(i => i.Kind == LootKind.Grenade));
             Assert.AreEqual(18, rest.Count(i => i.Kind == LootKind.Care));

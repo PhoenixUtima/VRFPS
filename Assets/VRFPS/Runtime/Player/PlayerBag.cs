@@ -503,7 +503,7 @@ namespace VRFPS.Player
             }
             var state = _loadout.StoreInBag(weapon);
             if (state == null) return false;
-            var item = BagItem.OfWeapon(state.Model, state.Optic, state.RailPos, weapon, state.Suppressed);
+            var item = BagItem.OfWeapon(state.Model, state.Optic, state.RailPos, weapon, state.Suppressed, state.Side);
             Contents.TryAdd(ref item);
             ShowPageOf(item);
             RefreshViews();
@@ -517,7 +517,7 @@ namespace VRFPS.Player
         /// <summary>Propriétaire : l'arme rappelée entre au sac (prédit ; <see cref="ForgetRecalled"/> si l'hôte refuse).</summary>
         public void StoreRecalled(WeaponState state)
         {
-            var item = BagItem.OfWeapon(state.Model, state.Optic, state.RailPos, state.Item, state.Suppressed);
+            var item = BagItem.OfWeapon(state.Model, state.Optic, state.RailPos, state.Item, state.Suppressed, state.Side);
             Contents.TryAdd(ref item);
             RefreshViews();
         }
@@ -720,7 +720,7 @@ namespace VRFPS.Player
                     var wp = _rig && _rig.Prefabs != null && (int)item.Model < _rig.Prefabs.Length ? _rig.Prefabs[(int)item.Model] : null;
                     if (wp)
                         model = WeaponDisplay.BuildCopy(wp, _optics ? _optics.Prefabs : null,
-                            new WeaponSlotNet(item.Optic, item.RailPos, FireMode.Semi, item.Suppressed), holder.transform, false).gameObject;
+                            new WeaponSlotNet(item.Optic, item.RailPos, FireMode.Semi, item.Suppressed, item.Side), holder.transform, false).gameObject;
                     break;
             }
             if (model)

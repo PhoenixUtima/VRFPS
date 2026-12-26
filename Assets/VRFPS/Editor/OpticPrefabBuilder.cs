@@ -31,6 +31,8 @@ namespace VRFPS.EditorTools
             views[(int)Optic.NightVision] = BuildNightVision();
             views[(int)Optic.Thermal] = BuildThermal();
             views[(int)Optic.Suppressor] = BuildSuppressor();
+            views[(int)Optic.Flashlight] = BuildFlashlight();
+            views[(int)Optic.Laser] = BuildLaser();
             return views;
         }
 
@@ -354,6 +356,107 @@ namespace VRFPS.EditorTools
             v.LensCenter = Point(root, "Axis", Vector3.zero);
             v.TubeLength = len;
             return Save(root, Optic.Suppressor);
+        }
+
+        /// <summary>Embase commune aux accessoires de côté : origine sur la face d'appui, l'accessoire s'étend vers +X.</summary>
+        static void SideFoot(MeshKit k, float half)
+        {
+            k.Box(Met, new Vector3(0.0030f, 0f, 0f), new Vector3(0.0064f, 0.0200f, half * 2f), 0.0012f, default, Worn);
+            for (int sy = -1; sy <= 1; sy += 2)
+                k.Box(Met, new Vector3(0.0018f, sy * 0.0105f, 0f), new Vector3(0.0052f, 0.0040f, half * 1.6f), 0.0009f, default, Worn);
+            k.Cylinder(Steel, new Vector3(0.0062f, 0f, -half * 0.55f), Quaternion.Euler(0f, 90f, 0f), 0.0034f, 0f, 0.0022f, 0.0005f, 16);
+        }
+
+        static Renderer GlowDisc(GameObject root, string mat, Color color, Vector3 at, float r)
+        {
+            var k = new MeshKit();
+            k.Cylinder(0, Vector3.zero, default, r, 0f, 0.0004f, 0f, 24);
+            var go = k.Build("Glow", root.transform, $"{MeshDir}/{root.name}_Glow.asset", new[] { Materials.Get(mat, color, true, 0.9f) });
+            go.transform.localPosition = at;
+            var g = go.GetComponent<Renderer>();
+            g.shadowCastingMode = ShadowCastingMode.Off;
+            g.enabled = false;
+            return g;
+        }
+
+        /// <summary>Lampe d'arme : corps moleté de 9 cm, tête à ailettes et couronne crénelée, bouton arrière en caoutchouc.</summary>
+        static OpticView BuildFlashlight()
+        {
+            var root = new GameObject(Optic.Flashlight.ToString());
+            var v = root.AddComponent<OpticView>();
+            v.Type = Optic.Flashlight;
+            const float x = 0.0205f, r = 0.0112f, head = 0.0140f, z0 = -0.046f, z1 = 0.044f;
+            var at = new Vector3(x, 0f, 0f);
+            var k = new MeshKit();
+            SideFoot(k, 0.017f);
+            for (int s = -1; s <= 1; s += 2) // deux colliers
+                k.Tube(Met, new Vector3(x, 0f, s * 0.011f), default, r + 0.0022f, r - 0.0004f, -0.0036f, 0.0036f, 0.0006f, 32);
+            k.Box(Met, new Vector3(0.0085f, 0f, 0f), new Vector3(0.0070f, 0.0110f, 0.028f), 0.0010f, default, Worn);
+            k.Lathe(Met, at, default, new[]
+            {
+                V(z0 + 0.006f, 0f), V(z0 + 0.006f, r - 0.0010f), V(z0 + 0.0072f, r), V(-0.018f, r), V(-0.017f, r - 0.0008f), V(-0.0162f, r - 0.0008f), V(-0.0152f, r), V(0.0165f, r), V(0.022f, head - 0.0006f),
+                V(0.0230f, head), V(0.0256f, head), V(0.0262f, head - 0.0014f), V(0.0282f, head - 0.0014f), V(0.0288f, head), V(0.0314f, head), V(0.0320f, head - 0.0014f), V(0.0340f, head - 0.0014f), V(0.0346f, head),
+                V(z1 - 0.001f, head), V(z1, head - 0.0010f), V(z1, head - 0.0024f), V(z1 - 0.0040f, head - 0.0030f), V(z1 - 0.0045f, 0f),
+            }, 40, 35f);
+            k.Lathe(Rub, at, default, new[] { V(z0, 0f), V(z0 + 0.0008f, 0.0062f), V(z0 + 0.0030f, 0.0078f), V(z0 + 0.0070f, 0.0078f), V(z0 + 0.0070f, 0f) }, 28, 40f);
+            for (int i = 0; i < 10; i++) // moletage
+            {
+                var turn = Quaternion.Euler(0f, 0f, i * 36f);
+                k.Box(Met, at + turn * new Vector3(0f, r + 0.0001f, -0.028f), new Vector3(0.0028f, 0.0008f, 0.016f), 0.0002f, turn, Worn);
+            }
+            for (int i = 0; i < 6; i++) // créneaux de la tête
+            {
+                var turn = Quaternion.Euler(0f, 0f, i * 60f);
+                k.Box(Worn, at + turn * new Vector3(0f, head - 0.0014f, z1 + 0.0008f), new Vector3(0.0050f, 0.0022f, 0.0022f), 0.0004f, turn);
+            }
+            k.Cylinder(Glass, at, default, head - 0.0030f, z1 - 0.0044f, z1 - 0.0038f, 0f, 28);
+            k.Build("Body", root.transform, $"{MeshDir}/{Optic.Flashlight}.asset", Palette);
+            v.LensCenter = Point(root, "Axis", new Vector3(x, 0f, z0));
+            v.TubeLength = z1 - z0;
+            var beam = root.AddComponent<SideBeam>();
+            beam.Glow = GlowDisc(root, "LampLensLit", new Color(1f, 0.96f, 0.86f), new Vector3(x, 0f, z1 - 0.0036f), head - 0.0034f);
+            var lamp = new GameObject("Lamp").AddComponent<Light>();
+            lamp.transform.SetParent(root.transform, false);
+            lamp.transform.localPosition = new Vector3(x, 0f, z1);
+            lamp.type = LightType.Spot;
+            lamp.spotAngle = 44f;
+            lamp.innerSpotAngle = 10f;
+            lamp.color = new Color(1f, 0.95f, 0.86f);
+            lamp.intensity = 260f;
+            lamp.range = SideBeam.LampReach;
+            lamp.shadows = LightShadows.None;
+            lamp.enabled = false;
+            beam.Lamp = lamp;
+            beam.enabled = false;
+            return Save(root, Optic.Flashlight);
+        }
+
+        /// <summary>Laser d'arme : petit boîtier usiné, fenêtre ronde à l'avant, molettes de réglage, bouton à l'arrière.</summary>
+        static OpticView BuildLaser()
+        {
+            var root = new GameObject(Optic.Laser.ToString());
+            var v = root.AddComponent<OpticView>();
+            v.Type = Optic.Laser;
+            const float x = 0.0155f, half = 0.027f, w = 0.0085f, h = 0.0115f;
+            var k = new MeshKit();
+            SideFoot(k, 0.015f);
+            k.At(new Vector3(x, 0f, 0f), Quaternion.identity, () => k.Extrude(Met, Fillet(3, P(-half, -h, 0.003f), P(half - 0.006f, -h, 0.002f), P(half, -h + 0.005f, 0.002f), P(half, h - 0.005f, 0.002f),
+                P(half - 0.006f, h, 0.002f), P(-half, h, 0.003f)), -w, w, 0.0016f, Worn));
+            k.Tube(Steel, new Vector3(x, 0f, 0f), default, 0.0060f, 0.0040f, half - 0.001f, half + 0.0025f, 0.0005f, 28);
+            k.Cylinder(Glass, new Vector3(x, 0f, 0f), default, 0.0042f, half, half + 0.0008f, 0f, 24);
+            k.Cylinder(Rub, new Vector3(x, 0f, 0f), default, 0.0058f, -half - 0.0022f, -half + 0.001f, 0.0008f, 24);
+            k.Cylinder(Steel, new Vector3(x, h, 0.010f), Quaternion.Euler(-90f, 0f, 0f), 0.0034f, -0.001f, 0.0010f, 0.0003f, 18);
+            k.Cylinder(Steel, new Vector3(x + w, 0f, 0.010f), Quaternion.Euler(0f, 90f, 0f), 0.0034f, -0.001f, 0.0010f, 0.0003f, 18);
+            for (int i = 0; i < 4; i++)
+                k.Box(Rub, new Vector3(x + w + 0.0001f, 0f, -0.006f - i * 0.0042f), new Vector3(0.0005f, 0.0140f, 0.0016f), 0f);
+            k.Build("Body", root.transform, $"{MeshDir}/{Optic.Laser}.asset", Palette);
+            v.LensCenter = Point(root, "Axis", new Vector3(x, 0f, -half));
+            v.TubeLength = half * 2f;
+            var beam = root.AddComponent<SideBeam>();
+            beam.Glow = GlowDisc(root, "LaserLensLit", new Color(1f, 0.08f, 0.05f), new Vector3(x, 0f, half + 0.0009f), 0.0036f);
+            beam.Dot = Materials.WithShader("LaserDot", "VRFPS/LaserDot");
+            beam.enabled = false;
+            return Save(root, Optic.Laser);
         }
 
         static Vector3 P(float z, float y, float r = 0f) => new Vector3(z, y, r);

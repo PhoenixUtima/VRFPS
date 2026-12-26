@@ -372,7 +372,7 @@ namespace VRFPS.Core
             Words(Listening < 0 ? "Touches" : "Appuie sur une touche ou un bouton de souris (Échap : garder)", 0f, 0.455f, 1.6f, Listening < 0 ? 0.65f : 0.42f);
             for (int i = 0; i < KeyChoices.Count; i++)
             {
-                float x = i < perColumn ? -0.42f : 0.42f, y = 0.376f - i % perColumn * 0.0600f;
+                float x = i < perColumn ? -0.42f : 0.42f, y = 0.376f - i % perColumn * 0.0565f;
                 Words(KeyChoices.Names[i], x - 0.19f, y, 0.42f, 0.38f);
                 Button(StartAction.Bind, Listening == i ? "…" : KeyName(i), x + 0.215f, y, 0.36f, 0.054f, 0.37f, i, Listening == i);
             }

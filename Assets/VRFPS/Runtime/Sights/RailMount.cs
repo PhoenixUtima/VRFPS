@@ -13,7 +13,7 @@ namespace VRFPS.Sights
     public class RailMount : MonoBehaviour
     {
         public const float GrabReach = 0.05f;
-        /// <summary>Du pied du silencieux tenu au bout du canon : à moins, il s'y visse (m).</summary>
+        /// <summary>Du pied du silencieux tenu au bout du canon (ou de la lampe tenue à sa place) : à moins, il s'y fixe (m).</summary>
         public const float ScrewReach = 0.09f;
         public Material GhostMaterial;
 
@@ -79,13 +79,15 @@ namespace VRFPS.Sights
         {
             var s = _hands[(int)hand];
             if (s.Mode != Mode.None || !_loadout.HandFree(hand)) return false;
-            var suppressor = _mount.CurrentSuppressor;
-            if (suppressor && Distance(suppressor, palm) is float far && far <= GrabReach && _rig.BarrelDistance(hand) >= far
-                && _loadout.Inventory.Sole is ItemId gun && OpticRules.Unscrew(_loadout.Inventory.Get(gun)))
+            foreach (var part in new[] { _mount.CurrentSuppressor, _mount.CurrentSide })
             {
+                if (!part || !(Distance(part, palm) is float far) || far > GrabReach || _rig.BarrelDistance(hand) < far || !(_loadout.Inventory.Sole is ItemId gun)) continue;
+                var type = part.Type;
+                var from = part.transform.position;
+                if (OpticRules.TakeOff(_loadout.Inventory.Get(gun), OpticRules.PlaceOf(type)) == Optic.None) continue;
                 _loadout.Publish();
-                BeginCarry(hand, Optic.Suppressor);
-                s.Offset = suppressor.transform.position - palm;
+                BeginCarry(hand, type);
+                s.Offset = from - palm;
                 return true;
             }
             var optic = _mount.Current;
@@ -213,9 +215,9 @@ namespace VRFPS.Sights
                 if (s.Visual) s.Visual.transform.SetPositionAndRotation(point, hand.rotation);
 
                 var held = _loadout.Inventory.Sole;
-                bool muzzle = s.Optic == Optic.Suppressor;
+                bool rail = OpticRules.PlaceOf(s.Optic) == MountPlace.Rail;
                 s.SnapValid = view && held.HasValue && OpticRules.Fits(_loadout.Inventory.Get(held.Value), s.Optic) // place libre
-                              && (muzzle ? Vector3.Distance(point, view.transform.TransformPoint(view.BarrelEnd)) <= ScrewReach
+                              && (!rail ? Vector3.Distance(point, view.transform.TransformPoint(view.MountPose(s.Optic, 0f).position)) <= ScrewReach
                                   : RailMath.TrySnap(point, view.RailStart.position, view.RailEnd.position, out s.SnapPos));
                 if (s.SnapValid)
                 {
@@ -226,8 +228,9 @@ namespace VRFPS.Sights
                     {
                         s.Ghost.gameObject.SetActive(true);
                         s.Ghost.transform.SetParent(view.transform, false);
-                        s.Ghost.transform.localPosition = muzzle ? view.BarrelEnd : OpticMount.RailLocalPosition(view, s.SnapPos);
-                        s.Ghost.transform.localRotation = Quaternion.identity;
+                        var at = view.MountPose(s.Optic, s.SnapPos);
+                        s.Ghost.transform.localPosition = at.position;
+                        s.Ghost.transform.localRotation = at.rotation;
                     }
                 }
                 else if (s.Ghost) s.Ghost.gameObject.SetActive(false);

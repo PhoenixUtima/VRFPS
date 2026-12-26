@@ -88,6 +88,9 @@ namespace VRFPS.Desktop
         /// <summary>Silencieux vissé, à l'écran ; null sans.</summary>
         public Rect? MufflerRect() => _view && _view.Suppressor ? ScreenRect(_view.Suppressor.transform, 8f) : null;
 
+        /// <summary>Lampe ou laser, à l'écran ; null sans.</summary>
+        public Rect? SideRect() => _view && _view.Side ? ScreenRect(_view.Side.transform, 8f) : null;
+
         /// <summary>L'arme, à l'écran : un viseur lâché là s'y monte.</summary>
         public Rect? WeaponRect() => _view ? ScreenRect(_view.transform, 24f) : null;
 
@@ -134,6 +137,7 @@ namespace VRFPS.Desktop
                 for (int i = 0; i < choices.Count; i++)
                     if (ChoiceRect(i, choices.Count, cam.pixelWidth, cam.pixelHeight).Contains(Pointer)) { StartDrag(choices[i].optic); break; }
                 if (Dragged == null && MufflerRect() is Rect m && m.Contains(Pointer) && StowOptic(Optic.Suppressor)) StartDrag(Optic.Suppressor);
+                if (Dragged == null && SideRect() is Rect l && l.Contains(Pointer) && _view.Side.Type is Optic side && StowOptic(side)) StartDrag(side);
                 var on = _loadout.Inventory.Get(_view.Item).Optic;
                 if (Dragged == null && on != Optic.None && MountedRect() is Rect r && r.Contains(Pointer) && StowOptic()) StartDrag(on);
             }
@@ -149,9 +153,11 @@ namespace VRFPS.Desktop
             }
             if (!_draggedView) return;
             // Près de l'arme, il se montre à sa place sur le rail ; ailleurs, sous la souris.
-            var rail = Dragged == Optic.Suppressor ? _view.BarrelEnd : OpticMount.RailLocalPosition(_view, WeaponCatalog.Get(_view.Id).RailDefault);
-            var rot = _weapon.rotation;
-            var at = OverWeapon ? _weapon.position + _rig.WallShift(_view) + rot * (rail + (Dragged == Optic.Suppressor ? Vector3.forward : Vector3.up) * 0.012f) : UnderPointer(rail) - rot * _draggedCenter;
+            var place = OpticRules.PlaceOf(Dragged.Value);
+            var pose = _view.MountPose(Dragged.Value, WeaponCatalog.Get(_view.Id).RailDefault);
+            var rot = _weapon.rotation * pose.rotation;
+            var off = place == MountPlace.Muzzle ? Vector3.forward : place == MountPlace.Side ? Vector3.right : Vector3.up;
+            var at = OverWeapon ? _weapon.position + _rig.WallShift(_view) + _weapon.rotation * pose.position + rot * off * 0.012f : UnderPointer(pose.position) - rot * _draggedCenter;
             _draggedView.transform.SetPositionAndRotation(at, rot);
         }
 
@@ -180,14 +186,15 @@ namespace VRFPS.Desktop
             OverWeapon = false;
         }
 
-        /// <summary>Le viseur de l'arme (ou son silencieux) va dans l'inventaire.</summary>
+        /// <summary>Le viseur de l'arme (ou ce qui occupe la place de cet accessoire) va dans l'inventaire.</summary>
         public bool StowOptic(Optic which = Optic.None)
         {
             var state = _loadout.Inventory.Get(_view.Item);
-            var on = which != Optic.Suppressor ? state.Optic : state.Suppressed ? Optic.Suppressor : Optic.None;
+            var place = OpticRules.PlaceOf(which);
+            var on = OpticRules.On(state, place);
             if (on == Optic.None) return true;
             if (!_bag.StoreOptic(on)) { Say("Inventaire plein"); return false; }
-            if (on == Optic.Suppressor) OpticRules.Unscrew(state); else OpticRules.Detach(state);
+            OpticRules.TakeOff(state, place);
             _loadout.Publish();
             Sfx.Play(SoundId.OpticDetach, _view.transform.position);
             return true;

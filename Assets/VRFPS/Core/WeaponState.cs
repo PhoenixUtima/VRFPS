@@ -13,6 +13,9 @@ namespace VRFPS.Core
         public float RailPos;
         /// <summary>Silencieux vissé au bout du canon (en plus du viseur).</summary>
         public bool Suppressed;
+        /// <summary>Lampe ou laser sur le côté du garde-main (<see cref="Optic.None"/> : rien), et s'il est allumé.</summary>
+        public Optic Side;
+        public bool Lit;
 
         public WeaponState(ItemId item, WeaponId model) { Item = item; Model = model; }
 

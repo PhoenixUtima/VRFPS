@@ -218,6 +218,7 @@ namespace VRFPS.Weapons
                 var state = Inventory.Get(kept[i].Value);
                 state.Optic = Optic.None;
                 state.Suppressed = i == 1 && suppressed;
+                OpticRules.TakeOff(state, MountPlace.Side);
                 if (i == 1 && optic != (byte)Optic.None) OpticRules.TryAttach(state, (Optic)optic, WeaponCatalog.Get(kit[i]).RailDefault);
             }
             Publish();
@@ -244,6 +245,14 @@ namespace VRFPS.Weapons
 
         /// <summary>Limite d'exemplaires pas atteinte et une main libre (les étuis pleins n'empêchent pas de tenir).</summary>
         public bool CanTakeFromRack(WeaponId model) => RoomFor(model) && ShopRules.HasWeapon(VRFPS.Shop.ProgressFile.Now, model);
+
+        /// <summary>Propriétaire : allume ou éteint la lampe ou le laser de cette arme ; faux sans l'un ni l'autre.</summary>
+        public bool SwitchSide(ItemId item)
+        {
+            if (!IsOwner || !Inventory.Contains(item) || !OpticRules.Switch(Inventory.Get(item))) return false;
+            Publish();
+            return true;
+        }
 
         bool RoomFor(WeaponId model) => RackRules.CanTake(CopiesOf(model), CopyLimit, HandFree(HandSide.Left) || HandFree(HandSide.Right));
 
@@ -292,6 +301,7 @@ namespace VRFPS.Weapons
             state.Optic = item.Optic;
             state.RailPos = item.RailPos;
             state.Suppressed = item.Suppressed;
+            state.Side = item.Side;
             if (!Inventory.TryAdd(state, hand)) return false;
             Hold(state.Item, hand);
             return true;

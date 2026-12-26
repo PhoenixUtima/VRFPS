@@ -481,10 +481,12 @@ namespace VRFPS.Urban
             {
                 foreach (var r in WeaponRack.All.ToArray()) Current.TurnOff(r.gameObject);
                 foreach (var l in OpticLocker.All.ToArray()) Current.TurnOff(l.gameObject);
+                foreach (var m in MagazineRack.All.ToArray()) Current.TurnOff(m.gameObject);
                 return;
             }
             foreach (var r in WeaponRack.All) if (r) Bring(r.transform, CityShelter.Rack);
-            foreach (var l in OpticLocker.All) if (l) Bring(l.transform, CityShelter.Locker);
+            foreach (var l in OpticLocker.All) if (l) Bring(l.transform, l.Holds.Length > 0 && OpticRules.PlaceOf(l.Holds[0]) == MountPlace.Rail ? CityShelter.Locker : CityShelter.Accessories);
+            foreach (var m in MagazineRack.All) if (m) Bring(m.transform, CityShelter.Magazines);
         }
 
         // ---------- Le stand s'efface ----------
@@ -502,7 +504,7 @@ namespace VRFPS.Urban
                 if (root.name != "Decor" && root.name != "Range") continue;
                 foreach (Transform part in root.transform)
                 {
-                    if (part.GetComponent<WeaponRack>() || part.GetComponent<OpticLocker>()) continue;
+                    if (part.GetComponent<WeaponRack>() || part.GetComponent<OpticLocker>() || part.GetComponent<MagazineRack>()) continue;
                     if (!kept && part.TryGetComponent(out kept)) continue;
                     TurnOff(part.gameObject);
                 }

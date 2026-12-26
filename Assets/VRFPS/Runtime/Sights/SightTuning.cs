@@ -59,6 +59,9 @@ namespace VRFPS.Sights
             _inputs.TriggerReleased -= OnTriggerReleased;
         }
 
+        /// <summary>Main libre à moins de tant de la lampe ou du laser : sa gâchette l'allume (m).</summary>
+        const float SwitchReach = 0.08f;
+
         void OnTriggerPressed(HandSide hand) => TriggerPressed(hand);
         void OnTriggerReleased(HandSide hand) => TriggerReleased(hand);
 
@@ -68,7 +71,10 @@ namespace VRFPS.Sights
             if (!IsOwner) return false;
             var touched = _loadout.Held.ItemAt(hand);
             var part = touched.HasValue ? _loadout.Held.For(touched.Value).PartOf(hand) : GripPart.None;
+            if (part == GripPart.Barrel && _loadout.SwitchSide(touched.Value)) { Haptics.Pulse(hand, 0.15f, 0.015f); return true; } // main de soutien : interrupteur
             if (part == GripPart.Grip || part == GripPart.Barrel) return false;
+            if (_mount.CurrentSide is OpticView side && side && RailMount.Distance(side, _avatar.Hand(hand).position) < SwitchReach
+                && _loadout.Inventory.Sole is ItemId gun && _loadout.SwitchSide(gun)) { Haptics.Pulse(hand, 0.15f, 0.015f); return true; }
             // Bouton le plus proche parmi les viseurs des armes tenues.
             OpticView optic = null;
             float best = ButtonReach;

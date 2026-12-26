@@ -24,6 +24,8 @@ namespace VRFPS.Core
         public WeaponId Model;
         public float RailPos;
         public bool Suppressed;
+        /// <summary>Lampe ou laser de l'arme rangée ; elle ressort éteinte.</summary>
+        public Optic Side;
         /// <summary>Arme d'origine (rappel) : retirée du sac si l'hôte refuse le rappel.</summary>
         public ItemId Source;
         public int Serial;
@@ -32,8 +34,8 @@ namespace VRFPS.Core
         public static BagItem OfShell() => new BagItem { Kind = BagKind.Shell, Ammo = AmmoType.Shell12 };
         public static BagItem OfOptic(Optic optic) => new BagItem { Kind = BagKind.Optic, Optic = optic };
 
-        public static BagItem OfWeapon(WeaponId model, Optic optic, float railPos, ItemId source, bool suppressed = false) =>
-            new BagItem { Kind = BagKind.Weapon, Model = model, Optic = optic, RailPos = railPos, Source = source, Suppressed = suppressed };
+        public static BagItem OfWeapon(WeaponId model, Optic optic, float railPos, ItemId source, bool suppressed = false, Optic side = Optic.None) =>
+            new BagItem { Kind = BagKind.Weapon, Model = model, Optic = optic, RailPos = railPos, Source = source, Suppressed = suppressed, Side = side };
     }
 
     /// <summary>
@@ -77,6 +79,8 @@ namespace VRFPS.Core
                         case Optic.Scope4x: return new Vector2Int(2, 4);
                         case Optic.Scope8x: return new Vector2Int(2, 5);
                         case Optic.Suppressor: return new Vector2Int(1, 4);
+                        case Optic.Flashlight:
+                        case Optic.Laser: return new Vector2Int(1, 2);
                         default: return new Vector2Int(3, 3);
                     }
                 default: return new Vector2Int(Columns, Rows); // arme : jamais dans le quadrillage

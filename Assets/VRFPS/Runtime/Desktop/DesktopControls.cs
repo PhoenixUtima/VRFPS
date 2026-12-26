@@ -98,6 +98,7 @@ namespace VRFPS.Desktop
             if (Pressed(GameKey.Mode)) Player.FireMode();
             if (Pressed(GameKey.BoltCatch)) Player.BoltCatch();
             if (Pressed(GameKey.Optic)) Player.RemoveOptic();
+            if (Pressed(GameKey.Light)) Player.SwitchSide();
             if (Pressed(GameKey.Inspect) || KeyMap.SpareWheel(mouse)) Player.Inspect();
             if (Pressed(GameKey.Bag)) Player.ToggleBag();
             if (Pressed(GameKey.Drop)) Player.Drop();

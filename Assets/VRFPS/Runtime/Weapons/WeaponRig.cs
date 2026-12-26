@@ -29,7 +29,7 @@ namespace VRFPS.Weapons
             public ItemId Item;
             public WeaponView View;
             public BoxCollider[] Body;
-            public OpticView BodyOptic, BodySuppressor;
+            public OpticView BodyOptic, BodySuppressor, BodySide;
             public bool InWall, HasLast, TwoHanded;
             public float NextWallPulse, WallPush;
             public Vector3 LastPos, Velocity, Angular, WallShift;
@@ -326,10 +326,11 @@ namespace VRFPS.Weapons
         {
             if (h.Body == null || h.Body.Length == 0) return Vector3.zero;
             // Viseur monté ou retiré depuis : l'enveloppe le suit (E12).
-            if (h.View.Sight != h.BodyOptic || h.View.Suppressor != h.BodySuppressor)
+            if (h.View.Sight != h.BodyOptic || h.View.Suppressor != h.BodySuppressor || h.View.Side != h.BodySide)
             {
                 h.BodyOptic = h.View.Sight;
                 h.BodySuppressor = h.View.Suppressor;
+                h.BodySide = h.View.Side;
                 h.Body = WeaponDisplay.EnsureBody(h.View, true);
             }
             var total = Vector3.zero;

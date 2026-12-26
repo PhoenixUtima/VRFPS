@@ -168,7 +168,7 @@ namespace VRFPS.Player
             foreach (var a in _grip) if (a != null) f(a);
             foreach (var a in _trigger) if (a != null) f(a);
             foreach (var a in _tracked) if (a != null) f(a);
-            foreach (var a in new[] { _a, _x, _b, _menu, _move, _turn, _run }) if (a != null) f(a);
+            foreach (var a in new[] { _a, _x, _b, _menu, _move, _turn, _run, _talk }) if (a != null) f(a);
             foreach (var a in _gripAxis) if (a != null) f(a);
             foreach (var a in _triggerAxis) if (a != null) f(a);
             foreach (var a in _thumbTouch) if (a != null) f(a);

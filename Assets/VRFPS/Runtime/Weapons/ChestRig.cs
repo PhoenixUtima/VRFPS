@@ -171,6 +171,17 @@ namespace VRFPS.Weapons
             return true;
         }
 
+        /// <summary>Propriétaire : la main prend un chargeur plein au râtelier de sa sorte.</summary>
+        public bool TryTakeFromRack(HandSide hand, Vector3 palm)
+        {
+            if (!IsOwner || !IsSpawned || !_mags || HandBusy(hand) || Carried(hand) != null) return false;
+            if (!(Range.MagazineRack.AnySlotAt(palm, RackRules.GrabReach) is AmmoType type)) return false;
+            if (!_mags.Mirror.CanTakeFromRack(type, hand)) { Haptics.Pulse(hand, 0.1f, 0.02f); return false; } // déjà bien assez
+            Grabbed(hand, new MagazineState(new ItemId(uint.MaxValue - (uint)hand), type, WeaponCatalog.MagazineCapacity(type)), palm);
+            _mags.RequestRackTake(type, hand);
+            return true;
+        }
+
         /// <summary>Propriétaire : la main ramasse un de ses chargeurs au sol, au contact.</summary>
         public bool TryPickUp(HandSide hand, Vector3 palm)
         {
@@ -264,7 +275,8 @@ namespace VRFPS.Weapons
             var pose = _magViews.TryGetValue(m.Id, out var v) && v
                 ? new Pose(v.transform.position, v.transform.rotation)
                 : new Pose(palm, _avatar.GripFrame(hand).rotation);
-            _mags.RequestRelease(hand, onChest, pose, velocity, Vector3.zero);
+            if (!onChest && Range.MagazineRack.AnyNear(palm, m.Type, RackRules.ReturnReach)) _mags.RequestRackReturn(hand);
+            else _mags.RequestRelease(hand, onChest, pose, velocity, Vector3.zero);
             _pending[i] = null;
             _released[i] = m.Id;
             _releasedAt[i] = Time.time;

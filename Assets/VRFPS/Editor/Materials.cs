@@ -33,7 +33,7 @@ namespace VRFPS.EditorTools
             {
                 mat.EnableKeyword("_EMISSION");
                 mat.SetColor("_EmissionColor", color * 4f);
-                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; // « None » : URP éteint la matière au réimport
             }
             mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
@@ -97,6 +97,8 @@ namespace VRFPS.EditorTools
         public static Material Bark => Textured("Bark", "Bark", 1.5f, Color.white);
         public static Material Foliage => Textured("Foliage", "Foliage", 2f, new Color(0.78f, 0.8f, 0.68f));
         public static Material SteelWhite => Textured("TargetSteel", "PaintedSteel", 1f, Color.white, "White");
+        /// <summary>Peinture gris clair de l'intérieur des meubles : les objets noirs s'y détachent.</summary>
+        public static Material SteelPale => Textured("PaintedPale", "PaintedSteel", 2.3f, new Color(0.80f, 0.81f, 0.78f), "White");
         public static Material SteelOrange => Textured("TargetOrange", "PaintedSteel", 1f, Color.white, "Orange");
         public static Material SteelGreen => Textured("PaintedGreen", "PaintedSteel", 2.3f, Color.white, "Green");
         public static Material PaintWhite => Textured("LineWhite", "PaintedSteel", 0.6f, new Color(0.95f, 0.95f, 0.92f), "White", 0.5f);

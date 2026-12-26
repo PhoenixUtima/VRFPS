@@ -118,6 +118,7 @@ namespace VRFPS.Tests
 
             Assert.IsFalse(WeaponRack.All.Any(r => r && r.gameObject.activeInHierarchy), "pas de râtelier");
             Assert.IsFalse(OpticLocker.All.Any(l => l && l.gameObject.activeInHierarchy), "pas de casier");
+            Assert.IsFalse(MagazineRack.All.Any(m => m && m.gameObject.activeInHierarchy), "pas de râtelier à chargeurs");
             var pistol = _loadout.Inventory.All.Single();
             Assert.AreEqual(WeaponId.Pistol, _loadout.Inventory.Get(pistol).Model);
             Assert.AreEqual(1, _mags.Server.Magazines.Count, "un seul chargeur, dans le pistolet");

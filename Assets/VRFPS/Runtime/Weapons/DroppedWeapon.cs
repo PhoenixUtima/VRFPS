@@ -77,6 +77,8 @@ namespace VRFPS.Weapons
             s.RailPos = w.Slot.RailPos;
             s.Mode = w.Slot.Mode;
             s.Suppressed = w.Slot.Suppressed;
+            s.Side = w.Slot.Side;
+            s.Lit = w.Slot.Lit;
             return s;
         }
 
@@ -147,6 +149,7 @@ namespace VRFPS.Weapons
             var mount = loadout.GetComponent<VRFPS.Sights.OpticMount>();
             View = WeaponDisplay.BuildCopy(prefab, mount ? mount.Prefabs : null, Slot, transform, true);
             View.Item = Item;
+            VRFPS.Sights.SideBeam.Set(View, Slot.Lit, null); // tombée allumée, elle éclaire encore
             VRFPS.Shop.PlayerStyle.Dress(CarrierLoadout(), View);
             Body = WeaponDisplay.EnsureBody(View, false);
             name = "Dropped " + prefab.name;

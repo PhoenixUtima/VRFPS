@@ -64,6 +64,37 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Side_LampOrLaser_BesideTheSightAndTheSuppressor()
+        {
+            foreach (var spec in WeaponCatalog.All)
+            {
+                var w = New(spec.Id);
+                var sight = w.Optic;
+                Assert.IsFalse(OpticRules.Switch(w), "rien à allumer");
+                Assert.IsTrue(OpticRules.Fits(w, Optic.Flashlight), spec.DisplayName);
+                Assert.IsTrue(OpticRules.TryAttach(w, Optic.Flashlight, 0f));
+                Assert.IsTrue(w.Lit);
+                Assert.AreEqual(sight, w.Optic);
+                Assert.IsFalse(OpticRules.Fits(w, Optic.Laser), "un seul à la fois");
+                var lit = VRFPS.Net.WeaponSlotNet.From(w);
+                Assert.IsTrue(OpticRules.Switch(w));
+                Assert.AreNotEqual(lit, VRFPS.Net.WeaponSlotNet.From(w), "les autres le voient s'éteindre");
+                OpticRules.Switch(w);
+                Assert.AreEqual(Optic.Flashlight, OpticRules.TakeOff(w, MountPlace.Side));
+                Assert.IsFalse(w.Lit, "retirée : éteinte");
+                Assert.AreEqual(Optic.None, VRFPS.Net.WeaponSlotNet.From(w).Side);
+            }
+        }
+
+        [Test]
+        public void Side_KeptInTheBag()
+        {
+            var item = BagItem.OfWeapon(WeaponId.Rifle, Optic.None, 0f, ItemId.None, true, Optic.Laser);
+            Assert.AreEqual(Optic.Laser, item.Side);
+            Assert.IsTrue(item.Suppressed);
+        }
+
+        [Test]
         public void Names()
         {
             Assert.AreEqual("Vision nocturne", WeaponCatalog.OpticName(Optic.NightVision));

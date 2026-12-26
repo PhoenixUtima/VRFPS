@@ -40,6 +40,19 @@ namespace VRFPS.EditorTools
         // Sous-maillages (dans l'ordre de la palette).
         const int Met = 0, Worn = 1, Poly = 2, Steel = 3, Rub = 4;
 
+        /// <summary>Face d'appui d'une lampe ou d'un laser : flanc droit, au bout du garde-main ; sous le canon pour le pistolet (tourné : il pend).</summary>
+        static (Vector3 at, float turn) SideMount(WeaponId id) => id switch
+        {
+            WeaponId.Pistol => (new Vector3(0f, 0.0283f, 0.112f), -90f),
+            WeaponId.Rifle => (new Vector3(0.0208f, 0.0685f, 0.352f), 0f),
+            WeaponId.Dmr => (new Vector3(0.0208f, 0.0685f, 0.462f), 0f),
+            WeaponId.Carbine => (new Vector3(0.0208f, 0.0685f, 0.222f), 0f),
+            WeaponId.Sniper => (new Vector3(0.0208f, 0.0685f, 0.452f), 0f),
+            WeaponId.Smg => (new Vector3(0.0185f, 0.0680f, 0.205f), 0f),
+            WeaponId.Shotgun => (new Vector3(0.0100f, 0.0590f, 0.590f), 0f),
+            _ => throw new System.ArgumentOutOfRangeException(nameof(id), id, "arme sans place pour une lampe"),
+        };
+
         static Material[] Palette(WeaponId id) => new[]
         {
             Materials.GunMetal, Materials.GunWorn,
@@ -200,6 +213,9 @@ namespace VRFPS.EditorTools
             var barrelParent = spec.Id == WeaponId.Shotgun ? v.ActionMoving.gameObject : root;
             v.BarrelPoint = Point(barrelParent, "BarrelPoint", new Vector3(0f, spec.Id == WeaponId.Pistol ? -0.02f : bodyY - 0.01f, s.BarrelZ));
             v.Muzzle = Point(root, "Muzzle", new Vector3(0f, boreY, s.MuzzleZ));
+            var (sideAt, sideTurn) = SideMount(spec.Id);
+            v.SidePoint = Point(root, "SidePoint", sideAt);
+            v.SidePoint.localRotation = Quaternion.Euler(0f, 0f, sideTurn);
             v.RailStart = Point(root, "RailStart", new Vector3(0f, railY, d.RailZ0));
             v.RailEnd = Point(root, "RailEnd", new Vector3(0f, railY, d.RailZ1));
             v.TriggerPoint = Point(root, "TriggerPoint", TriggerFace(spec.Id));

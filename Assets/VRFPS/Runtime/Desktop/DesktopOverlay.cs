@@ -139,7 +139,7 @@ namespace VRFPS.Desktop
             Label(new Rect(x, y, wide, unit * 2.4f), _stamp, _small);
         }
 
-        static readonly string[] OpticNames = { "", "Point rouge", "Holographique", "Lunette x4", "Lunette x8", "Vision nocturne", "Thermique", "Silencieux" };
+        static readonly string[] OpticNames = { "", "Point rouge", "Holographique", "Lunette x4", "Lunette x8", "Vision nocturne", "Thermique", "Silencieux", "Lampe", "Laser" };
         public static string NameOf(Core.Optic o) => (int)o < OpticNames.Length ? OpticNames[(int)o] : o.ToString();
 
         void ShowInspect(float w, float h)
@@ -149,6 +149,8 @@ namespace VRFPS.Desktop
             var mounted = Player.MountedRect();
             var muffler = Player.MufflerRect();
             if (muffler is Rect mr && mr.Contains(at) || !mounted.HasValue) mounted = muffler;
+            var side = Player.SideRect();
+            if (side is Rect sr && sr.Contains(at) || !mounted.HasValue) mounted = side;
             bool on = mounted.HasValue && mounted.Value.Contains(at);
             for (int i = 0; i < choices.Count; i++)
             {

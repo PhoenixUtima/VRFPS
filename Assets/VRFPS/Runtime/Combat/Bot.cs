@@ -275,7 +275,7 @@ namespace VRFPS.Combat
         static Vector3 Chest(ICombatant c) => c.Eyes.position + Vector3.down * 0.4f;
 
         /// <summary>Accroupi on se voit moins ; quelqu'un de déjà visé se suit de plus loin.</summary>
-        float Visibility(ICombatant c) => (c.Eyes.position.y - c.FeetY < 1.25f ? _skill.CrouchFactor : 1f) * (ReferenceEquals(c, _target) ? 1.35f : 1f);
+        float Visibility(ICombatant c) => (c.Eyes.position.y - c.FeetY < 1.25f ? _skill.CrouchFactor : 1f) * (ReferenceEquals(c, _target) ? 1.35f : 1f) * VRFPS.Sights.SideBeam.Seen(c, Eyes.position);
 
         /// <summary>Hôte : un adversaire vient de tirer de là. Occupé à rien, il se tourne et va voir.</summary>
         public void ServerHears(Vector3 shot, float loud = 1f)

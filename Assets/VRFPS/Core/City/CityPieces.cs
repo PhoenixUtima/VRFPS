@@ -381,8 +381,9 @@ namespace VRFPS.Core
     public static class CityShelter
     {
         public static readonly Vector2 Half = new Vector2(2.1f, 2.1f);
-        /// <summary>Dessus de la table, et place du bac, du râtelier et du casier par rapport au joueur (comme au stand).</summary>
-        public static readonly Vector3 Crate = new Vector3(-1.35f, 0.9f, 1.3f), Rack = new Vector3(0.8f, 0f, -0.2f), Locker = new Vector3(0.2f, 0f, -1.2f);
+        /// <summary>Dessus de la table, et place du bac, du râtelier, des deux casiers et des chargeurs par rapport au joueur (les mêmes au stand).</summary>
+        public static readonly Vector3 Crate = new Vector3(-1.35f, 0.9f, 1.3f), Rack = new Vector3(0.9f, 0f, 0.02f), Locker = new Vector3(0.2f, 0f, -1.25f),
+            Accessories = new Vector3(-0.66f, 0f, -1.19f), Magazines = new Vector3(-1.21f, 0f, -0.74f);
 
         /// <summary>Trois sortes de départ : l'abri, la maison écroulée, le bivouac entre un conteneur et des sacs de sable.</summary>
         public static CityPiece[] Of(int style) => style % 3 == 0 ? Shelter : style % 3 == 1 ? Ruin : Camp;

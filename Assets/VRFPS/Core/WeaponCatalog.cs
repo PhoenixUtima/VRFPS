@@ -108,6 +108,8 @@ namespace VRFPS.Core
             Optic.NightVision => "Vision nocturne",
             Optic.Thermal => "Thermique",
             Optic.Suppressor => "Silencieux",
+            Optic.Flashlight => "Lampe",
+            Optic.Laser => "Laser",
             _ => "Mire",
         };
 
@@ -118,6 +120,6 @@ namespace VRFPS.Core
         public const float SuppressedHearing = 0.25f, SuppressedRecoil = 0.8f;
 
         public static bool IsCompatible(WeaponId id, Optic optic) =>
-            optic == Optic.None || (optic == Optic.Suppressor && CanSuppress(id)) || Get(id).CompatibleOptics.Contains(optic);
+            optic == Optic.None || (optic == Optic.Suppressor && CanSuppress(id)) || OpticRules.PlaceOf(optic) == MountPlace.Side || Get(id).CompatibleOptics.Contains(optic);
     }
 }

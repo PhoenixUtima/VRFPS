@@ -631,6 +631,31 @@ namespace VRFPS.Core
             return true;
         }
 
+        /// <summary>Le râtelier peut donner un chargeur de cette sorte à cette main : elle est vide, et le joueur n'en porte pas déjà trop.</summary>
+        public bool CanTakeFromRack(AmmoType type, HandSide hand)
+        {
+            if (type == AmmoType.Shell12 || InHand(hand) != null || ShellInHand(hand) || RoundInHand(hand).HasValue) return false;
+            if (Settings.Mode == GameMode.Creative) return true;
+            int carried = 0;
+            foreach (var m in _mags) if (m.Type == type && (m.Where == MagLocation.Chest || m.Where == MagLocation.Hand || m.Where == MagLocation.Bag)) carried++;
+            return carried < RackRules.MagLimit;
+        }
+
+        /// <summary>La main prend un chargeur plein au râtelier.</summary>
+        public bool TakeFromRack(AmmoType type, HandSide hand)
+        {
+            if (_ids == null || !CanTakeFromRack(type, hand)) return false;
+            PutInHand(NewMag(type, WeaponCatalog.MagazineCapacity(type)), hand);
+            return true;
+        }
+
+        /// <summary>Le chargeur de cette main retourne au râtelier : il disparaît, avec ses balles.</summary>
+        public bool ReturnToRack(HandSide hand)
+        {
+            var m = InHand(hand);
+            return m != null && _mags.Remove(m);
+        }
+
         /// <summary>
         /// Range le chargeur de cette main dans la poche de son type, au dernier rang, avec ses balles. Refusé sans
         /// chargeur ou poche pleine (<see cref="ChestLayout.PouchCapacity"/>). Créatif : le chargeur disparaît.

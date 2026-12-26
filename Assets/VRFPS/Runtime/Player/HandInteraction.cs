@@ -68,6 +68,7 @@ namespace VRFPS.Player
             if (_chest) Register(GrabOrder.Chest, HandGrab.Of(_chest.TryTake, (h, v) => _chest.Release(h, v)));
             if (_shells) Register(GrabOrder.Shells, HandGrab.Of(_shells.TryTake, (h, v) => _shells.Release(h, v)));
             Register(GrabOrder.Rack, HandGrab.Of(TryTakeFromRack));
+            if (_chest) Register(GrabOrder.MagRack, HandGrab.Of(_chest.TryTakeFromRack));
             Register(GrabOrder.Locker, HandGrab.Of(TryTakeFromLocker));
             Register(GrabOrder.Loot, HandGrab.Of((h, p) => VRFPS.Urban.LootDirector.TryTake(h, p, _loadout, _rail, GetComponent<PlayerMagazines>())));
             Register(GrabOrder.Holster, HandGrab.Of(TryDraw));
