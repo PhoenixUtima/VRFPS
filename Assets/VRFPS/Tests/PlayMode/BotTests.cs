@@ -283,6 +283,38 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Bot_OffTheGround_ComesBack()
+        {
+            yield return SetBots(1, true);
+            var bot = Bots[0];
+            var agent = bot.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            agent.enabled = false;
+            bot.transform.position = new Vector3(0f, 40f, 20f);
+            agent.enabled = true;
+            Assert.IsFalse(agent.isOnNavMesh, "en l'air, hors du sol");
+            yield return Wait(() => agent.isOnNavMesh && bot.transform.position.y < 5f, 6f, "revenu au sol");
+            var from = bot.transform.position;
+            yield return Wait(() => Vector3.Distance(from, bot.transform.position) > 1f, 15f, "il remarche");
+        }
+
+        [UnityTest]
+        public IEnumerator Bot_HeldInPlace_FreesItself()
+        {
+            yield return SetBots(1, true);
+            var bot = InTheOpen(Bots[0]);
+            var agent = bot.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            var here = bot.transform.position;
+            // Retenu quoi qu'il fasse, comme par un coin de mur : il doit le remarquer.
+            for (float t = 0f; t < 25f && bot.Freed == 0; t += Time.deltaTime)
+            {
+                if (agent.isOnNavMesh) agent.Warp(here);
+                if (!agent.hasPath && agent.isOnNavMesh) agent.SetDestination(here + new Vector3(0f, 0f, 12f));
+                yield return null;
+            }
+            Assert.Greater(bot.Freed, 0, "il s'aperçoit qu'il n'avance pas");
+        }
+
+        [UnityTest]
         public IEnumerator Bots_FightEachOther()
         {
             yield return SetBots(2, true);

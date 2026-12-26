@@ -8,10 +8,14 @@ namespace VRFPS.Desktop
     /// <summary>Réglages d'image du téléphone, au démarrage. Rien n'est touché sur PC (sauf « -image-telephone », pour mesurer) ni au casque.</summary>
     public static class PhoneQuality
     {
+        /// <summary>Ces réglages sont en place (téléphone, ou PC qui les mesure).</summary>
+        public static bool On { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Start()
         {
             if (!Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs() ?? Array.Empty<string>(), "-image-telephone") < 0) return;
+            On = true;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             QualitySettings.vSyncCount = 0;

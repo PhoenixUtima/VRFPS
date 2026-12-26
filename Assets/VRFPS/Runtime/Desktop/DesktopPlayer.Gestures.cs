@@ -514,7 +514,7 @@ namespace VRFPS.Desktop
             foreach (var (at, isWeapon) in VRFPS.Urban.LootDirector.Near(eye.position)) Consider(at, isWeapon);
             foreach (var w in DroppedWeapon.On(_avatar.NetworkManager)) if (w.View && w.View.GripPoint) Consider(w.View.GripPoint.position, true);
             foreach (var m in DroppedMagazine.On(_avatar.NetworkManager)) Consider(m.Body ? m.Body.bounds.center : m.transform.position, false);
-            foreach (var o in FindObjectsByType<VRFPS.Sights.DroppedOptic>(FindObjectsSortMode.None)) Consider(o.transform.position, false);
+            foreach (var o in VRFPS.Sights.DroppedOptic.On(_avatar.NetworkManager)) Consider(o.transform.position, false);
             weapon = bestWeapon;
             thing = best.HasValue;
             if (best.HasValue) return best;

@@ -101,7 +101,9 @@ namespace VRFPS.Urban
         public override void OnDestroy()
         {
             if (Current == this) Current = null;
-            foreach (var l in _looks.Values) if (Application.isPlaying) Destroy(l.Mesh); else DestroyImmediate(l.Mesh);
+            foreach (var l in _looks.Values)
+                foreach (var m in new[] { l.Mesh, l.Plain })
+                    if (m) if (Application.isPlaying) Destroy(m); else DestroyImmediate(m);
             _looks.Clear();
             base.OnDestroy();
         }

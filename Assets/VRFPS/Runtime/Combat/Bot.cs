@@ -326,7 +326,7 @@ namespace VRFPS.Combat
 
         void Walk(float now)
         {
-            if (!_agent.isOnNavMesh) return;
+            if (Unstick(now) || !_agent.isOnNavMesh) return;
             if (now >= _fleeUntil && ThrownGrenade.Fear(Eyes.position) is Vector3 grenade)
             {
                 // Une grenade à ses pieds : il court à l'opposé, et reprend ensuite.
@@ -500,7 +500,71 @@ namespace VRFPS.Combat
 
         void Go(Vector3 to, float tolerance)
         {
-            if (NavMesh.SamplePosition(to, out var hit, tolerance, NavMesh.AllAreas)) _agent.SetDestination(hit.position);
+            _goingAt = Time.time;
+            bool ground = NavMesh.SamplePosition(to, out var hit, tolerance, NavMesh.AllAreas);
+            _going = ground ? hit.position : to;
+            if (ground) _agent.SetDestination(hit.position);
+        }
+
+        // ---------- Se dégager ----------
+
+        Vector3 _going, _stillAt, _stuckAt;
+        float _goingAt = float.NegativeInfinity, _stillSince, _detourUntil;
+        int _detours;
+        /// <summary>Hôte : fois où ce bot s'est dégagé (essais, journal).</summary>
+        public int Freed { get; private set; }
+
+        /// <summary>
+        /// Il voudrait avancer et reste sur place : tombé hors du sol où l'on marche, on l'y repose ; sinon il fait un détour, et après plusieurs
+        /// détours pour rien il repart d'un endroit libre. Vrai : ne rien décider d'autre pour l'instant.
+        /// </summary>
+        bool Unstick(float now)
+        {
+            if ((transform.position - _stillAt).sqrMagnitude > BotNeeds.StillWithin * BotNeeds.StillWithin)
+            {
+                _stillAt = transform.position;
+                _stillSince = now;
+            }
+            if (!_agent.isOnNavMesh)
+            {
+                if (now - _stillSince < BotNeeds.LostAfter) return true;
+                _stillSince = now;
+                Freed++;
+                ServerPlace(NavMesh.SamplePosition(transform.position, out var near, 4f, NavMesh.AllAreas) ? near.position : BotDirector.FreeSpot(this), _look.Value.x);
+                return true;
+            }
+            if (now < _detourUntil) return true;
+            var gap = _going - transform.position;
+            bool there = new Vector2(gap.x, gap.z).sqrMagnitude < BotNeeds.ThereWithin * BotNeeds.ThereWithin && Mathf.Abs(gap.y) < 2f;
+            // En combat, au soin, sur une caisse ou devant des planches, rester là est voulu ; et sans demande récente aussi.
+            if (there || _target != null || _healUntil > 0f || _takeAt > 0f || _rescuing != 0 || _stopped || (!_agent.hasPath && now - _goingAt > 5f)) { _stillSince = now; return false; }
+            if (now - _stillSince < BotNeeds.StuckAfter) return false;
+            _stillSince = now;
+            Freed++;
+            if ((transform.position - _stuckAt).sqrMagnitude > 12f * 12f) { _stuckAt = transform.position; _detours = 0; }
+            // Le but hors d'atteinte (joueur perché) n'est pas une raison de disparaître : seulement quand lui-même ne peut aller nulle part.
+            if (++_detours > BotNeeds.Detours && Trapped())
+            {
+                _detours = 0;
+                Debug.Log($"[VRFPS] bot {NetworkObjectId} coincé à {transform.position}, replacé");
+                ServerPlace(BotDirector.FreeSpot(this), _look.Value.x);
+                return true;
+            }
+            _detourUntil = now + BotNeeds.DetourSeconds;
+            _nextMove = _detourUntil;
+            var aside = Vector3.ProjectOnPlane(Random.onUnitSphere, Vector3.up).normalized * Random.Range(3f, 7f);
+            if (NavMesh.SamplePosition(transform.position + aside, out var hit, 3f, NavMesh.AllAreas)) _agent.SetDestination(hit.position);
+            return true;
+        }
+
+        /// <summary>D'ici, aucun chemin ne mène ailleurs ; ou il y en a un et il ne le suit pas.</summary>
+        bool Trapped()
+        {
+            if (_agent.hasPath && _agent.pathStatus == NavMeshPathStatus.PathComplete) return true;
+            var path = new NavMeshPath();
+            for (int i = 0; i < 3; i++)
+                if (NavMesh.CalculatePath(transform.position, BotDirector.RandomPoint(), NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete) return false;
+            return true;
         }
 
         void Look()

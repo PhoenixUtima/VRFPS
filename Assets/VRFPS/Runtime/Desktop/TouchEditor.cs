@@ -32,8 +32,18 @@ namespace VRFPS.Desktop
 
         // ---------- Barre du milieu ----------
 
-        static float Unit => Screen.height * 0.1f;
-        static Rect Bar(int i) => new Rect(Screen.width * 0.5f + (i - 2) * Unit * 2.1f, Screen.height * 0.4f - Unit * 0.5f, Unit * 2f, Unit); // entre deux rangées de boutons
+        /// <summary>Écran presque carré (tablette) : les boutons se touchent au milieu, la barre passe en bas, plus petite.</summary>
+        static bool Squarish(float width, float height) => width < height * 1.9f;
+        static float UnitOf(float width, float height) => height * (Squarish(width, height) ? 0.072f : 0.1f);
+        static float Unit => UnitOf(Screen.width, Screen.height);
+        static Rect Bar(int i) => Bar(i, Screen.width, Screen.height);
+
+        /// <summary>Case de la barre, depuis le haut de l'écran.</summary>
+        public static Rect Bar(int i, float width, float height)
+        {
+            float u = UnitOf(width, height);
+            return new Rect(width * 0.5f + (i - 2) * u * 2.1f, height * (Squarish(width, height) ? 0.93f : 0.4f) - u * 0.5f, u * 2f, u); // entre deux rangées de boutons
+        }
         static readonly string[] BarNames = { "−", "+", "D'origine", "Terminé" };
 
         void Update()
@@ -95,7 +105,7 @@ namespace VRFPS.Desktop
             foreach (var s in _pad.Spots) TouchControls.Draw(s, TouchControls.NameOf(s.Button), _chosen == s.Button);
             for (int i = 0; i < BarNames.Length; i++) Plate(Bar(i), BarNames[i], i < 2 && !_chosen.HasValue);
             string line = _refused ? "Pas de place ici" : _chosen is TouchButton c ? TouchControls.NameOf(c) + "  " + Mathf.RoundToInt(TouchControls.Choice[c].z * 100f) + " %" : "Fais glisser un bouton";
-            Text(new Rect(0f, Screen.height * 0.4f + Unit * 0.55f, Screen.width, Unit * 0.8f), line, Unit * 0.42f, Color.white);
+            Text(new Rect(0f, Bar(0).y + (Squarish(Screen.width, Screen.height) ? -Unit * 0.85f : Unit * 1.05f), Screen.width, Unit * 0.8f), line, Unit * 0.42f, Color.white);
         }
 
         /// <summary>Plaque à toucher, avec son nom.</summary>

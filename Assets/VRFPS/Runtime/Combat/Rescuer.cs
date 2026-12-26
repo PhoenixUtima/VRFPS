@@ -21,6 +21,7 @@ namespace VRFPS.Combat
         PlayerHealth _health;
         AimHud _hud;
         DesktopPlayer _desktop;
+        float _nextSearch;
         readonly Dictionary<ulong, Mark> _marks = new Dictionary<ulong, Mark>();
         readonly List<ulong> _gone = new List<ulong>();
         ulong _sent;
@@ -65,7 +66,11 @@ namespace VRFPS.Combat
             foreach (var m in _marks.Values) m.Seen = false;
             if (d && MatchDirector.Active && d.State.Phase == GamePhase.Play && !_health.Out && d.Find(_avatar.NetworkObjectId, out var me))
             {
-                if (!_desktop) _desktop = FindAnyObjectByType<DesktopPlayer>();
+                if (!_desktop && Time.unscaledTime >= _nextSearch) // au casque, il n'y en a jamais : ne pas chercher à chaque image
+                {
+                    _nextSearch = Time.unscaledTime + 1f;
+                    _desktop = FindAnyObjectByType<DesktopPlayer>();
+                }
                 var head = _avatar.Head;
                 float best = float.PositiveInfinity;
                 for (int i = 0; i < d.Fighters.Count; i++)

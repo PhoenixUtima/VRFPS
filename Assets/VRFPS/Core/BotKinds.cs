@@ -49,6 +49,10 @@ namespace VRFPS.Core
         /// <summary>Il se soigne sous ce seuil, si personne ne lui a tiré dessus depuis un moment ; une fois par vie.</summary>
         public const float HealUnder = 40f, HealAfter = 3f, HealSeconds = 3f, HealTo = 80f;
 
+        /// <summary>Il n'avance plus : moins que cela (m) pendant ce temps (s) ; détours avant d'être replacé, leur durée ; hors du sol, plus vite.</summary>
+        public const float StillWithin = 0.6f, StuckAfter = 6f, ThereWithin = 2.5f, DetourSeconds = 2.5f, LostAfter = 1.5f;
+        public const int Detours = 3;
+
         public static bool Heals(float health, bool already, float sinceHurt) => !already && health < HealUnder && sinceHurt > HealAfter;
     }
 }

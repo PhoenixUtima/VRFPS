@@ -21,6 +21,27 @@ namespace VRFPS.Tests
             throw new System.Exception("absent : " + b);
         }
 
+        [TestCase(2400f, 1080f)]
+        [TestCase(1920f, 1080f)]
+        [TestCase(1280f, 800f)]
+        [TestCase(2160f, 1440f)]
+        [TestCase(2048f, 1536f)]
+        public void EditorBar_CoversNoButton(float w, float h)
+        {
+            _pad.Layout(new Rect(0f, 0f, w, h));
+            for (int i = 0; i < 4; i++)
+            {
+                var bar = VRFPS.Desktop.TouchEditor.Bar(i, w, h);
+                Assert.IsTrue(bar.xMin >= 0f && bar.xMax <= w && bar.yMin >= 0f && bar.yMax <= h, "à l'écran");
+                foreach (var s in _pad.Spots)
+                {
+                    var c = new Vector2(s.Center.x, h - s.Center.y);
+                    var near = new Vector2(Mathf.Clamp(c.x, bar.xMin, bar.xMax), Mathf.Clamp(c.y, bar.yMin, bar.yMax));
+                    Assert.GreaterOrEqual(Vector2.Distance(c, near), s.Radius, $"case {i} sur {s.Button}");
+                }
+            }
+        }
+
         [TestCase(80f, 2240f, 1080f)]
         [TestCase(0f, 1280f, 720f)]
         [TestCase(0f, 2048f, 1536f)]

@@ -30,7 +30,7 @@ namespace VRFPS.Urban
         static readonly Vector2[] Corners = { new Vector2(-1f, -1f), new Vector2(1f, -1f), new Vector2(1f, 1f), new Vector2(-1f, 1f) };
 
         /// <summary>L'intérieur d'un quartier n'est plus dessiné sous cette part de la hauteur de l'image : environ 120 m à l'œil, bien plus à la lunette.</summary>
-        const float IndoorUntil = 0.21f, DetailUntil = 0.28f; // petits détails du dehors : 45 m
+        const float IndoorUntil = 0.21f, DetailUntil = 0.28f, DetailOnPhone = 0.45f; // petits détails du dehors : 45 m, 28 sur téléphone
 
         Batch For(Vector3 at, CityMat mat, int level)
         {
@@ -392,7 +392,7 @@ namespace VRFPS.Urban
                 foreach (var r in pair.Value) r.transform.SetParent(go.transform, true);
                 var group = go.AddComponent<LODGroup>();
                 // Seuil corrigé du réglage de qualité, qui sinon multiplie les distances.
-                group.SetLODs(new[] { new LOD(Mathf.Min(0.95f, (pair.Key.Item3 == Details ? DetailUntil : IndoorUntil) * QualitySettings.lodBias), pair.Value.ToArray()) });
+                group.SetLODs(new[] { new LOD(Mathf.Min(0.95f, (pair.Key.Item3 != Details ? IndoorUntil : Desktop.PhoneQuality.On ? DetailOnPhone : DetailUntil) * QualitySettings.lodBias), pair.Value.ToArray()) });
                 group.RecalculateBounds();
                 group.size = SizeOf(pair.Key.Item3); // même distance pour tous les quartiers
                 yield return go;
