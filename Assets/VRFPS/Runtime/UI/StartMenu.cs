@@ -483,24 +483,40 @@ namespace VRFPS.UI
                 s_update = a.Found;
                 Model.OfferUpdate(s_update.Version);
             }
-            if (Application.isMobilePlatform)
+            bool phone = Application.isMobilePlatform;
+            if (phone && !Updater.MayInstall)
             {
-                Application.OpenURL(s_update.File);
-                Model.ShowMessage("Le téléchargement s'ouvre dans ton navigateur. À la fin, ouvre le fichier pour installer la nouvelle version.");
-                yield break;
+                // Une seule fois : Android demande d'autoriser le jeu à installer ses mises à jour.
+                Model.ShowBusy("Android va te demander d'autoriser le jeu à se mettre à jour. Active l'autorisation, puis reviens ici.");
+                yield return new WaitForSeconds(2.5f);
+                Updater.AskToInstall();
+                yield return new WaitForSeconds(1f);
+                while (!Application.isFocused) yield return null;
+                yield return new WaitForSeconds(0.5f);
+                if (!Updater.MayInstall) { Model.ShowMessage("Sans cette autorisation, le jeu ne peut pas se mettre à jour tout seul. Tu peux réessayer."); yield break; }
             }
-            float part = 0f;
+            var progress = new Updater.Progress();
             _stopFetch = new CancellationTokenSource();
-            var fetch = Updater.Fetch(s_update, p => part = p, _stopFetch.Token);
-            for (int shown = -1; !fetch.IsCompleted;)
+            var fetch = Updater.Fetch(s_update, progress, _stopFetch.Token);
+            for (string shown = null; !fetch.IsCompleted;)
             {
-                int now = Mathf.FloorToInt(part * 100f);
-                if (now != shown) Model.ShowBusy(now < 100 ? $"Téléchargement de la version {s_update.Version} : {now} %" : "Vérification…");
-                shown = now;
+                string part = Mathf.FloorToInt(progress.Part * 100f) + " %";
+                string now = progress.Comparing ? "Comparaison avec ta version : " + part : progress.Building ? "Préparation : " + part
+                    : $"Téléchargement de la version {s_update.Version}{UpdateRules.Weight(progress.Bytes)} : {part}";
+                if (now != shown) Model.ShowBusy(shown = now);
                 yield return null;
             }
             _search = null;
             if (fetch.Result != null) { Model.ShowMessage(fetch.Result); yield break; }
+            if (phone)
+            {
+                Model.ShowBusy("Installation… Le jeu se ferme ; rouvre-le ensuite.");
+                yield return new WaitForSeconds(0.8f);
+                string refused = Updater.InstallApp();
+                while (refused == null) { yield return new WaitForSeconds(0.3f); refused = Updater.InstallAnswer; }
+                Model.ShowMessage(refused.Length == 0 ? "Installation arrêtée. Tu peux réessayer." : refused);
+                yield break;
+            }
             Model.ShowBusy("Le jeu se ferme, se met à jour et se rouvre…");
             yield return new WaitForSeconds(1.2f);
             if (Updater.Install()) Application.Quit();

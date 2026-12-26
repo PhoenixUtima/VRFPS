@@ -8,12 +8,14 @@ namespace VRFPS.Core
     {
         public string Version, Page, File, Sha256;
         public long Size;
+        /// <summary>Sommaire des blocs, pour ne télécharger que ce qui a changé ; null : absent, tout se télécharge.</summary>
+        public string Blocks, BlocksSha256;
     }
 
     /// <summary>Lecture de la réponse de GitHub et comparaison des versions, sans réseau.</summary>
     public static class UpdateRules
     {
-        public const string PhoneFile = ".apk", ComputerFile = "-PC.zip";
+        public const string PhoneFile = ".apk", ComputerFile = "-PC.zip", BlocksFile = ".blocs";
 
         [Serializable] class Answer { public string tag_name, html_url; public Asset[] assets; }
         [Serializable] class Asset { public string name, digest, browser_download_url; public long size; }
@@ -26,6 +28,9 @@ namespace VRFPS.Core
 
         /// <summary>Numéro qu'Android compare avant d'installer par-dessus : 0.3.1 donne 301.</summary>
         public static int Code(string version) => Number(version) is Version v ? v.Major * 10000 + v.Minor * 100 + v.Build : 1;
+
+        /// <summary>« (3 Mo) » ; rien tant qu'on ne sait pas.</summary>
+        public static string Weight(long bytes) => bytes <= 0 ? "" : bytes < 1 << 20 ? " (moins de 1 Mo)" : $" ({(bytes + (1 << 19)) >> 20} Mo)";
 
         /// <summary>null si la réponse est illisible, sans fichier pour cet appareil, ou si le fichier n'a pas d'empreinte ou vient d'ailleurs.</summary>
         public static Release Read(string json, bool phone, string source)
@@ -40,7 +45,11 @@ namespace VRFPS.Core
                 const string kind = "sha256:";
                 if (f.digest == null || !f.digest.StartsWith(kind) || f.digest.Length != kind.Length + 64) return null;
                 if (f.browser_download_url == null || !f.browser_download_url.StartsWith(source, StringComparison.Ordinal)) return null;
-                return new Release { Version = Number(a.tag_name).ToString(3), Page = a.html_url, File = f.browser_download_url, Sha256 = f.digest.Substring(kind.Length).ToLowerInvariant(), Size = f.size };
+                var found = new Release { Version = Number(a.tag_name).ToString(3), Page = a.html_url, File = f.browser_download_url, Sha256 = f.digest.Substring(kind.Length).ToLowerInvariant(), Size = f.size };
+                foreach (var b in a.assets)
+                    if (b.name == f.name + BlocksFile && b.digest != null && b.digest.StartsWith(kind) && b.digest.Length == kind.Length + 64 && b.browser_download_url == f.browser_download_url + BlocksFile)
+                        (found.Blocks, found.BlocksSha256) = (b.browser_download_url, b.digest.Substring(kind.Length).ToLowerInvariant());
+                return found;
             }
             return null;
         }
