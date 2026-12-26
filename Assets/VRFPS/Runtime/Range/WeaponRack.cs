@@ -150,6 +150,7 @@ namespace VRFPS.Range
                 var mount = local.GetComponent<OpticMount>();
                 if (!rig) return;
                 BuildCopies(rig.Prefabs, mount ? mount.Prefabs : null, false);
+                AddLamp();
             }
             for (int i = 0; i < _greyed.Length; i++) SetGreyed(i, !local.CanTakeFromRack((WeaponId)i));
         }
@@ -174,6 +175,24 @@ namespace VRFPS.Range
                 _copies[i] = copy;
             }
         }
+
+        /// <summary>Des armes noires à l'ombre d'un auvent ne se distinguent pas : une réglette au-dessus, qui n'éclaire que le râtelier.</summary>
+        void AddLamp()
+        {
+            var lamp = new GameObject("Réglette").AddComponent<Light>();
+            lamp.transform.SetParent(transform, false);
+            lamp.transform.localPosition = new Vector3(0f, 2.05f, -0.95f);
+            lamp.transform.localRotation = Quaternion.LookRotation(new Vector3(0f, -0.95f, 1.05f));
+            lamp.type = LightType.Spot;
+            lamp.spotAngle = 100f;
+            lamp.innerSpotAngle = 60f;
+            lamp.range = 3f;
+            lamp.intensity = LampPower;
+            lamp.color = new Color(1f, 0.94f, 0.85f);
+            lamp.shadows = LightShadows.None;
+        }
+
+        const float LampPower = 2.5f;
 
         static void DestroyCopy(GameObject go)
         {

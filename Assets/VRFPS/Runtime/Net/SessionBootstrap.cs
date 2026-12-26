@@ -64,6 +64,7 @@ namespace VRFPS.Net
             var body = rig.GetComponent<CharacterController>();
             if (body) body.enabled = false; // sinon il remet le joueur où il était
             rig.transform.SetPositionAndRotation(place.position, place.rotation);
+            if (rig.TryGetComponent<Desktop.DesktopPlayer>(out var screen)) screen.FaceAhead(); // sinon le regard d'avant s'ajoute : face au mur de l'abri
             if (body) body.enabled = true;
             LastPlace = place.position;
             if (City.Playing) City.Furnish(place);

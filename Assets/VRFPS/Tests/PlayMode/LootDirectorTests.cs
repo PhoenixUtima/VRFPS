@@ -514,7 +514,12 @@ namespace VRFPS.Tests
             var me = PlayerAvatar.Local.GetComponent<PlayerHealth>();
             me.ServerHit(500f, me.Eyes.position + Vector3.back * 5f);
             yield return Wait(() => me.Out, 3f, "à terre");
+            player.Look(new Vector2(150f, 20f)); // le regard d'avant ne compte plus
             yield return Wait(() => !me.Out, 12f, "revenu");
+            yield return null;
+            var shelters = Enumerable.Range(0, City.Current.Plan.Spawns.Count).Select(n => City.Current.Spawn(n));
+            var mine = shelters.OrderBy(s => Vector3.Distance(s.position, player.Eye.position)).First();
+            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(mine.rotation.eulerAngles.y, player.Eye.rotation.eulerAngles.y)), 10f, "tourné vers la sortie de l'abri");
             yield return Wait(() => _loadout.SoleModel == MatchDirector.FirstArm && !player.Busy, 8f, "arme longue en main au retour : " + player.Toast);
         }
 

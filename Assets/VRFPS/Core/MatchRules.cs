@@ -59,7 +59,7 @@ namespace VRFPS.Core
     {
         public const int MinPlaces = 2, MaxPlaces = 10;
 
-        static readonly string[] OppositionNames = { "Aucun", "Contre les bots", "Chacun pour soi", "Sans bots" };
+        static readonly string[] OppositionNames = { "Personne", "Contre les bots", "Chacun pour soi", "Joueurs seuls" };
         static readonly string[] AccessNames = { "Moi seul", "Réseau local", "Internet" };
 
         static readonly string[] MapNames = { "Stand", "Au hasard", "Clairière", "Hameau", "Bourg", "Dense" };

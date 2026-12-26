@@ -133,6 +133,14 @@ namespace VRFPS.Core
             return -1;
         }
 
+        /// <summary>Échap, ou le retour d'Android : comme le bouton « Retour » de la page ; ailleurs, rien.</summary>
+        public bool Escape()
+        {
+            for (int i = 0; i < _items.Count; i++)
+                if (_items[i].Button && _items[i].Enabled && _items[i].Action == StartAction.Back) { Press(i); return true; }
+            return false;
+        }
+
         public StartOrder Press(int item)
         {
             if (item < 0 || item >= _items.Count || !_items[item].Enabled) return StartOrder.None;

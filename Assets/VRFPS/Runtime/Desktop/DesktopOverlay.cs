@@ -53,7 +53,7 @@ namespace VRFPS.Desktop
             else if (Player.Toast == null && !TouchControls.Wanted && Player.DoorHint is string door) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo(door), _center);
             else if (Player.Toast == null && !TouchControls.Wanted && !Player.Nailing && Player.CanNail) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("clouer"), _center);
             if (Player.Toast is string toast) Label(new Rect(0f, h * 0.62f, w, unit * 2f), toast, _center);
-            if (!Player.Frozen && Player.WeaponLine is string weapon) Label(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, _center);
+            if (!Player.Frozen && Player.WeaponLine is string weapon) _compass.Strong(new Rect(0f, h - unit * 2f, w, unit * 1.6f), weapon, unit, true, 32f);
             if (!Player.Frozen && !TouchControls.Wanted && !Weapons.PlayerGrenades.Endless) ShowGrenades(w, h, unit);
             if (!Player.Frozen) ShowHealth(w, h, unit);
             if (Player.Bagging) ShowBag(w, h, unit);
@@ -64,7 +64,7 @@ namespace VRFPS.Desktop
             if (MatchStatus.Line.Length > 0) Label(new Rect(0f, unit * 8f, w, unit * 1.6f), MatchStatus.Line, _center);
             if (hud)
             {
-                if (hud.Under.Length > 0) Label(new Rect(0f, _compass.Bottom + unit * (TouchControls.Wanted ? 1.8f : 0.3f), w, unit * 1.6f), hud.Under, _center);
+                _compass.Strong(new Rect(0f, _compass.Bottom + unit * (TouchControls.Wanted ? 1.8f : 0.3f), w, unit * 1.5f), hud.Under, unit * 0.9f, true, 46f);
                 _big.fontSize = Mathf.RoundToInt(unit * 1.5f);
                 Label(new Rect(0f, h * 0.22f, w, unit * 3f), hud.Big, _big);
             }
@@ -105,7 +105,7 @@ namespace VRFPS.Desktop
                 _careLeft = bandages * 16 + plates + planks * 256;
                 _careLine = (bandages > 0 ? $"Bandage {bandages}   " : "") + (plates > 0 ? $"Plaque {plates}   " : "") + (planks > 0 ? $"Planche {planks}" : "");
             }
-            if (!Weapons.PlayerGrenades.Endless && _careLine.Length > 0) Label(new Rect(x, y - unit * (armor > 0f ? 2.3f : 1.8f), w * 0.3f, unit * 1.6f), _careLine, _text);
+            if (!Weapons.PlayerGrenades.Endless && _careLine.Length > 0) _compass.Strong(new Rect(x, y - unit * (armor > 0f ? 2.3f : 1.8f), w * 0.3f, unit * 1.5f), _careLine, unit, false, 17f);
         }
 
         int _carried = -1;
@@ -120,7 +120,7 @@ namespace VRFPS.Desktop
                 _carried = frag * 16 + smoke;
                 _carriedLine = (frag > 0 ? $"Grenade {frag}   " : "") + (smoke > 0 ? $"Fumigène {smoke}" : "");
             }
-            if (_carriedLine.Length > 0) Label(new Rect(unit * 2f, h - unit * 2f, w * 0.3f, unit * 1.6f), _carriedLine, _text);
+            if (_carriedLine.Length > 0) _compass.Strong(new Rect(unit * 2f, h - unit * 2f, w * 0.3f, unit * 1.5f), _carriedLine, unit, false, 17f);
         }
 
         static int s_takeCode;

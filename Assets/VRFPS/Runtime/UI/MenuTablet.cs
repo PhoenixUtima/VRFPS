@@ -21,7 +21,7 @@ namespace VRFPS.UI
         const int MaxRows = 7;
         const float RowTop = 0.058f, RowStep = 0.025f, TabY = 0.095f, HintY = -0.110f;
         /// <summary>Bouton « Recalibrer la taille » à droite de la ligne de consigne (page Joueur, sous la 7e ligne sans la toucher), consigne réduite à gauche.</summary>
-        const float RecalX = 0.104f, RecalY = -0.111f, RecalWidth = 0.132f, HintRecalX = -0.07f, HintRecalWidth = 0.20f;
+        const float RecalX = 0.104f, RecalY = -0.104f, RecalWidth = 0.132f, HintRecalX = -0.07f, HintRecalWidth = 0.20f;
         const float HoverDistance = 0.03f;
         /// <summary>Sur un écran : part de sa hauteur occupée, et décalage devant sa surface (m).</summary>
         const float DockFill = 0.96f, DockOffset = 0.006f;

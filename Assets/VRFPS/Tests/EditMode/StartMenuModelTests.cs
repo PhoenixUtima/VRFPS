@@ -47,6 +47,23 @@ namespace VRFPS.Tests
             }
         }
 
+        /// <summary>Échap revient d'une page à la fois, comme le bouton « Retour » ; à l'accueil, il ne fait rien.</summary>
+        [Test]
+        public void Escape_GoesBackOnePage()
+        {
+            var m = new StartMenuModel();
+            Assert.IsFalse(m.Escape());
+            Press(m, StartAction.OpenCreate);
+            Assert.IsTrue(m.Escape());
+            Assert.AreEqual(StartPage.Home, m.Page);
+            Press(m, StartAction.OpenSettings);
+            Press(m, StartAction.OpenControls);
+            Assert.IsTrue(m.Escape());
+            Assert.AreEqual(StartPage.Settings, m.Page);
+            Assert.IsTrue(m.Escape());
+            Assert.AreEqual(StartPage.Home, m.Page);
+        }
+
         [Test]
         public void Gate_HeadsetOnlyWhenThereIsOne()
         {

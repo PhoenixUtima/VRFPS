@@ -20,7 +20,7 @@ namespace VRFPS.Combat
         /// <summary>En ville, un corps reste à terre après le retour de son joueur (s).</summary>
         const float CorpseSeconds = 12f;
 
-        static readonly Color Hurt = new Color(1f, 0.42f, 0.36f), Dark = new Color(0.01f, 0.002f, 0.002f);
+        static readonly Color Edge = new Color(0.55f, 0.015f, 0.01f), Hurt = new Color(1f, 0.42f, 0.36f), Dark = new Color(0.01f, 0.002f, 0.002f);
 
         /// <summary>D'où est parti le dernier tir reçu. Avant la santé : chez tous, il est à jour quand elle tombe à zéro.</summary>
         readonly NetworkVariable<Vector3> _shotFrom = new NetworkVariable<Vector3>();
@@ -39,6 +39,7 @@ namespace VRFPS.Combat
         Volume _volume;
         VolumeProfile _profile;
         ColorAdjustments _color;
+        Vignette _edges;
         float _cutAt = float.NegativeInfinity, _watchUntil;
         float _fellAt = float.NegativeInfinity, _backAt = float.NegativeInfinity;
         bool _hidden;
@@ -251,10 +252,12 @@ namespace VRFPS.Combat
             {
                 _profile = ScriptableObject.CreateInstance<VolumeProfile>();
                 _color = _profile.Add<ColorAdjustments>();
+                _edges = _profile.Add<Vignette>();
                 _volume = new GameObject("HurtVeil").AddComponent<Volume>();
                 _volume.priority = 50f;
                 _volume.sharedProfile = _profile;
             }
+            _edges.active = false;
             if (Out)
             {
                 // Couleurs éteintes et contraste dur, dès que l'image revient.
@@ -266,6 +269,17 @@ namespace VRFPS.Combat
             }
             _color.saturation.Override(0f);
             _color.contrast.Override(0f);
+            if (VRFPS.UI.HudEye.Centered && dark <= 0f)
+            {
+                // À l'écran, le rouge reste sur les bords : le milieu, où l'on vise, garde ses couleurs. Au casque, l'image entière, comme avant.
+                _color.colorFilter.Override(Color.Lerp(Color.white, Hurt, hurt * 0.12f));
+                _edges.active = true;
+                _edges.color.Override(Color.Lerp(Color.black, Edge, Mathf.Clamp01(hurt * 4f)));
+                _edges.intensity.Override(Mathf.Lerp(0.36f, 0.58f, hurt));
+                _edges.smoothness.Override(Mathf.Lerp(0.38f, 0.5f, hurt));
+                _volume.weight = 1f;
+                return;
+            }
             _color.colorFilter.Override(dark > 0f ? Dark : Hurt);
             _volume.weight = Veil;
         }

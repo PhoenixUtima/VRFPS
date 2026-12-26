@@ -69,6 +69,21 @@ namespace VRFPS.Desktop
             Sides(new Rect(cx + gap, y, Side * unit, unit), hud.Right, hud.RightSmall, _left, unit);
         }
 
+        /// <summary>Texte en gras sur un fond sombre léger, pour ce qui se lit d'un coup d'œil : au milieu, ou depuis le bord gauche.</summary>
+        public void Strong(Rect r, string s, float unit, bool middle, float wide)
+        {
+            if (string.IsNullOrEmpty(s) || Event.current.type != EventType.Repaint) return;
+            Prepare();
+            float w = wide * unit;
+            // Depuis la gauche, on ne montre que la moitié droite du fond : plein sous les premières lettres.
+            var back = middle ? new Rect(r.center.x - w * 0.5f, r.y, w, r.height) : new Rect(r.x - unit * 0.5f, r.y, w, r.height);
+            var was = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, 0.8f);
+            GUI.DrawTextureWithTexCoords(back, _band, middle ? new Rect(0f, 0f, 1f, 1f) : new Rect(0.5f, 0f, 0.5f, 1f));
+            GUI.color = was;
+            Write(new Rect(r.x, r.y + (r.height - unit) * 0.5f, r.width, unit), s, middle ? _middle : _left, unit * 0.92f, Ink);
+        }
+
         void Sides(Rect r, string text, string small, GUIStyle style, float unit)
         {
             Write(new Rect(r.x, r.y - unit * 0.2f, r.width, unit * 1.1f), text, style, unit * 0.85f, Ink);

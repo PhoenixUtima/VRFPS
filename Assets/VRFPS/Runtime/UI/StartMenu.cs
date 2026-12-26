@@ -380,6 +380,7 @@ namespace VRFPS.UI
             var k = Keyboard.current;
             if (k == null) return;
             if (k.backspaceKey.wasPressedThisFrame) Model.Erase();
+            if (k.escapeKey.wasPressedThisFrame && Model.Escape()) Sfx.Play2D(SoundId.MenuSelect);
             if (k.ctrlKey.isPressed && k.vKey.wasPressedThisFrame) Do(StartOrder.Paste);
             if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) Do(Model.Enter());
         }

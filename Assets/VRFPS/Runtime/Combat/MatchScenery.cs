@@ -275,7 +275,8 @@ namespace VRFPS.Combat
                 var f = Director.Fighters[i];
                 if (!(Director.Body(f.Id) is Component c)) continue;
                 var body = c.GetComponentInChildren<PlayerBody>(true);
-                if (body) body.TeamColor = f.Side < MatchModes.FirstSolo ? Color.Lerp(SideColor(f.Side), Color.gray, 0.25f)
+                // Survie : tous ensemble contre les bots, chacun garde sa tenue.
+                if (body) body.TeamColor = Director.State.Mode == MatchMode.Survival && !f.Bot ? null : f.Side < MatchModes.FirstSolo ? (Color?)Color.Lerp(SideColor(f.Side), Color.gray, 0.25f)
                     : f.Bot ? SoloColor(f.Seat) : (Color?)null;
             }
         }

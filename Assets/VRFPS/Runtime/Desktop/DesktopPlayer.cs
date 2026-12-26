@@ -129,6 +129,14 @@ namespace VRFPS.Desktop
             ApplyHead();
         }
 
+        /// <summary>Posé à une nouvelle place : il regarde droit devant, comme elle est tournée.</summary>
+        public void FaceAhead()
+        {
+            _yaw = _pitch = _lastYaw = 0f;
+            _lookBefore = Vector2.zero;
+            ApplyHead();
+        }
+
         public void Menu() => _pad.PressMenu();
         public void OpenMenu() { if (_menu) _menu.Open(); }
         public void BoltCatch() => _pad.PressBoltCatch();
