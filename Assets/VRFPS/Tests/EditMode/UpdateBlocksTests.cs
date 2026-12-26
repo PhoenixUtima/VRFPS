@@ -168,9 +168,9 @@ namespace VRFPS.Tests
             const string from = "https://github.com/a/b/releases/download/";
             string sha = new string('a', 64);
             string Asset(string n, string at) => "{\"name\":\"" + n + "\",\"size\":12,\"digest\":\"sha256:" + sha + "\",\"browser_download_url\":\"" + at + n + "\"}";
-            string Json(string at) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"p\",\"assets\":[" + Asset("J-PC.zip.blocs", at) + "," + Asset("J-PC.zip", from) + "," + Asset("J.apk", from) + "]}";
-            Assert.AreEqual(from + "J-PC.zip.blocs", UpdateRules.Read(Json(from), false, from).Blocks);
-            Assert.AreEqual(from + "J-PC.zip", UpdateRules.Read(Json(from), false, from).File);
+            string Json(string at) => "{\"tag_name\":\"v1.0.0\",\"html_url\":\"p\",\"assets\":[" + Asset("J-Windows.zip.blocs", at) + "," + Asset("J-Windows.zip", from) + "," + Asset("J.apk", from) + "]}";
+            Assert.AreEqual(from + "J-Windows.zip.blocs", UpdateRules.Read(Json(from), false, from).Blocks);
+            Assert.AreEqual(from + "J-Windows.zip", UpdateRules.Read(Json(from), false, from).File);
             Assert.IsNull(UpdateRules.Read(Json("https://ailleurs/"), false, from).Blocks);
             Assert.IsNull(UpdateRules.Read(Json(from), true, from).Blocks, "l'appli n'a pas le sien");
         }

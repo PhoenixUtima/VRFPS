@@ -193,7 +193,7 @@ namespace VRFPS.Core
             _pieces = pieces;
         }
 
-        static bool Same(byte[] a, byte[] b) => a.AsSpan().SequenceEqual(b);
+        static bool Same(byte[] a, byte[] b) => a.SequenceEqual(b);
 
         /// <summary>Compare les fichiers installés à ceux de la nouvelle version, sur plusieurs cœurs.</summary>
         public void Compare(Action<float> progress, System.Threading.CancellationToken stop)

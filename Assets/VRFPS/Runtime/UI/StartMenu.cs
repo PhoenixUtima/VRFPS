@@ -460,6 +460,7 @@ namespace VRFPS.UI
             if (!s_checked && !Application.isEditor)
             {
                 s_checked = true;
+                Updater.Tidy();
                 var ask = Updater.Check();
                 while (!ask.IsCompleted) yield return null;
                 s_update = ask.Result.Found;

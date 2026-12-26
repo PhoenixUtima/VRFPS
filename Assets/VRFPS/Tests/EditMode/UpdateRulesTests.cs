@@ -10,7 +10,7 @@ namespace VRFPS.Tests
         static readonly string Sha = new string('A', 64);
 
         static string Json(string tag = "v0.3.0", string digest = null, string from = Source) =>
-            "{\"tag_name\":\"" + tag + "\",\"html_url\":\"page\",\"assets\":[" + string.Join(",", new[] { "VRFPS.apk", "VRFPS-PC.zip" }.Select(n =>
+            "{\"tag_name\":\"" + tag + "\",\"html_url\":\"page\",\"assets\":[" + string.Join(",", new[] { "VRFPS.apk", "passage-PC.zip", "VRFPS-Windows.zip" }.Select(n =>
                 "{\"name\":\"" + n + "\",\"size\":12,\"digest\":\"" + (digest ?? "sha256:" + Sha) + "\",\"browser_download_url\":\"" + from + tag + "/" + n + "\"}")) + "]}";
 
         [TestCase("0.3.0", "0.2.0", true)]
@@ -26,7 +26,7 @@ namespace VRFPS.Tests
         {
             StringAssert.EndsWith("VRFPS.apk", UpdateRules.Read(Json(), true, Source).File);
             var pc = UpdateRules.Read(Json(), false, Source);
-            StringAssert.EndsWith("VRFPS-PC.zip", pc.File);
+            StringAssert.EndsWith("VRFPS-Windows.zip", pc.File);
             Assert.AreEqual("0.3.0", pc.Version);
             Assert.AreEqual(Sha.ToLowerInvariant(), pc.Sha256);
             Assert.AreEqual(12, pc.Size);

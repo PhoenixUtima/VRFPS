@@ -153,6 +153,15 @@ namespace VRFPS.Session
             });
         }
 
+        /// <summary>Au PC : efface le programme de passage laissé par une mise à jour venue de la 0.6.3 (tools/passage).</summary>
+        public static void Tidy()
+        {
+            if (Application.isEditor || Application.isMobilePlatform) return;
+            string left = Path.Combine(Path.GetDirectoryName(Application.dataPath), "VRFPS-maj.exe");
+            try { if (File.Exists(left)) File.Delete(left); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { } // encore ouvert : la prochaine fois
+        }
+
         static string Print(Stream s)
         {
             using var sha = SHA256.Create();

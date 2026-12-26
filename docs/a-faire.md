@@ -18,12 +18,13 @@ Demandé le 2026-12-26, après le test de la 0.6.2 au clavier (stand, mêlée, s
 ## Départs (sa demande du 2026-12-26, faite en 0.6.5)
 Équipes : une grande plateforme commune par camp (`CityPlan.Bases`, `CityShelter.Base`), les deux à la même distance du milieu. Drapeau du centre : tous les abris sur un cercle (`CityPlan.RingCount`), le drapeau au centre exact (`CityPlan.Middle`). Zone : toujours aussi loin d'une base que de l'autre. Tout est posé avant les bâtiments : les villes d'une même graine ont changé.
 
-## Mise à jour légère (sa demande du 2026-12-26) : FAIT en 0.6.7, à essayer par lui
+## Mise à jour légère (sa demande du 2026-12-26) : FAIT en 0.6.7 et 0.6.9, à essayer par lui
 - Le jeu compare ses fichiers à la nouvelle version par blocs découpés selon le contenu (`Core/UpdateBlocks.cs`, le même découpage dans `tools/blocs_maj.py`), ne demande que les morceaux manquants, refait les fichiers et vérifie leur empreinte. Au moindre ennui : toute la version, comme avant.
-- **À publier avec chaque version, en plus du zip et de l'APK : leurs deux sommaires `.blocs`** (faits par `tools/paquet-maj.sh`, APK copié avant dans `Builds/VRFPS-<version>.apk`). Sans eux, tout se télécharge.
+- **À publier avec chaque version, cinq fichiers** : `VRFPS-<version>-Windows.zip`, `VRFPS-<version>.apk`, leurs deux sommaires `.blocs` (`tools/paquet-maj.sh`, APK copié avant dans `Builds/VRFPS-<version>.apk`) et `VRFPS-passage-PC.zip` (`tools/passage.sh`, toujours le même). Aucun autre fichier ne doit finir par `-PC.zip`.
+- **Depuis la 0.6.3 (sa demande)** : son bouton prend le fichier `-PC.zip`, donc le passage, 89 Ko (`tools/passage/Passage.cs`), qui ne va chercher que les morceaux manquants. Essayé avec la vraie 0.6.3 (`tools/essai-passage.sh`) : 4 Mo au lieu de 507. Téléphone en 0.6.3 : le navigateur prend l'appli entière une dernière fois (311 Mo).
+- Mesuré 0.6.7 → 0.6.8 : PC 0,9 Mo sur 507 ; téléphone 29 Mo sur 311.
 - Téléphone : l'appli se refait à partir de celle qui est installée, et Android l'installe par-dessus (`Plugins/Android/Installer.java`) ; il demande une autorisation la première fois. `data.unity3d` est recoupé par contenu à la construction (`Editor/DataRecut.cs`, `PhoneProject.cs`).
 - Essai complet sans rien publier : `tools/essai-maj.sh <dossier> leger|ancien|morceau|abime`. Pas essayé sur un vrai téléphone.
-- La première version qui sait le faire se télécharge encore en entier.
 
 ## Mécaniques : toutes validées par lui le 2026-12-26 (choix : `docs/superpowers/specs/2026-12-26-mecaniques-design.md`)
 Toutes faites, **à lui faire essayer** : se pencher et difficulté des bots (0.6.4) ; ennemi abattu, coup de crosse, signaler un lieu (0.6.5) ; s'allonger (0.6.6) ; tutoriel court (0.6.8 : « Entraînement » à l'accueil, au stand, clavier et téléphone, `Core/Lesson`, `Desktop/Training`).

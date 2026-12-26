@@ -30,7 +30,7 @@ Version : **0.6.3**. À installer depuis les [publications](../../releases/lates
 
 ## Installer et jouer
 
-- **PC** (Windows 64 bits) : décompresser le fichier `-PC.zip`, lancer `VRFPS.exe`. Casque ou clavier se choisit dans le jeu.
+- **PC** (Windows 64 bits) : décompresser le fichier `-Windows.zip` (pas `-passage-PC.zip`, réservé au bouton des anciennes versions), lancer `VRFPS.exe`. Casque ou clavier se choisit dans le jeu.
   Casque par OpenXR : essayé avec un Quest et Meta Horizon Link.
 - **Android** : ouvrir le fichier `.apk` et accepter l'installation depuis cette source.
 - **Jouer à plusieurs** : l'hôte crée la partie, les autres entrent son code à 6 caractères, sur le réseau local ou par Internet.
@@ -38,7 +38,7 @@ Version : **0.6.3**. À installer depuis les [publications](../../releases/lates
 
 **Première fois ?** « Entraînement », à l'accueil, montre les gestes un par un au stand (clavier et téléphone ; chaque étape se passe).
 
-**Mises à jour** : dans le jeu, bouton « Mise à jour » ; à partir de la 0.6.8, il ne télécharge que ce qui a changé. Sur Android, il faut autoriser une fois le jeu à
+**Mises à jour** : dans le jeu, bouton « Mise à jour » ; il ne télécharge que ce qui a changé. Sur Android, il faut autoriser une fois le jeu à
 s'installer lui-même.
 
 La partie commence dans une salle de préparation : on y prend ses armes, on choisit son équipe, puis l'hôte lance.

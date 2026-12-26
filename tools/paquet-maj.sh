@@ -1,7 +1,7 @@
 #!/bin/bash
 # Fait l'archive du PC et son sommaire .blocs (les deux se publient : avec le sommaire, le jeu ne télécharge que ce qui a changé), et le sommaire de l'appli si elle est là.
 # Fait l'archive de mise à jour du PC (bouton « Mise à jour » du menu) à partir du jeu construit. N'envoie rien.
-# usage : paquet-maj.sh [version]     résultat : Builds/VRFPS-<version>-PC.zip     (version : celle de ProjectSettings)
+# usage : paquet-maj.sh [version]     résultat : Builds/VRFPS-<version>-Windows.zip     (version : celle de ProjectSettings)
 # Une version publiée se compose de cette archive et de l'appli VRFPS-<version>.apk, sous l'étiquette v<version> :
 # Updater.cs lit la dernière version publiée (pas les essais) et choisit le fichier d'après sa fin de nom.
 # Le nom du compte Windows, présent dans des chemins de débogage, est remplacé dans la copie.
@@ -13,7 +13,7 @@ powershell -NoProfile -Command "\$s = Get-AuthenticodeSignature Builds/Clavier/c
 python - "$V" "$(basename "$HOME")" <<'P'
 import os, re, sys
 sys.path.insert(0, "tools"); import blocs_maj
-version, compte = sys.argv[1:]; racine = "Builds/Clavier"; sortie = f"Builds/VRFPS-{version}-PC.zip"
+version, compte = sys.argv[1:]; racine = "Builds/Clavier"; sortie = f"Builds/VRFPS-{version}-Windows.zip"
 paires = [(compte.encode(e), ("x" * len(compte)).encode(e)) for e in ("ascii", "utf-16le")]  # même longueur
 def fichiers():
     for d, _, fs in os.walk(racine):

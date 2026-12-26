@@ -14,7 +14,7 @@ cat > "$T/serveur/serveur.py" <<'P'
 import hashlib, http.server, json, os, re, sys
 sys.path.insert(0, "tools"); import blocs_maj
 racine, dossier, port, cas = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
-z = dossier + "/essai-PC.zip"; donnees = "VRFPS_Data/sharedassets1.assets.resS"
+z = dossier + "/essai-Windows.zip"; donnees = "VRFPS_Data/sharedassets1.assets.resS"
 def fichiers():
     for d, _, fs in os.walk(racine):
         if "DoNotShip" in d: continue
@@ -34,7 +34,7 @@ class S(http.server.BaseHTTPRequestHandler):
         ici = f"http://127.0.0.1:{port}/"
         if s.path == "/latest":
             return s.rend(200, json.dumps({"tag_name": "v99.0.0", "html_url": "", "assets": [{"name": n, "size": len(x), "digest": h, "browser_download_url": ici + n} for n, x, h in
-                (("essai-PC.zip", b, "sha256:" + "0" * 64 if cas == "abime" else sha(b)), ("essai-PC.zip.blocs", l, sha(l)))]}).encode())
+                (("essai-Windows.zip", b, "sha256:" + "0" * 64 if cas == "abime" else sha(b)), ("essai-Windows.zip.blocs", l, sha(l)))]}).encode())
         if not s.path.startswith("/vrai/"): return s.rend(302, b"", ("Location", ici + "vrai" + s.path))  # comme GitHub
         if s.path.endswith(".blocs"): return s.rend(200, l)
         m = re.match(r"bytes=(\d+)-(\d+)$", s.headers.get("Range", ""))
@@ -53,7 +53,7 @@ export TMP=$(cygpath -d "$T/temp") TEMP=$(cygpath -d "$T/temp") # chemin court, 
 "$T/mon jeu/VRFPS.exe" -clavier -menu -maj-essai http://127.0.0.1:$PORT -screen-fullscreen 0 -screen-width 960 -screen-height 540 -logFile "$(cygpath -w "$T")\\jeu.log" >/dev/null & JEU=$!
 for i in $(seq 75); do sleep 1; [ -f "$T/mon jeu/nouvelle-version.txt" ] && [ ! -d "$T/mon jeu/.ancienne-version" ] && break; [ $CAS = abime ] && [ $i -ge 40 ] && break; done
 sleep 6
-memes=$(python - "$T/mon jeu" "$T/serveur/essai-PC.zip" <<'P'
+memes=$(python - "$T/mon jeu" "$T/serveur/essai-Windows.zip" <<'P'
 import sys, zipfile, os
 z = zipfile.ZipFile(sys.argv[2]); print(sum(not os.path.exists(p := os.path.join(sys.argv[1], n)) or open(p, "rb").read() != z.read(n) for n in z.namelist()))
 P

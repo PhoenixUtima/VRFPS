@@ -15,7 +15,8 @@ namespace VRFPS.Core
     /// <summary>Lecture de la réponse de GitHub et comparaison des versions, sans réseau.</summary>
     public static class UpdateRules
     {
-        public const string PhoneFile = ".apk", ComputerFile = "-PC.zip", BlocksFile = ".blocs";
+        /// <summary>« -PC.zip » est pris : c'est le petit passage que reçoivent les versions 0.6.3 et d'avant (tools/passage).</summary>
+        public const string PhoneFile = ".apk", ComputerFile = "-Windows.zip", BlocksFile = ".blocs";
 
         [Serializable] class Answer { public string tag_name, html_url; public Asset[] assets; }
         [Serializable] class Asset { public string name, digest, browser_download_url; public long size; }
