@@ -195,8 +195,10 @@ namespace VRFPS.EditorTools
             }
             Part("Avant", new Vector3(0.2f, 0.5f, 1.2f), new Vector3(13f, 8f, 24f), k => JetFront(k, false), mats, (new Vector3(0f, 0.1f, 1.7f), new Vector3(2.3f, 1.5f, 5.6f)));
             Part("Arriere", new Vector3(-0.9f, 0.75f, -0.6f), new Vector3(-9f, -21f, -13f), k => { JetBack(k); }, new[] { Skin, Burnt, Burnt, Bare }, (new Vector3(0f, 0.1f, -3.6f), new Vector3(2.4f, 1.3f, 5.6f)));
-            Part("AileDebout", new Vector3(2.1f, 0.2f, -2.4f), new Vector3(8f, 24f, 63f), k => JetWing(k, 1), new[] { Skin, Belly, Burnt, Bare }, (new Vector3(3f, 0f, -1.7f), new Vector3(4f, 0.3f, 3.4f)));
-            Part("AileTombee", new Vector3(-3.4f, 0.25f, 2.2f), new Vector3(2f, 140f, 4f), k => JetWing(k, 1), mats, (new Vector3(3f, 0f, -1.7f), new Vector3(4f, 0.3f, 3.4f)));
+            // Plantée dans la terre par son emplanture arrachée (à 1,35 m de son repère), l'autre à plat, le bout au sol.
+            var stuck = new Vector3(8f, 24f, 63f);
+            Part("AileDebout", new Vector3(3.1f, -0.25f, -2.9f) - Quaternion.Euler(stuck) * new Vector3(1.35f, 0f, -1.4f), stuck, k => JetWing(k, 1), new[] { Skin, Belly, Burnt, Bare }, (new Vector3(3f, 0f, -1.7f), new Vector3(4f, 0.3f, 3.4f)));
+            Part("AileTombee", new Vector3(-3.2f, 0.40f, 2.2f), new Vector3(2f, 140f, -5f), k => JetWing(k, 1), mats, (new Vector3(3f, 0f, -1.7f), new Vector3(4f, 0.3f, 3.4f)));
             // Terre soulevée tout autour et débris.
             Part("Terre", Vector3.zero, Vector3.zero, k =>
             {

@@ -4,17 +4,23 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from grand import *
+from planque import put
+from facade import rock
 
 ATELIER.update(zoom=0.02, edge=0.010, round=0.010, ao=0.40, dust=(0.030, 0.027, 0.022))
-look('peau', (0.150, 0.170, 0.190), 0.48, 0.10, wear=0.45, worn=(0.36, 0.36, 0.35), grain=0.00004, var=0.16)
-look('ventre', (0.215, 0.235, 0.255), 0.48, 0.10, wear=0.4, worn=(0.40, 0.40, 0.39), grain=0.00004, var=0.14)
+look('peau', (0.150, 0.170, 0.190), 0.48, 0.10, wear=0.45, worn=(0.36, 0.36, 0.35), grain=0.00004, var=0.16, panel=(0.62, 0.46))
+look('ventre', (0.215, 0.235, 0.255), 0.48, 0.10, wear=0.4, worn=(0.40, 0.40, 0.39), grain=0.00004, var=0.14, panel=(0.62, 0.46))
 look('radome', (0.080, 0.086, 0.094), 0.55, wear=0.25, grain=0.00004, var=0.12)
 look('verriere', (0.020, 0.026, 0.030), 0.05, 0.2, wear=0.0, grain=0.0, var=0.05)
 look('tuyere', (0.12, 0.105, 0.095), 0.42, 0.9, wear=0.5, worn=(0.36, 0.32, 0.28), grain=0.0001, var=0.45)
 look('alu', (0.42, 0.41, 0.39), 0.42, 0.9, wear=0.3, grain=0.00005, var=0.30)
 look('missile', (0.50, 0.50, 0.47), 0.40, wear=0.2, grain=0.0, var=0.10)
-look('calcine', (0.085, 0.075, 0.068), 0.88, 0.1, wear=0.7, worn=(0.24, 0.21, 0.18), grain=0.0010, scale=700, var=0.55)
-look('roussi', (0.120, 0.125, 0.130), 0.70, 0.1, wear=0.65, worn=(0.32, 0.30, 0.27), grain=0.0004, scale=700, var=0.55)
+look('calcine', (0.125, 0.112, 0.102), 0.88, 0.1, wear=0.7, worn=(0.24, 0.21, 0.18), grain=0.0010, scale=700, var=0.55, panel=(0.62, 0.46), burn=0.13, burnz=-0.7)
+look('roussi', (0.150, 0.160, 0.172), 0.66, 0.1, wear=0.65, worn=(0.36, 0.34, 0.31), grain=0.0004, scale=700, var=0.45, panel=(0.62, 0.46), burn=0.08, burnz=-0.9)
+look('fonddecale', (0.115, 0.120, 0.085), 0.80, 0.1, wear=0.5, worn=(0.30, 0.29, 0.26), grain=0.0006, scale=700, var=0.5, burn=0.20)
+look('isolant', (0.270, 0.205, 0.105), 0.95, 0.0, wear=0.0, grain=0.004, scale=500, var=0.5, burn=0.12)
+look('gaine', (0.020, 0.019, 0.019), 0.85, 0.0, wear=0.1, grain=0.0, var=0.3)
+look('cratere', (0.120, 0.083, 0.054), 0.96, 0.0, wear=0.0, grain=0.0030, scale=900, var=0.35, crater=True)
 
 
 def lerp(a, b, t): return a + (b - a) * t
@@ -150,7 +156,9 @@ def jet_back(skin='peau', torn=False):
     fin = [fin, bx(-0.05, 0.05, 2.12, 2.22, -6.55, -5.3, 'radome', 0.02)]
     tail = wing((1.05, -4.6, -6.5), (3.1, -6.35, -7.3), (0.072, 0.024), skin)
     for s in (1, -1):
-        for f in fin: o.append(bend(copy(f), lambda x, y, z, s=s: tuple(Vector((s * 1.0, 0.35, 0)) + unity_rot((0, 0, -s * 16)) @ Vector((s * x, y, z)))))
+        for f in fin:
+            o.append(bend(copy(f), lambda x, y, z, s=s: tuple(Vector((s * 1.0, 0.35, 0)) + unity_rot((0, 0, -s * 16)) @ Vector((s * x, y, z)))))
+            if s < 0: o[-1].data.flip_normals()  # le miroir retourne les faces
         o.append(tail if s > 0 else mirror_x(tail))
     for f in fin: bpy.data.objects.remove(f)
     for q in o:
@@ -277,65 +285,111 @@ def ribs(z0, z1, w, h, n, y=0.0):
     return o
 
 
-def cables(at, rng, n=9, way=1):
+def cables(rng, z, way, w, h, n=7):
+    """Faisceaux souples : tenus à la paroi, ils sortent de la cassure, pendent et finissent effilochés."""
     o = []
     for i in range(n):
-        x, y, z = at[0] + rng.uniform(-0.6, 0.6), at[1] + rng.uniform(-0.35, 0.35), at[2]
-        L = rng.uniform(0.3, 0.9) * way
-        o.append(tube([(x, y, z), (x + rng.uniform(-0.1, 0.1), y, z + L * 0.5), (x + rng.uniform(-0.2, 0.2), y - 0.12, z + L * 0.8), (x + rng.uniform(-0.2, 0.2), y - 0.35, z + L)], rng.choice([0.010, 0.016, 0.028]), rng.choice(['caoutchouc', 'alu', 'laque.rouge', 'caoutchouc']), 5))
+        a = rng.uniform(0.05, 0.95) * math.pi if i % 3 else rng.uniform(-0.25, 1.25) * math.pi
+        x0, y0 = 0.84 * w * math.cos(a), 0.84 * h * math.sin(a); L, hang = rng.uniform(0.45, 1.05), rng.uniform(0.35, 0.8); side_ = rng.uniform(-0.25, 0.25)
+        for k in range(rng.randint(2, 4)):
+            r = rng.choice((0.009, 0.013, 0.020)); dx, dy = rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03); q = rng.uniform(0.75, 1.1); p = [(x0 + dx, y0 + dy, z - way * 0.9), (x0 + dx, y0 + dy, z - way * 0.35)]
+            for j in range(1, 7): t = j / 6 * q; p.append((x0 * (1 - 0.25 * t) + dx * (1 + 2 * t) + side_ * t * t, y0 + dy * (1 + 2 * t) - hang * t ** 2.2, z - way * 0.35 + way * L * (t - 0.35 * t * t) * 1.3))
+            o.append(tube(p, r, rng.choice(('gaine', 'gaine', 'laque.rouge', 'gaine', 'isolant')), 6))
+            e = Vector(p[-1])
+            for _ in range(3): d = Vector((rng.uniform(-1, 1), rng.uniform(-1.4, 0.2), rng.uniform(-0.5, 1) * way)) * 0.06; o.append(tube([tuple(e), tuple(e + d * 0.5), tuple(e + d + Vector((0, -0.01, 0)))], 0.0035, 'alu', 4))
+        o.append(lathe([(z - way * 0.55 - 0.02, 0.0), (z - way * 0.55 - 0.02, 0.055), (z - way * 0.55 + 0.02, 0.055), (z - way * 0.55 + 0.02, 0)], (x0, y0, 0), 'z', 8, 'alu'))  # collier
+    return o
+
+
+def innards(rng, z, way, w, h):
+    """Dedans : tuyaux le long des parois, isolant brûlé qui pend."""
+    o = []
+    for a, r, m in ((2.6, 0.045, 'alu'), (0.5, 0.045, 'alu'), (2.2, 0.025, 'laque.rouge'), (0.95, 0.03, 'fonddecale'), (-0.6, 0.035, 'alu'), (3.6, 0.03, 'fonddecale')):
+        x, y = 0.80 * w * math.cos(a), 0.80 * h * math.sin(a); k = rng.uniform(0.05, 0.35)
+        o.append(tube([(x, y, z - way * 1.2), (x, y, z - way * 0.3), (x * 0.97, y - 0.02, z + way * k * 0.5), (x * 0.88, y - 0.10, z + way * k)], r, m, 9))
+    for i in range(9):
+        a = rng.uniform(-0.2, 1.2) * math.pi; q = rock((rng.uniform(0.18, 0.42), 0.07, rng.uniform(0.25, 0.55)), 80 + i, 'isolant', 2, 0.6)
+        o.append(put(q, (0.86 * w * math.cos(a), 0.86 * h * math.sin(a), z - way * rng.uniform(0.1, 0.8)), (0, 0, math.degrees(a) - 90)))
+    return o
+
+
+def petals(o, z, seed, reach=0.7, amp=0.24):
+    """Bord de la cassure retroussé, tantôt dehors, tantôt dedans."""
+    def f(x, y, zz):
+        k = max(0.0, 1 - abs(zz - z) / reach) ** 1.5; r = math.hypot(x, y) or 1; a = math.atan2(y, x); m = mnoise.noise(Vector((math.cos(a) * 2.6, math.sin(a) * 2.6, seed))) * 1.7 + 0.12
+        return x + x / r * m * amp * k, y + y / r * m * amp * k, zz
+    return bend(o, f)
+
+
+def fan(x, y, z, r, way):
+    """Entrée d'un réacteur : carter, ailettes, cône."""
+    o = [lathe([(z - way * 0.35, r), (z + way * 0.10, r + 0.02), (z + way * 0.10, r - 0.02), (z - way * 0.35, r - 0.035)], (x, y, 0), 'z', 30, 'alu'), lathe([(z - way * 0.10, 0), (z - way * 0.10, r - 0.03), (z - way * 0.12, r - 0.03), (z - way * 0.12, 0)], (x, y, 0), 'z', 24, 'dark'),
+         lathe([(z - way * 0.05, 0.10), (z + way * 0.10, 0.075), (z + way * 0.20, 0.0)], (x, y, 0), 'z', 16, 'tuyere')]
+    for i in range(22):
+        b = bend(box((0, (r + 0.06) / 2, 0), (0.075, r - 0.10, 0.007), 'tuyere'), lambda a, b_, c: (a * math.cos(0.7) - c * math.sin(0.7), b_, a * math.sin(0.7) + c * math.cos(0.7)))
+        t = 2 * math.pi * i / 22; o.append(bend(b, lambda a, b_, c, t=t: (x + a * math.cos(t) - b_ * math.sin(t), y + a * math.sin(t) + b_ * math.cos(t), z + c)))
     return o
 
 
 def wreck():
     rng = random.Random(7)
     f = jet_front(False, 'calcine')
-    crumple(f, 3, 0.10); 
-    hollow = hull([(z, y, w - 0.05, h - 0.05, e) for z, y, w, h, e in NOSE if -9 < z], 'calcine'); bend(hollow, lambda x, y, z: (x, y, -1.4 if z <= -0.99 else z * 0.9))
+    crumple(f, 3, 0.10)
+    hollow = hull([(z, y, w - 0.05, h - 0.05, e) for z, y, w, h, e in NOSE if -9 < z], 'fonddecale'); bend(hollow, lambda x, y, z: (x, y, -1.4 if z <= -0.99 else z * 0.9))
     cut(f[0], hollow)
     tear(f, -0.55, -1, 11, 'calcine')
-    f = [o for o in f if len(o.data.polygons)]
+    f = [o for o in f if len(o.data.polygons)]; petals(f[0], -0.55, 3)
     cone = tear([hull([(z, y, w - 0.01, h - 0.01, e) for z, y, w, h, e in CONE], 'calcine', 24)], 6.75, 1, 5, 'calcine')
-    Piece('Sky/EpaveAvant', *f, *cone, *ribs(-0.75, 1.0, 0.76, 0.68, 4), *cables((0, 0, -0.3), rng, 10, -1))
+    wall_ = hull([(0.92, 0, 0.78, 0.70, 2.4), (0.96, 0, 0.78, 0.70, 2.4)], 'fonddecale', 24); cut(wall_, cyl((0.25, 0.15, 0.94), 0.16, 0.4, 'z', 16, 'dark'), bx(-0.52, -0.12, -0.30, 0.05, 0.8, 1.1, 'dark', 0))
+    boxes = [bx(-0.5, -0.05, 0.12, 0.42, 0.55, 0.92, 'fonddecale', 0.01), bx(0.12, 0.48, -0.42, -0.12, 0.50, 0.92, 'calcine', 0.01), bx(-0.2, 0.2, -0.5, -0.36, 0.0, 0.9, 'alu', 0.006)]
+    Piece('Sky/EpaveAvant', *f, *cone, wall_, *boxes, *ribs(-0.75, 0.9, 0.76, 0.68, 5), *innards(rng, -0.55, -1, 0.80, 0.72), *cables(rng, -0.55, -1, 0.80, 0.72, 8))
     b = crumple(jet_back('roussi'), 8, 0.08)
     st = [(-5.0, -0.05, 1.06, 0.48, 3.2), (-2.6, -0.03, 1.14, 0.60, 3.4), (0.3, -0.02, 1.12, 0.68, 3.0)]
-    cut(b[0], hull(st, 'calcine', 30)); tear(b[:1], -1.0, 1, 23, 'calcine')
-    core = lathe([(-4.6, 0), (-4.6, 0.40), (-3.4, 0.44), (-3.2, 0.36), (-2.0, 0.34), (-1.8, 0.42), (-1.4, 0.40), (-1.4, 0.12), (-1.2, 0)], (0.62, -0.05, 0), 'z', 22, 'tuyere')
-    Piece('Sky/EpaveArriere', *[o for o in b if len(o.data.polygons)], *ribs(-2.6, -0.95, 1.10, 0.58, 4), core, mirror_x(core), *cables((0, 0, -1.2), rng, 12, 1))
+    cut(b[0], hull(st, 'fonddecale', 30)); tear(b[:1], -1.0, 1, 23, 'calcine'); petals(b[0], -1.0, 8)
+    wall_ = hull([(-2.18, -0.03, 1.12, 0.60, 3.3), (-2.14, -0.03, 1.12, 0.60, 3.3)], 'fonddecale', 30); cut(wall_, *[cyl((s * 0.60, -0.05, -2.16), 0.43, 0.4, 'z', 24, 'dark') for s in (-1, 1)])
+    Piece('Sky/EpaveArriere', *[o for o in b if len(o.data.polygons)], wall_, *fan(0.60, -0.05, -2.0, 0.43, 1), *fan(-0.60, -0.05, -2.0, 0.43, 1), *ribs(-2.6, -0.95, 1.10, 0.58, 5), *innards(rng, -1.0, 1, 1.12, 0.62), *cables(rng, -1.0, 1, 1.12, 0.62, 9))
     for name, skin, seed in (('AileDebout', 'roussi', 4), ('AileTombee', 'calcine', 9)):
         w = crumple(jet_wing(skin, skin == 'roussi'), seed, 0.07)
         # Emplanture arrachée : longerons à nu.
         r = random.Random(seed); n = 16
         pts = [(0.6, 1.6)] + [(1.15 + r.uniform(0, 0.55), lerp(1.2, -3.8, i / n)) for i in range(n + 1)] + [(0.6, -4.2)]
         cut(w[0], top(pts, -1, 1, 'calcine'))
-        spars = [bx(1.05 + r.uniform(0, 0.2), 2.2, -0.085, 0.085, z - 0.03, z + 0.03, 'alu', 0.004) for z in (-0.4, -1.4, -2.4)] + [tube([(1.0, 0.0, z), (1.6, 0.02, z - 0.05)], 0.02, 'caoutchouc', 5) for z in (-0.8, -1.9)]
+        spars = [bx(1.05 + r.uniform(0, 0.2), 2.2, -0.085, 0.085, z - 0.03, z + 0.03, 'alu', 0.004) for z in (-0.4, -1.4, -2.4)] + [tube([(1.0, 0.0, z), (1.6, 0.02, z - 0.05)], 0.02, 'gaine', 5) for z in (-0.8, -1.9)]
         Piece('Sky/Epave' + name, *w, *spars)
-    # Terre labourée : bourrelet irrégulier, mottes, tôles.
-    v, f, rings, m = [], [], [0, 1.2, 2.4, 3.3, 4.0, 4.6, 5.2, 5.9, 6.8], 48
-    prof = [0.02, 0.0, 0.05, 0.20, 0.34, 0.30, 0.12, -0.10, -0.42]
-    for i, r in enumerate(rings):
-        for k in range(m):
-            a = 2 * math.pi * k / m
-            q = Vector((math.cos(a) * r, math.sin(a) * r, 3.3)); g = mnoise.noise(q * 1.1) * 0.16 + mnoise.noise(q * 3.1) * 0.07
-            v.append((q.x, prof[i] + g * (0.4 if i in (0, 8) else 1), q.y))
+
+
+def crater():
+    """Terre labourée et brûlée : bourrelet aux bords irréguliers, mottes, cailloux, tôles."""
+    rng = random.Random(7); v, f, m = [], [], 72; rings = [0, 0.9, 1.7, 2.4, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.1, 6.8]
+    prof = [0.22, 0.20, 0.20, 0.22, 0.28, 0.35, 0.38, 0.30, 0.18, 0.07, -0.02, -0.30]
+    def at(i, k):
+        a = 2 * math.pi * k / m; c, s = math.cos(a), math.sin(a); r = rings[i] * (1 + (0.24 * mnoise.noise(Vector((c * 1.6, s * 1.6, 1.5))) + 0.10 * mnoise.noise(Vector((c * 5, s * 5, 7)))) * (rings[i] / 6.8) ** 2)
+        q = Vector((c * r, s * r, 3.3)); g = mnoise.noise(q * 1.1) * 0.13 + mnoise.noise(q * 2.7) * 0.09 + mnoise.noise(q * 6) * 0.04
+        return (c * r, prof[i] + g * (0.25 if i >= 10 else 0.7 if i == 9 else 1), s * r)
+    v = [at(i, k) for i in range(len(rings)) for k in range(m)]
     for i in range(len(rings) - 1):
         for k in range(m): f.append((i * m + k, i * m + (k + 1) % m, (i + 1) * m + (k + 1) % m, (i + 1) * m + k))
-    ground = atelier._obj('terre', v, f, 'terre')
+    ground = atelier._obj('terre', v, f, 'cratere')
     if sum(p.normal.z * p.area for p in ground.data.polygons) < 0: ground.data.flip_normals()
+    H = lambda x, z: min((( p[0] - x) ** 2 + (p[2] - z) ** 2, p[1]) for p in v)[1]
     o = [ground]
-    for i in range(46):
-        a, r, s = rng.uniform(0, 6.28), rng.uniform(3.3, 6.4), rng.uniform(0.10, 0.36)
-        q = ball((0, 0, 0), s, 'terre', 10); sd = rng.uniform(0, 99)
-        o.append(bend(q, lambda x, y, z: (math.cos(a) * r + x * (1 + 0.8 * mnoise.noise(Vector((x, y, z)) * 5 + Vector((sd, 0, 0)))), 0.05 + y * 0.65 * (1 + 0.8 * mnoise.noise(Vector((x, y, z)) * 6 + Vector((sd, 3, 0)))), math.sin(a) * r + z)))
-    for i in range(26):
-        a, r = rng.uniform(0, 6.28), rng.uniform(2.6, 7.2); w_, d = rng.uniform(0.2, 0.9), rng.uniform(0.15, 0.55)
+    for i in range(90):
+        a, r, s = rng.uniform(0, 6.28), rng.uniform(2.6, 7.0), rng.uniform(0.06, 0.34) * rng.uniform(0.6, 1); x, z = math.cos(a) * r, math.sin(a) * r
+        o.append(put(rock((s * 1.2, s * 0.75, s), 200 + i, 'cratere', 2 if s > 0.2 else 1, 0.6, 0.45), (x, max(H(x, z), 0 if r > 5.6 else -1) + s * 0.10, z), (rng.uniform(-30, 30), rng.uniform(0, 360), rng.uniform(-30, 30))))
+    for i in range(34):
+        a, r = rng.uniform(0, 6.28), rng.uniform(2.6, 7.4); w_, d = rng.uniform(0.15, 0.75), rng.uniform(0.12, 0.45); x_, z_ = math.cos(a) * r, math.sin(a) * r
         p = top([(rng.uniform(-w_, -w_ * 0.4), -d), (rng.uniform(0, w_), -d * rng.uniform(0.5, 1)), (w_, d * rng.uniform(0.2, 1)), (rng.uniform(-0.2, 0.4) * w_, d), (-w_, d * rng.uniform(0, 0.8))], -0.006, 0.006, rng.choice(['roussi', 'calcine', 'alu', 'calcine']))
-        slice_z(p, -w_ * 0.4, 0, w_ * 0.4, axis='x'); c = rng.uniform(0.3, 1.2)
-        q = unity_rot((rng.uniform(-35, 35), rng.uniform(0, 360), rng.uniform(-35, 35)))
-        o.append(bend(p, lambda x, y, z: tuple(Vector((math.cos(a) * r, 0.18, math.sin(a) * r)) + q @ Vector((x, y + c * x * x, z)))))
+        slice_z(p, -w_ * 0.4, 0, w_ * 0.4, axis='x'); c = rng.uniform(0.1, 0.8)
+        q = unity_rot((rng.uniform(-22, 22), rng.uniform(0, 360), rng.uniform(-22, 22))); y_ = max(H(x_, z_), 0 if r > 5.6 else -1) + 0.02
+        o.append(bend(p, lambda x, y, z: tuple(Vector((x_, y_, z_)) + q @ Vector((x, y + c * x * x, z)))))
     Piece('Sky/EpaveTerre', *o)
 
 
-ALL = dict(Jet=(jet, 2048), Cargo=(cargo, 2048), Epave=(wreck, 2048))
+MARKS_ = [['417', 4.25, 0.02, 0.30, 1, 0], ['VALDRIE', 1.0, 0.20, 0.15, 1, 0], ['<cadre>', 2.35, -0.12, 0.20, 2, 0], ['DANGER', 2.35, -0.12, 0.075, 2, 0], ['NE PAS MARCHER', -2.9, 0.18, 0.055, 1, 0],
+          ['VLD', -5.05, 1.55, 0.36, 1, 0], ['417', -5.45, 2.0, 0.20, 1, 0], ['<O>', -3.4, 0.02, 0.42, 2, 0], ['<O>', -3.4, 0.02, 0.24, 1, 0], ['<|>', -3.4, 0.02, 0.24, 2, 0]]
+
+
+ALL = dict(Jet=(jet, 2048), Cargo=(cargo, 2048), Epave=(wreck, 2048), EpaveTerre=(crater, 2048))
 
 
 def main():
@@ -344,9 +398,9 @@ def main():
     for a in [a for a in args if a != 'essai'] or list(ALL):
         clean(); ALL[a][0]()
         if a == 'Epave' :
-            place = {'Avant': (0, 0, 4), 'Arriere': (0, 0, -3), 'AileDebout': (4, 0, 0), 'AileTombee': (-10, 0, 0), 'Terre': (0, -2.5, 0)}
+            place = {'Avant': (0, 0, 4), 'Arriere': (0, 0, -3), 'AileDebout': (4, 0, 0), 'AileTombee': (-10, 0, 0)}
             for p in Piece.all: p.at = Vector(place[p.name[9:]])
-        make('Avion_' + a, ALL[a][1], bake_it=not trial, samples=16, views=[dict(yaw=40, pitch=22), dict(yaw=-140, pitch=16), dict(yaw=80, pitch=5)], res=(1400, 800))
+        make('Avion_' + a, ALL[a][1], engraving=marks('Avion', -7.0, 7.0, -0.9, 3.1, MARKS_, 300) if a in ('Jet', 'Epave') else None, bake_it=not trial, samples=16, views=[dict(yaw=40, pitch=22), dict(yaw=-140, pitch=16), dict(yaw=80, pitch=5)], res=(1400, 800))
 
 
 if __name__ == '__main__': main()

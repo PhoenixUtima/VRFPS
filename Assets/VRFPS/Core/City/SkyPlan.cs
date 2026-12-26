@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace VRFPS.Core
@@ -129,11 +130,13 @@ namespace VRFPS.Core
         {
             var rng = new CityRandom(seed ^ 0x3c6e);
             at = default;
-            for (int i = 0; i < 400; i++)
+            for (int i = 0; i < 460; i++)
             {
                 float room = i < 200 ? 8f : 5.5f, reach = i < 100 ? 85f : 120f;
                 var p = new Vector2(rng.Range(-reach, reach), rng.Range(-reach, reach));
                 if (!Clear(plan, p, room)) continue;
+                // Ni panneau ni lampadaire qui sorte de l'épave : loin du trottoir, sauf ville trop serrée.
+                if (i < 260 && plan.Paved && plan.Streets.Any(s => s.Distance(p) < CityStreet.HalfRoad + CityStreet.Sidewalk + 7.5f)) continue;
                 float y = plan.Terrain.Height(p.x, p.y);
                 bool flat = true;
                 for (int k = 0; k < 4; k++) flat &= Mathf.Abs(plan.Terrain.Height(p.x + (k % 2 * 2 - 1) * 4f, p.y + (k / 2 * 2 - 1) * 4f) - y) < 1f;

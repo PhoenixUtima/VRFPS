@@ -303,7 +303,7 @@ namespace VRFPS.Urban
             Puff(_smoke, at + Vector3.up * 1.5f + Random.insideUnitSphere * 1.6f, Vector3.up * Random.Range(2.6f, 4.2f) + new Vector3(0.8f, 0f, 0.4f), Random.Range(3.5f, 6.5f) * (0.6f + heat * 0.6f), Random.Range(7f, 11f), Soot);
             for (int i = 0; i < 2; i++)
                 Puff(_fire, at + _wreck.transform.rotation * new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(0.3f, 1.2f), Random.Range(-3f, 2.5f)), Vector3.up * Random.Range(1.4f, 2.8f), Random.Range(0.8f, 1.9f) * (0.5f + heat * 0.7f), Random.Range(0.35f, 0.7f), Random.value < 0.25f ? Hot : Flame);
-            if (_glow) _glow.intensity = heat * (28f + 14f * Mathf.PerlinNoise(Time.time * 7f, 0.3f));
+            if (_glow) _glow.intensity = heat * (11f + 6f * Mathf.PerlinNoise(Time.time * 7f, 0.3f));
         }
 
         int _siteOf;
@@ -319,7 +319,10 @@ namespace VRFPS.Urban
         {
             var into = SkyPlan.Position(SkyEventKind.Duel, _crash.Value.Seed, 0, SkyPlan.CrashAt - 0.3f, _site) - _site;
             var turn = Quaternion.LookRotation(Vector3.ProjectOnPlane(-into, Vector3.up).normalized);
+            // Couchée comme le terrain : rien en l'air d'un côté, enterré de l'autre.
+            turn = Quaternion.FromToRotation(Vector3.up, City.Current.Plan.Terrain.Normal(_site.x, _site.z)) * turn;
             _wreck = Instantiate(Wreck, Site, turn, _root);
+            CityGrass.Burn(City.Current.transform, Site, 5.8f);
             if (IsServer)
                 foreach (var box in _wreck.GetComponentsInChildren<BoxCollider>())
                 {

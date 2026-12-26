@@ -83,7 +83,7 @@ namespace VRFPS.Urban
                     }
                 }
                 var mesh = new Mesh { name = $"Herbe {pair.Key}", vertices = v, normals = normals, uv = uv, triangles = tris };
-                mesh.UploadMeshData(true);
+                mesh.UploadMeshData(false); // relu par Burn
                 owned.Add(mesh);
                 var go = CityMesher.Show(mesh.name, parent, mesh, material);
                 var r = go.GetComponent<MeshRenderer>();
@@ -93,6 +93,26 @@ namespace VRFPS.Urban
                 group.RecalculateBounds();
                 group.size = Block;
                 yield return go;
+            }
+        }
+
+        /// <summary>Plus d'herbe à moins de <paramref name="round"/> mètres de là (monde) : elle a brûlé.</summary>
+        public static void Burn(Transform city, Vector3 at, float round)
+        {
+            var v = new List<Vector3>();
+            foreach (var f in city.GetComponentsInChildren<MeshFilter>())
+            {
+                if (!f.name.StartsWith("Herbe") || !f.sharedMesh) continue;
+                var o = f.transform.InverseTransformPoint(at);
+                if (f.sharedMesh.bounds.SqrDistance(o) > round * round) continue;
+                f.sharedMesh.GetVertices(v);
+                for (int i = 0; i + 7 < v.Count; i += 8)
+                {
+                    var foot = (v[i] + v[i + 1]) * 0.5f;
+                    if (new Vector2(foot.x - o.x, foot.z - o.z).sqrMagnitude > round * round) continue;
+                    for (int k = 0; k < 8; k++) v[i + k] = foot;
+                }
+                f.sharedMesh.SetVertices(v);
             }
         }
     }
