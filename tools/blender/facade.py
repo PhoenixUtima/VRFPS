@@ -123,6 +123,7 @@ def Awning():
         v = [(x, y + k, z) for z, y in P for x in (a, b) for k in (0, 0.004)]
         f = []
         for j in range(3): q = j * 4; f += [(q + 1, q + 3, q + 7, q + 5), (q, q + 4, q + 6, q + 2)]
+        f += [(q + d, q + d + 1, q + d + 5, q + d + 4) for q in (0, 4, 8) for d in (0, 2)] + [(0, 1, 3, 2), (12, 13, 15, 14)]  # bords fermés : le dessous se voit aussi
         o.append(atelier._obj('toile', v, f, m))
         # Feston du lambrequin.
         k = 5; v = [(a, fy, fz), (b, fy, fz)] + [(b + (a - b) * j / k, fy - 0.10 - 0.035 * math.sin(math.pi * j / k), fz - 0.004) for j in range(k + 1)]
@@ -431,9 +432,10 @@ def Container():
         p, x = [], a; d = 0.036
         while x < b - 0.01: p += [(x, 0), (x + 0.07, 0), (x + 0.138, d), (x + 0.208, d)]; x += 0.276
         p = [q for q in p if q[0] < b] + [(b, 0)]; v = [(q[0], y, z - s * (q[1] + k)) for q in p for y in (-Y + 0.15, Y - 0.10) for k in (0,)]
-        fs = [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(len(p) - 1)] if s > 0 else [(i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1) for i in range(len(p) - 1)]
-        n = len(v); v += [(q[0], q[1], q[2] - s * 0.002) for q in v]
-        return atelier._obj('tole', v, fs + [tuple(i + n for i in g[::-1]) for g in fs], m)
+        # Une vraie épaisseur, bords fermés : deux feuilles séparées seraient tournées toutes les deux vers le dehors (_obj), et le dedans invisible.
+        n = len(v); e = len(p) - 1; v += [(q[0], q[1], q[2] - s * 0.003) for q in v]; f = [(0, 1, n + 1, n), (2 * e, 2 * e + 1, n + 2 * e + 1, n + 2 * e)]
+        for i in range(e): a_, b_ = i * 2, i * 2 + 2; f += [(a_, a_ + 1, b_ + 1, b_), (n + a_, n + b_, n + b_ + 1, n + a_ + 1), (a_, b_, n + b_, n + a_), (a_ + 1, n + a_ + 1, n + b_ + 1, b_ + 1)]
+        return atelier._obj('tole', v, f, m)
     for s in (-1, 1): o.append(wave(-X + 0.12, X - 0.12, s * (Z - 0.02), s)); o += [bx(-X + 0.1, X - 0.1, Y - 0.12, Y - 0.03, s * Z, s * (Z - 0.07), m, 0.006), bx(-X + 0.1, X - 0.1, -Y + 0.02, -Y + 0.17, s * Z, s * (Z - 0.07), m, 0.006)]
     for x in (-X, X):
         for s in (-1, 1): o.append(bx(x, x - math.copysign(0.12, x), -Y + 0.1, Y - 0.1, s * Z, s * (Z - 0.12), m, 0.010))
@@ -506,8 +508,9 @@ def Heap():
     rng = random.Random(9); n = 14; v, f = [], []; H = lambda x, z: max(0.0, 1 - (x * x + z * z)) ** 0.7 * (0.62 + 0.20 * mnoise(x * 2.3, z * 2.3))
     for i in range(n + 1):
         for k in range(n + 1): x, z = i / n * 2 - 1, k / n * 2 - 1; v.append((x * 1.28, -0.38 + H(x, z), z * 1.03))
-    f = [(i * (n + 1) + k, i * (n + 1) + k + 1, (i + 1) * (n + 1) + k + 1, (i + 1) * (n + 1) + k) for i in range(n) for k in range(n)]
+    f = [(i * (n + 1) + k, (i + 1) * (n + 1) + k, (i + 1) * (n + 1) + k + 1, i * (n + 1) + k + 1) for i in range(n) for k in range(n)]  # vers le haut
     o = [atelier._obj('tas', v, f, 'A')]
+    if sum(p.normal.z * p.area for p in o[0].data.polygons) < 0: o[0].data.flip_normals()  # feuille ouverte : _obj la tourne vers le bas
     for i in range(34):
         a, r = rng.uniform(0, 6.28), rng.uniform(0.1, 0.92) ** 0.6; x, z = math.cos(a) * r, math.sin(a) * r; s = rng.uniform(0.10, 0.30)
         o.append(put(rock((s, s * 0.6, s * 0.75), 20 + i, ('Concrete', 'Brick', 'A')[i % 3], 1), (x * 1.2, -0.38 + H(x, z) + s * 0.08, z * 0.95), (rng.uniform(-40, 40), rng.uniform(0, 360), rng.uniform(-40, 40))))
