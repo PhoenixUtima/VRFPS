@@ -21,6 +21,8 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 16. **Lunette thermique** : nouvelle forme, vraie image de chaleur.
 17. **Icône** : question au premier lancement.
 18. **Fin de manche** : le tableau.
+19. **Buts en fumée** : drapeau, base, zone et prochain cercle n'ont plus de texte. Les trouve-t-on facilement, de nuit et dans le brouillard aussi ?
+20. **Blessé** : l'image se trouble et chauffe. Trop fort pour riposter ?
 
 ## Téléphone
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.

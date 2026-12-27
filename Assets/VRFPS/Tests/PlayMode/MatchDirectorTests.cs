@@ -149,11 +149,15 @@ namespace VRFPS.Tests
             var flag = Game.Flags.Single(f => f.Side != mine.Side);
             Assert.Greater(Vector3.Distance(flag.Home, Game.Base(mine)), 100f, "bases éloignées");
             Assert.Less(Vector3.Distance(flag.Home, City.Current.Base(flag.Side).position), 4f, "le drapeau sur la plateforme");
+            var smokes = UnityEngine.Object.FindAnyObjectByType<MatchScenery>();
+            Assert.AreEqual(2, smokes.Smokes().Count(x => x.On), "une fumée par drapeau, rien d'écrit sur l'image");
             SessionBootstrap.Settle(new Pose(flag.Home + Vector3.up * 0.05f, Quaternion.identity));
             yield return Wait(() => flag.Carrier == mine, 2f, "drapeau pris");
             yield return new WaitForSeconds(0.4f);
             StringAssert.Contains("Rapporte", MatchHud.Current.Big);
             Assert.Less(Vector3.Distance(MatchHud.Current.Goals.Single(), Game.Base(mine)), 1f, "la boussole montre sa base");
+            Assert.IsTrue(smokes.Smokes().Any(x => x.On && Vector3.Distance(x.At, Game.Base(mine)) < 1f), "fumée à sa base");
+            Assert.IsFalse(smokes.Smokes().Any(x => x.On && Vector3.Distance(x.At, _me.Eyes.position) < 4f), "pas la sienne dans les yeux");
             SessionBootstrap.Settle(new Pose(Game.Base(mine) + Vector3.up * 0.05f, Quaternion.identity));
             yield return Wait(() => (int)Game.Points(mine.Side) == 1, 2f, "drapeau rapporté");
             Assert.IsTrue(flag.AtHome);
