@@ -19,6 +19,14 @@ namespace VRFPS.Desktop
             float r = shown - 0.5f;
             return 0.5f + Mathf.Lerp(r, Mathf.Atan(r / FilmLook.LensScale * Slope) / Angle, weight);
         }
+        /// <summary>Ce que l'objectif montre à ce point de l'écran (0 à 1) : où viser quand l'image et ses menus sont courbés.</summary>
+        public static Vector2 Behind(Vector2 at)
+        {
+            var from = at - new Vector2(0.5f, 0.5f);
+            float r = from.magnitude;
+            return r < 1e-4f ? at : new Vector2(0.5f, 0.5f) + from * (Mathf.Atan(r / FilmLook.LensScale * Slope) / (Angle * r));
+        }
+
         RenderTexture _sheet, _was;
         Material _look;
 

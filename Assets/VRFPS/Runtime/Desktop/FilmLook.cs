@@ -32,12 +32,13 @@ namespace VRFPS.Desktop
         public float Pain => _hurt ? _hurt.weight : 0f;
 
         ColorAdjustments _color;
+        LensDistortion _lens;
 
         void Awake()
         {
             bool phone = Application.isMobilePlatform;
             _profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            var lens = _profile.Add<LensDistortion>();
+            var lens = _lens = _profile.Add<LensDistortion>();
             lens.intensity.Override(-LensBend);
             lens.scale.Override(LensScale);
             var fringe = _profile.Add<ChromaticAberration>();
@@ -114,7 +115,10 @@ namespace VRFPS.Desktop
 
         void Update()
         {
-            bool on = Preferences.Film && Player && (!Player.Pointing || Player.Riding) && !UI.LoadingScreen.Covering; // l'écran de chargement reste droit
+            // Menu de la partie : la caméra tourne toujours ; c'est lui qui courbe alors l'image, lui compris (FlatMenu).
+            bool menu = FlatMenu.Current && FlatMenu.Current.Filmed;
+            if (_lens.active == menu) _lens.active = !menu;
+            bool on = Preferences.Film && Player && (!Player.Pointing || Player.Riding || menu) && !UI.LoadingScreen.Covering; // l'écran de chargement reste droit
             Set(_volume, Mathf.MoveTowards(_volume.weight, on ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds));
             float grey = -24f - (Range.TimeOfDay.Current ? Range.TimeOfDay.Current.Muted : 0f);
             if (_color.saturation.value != grey) _color.saturation.Override(grey);

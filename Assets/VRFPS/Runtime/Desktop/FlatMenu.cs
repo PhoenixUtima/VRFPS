@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using VRFPS.Audio;
 using VRFPS.Core;
@@ -36,6 +37,47 @@ namespace VRFPS.Desktop
         Action _closed;
         MenuTablet _tablet;
         Renderer _lines;
+        /// <summary>Le menu de la partie est filmé avec le jeu : une seule courbure pour les deux, posée en dernier.</summary>
+        public bool Filmed => _open && _tablet && Preferences.Film;
+        /// <summary>Calque du volume de l'objectif : la caméra du jeu ne le voit pas.</summary>
+        const int LensLayer = 2;
+        Volume _lens;
+        VolumeProfile _lensProfile;
+        bool _filmed;
+
+        void Film(bool on)
+        {
+            if (_filmed == on && _lens) return;
+            _filmed = on;
+            if (!_lens)
+            {
+                _lensProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+                var bend = _lensProfile.Add<LensDistortion>();
+                bend.intensity.Override(-FilmLook.LensBend);
+                bend.scale.Override(FilmLook.LensScale);
+                _lensProfile.Add<ChromaticAberration>().intensity.Override(0.10f);
+                _lens = new GameObject("Objectif du menu") { layer = LensLayer }.AddComponent<Volume>();
+                _lens.transform.SetParent(_eye.transform, false);
+                _lens.sharedProfile = _lensProfile;
+            }
+            _lens.enabled = on;
+            var data = _eye.GetUniversalAdditionalCameraData();
+            data.volumeLayerMask = 1 << LensLayer;
+            data.renderPostProcessing = on;
+            if (_tablet) Fit(_tablet);
+        }
+
+        /// <summary>L'objectif agrandit les bords : le menu filmé est un peu plus petit, pour que ses coins restent dans l'image.</summary>
+        void Fit(MenuTablet tablet) => tablet.transform.localScale = Vector3.one * ((_filmed ? 0.89f : 1f) * Mathf.Min(0.95f / MenuTablet.Height, Width * 0.96f / MenuTablet.Width));
+
+        /// <summary>Rayon sous ce point de l'écran, courbure comprise.</summary>
+        Ray Under(Vector2 at)
+        {
+            if (!_filmed) return _eye.ScreenPointToRay(at);
+            var seen = OverlayFilm.Behind(new Vector2(at.x / Mathf.Max(1, Screen.width), at.y / Mathf.Max(1, Screen.height)));
+            return _eye.ViewportPointToRay(seen);
+        }
+
         readonly List<(Light lamp, float power)> _lamps = new List<(Light, float)>();
         readonly List<PointerScreen> _screens = new List<PointerScreen>();
         PointerScreen _moved;
@@ -63,6 +105,7 @@ namespace VRFPS.Desktop
             if (Current == this) Current = null;
             if (_stage) Destroy(_stage.parent.gameObject);
             if (_shade) Destroy(_shade);
+            if (_lensProfile) Destroy(_lensProfile);
         }
 
         // ---------- Ouvrir, fermer ----------
@@ -89,6 +132,7 @@ namespace VRFPS.Desktop
         {
             if (!_open) return;
             _open = false;
+            if (_lens) { _filmed = false; _lens.enabled = false; _eye.GetUniversalAdditionalCameraData().renderPostProcessing = false; }
             Hover(null);
             if (_under) _under.GetUniversalAdditionalCameraData().cameraStack?.Remove(_eye);
             if (_tablet)
@@ -130,7 +174,8 @@ namespace VRFPS.Desktop
             DrawLines(tablet.Material);
             tablet.Flat = true;
             tablet.OpenAt(new Pose(_stage.position, _stage.rotation));
-            tablet.transform.localScale = Vector3.one * Mathf.Min(0.95f / MenuTablet.Height, Width * 0.96f / MenuTablet.Width);
+            Film(Preferences.Film);
+            Fit(tablet);
         }
 
         /// <summary>Lignes de l'image de caméscope, par-dessus le menu de la partie ; ôtées avec le rendu « Net ».</summary>
@@ -257,6 +302,7 @@ namespace VRFPS.Desktop
             bool gone = _tablet ? !_tablet.IsOpen : _moved && _home && !_home.gameObject.activeInHierarchy;
             if (gone || !Player || !Player.Ready || Player.Frozen || LoadingScreen.Covering || !_under) { Close(); return; }
             if (_lines) _lines.enabled = Preferences.Film;
+            if (_tablet) Film(Preferences.Film);
             Pointer pointer = TouchControls.Wanted ? Touchscreen.current : Mouse.current;
             if (pointer == null) return;
             if (!TouchControls.Wanted && Mouse.current != null) Wheel = Mathf.Clamp(Mouse.current.scroll.ReadValue().y, -1f, 1f);
@@ -267,8 +313,8 @@ namespace VRFPS.Desktop
             if (held && !press && _dragging) Dragged = (at - _last) / Mathf.Max(1, Screen.height);
             _last = at;
             if (!held) _dragging = false;
-            if (_tablet && _tablet.Model.Listening >= 0 && !TouchControls.Wanted && Heard(_eye.ScreenPointToRay(at))) return;
-            Point(_eye.ScreenPointToRay(at), held || !TouchControls.Wanted, press);
+            if (_tablet && _tablet.Model.Listening >= 0 && !TouchControls.Wanted && Heard(Under(at))) return;
+            Point(Under(at), held || !TouchControls.Wanted, press);
         }
 
         /// <summary>Échap du menu : renonce à changer une touche, quitte la page des touches, ou ferme.</summary>
