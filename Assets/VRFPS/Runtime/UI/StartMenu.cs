@@ -65,6 +65,7 @@ namespace VRFPS.UI
         public MenuCamera Filming;
         [Tooltip("Pièce du magasin, derrière la planque.")]
         public Shop.HomeShop Annex;
+        const string WardrobeKey = "vrfps.penderie";
         [Tooltip("Chemin de la planque au magasin, au sol, de part et d'autre de la porte.")]
         public Transform[] Way = new Transform[0];
         MenuWalk _walk;
@@ -127,10 +128,11 @@ namespace VRFPS.UI
             Model.KeyCode = i => KeyMap.Now[(GameKey)i];
             Model.KeyMoved = i => KeyMap.Moved((GameKey)i);
             Model.PushToTalk = KeyMap.PushToTalk;
-            Model.Camp = Preferences.Camp;
             Model.Immersion = SessionRules.Clamp(SettingId.Immersion, PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Immersion), 0));
             Model.Remember(Preferences.Load());
-            Model.Wear(PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.OutfitColor), 0), PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Figure), 0));
+            bool dressed = PlayerPrefs.HasKey(WardrobeKey);
+            if (!dressed) PlayerPrefs.SetInt(WardrobeKey, 1); // avant la 0.7.4j, ce nombre était une couleur : on repart de la tenue de départ
+            Model.Wear(dressed ? PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.OutfitColor), Wardrobe.Default) : Wardrobe.WithCamp(Wardrobe.Default, Preferences.Camp), PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Figure), 0));
             if (DesktopMode.Keyboard == false) UseHeadset();
             else
             {

@@ -63,8 +63,7 @@ namespace VRFPS.Core
             new[] { SettingId.Mode, SettingId.Time, SettingId.Weather, SettingId.Bots, SettingId.BotLevel, SettingId.Immersion, SettingId.Voice },
             new[] { SettingId.PistolMags, SettingId.RifleMags, SettingId.SniperMags, SettingId.Shells, SettingId.DroppedMags, SettingId.DroppedDelay },
             new[] { SettingId.Casings, SettingId.CopiesPerModel, SettingId.DetachedOptics },
-            new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach,
-                SettingId.OutfitColor, SettingId.BodyShown },
+            new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach, SettingId.BodyShown }, // la tenue se choisit à la penderie
             new[] { SettingId.ThighHeight, SettingId.ThighSide, SettingId.ThighReach,
                 SettingId.BeltHeight, SettingId.BeltSide, SettingId.BeltReach, SettingId.Figure },
             new SettingId[0], // Armes : une ligne par arme au sol (Weapons)

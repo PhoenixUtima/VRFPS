@@ -120,16 +120,7 @@ namespace VRFPS.Shop
         void FillDress(ShopScreen s, float w)
         {
             float y = (Top - Bottom) * 0.5f;
-            var rows = new[] { SettingId.OutfitColor, SettingId.Figure };
-            for (int i = 0; i < rows.Length; i++)
-            {
-                var id = rows[i];
-                float at = y - 0.14f - i * 0.26f;
-                s.Words(new Vector2(0f, at + 0.05f), new Vector2(w - 0.06f, 0.05f), 0.32f, () => SessionRules.Label(id), Soft);
-                s.Words(new Vector2(0f, at - 0.05f), new Vector2(w - 0.32f, 0.09f), 0.46f, () => SessionRules.Format(id, Worn(id)), PanelKit.TextOn);
-                s.Add(new Vector2(-w * 0.5f + 0.085f, at - 0.05f), new Vector2(0.13f, 0.11f), 0.6f, () => "<", () => false, () => Wear(id, -1));
-                s.Add(new Vector2(w * 0.5f - 0.085f, at - 0.05f), new Vector2(0.13f, 0.11f), 0.6f, () => ">", () => false, () => Wear(id, 1));
-            }
+            DressRows(s, 0f, y - 0.10f, w, 0.145f, 0.122f, 0.38f);
             _turn = new Vector2(180f, 0f);
             ShowFighter();
         }
@@ -161,7 +152,8 @@ namespace VRFPS.Shop
             float dt = Time.unscaledDeltaTime;
             _turn.x -= flat.Dragged.x * 220f;
             if (_model == null) return;
-            _model.Body.OutfitColor = OutfitPalette.Color(Worn(SettingId.OutfitColor));
+            int kit = Worn(SettingId.OutfitColor);
+            _model.Body.Dress(kit, Wardrobe.Camp(kit));
             _model.Body.Figure = Worn(SettingId.Figure);
             const float high = 2.35f; // hauteur vue à cette distance (m)
             float away = FlatMenu.Distance * (high - 1f);

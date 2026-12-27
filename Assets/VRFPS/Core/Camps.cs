@@ -21,7 +21,9 @@ namespace VRFPS.Core
             new Color(0.62f, 0.64f, 0.46f), new Color(0.82f, 0.72f, 0.52f), // kaki, sable
         };
         /// <summary>Tenue d'un combattant : une des deux de son camp, selon sa place.</summary>
-        public static Color Outfit(byte side, int seat) => Outfits[(side == Garde ? 0 : 2) + (seat / 2 & 1)]; // les places se suivent d'un camp à l'autre
+        public static Color Outfit(byte side, int seat) => Shade(side, seat / 2 & 1); // les places se suivent d'un camp à l'autre
+        /// <summary>L'une des deux teintes d'un camp (0 ou 1).</summary>
+        public static Color Shade(byte side, int which) => Outfits[(side == Garde ? 0 : 2) + (which & 1)];
 
         /// <summary>Gilet et bottes : gris acier pour la Garde, d'origine (alpha 0) pour les Veilleurs.</summary>
         public static Color Gear(byte side) => side == Garde ? new Color(0.70f, 0.72f, 0.75f, 0.9f) : Color.clear;

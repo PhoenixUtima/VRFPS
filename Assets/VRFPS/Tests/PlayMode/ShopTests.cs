@@ -139,7 +139,7 @@ namespace VRFPS.Tests
             yield return new WaitForSeconds(0.5f);
             Shoot("magasin-glace-1");
             int was = rig.Personal(SettingId.OutfitColor);
-            shop.DressScreen.Press(">");
+            shop.DressScreen.Press("Veste");
             Assert.AreNotEqual(was, rig.Personal(SettingId.OutfitColor));
             yield return new WaitForSeconds(0.4f);
             Shoot("magasin-glace-2");
@@ -264,7 +264,7 @@ namespace VRFPS.Tests
             int was = PlayerAvatar.Local.GetComponent<HolsterRig>().Personal(SettingId.OutfitColor);
             yield return new WaitForSeconds(0.5f);
             Shoot("plat-tenue");
-            Page.Press(">");
+            Page.Press("Pantalon");
             Assert.AreNotEqual(was, PlayerAvatar.Local.GetComponent<HolsterRig>().Personal(SettingId.OutfitColor));
             PlayerAvatar.Local.GetComponent<HolsterRig>().SetPersonal(SettingId.OutfitColor, was);
             Assert.IsTrue(Tab("FERMER"));

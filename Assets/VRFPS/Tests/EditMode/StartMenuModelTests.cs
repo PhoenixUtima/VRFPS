@@ -99,11 +99,13 @@ namespace VRFPS.Tests
             Press(m, StartAction.Shop, 0);
             Assert.AreEqual(StartPage.Mirror, m.Page, "de l'un à l'autre");
             m.Wear(0, 0);
-            Assert.AreEqual(StartOrder.Settings, Press(m, StartAction.Dress, -1), "gardé");
-            Assert.AreEqual(OutfitPalette.Names.Length - 1, m.Outfit);
+            Assert.AreEqual(StartOrder.Settings, Press(m, StartAction.Dress, 1), "gardé");
+            Assert.AreEqual((0, 1, 0), (Wardrobe.Shade(m.Outfit, Camps.Garde, OutfitPiece.Helmet), Wardrobe.Shade(m.Outfit, Camps.Garde, OutfitPiece.Top), Wardrobe.Shade(m.Outfit, Camps.Garde, OutfitPiece.Legs)), "la veste seule");
             Press(m, StartAction.Dress, 1);
             Assert.AreEqual(0, m.Outfit);
-            Press(m, StartAction.Dress, 2);
+            Press(m, StartAction.Dress, StartMenuModel.DressCamp);
+            Assert.AreEqual(Camps.Veilleurs, m.Camp);
+            Press(m, StartAction.Dress, StartMenuModel.DressFigure);
             Assert.AreEqual(1, m.Figure);
             Assert.IsTrue(m.Escape());
             Assert.AreEqual(StartPage.Home, m.Page);

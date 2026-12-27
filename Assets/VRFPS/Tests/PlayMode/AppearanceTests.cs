@@ -64,11 +64,11 @@ namespace VRFPS.Tests
             AssertOnTimeout("corps construits");
         }
 
-        static Color Tint(PlayerBody body, PlayerBody.Part part)
+        static Color Tint(PlayerBody body, PlayerBody.Part part, string what = "_BaseColor")
         {
             var block = new MaterialPropertyBlock();
             body.RendererOf(part).GetPropertyBlock(block, 0);
-            return block.GetColor("_BaseColor");
+            return block.GetColor(what);
         }
 
         static bool Same(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.002f;
@@ -79,7 +79,7 @@ namespace VRFPS.Tests
             yield return Ready();
             var holsters = ClientOnClient.GetComponent<HolsterRig>();
             Assert.AreEqual(13, holsters.Personal(SettingId.ChestHeight), "ancien réglage relu");
-            Assert.AreEqual(0, holsters.Personal(SettingId.OutfitColor), "kaki");
+            Assert.AreEqual(Wardrobe.Default, holsters.Personal(SettingId.OutfitColor), "kaki");
             Assert.AreEqual(1, holsters.Personal(SettingId.Helmet), "casque");
             Assert.AreEqual(0, holsters.Personal(SettingId.BodyShown), "corps entier");
             Assert.IsTrue(Same(OutfitPalette.Color(0), Tint(ClientOnHost.GetComponent<PlayerBody>(), PlayerBody.Part.Torso)), "tenue kaki");
@@ -89,13 +89,15 @@ namespace VRFPS.Tests
         public IEnumerator OutfitColor_SeenByTheOtherClient()
         {
             yield return Ready();
-            ClientOnClient.GetComponent<HolsterRig>().SetPersonal(SettingId.OutfitColor, 5);
+            ClientOnClient.GetComponent<HolsterRig>().SetPersonal(SettingId.OutfitColor, 2 | 4); // Garde : casque ardoise, veste et pantalon gris
+            var grey = Camps.Shade(Camps.Garde, 1);
             var seen = ClientOnHost.GetComponent<PlayerBody>();
-            yield return WaitForConditionOrTimeOut(() => Same(OutfitPalette.Color(5), Tint(seen, PlayerBody.Part.Torso)));
+            yield return WaitForConditionOrTimeOut(() => Same(grey, Tint(seen, PlayerBody.Part.Torso)));
             AssertOnTimeout("couleur de la tenue du client vue par l'hôte");
-            Assert.IsTrue(Same(OutfitPalette.Color(5), Tint(seen, PlayerBody.Part.ThighL)), "jambes aussi");
-            Assert.IsTrue(Same(OutfitPalette.Color(5), Tint(ClientOnClient.GetComponent<PlayerBody>(), PlayerBody.Part.Torso)), "et chez soi");
-            Assert.AreEqual(5, PlayerPrefs.GetInt(HolsterRig.PrefKey(SettingId.OutfitColor), -1), "gardée sur la machine");
+            Assert.IsTrue(Same(grey, Tint(seen, PlayerBody.Part.ThighL, "_LegColor")), "jambes aussi");
+            Assert.IsTrue(Same(Camps.Shade(Camps.Garde, 0), Tint(seen, PlayerBody.Part.Helmet)), "le casque garde sa teinte");
+            Assert.IsTrue(Same(grey, Tint(ClientOnClient.GetComponent<PlayerBody>(), PlayerBody.Part.Torso)), "et chez soi");
+            Assert.AreEqual(6, PlayerPrefs.GetInt(HolsterRig.PrefKey(SettingId.OutfitColor), -1), "gardée sur la machine");
         }
 
         [UnityTest]

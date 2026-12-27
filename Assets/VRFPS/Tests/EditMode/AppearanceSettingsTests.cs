@@ -37,10 +37,9 @@ namespace VRFPS.Tests
         public void Bounds_Defaults_Labels()
         {
             Assert.AreEqual(0, SessionRules.Min(SettingId.OutfitColor));
-            Assert.AreEqual(7, SessionRules.Max(SettingId.OutfitColor), "8 couleurs");
-            Assert.AreEqual(0, SessionRules.Default(SettingId.OutfitColor));
-            Assert.AreEqual("Kaki", SessionRules.Format(SettingId.OutfitColor, 0), "kaki par défaut");
-            Assert.AreEqual("Rouge brique", SessionRules.Format(SettingId.OutfitColor, 7));
+            Assert.AreEqual(Wardrobe.Count - 1, SessionRules.Max(SettingId.OutfitColor));
+            Assert.AreEqual("Veilleurs, kaki", SessionRules.Format(SettingId.OutfitColor, SessionRules.Default(SettingId.OutfitColor)), "kaki par défaut");
+            Assert.AreEqual("Garde, mélangée", SessionRules.Format(SettingId.OutfitColor, 2));
             Assert.AreEqual(1, SessionRules.Max(SettingId.Helmet));
             Assert.AreEqual(1, SessionRules.Default(SettingId.Helmet), "casque par défaut");
             Assert.AreEqual("Oui", SessionRules.Format(SettingId.Helmet, 1));
@@ -56,15 +55,13 @@ namespace VRFPS.Tests
         [Test]
         public void Values_AreBounded_AndCycle()
         {
-            var v = SessionValues.Defaults.With(SettingId.OutfitColor, 99).With(SettingId.Helmet, -3).With(SettingId.BodyShown, 7);
-            Assert.AreEqual(7, v.Get(SettingId.OutfitColor));
+            var v = SessionValues.Defaults.With(SettingId.OutfitColor, 999).With(SettingId.Helmet, -3).With(SettingId.BodyShown, 7);
+            Assert.AreEqual(Wardrobe.Count - 1, v.Get(SettingId.OutfitColor));
             Assert.AreEqual(0, v.Get(SettingId.Helmet));
             Assert.AreEqual(1, v.Get(SettingId.BodyShown));
-            Assert.AreEqual(0, SessionRules.Step(SettingId.OutfitColor, 7, +1), "la palette tourne en boucle");
-            Assert.AreEqual(7, SessionRules.Step(SettingId.OutfitColor, 0, -1));
             Assert.AreEqual(0, SessionRules.Step(SettingId.Helmet, 1, +1));
             var d = SessionValues.Defaults;
-            Assert.AreEqual(0, d.Get(SettingId.OutfitColor));
+            Assert.AreEqual(Wardrobe.Default, d.Get(SettingId.OutfitColor));
             Assert.AreEqual(1, d.Get(SettingId.Helmet));
             Assert.AreEqual(0, d.Get(SettingId.BodyShown));
         }
@@ -81,12 +78,12 @@ namespace VRFPS.Tests
             Assert.AreEqual(1, v.Get(SettingId.LeftHanded));
             Assert.AreEqual(13, v.Get(SettingId.ChestHeight));
             Assert.AreEqual(9, v.Get(SettingId.BeltReach));
-            Assert.AreEqual(0, v.Get(SettingId.OutfitColor));
+            Assert.AreEqual(Wardrobe.Default, v.Get(SettingId.OutfitColor));
             Assert.AreEqual(1, v.Get(SettingId.Helmet));
             Assert.AreEqual(0, v.Get(SettingId.BodyShown));
             // Une valeur gardée hors bornes (fichier abîmé) est ramenée dans les bornes.
             var bad = SessionValues.FromRaw(id => id == SettingId.OutfitColor ? 250 : SessionRules.Default(id));
-            Assert.AreEqual(7, bad.Get(SettingId.OutfitColor));
+            Assert.AreEqual(Wardrobe.Count - 1, bad.Get(SettingId.OutfitColor));
         }
 
         /// <summary>Garde : brassard noir ; Veilleurs : ocre. Jamais de brassard rouge, à cause de l'histoire réelle.</summary>
@@ -106,15 +103,34 @@ namespace VRFPS.Tests
             }
         }
 
+        /// <summary>Une pièce se change sans toucher aux autres, ni à l'autre camp.</summary>
+        [Test]
+        public void Wardrobe_MixesPieces_NeverCamps()
+        {
+            for (int kit = 0; kit < Wardrobe.Count; kit++)
+                for (int i = 0; i < Wardrobe.Pieces; i++)
+                {
+                    int now = Wardrobe.Turn(kit, (OutfitPiece)i);
+                    byte mine = Wardrobe.Camp(kit), other = (byte)(1 - mine);
+                    Assert.AreEqual(mine, Wardrobe.Camp(now));
+                    Assert.AreEqual(kit, Wardrobe.Turn(now, (OutfitPiece)i), "deux fois : comme avant");
+                    for (int k = 0; k < Wardrobe.Pieces; k++)
+                    {
+                        Assert.AreEqual(k == i, Wardrobe.Shade(kit, mine, (OutfitPiece)k) != Wardrobe.Shade(now, mine, (OutfitPiece)k));
+                        Assert.AreEqual(Wardrobe.Shade(kit, other, (OutfitPiece)k), Wardrobe.Shade(now, other, (OutfitPiece)k));
+                    }
+                }
+        }
+
         [Test]
         public void JoueurPage_ListsTheAppearanceSettings()
         {
             CollectionAssert.AreEqual(new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach,
-                SettingId.OutfitColor, SettingId.BodyShown }, TabletMenuModel.RowsOf(MenuPage.Joueur));
+                SettingId.BodyShown }, TabletMenuModel.RowsOf(MenuPage.Joueur));
             var m = new TabletMenuModel(false); // invité : réglages personnels quand même
             m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Joueur), SessionValues.Defaults, out _, out _);
             Assert.IsTrue(m.Press(new TabletButton(TabletButtonKind.Plus, 4), SessionValues.Defaults, out var id, out var value));
-            Assert.AreEqual(SettingId.OutfitColor, id);
+            Assert.AreEqual(SettingId.BodyShown, id);
             Assert.AreEqual(1, value);
         }
 

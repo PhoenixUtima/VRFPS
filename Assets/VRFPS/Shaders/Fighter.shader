@@ -9,8 +9,9 @@ Shader "VRFPS/Fighter"
         [NoScaleOffset] _BumpMap ("Relief", 2D) = "bump" {}
         _BumpScale ("Force du relief", Float) = 1
         [NoScaleOffset] _MetallicGlossMap ("Métal, rugosité, tissu", 2D) = "black" {}
-        [NoScaleOffset] _BandMap ("Place du brassard", 2D) = "black" {}
+        [NoScaleOffset] _BandMap ("Place du brassard (rouge) et du pantalon (vert)", 2D) = "black" {}
         _BandColor ("Brassard (alpha 0 : aucun)", Color) = (0, 0, 0, 0)
+        _LegColor ("Pantalon (alpha 0 : comme la tenue)", Color) = (0, 0, 0, 0)
         _GearColor ("Gilet et bottes (alpha 0 : d'origine)", Color) = (0, 0, 0, 0)
         [HideInInspector] _Fighter ("Lu par VRFPS/Heat", Float) = 1
         [HideInInspector] _Cutoff ("", Range(0, 1)) = 0.5
@@ -57,6 +58,7 @@ Shader "VRFPS/Fighter"
             #undef InitializeStandardLitSurfaceData
             TEXTURE2D(_BandMap);
             half4 _GearColor;
+            half4 _LegColor;
             half4 _BandColor; // posée par combattant (PlayerBody.Tint)
             inline void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData s)
             {
@@ -65,9 +67,11 @@ Shader "VRFPS/Fighter"
                 half3 m = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, uv).rgb;
                 half light = dot(c, half3(0.3, 0.59, 0.11));
                 c = lerp(c, light * _GearColor.rgb, (1 - m.b) * _GearColor.a);
-                s.albedo = c * lerp(half3(1, 1, 1), _BaseColor.rgb, m.b);
+                half2 places = SAMPLE_TEXTURE2D(_BandMap, sampler_BaseMap, uv).rg;
+                half3 dye = lerp(_BaseColor.rgb, _LegColor.rgb, smoothstep(0.4, 0.6, places.g) * _LegColor.a);
+                s.albedo = c * lerp(half3(1, 1, 1), dye, m.b);
                 // Brassard : le tissu garde ses plis, pas son motif.
-                half band = smoothstep(0.35, 0.65, SAMPLE_TEXTURE2D(_BandMap, sampler_BaseMap, uv).r) * _BandColor.a;
+                half band = smoothstep(0.35, 0.65, places.r) * _BandColor.a;
                 half folds = clamp(light * 2.2, 0.7, 1.15);
                 s.albedo = lerp(s.albedo, _BandColor.rgb * folds, band);
                 s.alpha = 1;

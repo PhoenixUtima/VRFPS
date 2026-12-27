@@ -93,26 +93,28 @@ namespace VRFPS.Shop
             var s = DressScreen = ShopScreen.On(Dress, DressSize, Panel);
             float y = DressSize.y * 0.5f;
             s.Words(new Vector2(0f, y - 0.09f), new Vector2(0.64f, 0.11f), 0.75f, () => "TENUE", PanelKit.Accent, style: FontStyles.Bold);
-            var rows = new[] { SettingId.OutfitColor, SettingId.Figure };
-            for (int i = 0; i < rows.Length; i++)
+            DressRows(s, 0f, y - 0.24f, DressSize.x, 0.148f, 0.128f, 0.46f);
+        }
+
+        /// <summary>Camp, casque, veste, pantalon, silhouette : un bouton par ligne, qui passe au choix suivant.</summary>
+        static void DressRows(ShopScreen s, float x, float y, float w, float step, float high, float font)
+        {
+            void Row(int i, Func<string> label, Action press) => s.Add(new Vector2(x, y - i * step), new Vector2(w - 0.06f, high), font, label, () => false, press);
+            int Kit() => Worn(SettingId.OutfitColor);
+            Row(0, () => "Camp : " + Camps.Names[Wardrobe.Camp(Kit())], () => Put(SettingId.OutfitColor, Wardrobe.WithCamp(Kit(), 1 - Wardrobe.Camp(Kit()))));
+            for (int i = 0; i < Wardrobe.Pieces; i++)
             {
-                var id = rows[i];
-                float at = y - 0.26f - i * 0.235f;
-                s.Words(new Vector2(0f, at), new Vector2(0.6f, 0.07f), 0.42f, () => SessionRules.Label(id), Soft);
-                s.Words(new Vector2(0f, at - 0.1f), new Vector2(0.34f, 0.1f), 0.6f, () => SessionRules.Format(id, Worn(id)), PanelKit.TextOn);
-                s.Add(new Vector2(-0.26f, at - 0.1f), new Vector2(0.13f, 0.11f), 0.7f, () => "<", () => false, () => Wear(id, -1));
-                s.Add(new Vector2(0.26f, at - 0.1f), new Vector2(0.13f, 0.11f), 0.7f, () => ">", () => false, () => Wear(id, 1));
+                var piece = (OutfitPiece)i;
+                Row(i + 1, () => Wardrobe.PieceNames[(int)piece] + " : " + Wardrobe.Name(Kit(), piece), () => Put(SettingId.OutfitColor, Wardrobe.Turn(Kit(), piece)));
             }
+            Row(4, () => SessionRules.Label(SettingId.Figure) + " : " + SessionRules.Format(SettingId.Figure, Worn(SettingId.Figure)), () => Put(SettingId.Figure, 1 - Worn(SettingId.Figure)));
         }
 
         static int Worn(SettingId id) => PlayerAvatar.Local && PlayerAvatar.Local.TryGetComponent(out HolsterRig rig) ? rig.Personal(id) : 0;
 
-        static void Wear(SettingId id, int step)
+        static void Put(SettingId id, int value)
         {
-            if (!PlayerAvatar.Local || !PlayerAvatar.Local.TryGetComponent(out HolsterRig rig)) return;
-            int now = rig.Personal(id), next = SessionRules.Clamp(id, now + step);
-            if (next == now) next = SessionRules.Clamp(id, step > 0 ? 0 : 99); // fait le tour
-            rig.SetPersonal(id, next);
+            if (PlayerAvatar.Local && PlayerAvatar.Local.TryGetComponent(out HolsterRig rig)) rig.SetPersonal(id, value);
         }
     }
 }

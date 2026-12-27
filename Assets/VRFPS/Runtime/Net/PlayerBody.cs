@@ -45,6 +45,10 @@ namespace VRFPS.Net
         [Tooltip("Équipement (sous-maillage 1), sombre.")]
         public Material Gear;
         public Color OutfitColor = DefaultOutfit;
+        /// <summary>Pantalon et casque, s'ils ne sont pas de la couleur de la veste (<see cref="OutfitColor"/>).</summary>
+        public Color? LegColor, HelmetColor;
+        /// <summary>Camp où il se bat ; null : aucun, un joueur porte alors celui de sa penderie.</summary>
+        public byte? Side;
         /// <summary>Couleur de son équipe, par-dessus sa tenue ; null : pas d'équipe.</summary>
         public Color? TeamColor;
         /// <summary>Brassard du camp, au bras droit ; null : aucun.</summary>
@@ -54,6 +58,17 @@ namespace VRFPS.Net
         Color? _appliedBand;
         Color _appliedGear;
         Color ShownColor => TeamColor ?? OutfitColor;
+        Color ShownLegs => TeamColor ?? LegColor ?? OutfitColor;
+        Color ShownHelmet => TeamColor ?? HelmetColor ?? OutfitColor;
+
+        /// <summary>Habille selon une penderie (<see cref="Wardrobe"/>), pour ce camp.</summary>
+        public void Dress(int kit, byte camp)
+        {
+            OutfitColor = Wardrobe.Color(kit, camp, OutfitPiece.Top);
+            LegColor = Wardrobe.Color(kit, camp, OutfitPiece.Legs);
+            HelmetColor = Wardrobe.Color(kit, camp, OutfitPiece.Helmet);
+            GearColor = Camps.Gear(camp);
+        }
         [Tooltip("Chez soi : corps caché, mains seules (sans effet chez les autres).")]
         public bool HandsOnly;
 
@@ -100,7 +115,7 @@ namespace VRFPS.Net
         readonly MeshRenderer[] _renderers = new MeshRenderer[PartCount];
         readonly bool[] _fallback = new bool[PartCount];
         MaterialPropertyBlock _block;
-        Color _appliedColor;
+        (Color, Color, Color) _appliedColor;
         (bool owner, bool hidden)? _appliedLook;
         static Material _outfitFallback, _gearFallback;
         static Mesh _cube;
@@ -147,7 +162,8 @@ namespace VRFPS.Net
             bool owner = _avatar.IsOwner;
             if (_holsters)
             {
-                OutfitColor = OutfitPalette.Color(_holsters.Personal(SettingId.OutfitColor));
+                int kit = _holsters.Personal(SettingId.OutfitColor);
+                Dress(kit, Side ?? Wardrobe.Camp(kit));
                 HandsOnly = _holsters.Personal(SettingId.BodyShown) != 0;
                 Figure = _holsters.Personal(SettingId.Figure);
             }
@@ -218,7 +234,7 @@ namespace VRFPS.Net
             Dims = dims;
             Wear();
             Look(owner);
-            if (_appliedColor != ShownColor || _appliedBand != Armband || _appliedGear != GearColor) Tint();
+            if (_appliedColor != (ShownColor, ShownLegs, ShownHelmet) || _appliedBand != Armband || _appliedGear != GearColor) Tint();
 
             float s = dims.Factor;
             var uniform = Vector3.one * s;
@@ -429,17 +445,20 @@ namespace VRFPS.Net
         /// <summary>Teinte de la tenue sur le sous-maillage 0 de chaque pièce (sans copier de matériau).</summary>
         void Tint()
         {
-            _appliedColor = ShownColor;
+            _appliedColor = (ShownColor, ShownLegs, ShownHelmet);
             _appliedBand = Armband;
             _appliedGear = GearColor;
             var outfit = Outfit ? Outfit : OutfitFallback();
-            foreach (var r in _renderers)
+            for (int i = 0; i < PartCount; i++)
             {
+                var r = _renderers[i];
+                var p = (Part)i;
                 if (!r || r.sharedMaterials.Length == 0 || r.sharedMaterials[0] != outfit) continue;
+                var own = p == Part.Helmet ? ShownHelmet : p == Part.Pelvis || p == Part.ThighL || p == Part.ThighR || p == Part.ShinL || p == Part.ShinR ? ShownLegs : ShownColor;
                 r.GetPropertyBlock(_block, 0);
                 if (_block.isEmpty) r.GetPropertyBlock(_block); // garde la chaleur (lunette thermique) déjà posée
-                _block.SetColor("_BaseColor", ShownColor);
-                _block.SetColor("_Color", ShownColor);
+                _block.SetColor("_BaseColor", own);
+                _block.SetColor("_Color", own);
                 r.SetPropertyBlock(_block, 0);
             }
             foreach (var r in new[] { _bodySkin, _headSkin })
@@ -447,7 +466,8 @@ namespace VRFPS.Net
                 if (!r) continue;
                 r.GetPropertyBlock(_block, 0);
                 if (_block.isEmpty) r.GetPropertyBlock(_block);
-                _block.SetColor("_BaseColor", ShownColor);
+                _block.SetColor("_BaseColor", r == _headSkin ? ShownHelmet : ShownColor);
+                _block.SetColor("_LegColor", r == _headSkin ? ShownHelmet : ShownLegs);
                 _block.SetColor("_BandColor", Armband is Color b ? new Color(b.r, b.g, b.b, 1f) : Color.clear);
                 _block.SetColor("_GearColor", r == _bodySkin ? GearColor : Color.clear);
                 r.SetPropertyBlock(_block, 0);

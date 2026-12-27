@@ -160,7 +160,7 @@ namespace VRFPS.Core
                 case SettingId.Bots: return BotCounts;
                 case SettingId.Map: return MapNames;
                 case SettingId.LeftHanded: return HandNames;
-                case SettingId.OutfitColor: return OutfitPalette.Names;
+                case SettingId.OutfitColor: return Wardrobe.Names;
                 case SettingId.Helmet: return NoYes;
                 case SettingId.BodyShown: return BodyShownNames;
                 case SettingId.Figure: return FigureNames;
@@ -254,7 +254,8 @@ namespace VRFPS.Core
                 case SettingId.BeltReach: return 6;    // 12 cm
                 case SettingId.BotLevel: return (int)BotLevel.Normal;
                 case SettingId.Voice: return (int)VoiceChoice.Listen; // on entend les autres, micro éteint
-                case SettingId.Helmet: return 1;       // casque porté ; tenue kaki (0), corps entier (0)
+                case SettingId.OutfitColor: return Wardrobe.Default;
+                case SettingId.Helmet: return 1;       // casque porté ; corps entier (0)
                 default: return 0;
             }
         }

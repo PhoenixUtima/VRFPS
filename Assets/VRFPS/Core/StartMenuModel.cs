@@ -86,12 +86,12 @@ namespace VRFPS.Core
         public void StopListening() { Listening = -1; Layout(); }
 
         /// <summary>Tenue et silhouette du joueur (<see cref="SettingId.OutfitColor"/>, <see cref="SettingId.Figure"/>), les mêmes que dans la partie.</summary>
-        public int Outfit { get; private set; }
+        public int Outfit { get; private set; } = Wardrobe.Default;
         public int Figure { get; private set; }
         public void Wear(int outfit, int figure) { Outfit = SessionRules.Clamp(SettingId.OutfitColor, outfit); Figure = SessionRules.Clamp(SettingId.Figure, figure); Layout(); }
 
         /// <summary>Camp du joueur (<see cref="Camps.Names"/>) : l'emblème du tampon qui lance ses parties. Ne change ni les équipes, ni les règles.</summary>
-        public int Camp { get; set; } = 1;
+        public int Camp { get => Wardrobe.Camp(Outfit); set => Outfit = Wardrobe.WithCamp(Outfit, value); }
 
         /// <summary>Endroits du magasin, dans l'ordre où ils se suivent dans la pièce.</summary>
         public static readonly StartPage[] ShopPages = { StartPage.Mirror, StartPage.Bench, StartPage.Counter };
@@ -474,8 +474,9 @@ namespace VRFPS.Core
                 case StartAction.Quit: return StartOrder.Quit;
                 case StartAction.Shop: OpenShop(it.Index); break;
                 case StartAction.Dress:
-                    if (System.Math.Abs(it.Index) == 1) Wear(Turn(SettingId.OutfitColor, Outfit, it.Index), Figure);
-                    else Wear(Outfit, Turn(SettingId.Figure, Figure, it.Index / 2));
+                    if (it.Index < Wardrobe.Pieces) Wear(Wardrobe.Turn(Outfit, (OutfitPiece)it.Index), Figure);
+                    else if (it.Index == DressCamp) Wear(Wardrobe.WithCamp(Outfit, 1 - Camp), Figure);
+                    else Wear(Outfit, Turn(SettingId.Figure, Figure, 1));
                     return StartOrder.Settings;
                 case StartAction.Camp:
                     Camp = 1 - Camp;
@@ -720,6 +721,9 @@ namespace VRFPS.Core
         public static Vector2 PhotoAt(int map) => new Vector2(-0.683f + map * 0.2727f, 0.4018f);
         public static readonly Vector2 PrintSize = new Vector2(0.262f, 0.176f);
 
+        /// <summary>Tenue : les trois pièces d'abord (<see cref="OutfitPiece"/>), puis le camp et la silhouette.</summary>
+        public const int DressCamp = 3, DressFigure = 4;
+
         /// <summary>Magasin : tout en bas, les trois endroits et le retour ; devant la glace, la tenue sur le côté.</summary>
         void LayoutShop()
         {
@@ -729,14 +733,10 @@ namespace VRFPS.Core
             Button(StartAction.Back, "Retour", 0.555f, low, 0.35f, h, 0.46f);
             if (Page != StartPage.Mirror) return;
             const float x = -0.56f;
-            void Row(string words, int step, float y)
-            {
-                Button(StartAction.Dress, "<", x - 0.235f, y, 0.08f, 0.10f, 0.6f, -step);
-                Button(StartAction.Dress, words, x, y, 0.38f, 0.10f, 0.40f, step); // sur le mot : le suivant
-                Button(StartAction.Dress, ">", x + 0.235f, y, 0.08f, 0.10f, 0.6f, step);
-            }
-            Row(SessionRules.Label(SettingId.OutfitColor) + " : " + SessionRules.Format(SettingId.OutfitColor, Outfit), 1, 0.08f);
-            Row(SessionRules.Label(SettingId.Figure) + " : " + SessionRules.Format(SettingId.Figure, Figure), 2, -0.05f);
+            void Row(string words, int index, float y) => Button(StartAction.Dress, words, x, y, 0.55f, 0.095f, 0.40f, index);
+            Row("Camp : " + Camps.Names[Camp], DressCamp, 0.26f);
+            for (int i = 0; i < Wardrobe.Pieces; i++) Row(Wardrobe.PieceNames[i] + " : " + Wardrobe.Name(Outfit, (OutfitPiece)i), i, 0.13f - i * 0.115f);
+            Row(SessionRules.Label(SettingId.Figure) + " : " + SessionRules.Format(SettingId.Figure, Figure), DressFigure, -0.23f);
         }
 
         /// <summary>Mots tapés à la file sur la carte, chacun à la largeur de son texte ; celui qui est choisi est entouré.</summary>

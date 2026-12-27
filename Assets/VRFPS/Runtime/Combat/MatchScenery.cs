@@ -240,8 +240,9 @@ namespace VRFPS.Combat
                 // Survie : tous ensemble contre les bots, chacun garde sa tenue.
                 if (!body) continue;
                 bool camp = f.Side < MatchModes.FirstSolo && !(Director.State.Mode == MatchMode.Survival && !f.Bot);
-                body.TeamColor = camp ? Camps.Outfit(f.Side, f.Seat) : f.Bot ? SoloColor(f.Seat) : (Color?)null;
-                body.GearColor = camp ? Camps.Gear(f.Side) : Color.clear;
+                body.Side = camp ? f.Side : (byte?)null; // un joueur porte ce qu'il a choisi pour ce camp (PlayerBody)
+                if (f.Bot) body.TeamColor = camp ? Camps.Outfit(f.Side, f.Seat) : SoloColor(f.Seat);
+                if (f.Bot) body.GearColor = camp ? Camps.Gear(f.Side) : Color.clear;
                 body.Armband = camp ? Camps.Armband(f.Side) : (Color?)null;
             }
         }

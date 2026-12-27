@@ -154,7 +154,7 @@ namespace VRFPS.Shop
                 Bench.Screen.Refresh();
             }
             if (!Bench.Moving && Bench.Weapon != _held) Hold(Bench.Weapon);
-            _me.Body.OutfitColor = OutfitPalette.Color(outfit);
+            _me.Body.Dress(outfit, Wardrobe.Camp(outfit));
             _me.Body.Figure = figure;
             float breath = Mathf.Sin(Time.unscaledTime * 1.5f);
             if (eyes is Pose head) _me.Pose(head, Quaternion.Euler(0f, head.rotation.eulerAngles.y, 0f), 0f, dt);
