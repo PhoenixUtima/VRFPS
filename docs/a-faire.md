@@ -342,6 +342,7 @@ Demandes du 2026-12-26 :
   - **FAIT** : Défi de 60 s au stand (0.7.4p, son accord direct) : bouton sur la tablette de chaque ligne, trois niveaux (simple : toutes les cibles ; moyen : dès 25 m ; difficile : dès 50 m, un raté coûte 1 point), record gardé en difficile. Une minute entière jouée, record bien écrit. Les règles des niveaux lui sont montrées par la session de préparation.
   - **FAIT** : Cassettes (0.7.4q) : mises en ligne en clair le 2026-12-27 vers 20 h 45, **retirées environ une heure après**, dès sa condition connue (chiffrées seulement) ; chaque fichier avait été téléchargé une fois, par on ne sait qui. Maintenant chiffrées, un code au hasard par cassette, donné quand on la trouve ; codes hors de git (`CassetteCodes.bytes`, copie `.superpowers/codes-cassettes.bytes`, **à ne pas perdre**), contrôle dans `tools/publier-github.sh`. Publication « cassettes-2 », noms neutres. Pas essayé sur un vrai téléphone.
   - **FAIT** : Voix russes (0.7.4r, validées par lui) : dix par camp, cinq hommes et cinq femmes ; les trois premières gardées.
+  - **FAIT** : Pistolet (0.7.4s, sa demande) : la fenêtre de la glissière est pleine culasse fermée. Gâchettes à l'envers sur sept armes : connu, version suivante (docs/preparation/unity/gestes/detente.patch) ; sa phrase à ce sujet est dans les conseils de chargement, à retirer alors.
   - **29, porte : celle d'origine, ne rien changer.**
   - **À confirmer par lui** : rails, chaînes et pinces de la penderie. Il n'a cité que le bras : **pas encore validés**.
   - **Refaits, troisième tour, attendre son accord avant de coder** (`visuels-3e-tour.pptx`, `mouvements-3.mp4`) : 5, 6, 9, 11, 14, 23, 25, 26, 28, 30, et l'éclairage de la tenue du 33.
@@ -392,3 +393,7 @@ Demandes du 2026-12-26 :
 - **Cassettes en ligne, point du 27 décembre 2026 au soir (rapporté par la session qui code)** : elles avaient été mises en ligne **en clair** sur son « mets en ligne » direct, avant sa demande de chiffrement. Retirées dès sa réponse ; visibles environ une heure, chaque fichier téléchargé une fois, par on ne sait qui.
   - En cours : version chiffrée, publication `cassettes-2`, un code au hasard par cassette, codes hors de git. La 0.7.3 cherche `cassettes-1` et dira « PAS DE SIGNAL ».
   - À essayer par lui sur son vrai téléphone : écouter une cassette trouvée.
+- **Mouvements de déplacement : il va filmer des exemples (sa proposition directe, le 27 décembre 2026 au soir)**. Prévu le 28 décembre, quand il rentre : lui en déplacement avec ses répliques d'airsoft, au fusil et au pistolet, peut-être aussi avec un fusil à pompe beaucoup plus long que celui du jeu. But : montrer ce qu'il aimerait.
+  - Pour la session qui revoit déjà les déplacements : continuer, mais **garder les réglages fins (posture, port de l'arme, rythme) pour après ses vidéos**, qui serviront de référence.
+  - Tenir compte de la longueur du fusil à pompe filmé, différente de celle du jeu.
+  - **Vidéos privées** (on le voit, sans doute chez lui) : jamais dans le dépôt, qui est public, ni dans une publication.

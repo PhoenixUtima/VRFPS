@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 using VRFPS.Core;
@@ -72,6 +73,15 @@ namespace VRFPS.EditorTools
             var views = new WeaponView[WeaponCatalog.All.Count];
             foreach (var spec in WeaponCatalog.All) views[(int)spec.Id] = Build(spec);
             return views;
+        }
+
+        /// <summary>Refait seulement le pistolet.</summary>
+        public static void BuildPistol()
+        {
+            s_magazines.Clear();
+            Build(WeaponCatalog.All.First(s => s.Id == WeaponId.Pistol));
+            UnityEditor.AssetDatabase.SaveAssets();
+            Debug.Log("PISTOLET OK");
         }
 
         /// <summary>Refait seulement la famille du fusil d'assaut.</summary>

@@ -52,6 +52,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 47. Au stand, DÉFI 60 S sur la tablette : choisir un niveau, tirer une minute, puis relancer le jeu en difficile et vérifier que le record est resté.
 48. À la télévision de la planque, écouter une cassette trouvée : elle doit se télécharger puis se lire.
 49. Radio « ennemi abattu » : chaque joueur et chaque bot a sa voix. Une qui sonne faux ?
+50. Pistolet : fenêtre de la glissière pleine culasse fermée, ouverte culasse tirée.
 
 ## Téléphone
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.

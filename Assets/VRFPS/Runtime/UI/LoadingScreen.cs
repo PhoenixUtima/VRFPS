@@ -44,6 +44,7 @@ namespace VRFPS.UI
             "Deux entrées valent mieux qu'une : pense aux fenêtres.",
             "Marcher fait moins de bruit que courir.",
             "À l'abri dans une pièce, on entend mieux ce qui se passe dedans que dehors.",
+            "Les gâchettes sont à l'envers. Le cerveau du créateur aussi.", // à retirer avec detente.patch
         };
 
         static LoadingScreen s_current;
