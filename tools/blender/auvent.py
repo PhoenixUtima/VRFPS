@@ -2,14 +2,14 @@
 Cotes de RangeDecor.cs, ShopBuilder.cs, SceneBuilder.cs, RangeLighting.cs.
   bl.sh auvent.py [Auvent Magasin Rayons Ecran Tablette Panneaux] [essai]
 """
-import os, sys
+import os, sys, mathutils
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from grand import *
 from stand import cs, bolt, plank, lerp
 from planque import dial, screwz, label, zcase, put, crate
 from equip import ribbon
 
-for n, c in dict(Vert=(0.10, 0.12, 0.075), Bois=(0.26, 0.17, 0.09), Noir=(0.05, 0.05, 0.05), Tube=(0.9, 0.85, 0.7), Beton=(0.34, 0.33, 0.31)).items(): look(n, c, 0.6)
+for n, c in dict(Vert=(0.10, 0.12, 0.075), Bois=(0.26, 0.17, 0.09), Noir=(0.05, 0.05, 0.05), Tube=(0.9, 0.85, 0.7), Beton=(0.34, 0.33, 0.31), Brique=(0.26, 0.10, 0.065), Enduit=(0.42, 0.40, 0.36)).items(): look(n, c, 0.6)
 PAD = 0.015
 RF, RB, RX, FY, BY, PX, PF, PB = 1.7, -4.6, 9.9, 3.15, 2.9, 9.3, 1.35, -4.2
 roof = lambda z: BY + (FY - BY) * (z - RB) / (RF - RB)
@@ -93,46 +93,70 @@ def canopy():
 # ---------- Magasin ----------
 W, D, H, DOOR = 9.0, 7.0, 3.0, 3.4
 X, Z = W / 2, D / 2
-ORDER = ['Vert', 'Bois', 'Noir', 'Tube', 'Beton']
+ORDER = ['Vert', 'Bois', 'Noir', 'Tube', 'Beton', 'Brique', 'Enduit']
 
 
-def boards(a0, a1, y0, y1, place, w=0.118):
-    """Lambris vertical : lames à chanfreins ; place(a, b, y0, y1, k)."""
-    n = max(1, int(round((a1 - a0) / w))); s = (a1 - a0) / n
-    return [place(a0 + i * s + 0.0012, a0 + (i + 1) * s - 0.0012, y0, y1) for i in range(n)]
+def flaking(length, height, seed, more, place, t=0.011, step=0.055):
+    """Enduit usé sur un mur de brique : il reste surtout en haut, tombe par plaques vers le bas. place(u, y, d) : point du mur, d vers la pièce.
+    more : 0 presque nu, 1 presque entier."""
+    us = [-0.001] + [length * i / round(length / step) for i in range(round(length / step) + 1)] + [length + 0.001]
+    ys = [-0.001] + [height * i / round(height / step) for i in range(round(height / step) + 1)] + [height + 0.001]
+    def field(i, j):
+        if i in (0, len(us) - 1) or j in (0, len(ys) - 1): return -1.0
+        u, y = us[i], ys[j]; q = lambda k, o: mathutils.noise.noise(Vector((u * k + seed * 7.3, y * k + o, seed * 1.7)))
+        return 1.5 * q(0.95, 0) + 0.55 * q(3.1, 9) + 0.22 * q(9.0, 4) + 0.075 * q(27, 2) + (more - 0.5) * 1.6 + 0.75 * min(1.0, y / 1.5) - 0.35
+    f = [[field(i, j) for j in range(len(ys))] for i in range(len(us))]; nxt = {}
+    def cross(a, b):
+        (i, j), (k, l) = sorted((a, b)); p, q = f[i][j], f[k][l]; w = p / (p - q)
+        return (round(us[i] + (us[k] - us[i]) * w, 5), round(ys[j] + (ys[l] - ys[j]) * w, 5))
+    for i in range(len(us) - 1):
+        for j in range(len(ys) - 1):
+            c = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]; up = [f[x][y] > 0 for x, y in c]
+            # Enduit à gauche du trait ; deux coins opposés : deux morceaux séparés.
+            for k in range(4):
+                if up[k] and not up[(k + 1) % 4]:
+                    m = k
+                    while up[m] and up[(m - 1) % 4]: m = (m - 1) % 4
+                    nxt.setdefault(cross(c[k], c[(k + 1) % 4]), []).append(cross(c[(m - 1) % 4], c[m]))
+    loops = []
+    while nxt:
+        at = start = next(iter(nxt)); run = []
+        while at in nxt:
+            run.append(at); to = nxt[at].pop()
+            if not nxt[at]: del nxt[at]
+            at = to
+            if at == start: break
+        area = sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(run, run[1:] + run[:1])) / 2
+        if len(run) > 2 and abs(area) > 0.006: loops.append(run)
+    cu = bpy.data.curves.new('enduit', 'CURVE'); cu.dimensions, cu.fill_mode, cu.extrude = '2D', 'BOTH', t / 2
+    for run in loops:
+        sp = cu.splines.new('POLY'); sp.points.add(len(run) - 1); sp.use_cyclic_u = True
+        for q, (u, y) in zip(sp.points, run): q.co = (u, y, 0, 1)
+    c = bpy.data.objects.new('enduit', cu); bpy.context.scene.collection.objects.link(c); bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(c.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(c)
+    return atelier._obj('enduit', [place(v.co.x, v.co.y, v.co.z + t / 2) for v in me.vertices], [tuple(q.vertices) for q in me.polygons if min(me.vertices[k].co.z for k in q.vertices) > -t / 2 + 1e-6 or max(me.vertices[k].co.z for k in q.vertices) > 0], 'Enduit')
 
 
 def shop():
-    G, B_, N, T = 'Vert', 'Bois', 'Noir', 0.12
+    """La pièce : quatre murs de brique sous un enduit usé, comme la planque et la ville ; charpente et toit d'acier."""
+    G, N, K, T = 'Vert', 'Noir', 'Brique', 0.12
     o = [bx(-W / 2 - 0.15, W / 2 + 0.15, PAD - 0.2, PAD, 0.75 - (D + 1.5) / 2, 0.75 + (D + 1.5) / 2, 'Beton', 0.012)]
-    # Bardage : tôle nervurée dehors, plaques lisses dedans, montants.
-    def rib(a0, a1, base, out, along):
-        """Bac acier vertical : nervures trapézoïdales tous les 25 cm."""
-        pts, a = [(a0, 0)], a0
-        while a < a1 - 0.25: pts += [(a + 0.16, 0), (a + 0.175, 0.028), (a + 0.225, 0.028), (a + 0.24, 0)]; a += 0.25
-        pts += [(a1, 0), (a1, -0.004), (a0, -0.004)]
-        q = [(p, base + out * d) for p, d in pts] if along == 'x' else [(base + out * d, p) for p, d in pts]
-        return top(q, 0.03, H, G, 1)
-    o += [bx(-X, X, 0, H, -Z - T / 2 + 0.01, -Z + T / 2, G, 0), rib(-X, X, -Z - T / 2 + 0.006, -1, 'x')]
-    w = (W - DOOR) / 2
+    o += [bx(-X - T / 2, X + T / 2, 0, H, -Z - T / 2, -Z + T / 2, K, 0)]
+    w = (W - DOOR) / 2; xi, zi = X - T / 2, Z - T / 2
     for s in (-1, 1):
-        o += [bx(min(s * (X - T / 2), s * (X + T / 2 - 0.01)), max(s * (X - T / 2), s * (X + T / 2 - 0.01)), 0, H, -Z, Z, G, 0), rib(-Z, Z, s * (X + T / 2 - 0.006), s, 'z')]
-        a, b = sorted((s * DOOR / 2, s * X)); o += [bx(a, b, 0, H, Z - T / 2, Z + T / 2 - 0.01, G, 0), rib(a, b, Z + T / 2 - 0.006, 1, 'x')]
-        xi = s * (X - T / 2)
-        o += boards(-Z + 0.06, Z - 0.06, 0.10, 0.97, lambda p, q, y0, y1: bevel(bx(min(xi, xi - s * 0.018), max(xi, xi - s * 0.018), y0, y1, p, q, B_, 0), 0.003))
-        o += [bx(min(xi, xi - s * 0.034), max(xi, xi - s * 0.034), 0.965, 1.010, -Z + 0.06, Z - 0.06, B_, 0.005), bx(min(xi, xi - s * 0.026), max(xi, xi - s * 0.026), PAD, 0.11, -Z + 0.06, Z - 0.06, B_, 0.004)]
-        zi = Z - T / 2; o += boards(a + (0.05 if s > 0 else 0.03), b - (0.03 if s > 0 else 0.05), 0.10, 0.97, lambda p, q, y0, y1: bevel(bx(p, q, y0, y1, zi - 0.018, zi, B_, 0), 0.003)); o += [bx(a, b, 0.965, 1.010, zi - 0.034, zi, B_, 0.005), bx(a, b, PAD, 0.11, zi - 0.026, zi, B_, 0.004)]
+        o += [bx(*sorted((s * xi, s * (X + T / 2))), 0, H, -zi, zi, K, 0)]
+        a, b = sorted((s * DOOR / 2, s * (X + T / 2))); o += [bx(a, b, 0, H, zi, Z + T / 2, K, 0)]
         # montant de porte en U et ses boulons
         x = s * (DOOR / 2 - 0.02); o.append(bx(x - 0.045, x + 0.045, 0, H * 0.84, Z - 0.085, Z + 0.085, N, 0.006, seg=2))
         for y in (0.25, 0.9, 1.55, 2.2): o += nut(x - s * 0.045, y, Z + 0.04, 'x', -s, 0.009, N) + nut(x - s * 0.045, y, Z - 0.04, 'x', -s, 0.009, N)
         o.append(bx(x - 0.09, x + 0.09, PAD, PAD + 0.012, Z - 0.12, Z + 0.12, N, 0.002))
-    zi = -Z + T / 2; o += boards(-X + 0.06, X - 0.06, 0.10, 0.97, lambda p, q, y0, y1: bevel(bx(p, q, y0, y1, zi, zi + 0.018, B_, 0), 0.003)); o += [bx(-X + 0.06, X - 0.06, 0.965, 1.010, zi, zi + 0.034, B_, 0.005), bx(-X + 0.06, X - 0.06, PAD, 0.11, zi, zi + 0.026, B_, 0.004)]
-    # joints des plaques intérieures, couvre-joints vissés
-    for z in (-2.3, -1.1, 0.1, 1.3, 2.5):
-        for s in (-1, 1): xi = s * (X - T / 2); o.append(bx(min(xi, xi - s * 0.007), max(xi, xi - s * 0.007), 1.01, H - 0.02, z - 0.030, z + 0.030, G, 0.002))
-    for x in (-3.3, -1.98, 1.98, 3.3): o.append(bx(x - 0.030, x + 0.030, 1.01, H - 0.02, -Z + T / 2, -Z + T / 2 + 0.007, G, 0.002))
+    y0 = PAD + 0.002; high = H - y0
+    o += [flaking(2 * zi, high, 11, 0.62, lambda u, y, d: (xi - d, y0 + y, -zi + u)), flaking(2 * zi, high, 37, 0.55, lambda u, y, d: (-xi + d, y0 + y, -zi + u)), flaking(2 * xi, high, 41, 0.45, lambda u, y, d: (-xi + u, y0 + y, -zi + d))]
+    for s, seed in ((-1, 23), (1, 29)):
+        a = DOOR / 2 + 0.03 if s > 0 else -xi
+        o += [flaking(xi - DOOR / 2 - 0.03, high, seed, 0.50, lambda u, y, d: (a + u, y0 + y, zi - d)), flaking(xi - DOOR / 2 - 0.03, high, seed + 30, 0.55, lambda u, y, d: (a + u, y0 + y, Z + T / 2 + d))]
     # bandeau de l'enseigne, linteau, toit, fermes
-    o += [bx(-DOOR / 2, DOOR / 2, H * 0.84, H, Z - T / 2, Z + T / 2, G, 0.004), bx(-DOOR / 2, DOOR / 2, H * 0.84 - 0.06, H * 0.84, Z - 0.085, Z + 0.085, N, 0.005)]
+    o += [bx(-DOOR / 2, DOOR / 2, H * 0.84, H, Z - T / 2, Z + T / 2, K, 0), bx(-DOOR / 2, DOOR / 2, H * 0.84 - 0.06, H * 0.84, Z - 0.085, Z + 0.085, N, 0.005)]
     for y in (H * 0.84 + 0.022, H - 0.022): o.append(bx(-DOOR / 2 + 0.03, DOOR / 2 - 0.03, y - 0.008, y + 0.008, Z + T / 2 - 0.001, Z + T / 2 + 0.010, N, 0.002))
     hw, z0, z1 = W / 2 + 0.25, 0.15 - (D + 0.8) / 2, 0.15 + (D + 0.8) / 2
     o += [bx(-hw, hw, H, H + 0.03, z0, z1, G, 0)] + sheeting(-hw, hw, z0 - 0.02, z1 + 0.02, lambda z: H + 0.085, G, 0.2, 0.018, 0.0014, 1.2)

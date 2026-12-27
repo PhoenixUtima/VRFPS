@@ -115,6 +115,36 @@ namespace VRFPS.Tests
             Assert.AreEqual(ShopRules.MostPerMatch, ShopRules.Earned(200, 10, true, 4000f));
         }
 
+        /// <summary>200 points la teinte ; le lot, 25 % de moins, ne fait payer que celles qui manquent.</summary>
+        [Test]
+        public void Colors_SellAlone_AndThePackSkipsOwnedOnes()
+        {
+            Goods earth = ShopRules.Find("teintes-terre"), bright = ShopRules.Find("teintes-vives"), metal = ShopRules.Find("teintes-metal");
+            var p = new Progress();
+            p.Earn(5000);
+            Assert.AreEqual((600, 900, 600), (ShopRules.PriceOf(p, earth), ShopRules.PriceOf(p, bright), ShopRules.PriceOf(p, metal)));
+            for (int c = 0; c < ShopRules.ColorCount; c++)
+            {
+                var one = ShopRules.Single(c);
+                Assert.AreEqual(ShopRules.PackOf(c) != 0, one != null, ShopRules.ColorName(c));
+                if (one == null) continue;
+                Assert.AreEqual(ShopRules.ColorName(c), one.Name);
+                Assert.AreEqual(200, ShopRules.PriceOf(p, one));
+            }
+            Assert.IsTrue(p.Buy("teinte-sable", 200));
+            Assert.IsTrue(ShopRules.HasColor(p, 5));
+            Assert.IsFalse(ShopRules.HasColor(p, 6));
+            Assert.AreEqual(450, ShopRules.PriceOf(p, earth), "trois teintes manquent");
+            foreach (var id in new[] { "teinte-brun", "teinte-rouille", "teinte-ocre" }) p.Buy(id, 200);
+            Assert.IsTrue(ShopRules.Has(p, earth), "toutes à lui : plus de lot à vendre");
+            Assert.IsFalse(ShopRules.Has(p, bright));
+            // Un lot acheté dans une ancienne version garde toutes ses teintes, et elles ne se revendent pas.
+            var old = Progress.Read(p.Write());
+            old.Buy("teintes-metal", 500);
+            Assert.IsTrue(ShopRules.HasColor(old, 18));
+            Assert.AreEqual(0, ShopRules.PriceOf(old, ShopRules.Single(18)));
+        }
+
         /// <summary>Une progression d'avant la zone « Poignée » : rien ne change sur l'arme, et la suite garde les deux.</summary>
         [Test]
         public void OldPaints_KeepTheirGrip_AndTheNewOneIsSaved()

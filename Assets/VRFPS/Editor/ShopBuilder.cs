@@ -6,7 +6,7 @@ using VRFPS.Shop;
 
 namespace VRFPS.EditorTools
 {
-    /// <summary>Le magasin du stand : un atelier de tôle ouvert vers le pas de tir, derrière les tireurs.</summary>
+    /// <summary>Le magasin du stand : un atelier de brique sous un enduit usé, ouvert vers le pas de tir, derrière les tireurs.</summary>
     public static class ShopBuilder
     {
         public const float Width = 9f, Depth = 7f, Height = 3f, Door = 3.4f;
@@ -23,14 +23,15 @@ namespace VRFPS.EditorTools
             room.Paint = Materials.WithShader("WeaponPaint", "VRFPS/WeaponPaint");
             float x = Width * 0.5f, z = Depth * 0.5f, top = RangeDecor.PadTop;
             const float thick = 0.12f;
-            const int green = 0, wood = 1, metal = 2, lamp = 3, concrete = 4;
-            var mats = new[] { Materials.SteelGreen, Materials.Wood, Materials.GunPolymer, Materials.Get("ShopLamp", new Color(1f, 0.93f, 0.80f), emissive: true), Materials.Concrete };
+            const int green = 0, wood = 1, metal = 2, lamp = 3, concrete = 4, brick = 5;
+            var mats = new[] { Materials.SteelGreen, Materials.Wood, Materials.GunPolymer, Materials.Get("ShopLamp", new Color(1f, 0.93f, 0.80f), emissive: true), Materials.Concrete,
+                Materials.Textured("MenuBrick", "Brick", 1.25f, new Color(0.8f, 0.8f, 0.8f)), Materials.Textured("ShopPlaster", "PlasterWorn", 2f, new Color(0.62f, 0.60f, 0.55f), normalScale: 0.5f) };
 
             var k = new MeshKit();
             k.Box(concrete, new Vector3(0f, top - 0.1f, 0.75f), new Vector3(Width + 0.3f, 0.2f, Depth + 1.5f), 0.02f); // dalle, jusqu'au pas de tir
             void Wall(string name, Vector3 center, Vector3 size)
             {
-                k.Box(green, center, size, 0.006f);
+                k.Box(brick, center, size, 0.006f);
                 var box = new GameObject(name).AddComponent<BoxCollider>();
                 box.transform.SetParent(root, false);
                 box.center = center;
@@ -42,13 +43,9 @@ namespace VRFPS.EditorTools
                 Wall("MurCote", new Vector3(s * x, Height * 0.5f, 0f), new Vector3(thick, Height, Depth));
                 float w = (Width - Door) * 0.5f;
                 Wall("MurDevant", new Vector3(s * (Door * 0.5f + w * 0.5f), Height * 0.5f, z), new Vector3(w, Height, thick));
-                k.Box(wood, new Vector3(s * (x - thick * 0.5f - 0.012f), 0.5f, 0f), new Vector3(0.024f, 1f, Depth - 0.1f), 0.003f); // lambris
-                k.Box(wood, new Vector3(s * (Door * 0.5f + w * 0.5f), 0.5f, z - thick * 0.5f - 0.012f), new Vector3(w - 0.05f, 1f, 0.024f), 0.003f);
-                for (float rib = -z + 0.5f; rib < z; rib += 1f) k.Box(green, new Vector3(s * (x + thick * 0.5f + 0.02f), Height * 0.5f, rib), new Vector3(0.05f, Height, 0.08f), 0.008f);
                 k.Box(metal, new Vector3(s * (Door * 0.5f - 0.03f), Height * 0.42f, z), new Vector3(0.09f, Height * 0.84f, 0.17f), 0.008f); // montants
             }
-            k.Box(wood, new Vector3(0f, 0.5f, -z + thick * 0.5f + 0.012f), new Vector3(Width - 0.1f, 1f, 0.024f), 0.003f);
-            k.Box(green, new Vector3(0f, Height * 0.92f, z), new Vector3(Door, Height * 0.16f, thick), 0.006f);
+            k.Box(brick, new Vector3(0f, Height * 0.92f, z), new Vector3(Door, Height * 0.16f, thick), 0.006f);
             k.Box(metal, new Vector3(0f, Height * 0.84f - 0.03f, z), new Vector3(Door, 0.06f, 0.17f), 0.008f);
             k.Box(green, new Vector3(0f, Height + 0.05f, 0.15f), new Vector3(Width + 0.5f, 0.1f, Depth + 0.8f), 0.01f); // toit
             for (float beam = -z + 1f; beam < z; beam += 1.67f) k.Box(metal, new Vector3(0f, Height - 0.08f, beam), new Vector3(Width - 0.1f, 0.14f, 0.07f), 0.006f);

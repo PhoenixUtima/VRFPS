@@ -88,9 +88,10 @@ namespace VRFPS.Shop
         bool Buy(Goods g)
         {
             if (ShopRules.Has(Mine, g)) return true;
-            if (Mine.Points < g.Price)
+            int price = ShopRules.PriceOf(Mine, g);
+            if (Mine.Points < price)
             {
-                Say($"{g.Name} : il te manque {Points(g.Price - Mine.Points)}");
+                Say($"{g.Name} : il te manque {Points(price - Mine.Points)}");
                 return false;
             }
             if (_asked != g.Id)
@@ -100,8 +101,8 @@ namespace VRFPS.Shop
                 return false;
             }
             _asked = null;
-            if (!ProgressFile.Do(p => p.Buy(g.Id, g.Price))) return false;
-            Say(g.Name + " : à toi");
+            if (!ProgressFile.Do(p => p.Buy(g.Id, price))) return false;
+            Say(g.Name + " : en usine");
             Sfx.Play2D(SoundId.MenuSelect);
             return true;
         }
@@ -110,7 +111,7 @@ namespace VRFPS.Shop
         static string Row(string name, string about, string right, bool gold) =>
             $"{name}  <size=78%><color=#A29E97>{about}</color></size><line-height=0>\n<align=right><color=#{(gold ? "F08A24" : "A29E97")}>{right}</color>";
 
-        string State(Goods g, bool chosen) => g.Price == 0 ? chosen ? "choisi" : "" : Mine.Owns(g.Id) ? "à toi" : _asked == g.Id ? $"acheter {g.Price} ?" : g.Price.ToString();
+        string State(Goods g, bool chosen) => g.Price == 0 ? chosen ? "choisi" : "" : ShopRules.Has(Mine, g) ? "en usine" : _asked == g.Id ? $"acheter {ShopRules.PriceOf(Mine, g)} ?" : ShopRules.PriceOf(Mine, g).ToString();
 
         // ---------- Écrans ----------
 
@@ -236,11 +237,11 @@ namespace VRFPS.Shop
             Coat(job);
             foreach (var g in ShopRules.All)
             {
-                bool wanted = g.Kind == GoodsKind.Colors && !ShopRules.HasColor(Mine, color) && ShopRules.PackOf(color) == g.What
+                bool wanted = g.Kind == GoodsKind.Color && !ShopRules.HasColor(Mine, color) && color == g.What
                     || g.Kind == GoodsKind.Pattern && !ShopRules.HasPattern(Mine, pattern) && pattern == g.What;
                 if (wanted && !Buy(g))
                 {
-                    if (_asked == g.Id) Say($"{g.Name}, {Points(g.Price)} : appuie encore pour acheter");
+                    if (_asked == g.Id) Say($"{g.Name}, {Points(ShopRules.PriceOf(Mine, g))} : appuie encore pour acheter");
                     return;
                 }
             }

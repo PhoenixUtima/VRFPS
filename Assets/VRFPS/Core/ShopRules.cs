@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum GoodsKind : byte { Weapon, Kit, Colors, Pattern }
+    public enum GoodsKind : byte { Weapon, Kit, Colors, Pattern, Color }
 
     /// <summary>Une chose à vendre. <see cref="Id"/> est écrit dans la progression du joueur : ne jamais le changer.</summary>
     public sealed class Goods
@@ -14,7 +14,7 @@ namespace VRFPS.Core
         public string About { get; }
         public GoodsKind Kind { get; }
         public int Price { get; }
-        /// <summary>Arme, ou numéro du lot de teintes ou du motif.</summary>
+        /// <summary>Arme, ou numéro du lot de teintes, du motif ou de la teinte.</summary>
         public byte What { get; }
 
         public Goods(string id, string name, string about, GoodsKind kind, int price, byte what = 0) =>
@@ -32,6 +32,10 @@ namespace VRFPS.Core
     /// <summary>Magasin : prix, gains d'une partie, teintes et motifs.</summary>
     public static class ShopRules
     {
+        /// <summary>Une teinte seule, et la remise du lot (en pour cent) sur celles qui manquent encore.</summary>
+        public const int ColorPrice = 200, PackDiscount = 25;
+
+        /// <summary>Lots de teintes : leur prix écrit ici est celui du lot entier ; le vrai prix est <see cref="PriceOf"/>.</summary>
         public static readonly Goods[] All =
         {
             new Goods("depart-tireur", "Tireur", "Deux chargeurs de pistolet de plus", GoodsKind.Kit, 0),
@@ -40,14 +44,28 @@ namespace VRFPS.Core
             new Goods("depart-bricoleur", "Bricoleur", "Six planches", GoodsKind.Kit, 0),
             new Goods("depart-blinde", "Blindé", "Une plaque", GoodsKind.Kit, 0),
             new Goods("depart-artificier", "Artificier", "Une grenade", GoodsKind.Kit, 0),
-            new Goods("teintes-terre", "Teintes de terre", "Sable, brun, rouille, ocre", GoodsKind.Colors, 100, 1),
-            new Goods("teintes-vives", "Teintes vives", "Rouge, orange, jaune, bleu, violet, rose", GoodsKind.Colors, 200, 2),
-            new Goods("teintes-metal", "Métaux", "Bronze, acier, laiton, or", GoodsKind.Colors, 500, 3),
+            new Goods("teintes-terre", "Teintes de terre", "Sable, brun, rouille, ocre", GoodsKind.Colors, 600, 1),
+            new Goods("teintes-vives", "Teintes vives", "Rouge, orange, jaune, bleu, violet, rose", GoodsKind.Colors, 900, 2),
+            new Goods("teintes-metal", "Métaux", "Bronze, acier, laiton, or", GoodsKind.Colors, 600, 3),
             new Goods("motif-taches", "Taches", "Camouflage à grosses taches", GoodsKind.Pattern, 200, 1),
             new Goods("motif-numerique", "Numérique", "Camouflage à petits carrés", GoodsKind.Pattern, 250, 2),
             new Goods("motif-tigre", "Tigre", "Rayures irrégulières", GoodsKind.Pattern, 300, 3),
             new Goods("motif-eclats", "Éclats", "Grands triangles", GoodsKind.Pattern, 300, 4),
             new Goods("motif-usure", "Usure", "Peinture écaillée sur le métal", GoodsKind.Pattern, 150, 5),
+            new Goods("teinte-sable", "Sable", "Une teinte", GoodsKind.Color, ColorPrice, 5),
+            new Goods("teinte-brun", "Brun", "Une teinte", GoodsKind.Color, ColorPrice, 6),
+            new Goods("teinte-rouille", "Rouille", "Une teinte", GoodsKind.Color, ColorPrice, 7),
+            new Goods("teinte-ocre", "Ocre", "Une teinte", GoodsKind.Color, ColorPrice, 8),
+            new Goods("teinte-rouge", "Rouge", "Une teinte", GoodsKind.Color, ColorPrice, 9),
+            new Goods("teinte-orange", "Orange", "Une teinte", GoodsKind.Color, ColorPrice, 10),
+            new Goods("teinte-jaune", "Jaune", "Une teinte", GoodsKind.Color, ColorPrice, 11),
+            new Goods("teinte-bleu", "Bleu", "Une teinte", GoodsKind.Color, ColorPrice, 12),
+            new Goods("teinte-violet", "Violet", "Une teinte", GoodsKind.Color, ColorPrice, 13),
+            new Goods("teinte-rose", "Rose", "Une teinte", GoodsKind.Color, ColorPrice, 14),
+            new Goods("teinte-bronze", "Bronze", "Une teinte", GoodsKind.Color, ColorPrice, 15),
+            new Goods("teinte-acier", "Acier", "Une teinte", GoodsKind.Color, ColorPrice, 16),
+            new Goods("teinte-laiton", "Laiton", "Une teinte", GoodsKind.Color, ColorPrice, 17),
+            new Goods("teinte-or", "Or", "Une teinte", GoodsKind.Color, ColorPrice, 18),
         };
 
         public static Goods Find(string id)
@@ -57,7 +75,27 @@ namespace VRFPS.Core
         }
 
         /// <summary>À lui, ou à tout le monde : rien de ce qui aide en combat ne se paie, le magasin ne vend que de l'apparence.</summary>
-        public static bool Has(Progress p, Goods g) => g.Price == 0 || p.Owns(g.Id);
+        public static bool Has(Progress p, Goods g) => g.Price == 0 || p.Owns(g.Id)
+            || g.Kind == GoodsKind.Color && HasColor(p, g.What) || g.Kind == GoodsKind.Colors && Missing(p, g.What) == 0;
+
+        /// <summary>Ce qu'il coûte à ce joueur : un lot ne fait jamais payer une teinte déjà à lui.</summary>
+        public static int PriceOf(Progress p, Goods g) =>
+            Has(p, g) ? 0 : g.Kind == GoodsKind.Colors ? Missing(p, g.What) * ColorPrice * (100 - PackDiscount) / 100 : g.Price;
+
+        /// <summary>Teintes de ce lot que ce joueur n'a pas.</summary>
+        public static int Missing(Progress p, int pack)
+        {
+            int n = 0;
+            for (int c = 1; c < Colors.Length; c++) if (Colors[c].pack == pack && !HasColor(p, c)) n++;
+            return n;
+        }
+
+        /// <summary>La teinte seule, telle qu'elle se vend ; null pour celles de base.</summary>
+        public static Goods Single(int color)
+        {
+            foreach (var g in All) if (g.Kind == GoodsKind.Color && g.What == color) return g;
+            return null;
+        }
 
         /// <summary>Ce qui se vendait avant la 0.6.2 et ne se vend plus : les points dépensés sont rendus à la lecture de la progression.</summary>
         public static readonly (string id, int price)[] Refunded =
@@ -122,8 +160,9 @@ namespace VRFPS.Core
             return false;
         }
 
-        /// <summary>Teinte à lui : celles de base sont à tout le monde.</summary>
-        public static bool HasColor(Progress p, int c) => c >= 0 && c < Colors.Length && Has(p, GoodsKind.Colors, Colors[c].pack);
+        /// <summary>Teinte à lui, seule ou par son lot : celles de base sont à tout le monde.</summary>
+        public static bool HasColor(Progress p, int c) =>
+            c >= 0 && c < Colors.Length && (Has(p, GoodsKind.Colors, Colors[c].pack) || Single(c) is Goods g && p.Owns(g.Id));
         public static bool HasPattern(Progress p, int n) => n >= 0 && n < Patterns.Length && Has(p, GoodsKind.Pattern, n);
 
         /// <summary>Peinture venue d'une autre machine, ou d'une version plus récente : ce qu'on ne connaît pas redevient d'origine.</summary>
