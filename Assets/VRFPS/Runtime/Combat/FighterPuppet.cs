@@ -91,7 +91,7 @@ namespace VRFPS.Combat
             PoseGlove(_right, HandVisual.CrossePose(Gun, HandSide.Right), HandPoseMode.Crosse);
             PoseGlove(_left, SupportHand(), HandPoseMode.Support);
             var (idealL, idealR) = BodySolver.IdealAnkles(eyes, yaw, tall, dims, Vector3.zero, lean.x);
-            _feet = FootPlanter.Update(_feet, idealL, idealR, yaw.eulerAngles.y, dt, dims.Factor, 1f, Hurt);
+            _feet = FootPlanter.Update(_feet, idealL, idealR, yaw.eulerAngles.y, dt, dims.Factor, 1f, Hurt, Ballistics.Floor);
             Body.Apply(BodySolver.Solve(eyes, yaw, tall, dims, PlayerBody.GloveWrist(_left), PlayerBody.GloveWrist(_right),
                 Vector3.zero, FeetInput.From(_feet, dims.Factor), 0f, lean.x, default, seat, BodySolver.ElbowsUp(eyes.rotation, CheekWeld.Gun(armed))), dims, false, false);
         }

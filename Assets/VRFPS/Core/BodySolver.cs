@@ -48,7 +48,7 @@ namespace VRFPS.Core
 
         public static FeetInput From(in FeetState s, float scale) => new FeetInput(
             FootPlanter.Ankle(s.Left, scale), FootPlanter.Ankle(s.Right, scale), FootPlanter.FootYaw(s.Left), FootPlanter.FootYaw(s.Right),
-            s.Left.Pitch, s.Right.Pitch, FootPlanter.HipDrop(s, scale) * scale, s.Gait);
+            s.Left.Pitch + s.Left.Hang, s.Right.Pitch + s.Right.Hang, FootPlanter.HipDrop(s, scale) * scale, s.Gait);
     }
 
     /// <summary>Crosse d'une arme longue tenue : plaque de couche (monde), direction du canon et main forte.</summary>

@@ -61,6 +61,10 @@ namespace VRFPS.Combat
             return best < float.PositiveInfinity;
         }
 
+        /// <summary>Sol sous un pied, pour <see cref="FootPlanter"/>.</summary>
+        public static readonly FootPlanter.Ground Floor = at =>
+            Scenery(at + Vector3.up * 0.42f, Vector3.down, 1.1f, out var hit) && hit.normal.y > 0.5f ? hit.point.y : (float?)null;
+
         /// <summary>Rien entre ces deux points.</summary>
         public static bool Clear(Vector3 from, Vector3 to)
         {

@@ -115,7 +115,7 @@ namespace VRFPS.Tests
             yield return WaitForConditionOrTimeOut(() => Mathf.Abs(height.StandingHeight - 1.82f) < 0.01f && body.Built
                 && Mathf.Abs(body.Dims.Factor - 1.82f / BodyDims.ReferenceEye) < 0.01f && Mathf.Abs(head.position.y - 1.82f) < 0.005f);
             AssertOnTimeout($"taille de l'hôte vue par le client : {height.StandingHeight}, échelle {body.Dims.Factor}");
-            yield return null; yield return null;
+            yield return new WaitForSeconds(0.6f); // pas de sol dans cette scène : le corps qui grandit met un instant à reposer ses pieds
             Assert.IsFalse(height.IsOwner);
             Assert.AreEqual(1.82f / BodyDims.ReferenceEye, body.Segment(PlayerBody.Part.Pelvis).localScale.x, 0.01f, "bassin à l'échelle");
             Assert.Less(body.Segment(PlayerBody.Part.BootL).position.y, 0.15f, "bottes au sol");

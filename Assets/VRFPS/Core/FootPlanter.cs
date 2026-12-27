@@ -16,6 +16,8 @@ namespace VRFPS.Core
         /// <summary>Botte penchée (degrés) : + talon levé, il pousse sur la pointe ; − pointe levée, il se pose sur le talon.</summary>
         public float Pitch;
         public float FromPitch;
+        /// <summary>Botte qui pend, en l'air (degrés).</summary>
+        public float Hang;
         /// <summary>Part de course du pas (0 : marche, 1 : course) : talon ramené vers la fesse, genou haut.</summary>
         public float Run;
     }
@@ -35,6 +37,10 @@ namespace VRFPS.Core
         /// <summary>Pieds posés en marchant depuis le début (un bruit de pas chacun), et où le dernier s'est posé.</summary>
         public int Landed;
         public Vector3 LandedAt;
+        /// <summary>En l'air (chute, fenêtre franchie) : jambes repliées, de 0 à 1.</summary>
+        public float Air;
+        /// <summary>Depuis quand il ne monte ni ne descend, en l'air (s).</summary>
+        public float Level;
         /// <summary>Le dernier pied parti est le gauche : au droit, maintenant.</summary>
         public bool LastLeft;
 
@@ -68,6 +74,12 @@ namespace VRFPS.Core
         const float HurtLead = 1.1f, SoundLead = 0.6f, HurtDip = 0.035f, HurtLean = 5f, HurtRoll = 4f;
         /// <summary>Vitesse à partir de laquelle un pied qui se pose s'entend (m/s).</summary>
         const float HeardFrom = 0.5f;
+        /// <summary>Marche au plus haute sous un pied, par rapport au sol du corps ; au-delà de <see cref="Fall"/> sous les deux, il est en l'air (m).</summary>
+        public const float Tread = 0.32f, Fall = 0.5f;
+        /// <summary>Jambes repliées en l'air : cheville de devant, puis de derrière (m : avant, haut).</summary>
+        static readonly Vector2 TuckFront = new Vector2(0.24f, 0.44f), TuckBack = new Vector2(-0.20f, 0.32f);
+        /// <summary>Hauteur du sol sous ce point ; null : rien juste dessous.</summary>
+        public delegate float? Ground(Vector3 at);
         /// <summary>Saut au-delà duquel les pieds sont reposés d'un coup (téléportation, apparition), m.</summary>
         public const float SnapDistance = 1.2f;
         /// <summary>Vitesse retenue au plus (m/s) et rapidité du lissage (1/s).</summary>
@@ -95,7 +107,7 @@ namespace VRFPS.Core
         /// <paramref name="bodyYaw"/> : cap du corps (degrés) ; <paramref name="scale"/> : échelle du corps ; <paramref name="trunk"/> : part de
         /// l'allure donnée au tronc (0 au casque, pour soi : la vraie tête commande).
         /// </summary>
-        public static FeetState Update(FeetState s, Vector3 idealLeft, Vector3 idealRight, float bodyYaw, float dt, float scale, float trunk = 1f, bool hurt = false)
+        public static FeetState Update(FeetState s, Vector3 idealLeft, Vector3 idealRight, float bodyYaw, float dt, float scale, float trunk = 1f, bool hurt = false, Ground ground = null)
         {
             var mid = (idealLeft + idealRight) * 0.5f;
             float snap = SnapDistance * scale;
@@ -111,6 +123,8 @@ namespace VRFPS.Core
                 s.Bob = Vector2.zero;
                 s.Push = Vector3.zero;
                 s.Gait = default;
+                s.Air = 0f;
+                if (ground != null) { s.Left = Plant(OnTread(idealLeft, idealLeft.y, ground, scale), bodyYaw); s.Right = Plant(OnTread(idealRight, idealRight.y, ground, scale), bodyYaw); }
                 return s;
             }
             if (dt > 1e-6f)
@@ -132,6 +146,7 @@ namespace VRFPS.Core
             idealLeft += under;
             idealRight += under;
             float speed = s.Velocity.magnitude / scale;
+            if (ground != null && Flying(ref s, idealLeft, idealRight, bodyYaw, dt, scale, moved, forward, ground)) return s;
             var (ahead, behind) = Reach(speed);
             float along = speed > 0.05f ? Mathf.Abs(Vector3.Dot(s.Velocity, forward)) / (speed * scale) : 1f;
             float across = speed > 0.05f ? Vector3.Dot(s.Velocity, toRight) / (speed * scale) : 0f; // + vers la droite
@@ -146,15 +161,15 @@ namespace VRFPS.Core
             float height = StepLift * Mathf.Lerp(Mathf.Lerp(1f, 1.7f, Mathf.InverseLerp(0.8f, 2.4f, speed)), 4.3f, running);
             float gait = Mathf.InverseLerp(0.4f, 1.2f, speed) * Mathf.Sign(Vector3.Dot(s.Velocity, forward) + 0.01f) * along;
             bool wasLeft = s.Left.Stepping, wasRight = s.Right.Stepping;
-            s.Left = Advance(s.Left, idealLeft, lead * leadL, bodyYaw, dt / duration, forward, gait, scale);
-            s.Right = Advance(s.Right, idealRight, lead * leadR, bodyYaw, dt / duration, forward, gait, scale);
+            s.Left = Advance(s.Left, idealLeft, lead * leadL, bodyYaw, dt / duration, forward, gait, scale, ground);
+            s.Right = Advance(s.Right, idealRight, lead * leadR, bodyYaw, dt / duration, forward, gait, scale, ground);
             if (speed > HeardFrom && (wasLeft && !s.Left.Stepping || wasRight && !s.Right.Stepping))
             {
                 s.Landed++;
                 s.LandedAt = wasLeft && !s.Left.Stepping ? s.Left.Planted : s.Right.Planted;
             }
 
-            float dl = Vector3.Distance(s.Left.Planted, idealLeft) / scale, dr = Vector3.Distance(s.Right.Planted, idealRight) / scale;
+            float dl = Away(s.Left.Planted, idealLeft) / scale, dr = Away(s.Right.Planted, idealRight) / scale;
             float tl = Mathf.Abs(Mathf.DeltaAngle(s.Left.Yaw, bodyYaw)), tr = Mathf.Abs(Mathf.DeltaAngle(s.Right.Yaw, bodyYaw));
             // Un pied ne part qu'une demi-foulée après l'autre : ils alternent.
             float half = Mathf.Min(1f, (stance + duration) * 0.5f / duration) - 0.03f;
@@ -162,7 +177,7 @@ namespace VRFPS.Core
             float soon = behind - speed * (stance + duration) * 0.5f; // là où est l'autre pied quand c'est au tour de celui-ci
             // Il vient de dépasser la portée en marchant (d'un saut d'un coup, chacun son tour suffit).
             bool Late(in FootState f, Vector3 ideal, float d) =>
-                !f.Stepping && d > behind + CatchUpMargin && Vector3.Distance(f.Planted, ideal - moved) / scale <= behind + CatchUpMargin;
+                !f.Stepping && d > behind + CatchUpMargin && Away(f.Planted, ideal - moved) / scale <= behind + CatchUpMargin;
             bool Leaves(in FootState f, Vector3 ideal, float d, float turned, bool turn, in FootState other, Vector3 otherIdeal)
             {
                 if (f.Stepping) return false;
@@ -199,6 +214,62 @@ namespace VRFPS.Core
             return s;
         }
 
+        /// <summary>Distance d'un pied à sa place : une marche d'escalier d'écart en hauteur ne compte pas.</summary>
+        static float Away(Vector3 foot, Vector3 ideal)
+        {
+            var d = ideal - foot;
+            d.y = Mathf.Max(0f, Mathf.Abs(d.y) - Tread);
+            return d.magnitude;
+        }
+
+        /// <summary>Cheville posée sur le vrai sol à cet endroit, s'il est à portée de pied du sol du corps.</summary>
+        static Vector3 OnTread(Vector3 ankle, float bodyAnkle, Ground ground, float scale)
+        {
+            float rest = BodyDims.RefAnkleHeight * scale;
+            ankle.y = bodyAnkle;
+            if (ground(ankle) is float floor) ankle.y = Mathf.Clamp(floor + rest, bodyAnkle - Tread * scale, bodyAnkle + Tread * scale);
+            return ankle;
+        }
+
+        /// <summary>En l'air, les jambes se replient, l'une devant ; en touchant le sol, les deux pieds se reposent. Vrai tant qu'il n'a rien sous lui.</summary>
+        static bool Flying(ref FeetState s, Vector3 idealLeft, Vector3 idealRight, float yaw, float dt, float scale, Vector3 moved, Vector3 forward, Ground ground)
+        {
+            // Au sol sans bouger de hauteur, pas besoin de regarder dessous.
+            bool level = Mathf.Abs(moved.y) < 0.2f * dt;
+            if (s.Air <= 0f && level) return false;
+            s.Level = level ? s.Level + dt : 0f;
+            var mid = (idealLeft + idealRight) * 0.5f;
+            bool under = ground(mid) is float floor && mid.y - floor < Fall * scale
+                || s.Level > 0.15f; // il ne monte ni ne descend plus : posé sur quelque chose qu'on ne voit pas
+            if (under)
+            {
+                if (s.Air > 0.35f)
+                {
+                    s.Left = Lift(s.Left, idealLeft, yaw, 0f, 0f);
+                    s.Right = Lift(s.Right, idealRight, yaw, 0f, 0f);
+                    s.Left.T = s.Right.T = 0.45f; // repris à mi-pas : les pieds se tendent vers le sol
+                    s.Bob.y = -0.03f * scale;
+                }
+                s.Air = 0f;
+                return false;
+            }
+            float k = 1f - Mathf.Exp(-13f * dt);
+            s.Air = Mathf.Lerp(s.Air, 1f, k);
+            FootState Tuck(FootState f, Vector3 ideal, Vector2 to, float pitch)
+            {
+                var from = Ankle(f, scale) + moved;
+                var p = Plant(Vector3.Lerp(from, ideal + (forward * to.x + Vector3.up * to.y) * scale, k), yaw);
+                p.Pitch = 0f;
+                p.Hang = Mathf.Lerp(f.Hang, pitch, k);
+                return p;
+            }
+            s.Left = Tuck(s.Left, idealLeft, TuckFront, 10f);
+            s.Right = Tuck(s.Right, idealRight, TuckBack, 45f);
+            s.Bob = Vector2.Lerp(s.Bob, Vector2.zero, k);
+            s.Gait = GaitPose.Ease(s.Gait, new GaitPose(s.Gait.Lean, 0f, 0f, 0f, 0f), dt);
+            return true;
+        }
+
         static FootState Plant(Vector3 at, float yaw, float pitch = 0f) =>
             new FootState { Planted = at, From = at, To = at, Yaw = yaw, FromYaw = yaw, Pitch = pitch };
 
@@ -217,12 +288,13 @@ namespace VRFPS.Core
         }
 
         /// <summary>Pas en cours : l'arrivée suit la place visée ; posé au bout. Pied au sol : le talon se lève à mesure que le corps le dépasse.</summary>
-        static FootState Advance(FootState f, Vector3 ideal, Vector3 lead, float yaw, float rate, Vector3 forward, float gait, float scale)
+        static FootState Advance(FootState f, Vector3 ideal, Vector3 lead, float yaw, float rate, Vector3 forward, float gait, float scale, Ground ground)
         {
             float land = -LandPitch * Mathf.Max(0f, gait);
             if (f.Stepping)
             {
                 f.To = ideal + lead;
+                if (ground != null) f.To = OnTread(f.To, ideal.y, ground, scale);
                 f.Yaw = yaw;
                 f.T += rate;
                 f.Pitch = Mathf.Lerp(f.FromPitch, land, Mathf.SmoothStep(0f, 1f, f.T));

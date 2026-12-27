@@ -312,6 +312,50 @@ namespace VRFPS.Tests
             Assert.Greater(Uneven(true), 0.10f, "blessé : un grand pas, un petit");
         }
 
+        /// <summary>Escalier : marches de 17 cm tous les 29 cm. Le corps monte une pente lisse ; chaque pied se pose sur une vraie marche.</summary>
+        [Test]
+        public void OnStairs_EachFootLandsOnATread([Values(1f, -1f)] float way)
+        {
+            float Step(float z) => Mathf.Floor(z / 0.29f) * 0.17f;
+            var s = default(FeetState);
+            int landed = 0;
+            bool was = false;
+            for (float t = 0f; t < 4f; t += Dt)
+            {
+                float z = way * 1.4f * t;
+                var (l, r) = Ideal(new Vector3(0f, z / 0.29f * 0.17f, z), 0f);
+                s = FootPlanter.Update(s, l, r, 0f, Dt, 1f, ground: at => Step(at.z));
+                Assert.AreEqual(0f, s.Air, 1e-5f, "dans l'escalier, il n'est pas en l'air");
+                if (was && !s.Left.Stepping && t > 0.5f)
+                {
+                    landed++;
+                    Assert.AreEqual(Step(s.Left.Planted.z) + Ankle, s.Left.Planted.y, 0.002f, "pied posé dans le vide ou dans la marche");
+                }
+                was = s.Left.Stepping;
+            }
+            Assert.Greater(landed, 3);
+        }
+
+        [Test]
+        public void InTheAir_LegsTuck_ThenComeBackToTheGround()
+        {
+            var s = Run(default, Vector3.zero, 0f);
+            float Fly(float t) => 1.4f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.7f));
+            float low = 1f;
+            for (float t = 0f; t < 1.6f; t += Dt)
+            {
+                var at = new Vector3(0f, Fly(t), 3f * Mathf.Min(t, 0.7f));
+                var (l, r) = Ideal(at, 0f);
+                s = FootPlanter.Update(s, l, r, 0f, Dt, 1f, ground: p => p.y < 1f ? 0f : (float?)null);
+                if (Mathf.Abs(t - 0.4f) < Dt) low = Mathf.Min(FootPlanter.Ankle(s.Left, 1f).y, FootPlanter.Ankle(s.Right, 1f).y) - at.y;
+            }
+            Assert.Greater(low, Ankle + 0.1f, "jambes repliées en l'air");
+            Assert.AreEqual(0f, s.Air, 1e-5f);
+            Assert.AreEqual(Ankle, s.Left.Planted.y, 0.002f);
+            Assert.AreEqual(Ankle, s.Right.Planted.y, 0.002f);
+            Assert.IsFalse(s.Left.Stepping || s.Right.Stepping);
+        }
+
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
     }
 }
