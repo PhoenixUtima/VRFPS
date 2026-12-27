@@ -84,14 +84,21 @@ namespace VRFPS.Tests
             yield return Enter();
             var shop = ShopRoom.Current;
             ProgressFile.Do(p => { p.Earn(5000); return true; });
-            Stand(In(shop, 2.3f, 0f, -0.2f));
-            _p.LookAt(In(shop, 4.2f, 1.62f, -0.2f));
+            Stand(In(shop, 2.1f, 0f, 0.25f));
+            _p.LookAt(In(shop, 4.0f, 1.30f, 0.25f));
+            int had = ProgressFile.Now.Points;
+            shop.BenchScreen.Press("Corps");
+            shop.BenchScreen.Press("Sable");
+            Assert.IsTrue(ProgressFile.Now.Paint("Rifle").Bare, "cuve fermée");
+            Assert.AreEqual(had, ProgressFile.Now.Points, "rien ne s'achète à l'établi");
             shop.BenchScreen.Press("Taches");
-            Assert.IsTrue(ProgressFile.Now.Paint("Rifle").Bare, "essayé, pas acheté");
+            Assert.IsTrue(ProgressFile.Now.Paint("Rifle").Bare, "motif pas à lui");
+            shop.BenchScreen.Press("Olive");
+            Assert.AreEqual(3, ProgressFile.Now.Paint("Rifle").Color(PaintZone.Body));
             yield return new WaitForSeconds(0.4f);
+            ProgressFile.Do(p => p.Buy("motif-taches", 200));
             shop.BenchScreen.Press("Taches");
-            var job = ProgressFile.Now.Paint("Rifle");
-            Assert.AreEqual(1, job.Pattern(PaintZone.Body));
+            Assert.AreEqual(1, ProgressFile.Now.Paint("Rifle").Pattern(PaintZone.Body));
             ProgressFile.Do(p =>
             {
                 foreach (var g in ShopRules.All) p.Buy(g.Id, 0);
@@ -100,8 +107,16 @@ namespace VRFPS.Tests
                 return true;
             });
             shop.BenchScreen.Press("<");
+            Assert.IsTrue(shop.Bench.Moving);
+            var next = shop.Bench.Weapon;
+            shop.BenchScreen.Press("<");
+            Assert.AreEqual(next, shop.Bench.Weapon, "le tapis finit son trajet");
+            yield return new WaitForSeconds(0.8f);
+            Shoot("magasin-tapis");
+            yield return Wait(() => !shop.Bench.Moving, 2f, "arme arrivée");
             shop.BenchScreen.Press(">");
-            yield return new WaitForSeconds(0.6f);
+            yield return Wait(() => !shop.Bench.Moving, 3f, "fusil revenu");
+            yield return new WaitForSeconds(0.3f);
             Shoot("magasin-etabli");
             Assert.IsTrue(PlayerAvatar.Local.GetComponent<PlayerLoadout>().TakeFromRack(WeaponId.Rifle, HandSide.Right), "fusil en main");
             yield return Wait(() => PlayerAvatar.Local.GetComponentInChildren<PaintCoat>(), 3f, "l'arme en main est peinte");
@@ -196,28 +211,34 @@ namespace VRFPS.Tests
             yield return new WaitForSeconds(0.8f);
             Shoot("plat-comptoir-paye");
             Assert.IsTrue(Tab("RETOUR"));
-            shop.OpenFlat(ShopPage.Goods, true); // venu de l'accueil : les trois pages se suivent
-            Assert.IsTrue(Tab("PEINTURE"));
+            shop.OpenFlat(ShopPage.Paint);
             yield return new WaitForSeconds(0.4f);
             Shoot("plat-peinture-origine");
             ProgressFile.Do(p => { foreach (var g in ShopRules.All) p.Buy(g.Id, 0); return true; });
             ProgressFile.Do(p => { p.SetPaint("Rifle", new PaintJob().With(PaintZone.Body, 8, 1).With(PaintZone.Guard, 3, 3).With(PaintZone.Stock, 5, 0).With(PaintZone.Magazine, 18, 0)); return true; });
-            Page.Press("<");
-            Page.Press(">");
+            Page.Refresh();
             yield return new WaitForSeconds(0.5f);
             Shoot("plat-peinture-fusil");
+            var bench = shop.FlatBench;
             for (int i = 0; i < 6; i++)
             {
                 Page.Press(">");
+                yield return new WaitForSeconds(0.9f);
+                if (i == 0) Shoot("plat-peinture-tapis");
+                yield return Wait(() => !bench.Moving, 2f, "arme arrivée");
                 Page.Press("Corps");
+                Page.Press("Brun");
                 Page.Press("Tigre");
                 Page.Press("Poignée");
+                Page.Press("Sable");
                 Page.Press("Taches");
-                Assert.AreNotEqual(0, ProgressFile.Now.Paint(ShopRoom.Current.Weapon.ToString()).Color(PaintZone.Grip), "poignée peinte");
+                Assert.AreEqual(5, ProgressFile.Now.Paint(bench.Weapon.ToString()).Color(PaintZone.Grip), "poignée peinte");
+                Assert.AreEqual(3, ProgressFile.Now.Paint(bench.Weapon.ToString()).Pattern(PaintZone.Body), "motif du corps");
                 yield return new WaitForSeconds(0.2f);
                 Shoot("plat-peinture-" + i);
             }
-            Assert.IsTrue(Tab("TENUE"));
+            Assert.IsTrue(Tab("RETOUR"));
+            shop.OpenFlat(ShopPage.Dress);
             int was = PlayerAvatar.Local.GetComponent<HolsterRig>().Personal(SettingId.OutfitColor);
             yield return new WaitForSeconds(0.5f);
             Shoot("plat-tenue");

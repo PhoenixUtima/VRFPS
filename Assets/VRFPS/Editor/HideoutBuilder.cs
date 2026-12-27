@@ -50,6 +50,7 @@ namespace VRFPS.EditorTools
                     StartPage.Home, StartPage.Gate),
                 Table(decor), Radio(decor), Panel(decor), Sheet(decor), Terminal(decor), Door(decor),
             };
+            Annex(decor, menu);
 
             // Deux rondes qui ne se croisent pas : lui à droite, elle au milieu de la brèche.
             menu.Filming = SportCamera(decor); // une fois la radio en place
@@ -501,7 +502,7 @@ namespace VRFPS.EditorTools
         static MenuStation Terminal(Transform decor)
         {
             const float scale = 0.5f;
-            var page = new Pose(new Vector3(-0.95f, 1.5f, Back + 0.25f), Quaternion.Euler(0f, 180f, 0f));
+            var page = new Pose(new Vector3(-0.36f, 1.5f, Back + 0.25f), Quaternion.Euler(0f, 180f, 0f));
             var k = new MeshKit();
             k.At(page.position, page.rotation, () =>
             {
@@ -528,6 +529,85 @@ namespace VRFPS.EditorTools
             var s = Facing("Porte", MenuSurface.Metal, page, scale, StartPage.Quit);
             s.ScreenOnly = true;
             return s;
+        }
+
+        // ---------- Magasin ----------
+
+        /// <summary>
+        /// La pièce du magasin, derrière la planque (tools/blender/annexe.py, mêmes cotes) : au fond, de gauche à droite en entrant, la glace, l'établi
+        /// et le comptoir. Trois places du menu, une seule grande page chacune : ses boutons sont tout en bas de l'image.
+        /// </summary>
+        static void Annex(Transform decor, StartMenu menu)
+        {
+            const float far = -6.10f, near = -2.60f, glace = 1.35f, line = -1.45f, table = -4.45f;
+            var shop = new GameObject("Magasin").AddComponent<VRFPS.Shop.HomeShop>();
+            shop.transform.SetParent(decor, false);
+            var room = shop.Room = new GameObject("Pièce du magasin");
+            room.transform.SetParent(shop.transform, false);
+            void Piece(string name, Transform on, params Material[] mats)
+            {
+                if (!BlenderModels.TryLoad($"{RangeDecor.MeshDir}/{name}.asset", out var mesh, out var look)) throw new System.Exception("Modèle absent : " + name);
+                RangeDecor.Place(name, on, mesh, mats.Length > 0 ? mats : new[] { look }, Vector3.zero, Quaternion.identity);
+            }
+            Piece("MenuAnnex", room.transform, ShopBuilder.Stuff);
+            Piece("MenuAnnexGoods", room.transform);
+            // La porte reste avec la planque : elle ferme l'ouverture quand la pièce n'est pas là.
+            shop.Door = new GameObject("Porte").transform;
+            shop.Door.SetParent(shop.transform, false);
+            shop.Door.position = new Vector3(-2.0f, 0f, near - 0.05f);
+            Piece("MenuAnnexDoor", shop.Door);
+            Transform Spot(string name) { var t = new GameObject(name).transform; t.SetParent(room.transform, false); return t; }
+            shop.TableModel = ShopBuilder.CounterModel();
+            shop.BenchModel = ShopBuilder.BenchModel();
+            shop.TablePlace = Spot("Plateau");
+            ShopBuilder.Lean(shop.TablePlace, new Vector3(table, 1.005f, far + 0.36f), Vector3.back);
+            shop.BenchPlace = Spot("Chaine");
+            ShopBuilder.Stand(shop.BenchPlace, new Vector3(line, 0f, far + 0.60f), Vector3.back);
+            var glass = new Vector2(1.2f, 2.05f);
+            shop.Mirror = ShopBuilder.Glass(room.transform, new Vector3(glace, 1.14f, far + 0.045f), Vector3.back, glass);
+            shop.Standing = Spot("Devant la glace");
+            shop.Standing.localPosition = new Vector3(glace, 0f, far + 1.35f);
+            shop.Standing.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            shop.Body = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.BotPath).GetComponent<VRFPS.Combat.Bot>().Visual.gameObject;
+            foreach (float x in new[] { glace, line, table })
+            {
+                var l = new GameObject("Lampe").AddComponent<Light>();
+                l.transform.SetParent(room.transform, false);
+                l.transform.localPosition = new Vector3(x, 2.35f, x == glace ? -5.35f : -4.45f); // devant la glace : entre elle et le joueur
+                l.type = LightType.Point;
+                l.range = 5.5f;
+                l.intensity = x == glace ? 2.1f : 1.3f; // la peinture se juge ici : rien de brûlé
+                l.color = new Color(1f, 0.93f, 0.80f);
+                l.shadows = LightShadows.None;
+            }
+
+            // Vue droit sur l'objet, un peu plus haut dans l'image que son milieu : les boutons tiennent dessous.
+            MenuStation Place(string name, StartPage page, Vector3 middle, Quaternion look, float high)
+            {
+                const float half = 0.57735f; // tangente du demi-champ (30°)
+                float ahead = page == StartPage.Mirror ? 0.55f : 0.80f; // devant la glace, le mur de gauche est tout près
+                float away = high / (2f * half * 0.89f);
+                var eye = middle - look * new Vector3(0f, high * 0.055f, away);
+                var s = Station(name, MenuSurface.Metal, new Pose(eye + look * Vector3.forward * ahead, look), 2f * half * ahead / 1.06f, eye, look, page);
+                s.Shop = true;
+                return s;
+            }
+            var all = new List<MenuStation>(menu.Stations)
+            {
+                Place("Glace", StartPage.Mirror, new Vector3(glace + 0.22f, 1.10f, far), Quaternion.Euler(0f, 180f, 0f), 2.05f),
+                Place("Etabli", StartPage.Bench, shop.BenchPlace.position, shop.BenchPlace.rotation, 0.90f),
+                Place("Comptoir", StartPage.Counter, shop.TablePlace.position, Quaternion.Euler(44f, 180f, 0f), 1.02f),
+            };
+            menu.Stations = all.ToArray();
+            menu.Annex = shop;
+            menu.Way = new Transform[3];
+            var way = new[] { new Vector3(-1.45f, 0f, -1.35f), new Vector3(-1.55f, 0f, -2.45f), new Vector3(-1.55f, 0f, -3.55f) };
+            for (int i = 0; i < way.Length; i++)
+            {
+                menu.Way[i] = new GameObject("Passage" + i).transform;
+                menu.Way[i].SetParent(shop.transform, false);
+                menu.Way[i].position = way[i];
+            }
         }
 
         // ---------- Combattants, armes ----------

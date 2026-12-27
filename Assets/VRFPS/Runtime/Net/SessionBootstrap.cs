@@ -18,8 +18,6 @@ namespace VRFPS.Net
     {
         public MatchSetup Setup = MatchSetup.Range;
         public bool Client;
-        /// <summary>Au stand, dans le magasin.</summary>
-        public bool Shop;
         /// <summary>Au stand, avec les consignes de l'entraînement (<see cref="Desktop.Training"/>).</summary>
         public bool Training;
         /// <summary>Invité : adresse de l'hôte, ou nom de domaine de son pont (<see cref="Bridge"/>).</summary>
@@ -196,15 +194,7 @@ namespace VRFPS.Net
             }
             host.Open();
             yield return EnterCity(nm);
-            // « -magasin 0|1|2 » : droit à cette page (essais du jeu construit).
             var args = System.Environment.GetCommandLineArgs();
-            int page = System.Array.IndexOf(args, "-magasin");
-            if (page >= 0) { request.Shop = true; if (page + 1 < args.Length && byte.TryParse(args[page + 1], out byte wanted)) Shop.ShopRoom.FirstPage = (Shop.ShopPage)(wanted % 3); }
-            if (request.Shop && Shop.ShopRoom.Current)
-            {
-                Settle(new Pose(Shop.ShopRoom.Current.Entry.position, Shop.ShopRoom.Current.Entry.rotation));
-                Shop.ShopRoom.OpenOnArrival = DesktopMode.Keyboard == true;
-            }
             if ((request.Training || System.Array.IndexOf(args, "-entrainement") >= 0) && DesktopMode.Keyboard == true) VRFPS.Desktop.Training.Begin();
             if (launch.MeasureSeconds > 0) NetworkProbe.Attach(nm, launch.MeasureSeconds);
             if (Request != null || launch.Bots <= 0) yield break;

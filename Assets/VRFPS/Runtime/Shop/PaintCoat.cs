@@ -44,14 +44,13 @@ namespace VRFPS.Shop
             if (!s_shader) s_shader = Shader.Find("VRFPS/WeaponPaint");
             if (!s_shader) return;
             var cuts = CutsOf(_view);
-            foreach (var filter in _view.GetComponentsInChildren<MeshFilter>(true))
+            foreach (var (filter, magazine) in new List<(MeshFilter, bool)>(PartsOf(_view)))
             {
-                if (!filter.sharedMesh || !filter.TryGetComponent(out MeshRenderer from) || Skips(filter.transform)) continue;
+                var from = filter.GetComponent<MeshRenderer>();
                 var go = new GameObject("Peinture");
                 go.transform.SetParent(filter.transform, false);
                 go.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
                 var r = go.AddComponent<MeshRenderer>();
-                bool magazine = IsMagazine(filter.transform);
                 var all = from.sharedMaterials;
                 for (int i = 0; i < all.Length; i++) all[i] = LookOver(all[i], magazine, cuts);
                 r.sharedMaterials = all;
@@ -83,7 +82,26 @@ namespace VRFPS.Shop
             return new Vector4(stock ? grip - 0.06f : back - 1f, front - grip > 0.12f ? Mathf.Lerp(grip, guard, 0.55f) : front + 1f, 0f, 0f);
         }
 
-        bool IsMagazine(Transform t)
+        /// <summary>Zones que cette arme possède, un bit chacune.</summary>
+        public static int ZonesOf(WeaponView view)
+        {
+            var cuts = CutsOf(view);
+            var box = WeaponDisplay.LocalBounds(view);
+            int zones = 1 << (int)PaintZone.Body | 1 << (int)PaintZone.Grip;
+            if (cuts.y < box.max.z) zones |= 1 << (int)PaintZone.Guard;
+            if (cuts.x > box.min.z) zones |= 1 << (int)PaintZone.Stock;
+            if (view.Magazine) zones |= 1 << (int)PaintZone.Magazine;
+            return zones;
+        }
+
+        /// <summary>Pièces qui se peignent ; vrai : c'est un chargeur.</summary>
+        public static IEnumerable<(MeshFilter part, bool magazine)> PartsOf(WeaponView view)
+        {
+            foreach (var f in view.GetComponentsInChildren<MeshFilter>(true))
+                if (f.sharedMesh && f.TryGetComponent(out MeshRenderer _) && !Skips(view, f.transform)) yield return (f, IsMagazine(view, f.transform));
+        }
+
+        static bool IsMagazine(WeaponView _view, Transform t)
         {
             if (_view.Magazine && t.IsChildOf(_view.Magazine.transform)) return true;
             foreach (var o in _view.OtherMagazines) if (o.Model && t.IsChildOf(o.Model.transform)) return true;
@@ -91,7 +109,7 @@ namespace VRFPS.Shop
         }
 
         /// <summary>Ni l'éclair du tir, ni les repères lumineux, ni la balle dans la chambre, ni la bande transparente des chargeurs.</summary>
-        bool Skips(Transform t)
+        static bool Skips(WeaponView _view, Transform t)
         {
             if (t.TryGetComponent(out MagazineWindow _)) return true;
             if (_view.MuzzleFlash && t.IsChildOf(_view.MuzzleFlash.transform)) return true;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
@@ -46,6 +47,14 @@ namespace VRFPS.UI
         public MenuStation[] Stations = new MenuStation[0];
         [Tooltip("Caméra sport du décor ; un clic montre ce qu'elle filme.")]
         public MenuCamera Filming;
+        [Tooltip("Pièce du magasin, derrière la planque.")]
+        public Shop.HomeShop Annex;
+        [Tooltip("Chemin de la planque au magasin, au sol, de part et d'autre de la porte.")]
+        public Transform[] Way = new Transform[0];
+        MenuWalk _walk;
+        ScreenButton _onBoard;
+        Renderer _veil;
+        bool _blinking;
         Renderer _logo, _shade, _beam, _edge, _arrow;
         Transform _sign;
         readonly Dictionary<int, TapeText> _tapes = new Dictionary<int, TapeText>();
@@ -99,6 +108,7 @@ namespace VRFPS.UI
             Model.KeyName = i => KeyMap.NameOf((GameKey)i);
             Model.Immersion = SessionRules.Clamp(SettingId.Immersion, PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Immersion), 0));
             Model.Remember(Preferences.Load());
+            Model.Wear(PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.OutfitColor), 0), PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Figure), 0));
             if (DesktopMode.Keyboard == false) UseHeadset();
             else
             {
@@ -109,6 +119,10 @@ namespace VRFPS.UI
             }
             if (!string.IsNullOrEmpty(why)) Model.ShowMessage(why);
             else if (!DesktopMode.Keyboard.HasValue) Model.AskHow(Preferences.Headset == true || XrStart.Rehearsal ? AutoSeconds : 0);
+            // « -menu -magasin 0|1|2 » : droit à la glace, à l'établi ou au comptoir (essais du jeu construit).
+            var args = Environment.GetCommandLineArgs();
+            int direct = Array.IndexOf(args, "-magasin");
+            if (!back && direct >= 0 && direct + 1 < args.Length && int.TryParse(args[direct + 1], out int place)) Model.OpenShop(place);
             Show();
             if (DesktopMode.Keyboard == false) yield return new WaitForSeconds(0.3f); // première position du casque
             Place();
@@ -231,11 +245,13 @@ namespace VRFPS.UI
             _placed = true;
             _glide = 1f;
             if (_station == null) return;
+            _walk = null;
             if (_keyboard) { Inputs.Head.SetPositionAndRotation(_station.View.position, _station.View.rotation); return; }
             var rig = Inputs.transform;
             var ahead = Vector3.ProjectOnPlane(Inputs.Head.forward, Vector3.up);
-            if (ahead.sqrMagnitude > 1e-4f) rig.rotation = Quaternion.FromToRotation(ahead.normalized, Vector3.forward) * rig.rotation;
-            var off = Inputs.Head.position;
+            var wanted = _station.Shop ? Vector3.ProjectOnPlane(_station.View.forward, Vector3.up).normalized : Vector3.forward;
+            if (ahead.sqrMagnitude > 1e-4f) rig.rotation = Quaternion.Euler(0f, Vector3.SignedAngle(ahead, wanted, Vector3.up), 0f) * rig.rotation;
+            var off = Inputs.Head.position - (_station.Shop ? _station.View.position : Vector3.zero);
             rig.position -= new Vector3(off.x, 0f, off.z);
         }
 
@@ -252,16 +268,67 @@ namespace VRFPS.UI
                 _popWithGlide = _keyboard && next != _station;
             }
             if (next == _station) { Pop(0f); return; }
-            bool first = _station == null;
+            bool first = _station == null, wasShop = !first && _station.Shop;
             _station = next;
+            if (next.Shop) { Annex.Unseen = transform; Annex.Enter(); }
             transform.SetPositionAndRotation(next.Page.position, next.Page.rotation);
             if (_keyboard) _glide = first ? 1f : 0f; // avant la taille de la page : elle suit le trajet
             Pop(0f);
             _depth[0] = _depth[1] = -1f;
-            if (!_keyboard) return;
+            _walk = null;
+            if (!_keyboard)
+            {
+                if (first) return;
+                if (next.Shop || wasShop) StartCoroutine(Blink());
+                return;
+            }
             _from = new Pose(Inputs.Head.position, Inputs.Head.rotation);
+            if (!first && (next.Shop || wasShop)) _walk = new MenuWalk(Route(next, next.Shop != wasShop), _from.rotation, next.View.rotation);
             if (first) Inputs.Head.SetPositionAndRotation(next.View.position, next.View.rotation);
         }
+
+        /// <summary>Le chemin à pied : tout droit dans la pièce, par la porte d'une pièce à l'autre.</summary>
+        Vector3[] Route(MenuStation to, bool throughDoor)
+        {
+            var points = new List<Vector3> { _from.position };
+            if (throughDoor)
+                for (int i = 0; i < Way.Length; i++)
+                {
+                    var p = Way[to.Shop ? i : Way.Length - 1 - i].position;
+                    // Demi-tour en route : il ne repasse pas par là d'où il vient.
+                    if (Vector3.Dot(to.View.position - p, p - _from.position) > 0f) points.Add(new Vector3(p.x, DesktopEyes, p.z));
+                }
+            points.Add(to.View.position);
+            return points.ToArray();
+        }
+
+        /// <summary>Au casque : la vue s'éteint, on est ailleurs, elle se rallume. Rien ne défile.</summary>
+        IEnumerator Blink()
+        {
+            if (_blinking) yield break; // il arrivera au dernier endroit demandé
+            _blinking = true;
+            if (!_veil)
+            {
+                _veil = PanelKit.Quad("Voile", Inputs.Head, Vector2.zero, new Vector2(1.2f, 1.2f), 0.12f, PanelMaterial);
+                Own(_veil.sharedMaterial);
+                _veil.sharedMaterial.SetFloat(PanelKit.EdgeId, 0f);
+                _veil.sharedMaterial.SetFloat(PanelKit.GlowId, 0f);
+                _veil.sharedMaterial.renderQueue = 4000;
+            }
+            _veil.gameObject.SetActive(true);
+            const float half = 0.18f;
+            for (float t = 0f; t < half; t += Time.unscaledDeltaTime) { Veil(t / half); yield return null; }
+            Veil(1f);
+            Place();
+            if (!_station.Shop) Annex.Leave();
+            yield return null;
+            yield return null;
+            for (float t = 0f; t < half; t += Time.unscaledDeltaTime) { Veil(1f - t / half); yield return null; }
+            _veil.gameObject.SetActive(false);
+            _blinking = false;
+        }
+
+        void Veil(float dark) => _veil.sharedMaterial.SetColor(PanelKit.ColorId, new Color(0f, 0f, 0f, dark));
 
         /// <summary>La page sort de sa place en grandissant : avec la caméra qui arrive, ou tout de suite si l'on ne bouge pas.</summary>
         void Pop(float dt)
@@ -275,6 +342,18 @@ namespace VRFPS.UI
         void Glide()
         {
             if (!_keyboard || _station == null) return;
+            if (_walk != null)
+            {
+                var step = _walk.Step(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
+                _glide = Mathf.Min(_walk.Part, 0.999f);
+                Inputs.Head.SetPositionAndRotation(step.position, step.rotation);
+                if (Inputs.Head.TryGetComponent(out Camera walker)) walker.fieldOfView = Field(walker, 0f);
+                if (!_walk.Done) return;
+                _walk = null;
+                _from = new Pose(_station.View.position, _station.View.rotation);
+                _glide = 1f;
+                if (!_station.Shop) Annex.Leave();
+            }
             _glide = Mathf.Min(1f, _glide + Time.unscaledDeltaTime / GlideSeconds);
             float k = _glide * _glide * (3f - 2f * _glide), t = Time.unscaledTime;
             var sway = new Vector3(Mathf.Sin(t * 0.37f), Mathf.Sin(t * 0.53f + 1f), 0f) * 0.006f; // la caméra respire
@@ -282,9 +361,11 @@ namespace VRFPS.UI
                 Quaternion.Slerp(_from.rotation, _station.View.rotation, k));
             var eye = Inputs.Head.GetComponent<Camera>();
             if (!eye) return;
-            float wide = Mathf.Tan(30f * Mathf.Deg2Rad) * Mathf.Max(1f, 1.6f / eye.aspect) * (1f + WideOnTheWay * Mathf.Sin(Mathf.PI * _glide)); // on recule, on plonge
-            eye.fieldOfView = 2f * Mathf.Rad2Deg * Mathf.Atan(wide);
+            eye.fieldOfView = Field(eye, Mathf.Sin(Mathf.PI * _glide)); // on recule, on plonge
         }
+
+        static float Field(Camera eye, float back) =>
+            2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(30f * Mathf.Deg2Rad) * Mathf.Max(1f, 1.6f / eye.aspect) * (1f + WideOnTheWay * back));
 
         // ---------- Caméra sport ----------
 
@@ -365,6 +446,13 @@ namespace VRFPS.UI
                 Filming.OpenScreen(Inputs.Head.position);
                 return;
             }
+            if ((!page || Model.IndexAt(at) < 0) && Annex && Annex.Under(new Ray(h.position, h.forward)) is ScreenButton b && b)
+            {
+                Sfx.Play2D(SoundId.MenuSelect);
+                b.Pressed?.Invoke();
+                VRFPS.Weapons.Haptics.Pulse(hand, 0.3f, 0.03f);
+                return;
+            }
             if (!page) return;
             if (PressAt(at)) VRFPS.Weapons.Haptics.Pulse(hand, 0.3f, 0.03f);
         }
@@ -384,15 +472,18 @@ namespace VRFPS.UI
         {
             if (Watching) { Watch(); return; }
             Glide();
+            if (Annex && Annex.Shown) Annex.Step(Inputs.Head.position, _keyboard ? (Pose?)null : new Pose(Inputs.Head.position, Inputs.Head.rotation), Model.Outfit, Model.Figure, Mathf.Min(Time.unscaledDeltaTime, 0.05f));
             Shiver();
             if (_pop < 1f) Pop(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
             if (Model.Version != _shown && _placed) Show();
             if (!Ready || TouchEditor.Open) return;
             bool heard = Listen();
             int hover = -1;
+            ScreenButton board = null;
             if (_keyboard)
             {
                 Pointer pointer = TouchControls.Wanted ? Touchscreen.current : Mouse.current;
+                if (_walk != null && pointer != null && pointer.press.wasPressedThisFrame) { _walk.Finish(); return; } // un clic écourte le trajet
                 var eye = Inputs.Head.GetComponent<Camera>();
                 if (pointer != null && eye)
                 {
@@ -402,6 +493,8 @@ namespace VRFPS.UI
                         hover = Model.IndexAt(at);
                         if (!heard && pointer.press.wasPressedThisFrame) PressAt(at);
                     }
+                    if (hover < 0 && _walk == null && Annex) board = Annex.Under(ray);
+                    if (board && pointer.press.wasPressedThisFrame) { Sfx.Play2D(SoundId.MenuSelect); board.Pressed?.Invoke(); }
                     if (hover < 0 && !heard && pointer.press.wasPressedThisFrame && _glide >= 1f && Filming && Filming.Pointed(ray.origin, ray.direction)) { StartWatching(); return; }
                 }
             }
@@ -416,7 +509,9 @@ namespace VRFPS.UI
                     line.SetPosition(0, h.position);
                     line.SetPosition(1, hit ? world : h.position + h.forward * LaserLength);
                     if (hit && Model.IndexAt(at) is int i && i >= 0) hover = i;
+                    else if (Annex && Annex.Under(new Ray(h.position, h.forward)) is ScreenButton b && b) board = b;
                 }
+            if (board != _onBoard) { if (_onBoard) _onBoard.SetHover(false); _onBoard = board; if (board) board.SetHover(true); }
             if (!heard) Keys();
             Glow(hover);
         }
@@ -471,9 +566,6 @@ namespace VRFPS.UI
                 case StartOrder.Training:
                     Play(new MatchRequest { Setup = MatchSetup.Range, Training = true });
                     break;
-                case StartOrder.Shop:
-                    Play(new MatchRequest { Setup = MatchSetup.Range, Shop = true });
-                    break;
                 case StartOrder.Join:
                     _search = StartCoroutine(Search(Model.Code));
                     break;
@@ -489,6 +581,8 @@ namespace VRFPS.UI
                     break;
                 case StartOrder.Settings:
                     PlayerPrefs.SetInt(Weapons.HolsterRig.PrefKey(SettingId.Immersion), Model.Immersion);
+                    PlayerPrefs.SetInt(Weapons.HolsterRig.PrefKey(SettingId.OutfitColor), Model.Outfit);
+                    PlayerPrefs.SetInt(Weapons.HolsterRig.PrefKey(SettingId.Figure), Model.Figure);
                     Preferences.Save(Model.Choices);
                     break;
                 case StartOrder.ResetKeys:

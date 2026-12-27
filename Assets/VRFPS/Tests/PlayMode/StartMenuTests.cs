@@ -14,6 +14,7 @@ using VRFPS.Desktop;
 using VRFPS.Net;
 using VRFPS.Player;
 using VRFPS.Session;
+using VRFPS.Shop;
 using VRFPS.UI;
 
 namespace VRFPS.Tests
@@ -167,6 +168,75 @@ namespace VRFPS.Tests
                 places.Add(_menu.transform.position);
                 Press(StartAction.Back);
                 yield return new WaitForSecondsRealtime(1.3f);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Shop_IsWalkedTo_BuysWithoutAMatch_ThenHome()
+        {
+            string folder = System.IO.Path.Combine(Application.temporaryCachePath, "essai-accueil-magasin");
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            ProgressFile.Folder = folder;
+            int outfit = _menu.Model.Outfit, figure = _menu.Model.Figure;
+            try
+            {
+                var eye = _menu.Inputs.Head;
+                var home = eye.position;
+                Assert.IsFalse(_menu.Annex.Shown, "rien à dessiner tant qu'on n'y va pas");
+                Press(StartAction.Shop, 2);
+                yield return null;
+                Assert.IsTrue(_menu.Annex.Shown);
+                bool doorway = false;
+                float start = Time.realtimeSinceStartup;
+                yield return Wait(() =>
+                {
+                    var p = eye.position;
+                    if (Mathf.Abs(p.z + 2.45f) < 0.25f) { doorway = true; Assert.AreEqual(-1.55f, p.x, 0.35f, "par la porte"); }
+                    return p.z < -3f && Vector3.Distance(p, _menu.Stations.First(s => s.Has(StartPage.Counter)).View.position) < 0.03f;
+                }, 6f, "au comptoir");
+                Assert.IsTrue(doorway);
+                Assert.Less(Time.realtimeSinceStartup - start, 4.5f, "trajet court");
+                Assert.IsFalse(NetworkManager.Singleton, "ni partie ni réseau");
+                Assert.AreEqual(SessionBootstrap.MenuScene, SceneManager.GetActiveScene().name);
+
+                ProgressFile.Do(p => { p.Earn(700); return true; });
+                yield return null;
+                Assert.IsTrue(_menu.Annex.Counter.Press("Métaux"));
+                yield return null;
+                Assert.IsTrue(_menu.Annex.Counter.Press("ACHETER"));
+                yield return null;
+                Assert.Less(ProgressFile.Now.Points, 700, "acheté");
+
+                // Les boutons du bas ne couvrent aucun bouton du plateau.
+                var cam = eye.GetComponent<Camera>();
+                foreach (var page in new[] { StartPage.Counter, StartPage.Bench })
+                {
+                    if (_menu.Model.Page != page) { Press(StartAction.Shop, 1); yield return new WaitForSecondsRealtime(2.5f); }
+                    var board = page == StartPage.Counter ? _menu.Annex.Counter : _menu.Annex.Bench.Screen;
+                    foreach (var b in board.GetComponentsInChildren<ScreenButton>())
+                    {
+                        var at = cam.WorldToViewportPoint(b.transform.position);
+                        Assert.IsTrue(at.x > 0f && at.x < 1f && at.y > 0f && at.y < 1f, page + " : " + b.name + " hors de l'image " + at);
+                        Assert.AreSame(b, _menu.Annex.Under(new Ray(eye.position, b.transform.position - eye.position)), page + " : " + b.name);
+                    }
+                }
+
+                Press(StartAction.Shop, 0);
+                yield return new WaitForSecondsRealtime(2.5f);
+                Press(StartAction.Dress, 1);
+                Assert.AreNotEqual(outfit, _menu.Model.Outfit);
+                Assert.AreEqual(_menu.Model.Outfit, PlayerPrefs.GetInt(VRFPS.Weapons.HolsterRig.PrefKey(SettingId.OutfitColor)), "gardé pour les parties");
+                yield return new WaitForSecondsRealtime(0.5f);
+
+                Press(StartAction.Back);
+                yield return Wait(() => Vector3.Distance(eye.position, home) < 0.05f && !_menu.Annex.Shown, 6f, "revenu, porte refermée");
+            }
+            finally
+            {
+                _menu.Model.Wear(outfit, figure);
+                PlayerPrefs.SetInt(VRFPS.Weapons.HolsterRig.PrefKey(SettingId.OutfitColor), outfit);
+                PlayerPrefs.SetInt(VRFPS.Weapons.HolsterRig.PrefKey(SettingId.Figure), figure);
+                ProgressFile.Folder = null;
             }
         }
 

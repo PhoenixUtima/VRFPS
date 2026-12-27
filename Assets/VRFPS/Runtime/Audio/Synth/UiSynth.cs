@@ -80,6 +80,41 @@ namespace VRFPS.Audio.Synth
         }
 
         /// <summary>
+        /// Tapis de l'établi : moteur grave qui monte puis retombe (dent de scie 38 → 92 → 34 Hz sous 420 Hz), une lame toutes les quelques dizaines
+        /// de millisecondes, d'autant plus serrées que le tapis va vite, et l'arrêt sec à 1,7 s.
+        /// </summary>
+        public static void Belt(float[] b, Rng r)
+        {
+            const double run = 1.7;
+            var lp = Biquad.LowPass(420);
+            double phase = 0, way = 0;
+            int slat = 0;
+            for (int i = 0; i < b.Length; i++)
+            {
+                double t = i * (double)Dsp.Dt;
+                if (t >= run) break;
+                double k = t / run, hz = k < 0.45 ? 38 + 54 * (k / 0.45) : 92 - 58 * ((k - 0.45) / 0.55);
+                phase = (phase + hz * Dsp.Dt) % 1.0;
+                float env = (float)(Math.Min(1, t / 0.12) * Math.Min(1, (run - t) / 0.3));
+                b[i] += lp.Process((float)(phase * 2 - 1) + r.Signed() * 0.25f) * env * 0.45f;
+                way += Math.Sin(Math.PI * k) * Dsp.Dt / run * Math.PI / 2; // 0 à 1
+                if ((int)(way * 16) <= slat) continue;
+                slat = (int)(way * 16);
+                MechSynth.Clack(b, t, 1.5f, 0.6f, 0.16f + 0.08f * r.Range(0f, 1f), r);
+            }
+            Dsp.AddModes(b, run, new[] { new Mode(74f, 0.07f, 1f), new Mode(190f, 0.04f, 0.5f) }, 0.9f);
+            MechSynth.Clack(b, run, 0.55f, 1.6f, 0.8f, r);
+        }
+
+        /// <summary>Jet de peinture : souffle d'air aigu, coupé net, puis le clapet.</summary>
+        public static void Spray(float[] b, Rng r)
+        {
+            Dsp.AddNoise(b, 0, 0.36, t => Dsp.AttackDecay(t, 0.015, 0.3) * (t > 0.33 ? (float)Math.Max(0, (0.36 - t) / 0.03) : 1f), r, 0.9f, Biquad.BandPass(5200, 0.6));
+            Dsp.AddNoise(b, 0, 0.05, t => Dsp.Decay(t, 0.012), r, 0.6f, Biquad.BandPass(900, 0.8));
+            MechSynth.Click(b, 0.36, 2200f, 0.4f, r);
+        }
+
+        /// <summary>
         /// Refus : son mat, deux impulsions graves (sinus 230 → 195 Hz saturé, donc presque carré, puis passe-bas 700 Hz),
         /// 35 ms chacune, à 90 ms d'intervalle.
         /// </summary>

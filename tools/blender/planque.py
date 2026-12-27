@@ -84,7 +84,8 @@ def walls():
     ATELIER.update(BASE); rng = random.Random(11); o = []
     mid = (FR + BK) / 2
     fl = bx(-4.5, 4.5, -0.2, 0.0, BK - 0.1, FR + 1.3, 'Slab', 0); o.append(fl)
-    o.append(bx(L - 0.3, RT + 0.3, 0, HI, BK - 0.3, BK, 'Brick', 0)); o.append(bx(L - 0.3, L, 0, HI, BK, FR, 'Brick', 0))
+    o += [bx(L - 0.3, -2.05, 0, HI, BK - 0.3, BK, 'Brick', 0), bx(-1.05, RT + 0.3, 0, HI, BK - 0.3, BK, 'Brick', 0), bx(-2.05, -1.05, 2.08, HI, BK - 0.3, BK, 'Brick', 0)]  # ouverture vers le magasin (annexe.py)
+    o.append(bx(L - 0.3, L, 0, HI, BK, FR, 'Brick', 0))
     sideways = lambda x0, x1: (lambda pts, a, b: side([(y, z) for z, y in pts], x0, x1, 'Brick', 1))
     R1 = lambda z: min(HI, HI - max(0, z - 0.9) * 0.55)
     # side() : contour (z, y) ; voir atelier
@@ -280,7 +281,7 @@ def terminal_():
     for x, r in ((-0.3, 0.015), (-0.2, 0.011), (0.34, 0.015)):
         o.append(tube([(x, 0.33, 0.16), (x + 0.01, 0.55, 0.165), (x - 0.012, 0.85, 0.19), (x, 1.12, 0.20), (x + 0.004, 1.40, 0.20)], r, 'cable', 10)); o.append(lathe([(0.348, 0), (0.348, r * 1.9), (0.366, r * 1.9), (0.374, r * 1.4), (0.390, r * 1.3), (0.390, 0)], (x, 0, 0.16), 'y', 16, 'zinc'))
     for x in (-0.40, 0.40): o.append(bx(x - 0.03, x + 0.03, -0.47, -0.40, 0.05, 0.25, 'zinc', 0.004))
-    return put(o, (-0.95, 1.5, BK + 0.25), (0, 180, 0))
+    return put(o, (-0.36, 1.5, BK + 0.25), (0, 180, 0))  # entre la porte du magasin et celle de sortie
 
 
 def door_():

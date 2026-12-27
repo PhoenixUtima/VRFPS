@@ -25,9 +25,7 @@ namespace VRFPS.EditorTools
             float x = Width * 0.5f, z = Depth * 0.5f, top = RangeDecor.PadTop;
             const float thick = 0.12f;
             const int green = 0, wood = 1, metal = 2, lamp = 3, concrete = 4, brick = 5;
-            var mats = new[] { Materials.SteelGreen, Materials.Wood, Materials.GunPolymer, Materials.Get("ShopLamp", new Color(1f, 0.93f, 0.80f), emissive: true), Materials.Concrete,
-                Materials.Textured("MenuBrick", "Brick", 1.25f, new Color(0.8f, 0.8f, 0.8f)), Materials.Textured("ShopPlaster", "PlasterWorn", 2f, new Color(0.62f, 0.60f, 0.55f), normalScale: 0.5f) };
-
+            var mats = Stuff;
             var k = new MeshKit();
             k.Box(concrete, new Vector3(0f, top - 0.1f, 0.75f), new Vector3(Width + 0.3f, 0.2f, Depth + 1.5f), 0.02f); // dalle, jusqu'au pas de tir
             void Wall(string name, Vector3 center, Vector3 size)
@@ -59,12 +57,6 @@ namespace VRFPS.EditorTools
             // Comptoir, au fond.
             k.Box(wood, new Vector3(0f, 0.98f, -z + 0.75f), new Vector3(3.4f, 0.05f, 0.62f), 0.008f);
             k.Box(green, new Vector3(0f, 0.48f, -z + 0.72f), new Vector3(3.3f, 0.94f, 0.5f), 0.01f);
-            // Établi de peinture, à gauche en entrant (+x).
-            k.Box(wood, new Vector3(x - 0.42f, 0.88f, -0.2f), new Vector3(0.7f, 0.06f, 2.3f), 0.008f);
-            foreach (float leg in new[] { -1.25f, 0.85f }) k.Box(metal, new Vector3(x - 0.42f, 0.43f, leg), new Vector3(0.6f, 0.86f, 0.06f), 0.006f);
-            k.Cylinder(metal, new Vector3(x - 0.52f, 0f, -0.2f), Quaternion.Euler(-90f, 0f, 0f), 0.17f, 0.91f, 0.935f, 0.004f); // plateau tournant
-            var cans = new[] { green, metal, wood, green, metal };
-            for (int i = 0; i < cans.Length; i++) k.Cylinder(cans[i], new Vector3(x - 0.22f, 0f, -1.2f + (i > 2 ? 1.72f : 0f) + i * 0.11f), Quaternion.Euler(-90f, 0f, 0f), 0.035f, 0.91f, 1.1f, 0.006f, 16); // bombes
             // Étagères de caisses, de part et d'autre du comptoir.
             foreach (int s in new[] { -1, 1 })
                 for (int shelf = 0; shelf < 3; shelf++)
@@ -92,46 +84,25 @@ namespace VRFPS.EditorTools
 
             Solid(root, "Dalle", new Vector3(0f, top - 0.1f, 0.75f), new Vector3(Width + 0.3f, 0.2f, Depth + 1.5f));
             Solid(root, "Comptoir", new Vector3(0f, 0.5f, -z + 0.74f), new Vector3(3.4f, 1f, 0.62f));
-            Solid(root, "Etabli", new Vector3(x - 0.42f, 0.455f, -0.2f), new Vector3(0.7f, 0.91f, 2.3f));
+            const float line = 0.25f; // établi de peinture, à gauche en entrant (+x) : milieu le long du mur
+            Solid(root, "Etabli", new Vector3(x - 0.40f, 0.85f, line), new Vector3(0.68f, 1.7f, 3.66f));
             foreach (int s in new[] { -1, 1 }) Solid(root, "Etagere", new Vector3(s * (x - 1.15f), 1f, -z + 0.3f), new Vector3(1.5f, 2f, 0.45f));
 
             // Écrans : l'objet regarde là où regarde le joueur.
             room.TableModel = CounterModel();
-            var table = (GameObject)PrefabUtility.InstantiatePrefab(room.TableModel.gameObject, root);
-            table.name = "Plateau";
-            room.Table = table.GetComponent<CounterBoard>();
-            room.Table.Sides.SetActive(false);
-            room.Table.Stamp.gameObject.SetActive(false);
-            const float tilt = 38f, big = 1.15f; // penché vers le client, comme un étal
-            float rise = 0.475f * big * Mathf.Sin(tilt * Mathf.Deg2Rad);
-            table.transform.localPosition = new Vector3(0f, 1.015f + rise + 0.075f * big * Mathf.Cos(tilt * Mathf.Deg2Rad), -z + 0.60f);
-            table.transform.localRotation = Quaternion.LookRotation(Vector3.back) * Quaternion.Euler(90f - tilt, 0f, 0f);
-            table.transform.localScale = Vector3.one * big;
-            room.Bench = Frame(root, "EcranEtabli", new Vector3(x - 0.13f, 1.98f, -0.2f), Vector3.right);
+            room.BenchModel = BenchModel();
+            Transform Spot(string name) { var t = new GameObject(name).transform; t.SetParent(root, false); return t; }
+            var table = room.TablePlace = Spot("Plateau");
+            Lean(table, new Vector3(0f, 1.005f, -z + 0.60f), Vector3.back);
+            var bench = room.BenchPlace = Spot("Chaine"); // hauteur et inclinaison : tools/blender/etabli.py, foot()
+            Stand(bench, new Vector3(x - 0.66f, 0f, line), Vector3.right);
             room.Dress = Frame(root, "EcranTenue", new Vector3(gx, 1.45f, gz - gw * 0.5f - 0.52f), Vector3.left);
-            room.Stand = new GameObject("Tournant").transform;
-            room.Stand.SetParent(root, false);
-            room.Stand.localPosition = new Vector3(x - 0.52f, 1.14f, -0.2f);
             room.Entry = new GameObject("Entree").transform;
             room.Entry.SetParent(root, false);
             room.Entry.localPosition = new Vector3(0f, 0f, 1.9f);
             room.Entry.localRotation = Quaternion.Euler(0f, 180f, 0f);
 
-            var glass = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            glass.name = "Glace";
-            Object.DestroyImmediate(glass.GetComponent<Collider>());
-            glass.transform.SetParent(root, false);
-            glass.transform.localPosition = new Vector3(gx + 0.012f, gy, gz);
-            glass.transform.localRotation = Quaternion.LookRotation(Vector3.left);
-            glass.transform.localScale = new Vector3(gw, gh, 1f);
-            var face = glass.GetComponent<MeshRenderer>();
-            var mirror = Materials.WithShader("ShopMirror", "Universal Render Pipeline/Unlit");
-            mirror.SetColor("_BaseColor", new Color(0.9f, 0.93f, 0.92f));
-            face.sharedMaterial = mirror;
-            face.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var m = glass.AddComponent<ShopMirror>();
-            m.Glass = face;
-            m.Size = new Vector2(gw, gh);
+            Glass(root, new Vector3(gx + 0.012f, gy, gz), Vector3.left, new Vector2(gw, gh));
 
             var sign = new GameObject("Enseigne").AddComponent<TextMeshPro>();
             sign.transform.SetParent(root, false);
@@ -152,15 +123,58 @@ namespace VRFPS.EditorTools
                 l.transform.localPosition = new Vector3(s * 2.2f, Height - 0.5f, -0.4f);
                 l.type = LightType.Point;
                 l.range = 7f;
-                l.intensity = 7f;
+                l.intensity = 3f; // plus : les couleurs du comptoir et de l’établi brûlent
                 l.color = new Color(1f, 0.93f, 0.80f);
                 l.shadows = LightShadows.None;
                 l.gameObject.AddComponent<UniversalAdditionalLightData>();
             }
         }
 
+        /// <summary>Matières des murs du magasin, dans l'ordre d'auvent.py (ORDER).</summary>
+        public static Material[] Stuff => new[]
+        {
+            Materials.SteelGreen, Materials.Wood, Materials.GunPolymer, Materials.Get("ShopLamp", new Color(1f, 0.93f, 0.80f), emissive: true), Materials.Concrete,
+            Materials.Textured("MenuBrick", "Brick", 1.25f, new Color(0.8f, 0.8f, 0.8f)), Materials.Textured("ShopPlaster", "PlasterWorn", 2f, new Color(0.62f, 0.60f, 0.55f), normalScale: 0.5f),
+        };
+
+        /// <summary>Place du plateau du comptoir, penché vers le client comme un étal. on : milieu, sur le dessus du comptoir ; back : vers le mur.</summary>
+        public static void Lean(Transform t, Vector3 on, Vector3 back)
+        {
+            const float tilt = 38f, big = 1.15f;
+            t.localPosition = on + Vector3.up * (0.010f + 0.475f * big * Mathf.Sin(tilt * Mathf.Deg2Rad) + 0.075f * big * Mathf.Cos(tilt * Mathf.Deg2Rad));
+            t.localRotation = Quaternion.LookRotation(back) * Quaternion.Euler(90f - tilt, 0f, 0f);
+            t.localScale = Vector3.one * big;
+        }
+
+        /// <summary>Place de l'établi, debout sur le sol ; hauteur et inclinaison de tools/blender/etabli.py, foot().</summary>
+        public static void Stand(Transform t, Vector3 floor, Vector3 back)
+        {
+            t.localPosition = floor + Vector3.up * 1.30f;
+            t.localRotation = Quaternion.LookRotation(back) * Quaternion.Euler(24f, 0f, 0f);
+        }
+
+        public static ShopMirror Glass(Transform root, Vector3 at, Vector3 back, Vector2 size)
+        {
+            var glass = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            glass.name = "Glace";
+            Object.DestroyImmediate(glass.GetComponent<Collider>());
+            glass.transform.SetParent(root, false);
+            glass.transform.localPosition = at;
+            glass.transform.localRotation = Quaternion.LookRotation(back);
+            glass.transform.localScale = new Vector3(size.x, size.y, 1f);
+            var face = glass.GetComponent<MeshRenderer>();
+            var mirror = Materials.WithShader("ShopMirror", "Universal Render Pipeline/Unlit");
+            mirror.SetColor("_BaseColor", new Color(0.9f, 0.93f, 0.92f));
+            face.sharedMaterial = mirror;
+            face.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var m = glass.AddComponent<ShopMirror>();
+            m.Glass = face;
+            m.Size = size;
+            return m;
+        }
+
         /// <summary>Plateau du comptoir : le bois, les afficheurs et les pots de tools/blender/comptoir.py, les objets du jeu et les tissus posés dessus.</summary>
-        static CounterBoard CounterModel()
+        public static CounterBoard CounterModel()
         {
             const string path = "Assets/VRFPS/Prefabs/ShopCounter.prefab";
             var root = new GameObject("ShopCounter");
@@ -211,6 +225,56 @@ namespace VRFPS.EditorTools
             return made.GetComponent<CounterBoard>();
         }
 
+        /// <summary>Établi de peinture : la machine de tools/blender/etabli.py, les plaques de motifs, et les armes qu'elle montre.</summary>
+        public static BenchBoard BenchModel()
+        {
+            const string path = "Assets/VRFPS/Prefabs/ShopBench.prefab";
+            var root = new GameObject("ShopBench");
+            var board = root.AddComponent<BenchBoard>();
+            board.Segments = Materials.WithShader("ShopSegments", "VRFPS/Segments");
+            board.Panel = AssetDatabase.LoadAssetAtPath<Material>("Assets/VRFPS/Materials/MenuPanel.mat");
+            board.Laser = Materials.WithShader("ShopLaser", "VRFPS/ZoneLaser");
+            board.Shadow = Materials.WithShader("ShopShadow", "VRFPS/FlatShadow");
+            board.Weapons = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.BotPath).GetComponent<VRFPS.Combat.Bot>().WeaponPrefabs;
+            GameObject Piece(string mesh, string name)
+            {
+                if (!BlenderModels.TryLoad($"{RangeDecor.MeshDir}/{mesh}.asset", out var m, out var look)) throw new System.Exception("Modèle absent : " + mesh);
+                return RangeDecor.Place(name, root.transform, m, new[] { look }, Vector3.zero, Quaternion.identity);
+            }
+            Piece("ShopBench", "Machine");
+            board.Slats = Piece("ShopBenchBelt", "Tapis").transform;
+            board.Slats.localPosition = new Vector3(0f, 0.218f, 0f);
+            board.Lid = Piece("ShopBenchLid", "Couvercle");
+            board.Sides = Piece("ShopBenchSides", "Tunnels");
+            board.Foot = Piece("ShopBenchFoot", "Bati");
+            foreach (var r in root.GetComponentsInChildren<Renderer>()) GameObjectUtility.SetStaticEditorFlags(r.gameObject, 0); // tout l'établi bouge un peu
+            RangeDecor.Place("Motifs", root.transform, Plates(), new[] { AssetDatabase.LoadAssetAtPath<Material>("Assets/VRFPS/Materials/ShopCloth.mat") }, Vector3.zero, Quaternion.identity);
+            var made = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            return made.GetComponent<BenchBoard>();
+        }
+
+        /// <summary>Motifs peints sur les plaques de l'établi ; la première, unie, reste nue.</summary>
+        static Mesh Plates()
+        {
+            var at = new System.Collections.Generic.List<Vector3>();
+            var uv = new System.Collections.Generic.List<Vector2>();
+            var tris = new System.Collections.Generic.List<int>();
+            for (int n = 1; n < 6; n++)
+            {
+                float x = 1085f + n % 3 * 168f + 3f, y = 594f + n / 3 * 98f + 3f;
+                int first = at.Count;
+                for (int i = 0; i < 4; i++)
+                {
+                    float u = i == 1 || i == 2 ? 1f : 0f, v = i > 1 ? 1f : 0f;
+                    at.Add(new Vector3((x + u * 148f - 800f) * 0.001f, (450f - y - (1f - v) * 80f) * 0.001f, -0.0494f));
+                    uv.Add(new Vector2((n - 1 + 0.02f + 0.96f * u) / 5f, v));
+                }
+                tris.AddRange(new[] { first, first + 2, first + 1, first, first + 3, first + 2 });
+            }
+            return Kept("ShopPlates", at, uv, tris);
+        }
+
         static Mesh Cloths()
         {
             const int nx = 12, ny = 8;
@@ -237,7 +301,12 @@ namespace VRFPS.EditorTools
                         tris.AddRange(new[] { p, p + nx + 1, p + 1, p + 1, p + nx + 1, p + nx + 2 });
                     }
             }
-            const string path = RangeDecor.MeshDir + "/ShopCloths.asset";
+            return Kept("ShopCloths", at, uv, tris);
+        }
+
+        static Mesh Kept(string name, System.Collections.Generic.List<Vector3> at, System.Collections.Generic.List<Vector2> uv, System.Collections.Generic.List<int> tris)
+        {
+            string path = $"{RangeDecor.MeshDir}/{name}.asset";
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (!mesh) AssetDatabase.CreateAsset(mesh = new Mesh(), path);
             mesh.Clear();

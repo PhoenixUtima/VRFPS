@@ -3,13 +3,13 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit }
+    public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit, Mirror, Bench, Counter }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training, Dress }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
-    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Shop, Training }
+    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Training }
 
     /// <summary>Un texte ou un bouton du panneau (m, panneau centré sur zéro).</summary>
     public readonly struct StartItem
@@ -78,6 +78,17 @@ namespace VRFPS.Core
         public int Listening { get; private set; } = -1;
         /// <summary>Touche reçue, ou renoncé.</summary>
         public void StopListening() { Listening = -1; Layout(); }
+
+        /// <summary>Tenue et silhouette du joueur (<see cref="SettingId.OutfitColor"/>, <see cref="SettingId.Figure"/>), les mêmes que dans la partie.</summary>
+        public int Outfit { get; private set; }
+        public int Figure { get; private set; }
+        public void Wear(int outfit, int figure) { Outfit = SessionRules.Clamp(SettingId.OutfitColor, outfit); Figure = SessionRules.Clamp(SettingId.Figure, figure); Layout(); }
+
+        /// <summary>Endroits du magasin, dans l'ordre où ils se suivent dans la pièce.</summary>
+        public static readonly StartPage[] ShopPages = { StartPage.Mirror, StartPage.Bench, StartPage.Counter };
+        static readonly string[] ShopNames = { "Glace", "Établi", "Comptoir" };
+        public static bool InShop(StartPage page) => System.Array.IndexOf(ShopPages, page) >= 0;
+        public void OpenShop(int place) => Go(ShopPages[Mathf.Clamp(place, 0, ShopPages.Length - 1)]);
 
         /// <summary>Version plus récente trouvée, à installer ; null : aucune connue.</summary>
         public string Update { get; private set; }
@@ -156,7 +167,11 @@ namespace VRFPS.Core
                 case StartAction.OpenJoin: Go(StartPage.Join); break;
                 case StartAction.Back: Go(Page == StartPage.Controls ? StartPage.Settings : StartPage.Home); break;
                 case StartAction.Quit: return StartOrder.Quit;
-                case StartAction.Shop: return StartOrder.Shop;
+                case StartAction.Shop: OpenShop(it.Index); break;
+                case StartAction.Dress:
+                    if (System.Math.Abs(it.Index) == 1) Wear(Turn(SettingId.OutfitColor, Outfit, it.Index), Figure);
+                    else Wear(Outfit, Turn(SettingId.Figure, Figure, it.Index / 2));
+                    return StartOrder.Settings;
                 case StartAction.Training: return StartOrder.Training;
                 case StartAction.Headset: return StartOrder.Headset;
                 case StartAction.Keyboard: return StartOrder.Keyboard;
@@ -210,6 +225,13 @@ namespace VRFPS.Core
             return StartOrder.None;
         }
 
+        /// <summary>Choix suivant ; après le dernier, le premier.</summary>
+        static int Turn(SettingId id, int now, int step)
+        {
+            int next = SessionRules.Clamp(id, now + step);
+            return next != now ? next : SessionRules.Clamp(id, step > 0 ? 0 : 99);
+        }
+
         StartOrder Adjust(MenuChoices c)
         {
             Remember(c);
@@ -256,7 +278,8 @@ namespace VRFPS.Core
                     Row(StartAction.OpenJoin, "Rejoindre");
                     Row(StartAction.Range, "Stand de tir");
                     if (!InHeadset) Row(StartAction.Training, "Entraînement", Newcomer);
-                    Row(StartAction.Shop, "Magasin");
+                    Button(StartAction.Shop, "Magasin", _middle, y, 1.1f, 0.094f, 0.72f, ShopPages.Length - 1);
+                    y -= 0.097f;
                     y -= 0.002f;
                     Button(StartAction.OpenSettings, "Réglages", _middle, y + 0.012f, 1.1f, 0.072f, 0.46f);
                     Button(StartAction.OpenUpdate, Update == null ? "Mise à jour" : "Mise à jour prête : " + Update, _middle, y - 0.062f, 1.1f, 0.072f, 0.46f, selected: Update != null);
@@ -274,6 +297,7 @@ namespace VRFPS.Core
                     Line(StartAction.Back, "Rester", -0.23f);
                     break;
                 case StartPage.Create: LayoutCreate(); break;
+                case StartPage.Mirror: case StartPage.Bench: case StartPage.Counter: LayoutShop(); break;
                 case StartPage.Join: LayoutJoin(); break;
                 case StartPage.Settings: LayoutSettings(); break;
                 case StartPage.Controls: LayoutControls(); break;
@@ -296,6 +320,25 @@ namespace VRFPS.Core
 
         /// <summary>Taille d'une photo de carte, légende comprise.</summary>
         public static readonly Vector2 PhotoSize = new Vector2(0.255f, 0.225f);
+
+        /// <summary>Magasin : tout en bas, les trois endroits et le retour ; devant la glace, la tenue sur le côté.</summary>
+        void LayoutShop()
+        {
+            const float low = -0.475f, h = 0.078f;
+            for (int i = 0; i < ShopPages.Length; i++)
+                Button(StartAction.Shop, ShopNames[i], -0.555f + i * 0.37f, low, 0.35f, h, 0.46f, i, Page == ShopPages[i], Page != ShopPages[i]);
+            Button(StartAction.Back, "Retour", 0.555f, low, 0.35f, h, 0.46f);
+            if (Page != StartPage.Mirror) return;
+            const float x = -0.56f;
+            void Row(string words, int step, float y)
+            {
+                Button(StartAction.Dress, "<", x - 0.235f, y, 0.08f, 0.10f, 0.6f, -step);
+                Button(StartAction.Dress, words, x, y, 0.38f, 0.10f, 0.40f, step); // sur le mot : le suivant
+                Button(StartAction.Dress, ">", x + 0.235f, y, 0.08f, 0.10f, 0.6f, step);
+            }
+            Row(SessionRules.Label(SettingId.OutfitColor) + " : " + SessionRules.Format(SettingId.OutfitColor, Outfit), 1, 0.08f);
+            Row(SessionRules.Label(SettingId.Figure) + " : " + SessionRules.Format(SettingId.Figure, Figure), 2, -0.05f);
+        }
 
         void LayoutCreate()
         {

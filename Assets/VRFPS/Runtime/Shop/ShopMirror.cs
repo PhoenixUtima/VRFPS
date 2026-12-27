@@ -24,6 +24,9 @@ namespace VRFPS.Shop
         PlayerBody _body;
         static readonly int BaseMap = Shader.PropertyToID("_BaseMap"), BaseMapPlace = Shader.PropertyToID("_BaseMap_ST");
 
+        /// <summary>Sans joueur en partie (accueil) : montre celui qu'on se voit être, puis le cache, le temps de l'image de la glace.</summary>
+        public System.Action<bool> Reveal;
+
         /// <summary>Une image vient d'être demandée (essais).</summary>
         public bool Working => _camera && _camera.enabled;
 
@@ -64,7 +67,7 @@ namespace VRFPS.Shop
         void LateUpdate()
         {
             var eye = Camera.main;
-            if (!eye || !PlayerAvatar.Local) { if (_camera) _camera.enabled = false; return; }
+            if (!eye || !PlayerAvatar.Local && Reveal == null) { if (_camera) _camera.enabled = false; return; }
             var at = eye.transform.position;
             var glass = Glass.transform;
             // Le verre regarde vers −z : l'œil doit être de ce côté.
@@ -73,7 +76,7 @@ namespace VRFPS.Shop
             if (on && !_camera) Prepare(eye);
             if (_camera) _camera.enabled = on;
             if (!on) return;
-            if (!_body) _body = PlayerAvatar.Local.GetComponent<PlayerBody>();
+            if (!_body && PlayerAvatar.Local) _body = PlayerAvatar.Local.GetComponent<PlayerBody>();
             // Œil derrière le verre, tourné vers la pièce ; l'image s'arrête juste aux bords du verre.
             _camera.transform.SetPositionAndRotation(glass.position + glass.rotation * new Vector3(local.x, local.y, -local.z), glass.rotation * Quaternion.Euler(0f, 180f, 0f));
             float near = -local.z, far = near + 60f;
@@ -86,12 +89,14 @@ namespace VRFPS.Shop
 
         void Begin(ScriptableRenderContext context, Camera camera)
         {
-            if (camera == _camera && _body) _body.InMirror(true);
+            if (camera != _camera) return;
+            if (Reveal != null) Reveal(true); else if (_body) _body.InMirror(true);
         }
 
         void End(ScriptableRenderContext context, Camera camera)
         {
-            if (camera == _camera && _body) _body.InMirror(false);
+            if (camera != _camera) return;
+            if (Reveal != null) Reveal(false); else if (_body) _body.InMirror(false);
         }
 
         void OnDestroy()

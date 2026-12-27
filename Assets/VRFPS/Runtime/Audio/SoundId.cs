@@ -31,6 +31,8 @@ namespace VRFPS.Audio
 
         // Comptoir du magasin.
         Stamp = 90, TicketPrint = 91,
+        // Établi de peinture : tapis qui avance, jet de peinture, cuve fermée.
+        BeltRun = 92, PaintSpray = 93, TankShut = 94,
 
         // Ambiance.
         WindLoop = 60, BirdCall = 61, FootstepGravel = 62,

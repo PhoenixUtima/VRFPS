@@ -585,7 +585,7 @@ namespace VRFPS.EditorTools
     {
         public override uint GetVersion() => 9;
 
-        static readonly string[] Held = { "Pistol", "Rifle", "Carbine", "Smg", "Shotgun", "Sniper", "Dmr", "Chargeur_", "Viseur_", "Main_", "Equip_", "Matiere_", "Stand_Comptoir" };
+        static readonly string[] Held = { "Pistol", "Rifle", "Carbine", "Smg", "Shotgun", "Sniper", "Dmr", "Chargeur_", "Viseur_", "Main_", "Equip_", "Matiere_", "Stand_Comptoir", "Stand_Etabli" };
 
         void OnPreprocessTexture()
         {

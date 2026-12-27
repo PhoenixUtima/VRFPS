@@ -40,6 +40,13 @@ namespace VRFPS.Shop
             return b;
         }
 
+        /// <summary>Enlève une place posée par <see cref="Zone"/>.</summary>
+        public void Drop(ScreenButton b)
+        {
+            _zones.RemoveAll(z => z.button == b);
+            if (b) Destroy(b.gameObject);
+        }
+
         /// <summary>Matière à détruire avec l'écran.</summary>
         public void Own(Material m) => _owned.Add(m);
 

@@ -16,19 +16,18 @@ namespace VRFPS.Shop
     /// </summary>
     public sealed partial class ShopRoom : MonoBehaviour
     {
-        public static readonly Vector2 CounterSize = new Vector2(CounterBoard.Across, CounterBoard.Down) * 0.001f, BenchSize = new Vector2(1.8f, 1.2f), DressSize = new Vector2(0.72f, 0.95f);
-        /// <summary>Plus loin (m) : écrans figés, arme immobile.</summary>
-        const float Near = 9f;
-        public const float ShownScale = 1.5f;
+        public static readonly Vector2 CounterSize = new Vector2(CounterBoard.Across, CounterBoard.Down) * 0.001f, DressSize = new Vector2(0.72f, 0.95f);
+        /// <summary>Plus loin (m) : écrans figés, plateaux pas encore montés.</summary>
+        const float Near = 13f;
 
         public Material Panel;
         [Tooltip("Gardé ici pour que le shader de la peinture parte avec le jeu.")]
         public Material Paint;
-        public GameObject Bench, Dress;
-        [Tooltip("Plateau posé sur le comptoir, et son modèle pour la page à plat.")]
-        public CounterBoard Table, TableModel;
-        [Tooltip("Où tourne l'arme à peindre.")]
-        public Transform Stand;
+        public GameObject Dress;
+        [Tooltip("Plateau du comptoir et établi de peinture : modèles, et leur place dans la pièce.")]
+        public CounterBoard TableModel;
+        public BenchBoard BenchModel;
+        public Transform TablePlace, BenchPlace;
         [Tooltip("Place du joueur venu du menu, tourné vers le comptoir.")]
         public Transform Entry;
 
@@ -39,13 +38,9 @@ namespace VRFPS.Shop
         public ShopScreen BenchScreen { get; private set; }
         public ShopScreen DressScreen { get; private set; }
 
-        WeaponId _weapon = WeaponId.Rifle;
-        PaintZone _zone = PaintZone.Body;
-        /// <summary>Peinture essayée, pas encore à lui.</summary>
-        PaintJob? _trial;
-        string _asked, _said = "";
-        float _askedAt, _saidAt, _next;
-        WeaponView _view;
+        /// <summary>L'établi de la pièce, une fois monté.</summary>
+        public BenchBoard Bench { get; private set; }
+        float _next;
 
         static Progress Mine => ProgressFile.Now;
         static readonly Color Soft = new Color(0.62f, 0.61f, 0.58f);
@@ -63,11 +58,8 @@ namespace VRFPS.Shop
             var me = PlayerAvatar.Local;
             if (!me || !me.Head || (me.Head.position - transform.position).sqrMagnitude > Near * Near) return;
             if (!CounterScreen) Build();
-            if (OpenOnArrival && !LoadingScreen.Covering && FlatMenu.Current) { OpenOnArrival = false; OpenFlat(FirstPage, true); }
-            if (_view) _view.transform.parent.Rotate(0f, 22f * Time.deltaTime, 0f, Space.Self);
             if (Time.time < _next) return;
             _next = Time.time + 0.25f;
-            if (_asked != null && Time.time - _askedAt > 6f) _asked = null;
             Refresh();
         }
 
@@ -80,79 +72,20 @@ namespace VRFPS.Shop
             foreach (var s in _flat) if (s) s.Refresh();
         }
 
-        // ---------- Achats ----------
-
-        void Say(string s) { _said = s; _saidAt = Time.time; }
-        string Said => Time.time - _saidAt < 6f ? _said : "";
         static string Points(int n) => n + (n > 1 ? " points" : " point");
-
-        /// <summary>Deux appuis : le premier demande, le second achète. Vrai : c'est à lui.</summary>
-        bool Buy(Goods g)
-        {
-            if (ShopRules.Has(Mine, g)) return true;
-            int price = ShopRules.PriceOf(Mine, g);
-            if (Mine.Points < price)
-            {
-                Say($"{g.Name} : il te manque {Points(price - Mine.Points)}");
-                return false;
-            }
-            if (_asked != g.Id)
-            {
-                (_asked, _askedAt) = (g.Id, Time.time);
-                Say($"{g.Name} : appuie encore pour l'acheter");
-                return false;
-            }
-            _asked = null;
-            if (!ProgressFile.Do(p => p.Buy(g.Id, price))) return false;
-            Say(g.Name + " : en usine");
-            Sfx.Play2D(SoundId.MenuSelect);
-            return true;
-        }
 
         // ---------- Écrans ----------
 
         void Build()
         {
-            CounterScreen = Table.Fill(false, null);
-            BuildBench();
+            CounterScreen = Instantiate(TableModel, TablePlace, false).Fill(false, null);
+            Bench = Instantiate(BenchModel, BenchPlace, false);
+            BenchScreen = Bench.Fill(false, null);
             BuildDress();
             CounterScreen.GetComponent<PointerScreen>().Flat = () => OpenFlat(ShopPage.Goods);
             BenchScreen.GetComponent<PointerScreen>().Flat = () => OpenFlat(ShopPage.Paint);
             DressScreen.GetComponent<PointerScreen>().Flat = () => OpenFlat(ShopPage.Dress);
-            ShowWeapon();
             Refresh();
-        }
-
-        void BuildBench()
-        {
-            var s = BenchScreen = ShopScreen.On(Bench, BenchSize, Panel);
-            float x = BenchSize.x * 0.5f, y = BenchSize.y * 0.5f;
-            s.Add(new Vector2(-x + 0.13f, y - 0.11f), new Vector2(0.18f, 0.13f), 0.8f, () => "<", () => false, () => Next(-1));
-            s.Add(new Vector2(x - 0.13f, y - 0.11f), new Vector2(0.18f, 0.13f), 0.8f, () => ">", () => false, () => Next(1));
-            s.Words(new Vector2(0f, y - 0.11f), new Vector2(1.25f, 0.13f), 0.85f, () => WeaponCatalog.Get(_weapon).DisplayName, PanelKit.Accent, style: FontStyles.Bold);
-            float wide = (BenchSize.x - 0.06f) / PaintJob.Zones;
-            for (int z = 0; z < PaintJob.Zones; z++)
-            {
-                var zone = (PaintZone)z;
-                s.Add(new Vector2(-x + 0.03f + (z + 0.5f) * wide, y - 0.29f), new Vector2(wide - 0.015f, 0.12f), 0.5f, () => ShopRules.ZoneName(zone), () => _zone == zone, () => _zone = zone);
-            }
-            // Teintes : une case de sa couleur, la choisie marquée ; pas encore à lui : son prix se demande en appuyant.
-            const int across = 10;
-            for (int c = 0; c < ShopRules.ColorCount; c++)
-            {
-                int color = c;
-                s.Add(new Vector2(-x + 0.115f + c % across * 0.1745f, y - 0.455f - c / across * 0.15f), new Vector2(0.165f, 0.135f), 0.36f,
-                    () => (Job.Color(_zone) == color ? "●" : color == 0 ? "origine" : "") + (ShopRules.HasColor(Mine, color) ? "" : "+"),
-                    () => Job.Color(_zone) == color, () => Try(color, color == 0 ? 0 : Job.Pattern(_zone)), () => color == 0 ? PanelKit.ButtonOn : ShopRules.ColorOf(color));
-            }
-            for (int n = 0; n < ShopRules.PatternCount; n++)
-            {
-                int pattern = n;
-                s.Add(new Vector2(-x + 0.1725f + n * 0.291f, y - 0.785f), new Vector2(0.28f, 0.12f), 0.48f, () => ShopRules.PatternName(pattern) + (ShopRules.HasPattern(Mine, pattern) ? "" : " +"),
-                    () => Job.Pattern(_zone) == pattern && Job.Color(_zone) != 0, () => Try(Mathf.Max(Job.Color(_zone), 1), pattern));
-            }
-            s.Words(new Vector2(0f, y - 0.925f), new Vector2(BenchSize.x - 0.1f, 0.08f), 0.5f, () => Said != "" ? Said : ShopRules.ColorName(Job.Color(_zone)) + "   ·   tu as " + Points(Mine.Points), PanelKit.TextOn);
-            s.Add(new Vector2(0f, -y + 0.1f), new Vector2(0.8f, 0.12f), 0.5f, () => "Rendre d'origine", () => false, () => { _trial = null; Keep(default); });
         }
 
         void BuildDress()
@@ -180,68 +113,6 @@ namespace VRFPS.Shop
             int now = rig.Personal(id), next = SessionRules.Clamp(id, now + step);
             if (next == now) next = SessionRules.Clamp(id, step > 0 ? 0 : 99); // fait le tour
             rig.SetPersonal(id, next);
-        }
-
-        // ---------- Établi ----------
-
-        public WeaponId Weapon => _weapon;
-        PaintJob Job => _trial ?? Mine.Paint(_weapon.ToString());
-
-        void Next(int step)
-        {
-            int n = Enum.GetValues(typeof(WeaponId)).Length;
-            _weapon = (WeaponId)(((int)_weapon + step + n) % n);
-            _trial = null;
-            _asked = null;
-            ShowWeapon();
-        }
-
-        /// <summary>Montre tout de suite ; gardé seulement si la teinte et le motif sont à lui.</summary>
-        void Try(int color, int pattern)
-        {
-            var job = Job.With(_zone, color, pattern);
-            _trial = job;
-            Coat(job);
-            foreach (var g in ShopRules.All)
-            {
-                bool wanted = g.Kind == GoodsKind.Color && !ShopRules.HasColor(Mine, color) && color == g.What
-                    || g.Kind == GoodsKind.Pattern && !ShopRules.HasPattern(Mine, pattern) && pattern == g.What;
-                if (wanted && !Buy(g))
-                {
-                    if (_asked == g.Id) Say($"{g.Name}, {Points(ShopRules.PriceOf(Mine, g))} : appuie encore pour acheter");
-                    return;
-                }
-            }
-            for (int z = 0; z < PaintJob.Zones; z++) // une autre zone essayée sans l'acheter n'est pas gardée
-                if (!ShopRules.HasColor(Mine, job.Color((PaintZone)z)) || !ShopRules.HasPattern(Mine, job.Pattern((PaintZone)z)))
-                {
-                    var kept = Mine.Paint(_weapon.ToString());
-                    job = job.With((PaintZone)z, kept.Color((PaintZone)z), kept.Pattern((PaintZone)z));
-                }
-            Keep(job);
-        }
-
-        void Keep(PaintJob job)
-        {
-            _trial = null;
-            ProgressFile.Do(p => { p.SetPaint(_weapon.ToString(), job); return true; });
-            Coat(job);
-        }
-
-        void ShowWeapon()
-        {
-            if (_view) Destroy(_view.transform.parent.gameObject);
-            _view = null;
-            ShowFlatWeapon();
-            if (!PlayerAvatar.Local || !PlayerAvatar.Local.TryGetComponent(out WeaponRig rig) || (int)_weapon >= rig.Prefabs.Length || !rig.Prefabs[(int)_weapon]) return;
-            var turn = new GameObject("Arme à peindre").transform;
-            turn.SetParent(Stand, false);
-            turn.localRotation = Quaternion.Euler(0f, 90f, 0f);
-            _view = WeaponDisplay.BuildCopy(rig.Prefabs[(int)_weapon], null, default, turn, false);
-            var box = WeaponDisplay.LocalBounds(_view);
-            _view.transform.localPosition = -box.center;
-            turn.localScale = Vector3.one * Mathf.Min(ShownScale, 1.15f / box.size.z); // les longues tiennent sur l'établi
-            PaintCoat.Set(_view, Job);
         }
     }
 }

@@ -16,35 +16,29 @@ namespace VRFPS.Shop
     public enum ShopPage : byte { Goods, Paint, Dress }
 
     /// <summary>
-    /// Magasin au clavier et au téléphone : une page qu'on clique, l'arme ou le combattant à côté, qu'on tourne en glissant. Mêmes achats et
+    /// Magasin au clavier et au téléphone : une page qu'on clique, le comptoir ou l'établi sur tout l'écran, le combattant à côté, qu'on tourne en glissant. Mêmes achats et
     /// mêmes règles que les écrans de la pièce.
     /// </summary>
     public sealed partial class ShopRoom
     {
-        /// <summary>Venu du menu : la page s'ouvre toute seule en arrivant.</summary>
-        public static bool OpenOnArrival;
-        public static ShopPage FirstPage;
-
         const float Gap = 0.02f, BarHeight = 0.105f, Top = 0.365f, Bottom = -0.485f;
         static readonly string[] PageNames = { "ÉQUIPEMENT", "PEINTURE", "TENUE" };
 
         ShopPage _page;
-        bool _tabs;
         readonly List<ShopScreen> _flat = new List<ShopScreen>();
-        WeaponView _shown;
-        float _halfLong;
         FighterPuppet _model;
         Transform _turning;
         Vector2 _turn;
-        float _zoom = 1f, _stillSince, _room, _middle;
+        float _middle;
 
+        /// <summary>Établi de la page ouverte (essais).</summary>
+        public BenchBoard FlatBench { get; private set; }
         /// <summary>Page ouverte à plat (essais) : la barre du haut, puis la page.</summary>
         public IReadOnlyList<ShopScreen> FlatScreens => _flat;
 
-        /// <summary>Ouvre cette page seule : pour une autre, on va à son écran. <paramref name="tabs"/> : venu du menu d'accueil, les trois se suivent.</summary>
-        public void OpenFlat(ShopPage page, bool tabs = false)
+        /// <summary>Ouvre cette page seule : pour une autre, on va à son écran.</summary>
+        public void OpenFlat(ShopPage page)
         {
-            _tabs = tabs;
             var flat = FlatMenu.Current;
             if (!flat) return;
             if (!CounterScreen) Build();
@@ -57,38 +51,31 @@ namespace VRFPS.Shop
         {
             _flat.Clear();
             _model = null;
-            _shown = null;
             _turning = null;
-            _trial = null;
-            _asked = null;
-            Coat(Job);
         }
 
         void Turn(ShopPage page)
         {
             var flat = FlatMenu.Current;
-            flat.Dim(page == ShopPage.Goods ? 0.55f : 1f);
+            flat.Dim(page == ShopPage.Goods ? 0.55f : page == ShopPage.Paint ? 0.26f : 1f);
             _page = page;
-            _trial = null;
-            _asked = null;
-            _zoom = 1f;
             foreach (var s in _flat) if (s) Destroy(s.gameObject);
             _flat.Clear();
             if (_turning) Destroy(_turning.gameObject);
             _model = null;
-            _shown = null;
             float w = flat.Width - 2f * Gap;
-            if (_tabs || page != ShopPage.Goods) Bar(w);
-            if (page == ShopPage.Goods) FillGoods(w);
+            if (page == ShopPage.Dress) Bar(w);
+            void Close() => FlatMenu.Current.Close();
+            if (page == ShopPage.Goods) Board(TableModel, 0.023f, b => b.Fill(true, Close));
+            else if (page == ShopPage.Paint) Board(BenchModel, 0.050f, b => (FlatBench = b).Fill(true, Close));
             else
             {
-                float wide = page == ShopPage.Paint ? 0.86f : 0.70f;
-                _room = w - wide - Gap;
-                _middle = -w * 0.5f + _room * 0.5f;
+                const float wide = 0.70f;
+                _middle = -w * 0.5f + (w - wide - Gap) * 0.5f;
                 var s = Page("Page", new Vector2(w * 0.5f - wide * 0.5f, (Top + Bottom) * 0.5f), new Vector2(wide, Top - Bottom));
                 _turning = new GameObject("Modèle").transform;
                 _turning.SetParent(flat.Stage, false);
-                if (page == ShopPage.Paint) FillPaint(s, wide); else FillDress(s, wide);
+                FillDress(s, wide);
             }
             Refresh();
         }
@@ -105,95 +92,28 @@ namespace VRFPS.Shop
         void Bar(float w)
         {
             var s = Page("Barre", new Vector2(0f, 0.435f), new Vector2(w, BarHeight));
-            if (!_tabs) s.Words(new Vector2(-w * 0.5f + 0.32f, 0f), new Vector2(0.6f, 0.07f), 0.40f, () => PageNames[(int)_page], PanelKit.TextOn, TextAlignmentOptions.Left, FontStyles.Bold);
-            float each = Mathf.Min(0.30f, (w - 0.62f) / 3f), at = -w * 0.5f + 0.01f + each * 0.5f;
-            for (int i = 0; i < PageNames.Length && _tabs; i++)
-            {
-                var page = (ShopPage)i;
-                s.Add(new Vector2(at + i * (each + 0.01f), 0f), new Vector2(each, 0.085f), 0.31f, () => PageNames[(int)page], () => _page == page, () => { if (_page != page) Turn(page); });
-            }
+            s.Words(new Vector2(-w * 0.5f + 0.32f, 0f), new Vector2(0.6f, 0.07f), 0.40f, () => PageNames[(int)_page], PanelKit.TextOn, TextAlignmentOptions.Left, FontStyles.Bold);
             s.Words(new Vector2(w * 0.5f - 0.41f, 0f), new Vector2(0.30f, 0.07f), 0.40f, () => Points(Mine.Points), PanelKit.Accent, TextAlignmentOptions.Right, FontStyles.Bold);
             s.Add(new Vector2(w * 0.5f - 0.125f, 0f), new Vector2(0.23f, 0.085f), 0.36f, () => "FERMER", () => false, () => FlatMenu.Current.Close());
         }
 
-        // ---------- Équipement ----------
+        // ---------- Comptoir, établi ----------
 
-        /// <summary>Le plateau du comptoir, sur tout l'écran ; sous la barre quand les trois pages se suivent.</summary>
-        void FillGoods(float w)
+        /// <summary>Le même plateau que dans la pièce, sur tout l'écran.</summary>
+        void Board<T>(T model, float glass, Func<T, ShopScreen> fill) where T : MonoBehaviour
         {
             var flat = FlatMenu.Current;
-            float high = _tabs ? Top - Bottom : 1f, scale = Mathf.Min(high * 1000f / CounterBoard.Down, flat.Width * 1000f / CounterBoard.Across);
-            var board = Instantiate(TableModel, flat.Stage, false);
-            board.transform.localPosition = new Vector3(0f, _tabs ? (Top + Bottom) * 0.5f : 0f, 0.023f * scale);
+            float scale = Mathf.Min(1000f / CounterBoard.Down, flat.Width * 1000f / CounterBoard.Across);
+            var board = Instantiate(model, flat.Stage, false);
+            board.transform.localPosition = new Vector3(0f, 0f, glass * scale);
             board.transform.localScale = Vector3.one * scale;
-            var s = board.Fill(true, () => FlatMenu.Current.Close());
+            var s = fill(board);
             flat.Listen(s.GetComponent<PointerScreen>());
             _flat.Add(s);
         }
 
-        // ---------- Peinture ----------
-
-        void FillPaint(ShopScreen s, float w)
-        {
-            float y = (Top - Bottom) * 0.5f, x = w * 0.5f;
-            s.Add(new Vector2(-x + 0.065f, y - 0.06f), new Vector2(0.10f, 0.09f), 0.6f, () => "<", () => false, () => Next(-1));
-            s.Add(new Vector2(x - 0.065f, y - 0.06f), new Vector2(0.10f, 0.09f), 0.6f, () => ">", () => false, () => Next(1));
-            s.Words(new Vector2(0f, y - 0.06f), new Vector2(w - 0.26f, 0.08f), 0.44f, () => WeaponCatalog.Get(_weapon).DisplayName, PanelKit.Accent, style: FontStyles.Bold);
-            float part = (w - 0.03f) / PaintJob.Zones;
-            for (int z = 0; z < PaintJob.Zones; z++)
-            {
-                var zone = (PaintZone)z;
-                s.Add(new Vector2(-x + 0.015f + (z + 0.5f) * part, y - 0.155f), new Vector2(part - 0.006f, 0.08f), 0.255f, () => ShopRules.ZoneName(zone), () => _zone == zone, () => _zone = zone);
-            }
-            const int across = 7;
-            float cell = (w - 0.03f) / across;
-            for (int c = 0; c < ShopRules.ColorCount; c++)
-            {
-                int color = c;
-                s.Add(new Vector2(-x + 0.015f + (c % across + 0.5f) * cell, y - 0.255f - c / across * 0.098f), new Vector2(cell - 0.01f, 0.09f), color == 0 ? 0.22f : 0.34f,
-                    () => (Job.Color(_zone) == color ? "●" : color == 0 ? "origine" : "") + (ShopRules.HasColor(Mine, color) ? "" : "+"),
-                    () => Job.Color(_zone) == color, () => Try(color, color == 0 ? 0 : Job.Pattern(_zone)), () => color == 0 ? PanelKit.ButtonOn : ShopRules.ColorOf(color));
-            }
-            float third = (w - 0.03f) / 3f;
-            for (int n = 0; n < ShopRules.PatternCount; n++)
-            {
-                int pattern = n;
-                s.Add(new Vector2(-x + 0.015f + (n % 3 + 0.5f) * third, y - 0.555f - n / 3 * 0.085f), new Vector2(third - 0.01f, 0.076f), 0.31f,
-                    () => ShopRules.PatternName(pattern) + (ShopRules.HasPattern(Mine, pattern) ? "" : " +"),
-                    () => Job.Pattern(_zone) == pattern && Job.Color(_zone) != 0, () => Try(Mathf.Max(Job.Color(_zone), 1), pattern));
-            }
-            s.Words(new Vector2(0f, y - 0.715f), new Vector2(w - 0.04f, 0.05f), 0.28f, () => Said != "" ? Said : ShopRules.ColorName(Job.Color(_zone)) + "   ·   + : à acheter", PanelKit.TextOn);
-            s.Add(new Vector2(0f, y - 0.79f), new Vector2(w * 0.55f, 0.072f), 0.30f, () => "Rendre d'origine", () => false, () => { _trial = null; Keep(default); });
-            _turn = new Vector2(-90f, 0f);
-            ShowFlatWeapon();
-        }
-
-        void ShowFlatWeapon()
-        {
-            if (!_turning || _page != ShopPage.Paint) return;
-            if (_shown) Destroy(_shown.transform.parent.gameObject);
-            _shown = null;
-            if (!(Prefab(_weapon) is WeaponView prefab)) return;
-            var holder = new GameObject("Arme").transform;
-            holder.SetParent(_turning, false);
-            _shown = WeaponDisplay.BuildCopy(prefab, null, default, holder, false);
-            var box = WeaponDisplay.LocalBounds(_shown);
-            _shown.transform.localPosition = -box.center;
-            holder.localScale = Vector3.one * Mathf.Min(_room * 0.94f / box.size.z, 0.62f / box.size.y);
-            _halfLong = holder.localScale.z * box.size.z * 0.5f;
-            _turning.localPosition = new Vector3(_middle, (Top + Bottom) * 0.5f, 0f);
-            PaintCoat.Set(_shown, Job);
-        }
-
         static WeaponView Prefab(WeaponId id) =>
             PlayerAvatar.Local && PlayerAvatar.Local.TryGetComponent(out WeaponRig rig) && (int)id < rig.Prefabs.Length ? rig.Prefabs[(int)id] : null;
-
-        /// <summary>Montre cette peinture sur l'arme de l'établi et sur celle de la page.</summary>
-        void Coat(PaintJob job)
-        {
-            PaintCoat.Set(_view, job);
-            PaintCoat.Set(_shown, job);
-        }
 
         // ---------- Tenue ----------
 
@@ -239,20 +159,7 @@ namespace VRFPS.Shop
             if (_flat.Count == 0 || !FlatMenu.IsOpen || !_turning) return;
             var flat = FlatMenu.Current;
             float dt = Time.unscaledDeltaTime;
-            if (flat.Dragged != Vector2.zero) { _turn += new Vector2(-flat.Dragged.x, flat.Dragged.y) * 220f; _stillSince = Time.unscaledTime; }
-            else if (_page == ShopPage.Paint && Time.unscaledTime - _stillSince > 5f) _turn.x += 10f * dt;
-            _turn.y = Mathf.Clamp(_turn.y, -55f, 55f);
-            _zoom = Mathf.Clamp(_zoom + flat.Wheel * 0.12f, 1f, 2.4f);
-            if (_page == ShopPage.Paint)
-            {
-                _turning.localRotation = Quaternion.Euler(-_turn.y, 0f, 0f) * Quaternion.Euler(0f, _turn.x, 0f);
-                _turning.localScale = Vector3.one * _zoom;
-                // Reculée d'autant que son bout avance vers l'œil : elle ne déborde pas de sa place en tournant.
-                var at = _turning.localPosition;
-                at.z = _halfLong * Mathf.Abs((_turning.localRotation * Vector3.forward).z);
-                _turning.localPosition = at;
-                return;
-            }
+            _turn.x -= flat.Dragged.x * 220f;
             if (_model == null) return;
             _model.Body.OutfitColor = OutfitPalette.Color(Worn(SettingId.OutfitColor));
             _model.Body.Figure = Worn(SettingId.Figure);

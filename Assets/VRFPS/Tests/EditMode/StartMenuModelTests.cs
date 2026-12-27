@@ -91,7 +91,23 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Shop_IsOnTheHomePage() => Assert.AreEqual(StartOrder.Shop, Press(new StartMenuModel(), StartAction.Shop));
+        public void Shop_IsAPlaceOfTheMenu_AndTheOutfitTurnsRound()
+        {
+            var m = new StartMenuModel();
+            Assert.AreEqual(StartOrder.None, Press(m, StartAction.Shop, 2), "aucune partie à lancer");
+            Assert.AreEqual(StartPage.Counter, m.Page);
+            Press(m, StartAction.Shop, 0);
+            Assert.AreEqual(StartPage.Mirror, m.Page, "de l'un à l'autre");
+            m.Wear(0, 0);
+            Assert.AreEqual(StartOrder.Settings, Press(m, StartAction.Dress, -1), "gardé");
+            Assert.AreEqual(OutfitPalette.Names.Length - 1, m.Outfit);
+            Press(m, StartAction.Dress, 1);
+            Assert.AreEqual(0, m.Outfit);
+            Press(m, StartAction.Dress, 2);
+            Assert.AreEqual(1, m.Figure);
+            Assert.IsTrue(m.Escape());
+            Assert.AreEqual(StartPage.Home, m.Page);
+        }
 
         [Test]
         public void Busy_StaysInTheMiddleOfAPlate_AndLeftAtHome()

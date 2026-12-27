@@ -20,6 +20,9 @@ namespace VRFPS.UI
         [Tooltip("Dans le dos du joueur : au casque, ces pages restent là où l'on est.")]
         public bool ScreenOnly;
 
+        [Tooltip("Dans la pièce du magasin : on y va à pied, par la porte.")]
+        public bool Shop;
+
         public bool Has(StartPage page) => Array.IndexOf(Pages, page) >= 0;
     }
 }

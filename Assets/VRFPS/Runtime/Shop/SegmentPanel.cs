@@ -6,8 +6,8 @@ using UnityEngine;
 namespace VRFPS.Shop
 {
     /// <summary>
-    /// Afficheurs à quatorze segments, tous dans un seul maillage : segments éteints à peine visibles, allumés en vert, avec leur lueur. Cotes en
-    /// millimètres du plateau, comptées du coin haut gauche (<see cref="CounterBoard"/>). Ni accent ni apostrophe sur ces segments.
+    /// Afficheurs à quatorze segments, tous dans un seul maillage : segments éteints à peine visibles, allumés en vert (comptoir), en ambre ou en rouge
+    /// (établi), avec leur lueur. Cotes en millimètres du plateau, comptées du coin haut gauche (<see cref="CounterBoard"/>). Ni accent ni apostrophe sur ces segments.
     /// </summary>
     public sealed class SegmentPanel
     {
@@ -34,7 +34,20 @@ namespace VRFPS.Shop
 
         /// <summary>Largeur d'une lettre et de son vide, en largeurs de lettre ; hauteur, de même.</summary>
         public const float Pitch = 1.36f, Tall = 1.75f;
-        static readonly Color Lit = new Color32(0x3F, 0xE8, 0x60, 255), Bright = new Color32(0xA4, 0xFF, 0xB0, 255), Off = new Color32(0x35, 0xFF, 0x5A, 255), Halo = new Color32(0x12, 0xC0, 0x3A, 255);
+        /// <summary>Couleur d'un afficheur : segment allumé, choisi, éteint, lueur, voyant.</summary>
+        public sealed class Tint
+        {
+            public readonly Color Lit, Bright, Off, Halo, Lamp;
+            public Tint(Color32 lit, Color32 bright, Color32 off, Color32 halo, Color32 lamp) => (Lit, Bright, Off, Halo, Lamp) = (lit, bright, off, halo, lamp);
+        }
+
+        static Color32 C(byte r, byte g, byte b) => new Color32(r, g, b, 255);
+        public static readonly Tint Green = new Tint(C(0x3F, 0xE8, 0x60), C(0xA4, 0xFF, 0xB0), C(0x35, 0xFF, 0x5A), C(0x12, 0xC0, 0x3A), C(0x7D, 0xFF, 0x8A)),
+            Amber = new Tint(C(0xFF, 0xA0, 0x3A), C(0xFF, 0xC0, 0x70), C(0xFF, 0x8A, 0x1E), C(0xFF, 0x7A, 0x00), C(0xFF, 0xB6, 0x48)),
+            Red = new Tint(C(0xE0, 0x24, 0x16), C(0xFF, 0x7A, 0x60), C(0xFF, 0x2A, 0x18), C(0xFF, 0x20, 0x10), C(0xFF, 0x53, 0x40));
+
+        /// <summary>Couleur de ce qu'on écrit ensuite.</summary>
+        public Tint Ink = Green;
 
         readonly Mesh _mesh = new Mesh { name = "Segments", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
         readonly List<Vector3> _at = new List<Vector3>();
@@ -93,7 +106,7 @@ namespace VRFPS.Shop
         {
             text = Plain(text);
             float k = wide / 56f, slant = Mathf.Tan(5f * Mathf.Deg2Rad);
-            Color on = Light(bright ? Bright : Lit, bright ? 1f : 0.8f), off = Light(Off, 0.011f), glow = Light(Halo, bright ? 0.30f : 0.10f);
+            Color on = Light(bright ? Ink.Bright : Ink.Lit, bright ? 1f : 0.8f), off = Light(Ink.Off, 0.011f), glow = Light(Ink.Halo, bright ? 0.30f : 0.10f);
             for (int i = 0; i < cells; i++)
             {
                 float left = x + i * wide * Pitch + wide * 0.12f;
@@ -119,10 +132,10 @@ namespace VRFPS.Shop
         }
 
         /// <summary>Lueur ovale, qui s'efface vers son bord.</summary>
-        public void Glow(float x, float y, float halfWide, float halfHigh, Color c)
+        public void Glow(float x, float y, float halfWide, float halfHigh, Color c, float lift = 0f)
         {
             int first = _at.Count;
-            for (int j = 0; j < 4; j++) { float u = j == 1 || j == 2 ? 1f : -1f, v = j > 1 ? 1f : -1f; Point(x + u * halfWide, y + v * halfHigh, c, new Vector2(u, v)); }
+            for (int j = 0; j < 4; j++) { float u = j == 1 || j == 2 ? 1f : -1f, v = j > 1 ? 1f : -1f; Point(x + u * halfWide, y + v * halfHigh, c, new Vector2(u, v), lift); }
             _tris.Add(first); _tris.Add(first + 1); _tris.Add(first + 2); _tris.Add(first); _tris.Add(first + 2); _tris.Add(first + 3);
         }
 
@@ -140,7 +153,7 @@ namespace VRFPS.Shop
         {
             const int sides = 32;
             int first = _at.Count;
-            var c = Light(new Color32(0x7D, 0xFF, 0x8A, 255), 0.95f);
+            var c = Light(Ink.Lamp, 0.95f);
             for (int j = 0; j < sides; j++)
             {
                 float a = j * Mathf.PI * 2f / sides, u = Mathf.Cos(a), v = Mathf.Sin(a);
@@ -152,7 +165,7 @@ namespace VRFPS.Shop
                 int a = first + j * 2, b = first + (j + 1) % sides * 2;
                 _tris.Add(a); _tris.Add(b); _tris.Add(a + 1); _tris.Add(b); _tris.Add(b + 1); _tris.Add(a + 1);
             }
-            if (hollow <= 0f) Glow(x, y, radius * 3.2f, radius * 3.2f, Light(Halo, 0.6f));
+            if (hollow <= 0f) Glow(x, y, radius * 3.2f, radius * 3.2f, Light(Ink.Halo, 0.6f), lift);
         }
     }
 }

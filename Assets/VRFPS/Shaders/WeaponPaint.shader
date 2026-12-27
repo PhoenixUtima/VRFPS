@@ -35,6 +35,7 @@ Shader "VRFPS/WeaponPaint"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "WeaponZones.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Cuts;
@@ -104,13 +105,10 @@ Shader "VRFPS/WeaponPaint"
                 return float3(0, 0, smoothstep(0.38, 0.44, worn));
             }
 
-            // Poignée : la même place sur toutes les armes, l'origine de l'arme est dans la paume (tools/blender/armes.py, pistol_grip).
-            bool onGrip(float3 at) { return at.y < 0.024 && at.z > -0.060 && at.z < 0.0150 + at.y * 0.25; }
-
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                float zone = _Whole >= 0.0 ? _Whole : onGrip(i.at) ? 4.0 : i.at.z < _Cuts.x ? 2.0 : i.at.z > _Cuts.y ? 1.0 : 0.0;
+                float zone = weaponZone(i.at, _Cuts.xy, _Whole);
                 float4 paint = zone < 0.5 ? _Paint0 : zone < 1.5 ? _Paint1 : zone < 2.5 ? _Paint2 : zone < 3.5 ? _Paint3 : _Paint4;
                 float metal = zone < 0.5 ? _Metals.x : zone < 1.5 ? _Metals.y : zone < 2.5 ? _Metals.z : zone < 3.5 ? _Metals.w : _GripMetal;
                 half4 mask = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, i.uvFog.xy);
