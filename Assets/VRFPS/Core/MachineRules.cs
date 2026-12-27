@@ -26,7 +26,7 @@ namespace VRFPS.Core
                 case MachineSetting.Screen: return "Écran";
                 case MachineSetting.Steady: return "Vue en marchant";
                 case MachineSetting.Ears: return "Oreilles qui sifflent";
-                case MachineSetting.Words: return "Sous-titres radio";
+                case MachineSetting.Words: return "« Ennemi abattu »";
                 default: return "Rendu";
             }
         }

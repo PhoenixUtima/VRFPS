@@ -37,8 +37,8 @@ namespace VRFPS.Desktop
             return true;
         }
 
-        /// <summary>Pose la feuille sur l'écran, seulement là où il y a des écritures : le haut et le bas.</summary>
-        public void End(float weight, float top, float bottom)
+        /// <summary>Pose la feuille sur l'écran, seulement là où il y a des écritures : le haut, le bas, et une bande au milieu si elle en a, qui peut grésiller plus fort.</summary>
+        public void End(float weight, float top, float bottom, float from = 0f, float to = 0f, float tear = 0f)
         {
             GL.PopMatrix();
             RenderTexture.active = _was;
@@ -48,6 +48,9 @@ namespace VRFPS.Desktop
             _look.SetFloat(BeatId, CameraGlitch.Beat);
             Pose(0f, Mathf.Clamp01(top));
             Pose(1f - Mathf.Clamp01(bottom), 1f);
+            if (to <= Mathf.Max(from, top)) return;
+            _look.SetFloat(TearId, Mathf.Max(CameraGlitch.Now, tear));
+            Pose(Mathf.Max(from, top), to);
         }
 
         void Pose(float from, float to)

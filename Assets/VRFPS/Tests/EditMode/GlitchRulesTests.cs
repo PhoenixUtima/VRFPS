@@ -55,5 +55,19 @@ namespace VRFPS.Tests
             Assert.AreEqual(0f, GlitchRules.Blast(GlitchRules.BlastReach));
             Assert.Greater(GlitchRules.Blast(2f), 0.9f);
         }
+
+        [Test]
+        public void DownedMessage_CracklesTwice_AndIsStillBetween()
+        {
+            const float whole = 2.2f;
+            Assert.Greater(GlitchRules.Crackle(0.1f, whole), 0.9f);
+            Assert.AreEqual(0f, GlitchRules.Crackle(1.1f, whole));
+            Assert.Greater(GlitchRules.Crackle(whole - 0.1f, whole), 0.9f);
+            Assert.AreEqual(0f, GlitchRules.Crackle(whole, whole));
+            Assert.IsFalse(GlitchRules.Between(0.02f, whole), "le premier le fait apparaître");
+            Assert.IsTrue(GlitchRules.Between(1.1f, whole));
+            Assert.IsFalse(GlitchRules.Between(whole - 0.02f, whole), "le second le fait disparaître");
+            Assert.Less(GlitchRules.CrackleImage, 0.2f, "on continue à viser");
+        }
     }
 }

@@ -22,10 +22,10 @@ namespace VRFPS.Core
         /// <summary>Après une explosion toute proche, son étouffé et sifflement : 0 non, 1 doux, 2 normal.</summary>
         public int Ears { get; }
 
-        /// <summary>« Ennemi abattu » écrit en bas de l'image, quand la radio le dit.</summary>
+        /// <summary>« Ennemi abattu » au milieu de l'image, entre deux grésillements.</summary>
         public bool Words { get; }
 
-        public MenuChoices(int volume, int mouse, int quality, bool window = false, bool steady = false, bool film = true, int ears = 2, bool words = false)
+        public MenuChoices(int volume, int mouse, int quality, bool window = false, bool steady = false, bool film = true, int ears = 2, bool words = true)
         {
             Words = words;
             Ears = Math.Clamp(ears, 0, EarsNames.Length - 1);

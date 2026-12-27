@@ -46,9 +46,10 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Subtitles_TurnOnAndOff_AndLeaveTheRest()
+        public void DownedLine_TurnOnAndOff_AndLeaveTheRest()
         {
-            var c = new MenuChoices(7, 5, 2, true, true, false, 1);
+            var c = new MenuChoices(7, 5, 2, true, true, false, 1, false);
+            Assert.IsTrue(MenuChoices.Default.Words, "allumé au départ");
             var on = MachineRules.Step(MachineSetting.Words, c, 1);
             Assert.IsTrue(on.Words);
             Assert.AreEqual(1, on.Ears);

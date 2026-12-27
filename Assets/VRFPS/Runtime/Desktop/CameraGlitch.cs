@@ -19,9 +19,12 @@ namespace VRFPS.Desktop
         Material _look;
         Pass _pass;
         float _lostUntil;
+        DesktopPlayer _player;
 
         /// <summary>Force du défaut en ce moment, 0 à 1.</summary>
-        public static float Now => s_one ? s_one._rules.At(Time.time) : 0f;
+        public static float Now => s_one ? Mathf.Max(s_one._rules.At(Time.time), s_one.Crackle) : 0f;
+        /// <summary>« Ennemi abattu » : le même défaut, à peine, à l'arrivée et au départ du message.</summary>
+        float Crackle => Preferences.Film && (_player || TryGetComponent(out _player)) ? _player.DownedCrackle * GlitchRules.CrackleImage : 0f;
         /// <summary>Change une vingtaine de fois par seconde : l'image saute, elle ne glisse pas.</summary>
         public static float Beat => Mathf.Floor(Time.time * 18f) % 97f;
 

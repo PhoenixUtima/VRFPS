@@ -8,7 +8,7 @@ namespace VRFPS.Desktop
     /// <summary>Réglages de cette machine (page Réglages du menu) : gardés d'une fois sur l'autre, appliqués au démarrage.</summary>
     public static class Preferences
     {
-        const string VolumeKey = "VRFPS.Volume", MouseKey = "VRFPS.Souris", QualityKey = "VRFPS.Image", HeadsetKey = "VRFPS.Casque", WindowKey = "VRFPS.Fenetre", SteadyKey = "VRFPS.Stable", FilmKey = "VRFPS.Camera", CampKey = "VRFPS.Camp", EarsKey = "VRFPS.Oreilles", WordsKey = "VRFPS.SousTitres";
+        const string VolumeKey = "VRFPS.Volume", MouseKey = "VRFPS.Souris", QualityKey = "VRFPS.Image", HeadsetKey = "VRFPS.Casque", WindowKey = "VRFPS.Fenetre", SteadyKey = "VRFPS.Stable", FilmKey = "VRFPS.Camera", CampKey = "VRFPS.Camp", EarsKey = "VRFPS.Oreilles", WordsKey = "VRFPS.Abattu";
 
         /// <summary>Camp choisi à l'accueil (<see cref="Camps.Names"/>) : l'emblème de son tampon. Ni équipe, ni règle.</summary>
         public static int Camp { get => Mathf.Clamp(PlayerPrefs.GetInt(CampKey, 1), 0, 1); set => PlayerPrefs.SetInt(CampKey, value); }
@@ -23,7 +23,7 @@ namespace VRFPS.Desktop
         public static int Ears { get; private set; } = 2;
 
         /// <summary>Ce que dit la radio, écrit en bas de l'image.</summary>
-        public static bool Words { get; private set; }
+        public static bool Words { get; private set; } = true;
 
         /// <summary>Dernier choix : casque, clavier, ou jamais choisi (null).</summary>
         public static bool? Headset
@@ -34,7 +34,7 @@ namespace VRFPS.Desktop
 
         public static MenuChoices Load() => new MenuChoices(PlayerPrefs.GetInt(VolumeKey, MenuChoices.Default.Volume),
             PlayerPrefs.GetInt(MouseKey, MenuChoices.Default.Mouse), PlayerPrefs.GetInt(QualityKey, MenuChoices.Default.Quality), PlayerPrefs.GetInt(WindowKey, 0) == 1,
-            PlayerPrefs.GetInt(SteadyKey, 0) == 1, PlayerPrefs.GetInt(FilmKey, 1) == 1, PlayerPrefs.GetInt(EarsKey, MenuChoices.Default.Ears), PlayerPrefs.GetInt(WordsKey, 0) == 1);
+            PlayerPrefs.GetInt(SteadyKey, 0) == 1, PlayerPrefs.GetInt(FilmKey, 1) == 1, PlayerPrefs.GetInt(EarsKey, MenuChoices.Default.Ears), PlayerPrefs.GetInt(WordsKey, 1) == 1);
 
         public static void Save(MenuChoices c)
         {

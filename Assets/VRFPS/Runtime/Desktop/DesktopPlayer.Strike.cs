@@ -81,6 +81,10 @@ namespace VRFPS.Desktop
 
         /// <summary>« Ennemi abattu », juste après ; null : rien.</summary>
         public string DownedLine => _life ? _life.DownedLine : null;
+        /// <summary>Grésillement qui le fait apparaître, puis disparaître, 0 à 1.</summary>
+        public float DownedCrackle => _life && Preferences.Words ? GlitchRules.Crackle(_life.DownedSince, Combat.PlayerHealth.DownedSeconds) : 0f;
+        /// <summary>Le message à montrer en ce moment, au milieu de l'image ; null : aucun.</summary>
+        public string DownedShown => Preferences.Words && DownedLine is string s && GlitchRules.Between(_life.DownedSince, Combat.PlayerHealth.DownedSeconds) ? s : null;
         static readonly Vector3[] s_nowhere = new Vector3[0];
         PlaceMarks _places;
         /// <summary>Lieux signalés par son camp en ce moment.</summary>

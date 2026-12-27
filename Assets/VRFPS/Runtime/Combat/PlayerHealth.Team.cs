@@ -20,6 +20,9 @@ namespace VRFPS.Combat
         /// <summary>« Ennemi abattu », chez celui qui vient de le faire ; null : rien à dire.</summary>
         public string DownedLine => Time.time < _downedAt + DownedSeconds ? _downedLine : null;
 
+        /// <summary>Depuis quand elle est affichée (s).</summary>
+        public float DownedSince => Time.time - _downedAt;
+
         /// <summary>Hôte : celui-ci vient de tomber sous les coups de <paramref name="by"/>, qui l'apprend.</summary>
         public static void ServerConfirm(ICombatant by, ICombatant fallen)
         {

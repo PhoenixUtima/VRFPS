@@ -8,7 +8,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 3. **Mouvements** : regarder les bots marcher, courir, s'arrêter, aller de côté, monter un escalier, boiter quand ils sont blessés. Naturel ?
 4. **Caméra qui saute** : bien plus rare qu'avant. Assez, trop peu ?
 5. **Lancer** une grenade en courant, en reculant, de côté : la distance est-elle juste ? Aveuglante et « à impact » : même touche que la grenade, un appui de plus.
-6. **Radio** : à chaque ennemi abattu, ta radio le dit en russe ; on t'entend à 6 m. Trop fort, trop bas ? Voix provisoires. Sous-titres : menu de la partie, Réglages.
+6. **Radio** : à chaque ennemi abattu, ta radio le dit en russe ; on t'entend à 6 m. Trop fort, trop bas ? Voix provisoires. « Ennemi abattu » s'écrit au milieu, entre deux grésillements (se coupe dans les Réglages) : gênant pour viser ?
 7. **Mode de tir** : l'arme se penche un instant pour montrer le sélecteur.
 8. **Se coucher** : les bots te voient moins, mais pas s'ils t'ont déjà vu. Juste ?
 9. **Balles** : elles traversent bois, tôle et cloisons fines ; une balle qui frôle claque à l'oreille.

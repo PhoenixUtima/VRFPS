@@ -38,6 +38,20 @@ namespace VRFPS.Core
             _long = death ? Death : Mathf.Lerp(Shortest, Longest, _strong);
         }
 
+        /// <summary>« Ennemi abattu » : durée d'un grésillement (s), et sa part sur l'image entière, assez légère pour continuer à viser.</summary>
+        public const float CrackleSeconds = 0.2f, CrackleImage = 0.09f;
+
+        /// <summary>Force du grésillement d'un message, 0 à 1 : un à son arrivée, un à son départ, rien entre les deux.</summary>
+        public static float Crackle(float since, float seconds)
+        {
+            if (since < 0f || since >= seconds) return 0f;
+            float k = since < CrackleSeconds ? since / CrackleSeconds : (since - (seconds - CrackleSeconds)) / CrackleSeconds;
+            return k < 0f || k >= 1f ? 0f : Mathf.Sin(k * Mathf.PI);
+        }
+
+        /// <summary>Le message n'est là qu'entre les deux : il naît au milieu du premier et meurt au milieu du second.</summary>
+        public static bool Between(float since, float seconds) => since >= CrackleSeconds * 0.5f && since < seconds - CrackleSeconds * 0.5f;
+
         /// <summary>Force du défaut à cet instant, 0 à 1.</summary>
         public float At(float now)
         {

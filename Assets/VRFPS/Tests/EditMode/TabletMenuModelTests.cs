@@ -40,7 +40,7 @@ namespace VRFPS.Tests
         {
             var m = new TabletMenuModel(false) { Choices = new MenuChoices(9, 8, 2) };
             m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Reglages), D, out _, out _);
-            CollectionAssert.AreEqual(new[] { "90 %", "8", "Belle", "Plein écran", "Vivante", "Caméra", "Normal", "Non" }, m.Rows(D).Select(r => r.Value));
+            CollectionAssert.AreEqual(new[] { "90 %", "8", "Belle", "Plein écran", "Vivante", "Caméra", "Normal", "Oui" }, m.Rows(D).Select(r => r.Value));
             Assert.IsTrue(m.Rows(D).All(r => r.Editable));
             Assert.IsTrue(m.PressChoice(new TabletButton(TabletButtonKind.Plus, 0)));
             Assert.AreEqual(10, m.Choices.Volume);

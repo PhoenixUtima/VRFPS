@@ -58,7 +58,14 @@ namespace VRFPS.Desktop
             if (!Player.Frozen || (Combat.HeartBeat.Local && Combat.HeartBeat.Local.State != Core.HeartState.Beats)) ShowHealth(w, h, unit);
             bool board = hud && hud.Board.Count > 0;
             if (board) ShowBoard(hud, w, h, unit);
-            if (Preferences.Words && Player.DownedLine is string said) Label(new Rect(0f, h - unit * 5.2f, w, unit * 2f), said.ToUpperInvariant(), _center);
+            // « Ennemi abattu » : au milieu, juste sous le point visé, entre deux grésillements. Rien d'autre ne s'écrit là en vie.
+            float middle = h * 0.5f + unit * 1.4f;
+            bool downed = Player.DownedShown is string;
+            if (downed)
+            {
+                _big.fontSize = Mathf.RoundToInt(unit * 1.6f);
+                Label(new Rect(0f, middle, w, unit * 2.2f), Player.DownedShown.ToUpperInvariant(), _big);
+            }
             if (Urban.CassetteHunt.Flash is string tape)
             {
                 Fill(new Rect(0f, h * 0.40f, w, unit * 5.4f), new Color(0.02f, 0.025f, 0.02f, 0.62f));
@@ -66,7 +73,7 @@ namespace VRFPS.Desktop
                 Label(new Rect(0f, h * 0.40f + unit * 0.4f, w, unit * 2.4f), "DONNÉES EXTRAITES", _big);
                 Label(new Rect(0f, h * 0.40f + unit * 2.7f, w, unit * 2.4f), tape, _big);
             }
-            if (film) _film.End(filmed, board || Urban.CassetteHunt.Flash != null ? 0.9f : hud && hud.Down ? 0.45f : (under.yMax + unit * 2f) / h, unit * 7f / h);
+            if (film) _film.End(filmed, board || Urban.CassetteHunt.Flash != null ? 0.9f : hud && hud.Down ? 0.45f : (under.yMax + unit * 2f) / h, unit * 7f / h, middle / h, downed ? middle / h + unit * 2.2f / h : 0f, Player.DownedCrackle);
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
             if (Player.Toast == null && Player.InThrow.HasValue) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), Player.PinOut ? KeyMap.NameOf(Core.GameKey.Fire) + "  lancer" : KeyMap.NameOf(Core.GameKey.Aim) + "  goupille", _center); }
             else if (Player.Toast == null && Player.Raising) { if (!Player.Hauling) Label(new Rect(0f, h * 0.62f, w, unit * 2f), "recule pour le traîner", _center); }
