@@ -1,8 +1,5 @@
 namespace VRFPS.Core
 {
-    /// <summary>Mise en page de l'écran de chargement.</summary>
-    public enum LoadingLook { Corner, Cinema, Column }
-
     /// <summary>Ce que montre l'écran de chargement : jamais deux fois de suite la même chose.</summary>
     public static class LoadingRules
     {

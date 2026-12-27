@@ -80,7 +80,7 @@ namespace VRFPS.Desktop
 
         void Update()
         {
-            bool on = Preferences.Film && Player && !Player.Pointing;
+            bool on = Preferences.Film && Player && !Player.Pointing && !UI.LoadingScreen.Covering; // l'écran de chargement reste droit
             Set(_volume, Mathf.MoveTowards(_volume.weight, on ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds));
             Set(_scope, _volume.weight * (Player ? Player.Scoping : 0f));
         }

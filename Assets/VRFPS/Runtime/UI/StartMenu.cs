@@ -670,7 +670,7 @@ namespace VRFPS.UI
             string folder = TapeRecorder.Folder;
             var read = TapeRecorder.Writing.ContinueWith(_ => VideoTape.Load(folder));
             while (!read.IsCompleted) yield return null;
-            if (read.Status == System.Threading.Tasks.TaskStatus.RanToCompletion) Model.SetTapes(read.Result);
+            if (read.Status == System.Threading.Tasks.TaskStatus.RanToCompletion) { Model.SetTapes(read.Result); LoadingScreen.Tapes = read.Result; }
         }
 
         void MoveCursor(int step)
