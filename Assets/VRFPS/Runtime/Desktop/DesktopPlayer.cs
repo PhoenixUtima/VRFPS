@@ -402,11 +402,14 @@ namespace VRFPS.Desktop
             {
                 _view = view;
                 if (view) _supportLocal = SupportPoint(view);
+                _selector = view ? view.GetComponentInChildren<FireSelector>() : null;
+                _tilt = 0f;
             }
             if (!view) return;
             var eye = Eye;
             var grip = view.GripPoint.localPosition;
             var hip = DesktopAim.Hip(eye, grip, view.transform.InverseTransformPoint(view.Muzzle.position), GunHand == HandSide.Right, LookPoint());
+            hip = ShowSelector(hip, grip);
             if (_aim <= 0f || !_rig.SightLine(view, out var sight, out var forward)) { _weapon = hip; return; }
             eye = AimedEye;
             var optic = _optics ? _optics.OpticOn(view.Item) : null;
@@ -418,6 +421,25 @@ namespace VRFPS.Desktop
             float k = CheekWeld.Gun(_aim);
             var between = new Pose(Vector3.Lerp(hip.position, sights.position, k), Quaternion.Slerp(hip.rotation, sights.rotation, k));
             _weapon = WeaponWeight.Shouldering(eye, between, grip, right, k);
+        }
+
+        FireSelector _selector;
+        float _tilt, _tiltUntil;
+
+        /// <summary>
+        /// Mode de tir changé, arme à la hanche : il la penche un instant pour voir le sélecteur, sur son flanc gauche, tourner sous son pouce. Le
+        /// canon garde sa direction.
+        /// </summary>
+        Pose ShowSelector(Pose hip, Vector3 grip)
+        {
+            if (_selector && _selector.Hold > 0f) _tiltUntil = Time.time + 0.28f;
+            bool shown = Time.time < _tiltUntil;
+            _tilt = Mathf.MoveTowards(_tilt, shown ? 1f : 0f, Time.deltaTime / (shown ? 0.13f : 0.28f));
+            if (_tilt <= 0f) return hip;
+            float k = Mathf.SmoothStep(0f, 1f, _tilt);
+            var hold = hip.position + hip.rotation * grip;
+            var turn = hip.rotation * Quaternion.Euler(0f, 0f, -42f * k);
+            return new Pose(hold + hip.rotation * new Vector3(GunHand == HandSide.Right ? -0.05f : 0.05f, 0.055f, 0.03f) * k - turn * grip, turn);
         }
 
         /// <summary>Point de la main de soutien (repère de l'arme, pièces au repos) : le garde-main, ou sous la poignée.</summary>
