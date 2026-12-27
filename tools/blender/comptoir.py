@@ -6,7 +6,6 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from grand import *
 from stand import lerp
-from planque import screwz
 
 POTS = [[('sable', (.52, .42, .27)), ('brun', (.20, .12, .07)), ('rouille', (.36, .13, .05)), ('ocre', (.50, .30, .08))],
         [('rouge', (.50, .03, .03)), ('orange', (.75, .22, .02)), ('jaune', (.78, .55, .03)), ('bleu', (.03, .12, .42)), ('violet', (.20, .05, .34)), ('rose', (.72, .20, .38))],
@@ -27,39 +26,44 @@ def planks(x0, x1, seed):
     o, rng = [], random.Random(seed); y, i = -52, 0
     while y < 950:
         h = 100.4; k = 'brut.x' if (i * 7 + seed) % 3 else 'gris.x'; q = bx(X(x0), X(x1), Y(y + h - 1.6), Y(y), 0.0, 0.020, k, 0)
-        slice_z(q, *[lerp(X(x0), X(x1), (j + 1) / 14) for j in range(13)], axis='x'); a, b = rng.uniform(0, 90), rng.uniform(-0.0012, 0.0012)
-        bend(q, lambda x, yy, z: (x, yy, z + b + 0.0016 * mnoise.noise(Vector((x * 2.1 + a, yy * 4, i * 3.3))))); o.append(bevel(q, 0.0028, 2)); y += h; i += 1
+        slice_z(q, *[lerp(X(x0), X(x1), (j + 1) / 8) for j in range(7)], axis='x'); a, b = rng.uniform(0, 90), rng.uniform(-0.0012, 0.0012)
+        bend(q, lambda x, yy, z: (x, yy, z + b + 0.0016 * mnoise.noise(Vector((x * 2.1 + a, yy * 4, i * 3.3))))); o.append(bevel(q, 0.0028, 1)); y += h; i += 1
     return o + [bx(X(x0) + 0.002, X(x1) - 0.002, Y(949), Y(-51), 0.012, 0.024, 'dark', 0)]
 
 
 def display(x0, y0, x1, y1, high=0.030):
     g = 13 if y1 - y0 > 40 else 7; r = 0.006
     ring = lambda m, q: [(X(x0 - m), Y(y1 + m), q), (X(x1 + m), Y(y1 + m), q), (X(x1 + m), Y(y0 - m), q), (X(x0 - m), Y(y0 - m), q)]
-    c = bevel(front(ring(g, r), -high, 0.004, 'boitier', 4), 0.0022, 2); cut(c, front(ring(0.8, 0.002), -high - 0.01, -high + 0.0100, 'boitier', 2))
+    c = bevel(front(ring(g, r), -high, 0.004, 'boitier', 2), 0.0022, 1); cut(c, front(ring(0.8, 0.002), -high - 0.01, -high + 0.0100, 'boitier', 1))
     o = [c, bx(X(x0), X(x1), Y(y1), Y(y0), -high + 0.008, -high + 0.012, 'noirverre', 0)]
-    if g > 10: o += [screwz(X(a), Y(b), -high, 0.0034) for a in (x0 - 6.6, x1 + 6.6) for b in (y0 - 6.6, y1 + 6.6)]
+    if g > 10: o += [vis(X(a), Y(b), -high) for a in (x0 - 6.6, x1 + 6.6) for b in (y0 - 6.6, y1 + 6.6)]
     return o
+
+
+def vis(x, y, z, r=0.0034):
+    h = lathe([(z + 0.001, r), (z - 0.0012, r), (z - 0.0020, r * 0.7), (z - 0.0022, 0)], (x, y, 0), 'z', 9, 'zinc')
+    return join(h, box((x, y, z - 0.00215), (r * 1.4, 0.0009, 0.0004), 'dark'))
 
 
 def pot(px, py, r, name, rng):
     x, y, k = X(px), Y(py), r / 1000; o = []
-    o.append(lathe([(0.004, 0), (0.004, k * .97), (-0.048, k * .97), (-0.051, k * 1.02), (-0.054, k * .97), (-0.058, k * .97), (-0.062, k * 1.05), (-0.068, k * 1.04), (-0.070, k * .95), (-0.067, k * .88), (-0.036, k * .86), (-0.036, 0)], (x, y, 0), 'z', 40, 'fer'))
-    s = lathe([(-0.030, 0), (-0.0492, 0), (-0.0498, k * .30), (-0.0486, k * .62), (-0.0496, k * .868), (-0.030, k * .868)], (x, y, 0), 'z', 40, 'pot.' + name); o.append(s)
+    o.append(lathe([(0.004, 0), (0.004, k * .97), (-0.048, k * .97), (-0.051, k * 1.02), (-0.054, k * .97), (-0.058, k * .97), (-0.062, k * 1.05), (-0.068, k * 1.04), (-0.070, k * .95), (-0.067, k * .88), (-0.036, k * .86), (-0.036, 0)], (x, y, 0), 'z', 26, 'fer'))
+    s = lathe([(-0.030, 0), (-0.0492, 0), (-0.0498, k * .30), (-0.0486, k * .62), (-0.0496, k * .868), (-0.030, k * .868)], (x, y, 0), 'z', 26, 'pot.' + name); o.append(s)
     # croûte de peinture séchée, coulée par endroits sur le bord
-    a, b = rng.uniform(0, 50), rng.uniform(0, 50); c = lathe([(-0.052, k * .855), (-0.0702, k * .872), (-0.0716, k * .93), (-0.0706, k * 1.00), (-0.066, k * 1.045), (-0.060, k * 1.00), (-0.060, k * .90)], (x, y, 0), 'z', 56, 'croute.' + name)
+    a, b = rng.uniform(0, 50), rng.uniform(0, 50); c = lathe([(-0.052, k * .855), (-0.0702, k * .872), (-0.0716, k * .93), (-0.0706, k * 1.00), (-0.066, k * 1.045), (-0.060, k * 1.00), (-0.060, k * .90)], (x, y, 0), 'z', 34, 'croute.' + name)
     def drip(u, v, z):
         t = math.atan2(v - y, u - x); q = math.hypot(u - x, v - y); w = max(0.0, min(1.0, 0.5 + 1.3 * mnoise.noise(Vector((math.cos(t) * 1.6 + a, math.sin(t) * 1.6 + b, 0)))))
         if q > k * .885: q = k * .885 + (q - k * .885) * w
         return (x + q * math.cos(t), y + q * math.sin(t), z + (0.0035 * (1 - w) if z < -0.064 else 0))
     o.append(bend(c, drip)); f = rng.uniform(0, math.pi)
-    o.append(tube([(x + k * 1.12 * math.cos(f + q * math.pi / 22), y + k * 1.12 * math.sin(f + q * math.pi / 22), -0.058 + 0.004 * math.sin(q * math.pi / 22)) for q in range(23)], 0.0015, 'zinc', 6))
+    o.append(tube([(x + k * 1.12 * math.cos(f + q * math.pi / 14), y + k * 1.12 * math.sin(f + q * math.pi / 14), -0.058 + 0.004 * math.sin(q * math.pi / 14)) for q in range(15)], 0.0015, 'zinc', 4))
     o += [lathe([(-0.050, 0), (-0.050, 0.0045), (-0.064, 0.0045), (-0.066, 0.003), (-0.066, 0)], (x + s_ * k * 1.08 * math.cos(f), y + s_ * k * 1.08 * math.sin(f), 0), 'z', 10, 'zinc') for s_ in (-1, 1)]
     return o
 
 
 def paper():
     q = bx(X(1222), X(1550), Y(874), Y(-46), -0.0032, -0.0028, 'ticket', 0)
-    slice_z(q, *[lerp(X(1222), X(1550), (j + 1) / 10) for j in range(9)], axis='x'); slice_z(q, *[lerp(Y(874), Y(-46), (j + 1) / 60) for j in range(59)], axis='y')
+    slice_z(q, *[lerp(X(1222), X(1550), (j + 1) / 6) for j in range(5)], axis='x'); slice_z(q, *[lerp(Y(874), Y(-46), (j + 1) / 36) for j in range(35)], axis='y')
     def wave(x, y, z):
         d = Y(-46) - y; t = (x - X(1222)) / 0.328
         return (x + 0.0012 * mnoise.noise(Vector((y * 14, 3, 0))), y, z - 0.0016 * math.sin(d * 14) - 0.0008 * math.sin(t * 5 + d * 9) - 0.030 * math.exp(-(d / 0.045) ** 2) - 0.004 * max(0, t - 0.9) * 10 * (0.5 + 0.5 * math.sin(d * 6)))
