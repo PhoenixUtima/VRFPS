@@ -53,6 +53,28 @@ namespace VRFPS.EditorTools
             }
             Page("warmup", null);
             Page("home", null);
+            menu.Glow(4);
+            Shoot(cam, new Vector3(0f, 1.65f, -0.1f), new Vector3(0f, 1.65f, 1f), "menu_survol", 60f, 1600, 900);
+            var outside = Object.FindAnyObjectByType<VRFPS.UI.MenuOutside>();
+            for (int v = 0; v < outside.Views.Length; v++)
+            {
+                outside.Show(v, v, 0f);
+                for (int i = 0; i < 300; i++) foreach (var f in Object.FindObjectsByType<VRFPS.UI.MenuFighter>(FindObjectsSortMode.None)) f.Pose(v * 15f + i * 0.05f, 0.05f);
+                foreach (var r in Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None)) r.forceMatrixRecalculationPerRender = true;
+                if (outside.RainNow > 0f) { outside.Rain.Simulate(3f, true, true); }
+                else outside.Rain.Clear();
+                Page("home" + v, null);
+            }
+            outside.Show(0, 0, 0f);
+            menu.transform.localScale = Vector3.zero;
+            for (int c = 0; c < menu.Filming.Spots.Length; c++)
+            {
+                menu.Filming.Put(c);
+                var eye0 = menu.Filming.Eye;
+                Shoot(cam, eye0.position, eye0.position + eye0.rotation * Vector3.forward, "menu_cam" + c, VRFPS.UI.MenuCamera.Field, 1600, 900);
+                var there = menu.Filming.Body.position;
+                Shoot(cam, new Vector3(0f, 1.65f, -0.1f), there, "menu_camvue" + c, 16f, 1600, 900);
+            }
             Page("create", VRFPS.Core.StartAction.OpenCreate);
             menu.Model.ShowHome();
             Page("join", VRFPS.Core.StartAction.OpenJoin);

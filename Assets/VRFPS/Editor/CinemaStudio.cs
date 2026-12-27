@@ -21,9 +21,20 @@ namespace VRFPS.EditorTools
     public static class CinemaStudio
     {
         const string Dir = "Assets/VRFPS/Textures/Menu";
-        public const string Backdrop = Dir + "/Backdrop.jpg", Paper = Dir + "/Paper.jpg", Frames = ".superpowers/film";
+        public const string Paper = Dir + "/Paper.jpg", Frames = ".superpowers/film";
         /// <summary>Demi-angle de la photo du dehors, à l'horizontale (degrés) ; deux fois plus large que haute.</summary>
         public const float BackdropHalfAngle = 52f;
+        /// <summary>Ce que l'on voit de l'accueil, dans l'ordre de <see cref="HideoutBuilder.Views"/> ; gain : photo éclaircie, sinon la rue se perd derrière la pièce éclairée.</summary>
+        public static readonly (string Name, CityStyle Style, DayPreset Hour, float Gain, bool Grey)[] Outside =
+        {
+            ("Couchant", CityStyle.Dense, DayPreset.Dusk, 1.7f, false),
+            ("Aube", CityStyle.Town, DayPreset.Dawn, 1.5f, false),
+            ("Jour", CityStyle.Hamlet, DayPreset.Afternoon, 1f, false),
+            ("Pluie", CityStyle.Dense, DayPreset.Noon, 1.45f, true),
+            ("Nuit", CityStyle.Town, DayPreset.MoonNight, 2.6f, false),
+        };
+        public static string Backdrop(string name) => $"{Dir}/Dehors{name}.jpg";
+
         const int Fps = 25, Seconds = 8;
 
         public static Texture2D[] MapPhotos()
@@ -129,16 +140,50 @@ namespace VRFPS.EditorTools
 
         // ---------- Photos ----------
 
+        /// <summary>Les rues vues de la planque, à plusieurs heures.</summary>
+        public static void Backdrops()
+        {
+            foreach (var v in Outside)
+            {
+                Stage(v.Style, v.Hour);
+                s_cam.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = false; // le menu a déjà le sien
+                var run = Street(16f, northOnly: true);
+                var eye = World(run.From, 2.6f);
+                Material sky = null;
+                if (v.Grey)
+                {
+                    // Temps de pluie : plus de soleil ni d'ombres franches, le lointain se perd.
+                    foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) l.intensity *= 0.12f;
+                    RenderSettings.skybox = sky = new Material(RenderSettings.skybox);
+                    sky.SetFloat("_Exposure", 0.42f);
+                    sky.SetFloat("_Max", 1.2f);
+                    sky.SetFloat("_Haze", 0.5f);
+                    RenderSettings.fog = true;
+                    RenderSettings.fogMode = FogMode.Exponential;
+                    RenderSettings.fogDensity = 0.011f;
+                    RenderSettings.fogColor = new Color(0.40f, 0.43f, 0.46f);
+                    RenderSettings.ambientSkyColor = new Color(0.46f, 0.50f, 0.55f);
+                    RenderSettings.ambientEquatorColor = new Color(0.40f, 0.42f, 0.44f);
+                }
+                Look(eye, eye + new Vector3(run.Way.x, 0f, run.Way.y), 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(BackdropHalfAngle * Mathf.Deg2Rad) * 0.5f));
+                File.WriteAllBytes(Backdrop(v.Name), Treat(Render(2048, 1024), v.Gain, v.Grey ? 0.35f : 1f));
+                if (sky) Object.DestroyImmediate(sky);
+            }
+            AssetDatabase.Refresh();
+            foreach (var v in Outside)
+            {
+                var im = (TextureImporter)AssetImporter.GetAtPath(Backdrop(v.Name));
+                im.wrapMode = TextureWrapMode.Clamp;
+                im.anisoLevel = 8;
+                im.SaveAndReimport();
+            }
+        }
+
         public static void Photos()
         {
             Directory.CreateDirectory(Dir);
-            Stage(CityStyle.Dense, DayPreset.Dusk);
+            Backdrops();
             var data = s_cam.GetComponent<UniversalAdditionalCameraData>();
-            data.renderPostProcessing = false; // le menu a déjà le sien
-            var run = Street(16f, northOnly: true);
-            var eye = World(run.From, 2.6f);
-            Look(eye, eye + new Vector3(run.Way.x, 0f, run.Way.y), 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(BackdropHalfAngle * Mathf.Deg2Rad) * 0.5f));
-            File.WriteAllBytes(Backdrop, Brighter(Render(2048, 1024), 1.7f)); // sinon la rue se perd dans le noir derrière la pièce éclairée
             data.renderPostProcessing = true;
 
             var hours = new Dictionary<CityStyle, DayPreset> { [CityStyle.Clearing] = DayPreset.Noon, [CityStyle.Hamlet] = DayPreset.Afternoon, [CityStyle.Town] = DayPreset.Afternoon, [CityStyle.Dense] = DayPreset.Noon };
@@ -168,12 +213,16 @@ namespace VRFPS.EditorTools
             Debug.Log("[VRFPS] photos du menu OK");
         }
 
-        static byte[] Brighter(byte[] jpg, float gain)
+        static byte[] Treat(byte[] jpg, float gain, float color)
         {
             var tex = new Texture2D(2, 2);
             tex.LoadImage(jpg);
             var px = tex.GetPixels();
-            for (int i = 0; i < px.Length; i++) px[i] = new Color(1f - Mathf.Pow(1f - px[i].r, gain), 1f - Mathf.Pow(1f - px[i].g, gain), 1f - Mathf.Pow(1f - px[i].b, gain));
+            for (int i = 0; i < px.Length; i++)
+            {
+                var c = Color.Lerp(Color.white * px[i].grayscale, px[i], color);
+                px[i] = new Color(1f - Mathf.Pow(1f - c.r, gain), 1f - Mathf.Pow(1f - c.g, gain), 1f - Mathf.Pow(1f - c.b, gain));
+            }
             tex.SetPixels(px);
             var done = tex.EncodeToJPG(93);
             Object.DestroyImmediate(tex);

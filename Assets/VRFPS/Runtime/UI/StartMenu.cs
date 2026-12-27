@@ -44,7 +44,16 @@ namespace VRFPS.UI
         [Tooltip("Photos des cartes, dans l'ordre de MatchMap.")]
         public Texture2D[] MapPhotos = new Texture2D[0];
         public MenuStation[] Stations = new MenuStation[0];
-        Renderer _logo, _shade;
+        [Tooltip("Caméra sport du décor ; un clic montre ce qu'elle filme.")]
+        public MenuCamera Filming;
+        Renderer _logo, _shade, _beam, _edge, _arrow;
+        Transform _sign;
+        readonly Dictionary<int, TapeText> _tapes = new Dictionary<int, TapeText>();
+        TapeCrackle _crackle;
+        int _bent = -1;
+        TextMeshPro _rec;
+        /// <summary>On regarde l'image de la caméra sport (écran seulement).</summary>
+        public bool Watching { get; private set; }
         static readonly Color Ink = new Color(0.13f, 0.10f, 0.08f), InkOff = new Color(0.45f, 0.40f, 0.33f), InkRed = new Color(0.62f, 0.17f, 0.06f);
         MenuStation _station;
         Pose _from;
@@ -277,6 +286,54 @@ namespace VRFPS.UI
             eye.fieldOfView = 2f * Mathf.Rad2Deg * Mathf.Atan(wide);
         }
 
+        // ---------- Caméra sport ----------
+
+        public void StartWatching()
+        {
+            Watching = true;
+            _since = Time.frameCount;
+            Sfx.Play2D(SoundId.MenuTape);
+            Glow(-1);
+            transform.localScale = Vector3.zero;
+            _sign.gameObject.SetActive(false);
+            if (!_rec)
+            {
+                _rec = PanelKit.Text("Enregistrement", Inputs.Head, new Vector2(-0.30f, 0.225f), new Vector2(0.5f, 0.1f), 0.26f, TextAlignmentOptions.TopLeft);
+                _rec.transform.localPosition += Vector3.forward * 0.5f;
+                if (TapeLook.Font) _rec.font = TapeLook.Font;
+            }
+            _rec.gameObject.SetActive(true);
+            Watch();
+        }
+
+        void Watch()
+        {
+            var eye = Inputs.Head.GetComponent<Camera>();
+            Inputs.Head.SetPositionAndRotation(Filming.Eye.position, Filming.Eye.rotation);
+            eye.fieldOfView = MenuCamera.Field;
+            float half = Mathf.Tan(MenuCamera.Field * 0.5f * Mathf.Deg2Rad) * 0.5f, side = half * eye.aspect;
+            _rec.rectTransform.pivot = new Vector2(0f, 1f);
+            _rec.transform.localPosition = new Vector3(-side + 0.06f, half - 0.05f, 0.5f);
+            _rec.text = (Mathf.Repeat(Time.unscaledTime, 1.4f) < 0.9f ? "<color=#E0281E>REC</color>" : "   ") + "  " + System.DateTime.Now.ToString("HH:mm:ss")
+                + (Model.Touch ? "\nToucher pour revenir" : "\nClic ou Échap pour revenir");
+            Pointer pointer = TouchControls.Wanted ? Touchscreen.current : Mouse.current;
+            bool back = pointer != null && pointer.press.wasPressedThisFrame || Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+            if (back && Time.frameCount > _since) StopWatching();
+        }
+
+        int _since;
+
+        public void StopWatching()
+        {
+            Watching = false;
+            Sfx.Play2D(SoundId.MenuTape);
+            _rec.gameObject.SetActive(false);
+            _sign.gameObject.SetActive(true);
+            _glide = 1f;
+            Pop(0f);
+            Glide();
+        }
+
         // ---------- Pointeurs ----------
 
         bool Aim(Vector3 origin, Vector3 direction, out Vector2 at, out Vector3 world)
@@ -300,7 +357,15 @@ namespace VRFPS.UI
         void OnTrigger(HandSide hand)
         {
             var h = Inputs.Hand(hand);
-            if (!Ready || !Aim(h.position, h.forward, out var at, out _)) return;
+            if (!Ready) return;
+            bool page = Aim(h.position, h.forward, out var at, out _);
+            if ((!page || Model.IndexAt(at) < 0) && Filming && Filming.Pointed(h.position, h.forward))
+            {
+                Sfx.Play2D(SoundId.MenuSelect);
+                Filming.OpenScreen(Inputs.Head.position);
+                return;
+            }
+            if (!page) return;
             if (PressAt(at)) VRFPS.Weapons.Haptics.Pulse(hand, 0.3f, 0.03f);
         }
 
@@ -317,7 +382,9 @@ namespace VRFPS.UI
 
         void Update()
         {
+            if (Watching) { Watch(); return; }
             Glide();
+            Shiver();
             if (_pop < 1f) Pop(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
             if (Model.Version != _shown && _placed) Show();
             if (!Ready || TouchEditor.Open) return;
@@ -335,6 +402,7 @@ namespace VRFPS.UI
                         hover = Model.IndexAt(at);
                         if (!heard && pointer.press.wasPressedThisFrame) PressAt(at);
                     }
+                    if (hover < 0 && !heard && pointer.press.wasPressedThisFrame && _glide >= 1f && Filming && Filming.Pointed(ray.origin, ray.direction)) { StartWatching(); return; }
                 }
             }
             else
@@ -589,14 +657,89 @@ namespace VRFPS.UI
             _shade.sharedMaterial.SetFloat(PanelKit.EdgeId, 0f);
             _shade.sharedMaterial.SetFloat(PanelKit.GlowId, 0f);
             _shade.sharedMaterial.renderQueue = _shade.sharedMaterial.shader.renderQueue - 5; // toujours sous les boutons
+            _beam = Mark("Survol", TapeLook.Fade, new Color(PanelKit.Accent.r, PanelKit.Accent.g, PanelKit.Accent.b, 0.26f), 0.004f);
+            _edge = Mark("Bord", Texture2D.whiteTexture, PanelKit.Accent, 0.003f);
+            _arrow = Mark("Triangle", TapeLook.Arrow, PanelKit.Accent, 0f);
+            // Le titre est accroché dans le décor : il ne suit pas la page.
+            _sign = new GameObject("Titre").transform;
+            _sign.SetParent(transform.parent, false);
+            if (Stations.Length > 0 && Stations[0].Page)
+            {
+                _sign.SetPositionAndRotation(Stations[0].Page.position, Stations[0].Page.rotation);
+                _sign.localScale = Stations[0].Page.lossyScale;
+            }
             if (!Logo) return;
             const float wide = 0.95f;
-            _logo = PanelKit.Quad("Logo", transform, new Vector2(-0.80f + wide / 2f, 0.38f), new Vector2(wide, wide * Logo.height / Logo.width), 0f, PanelMaterial);
+            _logo = PanelKit.Quad("Logo", _sign, new Vector2(-0.80f + wide / 2f, 0.38f), new Vector2(wide, wide * Logo.height / Logo.width), 0f, PanelMaterial);
             Own(_logo.sharedMaterial);
             _logo.sharedMaterial.SetTexture("_MainTex", Logo);
             _logo.sharedMaterial.SetColor(PanelKit.ColorId, Color.white);
             _logo.sharedMaterial.SetFloat(PanelKit.EdgeId, 0f);
             _logo.sharedMaterial.SetFloat(PanelKit.GlowId, 0f);
+        }
+
+        Renderer Mark(string name, Texture2D image, Color color, float z)
+        {
+            var q = PanelKit.Quad(name, transform, Vector2.zero, Vector2.one, z, PanelMaterial);
+            var m = Own(q.sharedMaterial);
+            m.SetTexture("_MainTex", image);
+            m.SetColor(PanelKit.ColorId, color);
+            m.SetFloat(PanelKit.EdgeId, 0f);
+            m.SetFloat(PanelKit.GlowId, 0f);
+            q.gameObject.SetActive(false);
+            return q;
+        }
+
+        /// <summary>Ligne de l'accueil que l'on vise : fond ambré qui s'efface, bord et triangle.</summary>
+        void Underline(int i)
+        {
+            bool on = i >= 0 && (_station?.Surface ?? MenuSurface.Air) == MenuSurface.Air && Model.Items[i].Button && Model.Items[i].Enabled;
+            _beam.gameObject.SetActive(on);
+            _edge.gameObject.SetActive(on);
+            _arrow.gameObject.SetActive(on);
+            if (!on) return;
+            var it = Model.Items[i];
+            float left = it.Center.x - it.Size.x / 2f, y = it.Center.y, h = it.Size.y;
+            void Put(Renderer r, float x, float w, float tall)
+            {
+                r.transform.localPosition = new Vector3(x + w / 2f, y, r.transform.localPosition.z);
+                r.transform.localScale = new Vector3(w, tall, 1f);
+                r.sharedMaterial.SetFloat(PanelKit.AspectId, w / tall);
+            }
+            Put(_beam, left - 0.012f, it.Size.x, h);
+            Put(_edge, left - 0.012f, 0.006f, h);
+            float side = Mathf.Min(0.036f, h * 0.45f);
+            Put(_arrow, left + 0.004f, side, side);
+            _quads[i].gameObject.SetActive(false); // le triangle prend la place du repère
+        }
+
+        /// <summary>La ligne survolée grésille un instant, comme dans le menu en partie ; pas sur les objets, ni avec le rendu net.</summary>
+        void Crackle(int i)
+        {
+            _crackle ??= new TapeCrackle(System.Environment.TickCount);
+            if (!(_keyboard ? Preferences.Film : Model.Immersion > 0) || !_crackle.Enter(Time.unscaledTime)) { Sfx.Play2D(SoundId.MenuHover, 0.35f); return; }
+            Calm();
+            if (!_tapes.TryGetValue(i, out var tape)) _tapes[i] = tape = new TapeText(_texts[i]);
+            tape.Follow();
+            tape.Paint(_texts[i].color, 1f);
+            _bent = i;
+            Sfx.Play2D(SoundId.MenuTape);
+        }
+
+        void Shiver()
+        {
+            if (_bent < 0) return;
+            float now = Time.unscaledTime, power = _crackle.Power(now);
+            if (power <= 0f) Calm();
+            else _tapes[_bent].Bend(power, _crackle.Step(now), 4f);
+        }
+
+        void Calm()
+        {
+            if (_bent < 0) return;
+            _tapes[_bent].Bend(0f, 0, 4f);
+            _tapes[_bent].Paint(_texts[_bent].color, 0f);
+            _bent = -1;
         }
 
         Texture2D _shadeImage;
@@ -627,10 +770,11 @@ namespace VRFPS.UI
         {
             _shown = Model.Version;
             _hover = -1;
+            Calm();
             GoToStation();
+            Underline(-1);
             var items = Model.Items;
             var surface = _station?.Surface ?? MenuSurface.Air;
-            if (_logo) _logo.gameObject.SetActive(surface == MenuSurface.Air);
             if (_shade) _shade.gameObject.SetActive(surface == MenuSurface.Air);
             for (int i = _texts.Count; i < items.Count; i++)
             {
@@ -701,7 +845,8 @@ namespace VRFPS.UI
         static float Edge(StartItem it, MenuSurface surface, bool photo, bool hover) =>
             surface == MenuSurface.Air ? 0f : photo ? 1f : surface == MenuSurface.Paper ? (it.Enabled ? 0.85f : 0.3f) : hover ? 1f : Rest;
 
-        void Glow(int hover)
+        /// <summary>Allume le bouton visé (-1 : aucun). Public pour les tests et les captures.</summary>
+        public void Glow(int hover)
         {
             if (hover == _hover || _shown != Model.Version) return;
             foreach (int i in new[] { _hover, hover })
@@ -714,8 +859,14 @@ namespace VRFPS.UI
                 m.SetColor(PanelKit.ColorId, Fill(it, surface, photo, on));
                 m.SetFloat(PanelKit.GlowId, Edge(it, surface, photo, on));
                 _texts[i].color = TextColor(it, surface, on);
+                _quads[i].gameObject.SetActive(it.Button);
             }
-            if (hover >= 0 && Model.Items[hover].Enabled) Sfx.Play2D(SoundId.MenuHover, 0.35f);
+            Underline(hover);
+            if (hover >= 0 && Model.Items[hover].Enabled)
+            {
+                if ((_station?.Surface ?? MenuSurface.Air) == MenuSurface.Air) Crackle(hover);
+                else Sfx.Play2D(SoundId.MenuHover, 0.35f);
+            }
             _hover = hover;
         }
 

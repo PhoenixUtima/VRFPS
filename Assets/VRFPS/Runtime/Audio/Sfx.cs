@@ -19,6 +19,8 @@ namespace VRFPS.Audio
 
         /// <summary>Volume général des effets (0..1).</summary>
         public static float MasterVolume = 1f;
+        /// <summary>Pluie derrière la brèche de l'accueil, où il n'y a pas de ville (0 à 1).</summary>
+        public static float HideoutRain;
 
         /// <summary>Vent et oiseaux. Peut être coupé (tests, menus).</summary>
         public static bool AmbienceEnabled = true;

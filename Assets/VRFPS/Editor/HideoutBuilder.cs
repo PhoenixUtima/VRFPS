@@ -24,8 +24,8 @@ namespace VRFPS.EditorTools
             Sky();
             var decor = new GameObject("Décor").transform;
             Walls(decor);
-            Backdrop(decor);
             Lights();
+            Outside(decor);
             FxBuilder.PlaceAmbientDust();
             var dust = GameObject.Find("AmbientDust");
             if (dust) dust.transform.position = new Vector3(0f, 1.4f, 2f);
@@ -51,8 +51,10 @@ namespace VRFPS.EditorTools
                 Table(decor), Radio(decor), Panel(decor), Sheet(decor), Terminal(decor), Door(decor),
             };
 
-            Fighter("Guetteur", new Vector3(1.62f, 0f, 3.0f), 222f, WeaponId.Rifle, 0, 0, cam.transform);
-            Fighter("Guetteuse", new Vector3(0.62f, 0f, 3.35f), 12f, WeaponId.Sniper, 1, 1, null);
+            // Deux rondes qui ne se croisent pas : lui à droite, elle au milieu de la brèche.
+            menu.Filming = SportCamera(decor); // une fois la radio en place
+            Fighter("Guetteur", WeaponId.Rifle, 0, 0, cam.transform, new GuardStop(1.62f, 3.0f, 222f, 15f), new GuardStop(1.50f, 2.35f, 200f, 9f), new GuardStop(1.36f, 3.25f, 8f, 10f, 1f));
+            Fighter("Guetteuse", WeaponId.Sniper, 1, 2, null, new GuardStop(0.72f, 3.35f, 12f, 12f), new GuardStop(-0.10f, 3.3f, -14f, 9f), new GuardStop(0.45f, 3.35f, 4f, 11f, 1f));
             AssetDatabase.SaveAssets(); // maillages réécrits : sinon la scène rouverte montrerait les anciens
             EditorSceneManager.SaveScene(scene, path);
         }
@@ -183,22 +185,182 @@ namespace VRFPS.EditorTools
                 for (int side = -1; side <= 1; side += 2) k.Box(Wood, new Vector3(s * 0.44f, 0.26f, side * 0.297f), new Vector3(0.09f, 0.52f, 0.02f), 0.004f);
         });
 
-        /// <summary>Le dehors : photo d'une rue au crépuscule, prise d'ici, tendue loin derrière la brèche.</summary>
-        static void Backdrop(Transform decor)
+        // ---------- Dehors ----------
+
+        static OutsideView[] Views()
+        {
+            var skies = SkyPhotos.Build();
+            OutsideView View(int i, Color sun, float power, Vector3 turn, Color up, Color around, Color down, float saturation = 1f, float exposure = 1f, float rain = 0f, bool fights = false)
+            {
+                var v = CinemaStudio.Outside[i];
+                var sky = skies[(int)v.Hour];
+                return new OutsideView
+                {
+                    Name = v.Name, Photo = AssetDatabase.LoadAssetAtPath<Texture2D>(CinemaStudio.Backdrop(v.Name)), Sky = (Texture2D)sky.GetTexture("_MainTex"),
+                    SkySet = new Vector4(sky.GetFloat("_Exposure") * exposure, sky.GetFloat("_Rotation"), v.Grey ? 1.5f : sky.GetFloat("_Max"), saturation),
+                    Sun = sun, SunPower = power, SunTurn = Quaternion.Euler(turn), AmbientSky = up, AmbientEquator = around, AmbientGround = down, Rain = rain, Fights = fights,
+                };
+            }
+            return new[]
+            {
+                View(0, new Color(1f, 0.55f, 0.36f), 1.1f, new Vector3(13f, 205f), new Color(0.40f, 0.42f, 0.60f), new Color(0.50f, 0.40f, 0.38f), new Color(0.18f, 0.15f, 0.14f), fights: true),
+                View(1, new Color(1f, 0.76f, 0.60f), 1.0f, new Vector3(11f, 158f), new Color(0.42f, 0.48f, 0.62f), new Color(0.52f, 0.46f, 0.46f), new Color(0.20f, 0.18f, 0.17f)),
+                View(2, new Color(1f, 0.90f, 0.76f), 1.8f, new Vector3(34f, 198f), new Color(0.58f, 0.66f, 0.78f), new Color(0.56f, 0.54f, 0.50f), new Color(0.27f, 0.25f, 0.21f)),
+                View(3, new Color(0.80f, 0.85f, 0.90f), 0.55f, new Vector3(58f, 190f), new Color(0.50f, 0.54f, 0.58f), new Color(0.45f, 0.47f, 0.48f), new Color(0.21f, 0.21f, 0.21f), 0.05f, 0.75f, 1f),
+                View(4, new Color(0.56f, 0.68f, 1f), 0.45f, new Vector3(36f, 206f), new Color(0.15f, 0.19f, 0.31f), new Color(0.14f, 0.15f, 0.21f), new Color(0.06f, 0.06f, 0.07f), fights: true),
+            };
+        }
+
+        /// <summary>Le dehors : photos de rues prises d'ici, tendues loin derrière la brèche ; leur ciel, leur soleil, la pluie et les oiseaux.</summary>
+        static void Outside(Transform decor)
         {
             const float far = 25f;
             float wide = 2f * far * Mathf.Tan(CinemaStudio.BackdropHalfAngle * Mathf.Deg2Rad);
-            var m = Materials.WithShader("MenuBackdrop", "Universal Render Pipeline/Unlit");
-            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(CinemaStudio.Backdrop));
+            var outside = new GameObject("Dehors").AddComponent<MenuOutside>();
+            outside.transform.SetParent(decor, false);
+            outside.Views = Views();
+            var m = Materials.WithShader("MenuBackdrop", "VRFPS/MenuOutside");
+            m.SetTexture("_From", outside.Views[0].Photo);
+            m.SetTexture("_To", outside.Views[1].Photo);
             var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            q.name = "Dehors";
+            q.name = "Photo";
             Object.DestroyImmediate(q.GetComponent<Collider>());
-            q.transform.SetParent(decor, false);
+            q.transform.SetParent(outside.transform, false);
             q.transform.localPosition = new Vector3(0f, 1.65f, far);
             q.transform.localScale = new Vector3(wide, wide * 0.5f, 1f);
             var r = q.GetComponent<MeshRenderer>();
             r.sharedMaterial = m;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            outside.Photo = r;
+            outside.SkyMaterial = Materials.WithShader("MenuSky", "VRFPS/MenuSky");
+            outside.Sun = RenderSettings.sun;
+            outside.Rain = Rain(outside.transform);
+            outside.Birds = Birds(outside.transform);
+        }
+
+        /// <summary>Pluie derrière la brèche seulement : des traits fins, qui tombent un peu en biais.</summary>
+        static ParticleSystem Rain(Transform parent)
+        {
+            var go = new GameObject("Pluie");
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(new Vector3(0f, 7.5f, 9.4f), Quaternion.Euler(94f, 0f, 0f));
+            var p = go.AddComponent<ParticleSystem>();
+            p.Stop();
+            var main = p.main;
+            main.startLifetime = 0.95f;
+            main.startSpeed = 9.5f;
+            main.startSize = 0.011f;
+            main.startColor = new Color(0.78f, 0.84f, 0.92f, 0.30f);
+            main.maxParticles = 1100;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.playOnAwake = false;
+            var e = p.emission;
+            e.rateOverTime = 900f;
+            var s = p.shape;
+            s.shapeType = ParticleSystemShapeType.Box;
+            s.scale = new Vector3(15f, 9.5f, 0.5f);
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = 0.035f;
+            r.lengthScale = 1f;
+            var m = Materials.WithShader("MenuRain", "Universal Render Pipeline/Particles/Unlit");
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = 3000;
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return p;
+        }
+
+        static Transform[] Birds(Transform parent)
+        {
+            var wing = new Mesh { name = "MenuWing", vertices = new[] { Vector3.zero, new Vector3(0f, 0f, 0.09f), new Vector3(0.24f, 0f, 0.02f), new Vector3(0.12f, 0.01f, 0.09f) }, triangles = new[] { 0, 1, 3, 0, 3, 2, 0, 3, 1, 0, 2, 3 } };
+            wing.RecalculateNormals();
+            wing.RecalculateBounds();
+            string path = RangeDecor.MeshDir + "/MenuWing.asset";
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(wing, path);
+            var dark = Materials.WithShader("MenuBird", "Universal Render Pipeline/Unlit");
+            dark.SetColor("_BaseColor", new Color(0.035f, 0.035f, 0.042f));
+            var all = new Transform[7];
+            for (int i = 0; i < all.Length; i++)
+            {
+                all[i] = new GameObject("Oiseau" + i).transform;
+                all[i].SetParent(parent, false);
+                all[i].rotation = Quaternion.Euler(0f, 90f, 0f);
+                for (int w = 0; w < 2; w++)
+                {
+                    var part = new GameObject(w == 0 ? "Aile droite" : "Aile gauche");
+                    part.transform.SetParent(all[i], false);
+                    part.transform.localScale = new Vector3(w == 0 ? 1f : -1f, 1f, 1f);
+                    part.AddComponent<MeshFilter>().sharedMesh = wing;
+                    var r = part.AddComponent<MeshRenderer>();
+                    r.sharedMaterial = dark;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                all[i].gameObject.SetActive(false);
+            }
+            return all;
+        }
+
+        // ---------- Caméra sport ----------
+
+        /// <summary>Le dessus de ce qu'il y a là dans la pièce.</summary>
+        static Vector3 Rest(Transform decor, float x, float z)
+        {
+            var added = new System.Collections.Generic.List<Collider>();
+            foreach (var m in decor.GetComponentsInChildren<MeshFilter>()) if (m.sharedMesh && m.sharedMesh.name.StartsWith("Menu")) { var c = m.gameObject.AddComponent<MeshCollider>(); c.sharedMesh = m.sharedMesh; added.Add(c); }
+            Physics.SyncTransforms();
+            float top = 0f;
+            foreach (var hit in Physics.RaycastAll(new Vector3(x, 2.3f, z), Vector3.down, 2.3f)) top = Mathf.Max(top, hit.point.y);
+            foreach (var c in added) Object.DestroyImmediate(c);
+            Debug.Log($"[VRFPS] dessus en {x} {z} : {top:0.00}");
+            return new Vector3(x, top, z);
+        }
+
+        static MenuCamera SportCamera(Transform decor)
+        {
+            var root = new GameObject("Caméra sport").AddComponent<MenuCamera>();
+            root.transform.SetParent(decor, false);
+            var foot = new MeshKit();
+            foot.Box(Black, new Vector3(0f, 0.003f, 0f), new Vector3(0.046f, 0.006f, 0.046f), 0.002f); // socle collé
+            foot.Cylinder(Black, new Vector3(0f, 0.012f, 0f), Quaternion.Euler(0f, 90f, 0f), 0.007f, -0.009f, 0.009f, 0.001f, 14); // articulation
+            foot.Box(Black, new Vector3(0f, 0.022f, 0f), new Vector3(0.007f, 0.026f, 0.012f), 0.002f);
+            foot.Build("Pied", root.transform, RangeDecor.MeshDir + "/MenuCameraFoot.asset", Stuff);
+            var body = new GameObject("Boîtier").transform;
+            body.SetParent(root.transform, false);
+            body.localPosition = new Vector3(0f, 0.055f, 0f);
+            var k = new MeshKit();
+            k.Box(Black, Vector3.zero, new Vector3(0.071f, 0.051f, 0.032f), 0.006f);
+            k.Box(Metal, new Vector3(0.016f, 0.007f, 0.018f), new Vector3(0.031f, 0.031f, 0.008f), 0.004f); // cadre de l'objectif
+            k.Cylinder(Black, new Vector3(0.016f, 0.007f, 0.018f), Quaternion.identity, 0.0125f, 0f, 0.0065f, 0.0015f, 28);
+            k.Box(Black, new Vector3(-0.018f, 0.004f, 0.0165f), new Vector3(0.026f, 0.030f, 0.002f), 0.0008f); // petit écran de devant
+            k.Box(Metal, new Vector3(-0.010f, 0.027f, 0f), new Vector3(0.015f, 0.004f, 0.010f), 0.0015f); // déclencheur
+            k.Build("Coque", body, RangeDecor.MeshDir + "/MenuCameraBody.asset", Stuff);
+            var lamp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            lamp.name = "Voyant";
+            Object.DestroyImmediate(lamp.GetComponent<Collider>());
+            lamp.transform.SetParent(body, false);
+            lamp.transform.localPosition = new Vector3(-0.028f, 0.018f, 0.0165f);
+            lamp.transform.localScale = new Vector3(0.0055f, 0.0055f, 0.003f);
+            root.Lamp = lamp.GetComponent<Renderer>();
+            root.Lamp.sharedMaterial = Materials.WithShader("MenuCameraLamp", "Universal Render Pipeline/Unlit");
+            root.Lamp.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            root.Body = body;
+            root.ScreenMaterial = Materials.WithShader("MenuPanel", "VRFPS/Panel");
+            var room = new Vector3(0.2f, 1.2f, 1.9f);
+            root.Spots = new[]
+            {
+                new MenuCamera.Spot { At = new Vector3(1.35f, 2.72f, 1.75f), LookAt = new Vector3(0.75f, 1.1f, 3.6f), Hanging = true }, // poutre de droite
+                new MenuCamera.Spot { At = Rest(decor, 2.75f, 2.75f), LookAt = new Vector3(0.2f, 0.9f, 1.5f) },                       // mur écroulé de droite
+                new MenuCamera.Spot { At = Rest(decor, 1.41f, 0.96f), LookAt = new Vector3(0.4f, 1.25f, 3.2f) },                     // dessus de la radio
+            };
+            root.Put(0);
+            return root;
         }
 
         static void Lights()
@@ -370,18 +532,20 @@ namespace VRFPS.EditorTools
 
         // ---------- Combattants, armes ----------
 
-        static void Fighter(string name, Vector3 at, float yaw, WeaponId weapon, int figure, int outfit, Transform glance)
+        static void Fighter(string name, WeaponId weapon, int figure, int outfit, Transform glance, params GuardStop[] round)
         {
             var bot = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.BotPath).GetComponent<VRFPS.Combat.Bot>();
             var root = new GameObject(name);
-            root.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+            root.transform.SetPositionAndRotation(new Vector3(round[0].At.x, 0f, round[0].At.y), Quaternion.Euler(0f, round[0].Yaw, 0f));
             var f = root.AddComponent<MenuFighter>();
             var visual = Object.Instantiate(bot.Visual.gameObject, root.transform, false);
             visual.name = "Visual";
             f.Visual = visual.transform;
             f.Weapon = bot.WeaponPrefabs[(int)weapon];
             f.Figure = figure;
+            f.Camp = Camps.Veilleurs;
             f.Outfit = outfit;
+            f.Round = round;
             f.Glance = glance;
         }
 

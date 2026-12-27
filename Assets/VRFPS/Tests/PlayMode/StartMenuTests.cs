@@ -75,6 +75,53 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Hideout_TitleStays_GuardsMove_CameraShowsWhatItFilms()
+        {
+            var logo = GameObject.Find("Logo").transform;
+            var at = logo.position;
+            Press(StartAction.OpenCreate);
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsTrue(logo.gameObject.activeInHierarchy, "le titre reste pendant le trajet");
+            yield return new WaitForSeconds(1f);
+            Assert.IsTrue(logo.gameObject.activeInHierarchy);
+            Assert.Less(Vector3.Distance(at, logo.position), 1e-4f, "à sa place");
+            Press(StartAction.Back);
+            yield return new WaitForSeconds(1.3f);
+
+            // La ligne visée grésille un court instant, puis redevient nette, sans bouger de sa place.
+            _menu.Glow(1);
+            var line = GameObject.Find("Texte1").GetComponent<TMPro.TextMeshPro>();
+            var place = line.transform.localPosition;
+            if (!Preferences.Film) Assert.Ignore("rendu net choisi sur ce PC : pas de grésillement");
+            Assert.IsTrue(GameObject.Find("Texte1 rouge").GetComponent<TMPro.TextMeshPro>().enabled, "franges");
+            yield return null;
+            Assert.AreEqual(place, line.transform.localPosition);
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsFalse(GameObject.Find("Texte1 rouge").GetComponent<TMPro.TextMeshPro>().enabled, "plus rien");
+
+            var eye = _menu.Inputs.Head;
+            var home = new Pose(eye.position, eye.rotation);
+            var film = _menu.Filming;
+            var to = film.Body.position - eye.position;
+            Assert.IsTrue(film.Pointed(eye.position, to), "un clic dessus");
+            Assert.IsFalse(film.Pointed(eye.position, Quaternion.Euler(0f, 9f, 0f) * to), "pas à côté");
+            _menu.StartWatching();
+            yield return null;
+            Assert.Less(Vector3.Distance(film.Eye.position, eye.position), 0.01f, "l'image de la caméra sport");
+            Assert.IsFalse(logo.gameObject.activeInHierarchy, "ni titre ni liste dessus");
+            _menu.StopWatching();
+            yield return null;
+            Assert.Less(Vector3.Distance(home.position, eye.position), 0.03f, "retour à sa place");
+            Assert.IsTrue(logo.gameObject.activeInHierarchy);
+
+            var guards = UnityEngine.Object.FindObjectsByType<MenuFighter>(FindObjectsSortMode.None);
+            Assert.AreEqual(2, guards.Length);
+            Time.timeScale = 12f;
+            try { yield return Wait(() => guards.All(g => g.Walking || g.At != new Vector2(g.transform.position.x, g.transform.position.z)), 10f, "les gardes changent de place"); }
+            finally { Time.timeScale = 1f; }
+        }
+
+        [UnityTest]
         public IEnumerator Panel_FacesThePlayer_AllButtonsInside()
         {
             var eye = _menu.Inputs.Head;

@@ -245,18 +245,22 @@ namespace VRFPS.Core
                     Line(StartAction.Quit, "Quitter", -0.40f, 0.10f, 0.5f);
                     break;
                 case StartPage.Home:
-                    Line(StartAction.OpenCreate, "Créer une partie", 0.155f, 0.108f, 0.78f);
-                    Line(StartAction.OpenJoin, "Rejoindre", 0.04f, 0.108f, 0.78f);
-                    if (InHeadset) Line(StartAction.Range, "Stand de tir", -0.075f, 0.108f, 0.78f);
-                    else
+                    // Une ligne chacun : cinq grandes, trois petites (maquette de l'accueil).
+                    float y = 0.165f;
+                    void Row(StartAction action, string label, bool selected = false)
                     {
-                        Button(StartAction.Range, "Stand de tir", _middle - 0.28f, -0.075f, 0.54f, 0.108f, 0.6f);
-                        Button(StartAction.Training, "Entraînement", _middle + 0.34f, -0.075f, 0.66f, 0.108f, 0.6f, selected: Newcomer);
+                        Button(action, label, _middle, y, 1.1f, 0.094f, 0.72f, selected: selected);
+                        y -= 0.097f;
                     }
-                    Line(StartAction.Shop, "Magasin", -0.19f, 0.108f, 0.78f);
-                    Line(StartAction.OpenSettings, "Réglages", -0.29f, 0.08f, 0.46f);
-                    Button(StartAction.OpenUpdate, Update == null ? "Mise à jour" : "Mise à jour prête : " + Update, _middle, -0.375f, 1.1f, 0.08f, 0.46f, selected: Update != null);
-                    Line(StartAction.OpenQuit, "Quitter", -0.46f, 0.08f, 0.46f);
+                    Row(StartAction.OpenCreate, "Créer une partie");
+                    Row(StartAction.OpenJoin, "Rejoindre");
+                    Row(StartAction.Range, "Stand de tir");
+                    if (!InHeadset) Row(StartAction.Training, "Entraînement", Newcomer);
+                    Row(StartAction.Shop, "Magasin");
+                    y -= 0.002f;
+                    Button(StartAction.OpenSettings, "Réglages", _middle, y + 0.012f, 1.1f, 0.072f, 0.46f);
+                    Button(StartAction.OpenUpdate, Update == null ? "Mise à jour" : "Mise à jour prête : " + Update, _middle, y - 0.062f, 1.1f, 0.072f, 0.46f, selected: Update != null);
+                    Button(StartAction.OpenQuit, "Quitter", _middle, y - 0.136f, 1.1f, 0.072f, 0.46f);
                     break;
                 case StartPage.Update:
                     Note(Update == null ? "Mise à jour" : "La version " + Update + " est prête", 0.14f, 0.7f);

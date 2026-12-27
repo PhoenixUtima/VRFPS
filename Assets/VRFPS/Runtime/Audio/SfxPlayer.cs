@@ -547,10 +547,10 @@ namespace VRFPS.Audio
         void Rain(bool want)
         {
             var weather = VRFPS.Urban.CityWeather.Current;
-            float force = want && weather ? weather.Rain : 0f;
+            float force = weather ? want ? weather.Rain : 0f : Sfx.HideoutRain;
             var e = force > 0f ? _bank.Get(SoundId.RainLoop) : null;
             if (e == null || e.Clips.Length == 0 || !e.Clips[0]) { if (_rain.isPlaying) _rain.Stop(); return; }
-            _rain.volume = e.Volume * Sfx.MasterVolume * Mathf.Lerp(0.55f, 1f, force) * Mathf.Lerp(1f, 0.4f, _indoors);
+            _rain.volume = e.Volume * Sfx.MasterVolume * (weather ? Mathf.Lerp(0.55f, 1f, force) * Mathf.Lerp(1f, 0.4f, _indoors) : 0.45f * force);
             if (_rain.isPlaying) return;
             _rain.clip = e.Clips[0];
             _rain.time = Range(0f, _rain.clip.length * 0.9f);

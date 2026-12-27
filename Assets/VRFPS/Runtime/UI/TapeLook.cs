@@ -70,6 +70,39 @@ namespace VRFPS.UI
             Bend(0f, 0, 0f);
         }
 
+        /// <summary>Franges d'un texte qui existe déjà, gardé tel quel ; <see cref="Follow"/> avant de le faire grésiller.</summary>
+        public TapeText(TextMeshPro main)
+        {
+            Main = main;
+            _red = Copy(main, " rouge");
+            _blue = Copy(main, " bleu");
+        }
+
+        static TextMeshPro Copy(TextMeshPro main, string name)
+        {
+            var t = new GameObject(main.name + name).AddComponent<TextMeshPro>();
+            t.transform.SetParent(main.transform.parent, false);
+            t.enabled = false;
+            return t;
+        }
+
+        public void Follow()
+        {
+            foreach (var t in new[] { _red, _blue })
+            {
+                t.text = Main.text;
+                t.font = Main.font;
+                t.fontSize = Main.fontSize;
+                t.fontStyle = Main.fontStyle;
+                t.characterSpacing = Main.characterSpacing;
+                t.alignment = Main.alignment;
+                t.textWrappingMode = Main.textWrappingMode;
+                t.overflowMode = Main.overflowMode;
+                t.rectTransform.sizeDelta = Main.rectTransform.sizeDelta;
+                t.transform.localPosition = Main.transform.localPosition;
+            }
+        }
+
         static TextMeshPro Make(string name, Transform parent, Vector2 at, Vector2 size, float fontSize, TextAlignmentOptions align, float back)
         {
             var t = PanelKit.Text(name, parent, at, size, fontSize, align);
