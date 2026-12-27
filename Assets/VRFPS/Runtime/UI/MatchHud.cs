@@ -84,6 +84,27 @@ namespace VRFPS.UI
             FindGoals(s, me, known);
             Director.Board(Board);
             Best = RoundBoard.Best(Board);
+            if (s.Phase == GamePhase.Play) { _played = Director.PhaseSeconds; _kept = false; }
+            else if (s.Phase == GamePhase.Over && !_kept && Board.Count > 0) { _kept = true; Keep(s, me); }
+        }
+
+        float _played;
+        bool _kept;
+
+        /// <summary>Pour le tableau de la salle de préparation, au retour (LobbyBoard).</summary>
+        void Keep(MatchStateNet s, FighterNet me)
+        {
+            bool points = MatchModes.HasFlags(s.Mode) || s.Mode == MatchMode.Hold;
+            var r = new RoundResult { Mode = s.Mode, Teams = MatchModes.TwoTeams(s.Mode), Winner = s.Winner, Seconds = Mathf.RoundToInt(_played), Wave = s.Wave };
+            for (byte i = 0; i < 2; i++) { r.Names[i] = Team(s, i); r.Points[i] = points ? PointsOf(i) : 0; }
+            foreach (var row in Board)
+            {
+                byte side = Director.Find(row.Id, out var f) ? f.Side : MatchModes.Nobody;
+                r.Rows.Add(row);
+                r.Sides.Add(side);
+                if (!points && side < 2) r.Points[side] += row.Kills;
+            }
+            RoundResult.Last = r;
         }
 
         // ---------- Textes ----------

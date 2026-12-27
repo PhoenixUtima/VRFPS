@@ -35,6 +35,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 30. **Usure des armes** (0.7.3g) : joue quelques manches avec la même arme, ses arêtes s'éclaircissent et la poussière s'y pose.
 31. **Affiches éclairées** (0.7.3h) : la nuit, quelques affiches officielles ont une petite lampe ; elles s'éteignent si tu détruis l'armoire électrique du quartier.
 32. **Tenues** : dans le brouillard et par nuit noire, un camp te paraît-il plus facile à repérer que l'autre ?
+33. **Tableau à la craie** (0.7.4b) : salle de préparation, le code et les joueurs ; après une manche, le score reste 25 secondes. Assez longtemps ? Lisible depuis ta place, de nuit aussi ?
 
 ## Téléphone
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.

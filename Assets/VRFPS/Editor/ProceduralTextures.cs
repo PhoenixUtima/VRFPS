@@ -642,7 +642,7 @@ namespace VRFPS.EditorTools
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
                 return;
             }
-            if (assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Arme") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Encre") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Lettres") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Motifs") || assetPath.StartsWith(ProceduralTextures.Dir + "/Ville/Mots"))
+            if (assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Arme") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Encre") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Craie") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Lettres") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Motifs") || assetPath.StartsWith(ProceduralTextures.Dir + "/Ville/Mots"))
             {
                 // Armes de profil de la tablette (CinemaStudio.TakeArmPhotos) : découpées.
                 ti.sRGBTexture = true;

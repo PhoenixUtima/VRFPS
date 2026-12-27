@@ -8,10 +8,10 @@ using VRFPS.Range;
 
 namespace VRFPS.UI
 {
-    /// <summary>Le grand écran au stand, quand aucune partie ne se prépare : le classement des lignes de tir.</summary>
+    /// <summary>Le grand tableau au stand, quand aucune partie ne se prépare : le classement des lignes de tir.</summary>
     public sealed partial class LobbyBoard
     {
-        static readonly string[] Titles = { "", "LIGNE", "TIREUR", "POINTS", "PRÉCISION", "MEILLEUR" };
+        static readonly string[] Titles = { "", "Ligne", "Tireur", "Points", "Précision", "Meilleur" };
         static readonly float[] Lefts = { -3.35f, -2.75f, -1.55f, 0.35f, 1.45f, 2.55f };
 
         Transform _ranking;
@@ -20,32 +20,22 @@ namespace VRFPS.UI
         readonly StringBuilder[] _cells = new StringBuilder[Titles.Length];
         readonly List<(int lane, LaneScore score)> _order = new List<(int, LaneScore)>();
 
-        Transform Page(string name)
-        {
-            var page = new GameObject(name).transform;
-            page.SetParent(Wall.transform, false);
-            Back(page, WallSize);
-            return page;
-        }
-
         void BuildRanking()
         {
-            var w = _ranking = Page("Classement");
-            float top = WallSize.y * 0.5f;
-            Words(w, "STAND DE TIR", new Vector2(-1.35f, top - 0.24f), new Vector2(4f, 0.26f), 1.7f, PanelKit.Accent, FontStyles.Bold);
-            Words(w, "CLASSEMENT DES LIGNES", new Vector2(-0.35f, top - 0.54f), new Vector2(6f, 0.40f), 3.0f, PanelKit.TextOn, FontStyles.Bold);
-            Paint(PanelKit.Quad("Filet", w, new Vector2(0f, top - 0.80f), new Vector2(WallSize.x - 0.5f, 0.022f), -0.004f, Panel), PanelKit.Accent);
+            var w = _ranking = Slate("Classement");
+            Write(w, "Stand de tir : classement des lignes", 110f, 115f, 112f, 2300f);
+            Line(w, 90f, 212f, 2500f, 206f);
             for (int i = 0; i < Titles.Length; i++)
             {
-                float wide = (i + 1 < Lefts.Length ? Lefts[i + 1] : 3.45f) - Lefts[i] - 0.06f, at = Lefts[i] + wide * 0.5f;
-                Words(w, Titles[i], new Vector2(at, top - 0.95f), new Vector2(wide, 0.2f), 1.4f, PanelKit.TextOff, FontStyles.Bold);
-                var t = _columns[i] = Words(w, "", new Vector2(at, top - 1.75f), new Vector2(wide, 1.36f), 2.15f, i == 0 ? PanelKit.Accent : PanelKit.TextOn, FontStyles.Bold);
+                float from = (Lefts[i] + WallSize.x * 0.5f) * Pixels, wide = ((i + 1 < Lefts.Length ? Lefts[i + 1] : 3.45f) - Lefts[i] - 0.06f) * Pixels;
+                if (Titles[i].Length > 0) Write(w, Titles[i], from, 275f, 62f, wide, strong: 0.85f);
+                var t = _columns[i] = Write(w, "", from, 590f, 78f, wide);
+                t.rectTransform.sizeDelta = new Vector2(wide / Pixels, 1.5f);
                 t.alignment = TextAlignmentOptions.TopLeft;
-                t.richText = true;
-                t.lineSpacing = 0f;
+                t.enableAutoSizing = false;
                 _cells[i] = new StringBuilder();
             }
-            _none = Words(w, "Tire sur les cibles : les points vont à ta ligne.", new Vector2(-0.35f, top - 1.35f), new Vector2(6f, 0.4f), 1.9f, PanelKit.TextOff, FontStyles.Normal);
+            _none = Write(w, "Tire sur les cibles : les points vont à ta ligne.", 200f, 480f, 80f, 2200f, strong: 0.85f);
         }
 
         void RefreshRanking()

@@ -132,6 +132,11 @@ namespace VRFPS.Tests
             Assert.IsFalse(health.Out, "debout");
             Assert.Less(Vector3.Distance(Rig.position, stand), 1f, "à son poste");
             Assert.IsTrue(board.isActiveAndEnabled && board.Wall.activeSelf);
+            var result = RoundResult.Last;
+            Assert.IsNotNull(result, "score de la manche gardé");
+            Assert.AreEqual((MatchMode.Teams, true, 4), (result.Mode, result.Teams, result.Rows.Count));
+            yield return Wait(() => board.Wall.transform.Find("Score") is Transform chalk && chalk.gameObject.activeInHierarchy, 5f, "score au tableau");
+            Assert.IsTrue(board.Wall.GetComponentsInChildren<TMPro.TextMeshPro>().Any(t => t.text == "Veilleurs"));
             Assert.IsEmpty(Bots);
             Assert.AreEqual(0, LootDirector.Current.Items.Count);
             Assert.IsTrue(UnityEngine.Object.FindObjectsByType<Target>(FindObjectsSortMode.None).Length > 0, "cibles revenues");

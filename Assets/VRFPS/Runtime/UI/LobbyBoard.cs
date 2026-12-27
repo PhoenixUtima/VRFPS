@@ -13,8 +13,8 @@ using VRFPS.Urban;
 namespace VRFPS.UI
 {
     /// <summary>
-    /// Salle de préparation, au stand : grand écran au-dessus des cibles (code de la partie, mode, joueurs) et tablette sur l'établi de chacun
-    /// (la partie, son équipement, son équipe, prêt, lancer). On y prend ses armes au râtelier et on tire en attendant. Hors préparation, le grand écran montre
+    /// Salle de préparation, au stand : grand tableau noir au-dessus des cibles (code de la partie, mode, joueurs, puis le score) et tablette sur l'établi de chacun
+    /// (la partie, son équipement, son équipe, prêt, lancer). On y prend ses armes au râtelier et on tire en attendant. Hors préparation, le tableau montre
     /// le classement des lignes de tir (LobbyBoard.Ranking).
     /// </summary>
     public sealed partial class LobbyBoard : MonoBehaviour
@@ -38,7 +38,7 @@ namespace VRFPS.UI
         sealed class Item { public GameObject Root; public ScreenButton Button; public TextMeshPro Text; public Renderer Face; public Func<string> Label; public Func<bool> On, Shown; public Color Chosen, Idle = PanelKit.ButtonOn; }
         readonly List<Item> _items = new List<Item>();
         readonly List<Material> _owned = new List<Material>();
-        TextMeshPro _mode, _goal, _codeTitle, _code, _players, _count, _say, _arm, _hint, _with, _deskMode, _deskMap;
+        TextMeshPro _mode, _goal, _codeTitle, _code, _say, _arm, _hint, _with, _deskMode, _deskMap;
         Renderer _map, _gun, _sidearm;
         Transform _desk, _page;
         float _next;
@@ -48,6 +48,7 @@ namespace VRFPS.UI
 
         void Awake()
         {
+            RoundResult.Last = null; // celui d'une autre partie
             Wall.SetActive(false);
             Desk.SetActive(false);
         }
@@ -69,8 +70,8 @@ namespace VRFPS.UI
             if (Desk.activeSelf != on)
             {
                 if (on && !Screen) Build();
-                _page.gameObject.SetActive(on);
                 Desk.SetActive(on);
+                if (!on) { _page.gameObject.SetActive(false); if (_score) _score.gameObject.SetActive(false); }
                 if (on) PlaceDesk();
             }
             if (!on) return;
@@ -78,6 +79,9 @@ namespace VRFPS.UI
             if (HudEye.Centered && !LoadingScreen.Covering && keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) Go();
             if (Time.time < _next) return;
             _next = Time.time + 0.15f;
+            bool score = ShowScore();
+            if (_page.gameObject.activeSelf == score) _page.gameObject.SetActive(!score);
+            if (_score && _score.gameObject.activeSelf != score) _score.gameObject.SetActive(score);
             Refresh();
         }
 
@@ -118,41 +122,25 @@ namespace VRFPS.UI
             var mode = Director.State.Mode;
             bool teams = MatchModes.TwoTeams(mode), arms = MatchModes.ChoosesWeapon(mode);
             Set(_mode, MatchModes.LongName(mode));
-            Set(_goal, MatchRules.Name(City.Current.LobbyMap) + "  ·  " + MatchModes.Goal(mode));
+            Set(_goal, MatchRules.Name(City.Current.LobbyMap) + ". " + MatchModes.Goal(mode));
             string line = MatchStatus.Line;
             int colon = line.IndexOf(" : ", StringComparison.Ordinal);
             bool code = line.StartsWith("Code de la partie") && colon > 0;
-            Set(_codeTitle, code ? "CODE DE LA PARTIE" : line.Length > 0 ? "PARTIE OUVERTE" : "PARTIE SUR CE PC");
+            Set(_codeTitle, code ? "Code de la partie" : line.Length > 0 ? "Partie ouverte" : "Partie sur ce PC");
             Set(_code, code ? line.Substring(colon + 3) : line.Length > 0 ? line : "Prends ton arme, puis lance la partie.");
-            _code.fontSizeMax = code ? 9.5f : 2.1f;
+            _code.fontSizeMax = code ? 300f / 36f : 2.4f;
             _code.textWrappingMode = code ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
 
-            var list = new StringBuilder();
-            int n = 0, ready = 0;
-            foreach (var p in Director.LobbyPlayers)
-            {
-                n++;
-                bool set = p.Host || p.Ready;
-                if (set) ready++;
-                string side = teams && p.Side < 2 ? ColorUtility.ToHtmlStringRGB(Color.Lerp(Camps.Sign(p.Side), Color.white, 0.2f)) : "D9D2C6";
-                bool mine = p.Id == PlayerAvatar.Local.NetworkObjectId;
-                list.Append("<color=#").Append(side).Append('>').Append(mine ? "Toi" : "Joueur " + (p.Spot + 1)).Append("</color>").Append(p.Host ? "  (hôte)" : "");
-                if (arms && Director.Body(p.Id) is Component body && body.TryGetComponent(out Weapons.PlayerLoadout loadout))
-                {
-                    MatchDirector.StartArm(loadout, out var arm, out var optic, out bool quiet);
-                    list.Append("<color=#8D8A84>  ").Append(ArmText(arm, optic, quiet)).Append("</color>");
-                }
-                if (!p.Host) list.Append(p.Ready ? "<color=#F08A24>  PRÊT</color>" : "<color=#8D8A84>  …</color>");
-                list.Append('\n');
-            }
-            Set(_players, list.ToString());
+            RefreshNames(teams);
+            int n = Director.LobbyPlayers.Count, ready = 0;
+            foreach (var p in Director.LobbyPlayers) if (p.Host || p.Ready) ready++;
             int bots = Session.SessionSettings.CurrentValues.Get(SettingId.Bots);
-            Set(_count, $"{n} joueur{(n > 1 ? "s" : "")}" + (bots > 0 ? $"  +  {bots} bot{(bots > 1 ? "s" : "")}" : ""));
+            string count = $"{n} joueur{(n > 1 ? "s" : "")}" + (bots > 0 ? $"  +  {bots} bot{(bots > 1 ? "s" : "")}" : "");
 
             Set(_say, Host ? n > 1 ? $"{ready - 1} sur {n - 1} prêt{(ready > 2 ? "s" : "")}" : "Tu lances quand tu veux." : "L'hôte lancera la partie.");
             Set(_deskMode, MatchModes.LongName(mode));
             var map = City.Current.LobbyMap;
-            Set(_deskMap, MatchRules.Name(map) + "  ·  " + _count.text);
+            Set(_deskMap, MatchRules.Name(map) + "  ·  " + count);
             Show(_map, (int)map < MapPhotos.Length ? MapPhotos[(int)map] : null);
             bool own = PlayerAvatar.Local.TryGetComponent(out Weapons.PlayerLoadout kit);
             if (arms && own)
@@ -197,34 +185,7 @@ namespace VRFPS.UI
 
         void Build()
         {
-            var w = _page = Page("Preparation");
-            float x = WallSize.x * 0.5f, y = WallSize.y * 0.5f;
-            const float split = 0.35f, pad = 0.22f;
-            float left = split + x - pad, middle = (-x + pad + split) * 0.5f;
-            Words(w, "PRÉPARATION", new Vector2(middle, y - 0.24f), new Vector2(left, 0.26f), 1.7f, PanelKit.Accent, FontStyles.Bold);
-            _mode = Words(w, "", new Vector2(middle, y - 0.56f), new Vector2(left, 0.44f), 3.8f, PanelKit.TextOn, FontStyles.Bold | FontStyles.UpperCase);
-            _goal = Words(w, "", new Vector2(middle, y - 0.99f), new Vector2(left, 0.44f), 1.7f, PanelKit.TextOn, FontStyles.Normal);
-            _goal.textWrappingMode = TextWrappingModes.Normal;
-            foreach (var t in new[] { _mode, _goal })
-            {
-                t.enableAutoSizing = true;
-                t.fontSizeMax = t.fontSize;
-                t.fontSizeMin = 1.1f;
-            }
-            _codeTitle = Words(w, "", new Vector2(middle, -0.12f), new Vector2(left, 0.24f), 1.5f, PanelKit.TextOff, FontStyles.Bold);
-            _code = Words(w, "", new Vector2(middle, -0.68f), new Vector2(left, 0.86f), 9.5f, PanelKit.Accent, FontStyles.Bold);
-            _code.enableAutoSizing = true;
-            _code.fontSizeMin = 1.1f;
-            var bar = PanelKit.Quad("Filet", w, new Vector2(split + 0.16f, 0f), new Vector2(0.025f, WallSize.y - 0.4f), -0.004f, Panel);
-            Paint(bar, PanelKit.Accent);
-            float right = split + 0.42f, wide = x - pad - right;
-            _count = Words(w, "", new Vector2(right + wide * 0.5f, y - 0.24f), new Vector2(wide, 0.26f), 1.7f, PanelKit.TextOff, FontStyles.Bold);
-            _players = Words(w, "", new Vector2(right + wide * 0.5f, -0.18f), new Vector2(wide, WallSize.y - 0.66f), 1.75f, PanelKit.TextOn, FontStyles.Normal);
-            _players.alignment = TextAlignmentOptions.TopLeft;
-            _players.richText = true;
-            _players.enableAutoSizing = true; // dix joueurs tiennent aussi
-            _players.fontSizeMax = 1.75f;
-            _players.fontSizeMin = 1.1f;
+            _page = BuildChalk();
 
             // Objet à part du boîtier : au clavier et au téléphone, l'écran vient seul devant l'image.
             _desk = new GameObject("Ecran").transform;
