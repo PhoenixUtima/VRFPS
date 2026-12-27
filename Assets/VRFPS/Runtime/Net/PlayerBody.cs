@@ -268,6 +268,15 @@ namespace VRFPS.Net
             if (_headSkin) _headSkin.shadowCastingMode = how;
         }
 
+        /// <summary>On regarde par sa caméra : sa propre tête ne doit pas boucher la vue.</summary>
+        public void Behind(bool on)
+        {
+            if (!Built || _avatar && _avatar.IsOwner) return;
+            var how = on ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            foreach (var p in new[] { Part.Helmet, Part.Head, Part.Neck }) _renderers[(int)p].shadowCastingMode = how;
+            if (_headSkin) _headSkin.shadowCastingMode = how;
+        }
+
         /// <summary>Habille du bon combattant, au détail qui convient à la distance.</summary>
         void Wear()
         {

@@ -85,7 +85,7 @@ namespace VRFPS.Desktop
         /// </summary>
         void StepView(float dt)
         {
-            bool film = Preferences.Film && !Pointing;
+            bool film = Preferences.Film && (!Pointing || Riding);
             float turn = dt > 0f ? Mathf.DeltaAngle(_lastYaw, _yaw) / dt : 0f;
             _lastYaw = _yaw;
             float t = Time.time;
@@ -222,6 +222,8 @@ namespace VRFPS.Desktop
         void OnDestroy() => HudEye.Centered = false;
 
         /// <summary>On montre des objets à la souris ou au doigt : arme inspectée, rechargement, inventaire, menu de démarrage.</summary>
+        /// <summary>À terre, il voit par la caméra d'un coéquipier : même image que la sienne.</summary>
+        public bool Riding { get; set; }
         public bool Pointing => !_avatar || _frozen || FlatMenu.IsOpen || Inspecting || Reloading || Bagging || Filling;
 
         static readonly HandSide[] Hands = { HandSide.Left, HandSide.Right };

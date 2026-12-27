@@ -82,13 +82,64 @@ namespace VRFPS.Combat
 
         public void Watch(ICombatant who)
         {
+            Leave();
             Watched = who;
             Watching = true;
             if (_label) _label.gameObject.SetActive(false);
+            if (_desktop)
+            {
+                _head = who is Component c ? c.GetComponentInChildren<Net.PlayerBody>(true) : null;
+                Riding = _desktop.Riding = true;
+                _ride = who.Eyes;
+                Ride();
+                return;
+            }
             var eyes = who.Eyes;
             var feet = new Vector3(eyes.position.x, who.FeetY, eyes.position.z);
             Look(feet, DeathRules.ViewPoint(feet, feet + Vector3.ProjectOnPlane(eyes.rotation * Vector3.forward, Vector3.up).normalized * 10f, Room), feet);
         }
+
+        /// <summary>À l'écran, on voit par la caméra du coéquipier ; au casque jamais : une vue qui bouge seule rend malade.</summary>
+        public bool Riding { get; private set; }
+        /// <summary>Écran : celui qu'on suivait est tombé, ou n'est plus là.</summary>
+        public bool Lost => Watching && (!(Watched is Component c) || !c || !Watched.Alive);
+        Net.PlayerBody _head;
+        Pose _ride;
+        /// <summary>Poursuite de sa tête (1/s) : les à-coups du réseau s'effacent ; au-delà (m), il a été déplacé d'un coup.</summary>
+        const float RideMove = 14f, RideTurn = 9f, RideJump = 3f;
+
+        void Ride()
+        {
+            if (!Riding || Lost || !_inputs) return;
+            if (_head) _head.Behind(true);
+            var eyes = Watched.Eyes;
+            bool jump = Vector3.Distance(_ride.position, eyes.position) > RideJump;
+            _ride.position = jump ? eyes.position : Vector3.Lerp(_ride.position, eyes.position, 1f - Mathf.Exp(-RideMove * Time.deltaTime));
+            _ride.rotation = jump ? eyes.rotation : Quaternion.Slerp(_ride.rotation, eyes.rotation, 1f - Mathf.Exp(-RideTurn * Time.deltaTime));
+            _inputs.transform.position += _ride.position - _inputs.Head.position;
+            _desktop.LookAt(_ride.position + _ride.rotation * Vector3.forward * 10f);
+            _inputs.transform.position += _ride.position - _inputs.Head.position;
+        }
+
+        /// <summary>Lui rend sa tête.</summary>
+        void Leave()
+        {
+            if (_head) _head.Behind(false);
+            _head = null;
+            Riding = false;
+            if (_desktop) _desktop.Riding = false;
+        }
+
+        /// <summary>Plus personne à suivre : retour à son propre corps.</summary>
+        public void Home()
+        {
+            Leave();
+            Watched = null;
+            Watching = false;
+            Look(_feet, DeathRules.ViewPoint(_feet, _from, Room), _feet);
+        }
+
+        void OnDestroy() => Leave();
 
         static float Room(Vector3 from, Vector3 way, float length) =>
             Physics.SphereCast(from, 0.25f, way, out var hit, length, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.distance : length;
@@ -126,6 +177,7 @@ namespace VRFPS.Combat
             if (Watching) Follow = null;
             Pan();
             Orbit();
+            Ride();
             if (!_label || !_inputs) return;
             _label.enabled = !Replaying;
             var eye = _inputs.Head.position;
@@ -138,6 +190,7 @@ namespace VRFPS.Combat
         /// <summary>Rend la main au joueur, tourné comme avant ; à l'appelant de le reposer à sa place.</summary>
         public void End()
         {
+            Leave();
             if (_inputs)
             {
                 _inputs.transform.rotation = _facing;

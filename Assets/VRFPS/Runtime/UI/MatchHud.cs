@@ -76,6 +76,8 @@ namespace VRFPS.UI
             Down = known && !me.Up && s.Phase == GamePhase.Play;
             Top = Fighting ? "" : TopLine(s, me);
             Own = known && !Fighting ? OwnLine(s, me) : "";
+            if (Down && PlayerAvatar.Local.GetComponent<PlayerHealth>() is PlayerHealth h && h.View && h.View.Watching && h.View.Watched != null && Director.Find(h.View.Watched.Id, out var seen))
+                Own += $"     Avec {(seen.Bot ? "Bot" : "Joueur")} {seen.Seat + 1}" + (h.View.Riding && Standing(me.Side) > 1 ? Desktop.TouchControls.Wanted ? "  (touche : un autre)" : "  (clic : un autre)" : "");
             Big = BigLine(s, me, known);
             if (Fighting) Left = LeftSmall = Right = RightSmall = ""; else Sides(s, me);
             Under = s.Phase == GamePhase.Prepare ? MatchModes.Goal(s.Mode) : s.Phase == GamePhase.Over || Down ? Own : "";

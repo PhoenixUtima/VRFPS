@@ -157,21 +157,18 @@ namespace VRFPS.Combat
         /// <summary>Son retour est loin ou n'aura pas lieu : autant regarder les autres.</summary>
         public bool LongWait(ulong id) => State.Phase == GamePhase.Play && Find(id, out var me) && me.Wait > 4;
 
-        /// <summary>Combattant debout à regarder après celui-ci : un allié s'il y en a.</summary>
+        /// <summary>Coéquipier debout à regarder après celui-ci ; null : aucun. Jamais un adversaire : on pourrait le dénoncer aux siens.</summary>
         public ICombatant NextToWatch(ulong me, ICombatant after)
         {
-            Find(me, out var mine);
-            foreach (bool allies in new[] { true, false })
+            if (!Find(me, out var mine)) return null;
+            int start = 0;
+            for (int i = 0; i < _fighters.Count; i++) if (after != null && _fighters[i].Id == after.Id) start = i + 1;
+            for (int i = 0; i < _fighters.Count; i++)
             {
-                int start = 0;
-                for (int i = 0; i < _fighters.Count; i++) if (after != null && _fighters[i].Id == after.Id) start = i + 1;
-                for (int i = 0; i < _fighters.Count; i++)
-                {
-                    var f = _fighters[(start + i) % _fighters.Count];
-                    if (f.Id == me || !f.Up || (allies && f.Side != mine.Side)) continue;
-                    var body = Body(f.Id);
-                    if (body != null) return body;
-                }
+                var f = _fighters[(start + i) % _fighters.Count];
+                if (f.Id == me || !f.Up || f.Side != mine.Side) continue;
+                var body = Body(f.Id);
+                if (body != null && body.Alive) return body;
             }
             return null;
         }

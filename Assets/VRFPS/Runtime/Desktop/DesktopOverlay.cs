@@ -51,7 +51,7 @@ namespace VRFPS.Desktop
                 _compass.Draw(new Rect(safe.x, h - safe.yMax, safe.width, safe.height), unit, TouchControls.Wanted, eye, hud, Player.MarkedPlaces);
             }
             // Au doigt, la règle prend le haut : la date descend dessous, sauf quand c'est la règle qui descend sous les boutons.
-            if (Preferences.Film && !Player.Pointing) ShowStamp(w, h, unit, TouchControls.Wanted && compass && !_compass.Lowered ? _compass.Bottom + unit * 0.3f : unit * (TouchControls.Wanted ? 0.5f : 1.5f));
+            if (Preferences.Film && (!Player.Pointing || Player.Riding)) ShowStamp(w, h, unit, TouchControls.Wanted && compass && !_compass.Lowered ? _compass.Bottom + unit * 0.3f : unit * (TouchControls.Wanted ? 0.5f : 1.5f));
             var under = new Rect(0f, _compass.Bottom + unit * (TouchControls.Wanted ? 1.8f : 0.3f), w, unit * 1.5f);
             // À terre, son bilan est plus bas, sous « Retour dans… » : c'est là qu'il regarde.
             if (hud) _compass.Strong(hud.Down ? new Rect(0f, h * 0.22f + unit * 3f, w, unit * 1.5f) : under, hud.Under, unit * (hud.Down ? 1.1f : 0.9f), true, 46f);

@@ -194,6 +194,7 @@ namespace VRFPS.Combat
             if (Fallen) Destroy(Fallen.gameObject, City.Playing && !(MatchDirector.Active && Fallen.Near(_home.Value)) ? CorpseSeconds : 0f); // relevé sur place : plus de corps
             if (!IsOwner) return;
             _backAt = Time.time;
+            if (View && View.Riding) CameraTag.Next(Random.value); // de nouveau la sienne
             if (View) View.End();
             View = null;
             GoHome();
@@ -249,18 +250,42 @@ namespace VRFPS.Combat
             ShowVeil();
         }
 
-        /// <summary>Le retour est loin : regarder un combattant debout, puis un autre, par vues fixes.</summary>
+        /// <summary>Le retour est loin : regarder un coéquipier debout. À l'écran par sa caméra, jusqu'à ce qu'il tombe ou qu'on en demande un autre ; au casque par vues fixes.</summary>
+        float _lostAt;
+
         void Watch()
         {
             const float each = 7f, tooFar = 14f;
             if (Time.time < _fellAt + DeathRules.Seconds || (!View.Watching && !MatchDirector.Current.LongWait(Id))) return;
-            if (View.Watching && Time.time < _watchUntil && View.WatchedWithin(tooFar)) return;
-            if (View.Watching && Time.time < _cutAt + 2f) return;
+            bool lost = View.Lost, asked = View.Riding && Asked();
+            if (!lost && !asked && View.Riding) return;
+            if (!lost && !asked && View.Watching && Time.time < _watchUntil && View.WatchedWithin(tooFar)) return;
+            if (!lost) _lostAt = 0f;
+            else if (_lostAt == 0f)
+            {
+                _lostAt = Time.time;
+                if (View.Riding) Desktop.CameraGlitch.Kick(1f, true); // sa caméra lâche
+            }
+            if (lost && Time.time < _lostAt + 0.4f) return;
+            if (!lost && !asked && View.Watching && Time.time < _cutAt + 2f) return;
             var next = MatchDirector.Current.NextToWatch(Id, View.Watched);
             _watchUntil = Time.time + each;
-            if (next == null) return;
+            if (next == null && !View.Watching) return;
+            if (next != null && !lost && next.Id == View.Watched?.Id && View.Riding) return; // il n'y a que lui
             _cutAt = Time.time;
+            if (next == null) { View.Home(); CameraTag.Next(Random.value); return; }
             View.Watch(next);
+            if (View.Riding && MatchDirector.Current.Find(next.Id, out var who)) CameraTag.Show(CameraTag.Of(who.Seat));
+        }
+
+        /// <summary>« Un autre coéquipier » : clic ou toucher. Les essais posent <see cref="NextAsked"/>.</summary>
+        public static bool NextAsked;
+        static bool Asked()
+        {
+            bool now = NextAsked || UnityEngine.InputSystem.Mouse.current?.leftButton.wasPressedThisFrame == true
+                || UnityEngine.InputSystem.Touchscreen.current?.primaryTouch.press.wasPressedThisFrame == true;
+            NextAsked = false;
+            return now && !Desktop.FlatMenu.IsOpen;
         }
 
         void ShowVeil()
@@ -270,7 +295,8 @@ namespace VRFPS.Combat
             // À terre : noir le temps de changer de vue, image un peu éteinte, noir avant le retour ; puis l'image revient.
             float dark = Out ? DeathRules.Dark(Time.time - _cutAt, MatchDirector.Active ? float.PositiveInfinity : DeathRules.Seconds) : 1f - Mathf.Clamp01((Time.time - _backAt) / DeathRules.BackFade);
             Veil = Mathf.Max(Out ? 0f : hurt, dark);
-            if (Out) Veil = Mathf.Max(Veil, 0.12f);
+            bool rides = Out && View && View.Riding && !View.Lost; // l'image de sa caméra, telle quelle
+            if (Out && !rides) Veil = Mathf.Max(Veil, 0.12f);
             if (Veil <= 0f)
             {
                 if (_volume) _volume.weight = 0f;
@@ -290,8 +316,8 @@ namespace VRFPS.Combat
             {
                 // Couleurs éteintes et contraste dur, dès que l'image revient.
                 _color.colorFilter.Override(Color.Lerp(Color.white, Dark, Veil));
-                _color.saturation.Override(-65f);
-                _color.contrast.Override(22f);
+                _color.saturation.Override(rides ? 0f : -65f);
+                _color.contrast.Override(rides ? 0f : 22f);
                 _volume.weight = 1f;
                 return;
             }

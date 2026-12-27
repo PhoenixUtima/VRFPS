@@ -9,6 +9,10 @@ namespace VRFPS.Core
 
         public static void Reset() => Now = First;
 
+        /// <summary>Caméra d'un autre : la sienne, toujours le même numéro.</summary>
+        public static int Of(int seat) => 1 + ((First + seat) % Most + Most) % Most;
+        public static void Show(int number) => Now = number;
+
         /// <param name="dice">0 à 1.</param>
         public static void Next(float dice)
         {
