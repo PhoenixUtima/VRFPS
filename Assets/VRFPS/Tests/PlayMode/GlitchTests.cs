@@ -34,8 +34,10 @@ namespace VRFPS.Tests
             yield return new WaitForSeconds(2f);
             _health.ServerHit(500f, at + way * 5f + Vector3.up);
             yield return Wait(() => _health.Out, 2f, "à terre");
-            yield return new WaitForSeconds(0.12f);
-            Assert.Greater(CameraGlitch.Now, 0.2f, "caméra coupée");
+            // La caméra tombe et sa vitre casse d'abord ; l'image ne lâche qu'à la fin.
+            yield return new WaitForSeconds(BreakRules.FirstHit * 0.5f);
+            Assert.Less(CameraGlitch.Now, 0.2f, "elle tombe encore");
+            yield return Wait(() => CameraGlitch.Now > 0.8f, BreakRules.Whole + 1f, "caméra coupée");
             Shoot("defaut-3");
         }
     }
