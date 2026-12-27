@@ -67,6 +67,7 @@ namespace VRFPS.Shop
         void Turn(ShopPage page)
         {
             var flat = FlatMenu.Current;
+            flat.Dim(page == ShopPage.Goods ? 0.55f : 1f);
             _page = page;
             _trial = null;
             _asked = null;
@@ -77,7 +78,7 @@ namespace VRFPS.Shop
             _model = null;
             _shown = null;
             float w = flat.Width - 2f * Gap;
-            Bar(w);
+            if (_tabs || page != ShopPage.Goods) Bar(w);
             if (page == ShopPage.Goods) FillGoods(w);
             else
             {
@@ -117,38 +118,17 @@ namespace VRFPS.Shop
 
         // ---------- Équipement ----------
 
+        /// <summary>Le plateau du comptoir, sur tout l'écran ; sous la barre quand les trois pages se suivent.</summary>
         void FillGoods(float w)
         {
-            float high = Top - Bottom, column = (w - 4f * Gap) / 3f, step = 0.099f;
-            var s = Page("Page", new Vector2(0f, (Top + Bottom) * 0.5f), new Vector2(w, high));
-            float X(int c) => -w * 0.5f + Gap + column * 0.5f + c * (column + Gap);
-            float y = high * 0.5f - 0.035f;
-            void Title(int c, float at, string text) => s.Words(new Vector2(X(c), at), new Vector2(column, 0.05f), 0.30f, () => text, Soft, TextAlignmentOptions.Left);
-            void Rows(int c, float at, IEnumerable<Goods> all, bool kits)
-            {
-                foreach (var g in all)
-                {
-                    var one = g;
-                    Item(s, new Vector2(X(c), at), column, one.Name, one.About, () => State(one, kits && Mine.Kit == one.Id), () => !ShopRules.Has(Mine, one), () => kits && Mine.Kit == one.Id,
-                        () => { if (Buy(one) && kits) ProgressFile.Do(p => p.Choose(one.Id)); });
-                    at -= step;
-                }
-            }
-            Title(0, y, "Au départ : un au choix, gratuit");
-            Item(s, new Vector2(X(0), y - 0.078f), column, "Aucun", "Le départ de tout le monde", () => Mine.Kit == "" ? "choisi" : "", () => false, () => Mine.Kit == "", () => ProgressFile.Do(p => p.Choose("")));
-            Rows(0, y - 0.078f - step, ShopRules.Of(GoodsKind.Kit), true);
-            Title(1, y, "Teintes, pour la page Peinture");
-            Rows(1, y - 0.078f, ShopRules.Of(GoodsKind.Colors), false);
-            Title(2, y, "Motifs, pour la page Peinture");
-            Rows(2, y - 0.078f, ShopRules.Of(GoodsKind.Pattern), false);
-            s.Words(new Vector2((X(1) + X(2)) * 0.5f, -high * 0.5f + 0.08f), new Vector2(column * 2f, 0.10f), 0.34f, () => Said != "" ? Said : "Les points se gagnent en finissant des manches.", PanelKit.TextOn);
-        }
-
-        /// <summary>Une ligne haute, pour le doigt : le nom, ce qu'on y gagne dessous, le prix à droite.</summary>
-        static void Item(ShopScreen s, Vector2 at, float wide, string name, string about, Func<string> right, Func<bool> gold, Func<bool> on, Action press)
-        {
-            s.Add(at, new Vector2(wide, 0.092f), 0.36f, () => $"{name}\n<size=68%><color=#A29E97>{about}</color></size>", on, press, align: TextAlignmentOptions.Left);
-            s.Words(at + new Vector2(wide * 0.5f - 0.105f, 0.018f), new Vector2(0.18f, 0.045f), 0.32f, () => $"<color=#{(gold() ? "F08A24" : "A29E97")}>{right()}</color>", PanelKit.TextOn, TextAlignmentOptions.Right);
+            var flat = FlatMenu.Current;
+            float high = _tabs ? Top - Bottom : 1f, scale = Mathf.Min(high * 1000f / CounterBoard.Down, flat.Width * 1000f / CounterBoard.Across);
+            var board = Instantiate(TableModel, flat.Stage, false);
+            board.transform.localPosition = new Vector3(0f, _tabs ? (Top + Bottom) * 0.5f : 0f, 0.023f * scale);
+            board.transform.localScale = Vector3.one * scale;
+            var s = board.Fill(true, () => FlatMenu.Current.Close());
+            flat.Listen(s.GetComponent<PointerScreen>());
+            _flat.Add(s);
         }
 
         // ---------- Peinture ----------

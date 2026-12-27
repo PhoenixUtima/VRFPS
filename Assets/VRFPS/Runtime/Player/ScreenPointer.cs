@@ -124,14 +124,14 @@ namespace VRFPS.Player
             float best = float.PositiveInfinity;
             foreach (var s in PointerScreen.All)
             {
-                if (!ScreenRay.Hit(origin, dir, s.Pose, s.Size, out var p, out var local)) continue;
+                if (!ScreenRay.Hit(origin, dir, s.Pose, s.Size * s.Scale, out var p, out var local)) continue;
                 float d = (p - origin).sqrMagnitude;
                 if (d >= best) continue;
                 best = d;
                 Screen = s;
                 Point = p;
                 Menu = s.Menu && s.Menu.IsOpen ? s.Menu : null;
-                Button = Menu ? null : s.ButtonAt(local);
+                Button = Menu ? null : s.ButtonAt(local / s.Scale);
             }
             var t = _menu ? _menu.Tablet : null;
             if (t && t.IsOpen && !t.DockedOn)

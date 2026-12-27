@@ -1,4 +1,5 @@
 using TMPro;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using VRFPS.Range;
@@ -95,7 +96,17 @@ namespace VRFPS.EditorTools
             foreach (int s in new[] { -1, 1 }) Solid(root, "Etagere", new Vector3(s * (x - 1.15f), 1f, -z + 0.3f), new Vector3(1.5f, 2f, 0.45f));
 
             // Écrans : l'objet regarde là où regarde le joueur.
-            room.Counter = Frame(root, "EcranComptoir", new Vector3(0f, 1.92f, -z + 0.12f), Vector3.back);
+            room.TableModel = CounterModel();
+            var table = (GameObject)PrefabUtility.InstantiatePrefab(room.TableModel.gameObject, root);
+            table.name = "Plateau";
+            room.Table = table.GetComponent<CounterBoard>();
+            room.Table.Sides.SetActive(false);
+            room.Table.Stamp.gameObject.SetActive(false);
+            const float tilt = 38f, big = 1.15f; // penché vers le client, comme un étal
+            float rise = 0.475f * big * Mathf.Sin(tilt * Mathf.Deg2Rad);
+            table.transform.localPosition = new Vector3(0f, 1.015f + rise + 0.075f * big * Mathf.Cos(tilt * Mathf.Deg2Rad), -z + 0.60f);
+            table.transform.localRotation = Quaternion.LookRotation(Vector3.back) * Quaternion.Euler(90f - tilt, 0f, 0f);
+            table.transform.localScale = Vector3.one * big;
             room.Bench = Frame(root, "EcranEtabli", new Vector3(x - 0.13f, 1.98f, -0.2f), Vector3.right);
             room.Dress = Frame(root, "EcranTenue", new Vector3(gx, 1.45f, gz - gw * 0.5f - 0.52f), Vector3.left);
             room.Stand = new GameObject("Tournant").transform;
@@ -146,6 +157,98 @@ namespace VRFPS.EditorTools
                 l.shadows = LightShadows.None;
                 l.gameObject.AddComponent<UniversalAdditionalLightData>();
             }
+        }
+
+        /// <summary>Plateau du comptoir : le bois, les afficheurs et les pots de tools/blender/comptoir.py, les objets du jeu et les tissus posés dessus.</summary>
+        static CounterBoard CounterModel()
+        {
+            const string path = "Assets/VRFPS/Prefabs/ShopCounter.prefab";
+            var root = new GameObject("ShopCounter");
+            var board = root.AddComponent<CounterBoard>();
+            board.Segments = Materials.WithShader("ShopSegments", "VRFPS/Segments");
+            board.Panel = AssetDatabase.LoadAssetAtPath<Material>("Assets/VRFPS/Materials/MenuPanel.mat");
+            board.PaidInk = AssetDatabase.LoadAssetAtPath<Texture2D>(ProceduralTextures.Dir + "/Menu/EncrePaye.png");
+            GameObject Piece(string mesh, string name)
+            {
+                if (!BlenderModels.TryLoad($"{RangeDecor.MeshDir}/{mesh}.asset", out var m, out var look)) throw new System.Exception("Modèle absent : " + mesh);
+                return RangeDecor.Place(name, root.transform, m, new[] { look }, Vector3.zero, Quaternion.identity);
+            }
+            Piece("ShopCounter", "Plateau");
+            board.Sides = Piece("ShopCounterSides", "Cotes");
+            board.Foot = Piece("ShopCounterFoot", "Bequille");
+            board.Stamp = Piece("ShopStamp", "Tampon").transform;
+
+            // Objets du jeu, un peu plus grands que nature ; place en millimètres du plateau.
+            void Prop(string mesh, string set, float x, float y, float size, float turn, float up = 0.002f)
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Mesh>($"Assets/VRFPS/Meshes/{mesh}.asset");
+                var look = AssetDatabase.LoadAssetAtPath<Material>($"Assets/VRFPS/Materials/Cuit_{set}.mat");
+                if (!m || !look) throw new System.Exception("Objet absent : " + mesh);
+                var rot = Quaternion.Euler(0f, 0f, turn) * Quaternion.Euler(0f, 180f, 0f);
+                var c = rot * m.bounds.center * size;
+                float deep = Mathf.Abs((rot * m.bounds.extents).z) * size;
+                RangeDecor.Place(m.name, root.transform, m, new[] { look }, new Vector3((x - 800f) * 0.001f - c.x, (450f - y) * 0.001f - c.y, -up - deep - c.z), rot, size);
+            }
+            float Mid(int i) => 122f + i * 196f;
+            Prop("Ammo/Magazine_Pistol9", "Chargeur_Pistol9", Mid(0) - 32f, 116f, 1.15f, -4f);
+            Prop("Ammo/Magazine_Pistol9", "Chargeur_Pistol9", Mid(0) + 30f, 116f, 1.15f, 10f);
+            Prop("Held/Bandage", "Main_Bandage", Mid(1) - 40f, 116f, 1.35f, -12f);
+            Prop("Held/Bandage", "Main_Bandage", Mid(1) + 42f, 116f, 1.35f, 20f);
+            Prop("Held/Fumigene", "Main_Fumigene", Mid(2) - 34f, 118f, 1.15f, -8f);
+            Prop("Held/Fumigene", "Main_Fumigene", Mid(2) + 36f, 118f, 1.15f, 14f);
+            var askew = new[] { 1.5f, -3f, 2f, -1f, 4f, -2.5f };
+            for (int i = 0; i < 6; i++) Prop("Held/Planche", "Main_Planche", Mid(3) - 45f + i % 3 * 45f, 34f + i * 5 % 17, 0.26f, 90f + askew[i], 0.002f + i / 3 * 0.009f + i % 3 * 0.0012f);
+            Prop("Held/Plaque", "Main_Plaque", Mid(4), 116f, 0.60f, -7f);
+            Prop("Held/Grenade", "Main_Grenade", Mid(5), 116f, 1.3f, 28f);
+
+            // Morceaux de tissu, un par motif, coins à peine relevés.
+            var cloth = Materials.WithShader("ShopCloth", "Universal Render Pipeline/Lit");
+            cloth.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(ProceduralTextures.Dir + "/Menu/Motifs.png"));
+            cloth.SetFloat("_Smoothness", 0.08f);
+            RangeDecor.Place("Tissus", root.transform, Cloths(), new[] { cloth }, Vector3.zero, Quaternion.identity);
+            var made = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            return made.GetComponent<CounterBoard>();
+        }
+
+        static Mesh Cloths()
+        {
+            const int nx = 12, ny = 8;
+            var turns = new[] { 1.2f, -0.8f, 0.5f, 1.6f, -1.1f };
+            var at = new System.Collections.Generic.List<Vector3>();
+            var uv = new System.Collections.Generic.List<Vector2>();
+            var tris = new System.Collections.Generic.List<int>();
+            for (int n = 0; n < turns.Length; n++)
+            {
+                var turn = Quaternion.Euler(0f, 0f, turns[n]);
+                int first = at.Count;
+                for (int j = 0; j <= ny; j++)
+                    for (int i = 0; i <= nx; i++)
+                    {
+                        float u = (float)i / nx, v = (float)j / ny, a = Mathf.Abs(u - 0.5f) * 2f, b = Mathf.Abs(v - 0.5f) * 2f;
+                        float lift = 0.0022f + 0.010f * Mathf.Pow(a * b, 6f) + 0.0008f * Mathf.Sin(u * 7f + n) * Mathf.Sin(v * 5f + n * 2f);
+                        at.Add(new Vector3((143f + n * 234f - 800f) * 0.001f, (450f - 597f) * 0.001f, -lift) + turn * new Vector3((u - 0.5f) * 0.198f, (v - 0.5f) * 0.116f, 0f));
+                        uv.Add(new Vector2((n + 0.01f + 0.98f * u) / turns.Length, v));
+                    }
+                for (int j = 0; j < ny; j++)
+                    for (int i = 0; i < nx; i++)
+                    {
+                        int p = first + j * (nx + 1) + i;
+                        tris.AddRange(new[] { p, p + nx + 1, p + 1, p + 1, p + nx + 1, p + nx + 2 });
+                    }
+            }
+            const string path = RangeDecor.MeshDir + "/ShopCloths.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (!mesh) AssetDatabase.CreateAsset(mesh = new Mesh(), path);
+            mesh.Clear();
+            mesh.SetVertices(at);
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
         }
 
         static GameObject Frame(Transform root, string name, Vector3 at, Vector3 look)

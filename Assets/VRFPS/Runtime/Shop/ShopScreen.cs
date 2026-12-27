@@ -13,8 +13,35 @@ namespace VRFPS.Shop
 
         readonly List<Item> _items = new List<Item>();
         readonly List<(TextMeshPro text, Func<string> say)> _words = new List<(TextMeshPro, Func<string>)>();
+        readonly List<(string label, ScreenButton button)> _zones = new List<(string, ScreenButton)>();
         readonly List<Material> _owned = new List<Material>();
         Material _panel;
+
+        /// <summary>Après chaque remise à jour : ce qui se dessine autrement qu'avec des textes.</summary>
+        public Action Refreshed;
+
+        /// <summary>Écran sans fond ni panneau : seulement ce qui se touche.</summary>
+        public static ShopScreen Bare(GameObject frame, Vector2 size)
+        {
+            frame.AddComponent<PointerScreen>().Size = size;
+            return frame.AddComponent<ShopScreen>();
+        }
+
+        /// <summary>Place qui se touche, sans rien dessiner.</summary>
+        public ScreenButton Zone(Vector3 at, Vector2 size, string label, Action press)
+        {
+            var root = new GameObject(label).transform;
+            root.SetParent(transform, false);
+            root.localPosition = at;
+            var b = root.gameObject.AddComponent<ScreenButton>();
+            b.Size = size;
+            b.Pressed = () => { press(); Refresh(); };
+            _zones.Add((label, b));
+            return b;
+        }
+
+        /// <summary>Matière à détruire avec l'écran.</summary>
+        public void Own(Material m) => _owned.Add(m);
 
         public static ShopScreen On(GameObject frame, Vector2 size, Material panel)
         {
@@ -73,12 +100,14 @@ namespace VRFPS.Shop
                 i.Face.material.SetColor(PanelKit.ColorId, i.Paint != null ? i.Paint() : on ? PanelKit.Selected : PanelKit.ButtonOn);
                 if (i.Paint != null) i.Text.color = i.Paint().grayscale > 0.32f ? Color.black : Color.white;
             }
+            Refreshed?.Invoke();
         }
 
         /// <summary>Appuie sur le premier bouton dont le texte commence ainsi (essais).</summary>
         public bool Press(string label)
         {
             foreach (var i in _items) if (i.Label().StartsWith(label)) { i.Button.Pressed(); return true; }
+            foreach (var (name, b) in _zones) if (b.gameObject.activeSelf && name.StartsWith(label)) { b.Pressed(); return true; }
             return false;
         }
 

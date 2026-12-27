@@ -36,6 +36,7 @@ namespace VRFPS.Desktop
         Action _closed;
         MenuTablet _tablet;
         Renderer _lines;
+        readonly List<(Light lamp, float power)> _lamps = new List<(Light, float)>();
         readonly List<PointerScreen> _screens = new List<PointerScreen>();
         PointerScreen _moved;
         Transform _home;
@@ -77,6 +78,7 @@ namespace VRFPS.Desktop
             var stack = _under ? _under.GetUniversalAdditionalCameraData().cameraStack : null;
             if (stack != null && !stack.Contains(_eye)) stack.Add(_eye);
             _stage.parent.gameObject.SetActive(true);
+            Dim(1f);
             _open = true;
             _openedAt = Time.frameCount;
             _dragging = false;
@@ -173,6 +175,9 @@ namespace VRFPS.Desktop
             return go;
         }
 
+        /// <summary>Force des lampes de la page, 1 à l'ouverture : moins pour des objets clairs, l'essentiel étant réglé pour des armes noires.</summary>
+        public void Dim(float part) { foreach (var (lamp, power) in _lamps) lamp.intensity = power * part; }
+
         public void Listen(PointerScreen screen) => _screens.Add(screen);
 
         void CloseButton(Material panel)
@@ -226,6 +231,7 @@ namespace VRFPS.Desktop
                 l.intensity = power;
                 l.color = tint;
                 l.shadows = LightShadows.None;
+                _lamps.Add((l, power));
             }
             Lamp(new Vector3(-1.6f, 1.5f, 0.1f), 2.4f, new Color(1f, 0.95f, 0.87f));
             Lamp(new Vector3(1.7f, 0.5f, 0.3f), 1.1f, new Color(0.80f, 0.88f, 1f));
@@ -292,7 +298,7 @@ namespace VRFPS.Desktop
             foreach (var s in _screens)
             {
                 if (!s) continue;
-                float size = Mathf.Max(1e-4f, s.transform.lossyScale.x);
+                float size = s.Scale;
                 if (!ScreenRay.Hit(ray.origin, ray.direction, s.Pose, s.Size * size, out _, out var local)) continue;
                 any = true;
                 over = s.ButtonAt(local / size);

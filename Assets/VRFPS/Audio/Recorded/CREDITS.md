@@ -86,3 +86,5 @@ Source : Freesound (versions d'écoute HQ), licence CC0 1.0 (<https://creativeco
 | Thunder_1.wav | Thunder | Thunderclap | Fission9 | <https://freesound.org/people/Fission9/sounds/534023/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
 | Thunder_2.wav | Thunder | thunder5.ogg | Josh74000MC | <https://freesound.org/people/Josh74000MC/sounds/477839/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
 | Thunder_3.wav | Thunder | Thunder Clap And Rumble #9 | Kinoton | <https://freesound.org/people/Kinoton/sounds/760216/> | CC0 1.0 | silences coupés, fondus, mono 48 kHz, crête 0.89 |
+| Stamp_1.wav | Stamp | coup de tampon | fabriqué pour VRFPS (calcul) | - | - | mono 48 kHz, crête 0.89 |
+| TicketPrint_1.wav | TicketPrint | imprimante de ticket | fabriqué pour VRFPS (calcul) | - | - | mono 48 kHz, crête 0.5 |

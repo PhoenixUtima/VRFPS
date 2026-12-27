@@ -585,7 +585,7 @@ namespace VRFPS.EditorTools
     {
         public override uint GetVersion() => 9;
 
-        static readonly string[] Held = { "Pistol", "Rifle", "Carbine", "Smg", "Shotgun", "Sniper", "Dmr", "Chargeur_", "Viseur_", "Main_", "Equip_", "Matiere_" };
+        static readonly string[] Held = { "Pistol", "Rifle", "Carbine", "Smg", "Shotgun", "Sniper", "Dmr", "Chargeur_", "Viseur_", "Main_", "Equip_", "Matiere_", "Stand_Comptoir" };
 
         void OnPreprocessTexture()
         {
@@ -642,7 +642,7 @@ namespace VRFPS.EditorTools
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
                 return;
             }
-            if (assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Arme"))
+            if (assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Arme") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Encre") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Motifs"))
             {
                 // Armes de profil de la tablette (CinemaStudio.TakeArmPhotos) : découpées.
                 ti.sRGBTexture = true;
@@ -651,7 +651,7 @@ namespace VRFPS.EditorTools
                 ti.npotScale = TextureImporterNPOTScale.None;
                 ti.wrapMode = TextureWrapMode.Clamp;
                 ti.filterMode = FilterMode.Trilinear;
-                ti.maxTextureSize = 1024;
+                ti.maxTextureSize = 2048;
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
                 return;
             }

@@ -170,6 +170,8 @@ namespace VRFPS.Audio.Synth
             list.Add(Ui(SoundId.MenuSelect, 0.5f, (b, v, r) => UiSynth.Select(b, r), volume: 0.35f));
             list.Add(Ui(SoundId.MenuDenied, 0.24f, (b, v, r) => UiSynth.Denied(b, r), volume: 0.25f));
             list.Add(Ui(SoundId.Confirm, 0.22f, (b, v, r) => UiSynth.Confirm(b, r), volume: 0.6f));
+            list.Add(Ui(SoundId.Stamp, 1f, (b, v, r) => UiSynth.Confirm(b, r), volume: 0.7f));
+            list.Add(Ui(SoundId.TicketPrint, 0.42f, (b, v, r) => UiSynth.Tape(b, r), volume: 0.22f));
             list.Add(Ui(SoundId.OpticAttach, 0.36f, (b, v, r) => UiSynth.OpticAttach(b, r), volume: 0.8f, spatial: true));
             list.Add(Ui(SoundId.OpticDetach, 0.3f, (b, v, r) => UiSynth.OpticDetach(b, r), volume: 0.5f, spatial: true));
             list.Add(Ui(SoundId.WeaponGrab, 0.26f, (b, v, r) => UiSynth.Grab(b, r), volume: 0.45f, spatial: true));

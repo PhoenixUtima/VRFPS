@@ -29,6 +29,9 @@ namespace VRFPS.Audio
         MenuOpen = 50, MenuClose = 51, MenuHover = 52, MenuSelect = 53, MenuDenied = 54,
         OpticAttach = 55, OpticDetach = 56, WeaponGrab = 57, WeaponRelease = 58, Confirm = 59,
 
+        // Comptoir du magasin.
+        Stamp = 90, TicketPrint = 91,
+
         // Ambiance.
         WindLoop = 60, BirdCall = 61, FootstepGravel = 62,
         DogBark = 63, CrowCall = 64, DistantBattle = 65, NightLoop = 66, RainLoop = 67,

@@ -442,7 +442,7 @@ namespace VRFPS.Desktop
             if (t && t.IsOpen && !t.DockedOn && ScreenRay.Hit(from, dir, new Pose(t.transform.position, t.transform.rotation),
                 new Vector2(MenuTablet.Width, MenuTablet.Height), out var p, out _)) return p;
             foreach (var screen in PointerScreen.All)
-                if (ScreenRay.Hit(from, dir, screen.Pose, screen.Size, out p, out _)) return p;
+                if (ScreenRay.Hit(from, dir, screen.Pose, screen.Size * screen.Scale, out p, out _)) return p;
             return null;
         }
 

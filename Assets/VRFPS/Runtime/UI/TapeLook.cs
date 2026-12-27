@@ -8,22 +8,29 @@ namespace VRFPS.UI
     public static class TapeLook
     {
         /// <summary>Police libre Inconsolata (licence OFL, à côté du fichier).</summary>
-        const string FontPath = "VRFPS/Polices/Inconsolata-Bold";
+        const string FontPath = "VRFPS/Polices/Inconsolata-Bold", TypedPath = "VRFPS/Polices/CourierPrime-Bold";
         public static readonly Color Red = new Color(0.85f, 0.14f, 0.11f), Blue = new Color(0.24f, 0.75f, 0.82f);
 
-        static TMP_FontAsset s_font;
+        static TMP_FontAsset s_font, s_typed;
         static Texture2D s_arrow, s_disc, s_fade;
 
         public static TMP_FontAsset Font
         {
             get
             {
-                if (s_font) return s_font;
-                var source = Resources.Load<Font>(FontPath);
-                s_font = source ? TMP_FontAsset.CreateFontAsset(source) : null;
-                if (s_font) s_font.hideFlags = HideFlags.DontSave;
-                return s_font;
+                return s_font ? s_font : s_font = Load(FontPath);
             }
+        }
+
+        /// <summary>Machine à écrire : police libre Courier Prime (licence OFL, à côté du fichier).</summary>
+        public static TMP_FontAsset Typed => s_typed ? s_typed : s_typed = Load(TypedPath);
+
+        static TMP_FontAsset Load(string path)
+        {
+            var source = Resources.Load<Font>(path);
+            var font = source ? TMP_FontAsset.CreateFontAsset(source) : null;
+            if (font) font.hideFlags = HideFlags.DontSave;
+            return font;
         }
 
         delegate float Shade(float x, float y);

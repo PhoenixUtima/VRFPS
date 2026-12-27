@@ -16,7 +16,7 @@ namespace VRFPS.Shop
     /// </summary>
     public sealed partial class ShopRoom : MonoBehaviour
     {
-        public static readonly Vector2 CounterSize = new Vector2(2.6f, 1.62f), BenchSize = new Vector2(1.8f, 1.2f), DressSize = new Vector2(0.72f, 0.95f);
+        public static readonly Vector2 CounterSize = new Vector2(CounterBoard.Across, CounterBoard.Down) * 0.001f, BenchSize = new Vector2(1.8f, 1.2f), DressSize = new Vector2(0.72f, 0.95f);
         /// <summary>Plus loin (m) : écrans figés, arme immobile.</summary>
         const float Near = 9f;
         public const float ShownScale = 1.5f;
@@ -24,7 +24,9 @@ namespace VRFPS.Shop
         public Material Panel;
         [Tooltip("Gardé ici pour que le shader de la peinture parte avec le jeu.")]
         public Material Paint;
-        public GameObject Counter, Bench, Dress;
+        public GameObject Bench, Dress;
+        [Tooltip("Plateau posé sur le comptoir, et son modèle pour la page à plat.")]
+        public CounterBoard Table, TableModel;
         [Tooltip("Où tourne l'arme à peindre.")]
         public Transform Stand;
         [Tooltip("Place du joueur venu du menu, tourné vers le comptoir.")]
@@ -107,17 +109,11 @@ namespace VRFPS.Shop
             return true;
         }
 
-        /// <summary>Nom à gauche, état à droite, sur la même ligne.</summary>
-        static string Row(string name, string about, string right, bool gold) =>
-            $"{name}  <size=78%><color=#A29E97>{about}</color></size><line-height=0>\n<align=right><color=#{(gold ? "F08A24" : "A29E97")}>{right}</color>";
-
-        string State(Goods g, bool chosen) => g.Price == 0 ? chosen ? "choisi" : "" : ShopRules.Has(Mine, g) ? "en usine" : _asked == g.Id ? $"acheter {ShopRules.PriceOf(Mine, g)} ?" : ShopRules.PriceOf(Mine, g).ToString();
-
         // ---------- Écrans ----------
 
         void Build()
         {
-            BuildCounter();
+            CounterScreen = Table.Fill(false, null);
             BuildBench();
             BuildDress();
             CounterScreen.GetComponent<PointerScreen>().Flat = () => OpenFlat(ShopPage.Goods);
@@ -125,35 +121,6 @@ namespace VRFPS.Shop
             DressScreen.GetComponent<PointerScreen>().Flat = () => OpenFlat(ShopPage.Dress);
             ShowWeapon();
             Refresh();
-        }
-
-        void BuildCounter()
-        {
-            var s = CounterScreen = ShopScreen.On(Counter, CounterSize, Panel);
-            float x = CounterSize.x * 0.5f, y = CounterSize.y * 0.5f;
-            s.Words(new Vector2(-0.62f, y - 0.11f), new Vector2(1.1f, 0.13f), 0.95f, () => "MAGASIN", PanelKit.Accent, TextAlignmentOptions.Left, FontStyles.Bold);
-            s.Words(new Vector2(0.62f, y - 0.11f), new Vector2(1.1f, 0.13f), 0.95f, () => Points(Mine.Points), PanelKit.TextOn, TextAlignmentOptions.Right, FontStyles.Bold);
-            var kits = new System.Collections.Generic.List<Goods>(ShopRules.Of(GoodsKind.Kit));
-            var paints = new System.Collections.Generic.List<Goods>(ShopRules.Of(GoodsKind.Colors));
-            paints.AddRange(ShopRules.Of(GoodsKind.Pattern));
-            const float w = 1.21f, h = 0.100f, step = 0.111f;
-            float left = -x + 0.04f + w * 0.5f, right = x - 0.04f - w * 0.5f, top = y - 0.38f;
-            float kitsAt = top;
-            s.Words(new Vector2(left, y - 0.27f), new Vector2(w, 0.08f), 0.5f, () => "Au départ de chaque manche : un au choix, gratuit", Soft, TextAlignmentOptions.Left);
-            s.Words(new Vector2(right, y - 0.27f), new Vector2(w, 0.08f), 0.5f, () => "Peintures, pour l'établi", Soft, TextAlignmentOptions.Left);
-            s.Add(new Vector2(left, kitsAt), new Vector2(w, h), 0.52f, () => Row("Aucun", "Le départ de tout le monde", Mine.Kit == "" ? "choisi" : "", false), () => Mine.Kit == "", () => ProgressFile.Do(p => p.Choose("")), align: TextAlignmentOptions.Left);
-            for (int i = 0; i < kits.Count; i++)
-            {
-                var g = kits[i];
-                s.Add(new Vector2(left, kitsAt - (i + 1) * step), new Vector2(w, h), 0.52f, () => Row(g.Name, g.About, State(g, Mine.Kit == g.Id), !ShopRules.Has(Mine, g)), () => Mine.Kit == g.Id,
-                    () => { if (Buy(g)) ProgressFile.Do(p => p.Choose(g.Id)); }, align: TextAlignmentOptions.Left);
-            }
-            for (int i = 0; i < paints.Count; i++)
-            {
-                var g = paints[i];
-                s.Add(new Vector2(right, top - i * step), new Vector2(w, h), 0.52f, () => Row(g.Name, g.About, State(g, false), !ShopRules.Has(Mine, g)), () => false, () => Buy(g), align: TextAlignmentOptions.Left);
-            }
-            s.Words(new Vector2(0f, -y + 0.06f), new Vector2(CounterSize.x - 0.1f, 0.08f), 0.5f, () => Said != "" ? Said : "Les points se gagnent en finissant des manches.", PanelKit.TextOn);
         }
 
         void BuildBench()

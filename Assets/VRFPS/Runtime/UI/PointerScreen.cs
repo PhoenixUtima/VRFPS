@@ -32,6 +32,9 @@ namespace VRFPS.UI
         void OnEnable() => _all.Add(this);
         void OnDisable() => _all.Remove(this);
 
+        /// <summary>Agrandissement de l'écran dans le monde.</summary>
+        public float Scale => Mathf.Max(1e-4f, transform.lossyScale.x);
+
         public Pose Pose => new Pose(transform.position, transform.rotation);
 
         /// <summary>Bouton sous ce point de l'écran, ou null.</summary>

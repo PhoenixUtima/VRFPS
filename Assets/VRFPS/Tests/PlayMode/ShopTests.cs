@@ -53,12 +53,12 @@ namespace VRFPS.Tests
             Assert.IsTrue(shop.CounterScreen.Press("Soigneur"));
             Assert.AreEqual("depart-soigneur", ProgressFile.Now.Kit, "gratuit pour tous");
             shop.CounterScreen.Press("Tigre");
-            shop.CounterScreen.Press("Tigre");
+            Assert.IsFalse(shop.CounterScreen.Press("ACHETER"), "pas de bouton sans les points");
             Assert.IsFalse(ProgressFile.Now.Owns("motif-tigre"), "pas assez de points");
             ProgressFile.Do(p => { p.Earn(700); return true; });
-            shop.CounterScreen.Press("Tigre");
-            Assert.IsFalse(ProgressFile.Now.Owns("motif-tigre"), "un seul appui demande");
-            shop.CounterScreen.Press("Tigre");
+            shop.CounterScreen.Refresh();
+            Assert.IsFalse(ProgressFile.Now.Owns("motif-tigre"), "choisi, pas acheté");
+            Assert.IsTrue(shop.CounterScreen.Press("ACHETER"));
             Assert.IsTrue(ProgressFile.Now.Owns("motif-tigre"));
             Assert.AreEqual(400, ProgressFile.Now.Points);
             var me = PlayerAvatar.Local;
@@ -131,7 +131,7 @@ namespace VRFPS.Tests
             rig.SetPersonal(SettingId.OutfitColor, was);
         }
 
-        static ShopScreen Page => ShopRoom.Current.FlatScreens[1];
+        static ShopScreen Page => ShopRoom.Current.FlatScreens[ShopRoom.Current.FlatScreens.Count - 1];
         static bool Tab(string name) => ShopRoom.Current.FlatScreens[0].Press(name);
 
         [UnityTest]
@@ -161,7 +161,7 @@ namespace VRFPS.Tests
                 Assert.IsFalse(Tab("PEINTURE") || Tab("TENUE") || Tab("ÉQUIPEMENT"), "pas d'onglets");
                 yield return new WaitForSeconds(0.2f);
                 Shoot("plat-seul-" + page);
-                Assert.IsTrue(Tab("FERMER"));
+                Assert.IsTrue(Tab("FERMER") || Tab("RETOUR"));
                 yield return null;
             }
             Stand(In(shop, 0f, 0f, -1.2f));
@@ -174,10 +174,28 @@ namespace VRFPS.Tests
             Shoot("plat-comptoir");
             Page.Press("Soigneur");
             Assert.AreEqual("depart-soigneur", ProgressFile.Now.Kit);
+            // Une teinte seule, puis le lot : celle déjà à lui n'est pas refacturée.
+            int had = ProgressFile.Now.Points;
+            Assert.IsFalse(Page.Press("ACHETER"), "rien de choisi");
+            Page.Press("Bleu");
+            Assert.AreEqual(had, ProgressFile.Now.Points, "choisi, pas encore payé");
+            yield return new WaitForSeconds(0.8f);
+            Shoot("plat-comptoir-choisi");
+            Assert.IsTrue(Page.Press("ACHETER"));
+            Assert.AreEqual(had - 200, ProgressFile.Now.Points);
+            foreach (var name in new[] { "leve", "touche", "decolle" }) { yield return new WaitForSeconds(name == "touche" ? 0.12f : 0.16f); Shoot("plat-tampon-" + name); }
+            yield return new WaitForSeconds(1f);
             Page.Press("Teintes vives");
-            Page.Press("Teintes vives");
+            Assert.IsTrue(Page.Press("ACHETER"));
+            Assert.AreEqual(had - 200 - 750, ProgressFile.Now.Points, "cinq teintes, 25 % de moins");
             Assert.IsTrue(ProgressFile.Now.Owns("teintes-vives"));
-            Assert.IsTrue(Tab("FERMER"));
+            yield return new WaitForSeconds(1.2f);
+            Page.Press("Usure");
+            Page.Press("laisser");
+            Assert.IsNull(Page.GetComponent<CounterBoard>().Chosen);
+            yield return new WaitForSeconds(0.8f);
+            Shoot("plat-comptoir-paye");
+            Assert.IsTrue(Tab("RETOUR"));
             shop.OpenFlat(ShopPage.Goods, true); // venu de l'accueil : les trois pages se suivent
             Assert.IsTrue(Tab("PEINTURE"));
             yield return new WaitForSeconds(0.4f);
