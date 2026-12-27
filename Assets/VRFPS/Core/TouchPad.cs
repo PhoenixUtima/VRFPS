@@ -74,31 +74,59 @@ namespace VRFPS.Core
             void Right(TouchButton b, float x, float y, float r) => Put(b, new Vector2(safe.xMax - x * _height, safe.yMin + y * _height), r * _height);
             void Left(TouchButton b, float x, float y, float r) => Put(b, new Vector2(safe.xMin + x * _height, safe.yMin + y * _height), r * _height);
             Corner = new Spot(TouchButton.Thigh, new Vector2(safe.xMax - 0.09f * _height, safe.yMin + 0.9f * _height), 0.06f * _height);
-            Right(TouchButton.Fire, 0.21f, 0.33f, 0.105f);
-            Right(TouchButton.Aim, 0.10f, 0.55f, 0.068f);
-            Right(TouchButton.Take, 0.42f, 0.42f, 0.068f);
-            Right(TouchButton.Reload, 0.42f, 0.22f, 0.068f);
-            Right(TouchButton.Crouch, 0.10f, 0.13f, 0.08f);
-            Right(TouchButton.Cycle, 0.28f, 0.10f, 0.06f);
+            Right(TouchButton.Fire, FireAt.x, FireAt.y, 0.105f);
+            Right(TouchButton.Crouch, FireAt.x, 0.075f, 0.06f);
+            foreach (var (b, degrees, far, r) in Arcs) { var at = OnArc(degrees, far); Right(b, at.x, at.y, r); }
             Right(TouchButton.Thigh, 0.09f, 0.90f, 0.06f);
             Right(TouchButton.BackRight, BackNear, 0.90f, 0.06f); // le dos droit à droite, le gauche à gauche
             Right(TouchButton.BackLeft, BackFar, 0.90f, 0.06f);
             for (int i = 0; i < Rare.Length; i++) Left(Rare[i], 0.09f + 0.12f * i, RareHeight, 0.05f);
             Left(TouchButton.LeftHand, 0.10f, 0.56f, 0.068f);
             Left(TouchButton.LeftFire, 0.28f, 0.56f, 0.08f);
-            Right(TouchButton.Frag, 0.265f, 0.58f, 0.06f);
-            Right(TouchButton.Smoke, 0.41f, 0.62f, 0.055f);
-            Right(TouchButton.Molotov, 0.555f, 0.70f, 0.055f);
-            Right(TouchButton.Bandage, 0.555f, 0.55f, 0.055f);
-            Right(TouchButton.Plate, 0.555f, 0.40f, 0.055f);
             Left(TouchButton.Talk, 0.37f, 0.90f, 0.05f);
             Left(TouchButton.Light, 0.49f, 0.90f, 0.05f);
             Left(TouchButton.LeanLeft, 0.42f, 0.56f, 0.055f);
             Left(TouchButton.LeanRight, 0.545f, 0.56f, 0.055f);
-            Right(TouchButton.Strike, 0.56f, 0.26f, 0.055f);
-            Right(TouchButton.Mark, 0.10f, 0.73f, 0.05f);
             Left(TouchButton.Menu, 0.09f, 0.90f, 0.06f);
             Left(TouchButton.Bag, 0.23f, 0.90f, 0.06f);
+        }
+
+        /// <summary>TIRER, sous le pouce (depuis le bord droit et le bas, parts de la hauteur) : les autres boutons de droite sont en arc autour (choix 4B du joueur).</summary>
+        public static readonly Vector2 FireAt = new Vector2(0.25f, 0.255f);
+        /// <summary>Distance à TIRER : ce qui sert tout le temps, puis ce qui sert parfois.</summary>
+        public const float Near = 0.232f, Far = 0.365f;
+
+        /// <summary>Boutons en arc : angle (0 vers la gauche, 90 vers le haut), distance à TIRER, rayon.</summary>
+        public static readonly (TouchButton button, float degrees, float far, float radius)[] Arcs =
+        {
+            (TouchButton.Cycle, -45f, Near, 0.055f), (TouchButton.Reload, -12f, Near, 0.062f), (TouchButton.Strike, 21f, Near, 0.06f),
+            (TouchButton.Aim, 54f, Near, 0.064f), (TouchButton.Take, 88f, Near, 0.064f), (TouchButton.Frag, 121f, Near, 0.058f),
+            (TouchButton.Plate, 26f, Far, 0.055f), (TouchButton.Bandage, 47f, Far, 0.055f), (TouchButton.Molotov, 68f, Far, 0.055f),
+            (TouchButton.Smoke, 89f, Far, 0.055f), (TouchButton.Mark, 111f, Far, 0.05f),
+        };
+
+        static Vector2 OnArc(float degrees, float far) => FireAt + far * new Vector2(Mathf.Cos(degrees * Mathf.Deg2Rad), Mathf.Sin(degrees * Mathf.Deg2Rad));
+
+        /// <summary>Places de droite avant l'arc (0.7.2).</summary>
+        static readonly (TouchButton button, float x, float y)[] Straight =
+        {
+            (TouchButton.Fire, 0.21f, 0.33f), (TouchButton.Aim, 0.10f, 0.55f), (TouchButton.Take, 0.42f, 0.42f), (TouchButton.Reload, 0.42f, 0.22f),
+            (TouchButton.Crouch, 0.10f, 0.13f), (TouchButton.Cycle, 0.28f, 0.10f), (TouchButton.Frag, 0.265f, 0.58f), (TouchButton.Smoke, 0.41f, 0.62f),
+            (TouchButton.Molotov, 0.555f, 0.70f), (TouchButton.Bandage, 0.555f, 0.55f), (TouchButton.Plate, 0.555f, 0.40f),
+            (TouchButton.Strike, 0.56f, 0.26f), (TouchButton.Mark, 0.10f, 0.73f),
+        };
+
+        /// <summary>Places gardées par une version d'avant l'arc : s'il avait rangé ses boutons, tous restent où il les avait ; sinon il reçoit l'arc.</summary>
+        public static void FromStraight(TouchLayout choice)
+        {
+            if (!choice.Moved) return;
+            foreach (var (b, x, y) in Straight)
+            {
+                var now = b == TouchButton.Fire ? FireAt : new Vector2(FireAt.x, 0.075f);
+                foreach (var a in Arcs) if (a.button == b) now = OnArc(a.degrees, a.far);
+                var own = choice[b];
+                choice.Set(b, new Vector2(own.x + now.x - x, own.y + y - now.y), own.z);
+            }
         }
 
         /// <summary>Boutons rares, de gauche à droite sous le menu ; avant la 0.3.8, en face, depuis le bord droit.</summary>

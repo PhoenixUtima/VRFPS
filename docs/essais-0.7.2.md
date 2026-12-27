@@ -28,6 +28,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.
 2. **Fluidité** : accueil, autour de la ville, oiseaux.
 3. Boutons « relever » et changement de grenade ; pages de l'accueil au doigt.
+4. **Boutons en arc** autour de TIRER, en traits fins. Si tu avais déplacé les tiens, ils n'ont pas bougé : page « Boutons », « D'origine » pour l'arc. Tout s'atteint au pouce ?
 
 ## Casque
 1. La vue ne doit **jamais** bouger toute seule. En marchant au joystick, un léger balancement existe depuis le 24 décembre : à garder ou à enlever ?

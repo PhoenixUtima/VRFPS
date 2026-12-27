@@ -42,7 +42,7 @@ namespace VRFPS.Desktop
         public static Rect Bar(int i, float width, float height)
         {
             float u = UnitOf(width, height);
-            return new Rect(width * 0.5f + (i - 2) * u * 2.1f, height * (Squarish(width, height) ? 0.93f : 0.4f) - u * 0.5f, u * 2f, u); // entre deux rangées de boutons
+            return new Rect(width * 0.5f - (Squarish(width, height) ? height * 0.12f : 0f) + (i - 2) * u * 2.1f, height * (Squarish(width, height) ? 0.93f : 0.4f) - u * 0.5f, u * 2f, u); // entre deux rangées de boutons
         }
         static readonly string[] BarNames = { "−", "+", "D'origine", "Terminé" };
 
@@ -103,7 +103,7 @@ namespace VRFPS.Desktop
             GUI.color = new Color(0.10f, 0.13f, 0.14f, _chosen.HasValue ? 0.88f : 0.55f); // sans bouton choisi, on règle l'opacité : voir le jeu derrière
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = was;
-            foreach (var s in _pad.Spots) TouchControls.Draw(s, TouchControls.NameOf(s.Button), _chosen == s.Button);
+            foreach (var s in _pad.Spots) TouchControls.Draw(s, TouchControls.NameOf(s.Button), _chosen == s.Button, outlined: true);
             for (int i = 0; i < BarNames.Length; i++) Plate(Bar(i), BarNames[i], false);
             string line = _refused ? "Pas de place ici" : _chosen is TouchButton c ? TouchControls.NameOf(c) + "  " + Mathf.RoundToInt(TouchControls.Choice[c].z * 100f) + " %" : "Opacité des boutons  " + Mathf.RoundToInt(TouchControls.Choice.Opacity * 100f) + " %   -   touche un bouton pour le déplacer";
             Text(new Rect(0f, Bar(0).y + (Squarish(Screen.width, Screen.height) ? -Unit * 0.85f : Unit * 1.05f), Screen.width, Unit * 0.8f), line, Unit * 0.42f, Color.white);

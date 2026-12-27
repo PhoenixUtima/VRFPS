@@ -232,7 +232,7 @@ namespace VRFPS.Tests
             Vector3 at = default;
             yield return GoTo(box, p => at = p);
             yield return new WaitForSeconds(0.5f);
-            Assert.AreEqual(AmmoType.Rifle556, LootDirector.BoxNear(player.Eye.position));
+            Assert.AreEqual(AmmoType.Rifle556, LootDirector.BoxNear(Vector3.Lerp(player.Eye.position, at, 0.25f)), "penché sur la boîte");
             player.LookAt(at);
             yield return null;
             player.Interact();

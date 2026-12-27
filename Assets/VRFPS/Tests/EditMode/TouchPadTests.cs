@@ -230,6 +230,22 @@ namespace VRFPS.Tests
             Assert.IsFalse(none.Changed);
         }
 
+        /// <summary>Boutons en arc : qui avait rangé les siens les retrouve tous au même endroit ; qui n'avait changé que l'opacité reçoit l'arc.</summary>
+        [Test]
+        public void ChoiceBeforeTheArc_KeepsItsPlaces()
+        {
+            var mine = TouchLayout.Parse("3:0.1:0:1.2");
+            TouchPad.FromStraight(mine);
+            _pad.Layout(Safe, mine);
+            Assert.Less(Vector2.Distance(new Vector2(Safe.xMax - 0.32f * 1080f, 0.22f * 1080f), At(TouchButton.Reload)), 1f, "déplacé");
+            Assert.Less(Vector2.Distance(new Vector2(Safe.xMax - 0.21f * 1080f, 0.33f * 1080f), At(TouchButton.Fire)), 1f, "pas touché");
+            Assert.AreEqual(1.2f, mine[TouchButton.Reload].z, 1e-3f);
+            var faint = TouchLayout.Parse("o:0.3");
+            TouchPad.FromStraight(faint);
+            Assert.IsFalse(faint.Moved);
+            Assert.AreEqual(0.3f, faint.Opacity, 1e-4f);
+        }
+
         [TestCase(null)]
         [TestCase("n'importe quoi;1:2;999:0:0:1;3:NaN:0:1")]
         public void DamagedChoice_IsIgnored(string text) => Assert.IsFalse(TouchLayout.Parse(text).Changed);

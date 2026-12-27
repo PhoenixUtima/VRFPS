@@ -26,11 +26,11 @@ namespace VRFPS.Desktop
         public DesktopPlayer Player;
         public readonly TouchPad Pad = new TouchPad();
 
-        static Texture2D s_disc, s_ring;
+        static Texture2D s_disc, s_ring, s_arcs;
         static GUIStyle s_label;
         static readonly string[] Names = { "TIRER", "VISER", "PRENDRE", "RECH.", "ARMER", "ACCROUPI", "DOS D", "DOS G", "PIST.", "MODE", "VISEUR", "LÂCHER", "MENU", "SAC", "CULASSE", "ÔTER", "MAIN G", "TIRER G", "GREN.", "FUMI.", "SOIN", "PLAQUE", "PARLER", "LAMPE", "PENCHER G", "PENCHER D", "COUP", "SIGNALER", "MOLOTOV" };
         internal static string NameOf(TouchButton b) => Names[(int)b];
-        const string PrefKey = "VRFPS.Boutons3", SwappedKey = "VRFPS.Boutons2", OldPrefKey = "VRFPS.Boutons";
+        const string PrefKey = "VRFPS.Boutons4", StraightKey = "VRFPS.Boutons3", SwappedKey = "VRFPS.Boutons2", OldPrefKey = "VRFPS.Boutons";
         static TouchLayout s_layout;
         /// <summary>Places choisies sur ce téléphone.</summary>
         public static TouchLayout Choice => s_layout ??= Kept();
@@ -38,10 +38,11 @@ namespace VRFPS.Desktop
         static TouchLayout Kept()
         {
             if (PlayerPrefs.HasKey(PrefKey)) return TouchLayout.Parse(PlayerPrefs.GetString(PrefKey, ""));
-            bool swapped = PlayerPrefs.HasKey(SwappedKey);
-            var old = TouchLayout.Parse(PlayerPrefs.GetString(swapped ? SwappedKey : OldPrefKey, ""));
-            if (!swapped) TouchPad.FromBefore(old, Screen.safeArea);
-            TouchPad.FromSwapped(old);
+            bool straight = PlayerPrefs.HasKey(StraightKey), swapped = PlayerPrefs.HasKey(SwappedKey);
+            var old = TouchLayout.Parse(PlayerPrefs.GetString(straight ? StraightKey : swapped ? SwappedKey : OldPrefKey, ""));
+            if (!straight && !swapped) TouchPad.FromBefore(old, Screen.safeArea);
+            if (!straight) TouchPad.FromSwapped(old);
+            TouchPad.FromStraight(old);
             return old;
         }
         static int s_version;
@@ -303,8 +304,9 @@ namespace VRFPS.Desktop
                 TouchEditor.Plate(EditRect, "Boutons", false);
                 return;
             }
-            if (Player.HandsOn) Draw(Pad.Corner, "FERMER", false);
-            else foreach (var s in Pad.Spots)
+            if (Player.HandsOn) Draw(Pad.Corner, "FERMER", false, outlined: true);
+            else ShowArcs();
+            if (!Player.HandsOn) foreach (var s in Pad.Spots)
             {
                 if (Pad.Hidden(s.Button)) continue;
                 string name = Player.InThrow is GrenadeKind held && s.Button == TouchButton.Fire ? Player.PinOut ? "LANCER" : held == GrenadeKind.Molotov ? "ALLUMER" : "GOUPILLE" : GrenadeLabel(s.Button) is string which ? which : s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.CanRaise ? "RELEVER" : s.Button == TouchButton.Take && Player.AimedScreen ? "OUVRIR" : s.Button == TouchButton.Talk && !Voice.PlayerVoice.ByPressing ? "MICRO" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : s.Button == TouchButton.Take && !Player.CanTake && Player.CanNail ? "CLOUER" : Names[(int)s.Button];
@@ -314,8 +316,8 @@ namespace VRFPS.Desktop
             if (Pad.Stick is (Vector2 center, Vector2 thumb))
             {
                 float r = TouchPad.StickReach * Screen.safeArea.height;
-                Round(center, r, new Color(1f, 1f, 1f, 0.14f));
-                Round(thumb, r * 0.45f, Pad.Run ? new Color(0.95f, 0.72f, 0.2f, 0.65f) : new Color(1f, 1f, 1f, 0.45f));
+                Ring(center, r, new Color(1f, 1f, 1f, 0.4f));
+                Ring(thumb, r * 0.4f, Pad.Run ? new Color(0.94f, 0.54f, 0.14f, 0.95f) : new Color(1f, 1f, 1f, 0.8f));
             }
         }
 
@@ -329,22 +331,66 @@ namespace VRFPS.Desktop
             _ => null,
         };
 
-        /// <summary>Un bouton rond et son nom ; dessous, en petit, l'arme rangée là.</summary>
-        internal static void Draw(in TouchPad.Spot s, string name, bool lit, string under = null)
+        /// <summary>Deux traits fins autour de TIRER, de part et d'autre des boutons les plus utiles ; rien si le joueur a rangé les boutons autrement.</summary>
+        void ShowArcs()
+        {
+            if (Choice.Moved || Pad.Hidden(TouchButton.Fire)) return;
+            if (!s_arcs) s_arcs = Arcs();
+            var fire = Pad.Find(TouchButton.Fire);
+            var was = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.15f, 0.8f, Choice.Opacity));
+            GUI.DrawTexture(Box(fire.Center, ArcOut * fire.Radius / 0.105f), s_arcs);
+            GUI.color = was;
+        }
+
+        const float ArcIn = 0.163f, ArcOut = 0.303f;
+
+        static Texture2D Arcs()
+        {
+            const int n = 512;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = n * 0.5f - x - 0.5f, dy = y + 0.5f - n * 0.5f, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float turn = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg, ends = Mathf.Clamp01((turn + 28f) / 12f) * Mathf.Clamp01((112f - turn) / 12f);
+                    float line = Mathf.Max(Mathf.Clamp01(1.6f - Mathf.Abs(d - (n * 0.5f - 3f))), 0.6f * Mathf.Clamp01(1.6f - Mathf.Abs(d - n * 0.5f * ArcIn / ArcOut)));
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(line * ends * 255f));
+                }
+            t.SetPixels32(px);
+            t.Apply();
+            return t;
+        }
+
+        /// <summary>
+        /// Un bouton : son nom seul, et un trait fin autour de TIRER ; dessous, en petit, l'arme rangée là. <paramref name="outlined"/> : avec son rond, pour
+        /// voir sa taille (page « Boutons »).
+        /// </summary>
+        internal static void Draw(in TouchPad.Spot s, string name, bool lit, string under = null, bool outlined = false)
         {
             s_label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow };
-            // Un anneau fin, le milieu presque vide : on voit le jeu à travers. L'écrit s'efface moins vite que le reste.
-            float o = Choice.Opacity, ink = Mathf.Lerp(0.25f, 0.95f, o);
+            // L'écrit s'efface moins vite que le reste.
+            float o = Choice.Opacity, ink = Mathf.Lerp(0.35f, 1.15f, o);
             bool fire = s.Button == TouchButton.Fire;
-            Round(s.Center, s.Radius, lit ? new Color(0.94f, 0.54f, 0.14f, 0.55f * Mathf.Max(o, 0.4f)) : fire ? new Color(0.55f, 0.10f, 0.07f, 0.5f * o) : new Color(0.03f, 0.04f, 0.05f, 0.45f * o));
-            Ring(s.Center, s.Radius, lit || fire ? new Color(0.94f, 0.54f, 0.14f, Mathf.Max(0.35f, o)) : new Color(0.93f, 0.92f, 0.89f, 0.7f * o));
-            s_label.fontSize = Mathf.RoundToInt(s.Radius * Mathf.Min(0.46f, 2.3f / name.Length)); // un mot long tient dans son rond
-            s_label.normal.textColor = new Color(0.93f, 0.92f, 0.89f, ink);
-            GUI.Label(Box(s.Center + Vector2.up * (under == null ? 0f : s.Radius * 0.2f), s.Radius), name, s_label);
+            if (lit || outlined) Round(s.Center, s.Radius, lit ? new Color(0.94f, 0.54f, 0.14f, 0.45f * Mathf.Max(o, 0.4f)) : new Color(0.03f, 0.04f, 0.05f, 0.45f * o));
+            if (lit || fire || outlined) Ring(s.Center, s.Radius, lit || fire ? new Color(0.94f, 0.54f, 0.14f, Mathf.Max(0.35f, o)) : new Color(0.93f, 0.92f, 0.89f, 0.7f * o));
+            s_label.fontSize = Mathf.RoundToInt(fire ? s.Radius * Mathf.Min(0.34f, 2.3f / name.Length) : Mathf.Min(Screen.safeArea.height * 0.024f * Choice[s.Button].z, s.Radius * 2.9f / name.Length)); // tous pareils, un mot long tient dans son rond
+            Text(Box(s.Center + Vector2.up * (under == null ? 0f : s.Radius * 0.2f), s.Radius), name, new Color(0.97f, 0.96f, 0.93f, ink));
             if (under == null) return;
-            s_label.fontSize = Mathf.RoundToInt(s.Radius * Mathf.Min(0.36f, 2.7f / under.Length));
-            s_label.normal.textColor = new Color(1f, 0.80f, 0.52f, ink);
-            GUI.Label(Box(s.Center - Vector2.up * (s.Radius * 0.3f), s.Radius), under, s_label);
+            s_label.fontSize = Mathf.RoundToInt(s.Radius * Mathf.Min(0.33f, 2.7f / under.Length));
+            Text(Box(s.Center - Vector2.up * (s.Radius * 0.3f), s.Radius), under, new Color(1f, 0.80f, 0.52f, ink));
+        }
+
+        /// <summary>Écrit sans fond : une ombre le détache d'un mur clair.</summary>
+        static void Text(Rect r, string text, Color c)
+        {
+            float d = Mathf.Max(1f, s_label.fontSize * 0.07f);
+            s_label.normal.textColor = new Color(0f, 0f, 0f, c.a * 0.85f);
+            GUI.Label(new Rect(r.x + d, r.y + d, r.width, r.height), text, s_label);
+            GUI.Label(new Rect(r.x - d * 0.5f, r.y, r.width, r.height), text, s_label);
+            s_label.normal.textColor = c;
+            GUI.Label(r, text, s_label);
         }
 
         static Rect Box(Vector2 center, float r) => new Rect(center.x - r, Screen.height - center.y - r, 2f * r, 2f * r);

@@ -20,6 +20,8 @@ namespace VRFPS.Core
 
         /// <summary>Écart (x, y) et taille (z) de ce bouton.</summary>
         public Vector3 this[TouchButton b] => _moved.TryGetValue(b, out var v) ? v : Vector3.forward;
+        /// <summary>Au moins un bouton déplacé ou agrandi.</summary>
+        public bool Moved => _moved.Count > 0;
         public bool Changed => _moved.Count > 0 || _faint != FaintNormal;
 
         public void Set(TouchButton b, Vector2 shift, float size) => _moved[b] = new Vector3(shift.x, shift.y, Mathf.Clamp(size, MinSize, MaxSize));
