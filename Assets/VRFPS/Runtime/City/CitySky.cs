@@ -41,7 +41,7 @@ namespace VRFPS.Urban
         SkyNet _shown;
         Transform _root;
         GameObject _wreck;
-        ParticleSystem _smoke, _fire, _tracers;
+        ParticleSystem _smoke, _fire, _tracers, _column;
         AudioSource _engine, _flames;
         Light _glow;
         Vector3 _site;
@@ -313,12 +313,33 @@ namespace VRFPS.Urban
             if (Time.time < _nextSmoke) return;
             // Grand feu d'abord, puis il couve : la colonne de fumée reste, un repère vu de partout.
             float heat = Mathf.Lerp(1f, 0.35f, since / 60f);
-            _nextSmoke = Time.time + (Application.isMobilePlatform ? 0.16f : 0.09f);
+            _nextSmoke = Time.time + (Application.isMobilePlatform ? 0.34f : 0.10f);
             var at = Site;
-            Puff(_smoke, at + Vector3.up * 1.5f + Random.insideUnitSphere * 1.6f, Vector3.up * Random.Range(2.6f, 4.2f) + new Vector3(0.8f, 0f, 0.4f), Random.Range(3.5f, 6.5f) * (0.6f + heat * 0.6f), Random.Range(7f, 11f), Soot);
+            Puff(_column, at + Vector3.up * 2.6f + Random.insideUnitSphere * 1.4f, Vector3.up * Random.Range(4.2f, 5.6f) + new Vector3(1.0f, 0f, 0.5f) + Random.insideUnitSphere * 0.5f, Random.Range(9f, 14f) * (0.75f + heat * 0.35f), Random.Range(10f, 14f), Color32.Lerp(Soot, new Color32(74, 70, 66, 210), Random.value * 0.6f));
             for (int i = 0; i < 2; i++)
                 Puff(_fire, at + _wreck.transform.rotation * new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(0.3f, 1.2f), Random.Range(-3f, 2.5f)), Vector3.up * Random.Range(1.4f, 2.8f), Random.Range(0.8f, 1.9f) * (0.5f + heat * 0.7f), Random.Range(0.35f, 0.7f), Random.value < 0.25f ? Hot : Flame);
+            if (_embers) _embers.SetFloat(s_heat, Mathf.Lerp(1f, 0.7f, since / 120f));
+            // Étincelles que le vent emporte (pas au téléphone).
+            if (_embers && Random.value < 0.6f) Puff(_fire, at + _wreck.transform.rotation * new Vector3(Random.Range(-3f, 3f), 0.5f, Random.Range(-3.5f, 3.5f)), Vector3.up * Random.Range(1.2f, 3.4f) + new Vector3(1.1f, 0f, 0.6f) + Random.insideUnitSphere * 0.8f, Random.Range(0.05f, 0.11f), Random.Range(1.2f, 2.6f), Hot);
             if (_glow) _glow.intensity = heat * (11f + 6f * Mathf.PerlinNoise(Time.time * 7f, 0.3f));
+        }
+
+        static readonly int s_heat = Shader.PropertyToID("_Heat");
+        Material _embers;
+
+        /// <summary>Terre noircie et braises, posées sur la terre labourée (choix 15B du joueur) ; le téléphone garde la terre brûlée simple.</summary>
+        void Embers()
+        {
+            var soil = _wreck.transform.Find("Terre");
+            if (Application.isMobilePlatform || !soil) return;
+            if (!_embers) _embers = new Material(Resources.Load<Shader>("VRFPS/Embers"));
+            var coat = new GameObject("Braises");
+            coat.transform.SetParent(soil, false);
+            coat.AddComponent<MeshFilter>().sharedMesh = soil.GetComponent<MeshFilter>().sharedMesh;
+            var r = coat.AddComponent<MeshRenderer>();
+            r.sharedMaterial = _embers;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
         }
 
         int _siteOf;
@@ -338,6 +359,9 @@ namespace VRFPS.Urban
             turn = Quaternion.FromToRotation(Vector3.up, City.Current.Plan.Terrain.Normal(_site.x, _site.z)) * turn;
             _wreck = Instantiate(Wreck, Site, turn, _root);
             CityGrass.Burn(City.Current.transform, Site, 5.8f);
+            Embers();
+            _column = Puffs.Emitter("Colonne de l'épave", _root, null, Application.isMobilePlatform ? 45 : 150, true);
+            _column.GetComponent<ParticleSystemRenderer>().sharedMaterial = Puffs.Thick;
             // Dedans on brûle, tant qu'elle est là ; ses flammes et son bruit sont déjà montrés ici.
             var fire = new List<Vector3>();
             for (float z = -3.2f; z <= 2.9f; z += FireRules.Cell)
@@ -364,7 +388,7 @@ namespace VRFPS.Urban
             {
                 _glow = new GameObject("Lueur").AddComponent<Light>();
                 _glow.transform.SetParent(_wreck.transform, false);
-                _glow.transform.localPosition = Vector3.up * 2.2f;
+                _glow.transform.localPosition = Vector3.up * 1.4f; // bas : c'est la terre et le flanc qui rougeoient
                 _glow.type = LightType.Point;
                 _glow.color = new Color(1f, 0.55f, 0.22f);
                 _glow.range = 16f;

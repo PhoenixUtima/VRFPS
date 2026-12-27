@@ -10,6 +10,7 @@ namespace VRFPS.UI
     {
         /// <summary>Profondeurs, de la vitre vers le joueur (unités de page).</summary>
         const float Glass = 0.017f, Words = 0.012f, Lines = 0.008f, Lamp = 0.036f, RevealSeconds = 0.38f;
+        const float ShinePower = 0.55f;
         const float Wide = 1092f, High = 694f;
         static readonly Color Green = new Color(0.36f, 0.92f, 0.44f);
 
@@ -27,6 +28,8 @@ namespace VRFPS.UI
         float _since;
         int _cursor = -1;
         bool _here;
+        Light _shine;
+        float _lit;
 
         void OnDestroy()
         {
@@ -60,7 +63,25 @@ namespace VRFPS.UI
             _lines.SetFloat(PanelKit.EdgeId, 0f);
             _lines.SetFloat(PanelKit.GlowId, 0f);
             _lines.renderQueue = 3100; // par-dessus l'écriture
+            // C'est l'écran qui éclaire le poste, le mur et la visière (choix 27A du joueur).
+            _shine = new GameObject("Lueur de l'écran").AddComponent<Light>();
+            _shine.transform.SetParent(transform, false);
+            _shine.transform.localPosition = new Vector3(0f, -0.15f, -0.85f);
+            _shine.type = LightType.Point;
+            _shine.color = new Color(0.36f, 1f, 0.48f);
+            _shine.range = 3.2f;
+            _shine.shadows = LightShadows.None;
+            _shine.renderMode = LightRenderMode.ForcePixel;
+            _shine.enabled = false;
             Paint();
+        }
+
+        /// <summary>L'écran s'allume quand on vient devant, avec le léger battement d'un vieux tube.</summary>
+        void Shine(float dt)
+        {
+            _lit = Mathf.MoveTowards(_lit, _here ? 1f : 0f, dt * 2.5f);
+            _shine.enabled = _lit > 0f;
+            _shine.intensity = ShinePower * _lit * (0.96f + 0.04f * Mathf.PerlinNoise(Time.unscaledTime * 9f, 0.4f));
         }
 
         /// <param name="texts">Les écritures de la page ; null : on n'est pas devant.</param>
@@ -75,12 +96,14 @@ namespace VRFPS.UI
             if (!live) _since = 9f;
             Reveal();
             Paint();
+            Shine(live ? 0f : 9f);
         }
 
         public void Point(int cursor) { _cursor = cursor; Paint(); }
 
         void Update()
         {
+            if (_here || _lit > 0f) Shine(Time.unscaledDeltaTime);
             if (!_here || _model == null) return;
             if (_since < RevealSeconds) { _since += Time.unscaledDeltaTime; Reveal(); Paint(); }
             else if (_model.Page == StartPage.Busy) Paint(); // le voyant clignote, les barres avancent
@@ -116,7 +139,7 @@ namespace VRFPS.UI
             _glow.Sheet(0f, 0f, Glass, Wide * 0.5f * TerminalPage.Pixel, High * 0.5f * TerminalPage.Pixel, 16, 12, (u, v) =>
             {
                 float edge = Mathf.Clamp01(1f - Mathf.Pow(Mathf.Abs(u), 6f)) * Mathf.Clamp01(1f - Mathf.Pow(Mathf.Abs(v), 6f));
-                return Color.Lerp(new Color(0.0070f, 0.034f, 0.0120f), new Color(0.0170f, 0.105f, 0.0340f), Mathf.Clamp01(1f - Mathf.Sqrt(u * u + v * v) * 0.9f)) * edge;
+                return Color.Lerp(new Color(0.0100f, 0.050f, 0.0180f), new Color(0.0230f, 0.150f, 0.0500f), Mathf.Clamp01(1f - Mathf.Sqrt(u * u + v * v) * 0.9f)) * edge;
             });
             if (_here && _model != null)
             {

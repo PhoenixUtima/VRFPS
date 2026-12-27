@@ -39,6 +39,19 @@ namespace VRFPS.Fx
             return ps;
         }
 
+        static Material s_thick;
+
+        /// <summary>Matière des grandes colonnes (buts, épave) : bien plus épaisse que la fumée des tirs, vue de loin.</summary>
+        public static Material Thick
+        {
+            get
+            {
+                var lib = FxLibrary.Load();
+                if (!s_thick && lib) (s_thick = new Material(lib.Smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial) { name = "Fumée épaisse" }).SetColor("_BaseColor", Color.white);
+                return s_thick;
+            }
+        }
+
         public static void Puff(ParticleSystem ps, Vector3 at, Vector3 velocity, float size, float life, Color32 color) =>
             ps.Emit(new ParticleSystem.EmitParams { position = at, velocity = velocity, startSize = size, startLifetime = life, rotation = Random.Range(0f, 360f), startColor = color }, 1);
     }

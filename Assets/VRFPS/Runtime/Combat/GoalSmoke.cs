@@ -14,7 +14,6 @@ namespace VRFPS.Combat
         static readonly Vector3 Wind = new Vector3(0.55f, 0f, 0.28f);
 
         readonly ParticleSystem _puffs;
-        static Material s_thick;
         Vector3 _from;
         float _next;
         bool _on;
@@ -28,8 +27,7 @@ namespace VRFPS.Combat
         {
             var lib = FxLibrary.Load();
             _puffs = Puffs.Emitter("Fumée d'un but", parent, lib ? lib.Smoke : null, Application.isMobilePlatform ? 34 : 76, true);
-            if (!s_thick && lib) (s_thick = new Material(lib.Smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial) { name = "Fumigène de but" }).SetColor("_BaseColor", Color.white);
-            if (s_thick) _puffs.GetComponent<ParticleSystemRenderer>().sharedMaterial = s_thick;
+            if (Puffs.Thick) _puffs.GetComponent<ParticleSystemRenderer>().sharedMaterial = Puffs.Thick;
         }
 
         /// <summary>À chaque image : où est le but. Éteinte, la fumée déjà en l'air finit de monter.</summary>
