@@ -1,6 +1,7 @@
 // Peinture d'arme : redessine l'arme par-dessus elle-même, là où une zone est peinte. L'arme d'origine et ses matières ne changent pas.
 // La peinture suit la matière cuite de l'arme : même relief, mêmes creux. Son masque (bleu, tools/blender « PAINTED ») dit ce qui se peint :
 // canon, vis, commandes, caoutchouc, marquages et arêtes usées restent nus, comme sur une arme peinte au pistolet.
+// L'usure passe par-dessus : métal nu sur les arêtes (là où le relief cuit tourne) et poussière sur le dessus et dans les creux.
 // Le motif se calcule dans le repère de l'arme (z vers la bouche) : zones coupées par _Cuts, projeté selon la face.
 Shader "VRFPS/WeaponPaint"
 {
@@ -10,6 +11,7 @@ Shader "VRFPS/WeaponPaint"
         [Normal] _BumpMap ("Relief", 2D) = "bump" {}
         _MetallicGlossMap ("Métal, ombre, ce qui se peint, brillance", 2D) = "white" {}
         _Cuts ("Fin de crosse, début de l'avant", Vector) = (-0.1, 0.15, 0, 0)
+        _Wear ("Usure", Range(0, 1)) = 0
         _Whole ("Zone imposée (chargeur : 3)", Float) = -1
     }
     SubShader
@@ -43,7 +45,7 @@ Shader "VRFPS/WeaponPaint"
                 float4x4 _ToWeapon;   // du monde au repère de l'arme
                 float4 _Paint0, _Paint1, _Paint2, _Paint3, _Paint4; // rgb : teinte ; a : 0 d'origine, sinon 1 + motif
                 float4 _Metals;
-                float _GripMetal;
+                float _GripMetal, _Wear;
             CBUFFER_END
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
@@ -105,6 +107,9 @@ Shader "VRFPS/WeaponPaint"
                 return float3(0, 0, smoothstep(0.38, 0.44, worn));
             }
 
+            #define WORN_DUST float3(0.36, 0.33, 0.28)
+            #define WORN_METAL float3(0.60, 0.595, 0.58)
+
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
@@ -115,8 +120,21 @@ Shader "VRFPS/WeaponPaint"
                 float3 face = abs(i.facing);
                 float2 flat = face.x > face.y && face.x > face.z ? i.at.zy : face.y > face.z ? i.at.zx + 3.7 : i.at.xy + 7.1;
                 float3 look = pattern(paint.a - 1.0, flat);
-                float cover = mask.b * look.z;
-                clip(min(paint.a - 0.5, cover - 0.02));
+                float cover = paint.a > 0.5 ? mask.b * look.z : 0.0;
+
+                half3 bump = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uvFog.xy), 1.0);
+                // Arêtes : la surface y tourne en moins de quelques millimètres, ou le relief cuit y bascule. Usées par endroits, jamais partout ;
+                // chargeurs et poignées, en plastique, blanchissent à peine.
+                float3 smoothN = normalize(i.normal);
+                float curve = length(fwidth(smoothN)) / max(length(fwidth(i.world)), 1e-6);
+                float turn = max(smoothstep(160.0, 520.0, curve), smoothstep(0.30, 0.65, length(bump.xy)) * 0.7);
+                float rub = turn * smoothstep(0.76 - 0.60 * _Wear, 0.96 - 0.48 * _Wear, cloud(flat * 26.0) * 0.6 + noise(flat * 210.0) * 0.4 + 0.18);
+                float nick = smoothstep(0.90 - 0.07 * _Wear, 0.93 - 0.07 * _Wear, noise(flat * 1100.0) * 0.55 + cloud(flat * 19.0) * 0.55) * 0.35; // petits éclats à plat
+                float bare = saturate(rub + nick) * saturate(_Wear * 1.6) * (zone > 2.5 ? 0.22 : 0.85);
+                float up = saturate(normalize(i.facing).y * 0.6 + 0.4);
+                float dust = _Wear * saturate(0.10 + 0.22 * up * cloud(flat * 14.0) + 0.45 * (1.0 - mask.g)) * (1.0 - bare);
+                float seenPart = 1.0 - (1.0 - cover) * (1.0 - dust) * (1.0 - bare);
+                clip(seenPart - 0.02);
 
                 // Couche fine : passée à la main, un peu inégale, salie dans les creux comme le reste de l'arme.
                 float3 albedo = lerp(paint.rgb, paint.rgb * 1.5 + 0.06, 0.7 * look.x);
@@ -124,7 +142,6 @@ Shader "VRFPS/WeaponPaint"
                 albedo *= (0.86 + 0.28 * cloud(flat * 34.0)) * lerp(0.72, 1.0, mask.g);
 
                 float3 n = normalize(i.normal), t = normalize(i.tangent.xyz);
-                half3 bump = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uvFog.xy), 1.0);
                 n = normalize(TransformTangentToWorld(bump, half3x3(t, cross(n, t) * i.tangent.w, n)));
 
                 InputData seen = (InputData)0;
@@ -137,15 +154,18 @@ Shader "VRFPS/WeaponPaint"
                 seen.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
                 seen.shadowMask = half4(1, 1, 1, 1);
                 SurfaceData coat = (SurfaceData)0;
-                coat.albedo = albedo;
-                coat.metallic = metal * 0.9;
+                // Couches du dessous vers le dessus : peinture, poussière, métal. Chacune pèse ce qu'on en voit.
+                float w0 = cover * (1.0 - dust) * (1.0 - bare), w1 = dust * (1.0 - bare), w2 = bare;
+                float3 weights = float3(w0, w1, w2) / max(w0 + w1 + w2, 1e-4);
+                coat.albedo = albedo * weights.x + WORN_DUST * weights.y + WORN_METAL * weights.z;
+                coat.metallic = metal * 0.9 * weights.x + 0.8 * weights.z;
                 // Mate, façon peinture cuite ; les teintes métal brillent. Les variations de l'arme dessous s'y devinent.
-                coat.smoothness = saturate(lerp(0.36, 0.64, metal) + (mask.a - 0.5) * 0.35);
+                coat.smoothness = saturate(lerp(0.36, 0.64, metal) + (mask.a - 0.5) * 0.35) * weights.x + 0.10 * weights.y + 0.52 * weights.z;
                 coat.occlusion = mask.g;
                 coat.normalTS = bump;
                 coat.alpha = 1;
                 half4 c = UniversalFragmentPBR(seen, coat);
-                return half4(MixFog(c.rgb, i.uvFog.z), cover);
+                return half4(MixFog(c.rgb, i.uvFog.z), seenPart);
             }
             ENDHLSL
         }

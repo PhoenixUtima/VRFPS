@@ -22,6 +22,24 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Weapons_WearWithMatches_AndPaintStaysClean()
+        {
+            var p = Rich();
+            Assert.AreEqual(0, p.Look("Rifle").Wear, "neuve");
+            int was = 0;
+            for (int i = 1; i <= 60; i++) { p.Serve("Rifle"); int now = p.Look("Rifle").Wear; Assert.GreaterOrEqual(now, was); was = now; }
+            Assert.AreEqual(15, was);
+            Assert.AreEqual(0, p.Look("Pistol").Wear, "les autres restent neuves");
+            Assert.IsTrue(new PaintJob(0).Worn(9).Bare, "usée mais pas peinte");
+            Assert.AreEqual(9, ShopRules.Clean(new PaintJob(0).Worn(9).With(GripShape.Own, true)).Wear);
+            var raw = p.Paint("Rifle").Raw;
+            p.SetPaint("Rifle", p.Look("Rifle")); // repeindre depuis ce qu'on voit n'écrit pas l'usure
+            var read = Progress.Read(p.Write());
+            Assert.AreEqual(raw, read.Paint("Rifle").Raw);
+            Assert.AreEqual(60, read.Served("Rifle"));
+        }
+
+        [Test]
         public void Written_ThenRead_IsTheSame()
         {
             var p = Progress.Read(Rich().Write());

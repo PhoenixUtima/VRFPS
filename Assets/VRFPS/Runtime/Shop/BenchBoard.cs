@@ -158,7 +158,7 @@ namespace VRFPS.Shop
             l.Root.localRotation = Quaternion.Euler(0f, -90f, 0f); // couchée sur le flanc, bouche à gauche
             l.View.transform.localPosition = -l.Box.center;
             Put(l, 0f);
-            PaintCoat.Set(l.View, Mine.Paint(id.ToString()));
+            PaintCoat.Set(l.View, Mine.Look(id.ToString()));
             foreach (var (part, magazine) in new List<(MeshFilter, bool)>(PaintCoat.PartsOf(l.View)))
             {
                 var go = new GameObject("Laser");
@@ -320,7 +320,7 @@ namespace VRFPS.Shop
 
         void Draw()
         {
-            if (_here != null) PaintCoat.Set(_here.View, Job);
+            if (_here != null) PaintCoat.Set(_here.View, Mine.Look(Weapon.ToString()));
             var state = Weapon + "|" + Zone + "|" + Job.Raw + "|" + Word() + "|" + string.Join(",", Mine.Owned);
             if (state == _seen) return;
             _seen = state;

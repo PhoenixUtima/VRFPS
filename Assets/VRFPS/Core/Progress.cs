@@ -29,6 +29,11 @@ namespace VRFPS.Core
         public PaintJob With(GripShape shape, bool fore) =>
             new PaintJob((Raw & ~(15ul << Zones * 8)) | (ulong)((int)shape & 7) << Zones * 8 | (fore ? 1ul : 0ul) << Zones * 8 + 3);
 
+        /// <summary>Usure, 0 (neuve) à 15 : seulement de l'apparence. Passe sur le réseau avec la peinture, jamais écrite avec elle.</summary>
+        public int Wear => (int)(Raw >> WearAt) & 15;
+        const int WearAt = Zones * 8 + 4;
+        public PaintJob Worn(int wear) => new PaintJob((Raw & ~(15ul << WearAt)) | (ulong)Math.Max(0, Math.Min(15, wear)) << WearAt);
+
         public PaintJob With(PaintZone z, int color, int pattern)
         {
             int shift = (int)z * 8;
@@ -99,11 +104,20 @@ namespace VRFPS.Core
             return true;
         }
 
+        // Manches où cette arme a tiré.
+        readonly SortedDictionary<string, int> _served = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        public int Served(string weapon) => _served.TryGetValue(weapon, out int n) ? n : 0;
+        public void Serve(string weapon) => _served[weapon] = Math.Min(9999, Served(weapon) + 1);
+
+        /// <summary>L'arme telle qu'on la voit : peinture et usure.</summary>
+        public PaintJob Look(string weapon) => Paint(weapon).Worn(ShopRules.WearAfter(Served(weapon)));
+
         /// <summary>Les armes sont rangées par nom : leur ordre peut changer d'une version à l'autre.</summary>
         public PaintJob Paint(string weapon) => new PaintJob(_paints.TryGetValue(weapon, out var raw) ? raw : 0ul);
 
         public void SetPaint(string weapon, PaintJob job)
         {
+            job = job.Worn(0);
             if (job.Raw == 0) _paints.Remove(weapon); else _paints[weapon] = job.Raw;
         }
 
@@ -122,6 +136,7 @@ namespace VRFPS.Core
             foreach (var p in _paints) b.Append("peinture=").Append(p.Key).Append(':').Append(((uint)p.Value).ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (var p in _paints) b.Append("poignee=").Append(p.Key).Append(':').Append((p.Value >> 32 & 255).ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (var p in _paints) if (p.Value >> 40 != 0) b.Append("forme=").Append(p.Key).Append(':').Append((p.Value >> 40).ToString(CultureInfo.InvariantCulture)).Append('\n');
+            foreach (var s in _served) b.Append("service=").Append(s.Key).Append(':').Append(s.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (int n in _found) Line(b, _heard.Contains(n) ? "ecoutee" : "cassette", n);
             foreach (var l in _unknown) b.Append(l).Append('\n');
             uint sum = Sum(b.ToString()); // avant d'écrire la dernière ligne
@@ -173,6 +188,9 @@ namespace VRFPS.Core
                         break;
                     case "forme":
                         if (Coat(value, out gun, out raw)) shapes[gun] = raw & 15u;
+                        break;
+                    case "service":
+                        if (Coat(value, out gun, out raw) && raw > 0) p._served[gun] = (int)Math.Min(raw, 9999u);
                         break;
                     case "cassette": if (Number(value) > 0) p._found.Add(Number(value)); break;
                     case "ecoutee": if (Number(value) > 0) { p._found.Add(Number(value)); p._heard.Add(Number(value)); } break;

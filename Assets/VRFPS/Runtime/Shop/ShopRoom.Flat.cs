@@ -149,7 +149,7 @@ namespace VRFPS.Shop
             _model = new FighterPuppet(body);
             _model.Body.Detailed = true;
             _model.Arm(gun);
-            PaintCoat.Set(_model.Gun, Mine.Paint(WeaponId.Rifle.ToString()));
+            PaintCoat.Set(_model.Gun, Mine.Look(WeaponId.Rifle.ToString()));
         }
 
         // ---------- Chaque image ----------

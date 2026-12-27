@@ -77,7 +77,7 @@ namespace VRFPS.Shop
         {
             _held = id;
             _me.Arm(BenchModel.Weapons[(int)id]);
-            PaintCoat.Set(_me.Gun, ProgressFile.Now.Paint(id.ToString()));
+            PaintCoat.Set(_me.Gun, ProgressFile.Now.Look(id.ToString()));
             _mine = null;
         }
 
@@ -86,7 +86,7 @@ namespace VRFPS.Shop
             if (!Counter || !Shown) return;
             Counter.Refresh();
             Bench.Screen.Refresh();
-            PaintCoat.Set(_me.Gun, ProgressFile.Now.Paint(_held.ToString()));
+            PaintCoat.Set(_me.Gun, ProgressFile.Now.Look(_held.ToString()));
             _mine = null; // la peinture ajoute des pièces
         }
 

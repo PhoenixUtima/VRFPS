@@ -16,6 +16,13 @@ namespace VRFPS.Shop
         int _kills, _waves;
         MatchMode _mode;
 
+        /// <summary>Armes qui ont tiré pendant la manche : elles s'usent un peu.</summary>
+        readonly System.Collections.Generic.HashSet<WeaponId> _used = new System.Collections.Generic.HashSet<WeaponId>();
+
+        void OnEnable() => Weapons.WeaponFiring.AnyShot += Used;
+        void OnDisable() => Weapons.WeaponFiring.AnyShot -= Used;
+        void Used(Weapons.WeaponFiring who, WeaponId weapon, Vector3 at, Vector3 way) { if (_playing && who && who.IsOwner && who.gameObject == gameObject) _used.Add(weapon); }
+
         public static void Attach(PlayerAvatar avatar) => avatar.gameObject.AddComponent<MatchEarnings>();
 
         void Update()
@@ -38,6 +45,7 @@ namespace VRFPS.Shop
                 _playing = true;
                 _since = Time.time;
                 _kills = _waves = 0;
+                _used.Clear();
                 _mode = s.Mode;
                 Last = 0;
             }
@@ -53,7 +61,7 @@ namespace VRFPS.Shop
             _playing = false;
             int points = ShopRules.Earned(_kills, _waves, won, Time.time - _since);
             Last = points;
-            if (points > 0 && Desktop.DesktopMode.Launch.MeasureSeconds <= 0) ProgressFile.Do(p => { p.Earn(points); return true; });
+            if (points > 0 && Desktop.DesktopMode.Launch.MeasureSeconds <= 0) ProgressFile.Do(p => { p.Earn(points); foreach (var w in _used) p.Serve(w.ToString()); return true; });
         }
 
         void OnDestroy()

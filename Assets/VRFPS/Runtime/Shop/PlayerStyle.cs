@@ -37,7 +37,7 @@ namespace VRFPS.Shop
         {
             var s = new StyleNet();
             for (int i = 0; i < ShopRules.All.Length; i++) if (ShopRules.All[i].Id == p.Kit) s.Kit = (byte)(i + 1);
-            for (int w = 0; w < Weapons && Enum.IsDefined(typeof(WeaponId), (WeaponId)w); w++) s[w] = p.Paint(((WeaponId)w).ToString());
+            for (int w = 0; w < Weapons && Enum.IsDefined(typeof(WeaponId), (WeaponId)w); w++) s[w] = p.Look(((WeaponId)w).ToString());
             return s;
         }
 

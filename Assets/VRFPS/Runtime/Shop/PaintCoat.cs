@@ -12,7 +12,7 @@ namespace VRFPS.Shop
     /// </summary>
     public sealed class PaintCoat : MonoBehaviour
     {
-        static readonly int ToWeapon = Shader.PropertyToID("_ToWeapon"), Cuts = Shader.PropertyToID("_Cuts"), Whole = Shader.PropertyToID("_Whole"), Metals = Shader.PropertyToID("_Metals"), GripMetal = Shader.PropertyToID("_GripMetal");
+        static readonly int ToWeapon = Shader.PropertyToID("_ToWeapon"), Cuts = Shader.PropertyToID("_Cuts"), Whole = Shader.PropertyToID("_Whole"), Metals = Shader.PropertyToID("_Metals"), GripMetal = Shader.PropertyToID("_GripMetal"), WearId = Shader.PropertyToID("_Wear");
         static readonly int[] Paints = { Shader.PropertyToID("_Paint0"), Shader.PropertyToID("_Paint1"), Shader.PropertyToID("_Paint2"), Shader.PropertyToID("_Paint3"), Shader.PropertyToID("_Paint4") };
         static Shader s_shader;
 
@@ -32,7 +32,7 @@ namespace VRFPS.Shop
             bool changed = GripKit.Set(view, job);
             if (!view.TryGetComponent(out PaintCoat coat))
             {
-                if (job.Bare) return;
+                if (job.Bare && job.Wear == 0) return;
                 coat = view.gameObject.AddComponent<PaintCoat>();
                 coat._view = view;
             }
@@ -140,8 +140,10 @@ namespace VRFPS.Shop
                 foreach (var look in _looks.Values) look.SetVector(Paints[z], paint);
                 if (z < 4) metals[z] = ShopRules.Metal(c); else foreach (var look in _looks.Values) look.SetFloat(GripMetal, ShopRules.Metal(c));
             }
-            foreach (var look in _looks.Values) look.SetVector(Metals, metals);
+            foreach (var look in _looks.Values) { look.SetVector(Metals, metals); look.SetFloat(WearId, job.Wear / 15f); }
         }
+
+        bool Seen => !Job.Bare || Job.Wear > 0;
 
         void LateUpdate()
         {
@@ -149,7 +151,7 @@ namespace VRFPS.Shop
             var to = transform.worldToLocalMatrix;
             foreach (var look in _looks.Values) look.SetMatrix(ToWeapon, to);
             foreach (var (from, coat) in _coats)
-                if (from && coat.enabled != (from.enabled && !Job.Bare)) coat.enabled = from.enabled && !Job.Bare;
+                if (from && coat.enabled != (from.enabled && Seen)) coat.enabled = from.enabled && Seen;
         }
 
         void OnDestroy()

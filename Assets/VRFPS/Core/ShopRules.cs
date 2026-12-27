@@ -167,6 +167,9 @@ namespace VRFPS.Core
         public static bool HasPattern(Progress p, int n) => n >= 0 && n < Patterns.Length && Has(p, GoodsKind.Pattern, n);
 
         /// <summary>Peinture venue d'une autre machine, ou d'une version plus récente : ce qu'on ne connaît pas redevient d'origine.</summary>
+        /// <summary>Usure d'une arme après tant de manches : vite au début, puis presque plus. Une arme récente, jamais une épave.</summary>
+        public static int WearAfter(int matches) => matches <= 0 ? 0 : Mathf.Clamp(Mathf.RoundToInt(15f * (1f - Mathf.Exp(-matches / 9f))), 1, 15);
+
         public static PaintJob Clean(PaintJob job)
         {
             for (int z = 0; z < PaintJob.Zones; z++)
