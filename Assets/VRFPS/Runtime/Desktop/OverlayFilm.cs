@@ -8,7 +8,17 @@ namespace VRFPS.Desktop
     /// </summary>
     public sealed class OverlayFilm
     {
-        static readonly int WeightId = Shader.PropertyToID("_Weight"), TearId = Shader.PropertyToID("_Tear"), BeatId = Shader.PropertyToID("_Beat");
+        static readonly int WeightId = Shader.PropertyToID("_Weight"), TearId = Shader.PropertyToID("_Tear"), BeatId = Shader.PropertyToID("_Beat"), LensId = Shader.PropertyToID("_Lens");
+        // LensDistortion d'URP, intensité négative : angle et pente tirés de l'intensité.
+        const float Angle = 1.6f * 100f * FilmLook.LensBend * Mathf.Deg2Rad;
+        static readonly float Slope = 2f * Mathf.Tan(Angle * 0.5f);
+
+        /// <summary>Où écrire, en part de la hauteur, pour que l'objectif montre la ligne à <paramref name="shown"/>, au milieu de la largeur.</summary>
+        public static float Before(float shown, float weight)
+        {
+            float r = shown - 0.5f;
+            return 0.5f + Mathf.Lerp(r, Mathf.Atan(r / FilmLook.LensScale * Slope) / Angle, weight);
+        }
         RenderTexture _sheet, _was;
         Material _look;
 
@@ -46,11 +56,14 @@ namespace VRFPS.Desktop
             _look.SetFloat(WeightId, weight);
             _look.SetFloat(TearId, CameraGlitch.Now);
             _look.SetFloat(BeatId, CameraGlitch.Beat);
+            _look.SetVector(LensId, new Vector4(Angle, Slope, FilmLook.LensScale, 0f));
+            if (to > from) top = Mathf.Min(top, from); // la bande a sa propre courbure : jamais deux fois la même ligne
             Pose(0f, Mathf.Clamp01(top));
             Pose(1f - Mathf.Clamp01(bottom), 1f);
-            if (to <= Mathf.Max(from, top)) return;
+            if (to <= from) return;
+            _look.SetVector(LensId, new Vector4(Angle, Slope, FilmLook.LensScale, 1f));
             _look.SetFloat(TearId, Mathf.Max(CameraGlitch.Now, tear));
-            Pose(Mathf.Max(from, top), to);
+            Pose(from, to);
         }
 
         void Pose(float from, float to)

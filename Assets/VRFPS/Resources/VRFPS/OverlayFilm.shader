@@ -2,7 +2,7 @@
 // _MainTex : les écritures seules, déjà multipliées par leur transparence.
 Shader "VRFPS/OverlayFilm"
 {
-    Properties { _MainTex ("", 2D) = "black" {} _Weight ("Force", Float) = 1 _Tear ("Image déchirée", Float) = 0 _Beat ("Hasard", Float) = 0 }
+    Properties { _MainTex ("", 2D) = "black" {} _Weight ("Force", Float) = 1 _Tear ("Image déchirée", Float) = 0 _Beat ("Hasard", Float) = 0 _Lens ("Vraie courbure de l'objectif : angle, pente, échelle, force", Vector) = (1, 1, 1, 0) }
     SubShader
     {
         Tags { "RenderType"="Transparent" "Queue"="Overlay" }
@@ -17,6 +17,7 @@ Shader "VRFPS/OverlayFilm"
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
             float _Weight, _Tear, _Beat;
+            float4 _Lens;
             float hash(float2 p) { p = frac(p * float2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return frac((p.x + p.y) * p.x); }
             // Un trait lu sur la pellicule : le milieu, ses voisins, et une traînée vers la droite.
             float4 read(float2 uv)
@@ -29,10 +30,12 @@ Shader "VRFPS/OverlayFilm"
             {
                 float2 c = i.uv - 0.5;
                 float r2 = dot(c, c);
-                float2 uv = 0.5 + c * (1 + 0.20 * _Weight * (0.5 - r2));
+                float r = max(sqrt(r2), 1e-4);
+                float bent = atan(r / _Lens.z * _Lens.y) / (_Lens.x * r); // la même formule que l'image
+                float2 uv = 0.5 + c * lerp(1 + 0.20 * _Weight * (0.5 - r2), lerp(1, bent, _Weight), _Lens.w);
                 float band = floor(i.uv.y * 34 + _Beat * 7);
                 uv.x += _Tear * 0.09 * (hash(float2(band, _Beat)) - 0.5) * step(0.45, hash(float2(band + 9, _Beat)));
-                float2 split = c * r2 * 0.0045 * _Weight + float2(0.0004 * _Weight + 0.006 * _Tear, 0);
+                float2 split = c * r2 * 0.0045 * _Weight + float2((0.0004 + 0.0008 * _Lens.w) * _Weight + 0.006 * _Tear, 0);
                 float4 g = read(uv), r = read(uv + split), b = read(uv - split);
                 float4 o = float4(r.r, g.g, b.b, max(g.a, max(r.a, b.a) * 0.8));
                 float2 cell = floor(i.uv * _MainTex_TexelSize.zw / max(1, _MainTex_TexelSize.w / 620.0));

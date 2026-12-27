@@ -17,7 +17,7 @@ namespace VRFPS.Desktop
 
         void Awake() => useGUILayout = false; // tout est placé à la main : pas de passe de mise en page
 
-        void OnDestroy() { _compass.Dispose(); _film.Dispose(); if (_heart) Destroy(_heart); }
+        void OnDestroy() { _compass.Dispose(); _film.Dispose(); if (_heart) Destroy(_heart); if (_shade) Destroy(_shade); }
 
         void OnGUI()
         {
@@ -58,14 +58,9 @@ namespace VRFPS.Desktop
             if (!Player.Frozen || (Combat.HeartBeat.Local && Combat.HeartBeat.Local.State != Core.HeartState.Beats)) ShowHealth(w, h, unit);
             bool board = hud && hud.Board.Count > 0;
             if (board) ShowBoard(hud, w, h, unit);
-            // « Ennemi abattu » : au milieu, juste sous le point visé, entre deux grésillements. Rien d'autre ne s'écrit là en vie.
-            float middle = h * 0.5f + unit * 1.4f;
-            bool downed = Player.DownedShown is string;
-            if (downed)
-            {
-                _big.fontSize = Mathf.RoundToInt(unit * 1.6f);
-                Label(new Rect(0f, middle, w, unit * 2.2f), Player.DownedShown.ToUpperInvariant(), _big);
-            }
+            // « Ennemi abattu » : au-dessus du point visé, entre deux grésillements, courbé par l'objectif. Il laisse la place aux annonces de la manche.
+            bool downed = Player.DownedShown is string && !board && !(hud && (hud.Down || hud.Big.Length > 0));
+            if (downed) ShowDowned(Player.DownedShown.ToUpperInvariant(), w, h, OverlayFilm.Before(DownedHeight, film ? filmed : 0f) * h);
             if (Urban.CassetteHunt.Flash is string tape)
             {
                 Fill(new Rect(0f, h * 0.40f, w, unit * 5.4f), new Color(0.02f, 0.025f, 0.02f, 0.62f));
@@ -73,7 +68,7 @@ namespace VRFPS.Desktop
                 Label(new Rect(0f, h * 0.40f + unit * 0.4f, w, unit * 2.4f), "DONNÉES EXTRAITES", _big);
                 Label(new Rect(0f, h * 0.40f + unit * 2.7f, w, unit * 2.4f), tape, _big);
             }
-            if (film) _film.End(filmed, board || Urban.CassetteHunt.Flash != null ? 0.9f : hud && hud.Down ? 0.45f : (under.yMax + unit * 2f) / h, unit * 7f / h, middle / h, downed ? middle / h + unit * 2.2f / h : 0f, Player.DownedCrackle);
+            if (film) _film.End(filmed, board || Urban.CassetteHunt.Flash != null ? 0.9f : hud && hud.Down ? 0.45f : (under.yMax + unit * 2f) / h, unit * 7f / h, DownedHeight - DownedBand, downed ? DownedHeight + DownedBand : 0f, Player.DownedCrackle);
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
             if (Player.Toast == null && Player.InThrow.HasValue) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), Player.PinOut ? KeyMap.NameOf(Core.GameKey.Fire) + "  lancer" : KeyMap.NameOf(Core.GameKey.Aim) + "  goupille", _center); }
             else if (Player.Toast == null && Player.Raising) { if (!Player.Hauling) Label(new Rect(0f, h * 0.62f, w, unit * 2f), "recule pour le traîner", _center); }
@@ -104,6 +99,30 @@ namespace VRFPS.Desktop
                 Label(new Rect(0f, h * 0.22f, w, unit * 3f), hud.Big, _big);
             }
         }
+
+        /// <summary>Milieu du message à l'écran, demi-hauteur de sa bande et taille des lettres, en part de la hauteur.</summary>
+        const float DownedHeight = 0.26f, DownedBand = 0.075f, DownedSize = 0.0644f;
+        GUIStyle _tape;
+        Texture2D _shade;
+
+        /// <summary>Le message dans la police du numéro de caméra, lettre à lettre (chasse fixe un peu élargie), sur une bande assombrie qui se perd sur les bords.</summary>
+        void ShowDowned(string line, float w, float h, float y)
+        {
+            _tape ??= new GUIStyle(_center) { font = Resources.Load<Font>(VRFPS.UI.TapeLook.FontPath), fontStyle = FontStyle.Normal, padding = new RectOffset(), clipping = TextClipping.Overflow };
+            _tape.fontSize = Mathf.RoundToInt(h * DownedSize);
+            float step = _tape.fontSize * 0.56f, x = (w - step * line.Length) * 0.5f, tall = h * DownedBand * 2f, wide = h * 1.7f;
+            if (!_shade) _shade = VRFPS.UI.TapeLook.Band();
+            var was = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.44f);
+            GUI.DrawTexture(new Rect((w - wide) * 0.5f, y - tall * 0.5f, wide, tall), _shade);
+            GUI.color = was;
+            for (int i = 0; i < line.Length; i++)
+                if (line[i] != ' ') Label(new Rect(x + i * step, y - tall * 0.5f, step, tall), Letter(line[i]), _tape, s_bone);
+        }
+
+        static readonly Color s_bone = new Color(0.914f, 0.894f, 0.847f);
+        static readonly System.Collections.Generic.Dictionary<char, string> s_letters = new System.Collections.Generic.Dictionary<char, string>();
+        static string Letter(char c) => s_letters.TryGetValue(c, out var s) ? s : s_letters[c] = c.ToString();
 
         GUIStyle _cell;
 
@@ -188,7 +207,7 @@ namespace VRFPS.Desktop
         {
             var now = System.DateTime.Now.AddSeconds(-Combat.DeathTape.Behind); // ce qu'on revoit a sa propre heure
             if (now.Second != _stampSecond || Core.CameraTag.Now != _stampCamera) { (_stampSecond, _stampCamera) = (now.Second, Core.CameraTag.Now); _stamp = now.ToString("yyyy-MM-dd  HH:mm:ss") + $"\n{Core.CameraTag.Text}   VRFPS"; }
-            _small ??= new GUIStyle(_text) { alignment = TextAnchor.UpperLeft, fontStyle = FontStyle.Bold };
+            _small ??= new GUIStyle(_text) { alignment = TextAnchor.UpperLeft, font = Resources.Load<Font>(VRFPS.UI.TapeLook.FontPath), fontStyle = FontStyle.Normal };
             _small.fontSize = Mathf.RoundToInt(unit * (TouchControls.Wanted ? 0.55f : 0.72f));
             float wide = _small.fontSize * 12.5f, dot = _small.fontSize * 0.6f;
             var safe = Screen.safeArea;
@@ -282,11 +301,13 @@ namespace VRFPS.Desktop
         }
 
         /// <summary>Texte blanc ombré, lisible sur le ciel comme dans le noir.</summary>
-        static void Label(Rect r, string s, GUIStyle style)
+        static void Label(Rect r, string s, GUIStyle style) => Label(r, s, style, Color.white);
+
+        static void Label(Rect r, string s, GUIStyle style, Color color)
         {
             style.normal.textColor = Color.black;
             GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), s, style);
-            style.normal.textColor = Color.white;
+            style.normal.textColor = color;
             GUI.Label(r, s, style);
         }
     }

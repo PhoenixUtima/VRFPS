@@ -24,6 +24,8 @@ namespace VRFPS.Desktop
         float _pain;
 
         /// <summary>Force de l'effet, 0 à 1.</summary>
+        /// <summary>Courbure de l'objectif ; les écritures du milieu suivent la même (<see cref="OverlayFilm"/>).</summary>
+        public const float LensBend = 0.42f, LensScale = 1.06f;
         public float Weight => _volume ? _volume.weight : 0f;
 
         /// <summary>Trouble du blessé, 0 à 1.</summary>
@@ -36,8 +38,8 @@ namespace VRFPS.Desktop
             bool phone = Application.isMobilePlatform;
             _profile = ScriptableObject.CreateInstance<VolumeProfile>();
             var lens = _profile.Add<LensDistortion>();
-            lens.intensity.Override(-0.42f);
-            lens.scale.Override(1.06f);
+            lens.intensity.Override(-LensBend);
+            lens.scale.Override(LensScale);
             var fringe = _profile.Add<ChromaticAberration>();
             fringe.intensity.Override(phone ? 0.05f : 0.08f);
             var grain = _profile.Add<FilmGrain>();

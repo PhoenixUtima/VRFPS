@@ -13,7 +13,7 @@ namespace VRFPS.Combat
         // ---------- Ennemi abattu ----------
 
         /// <summary>La ligne reste à l'écran (s) ; d'autres abattus entre-temps s'y ajoutent.</summary>
-        public const float DownedSeconds = 2.2f;
+        public const float DownedSeconds = 1.2f;
         float _downedAt = float.NegativeInfinity;
         int _downed;
         string _downedLine;

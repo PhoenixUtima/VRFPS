@@ -60,9 +60,9 @@ namespace VRFPS.Tests
         public void DownedMessage_CracklesTwice_AndIsStillBetween()
         {
             const float whole = 2.2f;
-            Assert.Greater(GlitchRules.Crackle(0.1f, whole), 0.9f);
+            Assert.Greater(GlitchRules.Crackle(GlitchRules.CrackleSeconds * 0.5f, whole), 0.9f);
             Assert.AreEqual(0f, GlitchRules.Crackle(1.1f, whole));
-            Assert.Greater(GlitchRules.Crackle(whole - 0.1f, whole), 0.9f);
+            Assert.Greater(GlitchRules.Crackle(whole - GlitchRules.CrackleSeconds * 0.5f, whole), 0.9f);
             Assert.AreEqual(0f, GlitchRules.Crackle(whole, whole));
             Assert.IsFalse(GlitchRules.Between(0.02f, whole), "le premier le fait apparaître");
             Assert.IsTrue(GlitchRules.Between(1.1f, whole));

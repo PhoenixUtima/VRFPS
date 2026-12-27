@@ -8,7 +8,8 @@ namespace VRFPS.UI
     public static class TapeLook
     {
         /// <summary>Police libre Inconsolata (licence OFL, à côté du fichier).</summary>
-        const string FontPath = "VRFPS/Polices/Inconsolata-Bold", TypedPath = "VRFPS/Polices/CourierPrime-Bold", TypedLightPath = "VRFPS/Polices/CourierPrime-Regular", ScreenPath = "VRFPS/Polices/VT323-Regular", HandPath = "VRFPS/Polices/Kalam-Bold";
+        public const string FontPath = "VRFPS/Polices/Inconsolata-Bold";
+        const string TypedPath = "VRFPS/Polices/CourierPrime-Bold", TypedLightPath = "VRFPS/Polices/CourierPrime-Regular", ScreenPath = "VRFPS/Polices/VT323-Regular", HandPath = "VRFPS/Polices/Kalam-Bold";
         public static readonly Color Red = new Color(0.85f, 0.14f, 0.11f), Blue = new Color(0.24f, 0.75f, 0.82f);
 
         static TMP_FontAsset s_font, s_typed, s_typedLight, s_screen, s_hand;
@@ -53,6 +54,9 @@ namespace VRFPS.UI
             t.Apply(false, true);
             return t;
         }
+
+        /// <summary>Bande qui se perd sur ses bords, derrière un message ; à détruire par celui qui la demande.</summary>
+        public static Texture2D Band() => Draw("Bande", 128, 32, (x, y) => Mathf.Exp(-Mathf.Pow((x - 0.5f) * 2f / 0.66f, 4f) - Mathf.Pow((y - 0.5f) * 2f / 0.68f, 6f)));
 
         /// <summary>Triangle qui montre la droite ; disque ; dégradé qui s'efface vers la droite.</summary>
         public static Texture2D Arrow => s_arrow ? s_arrow : s_arrow = Draw("Triangle", 64, 64, (x, y) => (1f - x - 2f * Mathf.Abs(y - 0.5f)) * 40f);
