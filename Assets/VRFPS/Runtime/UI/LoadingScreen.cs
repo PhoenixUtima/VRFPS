@@ -13,9 +13,9 @@ using VRFPS.Urban;
 namespace VRFPS.UI
 {
     /// <summary>
-    /// Toujours la même mise en page : tout en bas à gauche, l'avancée en bas à droite ; seule l'image change.
+    /// La télévision de la planque, dans le noir (choix 7 du joueur) : elle passe la ville où l'on va, le lieu et le but écrits à l'écran, l'avancée dessous.
     /// Du menu à la partie : un fondu, une courte scène filmée dans le genre de ville choisi (Resources/VRFPS/Cinema), le nom du lieu, le but et un
-    /// conseil, jusqu'à ce que la partie soit prête. À l'écran la scène remplit l'image ; au casque c'est un grand écran immobile dans le noir :
+    /// conseil, jusqu'à ce que la partie soit prête. À l'écran la pièce remplit l'image ; au casque la télévision est immobile dans le noir :
     /// rien ne bouge autour du joueur. Placé devant la caméra du moment, il passe d'une scène à l'autre.
     /// </summary>
     [DefaultExecutionOrder(900)] // après tout ce qui place la caméra
@@ -53,6 +53,9 @@ namespace VRFPS.UI
         readonly System.Collections.Generic.List<Object> _owned = new System.Collections.Generic.List<Object>();
         Transform _frame;
         Renderer _black, _film, _low, _bar, _barBack;
+        Vector4 _screen;
+        static readonly int RoomId = Shader.PropertyToID("_Screen"), AlphaId = Shader.PropertyToID("_Alpha"), SeenId = Shader.PropertyToID("_Seen"),
+            SoftId = Shader.PropertyToID("_Soft"), ClockId = Shader.PropertyToID("_Clock"), JumpId = Shader.PropertyToID("_Jump");
         TextMeshPro _place, _what, _tip, _note;
         VideoPlayer _player;
         RenderTexture _image;
@@ -162,7 +165,8 @@ namespace VRFPS.UI
             Listen(s_film);
             var clip = Resources.Load<VideoClip>("VRFPS/Cinema/" + LoadingRules.Film(shown, s_film));
             if (!clip) return;
-            _image = new RenderTexture((int)clip.width, (int)clip.height, 0);
+            _image = new RenderTexture((int)clip.width, (int)clip.height, 0) { useMipMap = true, autoGenerateMips = true, filterMode = FilterMode.Trilinear }; // sa couleur moyenne éclaire le mur
+            _stamp.text = $"CAM {s_film + 1:00}";
             _owned.Add(_image);
             _film.sharedMaterial.SetTexture("_MainTex", _image);
             _player = gameObject.AddComponent<VideoPlayer>();
@@ -209,7 +213,6 @@ namespace VRFPS.UI
         public static float TapeChance = 0.3f;
         VideoTape _tape;
         Texture2D _still;
-        Renderer _lines;
         TextMeshPro _stamp;
         byte[] _held;
 
@@ -217,34 +220,18 @@ namespace VRFPS.UI
         {
             _tape = tape;
             Listen(0);
-            _still = new Texture2D(2, 2, TextureFormat.RGB24, false) { wrapMode = TextureWrapMode.Clamp };
+            _still = new Texture2D(2, 2, TextureFormat.RGB24, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
             _owned.Add(_still);
             _film.sharedMaterial.SetTexture("_MainTex", _still);
-            _lines = Sheet("Lignes", 1, Color.black);
-            var t = new Texture2D(1, 540, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
-            for (int y = 0; y < 540; y++) t.SetPixel(0, y, new Color(1f, 1f, 1f, y % 3 == 0 ? 0.42f : 0.10f));
-            t.Apply();
-            _owned.Add(t);
-            _lines.sharedMaterial.SetTexture("_MainTex", t);
-            _lines.sharedMaterial.renderQueue = 4502; // sur l'image, sous l'écriture
-            _stamp = Words(FontStyles.Normal);
-            _stamp.font = TapeLook.Screen ? TapeLook.Screen : _stamp.font;
-            var m = new Material(_stamp.font.material) { shader = Resources.Load<Material>("VRFPS/OverText").shader, renderQueue = 4510 };
-            _owned.Add(m);
-            _stamp.fontMaterial = m;
         }
 
-        /// <summary>La bande tourne en boucle ; en haut à gauche, ce que la caméra écrivait.</summary>
-        void LayTape(float w, float h, float unit)
+        /// <summary>La bande tourne en boucle ; en haut à droite, ce que la caméra écrivait.</summary>
+        void PlayTape()
         {
-            Lay(_lines, Vector2.zero, _film.transform.localScale);
-            _stamp.transform.localPosition = new Vector3(0f, h * 0.42f, 0f);
-            _stamp.rectTransform.sizeDelta = new Vector2(w * 0.89f, unit * 0.12f);
-            _stamp.fontSize = 0.042f * unit * 10f;
             float at = Mathf.Repeat(_since, _tape.Seconds), into = at;
             if (!_tape.At(at, out var shot, out int frame)) return;
             foreach (var s in _tape.Shots) { if (s == shot) break; into -= s.Seconds; }
-            string words = $"CAM {shot.Camera:00}   {shot.At.AddSeconds(into):dd-MM   HH:mm:ss}   DÉJÀ JOUÉ";
+            string words = $"DÉJÀ JOUÉ   {shot.At.AddSeconds(into):dd-MM  HH:mm:ss}   CAM {shot.Camera:00}";
             if (_stamp.text != words) _stamp.text = words;
             if (ReferenceEquals(_held, shot.Frames[frame])) return;
             _held = shot.Frames[frame];
@@ -259,16 +246,24 @@ namespace VRFPS.UI
             _frame = new GameObject("Cadre").transform;
             _frame.SetParent(transform, false);
             _black = Sheet("Noir", 0, Color.black);
-            _film = Sheet("Film", 1, Color.white);
+            _film = Sheet("Pièce", 1, Color.white);
+            var room = new Material(Resources.Load<Material>("VRFPS/Veillee")) { renderQueue = 4501 };
+            _owned.Add(room);
+            room.SetTexture("_MainTex", Texture2D.blackTexture);
+            room.SetFloat(SoftId, _headset ? 1f : 0f);
+            _film.sharedMaterial = room;
+            _screen = room.GetVector(RoomId);
             _low = Sheet("Ombre", 2, Color.black);
             _low.sharedMaterial.SetTexture("_MainTex", Slope());
             _barBack = Sheet("Barre", 3, new Color(1f, 1f, 1f, 0.16f));
             _bar = Sheet("Avance", 4, PanelKit.Accent);
-            _place = Words(FontStyles.Bold | FontStyles.UpperCase);
-            _what = Words(FontStyles.Normal);
-            _tip = Words(FontStyles.Italic);
-            _note = Words(FontStyles.Normal);
-            _note.alignment = TextAlignmentOptions.Right;
+            _place = Words(FontStyles.UpperCase);
+            _what = Words(FontStyles.UpperCase);
+            _tip = Words(FontStyles.Normal);
+            _note = Words(FontStyles.UpperCase);
+            foreach (var t in new[] { _what, _tip }) { t.textWrappingMode = TextWrappingModes.Normal; t.alignment = TextAlignmentOptions.BottomLeft; t.lineSpacing = -12f; }
+            _stamp = Words(FontStyles.Normal);
+            _stamp.alignment = TextAlignmentOptions.Right;
             _place.text = _what.text = "";
         }
 
@@ -290,7 +285,8 @@ namespace VRFPS.UI
             var t = PanelKit.Text("Texte", _frame, Vector2.zero, Vector2.one, 1f, TextAlignmentOptions.Left);
             t.fontStyle = style;
             t.overflowMode = TextOverflowModes.Overflow;
-            var m = new Material(t.fontSharedMaterial) { shader = Resources.Load<Material>("VRFPS/OverText").shader, renderQueue = 4510 };
+            if (TapeLook.Screen) t.font = TapeLook.Screen;
+            var m = new Material(t.font.material) { shader = Resources.Load<Material>("VRFPS/OverText").shader, renderQueue = 4510 };
             _owned.Add(m);
             t.fontMaterial = m;
             return t;
@@ -345,9 +341,9 @@ namespace VRFPS.UI
             float h = 2f * d * Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad), w = h * eye.aspect;
             _frame.SetPositionAndRotation(eye.transform.position + eye.transform.forward * d, eye.transform.rotation);
             Lay(_black, Vector2.zero, new Vector2(w, h) * 1.05f);
-            float film = Mathf.Max(w / 16f * 9f, h); // remplit l'écran, quitte à déborder
-            Lay(_film, Vector2.zero, new Vector2(film / 9f * 16f, film));
-            LayWords(w, h, h);
+            // La pièce remplit l'image, sans jamais couper la télévision.
+            float room = Mathf.Min(Mathf.Max(w / RoomAspect, h), w / (RoomAspect * _screen.z * 1.08f));
+            LayRoom(new Vector2(room * RoomAspect, room));
         }
 
         /// <summary>Au casque : écran fixe face au joueur ; le noir l'entoure et suit sa tête.</summary>
@@ -360,9 +356,8 @@ namespace VRFPS.UI
                 _room = eye.transform.parent;
             }
             _frame.SetPositionAndRotation(eye.transform.position + _facing * Vector3.forward * VrDistance, _facing);
-            float h = VrWidth * 9f / 16f;
-            Lay(_film, Vector2.zero, new Vector2(VrWidth, h));
-            LayWords(VrWidth, h, h);
+            float wide = VrWidth / _screen.z * 0.8f;
+            LayRoom(new Vector2(wide, wide / RoomAspect));
             _black.transform.SetPositionAndRotation(eye.transform.position + eye.transform.forward * 0.4f, eye.transform.rotation);
             _black.transform.localScale = new Vector3(6f, 6f, 1f);
         }
@@ -375,23 +370,30 @@ namespace VRFPS.UI
             r.transform.localScale = new Vector3(size.x, size.y, 1f);
         }
 
-        void LayWords(float w, float h, float unit)
+        const float RoomAspect = 2.4f;
+
+        /// <summary>La pièce, puis ce qui est écrit sur l'écran de la télévision, dans son cadre.</summary>
+        void LayRoom(Vector2 room)
         {
-            float left = -w * 0.5f + w * 0.055f, wide = w * 0.89f;
-            if (_tape != null) LayTape(w, h, unit);
-            Lay(_low, new Vector2(0f, -h * 0.29f), new Vector2(w, h * 0.42f));
+            if (_tape != null) PlayTape();
+            Lay(_film, Vector2.zero, room);
+            float w = room.x * _screen.z, h = room.y * _screen.w;
+            var middle = new Vector2((_screen.x + _screen.z * 0.5f - 0.5f) * room.x, (_screen.y + _screen.w * 0.5f - 0.5f) * room.y);
+            float left = middle.x - w * 0.5f + w * 0.045f, wide = w * 0.91f;
+            Lay(_low, middle + new Vector2(0f, -h * 0.31f), new Vector2(w, h * 0.38f));
             void Put(TextMeshPro t, float y, float size)
             {
-                t.transform.localPosition = new Vector3(left + wide * 0.5f, y * h, 0f);
-                t.rectTransform.sizeDelta = new Vector2(wide, unit * 0.12f);
-                t.fontSize = size * unit * 10f; // TextMeshPro : dix points par mètre de haut
+                t.transform.localPosition = new Vector3(left + wide * 0.5f, middle.y + y * h, 0f);
+                t.rectTransform.sizeDelta = new Vector2(wide, h * 0.15f);
+                t.fontSize = size * h * 10f; // TextMeshPro : dix points par mètre de haut
             }
-            Put(_place, -0.255f, 0.085f);
-            Put(_what, -0.335f, 0.036f);
-            Put(_tip, -0.405f, 0.028f);
-            Put(_note, -0.255f, 0.026f);
-            Lay(_barBack, new Vector2(0f, -h * 0.452f), new Vector2(wide, unit * 0.005f));
-            Lay(_bar, new Vector2(left + wide * _shown * 0.5f, -h * 0.452f), new Vector2(wide * _shown, unit * 0.005f));
+            Put(_note, 0.415f, 0.066f);
+            Put(_stamp, 0.415f, 0.066f);
+            Put(_place, -0.225f, 0.155f);
+            Put(_what, -0.355f, 0.058f); // deux lignes au plus, calées en bas
+            Put(_tip, -0.355f, 0.058f);
+            Lay(_barBack, new Vector2(middle.x, middle.y - h * 0.46f), new Vector2(wide, h * 0.010f));
+            Lay(_bar, new Vector2(left + wide * _shown * 0.5f, middle.y - h * 0.46f), new Vector2(wide * _shown, h * 0.010f));
         }
 
         void Paint()
@@ -400,19 +402,27 @@ namespace VRFPS.UI
             float cover = _closing && !_starting ? _alpha : Mathf.Clamp01(_alpha * 2f), over = _closing && !_starting ? _alpha * _alpha : Mathf.Clamp01(_alpha * 2f - 1f);
             Set(_black, Color.black, cover);
             bool words = !_menu && !_plain;
-            if (words && _tape != null) _seen = Mathf.MoveTowards(_seen, 1f, Time.unscaledDeltaTime / 0.6f);
-            if (words && _image && _player.isPrepared && _player.frame > 0) _seen = Mathf.MoveTowards(_seen, 1f, Time.unscaledDeltaTime / 0.6f); // il arrive en fondu, prêt ou pas à temps
-            Set(_film, _tape == null ? Color.white : new Color(0.80f, 0.88f, 0.80f), over * _seen);
-            if (_tape != null) { Set(_lines, Color.black, over * _seen); _stamp.alpha = over * _seen; }
-            Set(_low, Color.black, words ? over : 0f);
-            Set(_barBack, Color.white, words ? 0.16f * over : 0f);
-            Set(_bar, PanelKit.Accent, words ? over : 0f);
+            if (words && (_tape != null || _image && _player.isPrepared && _player.frame > 0)) _seen = Mathf.MoveTowards(_seen, 1f, Time.unscaledDeltaTime / 0.6f); // il arrive en fondu, prêt ou pas à temps
+            var room = _film.sharedMaterial;
+            _film.enabled = words && over > 0.002f;
+            room.SetFloat(AlphaId, over);
+            room.SetFloat(SeenId, _seen);
+            room.SetFloat(ClockId, _since);
+            room.SetFloat(JumpId, Mathf.Clamp01(1f - _seen) * 0.6f); // la bande se cale en arrivant
+            Set(_low, Color.black, words ? 0.75f * over : 0f);
+            Set(_barBack, Color.black, words ? 0.55f * over : 0f);
+            Set(_bar, Letters, words ? over : 0f);
+            // Le but d'abord, puis les conseils, à la même place.
+            int turn = (int)(_since / TipSeconds);
             float k = Mathf.Repeat(_since, TipSeconds) / TipSeconds, seen = Mathf.Clamp01(Mathf.Min(k, 1f - k) * 10f);
-            _tip.text = Tips[(_tipAt + (int)(_since / TipSeconds)) % Tips.Length];
-            _note.text = _progress < 1f ? "Chargement" : _headset ? "" : "Clique pour passer";
-            _place.alpha = _what.alpha = _note.alpha = words ? over : 0f;
-            _tip.alpha = words ? over * seen * 0.85f : 0f;
+            _tip.text = Tips[(_tipAt + Mathf.Max(0, turn - 1)) % Tips.Length];
+            _note.text = _progress < 1f || _headset ? "> Lecture" : "> Clique pour passer";
+            _place.alpha = _note.alpha = _stamp.alpha = words ? over : 0f;
+            _what.alpha = words && turn == 0 ? over * Mathf.Clamp01((1f - k) * 10f) : 0f;
+            _tip.alpha = words && turn > 0 ? over * seen : 0f;
         }
+        /// <summary>Blanc cassé de la bande : l'ambre reste à ce qu'on choisit.</summary>
+        static readonly Color Letters = new Color(0.90f, 0.88f, 0.82f);
 
         static void Set(Renderer r, Color c, float alpha)
         {
