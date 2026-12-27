@@ -84,6 +84,8 @@ namespace VRFPS.UI
             while (!fetch.IsCompleted || Time.unscaledTime < least) { _model.ReelPart = Mathf.Min(part, 1f - (least - Time.unscaledTime) / 1.6f); yield return null; }
             var (data, error) = fetch.Status == System.Threading.Tasks.TaskStatus.RanToCompletion ? fetch.Result : (null, "PAS DE LIAISON");
             if (data == null) { _turning = null; _model.ReelEnds(error); yield break; }
+            data = TapeCode.Open(data, CassetteHunt.CodeOf(c.Number), c.Number, again);
+            if (data == null) { _turning = null; _model.ReelEnds("CODE REFUSÉ"); yield break; }
             // Unity ne lit le son que d'un fichier : écrit, lu, effacé aussitôt.
             bool written = true;
             try { File.WriteAllBytes(Temporary, data); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { written = false; }

@@ -16,7 +16,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 11. **Traîner un blessé** : tenir « relever » et reculer.
 12. **Courant** : quatre balles dans une armoire électrique, ou une grenade.
 13. **Haut-parleurs** : les entend-on assez, et les faire taire d'une balle. **Oiseaux** : ils s'envolent quand on passe.
-14. **Cassettes** : trois par ville, sur les meubles. Tant que les enregistrements ne sont pas en ligne, la télévision dit « PAS DE SIGNAL ».
+14. **Cassettes** : trois par ville, sur les meubles. Trouver la cassette donne son code : la télévision télécharge l'enregistrement chiffré et le lit.
 15. **Magasin** : on y va à pied par la porte ; ticket au comptoir, peinture et poignées à l'établi, glace.
 16. **Lunette thermique** : nouvelle forme, vraie image de chaleur.
 17. **Icône** : question au premier lancement.
@@ -51,6 +51,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 46. Lunette thermique, la nuit : suivre les pas d'un bot. Dire si on les voit assez de jour, et si l'écriture est assez fine.
 47. Au stand, DÉFI 60 S sur la tablette : choisir un niveau, tirer une minute, puis relancer le jeu en difficile et vérifier que le record est resté.
 48. À la télévision de la planque, écouter une cassette trouvée : elle doit se télécharger puis se lire.
+49. Radio « ennemi abattu » : chaque joueur et chaque bot a sa voix. Une qui sonne faux ?
 
 ## Téléphone
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.

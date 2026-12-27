@@ -37,6 +37,18 @@ for motif in "$mail" "$compte" "claude.ai/code/session" "PRIVATE KEY" "ghp_" "gh
     if [ -n "$hors" ] || [ "$msg" -gt 0 ] || [ "$nom" = "(identité)" ]; then echo "ARRÊT : trace restante"; echo "$hors"; exit 1; fi
   fi
 done
+# Cassettes : ni leurs codes, ni un enregistrement en clair, sous aucune forme.
+python - "$(cygpath -m "$racine")" "$(cygpath -m "$tmp/objets")" <<'PY' || { echo "ARRÊT : cassettes en clair, ou codes, dans l'envoi"; exit 1; }
+import base64, glob, os, sys
+root, objects = sys.argv[1:]; data = open(objects, 'rb').read(); low = data.lower(); keys = open(root + '/.superpowers/codes-cassettes.bytes', 'rb').read(); found = 0
+assert len(keys) >= 1024 and len(keys) % 32 == 0
+for i in range(0, len(keys), 32):
+    k = keys[i:i + 32]; found += k in data or k.hex().encode() in low or base64.b64encode(k)[:42] in data
+clear = glob.glob(root + '/.superpowers/cassettes/*.ogg'); assert clear
+for f in clear: b = open(f, 'rb').read(); found += b[len(b) // 2:len(b) // 2 + 64] in data
+print('contrôle cassettes :', found); sys.exit(found > 0)
+PY
+[ -z "$(git log --all --format= --name-only | grep -i 'CassetteCodes')" ] || { echo "ARRÊT : fichier des codes dans l'histoire"; exit 1; }
 echo "commits : $(git rev-list --count "$BRANCHE") ; auteurs : $(git log --format='%ae' | sort -u | tr '\n' ' ')"
 # Une étiquette par version du jeu : le dernier commit qui la porte.
 declare -A vues

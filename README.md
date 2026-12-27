@@ -3,18 +3,20 @@
 FPS réaliste où l'on manipule ses armes à la main : au **casque VR sur PC**, au **clavier et à la souris**, ou sur **téléphone Android**.
 Tous jouent dans la même partie, jusqu'à 10 places, avec des bots si on veut. Projet en cours, Unity 6.
 
-Version : **0.7.3**. À installer depuis les [publications](../../releases/latest) ; ensuite, le bouton « Mise à jour » du menu s'en charge.
+Version : **0.7.4**. À installer depuis les [publications](../../releases/latest) ; ensuite, le bouton « Mise à jour » du menu s'en charge.
 
 ## Le jeu
 
 - **Sept armes** : pistolet, pistolet-mitrailleur, fusil d'assaut, carabine courte, fusil semi-automatique, fusil à pompe, fusil de précision.
   Chargeurs, culasse, pompe et verrou se manœuvrent pour de vrai.
-- **À monter dessus** : point rouge, holo, lunettes ×4 et ×8, vision nocturne, thermique, silencieux, lampe, laser.
+- **À monter dessus** : point rouge, holo, lunettes ×4 et ×8, vision nocturne, thermique (cap, distance, traces de pas encore tièdes), silencieux, lampe, laser.
 - **Équipement** : grenade, fumigène, molotov, aveuglante, grenade à impact (à trouver en ville), bandages, plaques, planches à clouer aux portes et aux fenêtres, sac.
 - **Villes** : une nouvelle à chaque partie (clairière, hameau, bourg ou ville dense), où l'on entre dans les bâtiments. Portes et fenêtres s'ouvrent
   et se cassent, les meubles se poussent et se renversent, le feu brûle, les lampadaires s'allument la nuit, et une armoire électrique détruite éteint le quartier. Les balles traversent le bois et la tôle. Des haut-parleurs
   parlent, des oiseaux s'envolent sur votre passage, des cassettes sont cachées. Beau temps, pluie, brouillard ou orage.
 - **Magasin** : les points gagnés en jouant paient des peintures ; formes de poignée au choix ; une arme neuve se marque un peu au fil des manches, sans effet sur le tir ; armes et équipements de départ sont gratuits pour tous.
+- **Penderie motorisée** au magasin : casque, veste et pantalon se mélangent dans les couleurs de son camp.
+- **Stand de tir** : cinq lignes, chacune avec sa tablette, et un défi de 60 secondes à trois niveaux.
 - **Voix de proximité**, micro éteint au départ.
 - **À l'écran** (clavier, téléphone) : l'image d'une caméra. Tant qu'on est en vie, seulement une règle de boussole, l'heure, le numéro de la caméra
   et son rythme cardiaque, qui dit l'état de santé. Les balles se comptent à l'œil, par la bande transparente du chargeur ; le bilan s'affiche une fois à terre.

@@ -115,12 +115,14 @@ namespace VRFPS.Core
             {
                 Shots += s;
                 // Une cartouche de pompe peut en coucher plusieurs d'un coup : leur moyenne décide.
-                if (h > 0 && p >= ChallengeRules.Least(Level) * h)
+                bool counts = h > 0 && p >= ChallengeRules.Least(Level) * h;
+                if (counts)
                 {
                     Points += p;
                     Hits += h;
                 }
-                else Points = Math.Max(0, Points - ChallengeRules.Miss(Level) * s);
+                int missed = counts ? Math.Max(0, s - h) : s; // une touche et un raté dans la même image : le raté coûte aussi
+                Points = Math.Max(0, Points - ChallengeRules.Miss(Level) * missed);
             }
             else if (phase == ChallengePhase.Done || phase == ChallengePhase.Idle)
             {

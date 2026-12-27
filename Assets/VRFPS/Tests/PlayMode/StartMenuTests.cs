@@ -171,14 +171,15 @@ namespace VRFPS.Tests
             probe.Stop();
             listener.Prefixes.Add(source + "/");
             listener.Start();
-            byte[] give = null;
+            byte[] give = null, worn = null;
             void Answer(IAsyncResult r)
             {
                 try
                 {
                     var c = listener.EndGetContext(r);
                     lock (asked) asked.Add(c.Request.Url.AbsolutePath);
-                    if (give == null) c.Response.StatusCode = 404; else c.Response.OutputStream.Write(give, 0, give.Length);
+                    var send = worn != null && c.Request.Url.AbsolutePath.EndsWith(tape.File(true)) ? worn : give;
+                    if (send == null) c.Response.StatusCode = 404; else c.Response.OutputStream.Write(send, 0, send.Length);
                     c.Response.Close();
                     listener.BeginGetContext(Answer, null);
                 }
@@ -211,9 +212,26 @@ namespace VRFPS.Tests
                 Press(StartAction.Accept);
                 yield return Wait(() => _menu.Model.Step == StartMenuModel.ReelStep.List, 8f, "mauvaise empreinte");
                 Assert.AreEqual("BANDE ABÎMÉE", _menu.Model.ReelNote);
-                using (var sha = System.Security.Cryptography.SHA256.Create())
-                    tape.Print[0] = tape.Print[1] = string.Concat(sha.ComputeHash(give).Select(b => b.ToString("x2")));
-                tape.Size[0] = tape.Size[1] = give.Length;
+                var clear = give;
+                var code = VRFPS.Urban.CassetteHunt.CodeOf(tape.Number);
+                Assume.That(code, Is.Not.Null, "codes absents : copie publique du projet");
+                Assert.IsNull(VRFPS.Urban.CassetteHunt.CodeOf(VRFPS.Urban.CassetteHunt.All[1].Number), "pas de code sans l'avoir trouvée");
+                void Publish(byte[] first, byte[] second)
+                {
+                    (give, worn) = (first, second);
+                    using var sha = System.Security.Cryptography.SHA256.Create();
+                    for (int k = 0; k < 2; k++)
+                    {
+                        var b = k == 0 ? first : second;
+                        (tape.Size[k], tape.Print[k]) = (b.Length, string.Concat(sha.ComputeHash(b).Select(x => x.ToString("x2"))));
+                    }
+                }
+                Publish(clear, clear); // en clair, ou chiffré pour une autre : refusé
+                Press(StartAction.Analyse);
+                Press(StartAction.Accept);
+                yield return Wait(() => _menu.Model.Step == StartMenuModel.ReelStep.List, 8f, "mauvais code");
+                Assert.AreEqual("CODE REFUSÉ", _menu.Model.ReelNote);
+                Publish(TapeCode.Seal(clear, code, tape.Number, false), TapeCode.Seal(clear, code, tape.Number, true));
                 Press(StartAction.Analyse);
                 Press(StartAction.Accept);
                 yield return new WaitForSecondsRealtime(0.8f);
@@ -232,11 +250,11 @@ namespace VRFPS.Tests
                 yield return Wait(() => _menu.Model.Step == StartMenuModel.ReelStep.List, 14f, "jusqu'au bout");
                 Assert.IsTrue(VRFPS.Shop.ProgressFile.Now.Heard(tape.Number));
                 Assert.IsTrue(_menu.Model.Reel.Value.Heard);
-                Assert.That(asked.All(a => a.EndsWith("-a.ogg")));
+                Assert.IsFalse(asked[asked.Count - 1].EndsWith(tape.File(true)));
                 Press(StartAction.Analyse);
                 Press(StartAction.Accept);
                 yield return Wait(() => _menu.Model.Step == StartMenuModel.ReelStep.Listening, 8f, "réécoute");
-                Assert.IsTrue(asked[asked.Count - 1].EndsWith("-b.ogg"), "l'enregistrement usé");
+                Assert.IsTrue(asked[asked.Count - 1].EndsWith(tape.File(true)), "l'enregistrement usé");
                 Press(StartAction.StopReel);
                 Assert.IsFalse(System.IO.File.Exists(kept));
             }

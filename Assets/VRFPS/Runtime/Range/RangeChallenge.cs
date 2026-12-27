@@ -89,8 +89,11 @@ namespace VRFPS.Range
             if (Beaten == lane && now < v.Start) Beaten = -1; // il recommence
             if (v.Start == _kept || !ChallengeRules.Counts(v.Start, v.Owner, NetworkManager.LocalClientId, v.Level, now)) return;
             _kept = v.Start;
-            if (ProgressFile.Do(p => p.Beat(v.Points))) Beaten = lane;
+            if (Write(v.Points)) Beaten = lane;
         }
+
+        /// <summary>À part : ce que la fonction capture coûterait sinon de la mémoire à chaque image.</summary>
+        static bool Write(int points) => ProgressFile.Do(p => p.Beat(points));
 
         void Count(double now)
         {

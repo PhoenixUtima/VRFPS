@@ -16,13 +16,19 @@ namespace VRFPS.Urban
     /// </summary>
     public sealed class CassetteHunt : MonoBehaviour
     {
-        public const string Model = "VRFPS/Cassette", ListPath = "VRFPS/Cassettes", Name = "Cassette";
+        public const string Model = "VRFPS/Cassette", ListPath = "VRFPS/Cassettes", CodesPath = "VRFPS/CassetteCodes", Name = "Cassette";
         const float Near = 0.09f, ShowWithin = 30f, FlashSeconds = 0.95f;
 
         public static CassetteHunt Current { get; private set; }
         static List<Cassette> s_all;
         /// <summary>Toutes celles du jeu.</summary>
         public static IReadOnlyList<Cassette> All => s_all ??= Cassettes.Read(Resources.Load<TextAsset>(ListPath)?.text);
+
+        /// <summary>
+        /// Code de cette cassette, seulement si le joueur l'a trouvée ; null : pas trouvée, ou jeu construit sans les codes. Leur fichier ne va jamais dans
+        /// git (il est public) : voir CassetteBuilder.Seal.
+        /// </summary>
+        public static byte[] CodeOf(int number) => ProgressFile.Now.Found(number) ? TapeCode.Of(Resources.Load<TextAsset>(CodesPath)?.bytes, number) : null;
 
         /// <summary>Identifiant à montrer en ce moment ; null : rien.</summary>
         public static string Flash => Time.time < s_until ? s_flash : null;

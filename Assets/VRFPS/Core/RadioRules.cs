@@ -14,7 +14,7 @@ namespace VRFPS.Core
         public const int Phrases = 3;
 
         /// <summary>Voix fabriquées, par camp puis silhouette (homme, femme) ; du plus grave au plus aigu.</summary>
-        static readonly int[,] Voices = { { 1, 0 }, { 1, 1 } };
+        static readonly int[,] Voices = { { 5, 5 }, { 5, 5 } };
 
         public static int Count(byte camp, int figure) => Voices[camp & 1, figure & 1];
 

@@ -13,18 +13,18 @@ namespace VRFPS.Core
         public readonly string[] Print = new string[2];
 
         public string Id => Cassettes.IdOf(Number);
-        /// <summary>Nom du fichier publié.</summary>
-        public string File(bool again) => Id + (again ? "-b" : "-a") + ".ogg";
+        /// <summary>Nom du fichier publié : le début de son empreinte, il ne dit pas quelle cassette c'est.</summary>
+        public string File(bool again) => Print[again ? 1 : 0].Substring(0, 16) + ".bin";
     }
 
     /// <summary>
     /// Cassettes cachées en ville. Une cassette n'est qu'une clé : l'enregistrement n'est pas dans le jeu, il se télécharge à l'accueil avec l'accord du
-    /// joueur, s'écoute, puis il est détruit. Une fois écouté en entier, il revient en moins bonne qualité : la bande s'use à la lecture.
+    /// joueur, chiffré (<see cref="TapeCode"/>), s'écoute, puis il est détruit. Une fois écouté en entier, il revient en moins bonne qualité : la bande s'use à la lecture.
     /// </summary>
     public static class Cassettes
     {
         /// <summary>Dossier publié sur le dépôt du jeu ; à changer si les enregistrements changent.</summary>
-        public const string Shelf = "cassettes-1";
+        public const string Shelf = "cassettes-2";
         /// <summary>Celle qui ne sort qu'à la fin, et à partir de combien de trouvées.</summary>
         public const int Last = 30, LastAfter = 20;
         /// <summary>Cachées dans une ville.</summary>
@@ -32,7 +32,7 @@ namespace VRFPS.Core
 
         public static string IdOf(int number) => "KR-" + number.ToString("000", CultureInfo.InvariantCulture);
 
-        /// <summary>« numéro|titre|poids|empreinte|poids|empreinte », une par ligne ; les lignes illisibles sont sautées.</summary>
+        /// <summary>« numéro|titre|poids|empreinte|poids|empreinte » (du fichier chiffré, neuf puis usé), une par ligne ; les lignes illisibles sont sautées.</summary>
         public static List<Cassette> Read(string text)
         {
             var all = new List<Cassette>();
