@@ -17,14 +17,14 @@ namespace VRFPS.Core
 
         static readonly Color[] Outfits =
         {
-            new Color(0.17f, 0.21f, 0.31f), new Color(0.56f, 0.58f, 0.59f), // bleu nuit, gris béton
+            new Color(0.37f, 0.43f, 0.54f), new Color(0.60f, 0.62f, 0.62f), // bleu ardoise, gris béton : aucun camp ne se voit plus que l'autre à 35 m (mesuré)
             new Color(0.62f, 0.64f, 0.46f), new Color(0.82f, 0.72f, 0.52f), // kaki, sable
         };
         /// <summary>Tenue d'un combattant : une des deux de son camp, selon sa place.</summary>
         public static Color Outfit(byte side, int seat) => Outfits[(side == Garde ? 0 : 2) + (seat / 2 & 1)]; // les places se suivent d'un camp à l'autre
 
         /// <summary>Gilet et bottes : gris acier pour la Garde, d'origine (alpha 0) pour les Veilleurs.</summary>
-        public static Color Gear(byte side) => side == Garde ? new Color(0.50f, 0.53f, 0.58f, 0.9f) : Color.clear;
+        public static Color Gear(byte side) => side == Garde ? new Color(0.70f, 0.72f, 0.75f, 0.9f) : Color.clear;
 
         public static Color Armband(byte side) => side == Garde ? new Color(0.018f, 0.018f, 0.020f) : new Color(0.66f, 0.47f, 0.10f);
     }

@@ -265,8 +265,8 @@ namespace VRFPS.Combat
 
         readonly Dictionary<TextMeshPro, int> _shown = new Dictionary<TextMeshPro, int>();
 
-        /// <summary>Chacun pour soi : chaque bot a sa couleur ; les joueurs gardent leur tenue.</summary>
-        public static Color SoloColor(int seat) => Color.HSVToRGB(seat * 0.381966f % 1f, 0.5f, seat % 2 == 0 ? 0.72f : 0.5f);
+        /// <summary>Chacun pour soi : chaque bot porte une des tenues qu'un joueur peut se faire, jamais la rouge ; les joueurs gardent la leur.</summary>
+        public static Color SoloColor(int seat) => OutfitPalette.Color(seat % (OutfitPalette.Count - 1));
 
         void Dress()
         {
