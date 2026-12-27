@@ -525,10 +525,10 @@ namespace VRFPS.Core
                     _warned = false;
                     Listening = -1;
                     return StartOrder.ResetKeys;
-                case StartAction.Quality: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, it.Index, Choices.Window, Choices.Steady, Choices.Film, Choices.Ears));
-                case StartAction.Screen: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, it.Index == 1, Choices.Steady, Choices.Film, Choices.Ears));
-                case StartAction.Steady: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, Choices.Window, it.Index == 1, Choices.Film, Choices.Ears));
-                case StartAction.Film: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady, it.Index == 1, Choices.Ears));
+                case StartAction.Quality: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, it.Index, Choices.Window, Choices.Steady, Choices.Film, Choices.Ears, Choices.Words));
+                case StartAction.Screen: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, it.Index == 1, Choices.Steady, Choices.Film, Choices.Ears, Choices.Words));
+                case StartAction.Steady: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, Choices.Window, it.Index == 1, Choices.Film, Choices.Ears, Choices.Words));
+                case StartAction.Film: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady, it.Index == 1, Choices.Ears, Choices.Words));
                 case StartAction.Immersion:
                     Immersion = SessionRules.Clamp(SettingId.Immersion, it.Index);
                     Layout();
@@ -870,7 +870,7 @@ namespace VRFPS.Core
         {
             if (Page != StartPage.Settings || slider != StartAction.Volume && slider != StartAction.Mouse) return StartOrder.None;
             bool mouse = slider == StartAction.Mouse;
-            var c = new MenuChoices(mouse ? Choices.Volume : value, mouse ? value : Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady, Choices.Film, Choices.Ears);
+            var c = new MenuChoices(mouse ? Choices.Volume : value, mouse ? value : Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady, Choices.Film, Choices.Ears, Choices.Words);
             return c.Equals(Choices) ? StartOrder.None : Adjust(c);
         }
 

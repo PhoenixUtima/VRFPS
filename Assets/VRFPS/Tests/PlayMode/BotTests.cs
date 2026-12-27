@@ -197,6 +197,7 @@ namespace VRFPS.Tests
             _p.Strike();
             yield return Wait(() => bot.Down, 1f, "à terre au second");
             yield return Wait(() => _p.DownedLine == "Ennemi abattu", 1f, "confirmé");
+            Assert.AreEqual(_health.Id, KillRadio.Last.who, "sa radio le dit");
             yield return new WaitForSeconds(PlayerHealth.DownedSeconds + 0.1f);
             Assert.IsNull(_p.DownedLine, "la ligne s'en va");
         }

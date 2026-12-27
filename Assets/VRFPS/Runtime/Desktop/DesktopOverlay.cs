@@ -58,6 +58,7 @@ namespace VRFPS.Desktop
             if (!Player.Frozen || (Combat.HeartBeat.Local && Combat.HeartBeat.Local.State != Core.HeartState.Beats)) ShowHealth(w, h, unit);
             bool board = hud && hud.Board.Count > 0;
             if (board) ShowBoard(hud, w, h, unit);
+            if (Preferences.Words && Player.DownedLine is string said) Label(new Rect(0f, h - unit * 5.2f, w, unit * 2f), said.ToUpperInvariant(), _center);
             if (Urban.CassetteHunt.Flash is string tape)
             {
                 Fill(new Rect(0f, h * 0.40f, w, unit * 5.4f), new Color(0.02f, 0.025f, 0.02f, 0.62f));

@@ -18,8 +18,10 @@ namespace VRFPS.UI
     public class MenuTablet : MonoBehaviour
     {
         public const float Width = 0.42f, Height = 0.24f;
-        const int MaxRows = 7;
-        const float RowTop = 0.057f, RowStep = 0.0215f, ListTop = 0.066f, ListStep = 0.0245f, ListX = -0.134f, ListWidth = 0.128f;
+        const int MaxRows = 8;
+        // Au doigt, des lignes plus hautes : le téléphone n'en a jamais plus de sept.
+        static float RowStep => TouchControls.Wanted ? 0.0215f : 0.0190f;
+        const float RowTop = 0.057f, ListTop = 0.066f, ListStep = 0.0245f, ListX = -0.134f, ListWidth = 0.128f;
         const float FootY = -0.1045f, HintY = -0.0885f, TopY = 0.106f;
         const int KeyRows = (KeyChoices.Count + 1) / 2;
         const float KeysTop = 0.080f, KeysStep = 0.0109f;

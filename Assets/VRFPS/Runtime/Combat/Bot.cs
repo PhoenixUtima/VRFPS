@@ -669,6 +669,9 @@ namespace VRFPS.Combat
                 WeaponFiring.RaiseImpact(new ImpactInfo(Weapon, points[i], normals[i], (ImpactSurface)kinds[i], origin));
         }
 
+        [Rpc(SendTo.ClientsAndHost)]
+        public void RadioRpc(byte phrase, byte camp) => KillRadio.Say(this, this, false, phrase, camp);
+
         // ---------- Tous : apparence ----------
 
         void BuildVisual()

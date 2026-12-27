@@ -24,7 +24,13 @@ namespace VRFPS.Combat
         public static void ServerConfirm(ICombatant by, ICombatant fallen)
         {
             if (by is PlayerHealth p && p && p.IsSpawned && !ReferenceEquals(by, fallen) && Ballistics.Enemies(by, fallen)) p.DownedRpc();
+            if (by == null || fallen == null || ReferenceEquals(by, fallen) || !Ballistics.Enemies(by, fallen) || !KillRadio.ServerPick(by, out byte phrase, out byte camp)) return;
+            if (by is PlayerHealth q && q && q.IsSpawned) q.RadioRpc(phrase, camp);
+            else if (by is Bot b && b && b.IsSpawned) b.RadioRpc(phrase, camp);
         }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        void RadioRpc(byte phrase, byte camp) => KillRadio.Say(this, this, IsOwner, phrase, camp);
 
         [Rpc(SendTo.Owner)]
         void DownedRpc()

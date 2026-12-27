@@ -3,12 +3,12 @@ using UnityEngine;
 
 namespace VRFPS.EditorTools
 {
-    /// <summary>Longues voix enregistrées (haut-parleurs) : gardées compressées, chargées seulement quand elles servent.</summary>
+    /// <summary>Longues voix enregistrées (haut-parleurs, radio) : gardées compressées, chargées seulement quand elles servent.</summary>
     public class VoiceImportRules : AssetPostprocessor
     {
         void OnPreprocessAudio()
         {
-            if (!assetPath.Contains("/Resources/VRFPS/Marechal/")) return;
+            if (!assetPath.Contains("/Resources/VRFPS/Marechal/") && !assetPath.Contains("/Resources/VRFPS/Radio/")) return;
             var imp = (AudioImporter)assetImporter;
             imp.forceToMono = true;
             imp.loadInBackground = true;

@@ -4,13 +4,13 @@ using System.Collections.Generic;
 namespace VRFPS.Core
 {
     /// <summary>Réglage de cette machine (<see cref="MenuChoices"/>), les mêmes à l'accueil et dans le menu de la partie.</summary>
-    public enum MachineSetting : byte { Volume, Mouse, Quality, Screen, Steady, Film, Ears }
+    public enum MachineSetting : byte { Volume, Mouse, Quality, Screen, Steady, Film, Ears, Words }
 
     /// <summary>Lignes « Réglages » du menu de la partie : nom, valeur écrite, effet de − et de +.</summary>
     public static class MachineRules
     {
-        static readonly MachineSetting[] AtScreen = { MachineSetting.Volume, MachineSetting.Mouse, MachineSetting.Quality, MachineSetting.Screen, MachineSetting.Steady, MachineSetting.Film, MachineSetting.Ears };
-        static readonly MachineSetting[] AtPhone = { MachineSetting.Volume, MachineSetting.Steady, MachineSetting.Film, MachineSetting.Ears };
+        static readonly MachineSetting[] AtScreen = { MachineSetting.Volume, MachineSetting.Mouse, MachineSetting.Quality, MachineSetting.Screen, MachineSetting.Steady, MachineSetting.Film, MachineSetting.Ears, MachineSetting.Words };
+        static readonly MachineSetting[] AtPhone = { MachineSetting.Volume, MachineSetting.Steady, MachineSetting.Film, MachineSetting.Ears, MachineSetting.Words };
         static readonly MachineSetting[] InHeadset = { MachineSetting.Volume, MachineSetting.Quality, MachineSetting.Steady, MachineSetting.Ears };
 
         /// <summary>Ce qui a un effet là où l'on joue : pas de souris au téléphone, pas de fenêtre au casque.</summary>
@@ -26,6 +26,7 @@ namespace VRFPS.Core
                 case MachineSetting.Screen: return "Écran";
                 case MachineSetting.Steady: return "Vue en marchant";
                 case MachineSetting.Ears: return "Oreilles qui sifflent";
+                case MachineSetting.Words: return "Sous-titres radio";
                 default: return "Rendu";
             }
         }
@@ -40,6 +41,7 @@ namespace VRFPS.Core
                 case MachineSetting.Screen: return c.Window ? "Fenêtre" : "Plein écran";
                 case MachineSetting.Steady: return c.Steady ? "Stable" : "Vivante";
                 case MachineSetting.Ears: return MenuChoices.EarsNames[c.Ears];
+                case MachineSetting.Words: return c.Words ? "Oui" : "Non";
                 default: return c.Film ? "Caméra" : "Net";
             }
         }
@@ -50,13 +52,14 @@ namespace VRFPS.Core
             int n = MenuChoices.QualityNames.Length;
             switch (s)
             {
-                case MachineSetting.Volume: return new MenuChoices(c.Volume + delta, c.Mouse, c.Quality, c.Window, c.Steady, c.Film, c.Ears);
-                case MachineSetting.Mouse: return new MenuChoices(c.Volume, c.Mouse + delta, c.Quality, c.Window, c.Steady, c.Film, c.Ears);
-                case MachineSetting.Quality: return new MenuChoices(c.Volume, c.Mouse, ((c.Quality + delta) % n + n) % n, c.Window, c.Steady, c.Film, c.Ears);
-                case MachineSetting.Screen: return new MenuChoices(c.Volume, c.Mouse, c.Quality, !c.Window, c.Steady, c.Film, c.Ears);
-                case MachineSetting.Steady: return new MenuChoices(c.Volume, c.Mouse, c.Quality, c.Window, !c.Steady, c.Film, c.Ears);
-                case MachineSetting.Ears: return new MenuChoices(c.Volume, c.Mouse, c.Quality, c.Window, c.Steady, c.Film, ((c.Ears + delta) % 3 + 3) % 3);
-                default: return new MenuChoices(c.Volume, c.Mouse, c.Quality, c.Window, c.Steady, !c.Film, c.Ears);
+                case MachineSetting.Volume: return new MenuChoices(c.Volume + delta, c.Mouse, c.Quality, c.Window, c.Steady, c.Film, c.Ears, c.Words);
+                case MachineSetting.Mouse: return new MenuChoices(c.Volume, c.Mouse + delta, c.Quality, c.Window, c.Steady, c.Film, c.Ears, c.Words);
+                case MachineSetting.Quality: return new MenuChoices(c.Volume, c.Mouse, ((c.Quality + delta) % n + n) % n, c.Window, c.Steady, c.Film, c.Ears, c.Words);
+                case MachineSetting.Screen: return new MenuChoices(c.Volume, c.Mouse, c.Quality, !c.Window, c.Steady, c.Film, c.Ears, c.Words);
+                case MachineSetting.Steady: return new MenuChoices(c.Volume, c.Mouse, c.Quality, c.Window, !c.Steady, c.Film, c.Ears, c.Words);
+                case MachineSetting.Ears: return new MenuChoices(c.Volume, c.Mouse, c.Quality, c.Window, c.Steady, c.Film, ((c.Ears + delta) % 3 + 3) % 3, c.Words);
+                case MachineSetting.Words: return new MenuChoices(c.Volume, c.Mouse, c.Quality, c.Window, c.Steady, c.Film, c.Ears, !c.Words);
+                default: return new MenuChoices(c.Volume, c.Mouse, c.Quality, c.Window, c.Steady, !c.Film, c.Ears, c.Words);
             }
         }
     }

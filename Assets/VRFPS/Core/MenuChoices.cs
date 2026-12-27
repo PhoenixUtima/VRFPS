@@ -22,8 +22,12 @@ namespace VRFPS.Core
         /// <summary>Après une explosion toute proche, son étouffé et sifflement : 0 non, 1 doux, 2 normal.</summary>
         public int Ears { get; }
 
-        public MenuChoices(int volume, int mouse, int quality, bool window = false, bool steady = false, bool film = true, int ears = 2)
+        /// <summary>« Ennemi abattu » écrit en bas de l'image, quand la radio le dit.</summary>
+        public bool Words { get; }
+
+        public MenuChoices(int volume, int mouse, int quality, bool window = false, bool steady = false, bool film = true, int ears = 2, bool words = false)
         {
+            Words = words;
             Ears = Math.Clamp(ears, 0, EarsNames.Length - 1);
             Film = film;
             Steady = steady;
@@ -33,8 +37,8 @@ namespace VRFPS.Core
             Quality = Math.Clamp(quality, 0, QualityNames.Length - 1);
         }
 
-        public bool Equals(MenuChoices o) => Volume == o.Volume && Mouse == o.Mouse && Quality == o.Quality && Window == o.Window && Steady == o.Steady && Film == o.Film && Ears == o.Ears;
+        public bool Equals(MenuChoices o) => Volume == o.Volume && Mouse == o.Mouse && Quality == o.Quality && Window == o.Window && Steady == o.Steady && Film == o.Film && Ears == o.Ears && Words == o.Words;
         public override bool Equals(object o) => o is MenuChoices c && Equals(c);
-        public override int GetHashCode() => Volume * 1000 + Mouse * 10 + Quality + (Window ? 100000 : 0) + (Steady ? 200000 : 0) + (Film ? 400000 : 0) + Ears * 1000000;
+        public override int GetHashCode() => Volume * 1000 + Mouse * 10 + Quality + (Window ? 100000 : 0) + (Steady ? 200000 : 0) + (Film ? 400000 : 0) + Ears * 1000000 + (Words ? 8000000 : 0);
     }
 }
