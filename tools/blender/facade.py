@@ -763,6 +763,7 @@ def Leaf():
             o.append(atelier._obj('panneau', v, f if s > 0 else [g[::-1] for g in f], m))
     for s in (-1, 1):
         k = s * t; o += [bx(X - 0.078, X - 0.030, -0.19, 0.05, k, k + s * 0.005, 'Zinc', 0.002), cyl((X - 0.054, -0.055, k + s * 0.018), 0.010, 0.032, 'z', 8, 'Zinc'), tube([(X - 0.054, -0.055, k + s * 0.036), (X - 0.075, -0.055, k + s * 0.042), (X - 0.165, -0.060, k + s * 0.040)], [0.0095, 0.009, 0.0075], 'Zinc', 8), cyl((X - 0.054, -0.135, k + s * 0.0055), 0.006, 0.002, 'z', 6, 'Dark')]
+    o.append(bx(X - 0.006, X + 0.008, b0, Y - 0.010, 0.001, 0.011, m, 0))   # feuillure : les deux battants se recouvrent, le jour ne passe plus entre eux
     for y in (-0.80, 0.02, 0.85): o += [rod(-X, 0.0, 0.009, y - 0.05, y + 0.05, 'Dark', 8, 0.003), bx(-X, -X + 0.035, y - 0.045, y + 0.045, -t - 0.002, t + 0.002, 'Dark', 0)]
     return o
 

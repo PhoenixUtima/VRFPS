@@ -47,6 +47,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 42. Accueil : ouvrir « Créer une partie », puis « Réglages », puis « Touches ». Une vieille réglette à néon éclaire chaque panneau par le haut, sans éblouir ; tout doit se lire, de jour comme de nuit.
 43. Accueil, Magasin, Glace : toucher les flèches du casque, de la veste, du pantalon, puis les plaques. La pièce glisse du côté de la flèche, le bras change le casque, et la glace montre la nouvelle tenue. Partir en plein mouvement garde ce qui était demandé.
 44. Au casque, en partie, appuyer sur ≡ : court noir, puis le poste avec ses deux écrans. Viser une page avec la main forte, gâchette. ≡ ou « Retour au jeu » ramène au même endroit. Dire si le texte se lit bien et si le passage gêne.
+45. Porte fermée, de l'intérieur, en plein jour : plus de filet clair entre les deux battants.
 
 ## Téléphone
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.
