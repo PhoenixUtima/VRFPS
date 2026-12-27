@@ -10,6 +10,8 @@ namespace VRFPS.UI
         public float Seed;
         /// <summary>Part de lumière laissée à la pièce ; 1 : toute (<see cref="ScreenGlow"/>).</summary>
         public static float Room = 1f;
+        /// <summary>Le joueur est au magasin, porte refermée : ces lampes ne traversent plus le mur.</summary>
+        public static bool Shut;
         Light _light;
         float _full;
 
@@ -21,6 +23,8 @@ namespace VRFPS.UI
 
         void Update()
         {
+            if (_light.enabled == Shut) _light.enabled = !Shut;
+            if (Shut) return;
             float t = Time.time + Seed;
             float tremble = Mathf.PerlinNoise(t * 7f, Seed) - 0.5f;
             float drop = Mathf.PerlinNoise(t * 0.35f, Seed + 9f) > 0.72f ? Mathf.PerlinNoise(t * 23f, Seed + 4f) * 3f : 0f;

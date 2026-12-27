@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using VRFPS.Audio;
 using VRFPS.Combat;
 using VRFPS.Core;
@@ -40,6 +41,18 @@ namespace VRFPS.Shop
         float _next, _open;
         bool _wasNear;
 
+        /// <summary>Lampes au plus sur un même objet : cinq éclairent la pièce, le réglage du jeu (4) en éteindrait une au hasard.</summary>
+        const int Lamps = 8;
+        int _lamps;
+
+        void Light(bool on)
+        {
+            var urp = UniversalRenderPipeline.asset;
+            if (urp && on && _lamps == 0) { _lamps = urp.maxAdditionalLightsCount; urp.maxAdditionalLightsCount = Mathf.Max(_lamps, Lamps); }
+            if (urp && !on && _lamps > 0) { urp.maxAdditionalLightsCount = _lamps; _lamps = 0; }
+            if (!on) (LampFlicker.Shut, MenuOutside.Indoors) = (false, 0f);
+        }
+
         void Awake()
         {
             Room.SetActive(false);
@@ -47,12 +60,13 @@ namespace VRFPS.Shop
         }
 
         void OnEnable() => ProgressFile.Changed += Refresh;
-        void OnDisable() => ProgressFile.Changed -= Refresh;
+        void OnDisable() { ProgressFile.Changed -= Refresh; Light(false); }
 
         /// <summary>On y va : la pièce apparaît derrière la porte encore fermée.</summary>
         public void Enter()
         {
             Room.SetActive(true);
+            Light(true);
             if (Counter) return;
             Counter = Instantiate(TableModel, TablePlace, false).Fill(false, null);
             Bench = Instantiate(BenchModel, BenchPlace, false);
@@ -68,6 +82,7 @@ namespace VRFPS.Shop
         public void Leave()
         {
             Room.SetActive(false);
+            Light(false);
             _open = 0f;
             _wasNear = false;
             Door.localRotation = Quaternion.identity;
@@ -127,6 +142,10 @@ namespace VRFPS.Shop
             bool near = way.magnitude < DoorNear;
             if (near != _wasNear) { _wasNear = near; Sfx.Play(near ? SoundId.DoorOpen : SoundId.DoorClose, Door.position + Vector3.up); }
             _open = Mathf.MoveTowards(_open, near ? 1f : 0f, dt / DoorSeconds);
+            // La pièce est du côté −z de la porte. Sa lumière ne dépend ni de l'heure du dehors ni des lampes de la planque.
+            float inside = Door.position.z - viewer.z;
+            MenuOutside.Indoors = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.6f, 0.8f, inside));
+            LampFlicker.Shut = inside > 0f && _open <= 0f;
             Door.localRotation = Quaternion.Euler(0f, DoorAngle * _open * _open * (3f - 2f * _open), 0f);
             if (Time.unscaledTime >= _next)
             {

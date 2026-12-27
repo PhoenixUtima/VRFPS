@@ -821,7 +821,7 @@ namespace VRFPS.EditorTools
                 l.transform.localPosition = new Vector3(x, 2.35f, x == glace ? -5.35f : -4.45f); // devant la glace : entre elle et le joueur
                 l.type = LightType.Point;
                 l.range = 5.5f;
-                l.intensity = x == glace ? 1.9f : 0.4f; // la peinture se juge ici : rien de brûlé ; les deux postes ont leur lampe de travail
+                l.intensity = x == glace ? 1.9f : 1.3f; // la peinture se juge ici : rien de brûlé ; les deux postes ont leur lampe de travail
                 l.color = ShopBuilder.White;
                 l.shadows = LightShadows.None;
             }

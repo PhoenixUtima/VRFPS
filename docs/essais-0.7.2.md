@@ -40,6 +40,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 35. **Mort par sa propre caméra** (0.7.4d) : elle tombe, se fend, rebondit, casse. Rythme bon ? Sur PC et téléphone. **Au casque** : la vue doit rester immobile et la vitre cassée se lire des deux yeux sans gêne.
 36. **Menu en partie courbé** (0.7.4e) : sur téléphone, les boutons répondent-ils bien là où tu les vois, surtout dans les coins ?
 37. **Télévision de l'accueil** (0.7.4f) : seule lumière de la pièce quand on la regarde. Assez sombre, trop sombre ? Au casque, le fondu gêne-t-il ?
+38. **Lumière du magasin** (0.7.4g) : comptoir et établi bien éclairés à chaque passage, même quand il fait nuit à l'accueil ? Est-ce bien ce qui te gênait ?
 
 ## Téléphone
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.

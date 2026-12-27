@@ -153,8 +153,8 @@ namespace VRFPS.EditorTools
 
         public static void WorkLamps(Transform parent, Transform table, Transform bench)
         {
-            WorkLamp(parent, table, new Vector3(-0.15f, 1.05f, -0.75f), new Vector3(-0.15f, 0.02f, 0f), 72f, 1.35f);
-            WorkLamp(parent, bench, new Vector3(0f, 1.05f, -0.75f), new Vector3(0f, 0.16f, 0f), 88f, 1.15f); // sur l'arme
+            WorkLamp(parent, table, new Vector3(-0.05f, 0.75f, -1.05f), new Vector3(0.05f, -0.05f, 0f), 84f, 0.75f); // devant le mur, du côté du client
+            WorkLamp(parent, bench, new Vector3(0f, 1.05f, -0.75f), new Vector3(0f, 0.16f, 0f), 88f, 0.85f); // sur l'arme
         }
 
         /// <summary>Matières des murs du magasin, dans l'ordre d'auvent.py (ORDER).</summary>

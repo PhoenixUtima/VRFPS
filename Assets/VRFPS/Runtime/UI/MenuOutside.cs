@@ -36,7 +36,11 @@ namespace VRFPS.UI
         public Transform[] Birds = new Transform[0];
 
         OutsideClock _clock;
-        float _room = 1f;
+        float _room = 1f, _in;
+
+        /// <summary>0 : dans la planque, la lumière du dehors entre ; 1 : dans la pièce du magasin, sans fenêtre, la même à toute heure.</summary>
+        public static float Indoors;
+        static readonly Color InsideSky = new Color(0.40f, 0.41f, 0.42f), InsideWalls = new Color(0.34f, 0.345f, 0.35f), InsideGround = new Color(0.20f, 0.20f, 0.205f);
         Material _photo, _sky;
         System.Random _dice;
         float _nextFlash = 6f, _flash, _nextBirds = 5f, _flight = -1f, _rumble = -1f;
@@ -78,7 +82,10 @@ namespace VRFPS.UI
             RenderSettings.ambientSkyColor = Color.Lerp(a.AmbientSky, b.AmbientSky, mix) * LampFlicker.Room;
             RenderSettings.ambientEquatorColor = Color.Lerp(a.AmbientEquator, b.AmbientEquator, mix) * LampFlicker.Room;
             RenderSettings.ambientGroundColor = Color.Lerp(a.AmbientGround, b.AmbientGround, mix) * LampFlicker.Room;
-            _room = LampFlicker.Room;
+            RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, InsideSky, Indoors);
+            RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, InsideWalls, Indoors);
+            RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor, InsideGround, Indoors);
+            (_room, _in) = (LampFlicker.Room, Indoors);
             Sun.color = Color.Lerp(a.Sun, b.Sun, mix);
             Sun.intensity = Mathf.Lerp(a.SunPower, b.SunPower, mix) * LampFlicker.Room;
             Sun.transform.rotation = Quaternion.Slerp(a.SunTurn, b.SunTurn, mix);
@@ -90,7 +97,7 @@ namespace VRFPS.UI
             float dt = Time.unscaledDeltaTime;
             float before = _clock.Mix;
             _clock.Step(Mathf.Min(dt, 0.1f));
-            if (_clock.Mix != before || _room != LampFlicker.Room) Show(_clock.From, _clock.To, _clock.Mix);
+            if (_clock.Mix != before || _room != LampFlicker.Room || _in != Indoors) Show(_clock.From, _clock.To, _clock.Mix);
             var view = Views[_clock.Mix < 0.5f ? _clock.From : _clock.To];
             Pour();
             Fight(view, dt);
