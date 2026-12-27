@@ -44,6 +44,8 @@ namespace VRFPS.Audio
 
         // Portes et fenêtres.
         DoorOpen = 70, DoorClose = 71, GlassBreak = 72, WoodBreak = 73,
+        /// <summary>Armoire électrique qui saute.</summary>
+        PowerCut = 74,
 
         // Ciel : avions, combat aérien, chute.
         JetPass = 80, PlaneDrone = 81, AirGuns = 82, Explosion = 83, FireLoop = 84, Thunder = 85,

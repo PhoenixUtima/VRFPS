@@ -13,7 +13,7 @@ namespace VRFPS.Urban
     /// </summary>
     public sealed class CityLights : MonoBehaviour
     {
-        const int Real = 3, RealOnPhone = 1, Most = 255, Window = 255;
+        const int Real = 3, RealOnPhone = 1, Most = 255 - PowerGrid.Squares, Window = 255;
         const float RealReach = 26f, Power = 60f;
         static readonly Color Warm = new Color(1f, 0.72f, 0.40f);
         static readonly int LitId = Shader.PropertyToID("_LampLit"), NearId = Shader.PropertyToID("_LampNear"), HazeId = Shader.PropertyToID("_LampHaze");
@@ -33,13 +33,96 @@ namespace VRFPS.Urban
         MeshRenderer _shown;
         bool _asleep;
 
-        public static CityLights Raise(CityPlan plan, Transform city, Material glass = null)
+        // ---------- Courant ----------
+
+        List<Vector3> _cabinets = new List<Vector3>();
+        /// <summary>Armoires détruites, et depuis quand (−1 : on ne sait pas).</summary>
+        readonly Dictionary<int, float> _dead = new Dictionary<int, float>();
+        readonly Dictionary<int, float> _hurt = new Dictionary<int, float>();
+        readonly bool[] _cut = new bool[256];
+        Light _spark;
+        float _nextSpark, _sparkEnds;
+
+        public static int Cabinets => Current ? Current._cabinets.Count : 0;
+        /// <summary>Façade de cette armoire (monde).</summary>
+        public static Vector3 Cabinet(int i) => Current.transform.TransformPoint(Current._cabinets[i]);
+        public static bool Powered(int i) => !Current._dead.ContainsKey(i);
+        /// <summary>Lumière des fenêtres de ce carré de ville.</summary>
+        public static float WindowsOf(int square) => Current._lit[Window - 1 - square];
+
+        /// <summary>Hôte : une balle dans une armoire, à cet endroit.</summary>
+        public static void ServerShootPower(Vector3 at, float damage)
+        {
+            if (Current) for (int i = 0; i < Current._cabinets.Count; i++) if ((Cabinet(i) - at).sqrMagnitude < 1.2f) { ServerHurt(i, damage); return; }
+        }
+
+        static void ServerHurt(int i, float damage)
+        {
+            var c = Current;
+            if (c._dead.ContainsKey(i)) return;
+            c._hurt.TryGetValue(i, out float had);
+            c._hurt[i] = had += damage;
+            if (had < PowerGrid.Health) return;
+            c._hurt.Remove(i);
+            CityOpenings.ServerCutPower(i);
+        }
+
+        /// <summary>Armoire détruite, ou réparée ; <paramref name="loud"/> : à l'instant.</summary>
+        public void Switch(int i, bool on, bool loud)
+        {
+            if (i < 0 || i >= _cabinets.Count) return;
+            if (on) _dead.Remove(i); else _dead[i] = Time.time;
+            Rewire();
+            if (!loud) return;
+            var at = Cabinet(i);
+            if (on) { Audio.Sfx.PlayPropagated(Audio.SoundId.TankShut, at, 1f); return; }
+            Audio.Sfx.PlayPropagated(Audio.SoundId.PowerCut, at);
+            if (Fx.FxManager.Instance) for (int k = 0; k < 4; k++)
+                Fx.FxManager.Instance.Impact(new Weapons.ImpactInfo(WeaponId.Rifle, at + Random.insideUnitSphere * 0.25f, (Random.insideUnitSphere + Vector3.up).normalized, Weapons.ImpactSurface.Steel, at + Vector3.up * 2f));
+            Arc(at, 0.16f, 6f);
+        }
+
+        void Rewire()
+        {
+            bool Off(Vector3 at) { foreach (int d in _dead.Keys) if (PowerGrid.Cuts(_cabinets[d], at)) return true; return false; }
+            for (int i = 0; i < _lamps.Count; i++) _cut[i] = Off(_lamps[i].Foot);
+            for (int s = 0; s < PowerGrid.Squares; s++) _cut[Window - 1 - s] = Off(PowerGrid.Middle(s));
+        }
+
+        /// <summary>Éclair bleu d'un court-circuit.</summary>
+        void Arc(Vector3 at, float seconds, float strong)
+        {
+            if (!_spark)
+            {
+                _spark = new GameObject("Étincelle").AddComponent<Light>();
+                _spark.transform.SetParent(transform, false);
+                _spark.color = new Color(0.62f, 0.8f, 1f);
+                _spark.range = 9f;
+            }
+            _spark.transform.position = at + Vector3.up * 0.3f;
+            _spark.intensity = strong;
+            _spark.enabled = true;
+            _sparkEnds = Time.time + seconds;
+        }
+
+        /// <summary>Tant qu'elle est morte, une armoire crache encore un peu.</summary>
+        void Spit()
+        {
+            if (_spark && _spark.enabled && Time.time > _sparkEnds) _spark.enabled = false;
+            if (_dead.Count == 0 || Time.time < _nextSpark) return;
+            _nextSpark = Time.time + Random.Range(1.2f, 5f);
+            int skip = Random.Range(0, _dead.Count);
+            foreach (int i in _dead.Keys) if (skip-- == 0) { Arc(Cabinet(i), 0.05f, 2.5f); break; }
+        }
+
+        public static CityLights Raise(CityPlan plan, Transform city, CityFurniture rooms)
         {
             var go = new GameObject("Lumières");
             go.transform.SetParent(city, false);
             var c = go.AddComponent<CityLights>();
             c._lamps = StreetLamps.Of(plan);
             if (c._lamps.Count > Most) c._lamps.RemoveRange(Most, c._lamps.Count - Most);
+            c._cabinets = PowerGrid.Of(rooms);
             c._mesh = c.Draw(plan);
             go.AddComponent<MeshFilter>().sharedMesh = c._mesh;
             c._shown = go.AddComponent<MeshRenderer>();
@@ -74,7 +157,7 @@ namespace VRFPS.Urban
 
         // ---------- Cassées ----------
 
-        public void Restore() => _broken.Clear();
+        public void Restore() { _broken.Clear(); _dead.Clear(); _hurt.Clear(); Rewire(); }
 
         /// <summary>Cette ampoule est cassée ; <paramref name="loud"/> : à l'instant.</summary>
         public void Break(int i, bool loud)
@@ -100,6 +183,7 @@ namespace VRFPS.Urban
         {
             var c = Current;
             if (!c) return;
+            for (int i = 0; i < c._cabinets.Count; i++) if ((Cabinet(i) - at).sqrMagnitude < PowerGrid.Blast * PowerGrid.Blast) ServerHurt(i, PowerGrid.Health);
             for (int i = 0; i < c._lamps.Count; i++)
             {
                 var bulb = c.transform.TransformPoint(c._lamps[i].Bulb);
@@ -128,7 +212,7 @@ namespace VRFPS.Urban
 
         // ---------- Chaque image ----------
 
-        void Update() => Step(Time.deltaTime);
+        void Update() { Step(Time.deltaTime); Spit(); }
 
         void Step(float dt)
         {
@@ -138,7 +222,7 @@ namespace VRFPS.Urban
             bool any = false;
             for (int i = 0; i < _lamps.Count; i++)
             {
-                bool on = _lamps[i].State != LampState.Dead && !_broken.Contains(i) && dark > StreetLamps.Dusk + (i * 37 % 10) * 0.006f;
+                bool on = _lamps[i].State != LampState.Dead && !_cut[i] && !_broken.Contains(i) && dark > StreetLamps.Dusk + (i * 37 % 10) * 0.006f;
                 // Une lampe à vapeur chauffe lentement, et s'éteint d'un coup.
                 _warm[i] = on ? Mathf.MoveTowards(_warm[i], 1f, dt / (1.5f + i * 13 % 7 * 0.4f)) : 0f;
                 float k = _warm[i];
@@ -147,6 +231,7 @@ namespace VRFPS.Urban
                 any |= _warm[i] > 0f;
             }
             _lit[Window] = Mathf.Clamp01((dark - StreetLamps.Dusk) * 5f);
+            for (int i = Most; i < Window; i++) _lit[i] = _cut[i] ? 0f : _lit[Window];
             _asleep = !any && _lit[Window] <= 0f;
             _shown.enabled = !_asleep;
             if (_asleep) { foreach (var (l, _) in _real) l.enabled = false; return; }
@@ -232,7 +317,7 @@ namespace VRFPS.Urban
                     }
             }
             // Fenêtres : une lueur derrière la vitre ; en ville on voit au travers, au loin elle est pleine.
-            void Windows(IReadOnlyList<CityBuilding> houses, float share, float power)
+            void Windows(IReadOnlyList<CityBuilding> houses, float share, float power, bool far)
             {
                 foreach (var w in CityPassages.Of(houses))
                 {
@@ -240,11 +325,11 @@ namespace VRFPS.Urban
                     var rng = new CityRandom(CityDetail.SeedOf(new Vector2(w.Foot.x, w.Foot.z)) ^ Mathf.RoundToInt(w.Foot.y * 10f) * 7919);
                     if (!rng.Chance(share)) continue;
                     var tint = rng.Chance(0.2f) ? new Color(0.55f, 0.72f, 1f) : Color.Lerp(Warm, Color.white, rng.Range(0f, 0.35f)); // écran allumé, ou lampe
-                    Quad(w.At(0f, w.Height * 0.5f, CityPassages.Plane(OpeningKind.Window) - 0.05f), w.Turn * Vector3.right * (w.Width * 0.5f - 0.03f), Vector3.up * (w.Height * 0.5f - 0.03f), new Vector4(Window, 3f, 0f, power * rng.Range(0.6f, 1f)), tint);
+                    Quad(w.At(0f, w.Height * 0.5f, CityPassages.Plane(OpeningKind.Window) - 0.05f), w.Turn * Vector3.right * (w.Width * 0.5f - 0.03f), Vector3.up * (w.Height * 0.5f - 0.03f), new Vector4(far ? Window : Window - 1 - PowerGrid.SquareOf(w.Foot), 3f, 0f, power * rng.Range(0.6f, 1f)), tint);
                 }
             }
-            Windows(plan.Buildings, 0.06f, 0.30f);
-            Windows(plan.Beyond.Buildings, 0.14f, 0.8f);
+            Windows(plan.Buildings, 0.06f, 0.30f, false);
+            Windows(plan.Beyond.Buildings, 0.14f, 0.8f, true); // au loin, un autre réseau
             var mesh = new Mesh { name = "Lumières", indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(p); mesh.SetColors(c); mesh.SetUVs(0, uv); mesh.SetUVs(1, k); mesh.SetTriangles(tri, 0);
             mesh.RecalculateBounds();

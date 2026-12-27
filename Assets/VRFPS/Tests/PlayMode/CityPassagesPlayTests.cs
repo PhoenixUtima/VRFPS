@@ -232,6 +232,71 @@ namespace VRFPS.Tests
             yield return Wait(() => CityLights.LitOf(i) > 0.95f, 8f, "réparé");
         }
 
+        /// <summary>Coupure : quelques balles dans une armoire électrique, et le quartier s'éteint ; plus loin, non ; puis le courant revient.</summary>
+        [UnityTest]
+        public IEnumerator PowerCut_DarkensTheDistrict_ThenComesBack()
+        {
+            yield return Open();
+            var day = VRFPS.Range.TimeOfDay.Current;
+            day.Preset = DayPreset.DarkNight;
+            Assert.Greater(CityLights.Cabinets, 1, "des armoires dans les rues");
+            var works = Enumerable.Range(0, CityLights.Count).Where(k => CityLights.Get(k).State == LampState.Works).ToList();
+            bool Near(int c, int k) => PowerGrid.Cuts(CityLights.Cabinet(c) - City.Center, CityLights.Get(k).Foot);
+            int cab = Enumerable.Range(0, CityLights.Cabinets).First(c => works.Count(k => Near(c, k)) >= 2 && works.Any(k => !Near(c, k)));
+            var on = works.Where(k => Near(cab, k)).ToList();
+            var off = works.Where(k => !Near(cab, k)).ToList();
+            yield return Wait(() => works.All(k => CityLights.LitOf(k) > 0.95f), 10f, "tout allumé");
+            var cam = Camera.main.transform;
+            var at = CityLights.Cabinet(cab);
+            var bulb = City.Center + CityLights.Get(on.OrderBy(k => (CityLights.Get(k).Foot - (at - City.Center)).sqrMagnitude).First()).Bulb;
+            var eye = at + ((bulb - at).normalized * -9f) + Vector3.up * 3f;
+            eye.y = at.y + 2.6f;
+            Snap("courant-0", eye, bulb + Vector3.down * 2.5f);
+            // Une vraie balle, de face.
+            var hits = Physics.OverlapSphere(at, 0.3f);
+            var face = Enumerable.Range(0, 16).Select(k => Quaternion.Euler(0f, k * 22.5f, 0f) * Vector3.forward).First(d => Physics.Raycast(at + d * 1.2f, -d, out var h, 2f) && (h.point - at).magnitude < 0.3f);
+            for (int n = 0; n < 12 && CityLights.Powered(cab); n++)
+            {
+                Combat.Ballistics.Pellet(WeaponCatalog.Get(WeaponId.Rifle), at + face * 1.2f, -face, null, 0, new System.Collections.Generic.List<Vector3>(), new System.Collections.Generic.List<Vector3>(), new System.Collections.Generic.List<byte>());
+                Assert.IsTrue(n > 0 || CityLights.Powered(cab), "pas d'une seule balle");
+                yield return null;
+            }
+            Assert.IsFalse(CityLights.Powered(cab), "elle a sauté");
+            yield return null;
+            Snap("courant-1", eye, bulb + Vector3.down * 2.5f);
+            foreach (int k in on) Assert.AreEqual(0f, CityLights.LitOf(k), "éteint");
+            Assert.Less(CityLights.Count, 255 - PowerGrid.Squares, "assez de places");
+            Assert.AreEqual(0f, CityLights.WindowsOf(PowerGrid.SquareOf(at - City.Center)), "les fenêtres aussi");
+            Assert.IsTrue(Enumerable.Range(0, PowerGrid.Squares).Any(s => CityLights.WindowsOf(s) > 0.5f), "pas partout");
+            foreach (int k in off) Assert.Greater(CityLights.LitOf(k), 0.95f, "l'autre quartier garde le sien");
+            CityOpenings.ServerRepairNow();
+            yield return Wait(() => on.All(k => CityLights.LitOf(k) > 0.95f), 10f, "rallumé");
+            Assert.IsTrue(CityLights.Powered(cab));
+            Combat.Blast.Strike(at + face, null);
+            yield return null; yield return null;
+            Assert.IsFalse(CityLights.Powered(cab), "une grenade aussi");
+            CityOpenings.ServerRenew();
+            yield return null; yield return null;
+            Assert.IsTrue(CityLights.Powered(cab), "neuf à la manche suivante");
+        }
+
+        static void Snap(string name, Vector3 eye, Vector3 look)
+        {
+            var cam = Camera.main;
+            var was = new Pose(cam.transform.position, cam.transform.rotation);
+            cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(look - eye));
+            var rt = new RenderTexture(1280, 720, 24);
+            var target = cam.targetTexture;
+            cam.targetTexture = rt; cam.Render(); cam.targetTexture = target;
+            RenderTexture.active = rt;
+            var t = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            t.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            RenderTexture.active = null;
+            System.IO.File.WriteAllBytes($".superpowers/photos/{name}.png", t.EncodeToPNG());
+            UnityEngine.Object.Destroy(t); UnityEngine.Object.Destroy(rt);
+            cam.transform.SetPositionAndRotation(was.position, was.rotation);
+        }
+
         /// <summary>Surveillance : elle filme un soldat devant elle, une balle la casse et finit le passage, la partie est rangée, puis elle est réparée.</summary>
         [UnityTest]
         public IEnumerator StreetCameras_FilmAndBreak()

@@ -155,10 +155,12 @@ namespace VRFPS.Combat
                 return;
             }
             if (!wall) return;
+            bool power = rooms && rooms.Find(hit.collider, out var on, out _) && on == FurnitureKind.Cabinet;
+            if (power) CityLights.ServerShootPower(hit.point, spec.DamagePerPellet * force);
             var target = hit.collider.GetComponentInParent<IShootable>();
             points.Add(hit.point);
             normals.Add(hit.normal);
-            kinds.Add((byte)(target != null ? ImpactSurface.Steel : ImpactSurface.Ground));
+            kinds.Add((byte)(target != null || power ? ImpactSurface.Steel : ImpactSurface.Ground));
             target?.ApplyHit(spec.DamagePerPellet * force, hit.point, shooterId);
         }
     }

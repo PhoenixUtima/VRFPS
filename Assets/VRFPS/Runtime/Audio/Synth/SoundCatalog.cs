@@ -226,6 +226,7 @@ namespace VRFPS.Audio.Synth
             list.Add(Around(SoundId.DoorClose, "World", 0.6f, (b, v, r) => WorldSynth.Thud(b, r), 0.6f, 2.5f, 55f, 60));
             list.Add(Around(SoundId.GlassBreak, "World", 1.4f, (b, v, r) => WorldSynth.Glass(b, r), 0.8f, 5f, 140f, 80, 4));
             list.Add(Around(SoundId.WoodBreak, "World", 0.8f, (b, v, r) => WorldSynth.Splinter(b, r), 0.75f, 4f, 110f, 75, 3));
+            list.Add(Around(SoundId.PowerCut, "World", 2.2f, (b, v, r) => WorldSynth.PowerCut(b, r), 0.95f, 9f, 260f, 88));
             list.Add(Around(SoundId.JetPass, "Sky", 8f, (b, v, r) => WorldSynth.Jet(b, r), 0.9f, 140f, 2500f, 92));
             list.Add(Around(SoundId.PlaneDrone, "Sky", 10f, (b, v, r) => WorldSynth.Drone(b, r), 0.9f, 140f, 2500f, 92));
             list.Add(Around(SoundId.AirGuns, "Sky", 1f, (b, v, r) => WorldSynth.Guns(b, r), 0.8f, 90f, 1500f, 70));

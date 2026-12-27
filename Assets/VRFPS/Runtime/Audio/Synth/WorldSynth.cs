@@ -103,6 +103,15 @@ namespace VRFPS.Audio.Synth
             for (int i = 0; i < 14; i++) Dsp.AddNoise(b, r.Range(0f, 0.35f), 0.1, t => Dsp.Decay(t, 0.012), r, r.Range(0.3f, 1f), Biquad.BandPass(r.Range(500f, 2400f), 1.5));
         }
 
+        /// <summary>Court-circuit : claquement sourd, grésillement par paquets, et le ronflement du réseau qui descend.</summary>
+        public static void PowerCut(float[] b, Rng r)
+        {
+            Dsp.AddNoise(b, 0, 0.25, t => Dsp.AttackDecay(t, 0.0006, 0.035), r, 1f, Biquad.LowPass(2600), Biquad.HighPass(70));
+            Dsp.AddSweep(b, 0, 0.4, 120, 48, 0.05, t => Dsp.AttackDecay(t, 0.001, 0.09), 0.8f);
+            for (double t0 = 0.05; t0 < 0.9; t0 += r.Range(0.008f, 0.07f)) Dsp.AddNoise(b, t0, 0.02, t => Dsp.Decay(t, 0.004), r, r.Range(0.1f, 0.6f) * (float)(1 - t0), Biquad.HighPass(2800));
+            foreach (int h in new[] { 1, 2, 3, 5 }) Dsp.AddSweep(b, 0.03, 2, 100 * h, 34 * h, 0.8, t => Dsp.AttackDecay(t, 0.02, 0.45), 0.28f / h);
+        }
+
         static void Pass(float[] b, float[] body)
         {
             double half = b.Length * 0.5;

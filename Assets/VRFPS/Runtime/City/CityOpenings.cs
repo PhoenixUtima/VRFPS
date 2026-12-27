@@ -128,6 +128,7 @@ namespace VRFPS.Urban
             if (IsSpawned && IsServer && _changes.Count > 0) _changes.Clear();
             if (IsSpawned && IsServer && _carGlass.Count > 0) _carGlass.Clear();
             if (IsSpawned && IsServer && _bulbs.Count > 0) _bulbs.Clear();
+            _repairs.Clear();
             if (IsSpawned) foreach (var i in _bulbs) Broken(i, false);
             _all = CityPassages.Of(plan);
             _state = new LeafState[_all.Count];
@@ -273,6 +274,7 @@ namespace VRFPS.Urban
             var c = Current;
             if (!Up || !c.IsServer) return;
             c._damage.Clear();
+            c._repairs.Clear();
             if (c._carGlass.Count > 0) c._carGlass.Clear();
             if (c._bulbs.Count > 0) c._bulbs.Clear();
             for (int k = 0; k < c._changes.Count; k++)
@@ -373,10 +375,32 @@ namespace VRFPS.Urban
 
         // ---------- Lampadaires ----------
 
-        const int FirstWatcher = 1000;
+        const int FirstWatcher = 1000, FirstCabinet = 2000;
+        readonly List<(int what, float until)> _repairs = new List<(int, float)>();
 
         public static void ServerBreakLamp(int lamp) => ServerBreak(lamp, World(CityLights.Get(lamp).Bulb));
         public static void ServerBreakWatcher(int i) => ServerBreak(FirstWatcher + i, StreetWatch.HeadOf(i));
+
+        /// <summary>Hôte : cette armoire électrique est détruite ; le courant revient plus tard.</summary>
+        public static void ServerCutPower(int i)
+        {
+            if (!Up || !Current.IsServer) return;
+            ServerBreak(FirstCabinet + i, CityLights.Cabinet(i));
+            Current._repairs.Add((FirstCabinet + i, Time.time + PowerGrid.Out));
+        }
+
+        /// <summary>Hôte : tout de suite (essais).</summary>
+        public static void ServerRepairNow() { for (int k = 0; k < Current._repairs.Count; k++) Current._repairs[k] = (Current._repairs[k].what, 0f); }
+
+        void Repair()
+        {
+            for (int k = _repairs.Count - 1; k >= 0; k--)
+            {
+                if (Time.time < _repairs[k].until) continue;
+                _bulbs.Remove((ushort)_repairs[k].what);
+                _repairs.RemoveAt(k);
+            }
+        }
 
         static void ServerBreak(int what, Vector3 at)
         {
@@ -388,6 +412,8 @@ namespace VRFPS.Urban
         void OnBulb(NetworkListEvent<ushort> e)
         {
             if (e.Type == NetworkListEvent<ushort>.EventType.Add) Broken(e.Value, true);
+            if (e.Type == NetworkListEvent<ushort>.EventType.Remove || e.Type == NetworkListEvent<ushort>.EventType.RemoveAt)
+                if (e.Value >= FirstCabinet && CityLights.Current) CityLights.Current.Switch(e.Value - FirstCabinet, true, true);
             if (e.Type != NetworkListEvent<ushort>.EventType.Clear) return;
             if (CityLights.Current) CityLights.Current.Restore();
             if (StreetWatch.Current) StreetWatch.Current.Restore();
@@ -395,7 +421,8 @@ namespace VRFPS.Urban
 
         static void Broken(int what, bool loud)
         {
-            if (what >= FirstWatcher) { if (StreetWatch.Current) StreetWatch.Current.Break(what - FirstWatcher, loud); }
+            if (what >= FirstCabinet) { if (CityLights.Current) CityLights.Current.Switch(what - FirstCabinet, false, loud); }
+            else if (what >= FirstWatcher) { if (StreetWatch.Current) StreetWatch.Current.Break(what - FirstWatcher, loud); }
             else if (CityLights.Current) CityLights.Current.Break(what, loud);
         }
 
@@ -579,6 +606,7 @@ namespace VRFPS.Urban
                 if (IsServer && _changes.Count > 0 && City.Current && City.Current.Seed == 0) _changes.Clear();
                 return;
             }
+            if (IsServer) Repair();
             if (IsServer && Time.time >= _nextBots) { _nextBots = Time.time + 0.12f; LetBotsThrough(); }
             Punch();
             for (int k = _moving.Count - 1; k >= 0; k--)
