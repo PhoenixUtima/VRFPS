@@ -469,6 +469,8 @@ namespace VRFPS.UI
             if (s_update != null && Updater.Rehearsal) Do(StartOrder.Update);
         }
 
+        static int s_halts; // installations arrêtées depuis que l'appli est téléchargée
+
         IEnumerator RunUpdate()
         {
             if (s_update == null)
@@ -500,6 +502,16 @@ namespace VRFPS.UI
                 yield return new WaitForSeconds(0.5f);
                 if (!Updater.MayInstall) { Model.ShowMessage("Sans cette autorisation, le jeu ne peut pas se mettre à jour tout seul. Tu peux réessayer."); yield break; }
             }
+            if (phone && s_halts > 0 && Updater.AppReady)
+            {
+                // Déjà téléchargée et vérifiée : on passe par l'installateur du téléphone, puis en dernier recours par la page des versions.
+                string closed = s_halts++ == 1 ? Updater.OpenApp() : "";
+                if (closed == null) { Model.ShowMessage("L'installateur du téléphone s'ouvre. Si rien ne change, appuie encore sur « Installer » : la page des versions s'ouvrira."); yield break; }
+                Application.OpenURL(Updater.Page);
+                Model.ShowMessage((closed.Length > 0 ? closed + " " : "") + "La page des versions s'ouvre : prends le fichier .apk et installe-le par-dessus le jeu, sans le désinstaller.");
+                yield break;
+            }
+            s_halts = 0;
             var progress = new Updater.Progress();
             _stopFetch = new CancellationTokenSource();
             var fetch = Updater.Fetch(s_update, progress, _stopFetch.Token);
@@ -519,7 +531,17 @@ namespace VRFPS.UI
                 yield return new WaitForSeconds(0.8f);
                 string refused = Updater.InstallApp();
                 while (refused == null) { yield return new WaitForSeconds(0.3f); refused = Updater.InstallAnswer; }
-                Model.ShowMessage(refused.Length == 0 ? "Installation arrêtée. Tu peux réessayer." : refused);
+                if (refused.StartsWith(Updater.Mute) && Updater.OpenApp() == null)
+                {
+                    s_halts = 2;
+                    Model.ShowMessage("L'installateur du téléphone s'ouvre : accepte la mise à jour. Si rien ne s'ouvre, appuie encore sur « Installer » : la page des versions s'ouvrira.");
+                    yield break;
+                }
+                if (refused.StartsWith(Updater.Mute)) refused = Updater.Halted + refused.Substring(Updater.Mute.Length);
+                bool halted = refused.StartsWith(Updater.Halted);
+                s_halts = 1; // la prochaine fois : autrement, sans retélécharger
+                string why = halted ? refused.Substring(Updater.Halted.Length) : refused;
+                Model.ShowMessage((halted ? "Installation arrêtée par le téléphone" + (why.Length > 0 ? " (" + why + ")." : ".") : why) + " Appuie encore sur « Installer » : le téléphone s'en chargera, sans retélécharger.");
                 yield break;
             }
             Model.ShowBusy("Le jeu se ferme, se met à jour et se rouvre…");

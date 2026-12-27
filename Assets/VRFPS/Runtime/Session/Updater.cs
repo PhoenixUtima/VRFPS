@@ -271,7 +271,29 @@ namespace VRFPS.Session
 #endif
         }
 
-        /// <summary>Ce qu'Android a répondu : null tant qu'il n'a rien dit, vide si c'est arrêté par le joueur.</summary>
+        /// <summary>Même appli, par l'installateur habituel du téléphone : certains (Xiaomi…) n'acceptent que lui.</summary>
+        public static string OpenApp()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var c = new AndroidJavaClass("com.phoenixutima.vrfps.install.AppFile");
+                c.CallStatic("open", UnityEngine.Android.AndroidApplication.currentActivity, NewApp);
+                return null;
+            }
+            catch (AndroidJavaException e) { return "L'installateur du téléphone ne s'ouvre pas : " + e.Message; }
+#else
+            return "Seulement sur téléphone.";
+#endif
+        }
+
+        /// <summary>L'appli déjà téléchargée est toujours là.</summary>
+        public static bool AppReady => File.Exists(NewApp);
+
+        /// <summary>Début d'une réponse d'Android quand l'installation a été arrêtée, après sa question au joueur, ou sans la poser (protection du téléphone) ; la raison suit.</summary>
+        public const string Halted = "arrêt:", Mute = "muet:";
+
+        /// <summary>Ce qu'Android a répondu : null tant qu'il n'a rien dit ; commence par <see cref="Halted"/> si c'est arrêté.</summary>
         public static string InstallAnswer
         {
             get

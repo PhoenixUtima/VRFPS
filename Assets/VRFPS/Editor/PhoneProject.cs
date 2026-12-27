@@ -30,6 +30,15 @@ namespace VRFPS.EditorTools
             const string receiver = "com.phoenixutima.vrfps.install.Installer";
             if (!app.ChildNodes.OfType<XmlElement>().Any(e => e.GetAttribute("name", Android) == receiver))
                 Add(app, "receiver", receiver).SetAttribute("exported", Android, "false");
+            const string provider = "com.phoenixutima.vrfps.install.AppFile";
+            if (!app.ChildNodes.OfType<XmlElement>().Any(e => e.GetAttribute("name", Android) == provider))
+            {
+                // Rien n'y entre sans une permission donnée au coup par coup, à l'installateur du téléphone.
+                var e = Add(app, "provider", provider);
+                e.SetAttribute("authorities", Android, UnityEditor.PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android) + ".maj");
+                e.SetAttribute("exported", Android, "false");
+                e.SetAttribute("grantUriPermissions", Android, "true");
+            }
             x.Save(file);
         }
 

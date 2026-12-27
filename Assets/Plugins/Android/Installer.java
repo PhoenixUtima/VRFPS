@@ -18,6 +18,7 @@ import java.io.OutputStream;
 /** Mise à jour du jeu par lui-même : donne la nouvelle appli à Android et retient sa réponse (Runtime/Session/Updater.cs). */
 public final class Installer extends BroadcastReceiver {
     private static volatile String s_answer;
+    private static volatile boolean s_asked; // Android a montré sa fenêtre au joueur
 
     public static boolean allowed(Context c) {
         return Build.VERSION.SDK_INT < 26 || c.getPackageManager().canRequestPackageInstalls();
@@ -28,13 +29,14 @@ public final class Installer extends BroadcastReceiver {
             a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
     }
 
-    /** null : pas encore ; vide : arrêté par le joueur ; sinon la raison. */
+    /** null : pas encore ; « arrêt: » et sa raison : arrêté, sans doute par le joueur ; « muet: » : arrêté sans rien lui demander (Xiaomi) ; sinon le refus d'Android. */
     public static String answer() {
         return s_answer;
     }
 
     public static void install(Context c, String path) throws Exception {
         s_answer = null;
+        s_asked = false;
         File file = new File(path);
         PackageInstaller installer = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -62,8 +64,12 @@ public final class Installer extends BroadcastReceiver {
         int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+            s_asked = confirm != null;
             if (confirm != null) c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } else if (status == PackageInstaller.STATUS_FAILURE_ABORTED) s_answer = "";
+        } else if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+            String why = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            s_answer = (s_asked ? "arrêt:" : "muet:") + (why == null ? "" : why);
+        }
         else if (status != PackageInstaller.STATUS_SUCCESS)
             s_answer = "Android a refusé la mise à jour (" + status + "). " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
     }
