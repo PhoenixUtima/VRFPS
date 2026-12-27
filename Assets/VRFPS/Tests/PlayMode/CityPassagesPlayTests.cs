@@ -232,6 +232,54 @@ namespace VRFPS.Tests
             yield return Wait(() => CityLights.LitOf(i) > 0.95f, 8f, "réparé");
         }
 
+        /// <summary>Surveillance : elle filme un soldat devant elle, une balle la casse et finit le passage, la partie est rangée, puis elle est réparée.</summary>
+        [UnityTest]
+        public IEnumerator StreetCameras_FilmAndBreak()
+        {
+            string folder = System.IO.Path.Combine(Application.temporaryCachePath, "PartiesEssai"), before = TapeRecorder.Folder;
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            TapeRecorder.Folder = folder;
+            try
+            {
+                yield return Open(1);
+                VRFPS.Range.TimeOfDay.Current.Preset = DayPreset.Noon;
+                var bot = UnityEngine.Object.FindAnyObjectByType<Bot>();
+                bot.Blind = true;
+                var watch = StreetWatch.Current;
+                var recorder = watch.GetComponent<TapeRecorder>();
+                Assert.That(watch.Count, Is.InRange(3, StreetCameras.Most));
+                if (!recorder.enabled) Assert.Ignore("sans carte graphique");
+                int i = -1;
+                var agent = bot.GetComponent<NavMeshAgent>();
+                yield return Wait(() =>
+                {
+                    if (recorder.Filming >= 0) { i = recorder.Filming; return true; }
+                    var v = watch.View(0);
+                    if (NavMesh.SamplePosition(v.position + Vector3.ProjectOnPlane(v.forward, Vector3.up).normalized * 12f + Vector3.down * 3.5f, out var hit, 4f, NavMesh.AllAreas)) agent.Warp(hit.position);
+                    return false;
+                }, 15f, "une caméra filme");
+                yield return Wait(() => recorder.Taken >= 4, 10f, "des images");
+                Assert.IsTrue(watch.Works(i));
+                var head = StreetWatch.HeadOf(i);
+                StreetWatch.ServerShoot(head + Vector3.forward * 5f, Vector3.back, 20f);
+                yield return null; yield return null;
+                Assert.IsFalse(watch.Works(i), "cassée");
+                yield return Wait(() => recorder.Filming != i, 2f, "elle ne filme plus");
+                yield return Wait(() => TapeRecorder.Writing.IsCompleted && VideoTape.Load(folder).Count == 1, 5f, "partie rangée");
+                var tape = VideoTape.Load(folder)[0];
+                Assert.AreEqual(watch.Get(i).Number, tape.Shots[0].Camera);
+                Assert.IsTrue(tape.Shots[0].Cut);
+                var image = new Texture2D(2, 2);
+                Assert.IsTrue(image.LoadImage(tape.Shots[0].Frames[0]));
+                Assert.AreEqual((320, 180), (image.width, image.height));
+                UnityEngine.Object.Destroy(image);
+                CityOpenings.ServerRenew();
+                yield return null; yield return null;
+                Assert.IsTrue(watch.Works(i), "réparée");
+            }
+            finally { TapeRecorder.Folder = before; }
+        }
+
         [UnityTest]
         public IEnumerator Bot_PushesAClosedDoor()
         {

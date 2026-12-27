@@ -142,6 +142,7 @@ namespace VRFPS.EditorTools
             city.LensDrop = Shader.Find("Hidden/VRFPS/LensDrop");
             CarMeshes.Fill(city);
             city.Furnitures = FurnitureModelsBuilder.Build();
+            StreetCameraBuilder.Build();
             return city;
         }
 

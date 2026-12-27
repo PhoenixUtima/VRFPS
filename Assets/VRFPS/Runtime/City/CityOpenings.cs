@@ -51,7 +51,7 @@ namespace VRFPS.Urban
         readonly NetworkList<PassageNet> _changes = new NetworkList<PassageNet>();
         /// <summary>Vitres de voiture brisées.</summary>
         readonly NetworkList<ushort> _carGlass = new NetworkList<ushort>();
-        /// <summary>Ampoules cassées des lampadaires.</summary>
+        /// <summary>Ampoules cassées des lampadaires ; caméras de surveillance cassées, à partir de <see cref="FirstWatcher"/>.</summary>
         readonly NetworkList<ushort> _bulbs = new NetworkList<ushort>();
         readonly Dictionary<int, CarPane> _panes = new Dictionary<int, CarPane>();
 
@@ -128,7 +128,7 @@ namespace VRFPS.Urban
             if (IsSpawned && IsServer && _changes.Count > 0) _changes.Clear();
             if (IsSpawned && IsServer && _carGlass.Count > 0) _carGlass.Clear();
             if (IsSpawned && IsServer && _bulbs.Count > 0) _bulbs.Clear();
-            if (IsSpawned && CityLights.Current) foreach (var i in _bulbs) CityLights.Current.Break(i, false);
+            if (IsSpawned) foreach (var i in _bulbs) Broken(i, false);
             _all = CityPassages.Of(plan);
             _state = new LeafState[_all.Count];
             _lost = new byte[_all.Count];
@@ -373,19 +373,30 @@ namespace VRFPS.Urban
 
         // ---------- Lampadaires ----------
 
-        public static void ServerBreakLamp(int lamp)
+        const int FirstWatcher = 1000;
+
+        public static void ServerBreakLamp(int lamp) => ServerBreak(lamp, World(CityLights.Get(lamp).Bulb));
+        public static void ServerBreakWatcher(int i) => ServerBreak(FirstWatcher + i, StreetWatch.HeadOf(i));
+
+        static void ServerBreak(int what, Vector3 at)
         {
-            if (!Up || !Current.IsServer || Current._bulbs.Contains((ushort)lamp)) return;
-            Current._bulbs.Add((ushort)lamp);
-            var at = World(CityLights.Get(lamp).Bulb);
+            if (!Up || !Current.IsServer || Current._bulbs.Contains((ushort)what)) return;
+            Current._bulbs.Add((ushort)what);
             foreach (var c in Ballistics.Combatants) if (c is Bot b) b.ServerHears(at, 0.3f);
         }
 
         void OnBulb(NetworkListEvent<ushort> e)
         {
-            if (!CityLights.Current) return;
-            if (e.Type == NetworkListEvent<ushort>.EventType.Clear) CityLights.Current.Restore();
-            else if (e.Type == NetworkListEvent<ushort>.EventType.Add) CityLights.Current.Break(e.Value, true);
+            if (e.Type == NetworkListEvent<ushort>.EventType.Add) Broken(e.Value, true);
+            if (e.Type != NetworkListEvent<ushort>.EventType.Clear) return;
+            if (CityLights.Current) CityLights.Current.Restore();
+            if (StreetWatch.Current) StreetWatch.Current.Restore();
+        }
+
+        static void Broken(int what, bool loud)
+        {
+            if (what >= FirstWatcher) { if (StreetWatch.Current) StreetWatch.Current.Break(what - FirstWatcher, loud); }
+            else if (CityLights.Current) CityLights.Current.Break(what, loud);
         }
 
         // ---------- Vitres des voitures ----------
