@@ -267,6 +267,27 @@ namespace VRFPS.Tests
             Assert.IsTrue(radio.Lit.All(l => l == 0f), "elles restent éteintes");
         }
 
+        /// <summary>Tableau des réglages : le levier bascule, le curseur glisse jusqu'à sa valeur, et tout est rendu comme on l'a trouvé.</summary>
+        [UnityTest]
+        public IEnumerator Board_LeverAndSliderReallyMove()
+        {
+            yield return MenuReady();
+            Press(StartAction.OpenSettings);
+            yield return new WaitForSecondsRealtime(1.5f);
+            var before = _menu.Model.Choices;
+            float angle = _menu.Board.AngleOf(BoardRow.Steady);
+            Press(StartAction.Steady, before.Steady ? 0 : 1);
+            yield return Wait(() => Mathf.Abs(_menu.Board.AngleOf(BoardRow.Steady) + angle) < 0.01f, 2f, "levier de l'autre côté");
+            Assert.Greater(Mathf.Abs(angle), 20f);
+            float part = before.Volume > 5 ? 0.2f : 0.8f;
+            Assert.IsTrue(_menu.PressAt(BoardPanel.Point(BoardPanel.TrackLeft + BoardPanel.TrackWide * part, BoardPanel.RowY(0, BoardPanel.Rows(false, _menu.Model.Touch).Length))));
+            Assert.AreEqual(Mathf.RoundToInt(part * 10f), _menu.Model.Choices.Volume);
+            yield return Wait(() => Mathf.Abs(_menu.Board.PartOf(BoardRow.Volume) - part) < 0.001f, 2f, "curseur en place");
+            _menu.Model.Nudge(StartAction.Volume, before.Volume - _menu.Model.Choices.Volume);
+            Press(StartAction.Steady, before.Steady ? 1 : 0); // enregistre aussi le volume d'avant
+            Assert.AreEqual(before, _menu.Model.Choices);
+        }
+
         [UnityTest]
         public IEnumerator Create_PlaysWithBots_ThenComesBack()
         {

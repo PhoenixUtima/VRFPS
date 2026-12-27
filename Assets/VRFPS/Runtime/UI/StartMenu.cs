@@ -49,6 +49,8 @@ namespace VRFPS.UI
         public MapSheet Sheet;
         [Tooltip("Touches, afficheur et lampes de la radio : page Rejoindre.")]
         public RadioFace Radio;
+        [Tooltip("Leviers, voyants et curseurs du tableau : page Réglages.")]
+        public BoardFace Board;
         [Tooltip("Caméra sport du décor ; un clic montre ce qu'elle filme.")]
         public MenuCamera Filming;
         [Tooltip("Pièce du magasin, derrière la planque.")]
@@ -444,6 +446,7 @@ namespace VRFPS.UI
             float before = _depth[(int)side];
             _depth[(int)side] = p.z;
             if (before >= -0.004f || p.z < -0.004f || p.z > 0.15f) return;
+            (_dragBy, _dragFinger) = ((int)side, true);
             if (PressAt(new Vector2(p.x, p.y))) VRFPS.Weapons.Haptics.Pulse(side, 0.4f, 0.04f);
         }
 
@@ -466,6 +469,7 @@ namespace VRFPS.UI
                 return;
             }
             if (!page) return;
+            (_dragBy, _dragFinger) = ((int)hand, false);
             if (PressAt(at)) VRFPS.Weapons.Haptics.Pulse(hand, 0.3f, 0.03f);
         }
 
@@ -475,11 +479,55 @@ namespace VRFPS.UI
             int i = Model.IndexAt(at);
             if (i < 0) return false;
             bool on = Model.Items[i].Enabled;
+            if (Model.Items[i].Action is StartAction.Volume or StartAction.Mouse)
+            {
+                _drag = _slider = Model.Items[i].Action;
+                Drag(at.x);
+                return true;
+            }
+            bool lever = _station?.Surface == MenuSurface.Board && Board && on;
+            if (lever) Board.Press(Model.Items[i]);
             int key = _station?.Surface == MenuSurface.Radio && Radio ? RadioKeys.Of(Model.Items[i]) : -1;
             if (key >= 0) Radio.Press(key);
-            if (key < 0 || !on) Sfx.Play2D(on ? SoundId.MenuSelect : SoundId.MenuDenied);
+            if (key < 0 && !lever || !on) Sfx.Play2D(on ? SoundId.MenuSelect : SoundId.MenuDenied);
             Do(Model.Press(i));
             return on;
+        }
+
+        // Curseur tenu : par la souris ou le doigt sur l'écran (−1), ou au casque par une main (gâchette, ou doigt posé dessus).
+        StartAction _drag, _slider = StartAction.Volume;
+        int _dragBy;
+        bool _dragFinger;
+
+        void Drag(float x)
+        {
+            var order = Model.Slide(_drag, x);
+            if (order == StartOrder.None) return;
+            Do(order);
+            Sfx.Play2D(SoundId.MenuHover, 0.5f);
+            if (_dragBy >= 0) VRFPS.Weapons.Haptics.Pulse((HandSide)_dragBy, 0.15f, 0.015f);
+        }
+
+        void HoldSlider()
+        {
+            if (_drag == StartAction.None) return;
+            if (_dragBy < 0)
+            {
+                Pointer pointer = TouchControls.Wanted ? Touchscreen.current : Mouse.current;
+                var eye = Inputs.Head.GetComponent<Camera>();
+                if (pointer == null || !pointer.press.isPressed || !eye) { _drag = StartAction.None; return; }
+                var ray = eye.ScreenPointToRay(pointer.position.ReadValue());
+                if (Aim(ray.origin, ray.direction, out var at, out _)) Drag(at.x);
+                return;
+            }
+            var h = Inputs.Hand((HandSide)_dragBy);
+            if (_dragFinger)
+            {
+                var p = transform.InverseTransformPoint(h.position + h.forward * Finger);
+                if (p.z < -0.02f || p.z > 0.15f) _drag = StartAction.None; else Drag(p.x);
+            }
+            else if (!Inputs.TriggerHeld((HandSide)_dragBy)) _drag = StartAction.None;
+            else if (Aim(h.position, h.forward, out var at, out _)) Drag(at.x);
         }
 
         void Update()
@@ -492,6 +540,7 @@ namespace VRFPS.UI
             if (Model.Version != _shown && _placed) Show();
             if (!Ready || TouchEditor.Open) return;
             bool heard = Listen();
+            HoldSlider();
             int hover = -1;
             ScreenButton board = null;
             if (_keyboard)
@@ -505,7 +554,9 @@ namespace VRFPS.UI
                     if (Aim(ray.origin, ray.direction, out var at, out _))
                     {
                         hover = Model.IndexAt(at);
-                        if (!heard && pointer.press.wasPressedThisFrame) PressAt(at);
+                        float wheel = Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
+                        if (wheel != 0f && hover >= 0 && Model.Items[hover].Action is StartAction.Volume or StartAction.Mouse) NudgeSlider(Model.Items[hover].Action, wheel > 0f ? 1 : -1);
+                        if (!heard && pointer.press.wasPressedThisFrame) { _dragBy = -1; PressAt(at); }
                     }
                     if (hover < 0 && _walk == null && Annex) board = Annex.Under(ray);
                     if (board && pointer.press.wasPressedThisFrame) { Sfx.Play2D(SoundId.MenuSelect); board.Pressed?.Invoke(); }
@@ -553,10 +604,27 @@ namespace VRFPS.UI
             return true;
         }
 
+        void NudgeSlider(StartAction slider, int step)
+        {
+            _slider = slider;
+            var order = Model.Nudge(slider, step);
+            if (order == StartOrder.None) return;
+            Do(order);
+            Sfx.Play2D(SoundId.MenuHover, 0.5f);
+        }
+
         void Keys()
         {
             var k = Keyboard.current;
             if (k == null) return;
+            if (Model.Page == StartPage.Settings)
+            {
+                // Flèches : gauche et droite règlent un curseur, haut et bas en changent.
+                if (k.upArrowKey.wasPressedThisFrame) _slider = StartAction.Volume;
+                if (k.downArrowKey.wasPressedThisFrame) _slider = StartAction.Mouse;
+                if (k.leftArrowKey.wasPressedThisFrame) NudgeSlider(_slider, -1);
+                if (k.rightArrowKey.wasPressedThisFrame) NudgeSlider(_slider, 1);
+            }
             bool radio = Radio && Model.Page == StartPage.Join;
             if (k.backspaceKey.wasPressedThisFrame) { if (radio) Radio.Press(RadioKeys.Erase); Model.Erase(); }
             if (k.escapeKey.wasPressedThisFrame && Model.Escape(out var order))
@@ -938,6 +1006,7 @@ namespace VRFPS.UI
                 if (used) Draw(i, items[i], surface);
             }
             if (Radio) Radio.Show(Model, Application.isPlaying);
+            if (Board) Board.Show(Model, Application.isPlaying);
             if (!Sheet) return;
             if (surface == MenuSurface.Map) Sheet.Show(items, Application.isPlaying);
             else Sheet.Hide();
@@ -977,6 +1046,16 @@ namespace VRFPS.UI
             t.OnPreRenderText -= MapSheet.Type;
             if (typed) t.OnPreRenderText += MapSheet.Type;
             if (typed) { _quads[i].gameObject.SetActive(false); return; } // rien que des mots sur la carte ; ses photos y sont punaisées
+            if (surface == MenuSurface.Board)
+            {
+                // Tout est modelé et gravé ; il ne reste que les chiffres des deux afficheurs.
+                t.gameObject.SetActive(!it.Button);
+                _quads[i].gameObject.SetActive(false);
+                t.font = TapeLook.Screen ?? _plain;
+                t.text = it.Label.Replace(" %", "<size=64%> %</size>");
+                t.transform.localPosition = new Vector3(it.Center.x, it.Center.y, BoardFace.TextDepth);
+                return;
+            }
             if (surface == MenuSurface.Radio)
             {
                 // Les touches sont modelées, leurs lettres peintes dessus ; il ne reste que la ligne lumineuse, au fond de l'afficheur.
@@ -1009,6 +1088,7 @@ namespace VRFPS.UI
         }
 
         static Color TextColor(StartItem it, MenuSurface surface, bool hover) =>
+            surface == MenuSurface.Board ? new Color(1f, 0.60f, 0.21f, 1f) :
             surface == MenuSurface.Radio ? new Color(0.85f, 0.52f, 0.20f, 0.9f) :
             surface == MenuSurface.Map ? new Color(0.055f, 0.042f, 0.034f, it.Enabled ? 0.95f : 0.30f) :
             surface == MenuSurface.Paper
@@ -1042,9 +1122,10 @@ namespace VRFPS.UI
                 m.SetColor(PanelKit.ColorId, Fill(it, surface, photo, on));
                 m.SetFloat(PanelKit.GlowId, Edge(it, surface, photo, on));
                 _texts[i].color = TextColor(it, surface, on);
-                _quads[i].gameObject.SetActive(it.Button && surface != MenuSurface.Map && surface != MenuSurface.Radio);
+                _quads[i].gameObject.SetActive(it.Button && surface != MenuSurface.Map && surface != MenuSurface.Radio && surface != MenuSurface.Board);
             }
             Underline(hover);
+            if (Board) Board.Point(hover >= 0 && _station?.Surface == MenuSurface.Board ? Model.Items[hover] : (StartItem?)null);
             if (Radio) Radio.Point(hover >= 0 && _station?.Surface == MenuSurface.Radio && Model.Items[hover].Enabled ? RadioKeys.Of(Model.Items[hover]) : -1);
             if (Sheet && _station?.Surface == MenuSurface.Map) Sheet.Point(hover >= 0 ? Model.Items[hover] : (StartItem?)null, hover >= 0 ? _texts[hover].preferredWidth : 0f);
             if (hover >= 0 && Model.Items[hover].Enabled)

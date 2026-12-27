@@ -103,7 +103,17 @@ namespace VRFPS.EditorTools
             menu.Model.NoAnswer("Aucune partie à ce code");
             Page("join_echec", null);
             menu.Model.ShowHome();
+            menu.Model.Remember(new VRFPS.Core.MenuChoices(7, 8, 1, false, true));
             Page("settings", VRFPS.Core.StartAction.OpenSettings);
+            menu.Model.Touch = true;
+            menu.Model.Remember(menu.Model.Choices);
+            Page("settings_doigt", null);
+            menu.Model.Touch = false;
+            menu.Model.InHeadset = true;
+            menu.Model.Remember(menu.Model.Choices);
+            Page("settings_casque", null);
+            menu.Model.InHeadset = false;
+            menu.Model.Remember(menu.Model.Choices);
             Page("controls", VRFPS.Core.StartAction.OpenControls);
             menu.Model.ShowHome();
             Page("update", VRFPS.Core.StartAction.OpenUpdate);

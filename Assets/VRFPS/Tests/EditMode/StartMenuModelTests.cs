@@ -154,26 +154,61 @@ namespace VRFPS.Tests
         {
             var m = new StartMenuModel();
             Press(m, StartAction.OpenSettings);
-            Assert.IsFalse(m.Items.First(i => i.Action == StartAction.Volume && i.Index == 1).Enabled, "déjà au maximum");
-            Assert.AreEqual(StartOrder.Settings, Press(m, StartAction.Volume, -1));
-            Press(m, StartAction.Mouse, 1);
+            Assert.AreEqual(StartOrder.None, m.Nudge(StartAction.Volume, 1), "déjà au maximum");
+            Assert.AreEqual(StartOrder.Settings, m.Nudge(StartAction.Volume, -1));
+            m.Nudge(StartAction.Mouse, 1);
             Press(m, StartAction.Quality, 2);
             Assert.AreEqual(new MenuChoices(9, 9, 2), m.Choices);
             Press(m, StartAction.Screen, 1);
             Assert.IsTrue(m.Choices.Window);
-            Press(m, StartAction.Volume, -1);
+            m.Nudge(StartAction.Volume, -1);
             Assert.AreEqual(new MenuChoices(8, 9, 2, true), m.Choices, "la fenêtre est gardée");
             Press(m, StartAction.Steady, 1);
             Assert.AreEqual(new MenuChoices(8, 9, 2, true, true), m.Choices);
             Press(m, StartAction.Film, 0);
             Assert.AreEqual(new MenuChoices(8, 9, 2, true, true, false), m.Choices, "image nette");
-            Press(m, StartAction.Volume, 1);
+            m.Nudge(StartAction.Volume, 1);
             Assert.IsFalse(m.Choices.Film, "gardée");
-            Press(m, StartAction.Volume, -1);
+            m.Nudge(StartAction.Volume, -1);
             Assert.AreEqual(new MenuChoices(0, MenuChoices.MinMouse, 0), new MenuChoices(-4, -4, -4));
             Assert.AreEqual(new MenuChoices(MenuChoices.MaxVolume, MenuChoices.MaxMouse, 2), new MenuChoices(99, 99, 99));
             Press(m, StartAction.Back);
             Assert.AreEqual(StartPage.Home, m.Page);
+        }
+
+        /// <summary>Un curseur suit le doigt, s'arrête à ses bouts et ne redit pas ce qui n'a pas changé ; un levier bascule de l'autre côté.</summary>
+        [Test]
+        public void Board_SlidersFollowTheFinger_LeversSwing()
+        {
+            var m = new StartMenuModel();
+            Assert.AreEqual(StartOrder.None, m.Slide(StartAction.Volume, 0f), "pas sur une autre page");
+            Press(m, StartAction.OpenSettings);
+            float X(float part) => BoardPanel.Point(BoardPanel.TrackLeft + BoardPanel.TrackWide * part, 0f).x;
+            Assert.AreEqual(StartOrder.Settings, m.Slide(StartAction.Volume, X(0.7f)));
+            Assert.AreEqual(7, m.Choices.Volume);
+            Assert.AreEqual(StartOrder.None, m.Slide(StartAction.Volume, X(0.72f)), "même cran");
+            m.Slide(StartAction.Volume, X(-3f));
+            Assert.AreEqual(0, m.Choices.Volume);
+            m.Slide(StartAction.Mouse, X(0f));
+            Assert.AreEqual(MenuChoices.MinMouse, m.Choices.Mouse);
+            m.Slide(StartAction.Mouse, X(9f));
+            Assert.AreEqual(MenuChoices.MaxMouse, m.Choices.Mouse);
+            foreach (bool window in new[] { true, false })
+            {
+                m.Press(m.Items.ToList().FindIndex(i => i.Action == StartAction.Screen && i.Label == ""));
+                Assert.AreEqual(window, m.Choices.Window);
+                Assert.AreEqual(window ? 1 : 0, m.Chosen(BoardRow.Screen));
+            }
+        }
+
+        /// <summary>Chaque mot gravé a sa place sur la planche.</summary>
+        [Test]
+        public void Board_HasEveryWord()
+        {
+            foreach (var (headset, touch) in new[] { (false, false), (true, false), (false, true) })
+                foreach (var row in BoardPanel.Rows(headset, touch))
+                    foreach (var word in BoardPanel.ChoicesOf(row).Select(w => w.ToUpperInvariant()).Append(BoardPanel.NameOf(row)))
+                        CollectionAssert.Contains(BoardPanel.Words, word);
         }
 
         [Test]

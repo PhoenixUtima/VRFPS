@@ -8,10 +8,10 @@ namespace VRFPS.UI
     public static class TapeLook
     {
         /// <summary>Police libre Inconsolata (licence OFL, à côté du fichier).</summary>
-        const string FontPath = "VRFPS/Polices/Inconsolata-Bold", TypedPath = "VRFPS/Polices/CourierPrime-Bold", TypedLightPath = "VRFPS/Polices/CourierPrime-Regular";
+        const string FontPath = "VRFPS/Polices/Inconsolata-Bold", TypedPath = "VRFPS/Polices/CourierPrime-Bold", TypedLightPath = "VRFPS/Polices/CourierPrime-Regular", ScreenPath = "VRFPS/Polices/VT323-Regular";
         public static readonly Color Red = new Color(0.85f, 0.14f, 0.11f), Blue = new Color(0.24f, 0.75f, 0.82f);
 
-        static TMP_FontAsset s_font, s_typed, s_typedLight;
+        static TMP_FontAsset s_font, s_typed, s_typedLight, s_screen;
         static Texture2D s_arrow, s_disc, s_fade;
 
         public static TMP_FontAsset Font
@@ -25,6 +25,9 @@ namespace VRFPS.UI
         /// <summary>Machine à écrire : police libre Courier Prime (licence OFL, à côté du fichier).</summary>
         public static TMP_FontAsset Typed => s_typed ? s_typed : s_typed = Load(TypedPath);
         public static TMP_FontAsset TypedLight => s_typedLight ? s_typedLight : s_typedLight = Load(TypedLightPath);
+
+        /// <summary>Petits écrans du décor : police libre VT323 (licence OFL, à côté du fichier).</summary>
+        public static TMP_FontAsset Screen => s_screen ? s_screen : s_screen = Load(ScreenPath);
 
         static TMP_FontAsset Load(string path)
         {

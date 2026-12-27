@@ -37,13 +37,9 @@ namespace VRFPS.UI
         readonly float[] _now = new float[Lamps], _want = new float[Lamps];
         float[] _pressed;
         Vector3[] _keys, _keysMoved, _legends, _legendsMoved;
-        Mesh _keyMesh, _legendMesh, _glow;
-        MeshRenderer _glowLook;
+        Mesh _keyMesh, _legendMesh;
+        GlowMesh _glow;
         SegmentPanel _code;
-        readonly List<Vector3> _at = new List<Vector3>();
-        readonly List<Color> _color = new List<Color>();
-        readonly List<Vector2> _uv = new List<Vector2>();
-        readonly List<int> _tris = new List<int>();
         RadioState _state;
         float _next, _join, _joinWant, _near;
         int _hover = -1;
@@ -74,15 +70,7 @@ namespace VRFPS.UI
             _pressed = new float[RadioKeys.Count];
             for (int i = 0; i < _pressed.Length; i++) _pressed[i] = -9f;
             _code = new SegmentPanel(transform, Light, 0.0330f) { Ink = SegmentPanel.Radio, Face = SegmentPanel.Codes };
-            _glow = new Mesh { name = "Lueurs", hideFlags = HideFlags.DontSave };
-            _glow.MarkDynamic();
-            var go = new GameObject("Lueurs");
-            go.transform.SetParent(transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = _glow;
-            _glowLook = go.AddComponent<MeshRenderer>();
-            _glowLook.sharedMaterial = Light;
-            _glowLook.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _glowLook.receiveShadows = false;
+            _glow = new GlowMesh(transform, Light);
             for (int i = 0; i < Lamps; i++) _now[i] = _want[i] = 0.16f;
             Write("");
             Paint();
@@ -91,7 +79,8 @@ namespace VRFPS.UI
         void OnDestroy()
         {
             _code?.Destroy();
-            foreach (var m in new[] { _keyMesh, _legendMesh, _glow }) if (m) Destroy(m);
+            _glow?.Destroy();
+            foreach (var m in new[] { _keyMesh, _legendMesh }) if (m) Destroy(m);
         }
 
         void Start() => Ready();
@@ -167,7 +156,7 @@ namespace VRFPS.UI
             for (int i = 0; i < Lamps; i++) Ease(ref _now[i], _want[i], LampSeconds);
             Ease(ref _join, _joinWant, 0.25f);
             Ease(ref _near, _hover >= 0 ? 1f : 0f, 0.08f);
-            if ((changed || _hover >= 0) && _glowLook.isVisible) Paint();
+            if ((changed || _hover >= 0) && _glow.Seen) Paint();
         }
 
         void Move()
@@ -189,42 +178,9 @@ namespace VRFPS.UI
 
         // ---------- Lumière ----------
 
-        int Dot(float x, float y, float z, Color c, Vector2 uv = default)
-        {
-            _at.Add(new Vector3(x, y, z));
-            _color.Add(c);
-            _uv.Add(uv);
-            return _at.Count - 1;
-        }
-
-        void Quad(int a, int b, int c, int d) { _tris.Add(a); _tris.Add(b); _tris.Add(c); _tris.Add(a); _tris.Add(c); _tris.Add(d); }
-
-        void Oval(float x, float y, float z, float halfWide, float halfHigh, Color c)
-        {
-            int a = Dot(x - halfWide, y - halfHigh, z, c, new Vector2(-1f, -1f));
-            Dot(x - halfWide, y + halfHigh, z, c, new Vector2(-1f, 1f));
-            Dot(x + halfWide, y + halfHigh, z, c, new Vector2(1f, 1f));
-            Dot(x + halfWide, y - halfHigh, z, c, new Vector2(1f, -1f));
-            Quad(a, a + 1, a + 2, a + 3);
-        }
-
-        /// <summary>Surface lumineuse dont la couleur suit une formule, de (−1, −1) à (1, 1).</summary>
-        void Sheet(float x, float y, float z, float halfWide, float halfHigh, int cols, int rows, System.Func<float, float, Color> shade)
-        {
-            int first = _at.Count;
-            for (int j = 0; j <= rows; j++)
-                for (int i = 0; i <= cols; i++)
-                {
-                    float u = i * 2f / cols - 1f, v = j * 2f / rows - 1f;
-                    Dot(x + u * halfWide, y + v * halfHigh, z, shade(u, v));
-                }
-            for (int j = 0; j < rows; j++)
-                for (int i = 0; i < cols; i++) { int a = first + j * (cols + 1) + i; Quad(a, a + cols + 1, a + cols + 2, a + 1); }
-        }
-
         void Paint()
         {
-            _at.Clear(); _color.Clear(); _uv.Clear(); _tris.Clear();
+            _glow.Clear();
             for (int i = 0; i < Lamps; i++) if (_now[i] > 0.004f) Lamp(LampAt(i), _now[i]);
             if (_join > 0.004f) Join(_join);
             if (_near > 0.004f && _hover >= 0)
@@ -232,14 +188,9 @@ namespace VRFPS.UI
                 var p = RadioKeys.CenterOf(_hover) * Scale;
                 var half = RadioKeys.SizeOf(_hover) * Scale * 0.5f - Vector2.one * 5f * Pixel;
                 var c = new Color(1f, 0.80f, 0.55f) * (0.020f * _near);
-                Sheet(p.x, p.y, Top - 0.0003f, half.x, half.y, 1, 1, (u, v) => c);
+                _glow.Sheet(p.x, p.y, Top - 0.0003f, half.x, half.y, 1, 1, (u, v) => c);
             }
-            _glow.Clear();
-            _glow.SetVertices(_at);
-            _glow.SetColors(_color);
-            _glow.SetUVs(0, _uv);
-            _glow.SetTriangles(_tris, 0);
-            _glow.bounds = new Bounds(Vector3.zero, new Vector3(0.8f, 0.5f, 0.2f));
+            _glow.Show(new Bounds(Vector3.zero, new Vector3(0.8f, 0.5f, 0.2f)));
         }
 
         void Lamp(Vector3 foot, float force)
@@ -247,12 +198,12 @@ namespace VRFPS.UI
             float power = Mathf.Pow(force, 1.5f), middle = foot.y + 0.87f * Unit; // faible, elle rougeoie à peine
             Color hot = new Color(4.5f, 1.9f, 0.34f) * power, warm = new Color(2.6f, 0.82f, 0.075f) * power;
             // La cathode, puis l'intérieur de l'anode qu'elle éclaire, plus fort près d'elle.
-            Sheet(foot.x, middle, foot.z - 0.036f * Unit, 0.032f * Unit, 0.35f * Unit, 2, 6, (u, v) => hot * (1f - 0.35f * v * v) * (1f - 0.3f * Mathf.Abs(u)));
-            Sheet(foot.x, middle, foot.z + 0.05f * Unit, 0.140f * Unit, 0.33f * Unit, 8, 6, (u, v) => warm * (0.22f + 0.5f * (1f - Mathf.Abs(u))) * (1f - 0.45f * v * v));
-            foreach (int s in new[] { -1, 1 }) Oval(foot.x + s * 0.05f * Unit, foot.y + 1.285f * Unit, foot.z - 0.02f * Unit, 0.045f * Unit, 0.05f * Unit, hot);
+            _glow.Sheet(foot.x, middle, foot.z - 0.036f * Unit, 0.032f * Unit, 0.35f * Unit, 2, 6, (u, v) => hot * (1f - 0.35f * v * v) * (1f - 0.3f * Mathf.Abs(u)));
+            _glow.Sheet(foot.x, middle, foot.z + 0.05f * Unit, 0.140f * Unit, 0.33f * Unit, 8, 6, (u, v) => warm * (0.22f + 0.5f * (1f - Mathf.Abs(u))) * (1f - 0.45f * v * v));
+            foreach (int s in new[] { -1, 1 }) _glow.Oval(foot.x + s * 0.05f * Unit, foot.y + 1.285f * Unit, foot.z - 0.02f * Unit, 0.045f * Unit, 0.05f * Unit, hot);
             // Lueur dans le verre, puis sur le fond du creux et sur le culot.
-            Oval(foot.x, middle, foot.z - 0.22f * Unit, 0.36f * Unit, 0.62f * Unit, new Color(0.85f, 0.27f, 0.026f) * power);
-            Oval(foot.x, middle, foot.z + 0.42f * Unit, 0.75f * Unit, 1.05f * Unit, new Color(0.30f, 0.095f, 0.009f) * power);
+            _glow.Oval(foot.x, middle, foot.z - 0.22f * Unit, 0.36f * Unit, 0.62f * Unit, new Color(0.85f, 0.27f, 0.026f) * power);
+            _glow.Oval(foot.x, middle, foot.z + 0.42f * Unit, 0.75f * Unit, 1.05f * Unit, new Color(0.30f, 0.095f, 0.009f) * power);
         }
 
         void Join(float force)
@@ -261,9 +212,9 @@ namespace VRFPS.UI
             var half = RadioKeys.SizeOf(RadioKeys.Join) * Scale * 0.5f;
             var light = new Color(0.62f, 0.27f, 0.026f) * force;
             // La lampe est sous le milieu de la touche.
-            Sheet(p.x, p.y, Top - 0.0003f, half.x - 4.5f * Pixel, half.y - 4.5f * Pixel, 14, 6, (u, v) =>
+            _glow.Sheet(p.x, p.y, Top - 0.0003f, half.x - 4.5f * Pixel, half.y - 4.5f * Pixel, 14, 6, (u, v) =>
                 light * (0.35f + 0.65f * Mathf.Exp(-(u * u * 2f + v * v * 0.9f))) * Mathf.Min(1f, (1.06f - Mathf.Abs(u)) * 14f) * Mathf.Min(1f, (1.12f - Mathf.Abs(v)) * 4f));
-            Oval(p.x, p.y, Plate - 0.0006f, half.x * 1.35f, half.y * 2.1f, new Color(0.17f, 0.065f, 0.007f) * force);
+            _glow.Oval(p.x, p.y, Plate - 0.0006f, half.x * 1.35f, half.y * 2.1f, new Color(0.17f, 0.065f, 0.007f) * force);
         }
     }
 }

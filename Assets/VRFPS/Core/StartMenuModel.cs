@@ -219,8 +219,6 @@ namespace VRFPS.Core
                 case StartAction.ResetKeys:
                     Listening = -1;
                     return StartOrder.ResetKeys;
-                case StartAction.Volume: return Adjust(new MenuChoices(Choices.Volume + it.Index, Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady, Choices.Film));
-                case StartAction.Mouse: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse + it.Index, Choices.Quality, Choices.Window, Choices.Steady, Choices.Film));
                 case StartAction.Quality: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, it.Index, Choices.Window, Choices.Steady, Choices.Film));
                 case StartAction.Screen: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, it.Index == 1, Choices.Steady, Choices.Film));
                 case StartAction.Steady: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, Choices.Quality, Choices.Window, it.Index == 1, Choices.Film));
@@ -437,52 +435,78 @@ namespace VRFPS.Core
         /// <summary>Milieu de la place du tampon.</summary>
         public static readonly Vector2 LaunchAt = new Vector2(0.571f, -0.3386f);
 
+        /// <summary>Réglages du tableau (<see cref="BoardPanel"/>) : curseurs, voyants et leviers modelés à ces places ; seules les valeurs des curseurs sont des textes.</summary>
         void LayoutSettings()
         {
-            void Stepper(StartAction a, string name, string value, float y, bool less, bool more)
+            void At(StartAction a, string label, float x, float y, float w, float h, int index, bool selected = false, bool enabled = true)
             {
-                Words(name, -0.40f, y, 0.7f, 0.5f);
-                Button(a, "-", 0.14f, y, 0.13f, 0.095f, 0.7f, -1, enabled: less);
-                Words(value, 0.35f, y, 0.26f, 0.6f);
-                Button(a, "+", 0.56f, y, 0.13f, 0.095f, 0.7f, 1, enabled: more);
+                var p = BoardPanel.Point(x, y);
+                Button(a, label, p.x, p.y, w * BoardPanel.Pixel, h * BoardPanel.Pixel, 0.42f, index, selected, enabled);
             }
-            Words("Réglages", 0f, 0.43f, 1.5f, 0.75f);
-            Stepper(StartAction.Volume, "Volume", Choices.Volume * 10 + " %", 0.31f, Choices.Volume > 0, Choices.Volume < MenuChoices.MaxVolume);
-            if (!InHeadset && !Touch)
-                Stepper(StartAction.Mouse, "Vitesse de la souris", Choices.Mouse.ToString(), 0.21f, Choices.Mouse > MenuChoices.MinMouse, Choices.Mouse < MenuChoices.MaxMouse);
-            if (!Touch)
+            var rows = BoardPanel.Rows(InHeadset, Touch);
+            for (int i = 0; i < rows.Length; i++)
             {
-                Words("Image", -0.40f, 0.11f, 0.7f, 0.5f);
-                for (int i = 0; i < 3; i++)
-                    Button(StartAction.Quality, MenuChoices.QualityNames[i], 0.02f + i * 0.30f, 0.11f, 0.28f, 0.095f, 0.42f, i, Choices.Quality == i);
-                Words("Écran", -0.40f, 0.01f, 0.7f, 0.5f);
-                Button(StartAction.Screen, "Plein écran", 0.06f, 0.01f, 0.36f, 0.095f, 0.42f, 0, !Choices.Window);
-                Button(StartAction.Screen, "Fenêtre", 0.46f, 0.01f, 0.36f, 0.095f, 0.42f, 1, Choices.Window);
-            }
-            Words("Vue en marchant", -0.40f, -0.09f, 0.7f, 0.5f);
-            Button(StartAction.Steady, "Vivante", 0.06f, -0.09f, 0.36f, 0.095f, 0.42f, 0, !Choices.Steady);
-            Button(StartAction.Steady, "Stable", 0.46f, -0.09f, 0.36f, 0.095f, 0.42f, 1, Choices.Steady);
-            if (!InHeadset)
-            {
-                Words("Rendu", -0.40f, -0.19f, 0.7f, 0.5f);
-                Button(StartAction.Film, "Caméra", 0.06f, -0.19f, 0.36f, 0.095f, 0.42f, 1, Choices.Film);
-                Button(StartAction.Film, "Net", 0.46f, -0.19f, 0.36f, 0.095f, 0.42f, 0, !Choices.Film);
-            }
-            else
-            {
-                Words("Caméra", -0.40f, -0.19f, 0.7f, 0.5f);
-                for (int i = 0; i < 3; i++)
-                    Button(StartAction.Immersion, SessionRules.ImmersionNames[i], 0.02f + i * 0.30f, -0.19f, 0.28f, 0.095f, 0.42f, i, Immersion == i);
-            }
-            if (!Touch)
-            {
-                Words("On joue", -0.40f, -0.29f, 0.7f, 0.5f);
-                Button(StartAction.Headset, "Au casque", 0.06f, -0.29f, 0.36f, 0.095f, 0.42f, selected: InHeadset, enabled: Headset != null || InHeadset);
-                Button(StartAction.Keyboard, "Au clavier", 0.46f, -0.29f, 0.36f, 0.095f, 0.42f, selected: !InHeadset);
+                var row = rows[i];
+                float y = BoardPanel.RowY(i, rows.Length), high = rows.Length < 5 ? 92f : 62f;
+                if (BoardPanel.IsSlider(row))
+                {
+                    bool volume = row == BoardRow.Volume;
+                    At(volume ? StartAction.Volume : StartAction.Mouse, "", 923f, y, 566f, high, 0);
+                    var p = BoardPanel.Point(BoardPanel.Readout, y + 1f);
+                    Words(volume ? Choices.Volume * 10 + " %" : Choices.Mouse.ToString(), p.x, p.y, 0.15f, 0.617f);
+                    continue;
+                }
+                var names = BoardPanel.ChoicesOf(row);
+                int now = Chosen(row);
+                if (names.Length == 3)
+                {
+                    for (int k = 0; k < 3; k++) At(row == BoardRow.Image ? StartAction.Quality : StartAction.Immersion, names[k], 751f + k * 218f, y, 210f, high, k, now == k);
+                    continue;
+                }
+                for (int k = 0; k < 2; k++)
+                {
+                    var (action, index) = SideOf(row, k);
+                    bool can = action != StartAction.Headset || Headset != null || InHeadset;
+                    At(action, names[k], k == 0 ? 771f : 1167f, y, 250f, high, index, now == k, can);
+                    if (now == k) continue;
+                    At(action, "", BoardPanel.Lever, y, 138f, high, index, false, can); // le levier : vers l'autre côté
+                }
             }
             bool keys = !InHeadset;
-            if (keys) Button(StartAction.OpenControls, Touch ? "Boutons" : "Touches", 0.36f, -0.42f, 0.6f, 0.11f, 0.6f);
-            Button(StartAction.Back, "Retour", keys ? -0.36f : 0f, -0.42f, 0.6f, 0.11f, 0.6f);
+            At(StartAction.Back, "Retour", keys ? 562f : BoardPanel.MiddleX, 741f, 382f, 74f, 0);
+            if (keys) At(StartAction.OpenControls, Touch ? "Boutons" : "Touches", 1023f, 741f, 382f, 74f, 0);
+        }
+
+        /// <summary>Choix en place sur cette ligne, compté de gauche à droite.</summary>
+        public int Chosen(BoardRow row) => row switch
+        {
+            BoardRow.Image => Choices.Quality, BoardRow.Immersion => Immersion, BoardRow.Screen => Choices.Window ? 1 : 0,
+            BoardRow.Steady => Choices.Steady ? 1 : 0, BoardRow.Film => Choices.Film ? 0 : 1, _ => InHeadset ? 0 : 1,
+        };
+
+        /// <summary>Bouton d'un côté d'une ligne à levier.</summary>
+        public static (StartAction, int) SideOf(BoardRow row, int side) => row switch
+        {
+            BoardRow.Screen => (StartAction.Screen, side), BoardRow.Steady => (StartAction.Steady, side), BoardRow.Film => (StartAction.Film, 1 - side),
+            _ => (side == 0 ? StartAction.Headset : StartAction.Keyboard, 0),
+        };
+
+        /// <summary>Le curseur touché suit le doigt, la souris ou le rayon : x en unités de page. None si rien ne change.</summary>
+        public StartOrder Slide(StartAction slider, float x)
+        {
+            float part = (x / BoardPanel.Pixel + BoardPanel.MiddleX - BoardPanel.TrackLeft) / BoardPanel.TrackWide;
+            return slider == StartAction.Mouse ? SetSlider(slider, Mathf.RoundToInt(part * MenuChoices.MaxMouse)) : SetSlider(slider, Mathf.RoundToInt(part * MenuChoices.MaxVolume));
+        }
+
+        /// <summary>Un cran de plus ou de moins : molette et flèches.</summary>
+        public StartOrder Nudge(StartAction slider, int step) => SetSlider(slider, (slider == StartAction.Mouse ? Choices.Mouse : Choices.Volume) + step);
+
+        StartOrder SetSlider(StartAction slider, int value)
+        {
+            if (Page != StartPage.Settings || slider != StartAction.Volume && slider != StartAction.Mouse) return StartOrder.None;
+            bool mouse = slider == StartAction.Mouse;
+            var c = new MenuChoices(mouse ? Choices.Volume : value, mouse ? value : Choices.Mouse, Choices.Quality, Choices.Window, Choices.Steady, Choices.Film);
+            return c.Equals(Choices) ? StartOrder.None : Adjust(c);
         }
 
         /// <summary>Une ligne par commande, sur deux colonnes : son nom, et sa touche à toucher pour la changer.</summary>

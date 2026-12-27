@@ -213,7 +213,7 @@ Demandes du 2026-12-26 :
   - **Chaque page suit son support** (« ça colle pas vraiment avec le style qui est en dessous »). Aujourd'hui trois habillages pour tous les objets (`MenuSurface` : Air, Paper, Metal ; `StartMenu`), d'où des boutons identiques posés sur des objets différents. Un habillage par objet :
     - Créer une partie, **carte sur la table** **FAIT 0.7.1r** : tracés au crayon et à l'encre, tampons, photos agrafées, étiquettes, choix entouré à la main ;
     - Rejoindre, **radio** **FAIT 0.7.1s** : tout tient dans l'appareil, écran à affichage lumineux pour le code, touches et boutons de la radio, voyant quand ça cherche ;
-    - Réglages, **tableau** : interrupteurs, curseurs et voyants, étiquettes gravées ;
+    - Réglages, **tableau** **FAIT 0.7.1t (curseurs qu'on fait glisser, voyants, leviers ; molette et flèches aussi ; vu dans l'éditeur, pas encore au casque ni au téléphone)** : interrupteurs, curseurs et voyants, étiquettes gravées ;
     - Touches, **feuille punaisée** : tapée à la machine, corrigée au stylo ;
     - Mise à jour, **poste de liaison** : écran à texte lumineux, barre qui avance ligne par ligne ;
     - Quitter, **porte** : lettres peintes au pochoir ;

@@ -25,20 +25,20 @@ def corner(w, h, r, n=5):
     return p
 
 
-def key(w, h):
-    """Touche moulée : flancs en pente, arête arrondie, dessus creusé. Milieu en zéro, tournée vers −z, dessus à −0.17 unité de sa base."""
-    w, h = w / 100, h / 100; e, top_, soft, dip = .035, .17, .05, .035; rows = [(corner(w, h, .07), -.16)]
+def key(w, h, u=U, top_=.17, soft=.05, dip=.035, e=.035, flat=1.0, mat='touche'):
+    """Touche moulée : flancs en pente, arête arrondie, dessus creusé. Milieu en zéro, tournée vers −z, dessus à −0.17 unité de sa base. u : mètres par unité ; flat : écrase son relief."""
+    w, h = w / 100, h / 100; rows = [(corner(w, h, .07), -.16)]
     for t in (0, 1): rows.append((corner(w - 2 * e * t, h - 2 * e * t, .07), (top_ - soft) * t))
     for t in (30, 60, 90): a = R(t); d = e + soft * (1 - math.cos(a)); rows.append((corner(w - 2 * d, h - 2 * d, .065), top_ - soft + soft * math.sin(a)))
     d0 = e + soft; m = min(w, h) / 2 - d0; v, f = [], []
     for t in (.18, .38, .58, .78, .94):
         d = d0 + m * t; q = corner(w - 2 * d, h - 2 * d, max(.065 * (1 - t), .003))
         rows.append((q, [top_ - dip * (1 - min(1, abs(x) / (w / 2 - d0)) ** 4) * (1 - min(1, abs(y) / (h / 2 - d0)) ** 2) for x, y in q]))
-    for q, z in rows: v += [(x * U, y * U, -(z if isinstance(z, float) else z[i]) * U) for i, (x, y) in enumerate(q)]
+    for q, z in rows: v += [(x * u, y * u, -(z if isinstance(z, float) else z[i]) * u * flat) for i, (x, y) in enumerate(q)]
     n = len(rows[0][0])
     for k in range(len(rows) - 1): f += [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for i in range(n)]
     f.append(tuple(range((len(rows) - 1) * n, len(rows) * n)))
-    return atelier._obj('touche', v, f, 'touche')
+    return atelier._obj('touche', v, f, mat)
 
 
 def arc(profile, mat, a0, a1, seg=20):

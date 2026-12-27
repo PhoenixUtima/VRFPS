@@ -52,6 +52,7 @@ namespace VRFPS.EditorTools
             };
             menu.Sheet = Sheet(menu);
             menu.Radio = Object.FindAnyObjectByType<RadioFace>();
+            menu.Board = Object.FindAnyObjectByType<BoardFace>();
             Annex(decor, menu);
 
             // Deux rondes qui ne se croisent pas : lui à droite, elle au milieu de la brèche.
@@ -627,6 +628,14 @@ namespace VRFPS.EditorTools
             m.SetTextureScale("_BaseMap", Vector2.one);
             m.SetTextureScale("_MainTex", Vector2.one);
             m.SetFloat("_Smoothness", 0.35f);
+            // Sans reflets : ils se verraient sur tout le rectangle, même là où il n'y a pas de peinture.
+            m.SetFloat("_SpecularHighlights", 0f);
+            m.SetFloat("_EnvironmentReflections", 0f);
+            m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            m.SetFloat("_AlphaClip", 1f); // et rien du tout hors de la peinture
+            m.SetFloat("_Cutoff", 0.05f);
+            m.EnableKeyword("_ALPHATEST_ON");
             m.SetFloat("_QueueOffset", -10f);
             m.renderQueue = 2990;
             EditorUtility.SetDirty(m);
@@ -646,7 +655,28 @@ namespace VRFPS.EditorTools
                 foreach (int s in new[] { -1, 1 }) foreach (int u in new[] { -1, 1 }) k.Cylinder(Black, new Vector3(s * 0.90f, u * 0.58f, 0f), Quaternion.identity, 0.012f, 0.012f, 0.03f, 0.002f, 6);
             });
             k.Build("Tableau", decor, RangeDecor.MeshDir + "/MenuBoard.asset", Stuff);
-            return Facing("Tableau", MenuSurface.Metal, page, scale, StartPage.Settings);
+            var face = new GameObject("Façade du tableau").AddComponent<BoardFace>();
+            face.transform.SetParent(decor, false);
+            face.transform.SetPositionAndRotation(page.position, page.rotation);
+            Mesh Model(string name)
+            {
+                if (!BlenderModels.TryLoad($"{RangeDecor.MeshDir}/Board{name}.asset", out var m, out var look)) throw new System.Exception("Modèle absent : Board" + name);
+                face.Look = look;
+                return m;
+            }
+            (face.Label, face.Choice, face.Duo, face.Big, face.Led) = (Model("Plate"), Model("Choice"), Model("Duo"), Model("Big"), Model("Led"));
+            (face.Base, face.Lever, face.Knob, face.Slot, face.Screen) = (Model("Base"), Model("Lever"), Model("Knob"), Model("Slot"), Model("Screen"));
+            // Tôle peinte, unie : la texture commune du coffret y faisait des taches sous la lampe.
+            var steel = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(steel.GetComponent<Collider>());
+            steel.name = "Tôle";
+            steel.transform.SetParent(face.transform, false);
+            steel.transform.localPosition = new Vector3(0f, 0f, BoardFace.Plate - 0.0002f);
+            steel.transform.localScale = new Vector3(1.748f, 1.108f, 1f);
+            steel.GetComponent<MeshRenderer>().sharedMaterial = Materials.Textured("BoardSteel", "PaintedSteel", 0.9f, new Color(0.13f, 0.125f, 0.115f), "White", 0.5f, 0.55f);
+            face.Letters = Painted("BoardLetters", MenuImage("LettresTableau"));
+            face.Light = Materials.WithShader("ShopSegments", "VRFPS/Segments");
+            return Facing("Tableau", MenuSurface.Board, page, scale, StartPage.Settings);
         }
 
         /// <summary>Touches : une feuille punaisée sur une planche, plus loin sur le mur de gauche.</summary>
