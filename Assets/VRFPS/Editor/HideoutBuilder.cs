@@ -626,7 +626,7 @@ namespace VRFPS.EditorTools
         }
 
         /// <summary>Peinture posée sur un objet : l'image s'y voit par sa transparence, éclairée comme lui.</summary>
-        static Material Painted(string name, Texture2D image)
+        internal static Material Painted(string name, Texture2D image)
         {
             var m = CityAssets.ClearGlass(name, Color.white);
             m.SetTexture("_BaseMap", image);

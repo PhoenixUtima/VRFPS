@@ -47,7 +47,6 @@ namespace VRFPS.Urban
         /// <summary>Hauteur d'une caisse, distance de prise autour de l'objet (m).</summary>
         public const float CrateHeight = 0.6f, GrabReach = 0.09f;
         const float ShowCrate = 90f, ShowItem = 40f, ServerReach = 3f;
-        static readonly Vector3 CrateSize = new Vector3(0.62f, CrateHeight, 0.42f);
 
         public static LootDirector Current { get; private set; }
 
@@ -70,7 +69,10 @@ namespace VRFPS.Urban
         readonly List<Look> _looks = new List<Look>();
         readonly List<Object> _owned = new List<Object>();
         readonly Dictionary<int, float> _hidden = new Dictionary<int, float>();
-        Material _wood, _red, _yellow, _blue;
+        Material _red;
+        CrateKit _kit;
+        readonly Dictionary<AmmoType, Material> _strips = new Dictionary<AmmoType, Material>();
+        readonly Dictionary<int, Mesh> _words = new Dictionary<int, Mesh>();
         Mesh _cube;
         Transform _root;
         float _nextLook;
@@ -149,8 +151,9 @@ namespace VRFPS.Urban
                     if (t >= 40) (x, z) = (Random.Range(-half, half), Random.Range(-half, half)); // case hors du contour : ailleurs
                     if (!plan.Edge.Contains(new Vector2(x, z), 2.5f)) continue;
                     var p = City.Center + new Vector3(x, plan.Terrain.Height(x, z), z);
-                    if (!Reachable(p, 1f, out var at) || Crowded(spots, at, 5f) || NearArmory(at) || !Room(at, Quaternion.identity)) continue;
-                    spots.Add((at, Random.Range(0f, 360f), false));
+                    float yaw = Random.Range(0f, 360f);
+                    if (!Reachable(p, 1f, out var at) || Crowded(spots, at, 5f) || NearArmory(at) || !Room(at, Quaternion.Euler(0f, yaw, 0f), CrateKit.LongWide)) continue;
+                    spots.Add((at, yaw, false));
                     break;
                 }
             }
@@ -163,7 +166,7 @@ namespace VRFPS.Urban
                 for (int i = 0; i < 2 * 4; i++) // le long du mur du fond de chaque base
                 {
                     var home = City.Current.Base(i / 4);
-                    arms.Add(new LootNet { At = home.position + home.rotation * new Vector3((i % 4 - 1.5f) * 2f, 0f, -3.5f), Yaw = home.rotation.eulerAngles.y + 90f,
+                    arms.Add(new LootNet { At = home.position + home.rotation * new Vector3((i % 4 - 1.5f) * 2f, 0f, -3.5f), Yaw = home.rotation.eulerAngles.y,
                         Kind = LootKind.Magazine, What = (byte)AmmoType.Pistol9 });
                 }
             if (MatchDirector.Wanted)
@@ -214,7 +217,7 @@ namespace VRFPS.Urban
                     float a = 360f * k / want;
                     var p = middle + Quaternion.Euler(0f, a, 0f) * Vector3.forward * LootRules.ArmoryRadius;
                     p.y = City.Center.y + plan.Terrain.Height(p.x - City.Center.x, p.z - City.Center.z);
-                    if (NavMesh.SamplePosition(p, out var hit, 0.4f, NavMesh.AllAreas) && !NavMesh.Raycast(middle, hit.position, out _, NavMesh.AllAreas) && Room(hit.position, Quaternion.Euler(0f, a + 180f, 0f))) ring.Add(hit.position);
+                    if (NavMesh.SamplePosition(p, out var hit, 0.4f, NavMesh.AllAreas) && !NavMesh.Raycast(middle, hit.position, out _, NavMesh.AllAreas) && Room(hit.position, Quaternion.Euler(0f, a + 180f, 0f), CrateKit.Wide(LootRules.Armory[ring.Count].Kind))) ring.Add(hit.position);
                 }
                 if (ring.Count <= best.Count) continue;
                 best.Clear();
@@ -358,8 +361,8 @@ namespace VRFPS.Urban
         }
 
         /// <summary>La caisse et une main tiennent là sans rien toucher.</summary>
-        static bool Room(Vector3 at, Quaternion turn) =>
-            !Physics.CheckBox(at + Vector3.up * 0.75f, new Vector3(0.3f, 0.6f, 0.22f), turn, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        static bool Room(Vector3 at, Quaternion turn, float wide) =>
+            !Physics.CheckBox(at + Vector3.up * 0.75f, new Vector3(wide * 0.5f, 0.6f, 0.23f), turn, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
         /// <summary>Une place dans un bâtiment : sous un plafond, le dos au mur, sans gêner un passage.</summary>
         static bool Inside(CityPlan plan, out Vector3 at, out float yaw)
@@ -382,7 +385,7 @@ namespace VRFPS.Urban
             // Un vrai mur derrière (pas le vide), et un plafond.
             if (!Physics.Raycast(at + Vector3.up * 0.4f, -away, 0.8f) || !Physics.Raycast(at + Vector3.up * 0.8f, Vector3.up, 8f)) return false;
             yaw = Quaternion.LookRotation(away).eulerAngles.y;
-            return Room(at, Quaternion.Euler(0f, yaw, 0f)) && Reachable(at, 0.3f, out at);
+            return Room(at, Quaternion.Euler(0f, yaw, 0f), CrateKit.LongWide) && Reachable(at, 0.3f, out at);
         }
 
         /// <summary>Nouvelle manche : tout est remis, autrement réparti.</summary>
@@ -743,10 +746,9 @@ namespace VRFPS.Urban
                 _owned.Add(m);
                 return m;
             }
-            _wood = City.Current.Materials[(int)CityMat.Wood];
             _red = Paint(new Color(0.62f, 0.07f, 0.05f), (int)CityMat.MetalWhite);
-            _yellow = Paint(new Color(0.78f, 0.55f, 0.05f), (int)CityMat.MetalWhite);
-            _blue = Paint(new Color(0.06f, 0.25f, 0.62f), (int)CityMat.MetalWhite);
+            foreach (var round in new[] { AmmoType.Pistol9, AmmoType.Rifle556, AmmoType.Shell12, AmmoType.Sniper308 }) _strips[round] = Paint(CrateKit.Tint(round), (int)CityMat.MetalWhite);
+            _kit = Resources.Load<CrateKit>(CrateKit.ResourcePath);
             var probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _cube = probe.GetComponent<MeshFilter>().sharedMesh;
             Destroy(probe);
@@ -812,16 +814,32 @@ namespace VRFPS.Urban
             look.Crate.transform.SetPositionAndRotation(n.At, Quaternion.Euler(0f, n.Yaw, 0f));
             if (n.Bare) return;
             var half = Vector3.up * CrateHeight * 0.5f;
-            Box("Bois", _wood, half, CrateSize, look.Crate.transform, true);
-            var band = n.Kind == LootKind.Weapon ? _red : n.Kind == LootKind.Optic ? _blue : _yellow;
-            Box("Bande", band, half + Vector3.up * 0.18f, new Vector3(CrateSize.x + 0.012f, 0.07f, CrateSize.z + 0.012f), look.Crate.transform, false);
+            bool wide = CrateKit.IsLong(n.Kind);
+            var size = new Vector3(CrateKit.Wide(n.Kind), CrateHeight, CrateKit.Deep);
+            void Shape(string name, Mesh mesh, Material look2, Vector3 at, bool shadow)
+            {
+                var part = new GameObject(name).transform;
+                part.SetParent(look.Crate.transform, false);
+                part.localPosition = at;
+                part.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r = part.gameObject.AddComponent<MeshRenderer>();
+                r.sharedMaterial = look2;
+                r.shadowCastingMode = shadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            }
+            Shape("Caisse", wide ? _kit.Long : _kit.Short, _kit.Look, Vector3.zero, true);
+            float front = CrateKit.Deep * 0.5f, between = wide ? 0.74f : 0.33f;
+            int word = CrateKit.WordOf(n.Item), key = word * 2 + (wide ? 1 : 0);
+            if (!_words.TryGetValue(key, out var letters)) _owned.Add(_words[key] = letters = CrateKit.Word(word, between));
+            Shape("Nom", letters, _kit.Words, new Vector3(0f, wide ? 0.47f : 0.48f, front + 0.002f), false);
+            if (CrateKit.RoundOf(n.Item) is AmmoType round && _strips.TryGetValue(round == AmmoType.Smg9 ? AmmoType.Pistol9 : round, out var strip))
+                Box("Calibre", strip, new Vector3(0f, 0.63f, front), new Vector3(between, 0.026f, 0.006f), look.Crate.transform, false);
             var solid = look.Crate.AddComponent<BoxCollider>();
             solid.center = half;
-            solid.size = CrateSize;
+            solid.size = size;
             if (!IsServer) return;
             var block = look.Crate.AddComponent<NavMeshObstacle>();
             block.center = half;
-            block.size = CrateSize;
+            block.size = size;
         }
 
         void BuildItem(Look look, LootNet n, PlayerAvatar local)

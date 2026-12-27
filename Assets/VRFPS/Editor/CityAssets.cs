@@ -145,6 +145,7 @@ namespace VRFPS.EditorTools
             StreetCameraBuilder.Build();
             StreetSpeakerBuilder.Build();
             CassetteBuilder.Build();
+            CrateKitBuilder.Build();
             BirdBuilder.Build();
             return city;
         }

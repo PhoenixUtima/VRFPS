@@ -59,7 +59,7 @@ namespace VRFPS.Core
         {
             LootItem.Of(WeaponId.Rifle), LootItem.Of(AmmoType.Rifle556), LootItem.Of(Optic.RedDot), LootItem.Of(WeaponId.Shotgun), LootItem.Of(AmmoType.Shell12), LootItem.Of(Optic.Holo),
             LootItem.Of(WeaponId.Sniper), LootItem.Of(AmmoType.Sniper308), LootItem.Of(Optic.Scope4x), LootItem.Of(WeaponId.Smg), LootItem.Of(AmmoType.Smg9), LootItem.Of(Optic.Suppressor), LootItem.Of(Optic.Flashlight), LootItem.Of(Optic.Laser), LootItem.Of(AmmoType.Pistol9),
-            LootItem.Of(GrenadeKind.Frag), LootItem.Of(GrenadeKind.Smoke), LootItem.Of(CareKind.Bandage), LootItem.Of(CareKind.Plate), LootItem.PlankPile,
+            LootItem.Of(GrenadeKind.Frag), LootItem.Of(GrenadeKind.Smoke), LootItem.PlankPile, LootItem.Of(CareKind.Bandage), LootItem.Of(CareKind.Plate), // les planches loin des armes : deux longues caisses côte à côte se toucheraient
         };
 
         /// <summary>Voitures où une arme attend sur la banquette : une sur trois, six au plus.</summary>

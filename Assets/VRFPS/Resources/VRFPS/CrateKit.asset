@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 678e61a3f2344fc4fb91cbef1439796d, type: 3}
+  m_Name: CrateKit
+  m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Urban.CrateKit
+  Long: {fileID: 4300000, guid: 35a931fbd16464c4ab608081028e0bd6, type: 2}
+  Short: {fileID: 4300000, guid: d76ab978ee9139941bc037ee5cccf913, type: 2}
+  Look: {fileID: 2100000, guid: a0a1fabe432f761419aafad50fba479a, type: 2}
+  Words: {fileID: 2100000, guid: 930070af96672764baaea3e1acf6522d, type: 2}

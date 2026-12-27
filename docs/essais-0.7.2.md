@@ -23,6 +23,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 18. **Fin de manche** : le tableau.
 19. **Buts en fumée** : drapeau, base, zone et prochain cercle n'ont plus de texte. Les trouve-t-on facilement, de nuit et dans le brouillard aussi ?
 20. **Blessé** : l'image se trouble et chauffe. Trop fort pour riposter ?
+21. **Caisses** : ouvertes, l'arme couchée dedans, son nom devant et un trait de la couleur du calibre. Prendre l'arme reste-t-il facile, au casque aussi ?
 
 ## Téléphone
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.
