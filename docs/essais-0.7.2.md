@@ -42,6 +42,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 37. **Télévision de l'accueil** (0.7.4f) : seule lumière de la pièce quand on la regarde. Assez sombre, trop sombre ? Au casque, le fondu gêne-t-il ?
 38. **Lumière du magasin** (0.7.4g) : comptoir et établi bien éclairés à chaque passage, même quand il fait nuit à l'accueil ? Est-ce bien ce qui te gênait ?
 39. **Feuille du camp** (0.7.4h) : au casque, le laser touche-t-il bien les colonnes et le tampon ? À plusieurs, les noms et « prêts » suivent-ils ? Sur téléphone, assez gros ?
+40. Dans une ville, regarde les voitures garées : couleurs ternies, plus ou moins rouillées, les plus abîmées posées bas et sans vitres sur les côtés. Rien ne doit flotter ni s'enfoncer dans la route.
 
 ## Téléphone
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.

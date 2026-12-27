@@ -650,7 +650,10 @@ namespace VRFPS.Core
         }
 
         /// <summary>Modèles de voiture et de camionnette, et peintures : dessinés par l'éditeur (CarMeshes).</summary>
-        public const int CarModels = 3, VanModels = 2, CarPaints = 7;
+        public const int CarModels = 3, VanModels = 2, CarPaints = 12;
+
+        /// <summary>Stade de chaque peinture : 0 ternie, 1 des points de rouille, 2 rouillée, pneus à plat, 3 mangée, des vitres en moins.</summary>
+        public static readonly byte[] CarStages = { 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3 };
 
         /// <summary>Aspect d'un véhicule, le même chez tous : modèle, peinture ; −1 : brûlé.</summary>
         public static (int model, int paint) CarLook(CityProp p)

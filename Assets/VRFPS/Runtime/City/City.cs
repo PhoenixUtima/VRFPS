@@ -365,7 +365,8 @@ namespace VRFPS.Urban
             var (model, paint) = CityDetail.CarLook(p);
             model += p.Kind == PropKind.Van ? CityDetail.CarModels : 0;
             var go = Instantiate(Cars[model], _root);
-            go.transform.localPosition = at;
+            int stage = paint < 0 ? 4 : CityDetail.CarStages[paint];
+            go.transform.localPosition = at - turn * Vector3.up * (stage < 2 ? 0f : stage < 3 ? 0.03f : 0.055f); // pneus à plat : elle repose sur ses jantes
             go.transform.localRotation = turn;
             // Les vitres : dessinées à part, et une collision chacune qui n'arrête que les corps.
             var glass = CarShape.Glass(p);
@@ -373,7 +374,7 @@ namespace VRFPS.Urban
             {
                 var look = go.transform.Find("Vitre " + k);
                 var drawn = look ? look.GetComponent<MeshRenderer>() : null;
-                if (drawn && paint < 0) drawn.enabled = false; // brûlée : plus de vitres
+                if (drawn && (stage > 3 || stage == 3 && k > 0)) drawn.enabled = false; // brûlée : plus de vitres ; mangée : le pare-brise seul
                 if (glass[k].size == Vector3.zero) continue;
                 var body = new GameObject("Vitre") { layer = 2 };
                 body.transform.SetParent(go.transform, false);
@@ -381,7 +382,7 @@ namespace VRFPS.Urban
                 body.AddComponent<BoxCollider>().size = glass[k].size;
                 var pane = body.AddComponent<CarPane>();
                 pane.Index = number * CarShape.Panes + k;
-                pane.Look = drawn;
+                pane.Look = drawn && drawn.enabled ? drawn : null; // déjà partie : rien à briser, rien à remettre
                 pane.Size = new Vector2(k < 2 ? glass[k].size.z : glass[k].size.x, glass[k].size.y);
                 if (glazier) glazier.AddCar(pane);
             }

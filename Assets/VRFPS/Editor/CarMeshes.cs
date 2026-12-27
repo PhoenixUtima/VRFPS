@@ -24,7 +24,36 @@ namespace VRFPS.EditorTools
             new Color(0.10f, 0.17f, 0.12f), new Color(0.05f, 0.05f, 0.055f), new Color(0.5f, 0.38f, 0.2f),
         };
 
-        static Material PaintOf(int i) => Weathered("CarPaint" + i, Paints[i], 0.74f);
+        static Material PaintOf(int i) => Weathered("CarPaint" + i, Paints[i % Paints.Length], 0.74f);
+
+        /// <summary>Teintes passées des voitures abandonnées, dans l'ordre de <see cref="CityDetail.CarStages"/> (choix 14 du joueur : modèles, teintes et rouilles mélangés).</summary>
+        static readonly Color[] Faded =
+        {
+            new Color(0.34f, 0.41f, 0.38f), new Color(0.33f, 0.37f, 0.38f), new Color(0.54f, 0.33f, 0.30f), new Color(0.72f, 0.62f, 0.41f), new Color(0.76f, 0.76f, 0.75f),
+            new Color(0.29f, 0.29f, 0.30f), new Color(0.40f, 0.43f, 0.36f), new Color(0.76f, 0.76f, 0.75f), new Color(0.47f, 0.55f, 0.61f), new Color(0.55f, 0.51f, 0.44f),
+            new Color(0.54f, 0.33f, 0.30f), new Color(0.72f, 0.62f, 0.41f),
+        };
+        /// <summary>Poussière et rouille de chaque stade (tools/voitures/rouille.py).</summary>
+        static readonly Vector2[] Stages = { new Vector2(0.20f, -2f), new Vector2(0.24f, -1.35f), new Vector2(0.28f, -0.80f), new Vector2(0.44f, -0.15f) };
+
+        static Material Abandoned(string model, int look)
+        {
+            var (color, normal, mask) = BlenderModels.Set("Voiture_" + model);
+            var m = Materials.WithShader($"Cuit_Voiture_{model}_etat{look}", "VRFPS/CarBody");
+            var stage = Stages[CityDetail.CarStages[look]];
+            m.SetTexture("_BaseMap", color);
+            m.SetTexture("_BumpMap", normal);
+            m.SetTexture("_MetallicGlossMap", mask);
+            m.SetTexture("_RustMap", AssetDatabase.LoadAssetAtPath<Texture2D>(ProceduralTextures.Dir + "/Ville/Rouille.png"));
+            m.SetColor("_BaseColor", Faded[look]);
+            m.SetFloat("_DetailAlbedoMapScale", stage.x);
+            m.SetFloat("_DetailNormalMapScale", stage.y);
+            m.SetFloat("_ClearCoatMask", Mathf.Repeat(look * 0.381f, 1f)); // jamais les mêmes taches
+            m.SetFloat("_ClearCoatSmoothness", Mathf.Repeat(look * 0.273f, 1f));
+            m.enableInstancing = true;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
 
         internal static Material Weathered(string name, Color color, float smoothness)
         {
@@ -49,7 +78,7 @@ namespace VRFPS.EditorTools
             for (int m = 0; m < names.Length; m++)
             {
                 bool made = BlenderModels.Has($"{MeshDir}/{names[m]}.asset");
-                for (int i = 0; i < CityDetail.CarPaints; i++) city.CarPaints[m * CityDetail.CarPaints + i] = made ? BlenderModels.Tinted("Voiture_" + names[m], "peinture" + i, Paints[i]) : PaintOf(i);
+                for (int i = 0; i < CityDetail.CarPaints; i++) city.CarPaints[m * CityDetail.CarPaints + i] = made ? Abandoned(names[m], i) : PaintOf(i);
                 city.Burnt[m] = made ? BlenderModels.Coat("Voiture_" + names[m], "_brule") : burnt;
             }
             var mats = new[]
@@ -71,7 +100,7 @@ namespace VRFPS.EditorTools
                 if (!BlenderModels.TryLoad($"{MeshDir}/{file}.asset", out var mesh, out var own)) return;
                 shown.Add(CityMesher.Show(part, go.transform, mesh, look ? look : own).GetComponent<Renderer>());
             }
-            Part("Caisse", name, BlenderModels.Tinted("Voiture_" + name, "peinture0", Paints[0]));
+            Part("Caisse", name, Abandoned(name, 0));
             Part("Reste", name + "_reste", null);
             for (int i = 0; i < CarShape.Panes; i++) Part("Vitre " + i, $"{name}_vitre{i}", CityAssets.CarGlass());
             var lod = go.AddComponent<LODGroup>();

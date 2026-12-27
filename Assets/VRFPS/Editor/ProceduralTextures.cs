@@ -643,6 +643,17 @@ namespace VRFPS.EditorTools
                 return;
             }
             ti.mipmapEnabled = true;
+            if (assetPath.StartsWith(ProceduralTextures.Dir + "/Ville/Rouille"))
+            {
+                // Des nombres, pas des couleurs ; se répète.
+                ti.sRGBTexture = false;
+                ti.wrapMode = TextureWrapMode.Repeat;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.anisoLevel = 4;
+                ti.maxTextureSize = 1024;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                return;
+            }
             if (assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/FeuilleCamp"))
             {
                 // Une photo, et à part, dans sa transparence, l'usure de l'encre : les couleurs restent telles quelles.
