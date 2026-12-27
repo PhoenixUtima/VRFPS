@@ -36,7 +36,7 @@ namespace VRFPS.Sights
                 var target = frame.Get<UniversalResourceData>();
                 var how = RenderingUtils.CreateDrawingSettings(Tags, rendering, frame.Get<UniversalCameraData>(), frame.Get<UniversalLightData>(), SortingCriteria.CommonOpaque);
                 how.overrideShader = Heat;
-                using var builder = graph.AddRasterRenderPass<Data>("Heat Glass", out var data);
+                using var builder = graph.AddRasterRenderPass<Data>("Heat Glass", out var data, "HeatGlass", 0); // nom écrit : sinon le chemin du dossier de travail part dans l'appli
                 data.List = graph.CreateRendererList(new RendererListParams(rendering.cullResults, how, new FilteringSettings(new RenderQueueRange(HeatModel.GlassQueue, HeatModel.GlassQueue))));
                 builder.UseRendererList(data.List);
                 builder.SetRenderAttachment(target.activeColorTexture, 0);
