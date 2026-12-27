@@ -33,6 +33,8 @@ namespace VRFPS.Range
         public static TimeOfDay Current { get; private set; }
         public DayPreset Applied { get; private set; }
         public float Darkness { get; private set; }
+        /// <summary>Ce que l'heure et le temps retirent aux couleurs, en plus du rendu de la caméra (points de saturation).</summary>
+        public float Muted { get; private set; }
 
         readonly NetworkVariable<byte> _net = new NetworkVariable<byte>((byte)SunMath.Default,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -52,11 +54,17 @@ namespace VRFPS.Range
         ColorAdjustments _colorAdjust;
         bool _volumeReady;
 
-        void OnEnable() => Current = this;
+        void OnEnable()
+        {
+            Current = this;
+            if (_hasApplied) Shader.SetGlobalFloat(SkyGreyId, Muted / 50f);
+        }
 
         void OnDisable()
         {
-            if (Current == this) Current = null;
+            if (Current != this) return;
+            Current = null;
+            Shader.SetGlobalFloat(SkyGreyId, 0f); // la planque garde ses ciels
         }
 
         public override void OnNetworkSpawn()
@@ -97,7 +105,9 @@ namespace VRFPS.Range
 
             if ((int)preset < Skies.Length && Skies[(int)preset]) RenderSettings.skybox = Weather == WeatherKind.Clear ? Skies[(int)preset] : Overcast(Skies[(int)preset], s);
             else ApplySky(s);
-            ApplyExposure(s.PostExposure);
+            ApplyExposure(s.PostExposure, s.Muted);
+            Muted = s.Muted;
+            Shader.SetGlobalFloat(SkyGreyId, s.Muted / 50f);
             if (Floodlights && Floodlights.activeSelf != s.FloodLights) Floodlights.SetActive(s.FloodLights);
             Shader.SetGlobalFloat(DarknessId, s.Darkness);
             Darkness = s.Darkness;
@@ -113,6 +123,12 @@ namespace VRFPS.Range
             {
                 Probe.RenderProbe();
                 _probeRendered = true;
+                // Ce qui est dessiné par paquets (poteaux, vitres, mobilier) ne prend pas la sonde mais le reflet général, qui restait celui de 17 h : la nuit, le métal brillait.
+                if (Probe.texture)
+                {
+                    RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+                    RenderSettings.customReflectionTexture = Probe.texture;
+                }
             }
         }
 
@@ -128,7 +144,7 @@ namespace VRFPS.Range
             RenderSettings.fogEndDistance = f.y;
         }
 
-        static readonly int HazeId = Shader.PropertyToID("_Haze");
+        static readonly int SkyGreyId = Shader.PropertyToID("_VRFPS_SkyGrey"), HazeId = Shader.PropertyToID("_Haze");
 
         /// <summary>Ciel bouché : la photo disparaît presque toute dans la brume.</summary>
         Material Overcast(Material sky, SkyState s)
@@ -189,7 +205,7 @@ namespace VRFPS.Range
         }
 
         /// <summary>Exposition du post-traitement, sur une copie du profil (Volume.profile en crée une).</summary>
-        void ApplyExposure(float exposure)
+        void ApplyExposure(float exposure, float muted)
         {
             if (!Volume) return;
             if (!_volumeReady)
@@ -197,7 +213,9 @@ namespace VRFPS.Range
                 _volumeReady = true;
                 if (Volume.sharedProfile) Volume.profile.TryGet(out _colorAdjust);
             }
-            if (_colorAdjust) _colorAdjust.postExposure.Override(exposure);
+            if (!_colorAdjust) return;
+            _colorAdjust.postExposure.Override(exposure);
+            _colorAdjust.saturation.Override(-12f - muted);
         }
 
         public override void OnDestroy()

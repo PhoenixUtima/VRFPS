@@ -29,6 +29,8 @@ namespace VRFPS.Desktop
         /// <summary>Trouble du blessé, 0 à 1.</summary>
         public float Pain => _hurt ? _hurt.weight : 0f;
 
+        ColorAdjustments _color;
+
         void Awake()
         {
             bool phone = Application.isMobilePlatform;
@@ -45,7 +47,7 @@ namespace VRFPS.Desktop
             var corners = _profile.Add<Vignette>();
             corners.intensity.Override(0.32f);
             corners.smoothness.Override(0.38f);
-            var color = _profile.Add<ColorAdjustments>(); // l'exposition reste celle de l'heure (TimeOfDay)
+            var color = _color = _profile.Add<ColorAdjustments>(); // l'exposition reste celle de l'heure (TimeOfDay)
             color.saturation.Override(-24f);
             color.contrast.Override(8f);
             color.colorFilter.Override(new Color(0.96f, 1f, 0.985f));
@@ -112,6 +114,8 @@ namespace VRFPS.Desktop
         {
             bool on = Preferences.Film && Player && (!Player.Pointing || Player.Riding) && !UI.LoadingScreen.Covering; // l'écran de chargement reste droit
             Set(_volume, Mathf.MoveTowards(_volume.weight, on ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds));
+            float grey = -24f - (Range.TimeOfDay.Current ? Range.TimeOfDay.Current.Muted : 0f);
+            if (_color.saturation.value != grey) _color.saturation.Override(grey);
             if (!_health && PlayerAvatar.Local) _health = PlayerAvatar.Local.GetComponent<PlayerHealth>();
             float pain = _health && !_health.Out ? HeartRules.Blur(_health.Health / Vitality.Max) : 0f; // à terre, l'image du mort a le sien
             _pain = Mathf.MoveTowards(_pain, pain, Time.unscaledDeltaTime / (pain > _pain ? 0.3f : 1.2f));

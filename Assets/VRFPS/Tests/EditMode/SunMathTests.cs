@@ -28,14 +28,14 @@ namespace VRFPS.Tests
             Assert.AreEqual(6, All.Length, "aube, midi, 17 h, crépuscule, pleine lune, nuit noire");
         }
 
-        /// <summary>Non-régression : 17 h = la lumière d'avant l'heure de la journée, à l'identique.</summary>
+        /// <summary>Image de référence : le soleil de 17 h, pâli le 2026-12-27 (choix du joueur : pas de lumière dorée).</summary>
         [Test]
         public void Afternoon_IsTheReferencePicture()
         {
             var s = SunMath.Get(DayPreset.Afternoon);
             Assert.Less(Quaternion.Angle(Quaternion.Euler(17f, 55f, 0f), s.LightRotation), 0.01f, "soleil bas, arrière gauche");
-            SameColor(new Color(1f, 0.82f, 0.62f), s.LightColor, "soleil");
-            Assert.AreEqual(1.9f, s.LightIntensity, 1e-4f);
+            SameColor(new Color(1f, 0.88f, 0.74f), s.LightColor, "soleil");
+            Assert.AreEqual(1.65f, s.LightIntensity, 1e-4f);
             Assert.IsTrue(s.Shadows);
             Assert.AreEqual(0.86f, s.ShadowStrength, 1e-4f);
             Assert.IsFalse(s.IsMoon);
@@ -45,8 +45,14 @@ namespace VRFPS.Tests
             SameColor(new Color(0.66f, 0.65f, 0.60f), s.FogColor, "brouillard");
             Assert.AreEqual(1.2f, s.SkyExposure, 1e-4f);
             Assert.IsTrue(s.SunDisk);
-            Assert.AreEqual(0.1f, s.PostExposure, 1e-4f);
+            Assert.AreEqual(0.02f, s.PostExposure, 1e-4f);
             Assert.IsFalse(s.FloodLights);
+        }
+
+        [Test]
+        public void Colours_AreMutedAtEveryHour()
+        {
+            foreach (var p in All) Assert.That(SunMath.Get(p).Muted, Is.InRange(10f, 40f), p.ToString());
         }
 
         [Test]

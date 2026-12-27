@@ -40,10 +40,14 @@ namespace VRFPS.Desktop
             {
                 _volume.weight = Mathf.MoveTowards(_volume.weight, Level == 0 ? 0f : 1f, Time.unscaledDeltaTime * 4f);
                 _volume.enabled = _volume.weight > 0f;
+                float grey = (_made == 2 ? -24f : -14f) - (Range.TimeOfDay.Current ? Range.TimeOfDay.Current.Muted : 0f);
+                if (_color && _color.saturation.value != grey) _color.saturation.Override(grey);
             }
             if (Level == 2 && !_rain && !Always) _rain = gameObject.AddComponent<LensRain>();
             else if (Level != 2 && _rain) { Destroy(_rain); _rain = null; }
         }
+
+        ColorAdjustments _color;
 
         void Make(int level)
         {
@@ -58,7 +62,7 @@ namespace VRFPS.Desktop
             var corners = _profile.Add<Vignette>();
             corners.intensity.Override(full ? 0.34f : 0.2f);
             corners.smoothness.Override(0.45f);
-            var color = _profile.Add<ColorAdjustments>();
+            var color = _color = _profile.Add<ColorAdjustments>();
             color.saturation.Override(full ? -24f : -14f);
             color.contrast.Override(full ? 8f : 5f);
             color.colorFilter.Override(new Color(0.96f, 1f, 0.985f));

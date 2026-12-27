@@ -32,6 +32,7 @@ Shader "VRFPS/SkyPhoto"
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 dir : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
 
+            float _VRFPS_SkyGrey; // 0 : la photo telle quelle
             float4 _VRFPS_Clouds; // vent (xy), vitesse des nuages (z), 0 : ciel immobile
 
             float3 Photo(float3 d)
@@ -69,6 +70,9 @@ Shader "VRFPS/SkyPhoto"
                 }
                 else c = Photo(d);
                 c *= _Exposure * _Tint.rgb;
+                c = lerp(c, dot(c, float3(0.3, 0.59, 0.11)) * float3(0.94, 1.0, 1.05), _VRFPS_SkyGrey);
+                // Vu par la sonde de reflets (image carrée de 90 degrés), le soleil est plafonné : il piquait de points blancs chaque arête peinte.
+                if (abs(unity_CameraProjection._m00) > 0.999 && abs(unity_CameraProjection._m00) < 1.001 && abs(abs(unity_CameraProjection._m11) - 1.0) < 0.001) c = min(c, 1.6);
                 float haze = 1.0 - smoothstep(0.0, max(_Haze, 1e-3), d.y);
                 return half4(lerp(c, unity_FogColor.rgb, haze * haze), 1);
             }

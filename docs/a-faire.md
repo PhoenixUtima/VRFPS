@@ -320,6 +320,7 @@ Demandes du 2026-12-26 :
   - **Validés, à coder** : 1, 16 et 17 (lumière selon l'heure : ville, campagne, stand) ; 7 (chargement sur la télévision) ; 8 (menu du casque, **version B, recul vers le poste**) ; 12 (rues) ; 18 (caisses d'armes) ; 19 (affiches, certaines éclairées) ; 20 (équilibre des tenues, à mesurer dans le jeu avant de changer les teintes) ; 21 (usure des armes) ; 24 (radio) ; 31 (comptoir) ; 32 (établi) ; 33, bras robotique seulement.
   - **FAIT** : 24, radio (0.7.3c) : la touche enfoncée s'éclaire puis s'éteint, « Rejoindre » cligne deux fois puis reste allumé pendant l'appel.
   - **FAIT** : 7, chargement sur la télévision (0.7.3d) : pièce photographiée avec le même meuble et la même brique, film de la ville choisie ou une de ses parties, mur éclairé par l'image, conseils à la place du but. Pas encore vu au casque ni au téléphone.
+  - **FAIT** : 1, 16, 17, lumière selon l'heure (0.7.3e) : couleurs éteintes à toutes les heures et par tous les temps, soleil de 17 h pâli, ciel moins bleu ; la nuit les poteaux et les vitres ne reflètent plus un ciel de plein jour ; au stand, les lampes au-dessus des tables s'allument dès le soir.
   - **29, porte : celle d'origine, ne rien changer.**
   - **À confirmer par lui** : rails, chaînes et pinces de la penderie. Il n'a cité que le bras : **pas encore validés**.
   - **Refaits, troisième tour, attendre son accord avant de coder** (`visuels-3e-tour.pptx`, `mouvements-3.mp4`) : 5, 6, 9, 11, 14, 23, 25, 26, 28, 30, et l'éclairage de la tenue du 33.

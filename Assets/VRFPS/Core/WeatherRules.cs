@@ -53,6 +53,7 @@ namespace VRFPS.Core
             s.LightIntensity *= sun;
             s.ShadowStrength *= 0.55f;
             s.SunDisk = false;
+            s.Muted = Mathf.Max(s.Muted, k == WeatherKind.Rain ? 28f : 32f);
             s.AmbientSky = Cool(s.AmbientSky, dim * 1.6f); // sans soleil, c'est tout le ciel qui éclaire le sol
             s.AmbientEquator = Cool(s.AmbientEquator, dim * 1.2f);
             s.AmbientGround = Cool(s.AmbientGround, dim);
