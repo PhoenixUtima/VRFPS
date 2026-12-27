@@ -121,6 +121,7 @@ namespace VRFPS.UI
             Model.Touch = TouchControls.Wanted;
             Model.Newcomer = !Training.Known;
             StartCoroutine(ReadTapes());
+            Model.CanMakeIcon = DesktopIcon.Look(out _askIcon);
             Model.Installed = Application.version;
             Model.KeyName = i => KeyMap.NameOf((GameKey)i);
             Model.KeyCode = i => KeyMap.Now[(GameKey)i];
@@ -569,6 +570,12 @@ namespace VRFPS.UI
             if (_pop < 1f) Pop(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
             if (Model.Version != _shown && _placed) Show();
             if (!Ready || TouchEditor.Open) return;
+            if (_askIcon && Model.Page == StartPage.Home && _glide >= 1f && _walk == null)
+            {
+                _askIcon = false;
+                DesktopIcon.Asked();
+                Model.AskIcon();
+            }
             bool heard = Listen();
             HoldSlider();
             int hover = -1;
@@ -658,6 +665,7 @@ namespace VRFPS.UI
 
         bool ShowsTelevision(Vector3 from, Vector3 way) => Television && Model.Page == StartPage.Home && Television.Pointed(from, way);
 
+        bool _askIcon;
         CassetteDeck _deck;
         /// <summary>Allume la télévision, comme d'un clic dessus.</summary>
         public void OpenTelevision() => TurnOn();
@@ -752,6 +760,13 @@ namespace VRFPS.UI
                     if (Model.Page == StartPage.Create && Sheet) StartCoroutine(StampThenPlay());
                     else Play(new MatchRequest { Setup = Model.Setup });
                     break;
+                case StartOrder.MakeIcon:
+                {
+                    bool made = DesktopIcon.Make();
+                    Model.CanMakeIcon = !made;
+                    Model.ShowMessage(made ? "L'icône VRFPS est sur le bureau." : "Windows n'a pas voulu créer l'icône.", "Icône du bureau", false);
+                    break;
+                }
                 case StartOrder.Analyse:
                     if (_deck) _deck.Analyse(); else Model.ReelEnds("");
                     break;

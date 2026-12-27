@@ -28,12 +28,16 @@ Name: "bureau"; Description: "{cm:CreateDesktopIcon}"
 [InstallDelete]
 ; Une mise a jour repart de zero : pas de fichier d'une ancienne version.
 Type: filesandordirs; Name: "{app}\VRFPS_Data"
+; Les deux icones d'avant.
+Type: files; Name: "{group}\VRFPS (casque VR).lnk"
+Type: files; Name: "{group}\VRFPS (clavier-souris).lnk"
+Type: files; Name: "{userdesktop}\VRFPS (casque VR).lnk"
+Type: files; Name: "{userdesktop}\VRFPS (clavier-souris).lnk"
 
 [Files]
 Source: "{#Jeu}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{group}\VRFPS (casque VR)"; Filename: "{app}\VRFPS.exe"
-Name: "{group}\VRFPS (clavier-souris)"; Filename: "{app}\VRFPS.exe"; Parameters: "-clavier -menu"
-Name: "{userdesktop}\VRFPS (casque VR)"; Filename: "{app}\VRFPS.exe"; Tasks: bureau
-Name: "{userdesktop}\VRFPS (clavier-souris)"; Filename: "{app}\VRFPS.exe"; Parameters: "-clavier -menu"; Tasks: bureau
+; Une seule : casque ou clavier se choisit dans le jeu.
+Name: "{group}\VRFPS"; Filename: "{app}\VRFPS.exe"
+Name: "{userdesktop}\VRFPS"; Filename: "{app}\VRFPS.exe"; Tasks: bureau

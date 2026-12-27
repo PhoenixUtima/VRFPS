@@ -3,7 +3,7 @@
 #   tools/publier-github.sh           prépare et vérifie seulement
 #   tools/publier-github.sh --envoyer prépare, vérifie, puis envoie
 # Retiré de toute l'histoire : adresse mail (remplacée par celle, anonyme, de GitHub), nom du compte Windows,
-# liens des sessions Claude, fichiers __pycache__, docs/preparation (l'histoire du jeu, à ne dévoiler à personne). Même entrée = mêmes commits : les envois suivants s'ajoutent.
+# liens des sessions Claude, fichiers __pycache__, docs/preparation et tools/voix (l'histoire du jeu, à ne dévoiler à personne). Même entrée = mêmes commits : les envois suivants s'ajoutent.
 set -euo pipefail
 DEPOT="${DEPOT:-VRFPS}"; BRANCHE="${BRANCHE:-master}"
 racine=$(git rev-parse --show-toplevel)
@@ -21,7 +21,7 @@ printf 'regex:(?m)^Claude-Session:.*\\n?==>\n%s==>%s\n%s==>utilisateur\n' "$mail
 cd "$tmp/copie.git"
 uvx --quiet --from git-filter-repo git-filter-repo --quiet --force --mailmap "$(cygpath -m "$tmp/mailmap")" \
   --replace-text "$(cygpath -m "$tmp/textes")" --replace-message "$(cygpath -m "$tmp/messages")" \
-  --invert-paths --path-glob '*__pycache__*' --path-glob 'docs/preparation/*'
+  --invert-paths --path-glob '*__pycache__*' --path-glob 'docs/preparation/*' --path-glob 'tools/voix/*'
 
 # Contrôle : tous les objets (fichiers de toutes les versions, messages, auteurs), binaires compris.
 git cat-file --batch-all-objects --batch --buffer > "$tmp/objets"

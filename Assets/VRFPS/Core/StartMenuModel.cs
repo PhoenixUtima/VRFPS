@@ -3,13 +3,13 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit, Mirror, Bench, Counter, Tapes }
+    public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit, Mirror, Bench, Counter, Tapes, Icon }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training, Dress, Camp, Tape, PlayTape, StopTape, SkipTape, PauseTape, TapeShelf, Reel, ReelPage, Analyse, Accept, Refuse, StopReel }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training, Dress, Camp, Tape, PlayTape, StopTape, SkipTape, PauseTape, TapeShelf, Reel, ReelPage, Analyse, Accept, Refuse, StopReel, MakeIcon }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
-    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Training, Analyse, StopReel }
+    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Training, Analyse, StopReel, MakeIcon }
 
     /// <summary>Un texte ou un bouton du panneau (m, panneau centré sur zéro).</summary>
     public readonly struct StartItem
@@ -378,7 +378,7 @@ namespace VRFPS.Core
             // Attente et message s'affichent là où l'on est : au milieu d'une plaque, ou à gauche à l'accueil.
             // Au casque, quitter et mettre à jour restent à l'accueil : leurs places sont dans le dos.
             bool behind = page == StartPage.Update || page == StartPage.Quit;
-            if (page == StartPage.Home || page == StartPage.Gate || behind && InHeadset) _middle = -0.28f;
+            if (page == StartPage.Home || page == StartPage.Icon || page == StartPage.Gate || behind && InHeadset) _middle = -0.28f;
             else if (page != StartPage.Busy && page != StartPage.Message) _middle = 0f;
             bool stays = page == StartPage.Busy || page == StartPage.Message;
             if (!stays) (_terminal, Receiving, Heading) = (page == StartPage.Update && !InHeadset, false, "");
@@ -391,6 +391,11 @@ namespace VRFPS.Core
             Listening = -1;
             Layout();
         }
+
+        /// <summary>PC : pas encore d'icône de ce jeu sur le bureau, on peut en faire une (bouton des réglages).</summary>
+        public bool CanMakeIcon;
+        /// <summary>La question du premier lancement.</summary>
+        public void AskIcon() => Go(StartPage.Icon);
 
         public void ShowBusy(string text, string heading = "Un instant") { (Text, Heading, Receiving) = (text, heading, false); Go(StartPage.Busy); }
         /// <summary>La radio appelle ce code ; elle est reliée ; elle dit pourquoi elle n'a pas pu.</summary>
@@ -506,6 +511,7 @@ namespace VRFPS.Core
                 case StartAction.OpenSettings: Go(StartPage.Settings); break;
                 case StartAction.OpenUpdate: Go(StartPage.Update); break;
                 case StartAction.OpenQuit: Go(StartPage.Quit); break;
+                case StartAction.MakeIcon: return StartOrder.MakeIcon;
                 case StartAction.OpenControls:
                     if (Touch) return StartOrder.TouchKeys; // au doigt : les boutons se déplacent, sur l'image elle-même
                     Go(StartPage.Controls);
@@ -635,6 +641,11 @@ namespace VRFPS.Core
                     Note("Quitter le jeu ?", 0.14f, 0.7f);
                     Line(StartAction.Quit, "Quitter", -0.06f);
                     Line(StartAction.Back, "Rester", -0.23f);
+                    break;
+                case StartPage.Icon:
+                    Note("Ajouter une icône VRFPS\nsur le bureau ?", 0.14f, 0.55f);
+                    Line(StartAction.MakeIcon, "Oui", -0.06f);
+                    Line(StartAction.Back, "Non", -0.23f);
                     break;
                 case StartPage.Create: LayoutCreate(); break;
                 case StartPage.Mirror: case StartPage.Bench: case StartPage.Counter: LayoutShop(); break;
@@ -827,9 +838,8 @@ namespace VRFPS.Core
                     At(action, "", BoardPanel.Lever, y, 138f, high, index, false, can); // le levier : vers l'autre côté
                 }
             }
-            bool keys = !InHeadset;
-            At(StartAction.Back, "Retour", keys ? 562f : BoardPanel.MiddleX, 741f, 382f, 74f, 0);
-            if (keys) At(StartAction.OpenControls, Touch ? "Boutons" : "Touches", 1023f, 741f, 382f, 74f, 0);
+            var feet = BoardPanel.Feet(InHeadset, Touch, CanMakeIcon);
+            foreach (var (action, word, x) in feet) At(action, char.ToUpper(word[0]) + word.Substring(1).ToLower(), x, 741f, BoardPanel.FootWide(feet.Count), 74f, 0);
         }
 
         /// <summary>Choix en place sur cette ligne, compté de gauche à droite.</summary>

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using UnityEngine;
 
@@ -17,11 +18,11 @@ namespace VRFPS.Core
         /// <summary>Course des curseurs (pixels) ; colonne des voyants de gauche et de droite, des leviers et des afficheurs.</summary>
         public const float TrackLeft = 672f, TrackWide = 500f, LampLeft = 876f, LampRight = 1062f, Lever = 969f, Readout = 1262f;
 
-        // Mots gravés, dans l'ordre de leur planche : tools/menu_reglages.py les lit ici. Les quatre derniers sont grands.
+        // Mots gravés, dans l'ordre de leur planche : tools/menu_reglages.py les lit ici. Les cinq derniers sont grands.
         public static readonly string[] Words =
         {
             "VOLUME", "VITESSE DE LA SOURIS", "IMAGE", "ÉCRAN", "VUE EN MARCHANT", "RENDU", "CAMÉRA", "ON JOUE", "LÉGÈRE", "ÉQUILIBRÉE", "BELLE", "PLEIN ÉCRAN", "FENÊTRE", "VIVANTE",
-            "STABLE", "NET", "AU CASQUE", "AU CLAVIER", "LÉGER", "COMPLET", "RETOUR", "TOUCHES", "BOUTONS", "RÉGLAGES",
+            "STABLE", "NET", "AU CASQUE", "AU CLAVIER", "LÉGER", "COMPLET", "RETOUR", "TOUCHES", "BOUTONS", "RÉGLAGES", "ICÔNE",
         };
         public const int Large = 20;
 
@@ -30,6 +31,20 @@ namespace VRFPS.Core
         static readonly BoardRow[] s_touch = { BoardRow.Volume, BoardRow.Steady, BoardRow.Film };
 
         public static BoardRow[] Rows(bool headset, bool touch) => touch ? s_touch : headset ? s_headset : s_screen;
+
+        /// <summary>Largeur d'un grand bouton ; à trois, ils sont plus étroits.</summary>
+        public static float FootWide(int count) => count == 3 ? 290f : 382f;
+
+        /// <summary>Grands boutons du bas, au milieu de la page. <paramref name="icon"/> : proposer l'icône du bureau.</summary>
+        public static List<(StartAction action, string word, float x)> Feet(bool headset, bool touch, bool icon)
+        {
+            var all = new List<(StartAction, string, float)> { (StartAction.Back, "RETOUR", 0f) };
+            if (!headset) all.Add((StartAction.OpenControls, touch ? "BOUTONS" : "TOUCHES", 0f));
+            if (icon) all.Add((StartAction.MakeIcon, "ICÔNE", 0f));
+            float step = all.Count == 3 ? 312f : 461f;
+            for (int i = 0; i < all.Count; i++) all[i] = (all[i].Item1, all[i].Item2, MiddleX + 1f + (i - (all.Count - 1) * 0.5f) * step);
+            return all;
+        }
 
         /// <summary>Hauteur d'une ligne (pixels). Au doigt il y en a peu : plus espacées, donc plus faciles à toucher.</summary>
         public static float RowY(int row, int rows) => 440f + (row - (rows - 1) * 0.5f) * (rows < 5 ? 104f : 68f);

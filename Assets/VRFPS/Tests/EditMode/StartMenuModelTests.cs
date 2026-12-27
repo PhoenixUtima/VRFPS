@@ -247,6 +247,28 @@ namespace VRFPS.Tests
                 foreach (var row in BoardPanel.Rows(headset, touch))
                     foreach (var word in BoardPanel.ChoicesOf(row).Select(w => w.ToUpperInvariant()).Append(BoardPanel.NameOf(row)))
                         CollectionAssert.Contains(BoardPanel.Words, word);
+            foreach (var (headset, touch, icon) in new[] { (false, false, true), (true, false, true), (false, true, false) })
+                foreach (var foot in BoardPanel.Feet(headset, touch, icon)) CollectionAssert.Contains(BoardPanel.Words, foot.word);
+        }
+
+        /// <summary>L'icône du bureau : une question à deux réponses, et un bouton dans les réglages tant qu'elle n'existe pas.</summary>
+        [Test]
+        public void Icon_IsAsked_AndStaysInTheSettings([Values] bool headset)
+        {
+            var m = new StartMenuModel { InHeadset = headset, CanMakeIcon = true };
+            m.ShowHome();
+            m.AskIcon();
+            Assert.AreEqual(2, m.Items.Count(i => i.Button));
+            Assert.AreEqual(StartOrder.None, m.Press(m.Items.ToList().FindIndex(i => i.Label == "Non")));
+            Assert.AreEqual(StartPage.Home, m.Page);
+            m.AskIcon();
+            Assert.IsTrue(m.Escape(), "Échap : non");
+            Press(m, StartAction.OpenSettings);
+            Assert.AreEqual(StartOrder.MakeIcon, m.Press(m.Items.ToList().FindIndex(i => i.Action == StartAction.MakeIcon)));
+            m.CanMakeIcon = false;
+            m.ShowHome();
+            Press(m, StartAction.OpenSettings);
+            Assert.IsFalse(m.Items.Any(i => i.Action == StartAction.MakeIcon));
         }
 
         /// <summary>Deux commandes sur la même touche : signe, raison en bas ; on est prévenu une fois en partant, jamais bloqué.</summary>

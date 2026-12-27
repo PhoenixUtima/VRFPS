@@ -34,7 +34,7 @@ namespace VRFPS.UI
         readonly List<Row> _rows = new List<Row>();
         readonly Dictionary<(StartAction, int), Key> _keys = new Dictionary<(StartAction, int), Key>();
         StartMenuModel _model;
-        (bool, bool)? _built;
+        (bool, bool, bool)? _built;
         Key _hover;
         float _near;
         bool _dirty;
@@ -45,6 +45,7 @@ namespace VRFPS.UI
 
         void OnDestroy()
         {
+            if (_narrow) Destroy(_narrow);
             _parts?.Destroy();
             _words?.Destroy();
             _glow?.Destroy();
@@ -61,15 +62,15 @@ namespace VRFPS.UI
         public void Show(StartMenuModel model, bool live)
         {
             _model = model;
-            if (_built != (model.InHeadset, model.Touch)) { Build(model.InHeadset, model.Touch); live = false; }
+            if (_built != (model.InHeadset, model.Touch, model.CanMakeIcon)) { Build(model.InHeadset, model.Touch, model.CanMakeIcon); live = false; }
             if (!live) Step(99f);
         }
 
         // ---------- Construction ----------
 
-        void Build(bool headset, bool touch)
+        void Build(bool headset, bool touch, bool icon)
         {
-            _built = (headset, touch);
+            _built = (headset, touch, icon);
             _parts ??= new PartMesh("Pièces du tableau", transform, Look, true);
             _words ??= new PartMesh("Mots du tableau", transform, Letters, false);
             _glow ??= new GlowMesh(transform, Light);
@@ -103,8 +104,23 @@ namespace VRFPS.UI
                 _parts.Add(Base, At(BoardPanel.Lever, y), Quaternion.identity);
                 row.Lever = _parts.Add(Lever, At(BoardPanel.Lever, y, 0.10f * Unit), Quaternion.identity);
             }
-            Press((StartAction.Back, 0), Big, "RETOUR", headset ? BoardPanel.MiddleX : 562f, 741f, new Vector2(382f, 74f));
-            if (!headset) Press((StartAction.OpenControls, 0), Big, touch ? "BOUTONS" : "TOUCHES", 1023f, 741f, new Vector2(382f, 74f));
+            var feet = BoardPanel.Feet(headset, touch, icon);
+            float wide = BoardPanel.FootWide(feet.Count);
+            foreach (var (action, word, x) in feet) Press((action, 0), wide < 382f ? _narrow ??= Narrower(Big, (382f - wide) * 0.5f * Px) : Big, word, x, 741f, new Vector2(wide, 74f));
+        }
+
+        Mesh _narrow;
+
+
+        /// <summary>Même pièce, raccourcie de tant de chaque côté ; ses bords gardent leur forme.</summary>
+        static Mesh Narrower(Mesh of, float by)
+        {
+            var m = Instantiate(of);
+            var v = m.vertices;
+            for (int i = 0; i < v.Length; i++) v[i].x = Mathf.Sign(v[i].x) * Mathf.Max(0f, Mathf.Abs(v[i].x) - by);
+            m.vertices = v;
+            m.RecalculateBounds();
+            return m;
         }
 
         void Slider(Row row)
