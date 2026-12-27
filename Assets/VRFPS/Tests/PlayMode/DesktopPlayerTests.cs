@@ -130,6 +130,7 @@ namespace VRFPS.Tests
             var film = _p.GetComponent<FilmLook>();
             Assert.IsTrue(film, "posé avec le joueur clavier, jamais au casque");
             yield return Wait(() => film.Weight == 1f, 2f, "rendu caméra");
+            Assert.AreEqual(0f, film.Pain, "léger tant qu'il va bien");
             yield return Do(() => _p.Slot(HolsterOf(WeaponId.Rifle)));
             _p.ReloadByHand();
             yield return Wait(() => _p.Pointing, 3f, "rechargement à la main");

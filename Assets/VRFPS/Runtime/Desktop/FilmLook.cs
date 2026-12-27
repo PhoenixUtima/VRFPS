@@ -1,6 +1,9 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using VRFPS.Combat;
+using VRFPS.Core;
+using VRFPS.Net;
 
 namespace VRFPS.Desktop
 {
@@ -9,16 +12,22 @@ namespace VRFPS.Desktop
     /// Seulement au clavier et au téléphone (posé par <see cref="DesktopPlayer"/>, qui fait aussi pencher la vue) : au casque, une image
     /// déformée donne la nausée. Le milieu de l'image ne bouge pas, la visée reste juste. S'efface quand on pointe des objets à la souris ou au
     /// doigt : ils ne seraient plus sous le pointeur. L'œil à la lunette, le décor autour s'assombrit, et devient flou sur PC.
+    /// Léger au calme ; blessé, l'image chauffe, bave et se trouble (choix 2B du joueur).
     /// </summary>
     public class FilmLook : MonoBehaviour
     {
         const float FadeSeconds = 0.25f;
         public DesktopPlayer Player;
-        Volume _volume, _scope;
-        VolumeProfile _profile, _scopeProfile;
+        Volume _volume, _scope, _hurt;
+        VolumeProfile _profile, _scopeProfile, _hurtProfile;
+        PlayerHealth _health;
+        float _pain;
 
         /// <summary>Force de l'effet, 0 à 1.</summary>
         public float Weight => _volume ? _volume.weight : 0f;
+
+        /// <summary>Trouble du blessé, 0 à 1.</summary>
+        public float Pain => _hurt ? _hurt.weight : 0f;
 
         void Awake()
         {
@@ -28,13 +37,13 @@ namespace VRFPS.Desktop
             lens.intensity.Override(-0.42f);
             lens.scale.Override(1.06f);
             var fringe = _profile.Add<ChromaticAberration>();
-            fringe.intensity.Override(phone ? 0.10f : 0.16f);
+            fringe.intensity.Override(phone ? 0.05f : 0.08f);
             var grain = _profile.Add<FilmGrain>();
             grain.type.Override(FilmGrainLookup.Medium3);
-            grain.intensity.Override(0.55f);
+            grain.intensity.Override(0.26f);
             grain.response.Override(0.6f);
             var corners = _profile.Add<Vignette>();
-            corners.intensity.Override(0.36f);
+            corners.intensity.Override(0.32f);
             corners.smoothness.Override(0.38f);
             var color = _profile.Add<ColorAdjustments>(); // l'exposition reste celle de l'heure (TimeOfDay)
             color.saturation.Override(-24f);
@@ -64,6 +73,27 @@ namespace VRFPS.Desktop
                 focus.gaussianEnd.Override(3f);
                 focus.gaussianMaxRadius.Override(1.3f);
             }
+            _hurtProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+            var split = _hurtProfile.Add<ChromaticAberration>();
+            split.intensity.Override(phone ? 0.5f : 0.8f);
+            var noise = _hurtProfile.Add<FilmGrain>();
+            noise.type.Override(FilmGrainLookup.Medium3);
+            noise.intensity.Override(0.7f);
+            noise.response.Override(0.45f);
+            var dark = _hurtProfile.Add<Vignette>(); // bords bruns, à la place du rouge du voile des blessures
+            dark.color.Override(new Color(0.10f, 0.045f, 0.02f));
+            dark.intensity.Override(0.5f);
+            dark.smoothness.Override(0.55f);
+            var warm = _hurtProfile.Add<ColorAdjustments>();
+            warm.saturation.Override(-14f);
+            warm.contrast.Override(-6f);
+            warm.colorFilter.Override(new Color(1f, 0.86f, 0.74f));
+            var glare = _hurtProfile.Add<Bloom>();
+            glare.threshold.Override(0.62f);
+            glare.intensity.Override(1.25f);
+            glare.scatter.Override(0.82f);
+            _hurt = Make("Caméra d'un blessé", _hurtProfile, 50.5f); // par-dessus le voile des blessures (PlayerHealth)
+
             _scope = Make("Œil à la lunette", _scopeProfile, 41f);
         }
 
@@ -82,6 +112,10 @@ namespace VRFPS.Desktop
         {
             bool on = Preferences.Film && Player && (!Player.Pointing || Player.Riding) && !UI.LoadingScreen.Covering; // l'écran de chargement reste droit
             Set(_volume, Mathf.MoveTowards(_volume.weight, on ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds));
+            if (!_health && PlayerAvatar.Local) _health = PlayerAvatar.Local.GetComponent<PlayerHealth>();
+            float pain = _health && !_health.Out ? HeartRules.Blur(_health.Health / Vitality.Max) : 0f; // à terre, l'image du mort a le sien
+            _pain = Mathf.MoveTowards(_pain, pain, Time.unscaledDeltaTime / (pain > _pain ? 0.3f : 1.2f));
+            Set(_hurt, _volume.weight * _pain);
             Set(_scope, _volume.weight * (Player ? Player.Scoping : 0f));
         }
 
@@ -95,6 +129,8 @@ namespace VRFPS.Desktop
         {
             if (_volume) Destroy(_volume.gameObject);
             if (_scope) Destroy(_scope.gameObject);
+            if (_hurt) Destroy(_hurt.gameObject);
+            if (_hurtProfile) Destroy(_hurtProfile);
             if (_profile) Destroy(_profile);
             if (_scopeProfile) Destroy(_scopeProfile);
         }

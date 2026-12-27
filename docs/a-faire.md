@@ -312,4 +312,4 @@ Demandes du 2026-12-26 :
   - **Tenues (20)** : en équipe, les deux camps, aucun plus visible que l'autre de loin (à mesurer) ; seul contre tous, la tenue que le joueur s'est faite. **Remplace le camp tiré au hasard en mêlée générale.**
   - **Bras robotique : accepté.** Rails, chaînes et pinces : il n'en a rien dit, donc **la penderie attend encore**.
   - **Tous les autres numéros** : idée décidée, image à refaire par la session de préparation. **Ne pas coder avant son accord sur la nouvelle image.**
-  - **À éclaircir avec lui, ne pas trancher** : le n° 5 veut « Ennemi abattu » bien visible (sans la distance), alors que l'écran épuré, qu'il garde tel quel (n° 3), l'a retiré.
+  - **« Ennemi abattu » (n° 5), tranché par lui directement le 27 décembre 2026, à coder** : message au centre de l'écran, entre deux grésillements : le premier le fait apparaître, le second le fait disparaître. Style caméscope gardé, **sans la distance**. Seule exception à l'écran épuré (n° 3), qui reste tel quel pour le reste. Grésillements assez légers pour ne pas gêner la vue.

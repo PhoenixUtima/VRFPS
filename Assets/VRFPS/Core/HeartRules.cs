@@ -12,6 +12,9 @@ namespace VRFPS.Core
         /// <summary>Mal en point : il boite.</summary>
         public static bool Limps(float health) => health < FeltUnder * Vitality.Max;
 
+        /// <summary>Trouble de l'image d'une caméra portée par un blessé, 0 à 1 : rien tant qu'un bandage n'est pas nécessaire, plein tout près de la mort.</summary>
+        public static float Blur(float health) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((0.6f - health) / 0.42f));
+
         /// <summary>Battements par minute. L'effort accélère un peu, jamais autant qu'une blessure.</summary>
         public static float Rate(float health, float effort) =>
             (health > 0.5f ? Mathf.Lerp(100f, 62f, (health - 0.5f) * 2f) : Mathf.Lerp(165f, 100f, (health - 0.1f) / 0.4f)) + 22f * Mathf.Clamp01(effort);
