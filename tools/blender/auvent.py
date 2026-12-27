@@ -96,14 +96,16 @@ X, Z = W / 2, D / 2
 ORDER = ['Vert', 'Bois', 'Noir', 'Tube', 'Beton', 'Brique', 'Enduit']
 
 
-def flaking(length, height, seed, more, place, t=0.011, step=0.055):
+def flaking(length, height, seed, more, place, t=0.011, step=0.055, hole=None):
     """Enduit usé sur un mur de brique : il reste surtout en haut, tombe par plaques vers le bas. place(u, y, d) : point du mur, d vers la pièce.
-    more : 0 presque nu, 1 presque entier."""
+    more : 0 presque nu, 1 presque entier. hole : ouverture (u0, y0, u1, y1) où rien ne tient."""
     us = [-0.001] + [length * i / round(length / step) for i in range(round(length / step) + 1)] + [length + 0.001]
     ys = [-0.001] + [height * i / round(height / step) for i in range(round(height / step) + 1)] + [height + 0.001]
     def field(i, j):
         if i in (0, len(us) - 1) or j in (0, len(ys) - 1): return -1.0
-        u, y = us[i], ys[j]; q = lambda k, o: mathutils.noise.noise(Vector((u * k + seed * 7.3, y * k + o, seed * 1.7)))
+        u, y = us[i], ys[j]
+        if hole and hole[0] - 0.02 < u < hole[2] + 0.02 and hole[1] - 0.02 < y < hole[3] + 0.02: return -1.0
+        q = lambda k, o: mathutils.noise.noise(Vector((u * k + seed * 7.3, y * k + o, seed * 1.7)))
         return 1.5 * q(0.95, 0) + 0.55 * q(3.1, 9) + 0.22 * q(9.0, 4) + 0.075 * q(27, 2) + (more - 0.5) * 1.6 + 0.75 * min(1.0, y / 1.5) - 0.35
     f = [[field(i, j) for j in range(len(ys))] for i in range(len(us))]; nxt = {}
     def cross(a, b):

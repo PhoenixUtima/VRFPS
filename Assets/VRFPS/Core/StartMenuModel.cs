@@ -732,7 +732,7 @@ namespace VRFPS.Core
                 Button(StartAction.Shop, ShopNames[i], -0.555f + i * 0.37f, low, 0.35f, h, 0.46f, i, Page == ShopPages[i], Page != ShopPages[i]);
             Button(StartAction.Back, "Retour", 0.555f, low, 0.35f, h, 0.46f);
             if (Page != StartPage.Mirror) return;
-            const float x = -0.56f;
+            const float x = 0.17f; // sur le mur, entre la glace et la trappe
             void Row(string words, int index, float y) => Button(StartAction.Dress, words, x, y, 0.55f, 0.095f, 0.40f, index);
             Row("Camp : " + Camps.Names[Camp], DressCamp, 0.26f);
             for (int i = 0; i < Wardrobe.Pieces; i++) Row(Wardrobe.PieceNames[i] + " : " + Wardrobe.Name(Outfit, (OutfitPiece)i), i, 0.13f - i * 0.115f);

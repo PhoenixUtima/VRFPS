@@ -568,6 +568,7 @@ namespace VRFPS.UI
             if (Watching) { Watch(); return; }
             Glide();
             if (Annex && Annex.Shown) Annex.Step(Inputs.Head.position, _keyboard ? (Pose?)null : new Pose(Inputs.Head.position, Inputs.Head.rotation), Model.Outfit, Model.Figure, Mathf.Min(Time.unscaledDeltaTime, 0.05f));
+            StripLamp.Attend(_keyboard && _station != null && _station.Surface is MenuSurface.Map or MenuSurface.Board or MenuSurface.Keys, Time.unscaledDeltaTime);
             Shiver();
             if (_pop < 1f) Pop(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
             if (Model.Version != _shown && _placed) Show();

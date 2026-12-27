@@ -1,5 +1,6 @@
 """Magasin de l'accueil : la pièce derrière la planque, aux places du monde (HideoutBuilder.cs, Annex). On y entre par une porte de tôle ; au fond, de
-gauche à droite en entrant : la glace, l'établi de peinture, le comptoir.
+gauche à droite en entrant : la glace, la penderie, l'établi de peinture, le comptoir. Les vêtements de la penderie sortent par deux ouvertures
+sombres : dans le mur de gauche, et dans la gaine de brique entre elle et l'établi.
   bl.sh annexe.py [Piece] [Meubles] [essai]
 """
 import os, sys
@@ -8,24 +9,36 @@ from grand import *
 import auvent
 from auvent import flaking, ibeam, put, plank, ORDER, R
 
-A, B, NEAR, FAR, HIGH = -5.55, 2.25, -2.60, -6.10, 2.80     # x de droite à gauche en entrant, mur de la porte, mur du fond
+A, B, NEAR, FAR, HIGH = -5.55, 5.20, -2.60, -6.10, 2.80     # x de droite à gauche en entrant, mur de la porte, mur du fond
 DOOR, TALL = (-2.05, -1.05), 2.08                            # la même ouverture que dans planque.py, walls()
-MIRROR, COUNTER = 1.35, -4.45
+MIRROR, COUNTER = 3.90, -4.45
+RACK = 2.45                                                  # milieu de la veste (docs/preparation/unity/penderie : sa droite est -x)
+HATCH = (RACK - 0.693, 1.870, 0.213)                         # trappe du bras : milieu, demi-côté
+PIER = (0.42, 1.17, 1.05)                                    # gaine : de x à x, profondeur
+SLOT = (0.05, 0.86, 0.10, 2.34)                              # passage des vêtements : z depuis le mur du fond, hauteur
 
 
 def room():
     K, N, T = 'Brique', 'Noir', 0.15; o = [bx(A - T, B + T, -0.2, 0.0, FAR - T, NEAR + 0.19, 'Beton', 0), bx(A - T, B + T, HIGH, HIGH + 0.18, FAR - T, NEAR, 'Beton', 0)]
-    o += [bx(A - T, B + T, 0, HIGH, FAR - T, FAR, K, 0), bx(A - T, A, 0, HIGH, FAR, NEAR, K, 0), bx(B, B + T, 0, HIGH, FAR, NEAR, K, 0)]
+    o += [bx(A - T, A, 0, HIGH, FAR, NEAR, K, 0)]
+    hx, hy, hr = HATCH; o += [bx(A - T, hx - hr, 0, HIGH, FAR - T, FAR, K, 0), bx(hx + hr, B + T, 0, HIGH, FAR - T, FAR, K, 0), bx(hx - hr, hx + hr, 0, hy - hr, FAR - T, FAR, K, 0), bx(hx - hr, hx + hr, hy + hr, HIGH, FAR - T, FAR, K, 0)]
+    a, b, c, e = SLOT; px0, px1, deep = PIER
+    def pierced(x0, x1, z1): return [bx(x0, x1, 0, HIGH, FAR + b, z1, K, 0), bx(x0, x1, 0, HIGH, FAR, FAR + a, K, 0), bx(x0, x1, 0, c, FAR + a, FAR + b, K, 0), bx(x0, x1, e, HIGH, FAR + a, FAR + b, K, 0)]
+    def lined(x, s): return [bx(*sorted((x - s * 0.012, x + s * 0.10)), c - 0.05, e + 0.05, FAR + b - 0.012, FAR + b + 0.05, N, 0.004)] + [bx(*sorted((x - s * 0.012, x + s * 0.10)), *q, FAR + a, FAR + b, N, 0.004) for q in ((c - 0.05, c + 0.012), (e - 0.012, e + 0.05))]
+    o += pierced(B, B + T, NEAR) + lined(B, 1) + pierced(px1 - 0.12, px1, FAR + deep) + lined(px1, -1) + [bx(px0, px0 + 0.12, 0, HIGH, FAR, FAR + deep, K, 0), bx(px0 + 0.12, px1 - 0.12, 0, HIGH, FAR + deep - 0.12, FAR + deep, K, 0)]
+    # derrière l'ouverture du mur : un réduit noir, le temps que le vêtement disparaisse
+    o += [bx(B + 0.90, B + 0.95, 0, HIGH, FAR, FAR + 1.0, N, 0), bx(B + T, B + 0.95, 0, HIGH, FAR + 0.95, FAR + 1.0, N, 0), bx(B + T, B + 0.95, 0, HIGH, FAR - 0.05, FAR, N, 0), bx(B + T, B + 0.95, HIGH - 0.05, HIGH, FAR, FAR + 1.0, N, 0), bx(B + T, B + 0.95, -0.05, 0.0, FAR, FAR + 1.0, N, 0)]
     z = NEAR - 0.10; o += [bx(A, DOOR[0], 0, HIGH, z, NEAR, K, 0), bx(DOOR[1], B, 0, HIGH, z, NEAR, K, 0), bx(DOOR[0], DOOR[1], TALL, HIGH, z, NEAR, K, 0)]
     w, d = B - A, z - FAR
-    o += [flaking(w, HIGH, 61, 0.55, lambda u, y, q: (B - u, y, FAR + q)), flaking(d, HIGH, 67, 0.60, lambda u, y, q: (A + q, y, FAR + u)), flaking(d, HIGH, 71, 0.50, lambda u, y, q: (B - q, y, FAR + u)),
+    o += [flaking(w, HIGH, 61, 0.55, lambda u, y, q: (B - u, y, FAR + q), hole=(B - hx - hr, hy - hr, B - hx + hr, hy + hr)), flaking(d, HIGH, 67, 0.60, lambda u, y, q: (A + q, y, FAR + u)), flaking(d, HIGH, 71, 0.50, lambda u, y, q: (B - q, y, FAR + u), hole=(a, c, b, e)),
           flaking(DOOR[0] - A - 0.06, HIGH, 73, 0.50, lambda u, y, q: (A + u, y, z - q)), flaking(B - DOOR[1] - 0.06, HIGH, 79, 0.55, lambda u, y, q: (DOOR[1] + 0.06 + u, y, z - q))]
-    for x in (-3.5, 0.3): o += ibeam((x, HIGH - 0.08, (FAR + z) / 2), d - 0.02, 0.15, 0.08, (0, 0, 0), N, (-1.0, 0.6))
+    o += [flaking(px1 - px0, HIGH, 83, 0.55, lambda u, y, q: (px0 + u, y, FAR + deep + q)), flaking(deep, HIGH, 89, 0.50, lambda u, y, q: (px1 + q, y, FAR + deep - u), hole=(deep - b, c, deep - a, e))]
+    for x in (-3.5, 0.3, 3.3): o += ibeam((x, HIGH - 0.08, (FAR + z) / 2), d - 0.02, 0.15, 0.08, (0, 0, 0), N, (-1.0, 0.6))
     # Encadrement d'acier, des deux côtés du mur.
     for x in DOOR: o.append(bx(x - 0.045, x + 0.045, 0, TALL + 0.045, z - 0.03, NEAR + 0.33, N, 0.004))
     o.append(bx(DOOR[0], DOOR[1], TALL, TALL + 0.09, z - 0.03, NEAR + 0.33, N, 0.004))
     # Réglettes, l'une devant l'établi, l'autre entre le comptoir et la porte.
-    for x0, x1, zz in ((-2.6, -0.3, -4.55), (-5.0, -3.9, -4.55), (0.75, 1.85, -4.55)):
+    for x0, x1, zz in ((-2.6, -0.3, -4.55), (-5.0, -3.9, -4.55), (3.35, 4.45, -4.45), (1.75, 2.95, -4.45)):
         o.append(side([(zz - 0.13, HIGH - 0.225), (zz - 0.055, HIGH - 0.17), (zz + 0.055, HIGH - 0.17), (zz + 0.13, HIGH - 0.225), (zz + 0.06, HIGH - 0.150), (zz - 0.06, HIGH - 0.150)], x0 - 0.03, x1 + 0.03, N, 1))
         o += [lathe([(x0, 0), (x0, 0.013), (x1, 0.013), (x1, 0)], (0, HIGH - 0.200, zz + q), 'x', 12, 'Tube') for q in (-0.04, 0.04)] + [tube([(x, HIGH - 0.15, zz), (x, HIGH, zz)], 0.004, N, 5) for x in (x0 + 0.15, x1 - 0.15)]
     return o
@@ -71,7 +84,7 @@ def main():
     args = sys.argv[sys.argv.index('--') + 1:]; trial = 'essai' in args; todo = [q for q in args if q != 'essai'] or ['Piece', 'Meubles']; wide = (1200, 750)
     BASE = dict(zoom=0.08, edge=0.0025, round=0.0018, ao=0.05, dust=(0.07, 0.06, 0.047))
     if 'Piece' in todo:
-        clean(); ATELIER.update(BASE); o = room(); write_tiled('Range/MenuAnnex', o, ORDER); Piece('a', o[0]); photo('Annexe', baked=False, views=[dict(yaw=180, pitch=4, at=(-1.55, 1.3, -5), dist=2.2, lens=16), dict(yaw=0, pitch=4, at=(-1.55, 1.3, -3.5), dist=2.2, lens=16)], res=wide)
+        clean(); ATELIER.update(BASE); o = room(); write_tiled('Range/MenuAnnex', o, ORDER); Piece('a', o[0]); photo('Annexe', baked=False, views=[dict(yaw=180, pitch=4, at=(-1.55, 1.3, -5), dist=2.2, lens=16), dict(yaw=0, pitch=4, at=(-1.55, 1.3, -3.5), dist=2.2, lens=16), dict(yaw=180, pitch=4, at=(3.0, 1.2, -5.2), dist=2.2, lens=16)], res=wide)
     if 'Meubles' in todo:
         clean(); ATELIER.update(BASE); Piece('Range/MenuAnnexGoods', *goods()); Piece('Range/MenuAnnexDoor', *door(), at=(DOOR[0] + 0.05, 0, NEAR - 0.05))
         make('Planque_Magasin', 4096, bake_it=not trial, views=[dict(yaw=180, pitch=8, at=(COUNTER, 1.1, -5.8), dist=3.4, lens=30), dict(yaw=180, pitch=4, at=(MIRROR, 1.1, -5.8), dist=3.4, lens=30), dict(yaw=0, pitch=4, at=(-1.55, 1.1, -2.7), dist=3.2, lens=30)], res=wide)

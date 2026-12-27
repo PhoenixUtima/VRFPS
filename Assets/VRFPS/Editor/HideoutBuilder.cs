@@ -96,6 +96,52 @@ namespace VRFPS.EditorTools
         static MenuStation Facing(string name, MenuSurface surface, Pose page, float scale, params StartPage[] pages) =>
             Station(name, surface, page, scale, page.position - page.rotation * Vector3.forward * (1.22f * scale), page.rotation, pages);
 
+        /// <summary>Vue d'un panneau et de la réglette au-dessus : plus loin, un peu plus haut. (choix 23, 25 et 26 : le panneau tient les deux tiers de l'image)</summary>
+        static MenuStation Lit(string name, MenuSurface surface, Pose page, float scale, float high, params StartPage[] pages) =>
+            Station(name, surface, page, scale, page.position + page.rotation * new Vector3(0f, 0.115f * high, -1.27f * high), page.rotation, pages);
+
+        /// <summary>
+        /// Vieille réglette au-dessus d'un panneau (tools/blender/reglettes.py) et sa lumière. size : le panneau ; reach : ce que la lumière couvre autour ;
+        /// tube : hauteur au-dessus du panneau, et distance de la page.
+        /// </summary>
+        static void Neon(Transform decor, string mesh, MenuSurface surface, Pose page, Vector2 size, float length, Vector2 tube, Vector2 reach, float front)
+        {
+            if (!BlenderModels.TryLoad($"{RangeDecor.MeshDir}/{mesh}.asset", out var body, out var look)) throw new System.Exception("Modèle absent : " + mesh);
+            var lamp = new GameObject(mesh).AddComponent<StripLamp>();
+            lamp.transform.SetParent(decor, false);
+            lamp.transform.SetPositionAndRotation(page.position, page.rotation);
+            lamp.Surface = surface;
+            lamp.Seed = 3f + 5f * (int)surface;
+            float top = size.y * 0.5f;
+            RangeDecor.Place("Réglette", lamp.transform, body, new[] { look }, new Vector3(0f, top, 0f), Quaternion.identity);
+            Renderer Piece(PrimitiveType shape, string name, Vector3 at, Quaternion turn, Vector3 scale, Material m)
+            {
+                var go = GameObject.CreatePrimitive(shape);
+                go.name = name;
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.transform.SetParent(lamp.transform, false);
+                go.transform.localPosition = at;
+                go.transform.localRotation = turn;
+                go.transform.localScale = scale;
+                var r = go.GetComponent<MeshRenderer>();
+                r.sharedMaterial = m;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                return r;
+            }
+            // Le tube, contre le dos de la tôle, qui s'ouvre vers le bas et le mur.
+            var white = Materials.WithShader("NeonTube", "Universal Render Pipeline/Unlit");
+            var at = new Vector3(0f, top + tube.x - 0.030f, -tube.y + 0.012f);
+            lamp.Tube = Piece(PrimitiveType.Cylinder, "Tube", at, Quaternion.Euler(0f, 0f, 90f), new Vector3(0.026f, length * 0.5f - 0.05f, 0.026f), white);
+            var veil = Materials.WithShader("Neon" + surface, "VRFPS/StripLight");
+            var cover = new Vector2(size.x + reach.x * 2f, size.y + reach.y * 2f);
+            veil.SetVector("_Size", cover);
+            veil.SetVector("_Tube", new Vector4(length * 0.5f - 0.05f, at.y, tube.y));
+            // Le tableau est noir : il lui faut plus de lumière qu'au papier.
+            veil.SetFloat("_Gain", surface == MenuSurface.Board ? 1.7f : surface == MenuSurface.Map ? 1.0f : 1.15f);
+            veil.SetFloat("_Low", surface == MenuSurface.Board ? 1.25f : 0.78f);
+            lamp.Veil = Piece(PrimitiveType.Quad, "Lumière", new Vector3(0f, 0f, -front), Quaternion.identity, new Vector3(cover.x, cover.y, 1f), veil);
+        }
+
         // ---------- Pièce ----------
 
         static Material[] Stuff => new[]
@@ -438,7 +484,8 @@ namespace VRFPS.EditorTools
             q.transform.localScale = new Vector3(1.13f, 0.75f, 1f);
             q.GetComponent<MeshRenderer>().sharedMaterial = paper;
             Prints(decor, page, scale);
-            return Facing("Table", MenuSurface.Map, page, scale, StartPage.Create);
+            Neon(decor, "NeonTable", MenuSurface.Map, page, new Vector2(1.26f, 0.84f), 1.24f, new Vector2(0.075f, 0.200f), new Vector2(0.30f, 0.30f), 0.020f);
+            return Lit("Table", MenuSurface.Map, page, scale, 0.84f, StartPage.Create);
         }
 
         /// <summary>Photos des cartes, chacune tenue par une punaise : le papier rebique vers le bas (planche faite par tools/menu_carte.py).</summary>
@@ -692,7 +739,8 @@ namespace VRFPS.EditorTools
             steel.GetComponent<MeshRenderer>().sharedMaterial = Materials.Textured("BoardSteel", "PaintedSteel", 0.9f, new Color(0.13f, 0.125f, 0.115f), "White", 0.5f, 0.55f);
             face.Letters = Painted("BoardLetters", MenuImage("LettresTableau"));
             face.Light = Materials.WithShader("ShopSegments", "VRFPS/Segments");
-            return Facing("Tableau", MenuSurface.Board, page, scale, StartPage.Settings);
+            Neon(decor, "NeonBoard", MenuSurface.Board, page, new Vector2(1.86f, 1.22f), 1.80f, new Vector2(0.085f, 0.180f), new Vector2(0.60f, 0.55f), 0.055f);
+            return Lit("Tableau", MenuSurface.Board, page, scale, 1.22f, StartPage.Settings);
         }
 
         /// <summary>Touches : une feuille punaisée sur une planche, plus loin sur le mur de gauche.</summary>
@@ -715,7 +763,8 @@ namespace VRFPS.EditorTools
             q.transform.SetPositionAndRotation(page.position + page.rotation * Vector3.forward * 0.012f, page.rotation);
             q.transform.localScale = new Vector3(1.22f, 0.77f, 1f);
             q.GetComponent<MeshRenderer>().sharedMaterial = Materials.Get("MenuSheet", new Color(0.80f, 0.74f, 0.62f), smoothness: 0.06f);
-            return Facing("Feuille", MenuSurface.Keys, page, scale, StartPage.Controls);
+            Neon(decor, "NeonSheet", MenuSurface.Keys, page, new Vector2(1.32f, 0.86f), 1.28f, new Vector2(0.085f, 0.200f), new Vector2(0.45f, 0.45f), 0.022f);
+            return Lit("Feuille", MenuSurface.Keys, page, scale, 0.86f, StartPage.Controls);
         }
 
         /// <summary>Mise à jour : un poste de liaison au mur du fond.</summary>
@@ -783,7 +832,7 @@ namespace VRFPS.EditorTools
         /// </summary>
         static void Annex(Transform decor, StartMenu menu)
         {
-            const float far = -6.10f, near = -2.60f, glace = 1.35f, line = -1.45f, table = -4.45f;
+            const float far = -6.10f, near = -2.60f, glace = 3.90f, line = -1.45f, table = -4.45f;
             var shop = new GameObject("Magasin").AddComponent<VRFPS.Shop.HomeShop>();
             shop.transform.SetParent(decor, false);
             var room = shop.Room = new GameObject("Pièce du magasin");
@@ -810,7 +859,7 @@ namespace VRFPS.EditorTools
             var glass = new Vector2(1.2f, 2.05f);
             shop.Mirror = ShopBuilder.Glass(room.transform, new Vector3(glace, 1.14f, far + 0.045f), Vector3.back, glass);
             shop.Standing = Spot("Devant la glace");
-            shop.Standing.localPosition = new Vector3(glace, 0f, far + 1.35f);
+            shop.Standing.localPosition = new Vector3(glace + 0.42f, 0f, far + 1.35f); // vu au milieu de la glace depuis la place du menu
             shop.Standing.localRotation = Quaternion.Euler(0f, 180f, 0f);
             shop.Body = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.BotPath).GetComponent<VRFPS.Combat.Bot>().Visual.gameObject;
             ShopBuilder.WorkLamps(room.transform, shop.TablePlace, shop.BenchPlace);
@@ -830,7 +879,7 @@ namespace VRFPS.EditorTools
             MenuStation Place(string name, StartPage page, Vector3 middle, Quaternion look, float high)
             {
                 const float half = 0.57735f; // tangente du demi-champ (30°)
-                float ahead = page == StartPage.Mirror ? 0.55f : 0.80f; // devant la glace, le mur de gauche est tout près
+                float ahead = page == StartPage.Mirror ? 0.55f : 0.80f;
                 float away = high / (2f * half * 0.89f);
                 var eye = middle - look * new Vector3(0f, high * 0.055f, away);
                 var s = Station(name, MenuSurface.Metal, new Pose(eye + look * Vector3.forward * ahead, look), 2f * half * ahead / 1.06f, eye, look, page);
@@ -839,7 +888,7 @@ namespace VRFPS.EditorTools
             }
             var all = new List<MenuStation>(menu.Stations)
             {
-                Place("Glace", StartPage.Mirror, new Vector3(glace + 0.22f, 1.10f, far), Quaternion.Euler(0f, 180f, 0f), 2.05f),
+                Place("Glace", StartPage.Mirror, new Vector3(3.05f, 1.17f, far), Quaternion.Euler(0f, 180f, 0f), 2.35f), // la glace et la penderie, côte à côte
                 Place("Etabli", StartPage.Bench, shop.BenchPlace.position, shop.BenchPlace.rotation, 0.90f),
                 Place("Comptoir", StartPage.Counter, shop.TablePlace.position, Quaternion.Euler(44f, 180f, 0f), 1.02f),
             };

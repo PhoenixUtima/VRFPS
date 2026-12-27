@@ -44,6 +44,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 39. **Feuille du camp** (0.7.4h) : au casque, le laser touche-t-il bien les colonnes et le tampon ? À plusieurs, les noms et « prêts » suivent-ils ? Sur téléphone, assez gros ?
 40. Dans une ville, regarde les voitures garées : couleurs ternies, plus ou moins rouillées, les plus abîmées posées bas et sans vitres sur les côtés. Rien ne doit flotter ni s'enfoncer dans la route.
 41. Magasin, glace : change le camp, puis le casque, la veste et le pantalon un par un. En partie à deux camps, tes coéquipiers te voient avec ces pièces.
+42. Accueil : ouvrir « Créer une partie », puis « Réglages », puis « Touches ». Une vieille réglette à néon éclaire chaque panneau par le haut, sans éblouir ; tout doit se lire, de jour comme de nuit.
 
 ## Téléphone
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.
