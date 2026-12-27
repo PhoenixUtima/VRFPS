@@ -9,8 +9,27 @@ namespace VRFPS.Tests
         public void StrongerHit_LastsLonger_AlwaysShort()
         {
             float Last(float strong) { var g = new GlitchRules(); g.Kick(0f, strong); float t = 0f; while (g.At(t) > 0f) t += 0.005f; return t; }
-            Assert.Less(Last(GlitchRules.Hit(0.1f)), Last(GlitchRules.Hit(0.6f)));
+            Assert.Less(Last(0.4f), Last(0.8f));
             Assert.LessOrEqual(Last(1f), 0.4f);
+        }
+
+        [Test]
+        public void SmallHits_DoNothing_UntilTheyAddUp()
+        {
+            var g = new GlitchRules();
+            g.Hit(0f, 0.2f);
+            Assert.AreEqual(0f, g.At(0.01f), "un petit coup");
+            g.Hit(10f, 0.2f); g.Hit(10.3f, 0.2f);
+            Assert.AreEqual(0f, g.At(10.31f), "deux");
+            g.Hit(10.6f, 0.2f);
+            Assert.Greater(g.At(10.61f), 0.3f, "le troisième de suite");
+            g.Hit(12f, 0.6f);
+            Assert.AreEqual(0f, g.At(12.01f), "elle vient de sauter");
+            g.Kick(12.5f, 1f, true);
+            Assert.Greater(g.At(12.51f), 0.9f, "la mort, toujours");
+            var big = new GlitchRules();
+            big.Hit(0f, 0.4f);
+            Assert.Greater(big.At(0.01f), 0.3f, "un gros coup");
         }
 
         [Test]
@@ -23,11 +42,11 @@ namespace VRFPS.Tests
             {
                 float now = i * 0.01f;
                 if (i % 10 == 0) g.Kick(now, 0.8f);
-                bool up = g.At(now) > GlitchRules.Weak + 0.01f;
+                bool up = g.At(now) > 0.01f;
                 if (up && !was) strong++;
                 was = up;
             }
-            Assert.LessOrEqual(strong, 3);
+            Assert.AreEqual(1, strong);
         }
 
         [Test]

@@ -26,7 +26,7 @@ namespace VRFPS.Tests
             Shoot("defaut-1");
             yield return new WaitForSeconds(0.5f);
             Assert.AreEqual(0f, CameraGlitch.Now, "déjà fini");
-            yield return new WaitForSeconds(1.5f);
+            yield return new WaitForSeconds(GlitchRules.Rest);
             CameraGlitch.Blast(Camera.main.transform.position + way * 3f);
             yield return null;
             Assert.Greater(CameraGlitch.Now, 0.8f, "explosion toute proche");

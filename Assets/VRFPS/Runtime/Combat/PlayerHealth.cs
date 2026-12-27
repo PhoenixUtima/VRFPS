@@ -150,7 +150,8 @@ namespace VRFPS.Combat
             {
                 _flash = 1f;
                 float lost = (before - now) / Vitality.Max;
-                if (lost > 0.04f || now <= 0f) Desktop.CameraGlitch.Kick(now <= 0f ? 1f : GlitchRules.Hit(lost), now <= 0f); // le feu et le cercle rongent sans secouer
+                if (now <= 0f) Desktop.CameraGlitch.Kick(1f, true);
+                else if (lost > 0.04f) Desktop.CameraGlitch.Hit(lost); // le feu et le cercle rongent sans secouer
             }
             if (before > 0f && now <= 0f) Fall();
             else if (before <= 0f && now > 0f) Return();

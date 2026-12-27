@@ -32,6 +32,9 @@ namespace VRFPS.Desktop
             if (death) s_one._lostUntil = Time.time + GlitchRules.Death;
         }
 
+        /// <summary>Une balle vient d'enlever cette part de la santé.</summary>
+        public static void Hit(float share) { if (s_one && Preferences.Film) s_one._rules.Hit(Time.time, share); }
+
         public static void Blast(Vector3 at)
         {
             var eye = s_one ? Camera.main : null;
