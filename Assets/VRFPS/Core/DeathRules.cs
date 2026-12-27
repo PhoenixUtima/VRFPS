@@ -17,7 +17,7 @@ namespace VRFPS.Core
         // ---------- Ses dernières secondes, revues ----------
 
         /// <summary>Durée revue (s) ; moins que cela enregistré : rien à revoir. Images par seconde enregistrées.</summary>
-        public const float Replay = 2.6f, ReplayLeast = 0.8f, ReplayRate = 20f;
+        public const float ReplayShort = 1.9f, Replay = 2.6f, ReplayLeast = 0.8f, ReplayRate = 20f;
         /// <summary>Vue du passage : un peu plus loin et plus haut, jamais plus près de lui que cela pendant qu'il passe (m).</summary>
         public const float ReplayDistance = 3.8f, ReplayHeight = 2.4f, ReplayNear = 1.5f;
 
@@ -58,6 +58,7 @@ namespace VRFPS.Core
         /// <param name="ends">Durée totale avant le retour (s) ; infinie : pas encore connue.</param>
         public static float Dark(float since, float ends = Seconds)
         {
+            if (since < 0f) return 0f; // on voit encore par sa caméra (<see cref="BreakRules"/>)
             float start = 1f - Mathf.Clamp01((since - CutHold) / CutFade);
             float end = Mathf.Clamp01((since - (ends - EndFade)) / (EndFade * 0.8f));
             return Mathf.Max(start, end);

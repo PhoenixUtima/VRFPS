@@ -141,15 +141,20 @@ namespace VRFPS.Combat
 
         static Pose Of(WeaponView v) => v ? new Pose(v.transform.position, v.transform.rotation) : default;
 
+        /// <summary>Il tombe : le passage s'arrête à cet instant, même s'il n'est revu qu'après la chute de sa caméra.</summary>
+        /// <param name="most">Durée revue au plus (s).</param>
+        public void Mark(float most) => (_died, _most) = (Time.time, most);
+        float _most = DeathRules.Replay;
+
         /// <summary>Il vient de tomber : combien de temps on revoit (s) ; 0 : trop peu enregistré.</summary>
-        public float Length => _mine == null || _mine.Count == 0 ? 0f : Mathf.Min(DeathRules.Replay, Time.time - _mine[_mine.Count - 1].At) is float s && s >= DeathRules.ReplayLeast ? s : 0f;
+        public float Length => _mine == null || _mine.Count == 0 ? 0f : Mathf.Min(_most, _died - _mine[_mine.Count - 1].At) is float s && s >= DeathRules.ReplayLeast ? s : 0f;
 
         /// <summary>Ses pieds, du début du passage à la chute.</summary>
         public List<Vector3> Path(Vector3 feet)
         {
             var path = new List<Vector3>();
             for (int i = _mine.Count - 1; i >= 0; i -= 6)
-                if (_mine[i].At >= Time.time - DeathRules.Replay) path.Add(new Vector3(_mine[i].Pose.Pelvis.position.x, _mine[i].Pose.FloorY, _mine[i].Pose.Pelvis.position.z));
+                if (_mine[i].At >= _died - _most) path.Add(new Vector3(_mine[i].Pose.Pelvis.position.x, _mine[i].Pose.FloorY, _mine[i].Pose.Pelvis.position.z));
             path.Add(feet);
             return path;
         }
@@ -158,8 +163,7 @@ namespace VRFPS.Combat
         public void Begin(FallenBody fallen, Vector3 shotFrom)
         {
             _fallen = fallen;
-            _died = Time.time;
-            _started = _died + DeathRules.CutHold;
+            _started = Time.time + DeathRules.CutHold;
             _from = _died - Length;
             _shown = _from;
             Behind = _started - _from;

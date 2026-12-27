@@ -589,6 +589,20 @@ namespace VRFPS.EditorTools
 
         void OnPreprocessTexture()
         {
+            if (assetPath.StartsWith("Assets/VRFPS/Resources/VRFPS/Casses/")) // vitres cassées : des mesures, pas des couleurs
+            {
+                var glass = (TextureImporter)assetImporter;
+                glass.sRGBTexture = false;
+                glass.alphaSource = TextureImporterAlphaSource.FromInput;
+                glass.alphaIsTransparency = false;
+                glass.mipmapEnabled = false;
+                glass.npotScale = TextureImporterNPOTScale.None;
+                glass.wrapMode = TextureWrapMode.Clamp;
+                glass.filterMode = FilterMode.Bilinear;
+                glass.textureCompression = TextureImporterCompression.CompressedHQ;
+                glass.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 1024, format = TextureImporterFormat.ASTC_4x4 });
+                return;
+            }
             if (!assetPath.StartsWith(ProceduralTextures.Dir + "/")) return;
             if (assetPath.StartsWith(ProceduralTextures.Dir + "/Fx/")) return; // textures des particules : réglées par FxBuilder
             var ti = (TextureImporter)assetImporter;

@@ -38,7 +38,9 @@ namespace VRFPS.Desktop
             }
             var hud = VRFPS.UI.MatchHud.Current;
             if (hud && !hud.Shown) hud = null;
-            bool compass = hud || !Player.Pointing;
+            bool falls = Combat.CameraBreak.Active; // sa caméra tombe : plus que la date et son numéro
+            if (falls) hud = null;
+            bool compass = !falls && (hud || !Player.Pointing);
             // Ce que la caméra « incruste » est filmé avec le reste : boussole, date, cœur, manche.
             if (!_look) _look = Player.GetComponent<FilmLook>();
             float filmed = _look ? _look.Weight : 0f;
@@ -55,7 +57,7 @@ namespace VRFPS.Desktop
             var under = new Rect(0f, _compass.Bottom + unit * (TouchControls.Wanted ? 1.8f : 0.3f), w, unit * 1.5f);
             // À terre, son bilan est plus bas, sous « Retour dans… » : c'est là qu'il regarde.
             if (hud) _compass.Strong(hud.Down ? new Rect(0f, h * 0.22f + unit * 3f, w, unit * 1.5f) : under, hud.Under, unit * (hud.Down ? 1.1f : 0.9f), true, 46f);
-            if (!Player.Frozen || (Combat.HeartBeat.Local && Combat.HeartBeat.Local.State != Core.HeartState.Beats)) ShowHealth(w, h, unit);
+            if (!falls) if (!Player.Frozen || (Combat.HeartBeat.Local && Combat.HeartBeat.Local.State != Core.HeartState.Beats)) ShowHealth(w, h, unit);
             bool board = hud && hud.Board.Count > 0;
             if (board) ShowBoard(hud, w, h, unit);
             // « Ennemi abattu » : au-dessus du point visé, entre deux grésillements, courbé par l'objectif. Il laisse la place aux annonces de la manche.

@@ -324,11 +324,12 @@ namespace VRFPS.Tests
             Fire(WeaponId.Sniper, chest + Vector3.back * 0.35f, chest);
             yield return null;
             Assert.IsTrue(_health.Out);
-            Assert.AreEqual(1f, _health.Veil, "écran assombri");
+            Assert.IsTrue(CameraBreak.Active, "d'abord par sa caméra");
+            Assert.IsFalse(_health.View);
             var held = PlayerAvatar.Local.GetComponent<PlayerLoadout>().Loadout.Value;
             var foot = new Vector3(_health.Fallen.Torso.position.x, 0f, _health.Fallen.Torso.position.z);
+            yield return Wait(() => _health.View, BreakRules.Whole + 0.5f, "vue extérieure");
             yield return null;
-            Assert.IsTrue(_health.View, "vue extérieure");
             Assert.That(Vector3.Distance(_p.Eye.position, _health.Fallen.Torso.position), Is.InRange(1f, 4.5f));
             Assert.Less(Vector3.Angle(_p.Eye.rotation * Vector3.forward, _health.Fallen.Torso.position - _p.Eye.position), 30f, "il voit son corps");
             Assert.IsTrue(PlayerAvatar.Local.GetComponentsInChildren<Renderer>().All(r => r.forceRenderingOff), "le personnage debout a disparu");

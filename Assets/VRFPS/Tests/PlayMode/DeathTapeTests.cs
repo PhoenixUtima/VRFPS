@@ -33,13 +33,17 @@ namespace VRFPS.Tests
             Assert.Greater(Vector3.Distance(from, feet), 1.5f, "il a marché");
             _health.ServerHit(500f, bot.Eyes.position, bot);
             yield return null;
-            Assert.IsTrue(_health.Out && _health.Tape.Playing, "le passage tourne");
+            Assert.IsTrue(_health.Out && CameraBreak.Active && !_health.Tape.Playing, "sa caméra tombe d'abord");
+            Assert.AreEqual(7, CameraTag.Now, "encore la sienne");
+            yield return Wait(() => _health.Tape.Playing, BreakRules.Whole + 0.5f, "le passage tourne");
             Assert.AreNotEqual(7, CameraTag.Now, "une autre caméra");
-            Assert.That(DeathTape.Behind, Is.InRange(DeathRules.ReplayLeast, DeathRules.Replay + 0.2f));
+            Assert.That(DeathTape.Behind, Is.InRange(DeathRules.ReplayLeast, DeathRules.ReplayShort + BreakRules.Whole + 0.4f));
+            yield return new WaitForFixedUpdate(); // la physique prend sa posture
+            yield return null;
             float before = Vector3.ProjectOnPlane(_health.Fallen.Torso.position - feet, Vector3.up).magnitude;
             Assert.Greater(before, 0.8f, "il est là où il était");
             var eye = Camera.main.transform.position;
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 3; i++)
             {
                 yield return new WaitForSeconds(i == 0 ? 0.45f : 0.5f);
                 Shoot("mort-" + i);
@@ -60,6 +64,7 @@ namespace VRFPS.Tests
             int seen = CameraTag.Now;
             // Mort aussitôt revenu : trop peu à revoir, la vue d'avant.
             _health.ServerHit(500f, bot.Eyes.position, bot);
+            yield return Wait(() => _health.View, BreakRules.Whole + 0.5f, "la vue de dehors");
             yield return null;
             Assert.IsFalse(_health.Tape.Playing);
             Assert.AreNotEqual(seen, CameraTag.Now, "jamais deux fois la même");

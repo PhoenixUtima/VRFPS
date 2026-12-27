@@ -13,7 +13,8 @@ namespace VRFPS.Desktop
     /// </summary>
     public sealed class CameraGlitch : MonoBehaviour
     {
-        static readonly int TearId = Shader.PropertyToID("_Tear"), BeatId = Shader.PropertyToID("_Beat"), LostId = Shader.PropertyToID("_Lost");
+        static readonly int TearId = Shader.PropertyToID("_Tear"), BeatId = Shader.PropertyToID("_Beat"), LostId = Shader.PropertyToID("_Lost"), HitId = Shader.PropertyToID("_Hit"), FrontId = Shader.PropertyToID("_Front"), Glass1Id = Shader.PropertyToID("_Glass1"), Glass2Id = Shader.PropertyToID("_Glass2");
+        string _broken;
         static CameraGlitch s_one;
         readonly GlitchRules _rules = new GlitchRules();
         Material _look;
@@ -64,18 +65,34 @@ namespace VRFPS.Desktop
         void Render(ScriptableRenderContext context, Camera camera)
         {
             float tear = Now;
-            if (tear <= 0f || camera.stereoEnabled || !camera.CompareTag("MainCamera")) return;
+            // Au casque, l'image ne se déchire jamais ; seule la vitre de la caméra se casse, à la mort.
+            bool glass = Combat.CameraBreak.Active && Combat.CameraBreak.Now >= BreakRules.FirstHit, headset = camera.stereoEnabled;
+            if ((tear <= 0f || headset) && !glass || !camera.CompareTag("MainCamera")) return;
             if (!_look)
             {
                 var shader = Resources.Load<Shader>("VRFPS/Glitch");
                 if (!shader) return;
                 _look = new Material(shader);
             }
-            _look.SetFloat(TearId, tear);
+            if (glass) Crack(Combat.CameraBreak.Shown, Combat.CameraBreak.Now);
+            else _look.SetVector(FrontId, Vector4.zero);
+            _look.SetFloat(TearId, headset ? 0f : tear);
             _look.SetFloat(BeatId, Beat);
-            _look.SetFloat(LostId, Time.time < _lostUntil ? tear : 0f);
+            _look.SetFloat(LostId, Time.time < _lostUntil && !headset ? tear : 0f);
             (_pass ??= new Pass()).Look = _look;
             camera.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(_pass);
+        }
+
+        void Crack(GlassBreak kind, float t)
+        {
+            if (_broken != kind.Name)
+            {
+                _broken = kind.Name;
+                _look.SetTexture(Glass1Id, Resources.Load<Texture2D>("VRFPS/Casses/Casse-" + kind.Name + "-1"));
+                _look.SetTexture(Glass2Id, Resources.Load<Texture2D>("VRFPS/Casses/Casse-" + kind.Name + "-2"));
+            }
+            _look.SetVector(HitId, new Vector4(kind.First.x, kind.First.y, kind.Second.x, kind.Second.y));
+            _look.SetVector(FrontId, new Vector4(BreakRules.FirstFront(kind, t), BreakRules.SecondFront(t), kind.Loose ? 1f : 0f, 1f));
         }
 
         sealed class Pass : ScriptableRenderPass

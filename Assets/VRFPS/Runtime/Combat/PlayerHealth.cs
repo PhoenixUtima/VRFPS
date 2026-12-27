@@ -153,8 +153,7 @@ namespace VRFPS.Combat
             {
                 _flash = 1f;
                 float lost = (before - now) / Vitality.Max;
-                if (now <= 0f) Desktop.CameraGlitch.Kick(1f, true);
-                else if (lost > 0.04f) Desktop.CameraGlitch.Hit(lost); // le feu et le cercle rongent sans secouer
+                if (now > 0f && lost > 0.04f) Desktop.CameraGlitch.Hit(lost); // le feu et le cercle rongent sans secouer
             }
             if (before > 0f && now <= 0f) Fall();
             else if (before <= 0f && now > 0f) Return();
@@ -170,19 +169,40 @@ namespace VRFPS.Combat
         {
             if (Fallen) Destroy(Fallen.gameObject);
             var rig = GetComponent<Weapons.WeaponRig>();
+            if (IsOwner && Tape) Tape.Mark(Desktop.Preferences.Film || !FindAnyObjectByType<Desktop.DesktopPlayer>() ? DeathRules.ReplayShort : DeathRules.Replay);
             bool replay = IsOwner && Tape && Tape.Length > 0f && _body && _body.Built;
+            // D'abord par sa propre caméra, qui tombe et casse ; la vue de dehors vient après.
+            _broken = IsOwner ? CameraBreak.Begin(FindAnyObjectByType<PlayerInputs>(), FeetY, MatchDirector.Drops ? new Weapons.WeaponView[0] : new[] { rig.ViewIn(HandSide.Left), rig.ViewIn(HandSide.Right) }) : null;
+            float later = _broken ? BreakRules.Whole : 0f;
             if (_body && _body.Built)
-                Fallen = FallenBody.Create(_body, MatchDirector.Drops && !replay ? new Weapons.WeaponView[0] : new[] { rig.ViewIn(HandSide.Left), rig.ViewIn(HandSide.Right) }, _shotFrom.Value, IsOwner ? DeathRules.FallDelay : 0f);
+                Fallen = FallenBody.Create(_body, MatchDirector.Drops && !replay ? new Weapons.WeaponView[0] : new[] { rig.ViewIn(HandSide.Left), rig.ViewIn(HandSide.Right) }, _shotFrom.Value, IsOwner ? later + DeathRules.FallDelay : 0f);
             Hide(true);
             if (!IsOwner) return;
-            CameraTag.Next(Random.value); // une autre caméra prend la suite
-            _fellAt = _cutAt = Time.time;
+            _fellAt = Time.time;
+            _cutAt = _fellAt + later;
             if (Marks) Marks.Clear();
+            if (replay && Fallen) Fallen.Await(MatchDirector.Drops);
+            _replay = replay;
+            _fellFrom = new Vector3(Eyes.position.x, FeetY, Eyes.position.z);
+            if (!_broken) { Desktop.CameraGlitch.Kick(1f, true); Outside(); return; }
+            if (Fallen) Fallen.Unseen(true);
+        }
+
+        CameraBreak _broken;
+        bool _replay;
+        Vector3 _fellFrom;
+
+        /// <summary>Une autre caméra prend la suite : ses dernières secondes, puis son corps.</summary>
+        void Outside()
+        {
+            if (_broken) _broken.End();
+            _broken = null;
+            if (Fallen) Fallen.Unseen(false);
+            CameraTag.Next(Random.value);
+            _cutAt = Time.time;
             var hud = GetComponent<UI.AimHud>();
-            var feet = new Vector3(Eyes.position.x, FeetY, Eyes.position.z);
-            View = DeathView.Begin(feet, _shotFrom.Value, hud ? hud.OverlayMaterial : null, replay ? Tape.Path(feet) : null);
-            if (!replay) return;
-            Fallen.Await(MatchDirector.Drops);
+            View = DeathView.Begin(_fellFrom, _shotFrom.Value, hud ? hud.OverlayMaterial : null, _replay ? Tape.Path(_fellFrom) : null);
+            if (!_replay || !Fallen) return;
             Tape.Begin(Fallen, _shotFrom.Value);
             if (View) View.Follow = Tape.Playing ? Fallen.Torso : null;
         }
@@ -194,6 +214,8 @@ namespace VRFPS.Combat
             if (Fallen) Destroy(Fallen.gameObject, City.Playing && !(MatchDirector.Active && Fallen.Near(_home.Value)) ? CorpseSeconds : 0f); // relevé sur place : plus de corps
             if (!IsOwner) return;
             _backAt = Time.time;
+            if (_broken) _broken.Cancel();
+            _broken = null;
             if (View && View.Riding) CameraTag.Next(Random.value); // de nouveau la sienne
             if (View) View.End();
             View = null;
@@ -245,6 +267,7 @@ namespace VRFPS.Combat
                 Share();
             }
             if (!IsOwner) return;
+            if (Out && _broken && Time.time >= _cutAt) Outside();
             if (Out && View) View.Replaying = Tape && Tape.Playing;
             if (Out && View && MatchDirector.Active) Watch();
             ShowVeil();
@@ -293,7 +316,7 @@ namespace VRFPS.Combat
             _flash = Mathf.MoveTowards(_flash, 0f, Time.deltaTime * 2.5f);
             float hurt = Mathf.Clamp01((1f - _health.Value / Vitality.Max) * 0.8f + _flash * 0.35f);
             // À terre : noir le temps de changer de vue, image un peu éteinte, noir avant le retour ; puis l'image revient.
-            float dark = Out ? DeathRules.Dark(Time.time - _cutAt, MatchDirector.Active ? float.PositiveInfinity : DeathRules.Seconds) : 1f - Mathf.Clamp01((Time.time - _backAt) / DeathRules.BackFade);
+            float dark = Out ? DeathRules.Dark(Time.time - _cutAt, MatchDirector.Active ? float.PositiveInfinity : DeathRules.Seconds - (_cutAt - _fellAt)) : 1f - Mathf.Clamp01((Time.time - _backAt) / DeathRules.BackFade);
             Veil = Mathf.Max(Out ? 0f : hurt, dark);
             bool rides = Out && View && View.Riding && !View.Lost; // l'image de sa caméra, telle quelle
             if (Out && !rides) Veil = Mathf.Max(Veil, 0.12f);

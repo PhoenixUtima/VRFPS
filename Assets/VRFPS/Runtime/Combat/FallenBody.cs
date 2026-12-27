@@ -68,6 +68,9 @@ namespace VRFPS.Combat
         /// <param name="drops">Son arme est déjà au sol pour de vrai : la copie disparaît au moment de tomber.</param>
         public void Await(bool drops) { _fallsAt = float.PositiveInfinity; _dropsGuns = drops; }
 
+        /// <summary>Pas encore montré : on voit par sa propre caméra, qui est au milieu de lui.</summary>
+        public void Unseen(bool on) { foreach (var r in GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = on; }
+
         public void Drop()
         {
             if (!float.IsPositiveInfinity(_fallsAt)) return;
