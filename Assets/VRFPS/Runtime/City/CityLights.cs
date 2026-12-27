@@ -43,7 +43,7 @@ namespace VRFPS.Urban
             c._mesh = c.Draw(plan);
             go.AddComponent<MeshFilter>().sharedMesh = c._mesh;
             c._shown = go.AddComponent<MeshRenderer>();
-            c._look = new Material(Resources.Load<Shader>("VRFPS/LampLight"));
+            c._look = new Material(Resources.Load<Shader>("VRFPS/LampLight")) { renderQueue = 2980 }; // rang écrit : sinon la lunette thermique la prend pour un opaque
             c._shown.sharedMaterial = c._look;
             c._shown.shadowCastingMode = ShadowCastingMode.Off;
             c._shown.receiveShadows = false;

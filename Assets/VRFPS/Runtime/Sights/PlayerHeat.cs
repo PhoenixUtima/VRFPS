@@ -67,6 +67,13 @@ namespace VRFPS.Sights
             }
         }
 
+        /// <summary>Chaleur d'une pièce du corps ; les étoffes et le gilet se distinguent dans le shader.</summary>
+        public static float Of(Renderer r)
+        {
+            var body = r.GetComponentInParent<VRFPS.Net.PlayerBody>(true);
+            return body && body.IsPack(r) ? HeatModel.Pack : HeatModel.Player;
+        }
+
         bool SameViews()
         {
             var now = _rig ? _rig.Views : default;
@@ -91,7 +98,7 @@ namespace VRFPS.Sights
                 {
                     if (_weapons.TryGetValue(owner, out var list)) list.Add(r);
                 }
-                else if (!r.GetComponentInParent<OpticView>(true)) HeatSource.Set(r, HeatModel.Player);
+                else if (!r.GetComponentInParent<OpticView>(true)) HeatSource.Set(r, Of(r));
             }
         }
     }

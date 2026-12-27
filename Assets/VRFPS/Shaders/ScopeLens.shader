@@ -15,6 +15,7 @@ Shader "VRFPS/ScopeLens"
 {
     Properties
     {
+        [HideInInspector] _Cutoff ("Vu par VRFPS/Heat", Float) = 0.5
         [NoScaleOffset] _ScopeTex ("Scope Image", 2D) = "black" {}
         _Active ("Active", Float) = 0
         _EyeRelief ("Eye Relief (m)", Float) = 0.08
@@ -185,7 +186,18 @@ Shader "VRFPS/ScopeLens"
                         const float cells = 300;
                         float2 cell = (floor(uv * cells) + 0.5) / cells;
                         float t = lerp(SampleLod(cell, 0).r, SampleLod(uv, min(1.5, _ScopeMips)).r, 0.45);
-                        t = saturate((t - 0.04) * 1.12 + noise * _GrainAmount * 0.45);
+                        // Contraste réglé tout seul : la moyenne au tiers de l'échelle, le décor étalé autour ; le très chaud plafonne en douceur.
+                        half avg = SampleLod(float2(0.5, 0.5), _ScopeMips).r;
+                        half lo = 1, hi = 0;
+                        for (int g = 0; g < 9; g++)
+                        {
+                            half at = SampleLod(0.2 + 0.3 * float2(g % 3, g / 3), max(_ScopeMips - 3, 0)).r;
+                            lo = min(lo, at);
+                            hi = max(hi, at);
+                        }
+                        t = 0.36 + (t - avg) * clamp(0.42 / (hi - lo + 0.02), 1.3, 3.2);
+                        t = t > 0.6 ? 0.6 + 0.4 * (1 - exp(-(t - 0.6) * 2.4)) : t;
+                        t = saturate(t + noise * _GrainAmount * 0.45);
                         t += (Hash(float2(floor(uv.x * cells), 7)) - 0.5) * 0.018;
                         if (_Palette > 0.5) t = 1 - t;
                         img = saturate(t) * half3(0.97, 0.99, 1.0);

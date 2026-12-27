@@ -254,6 +254,9 @@ namespace VRFPS.Net
             _headSkin.shadowCastingMode = self;
         }
 
+        /// <summary>Le sac au dos, et ce qui y tient.</summary>
+        public bool IsPack(Renderer r) => _segments != null && _segments[(int)Part.Backpack] && r.transform.IsChildOf(_segments[(int)Part.Backpack]);
+
         /// <summary>Glace du magasin : chez soi, la tête n'est visible que dans la glace.</summary>
         public void InMirror(bool on)
         {

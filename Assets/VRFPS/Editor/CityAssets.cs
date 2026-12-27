@@ -118,7 +118,8 @@ namespace VRFPS.EditorTools
             m.SetFloat("_ZWrite", 0f);
             m.SetOverrideTag("RenderType", "Transparent");
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            m.SetFloat("_QueueOffset", VRFPS.Core.HeatModel.GlassQueue - 3000); // sinon Unity remet 3000 à l'import
+            m.renderQueue = VRFPS.Core.HeatModel.GlassQueue; // la lunette thermique les reconnaît ainsi
             EditorUtility.SetDirty(m);
             return m;
         }

@@ -1,6 +1,7 @@
 // Invisible à l'œil : seule la lunette thermique, qui remplace les matières, le dessine. Pour les flammes, transparentes.
 Shader "VRFPS/HeatOnly"
 {
+    Properties { [HideInInspector] _Cutoff ("Vu par VRFPS/Heat", Float) = 0.5 }
     SubShader
     {
         Tags { "RenderType"="Opaque" "Queue"="Geometry" "RenderPipeline"="UniversalPipeline" }

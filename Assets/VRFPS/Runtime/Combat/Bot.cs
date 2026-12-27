@@ -681,7 +681,7 @@ namespace VRFPS.Combat
                 // Corps construit à la première pose : chaud dans la lunette thermique, sauf l'arme.
                 _warm = true;
                 foreach (var r in Visual.GetComponentsInChildren<Renderer>(true))
-                    VRFPS.Sights.HeatSource.Set(r, r.transform.IsChildOf(Gun.transform) ? 0f : HeatModel.Player);
+                    VRFPS.Sights.HeatSource.Set(r, r.transform.IsChildOf(Gun.transform) ? 0f : VRFPS.Sights.PlayerHeat.Of(r));
             }
         }
     }

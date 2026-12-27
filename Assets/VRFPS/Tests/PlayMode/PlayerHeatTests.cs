@@ -110,7 +110,8 @@ namespace VRFPS.Tests
             var body = PlayerObj.GetComponentsInChildren<Renderer>()
                 .Where(r => !r.GetComponentInParent<WeaponView>() && !r.GetComponentInParent<OpticView>()).ToArray();
             Assert.IsNotEmpty(body);
-            foreach (var r in body) Assert.AreEqual(HeatModel.Player, HeatOf(r), 1e-4f, r.name);
+            foreach (var r in body) Assert.AreEqual(PlayerHeat.Of(r), HeatOf(r), 1e-4f, r.name);
+            Assert.Greater(body.Count(r => PlayerHeat.Of(r) == HeatModel.Player), 1);
             var weapon = Rig.Current.GetComponentsInChildren<Renderer>();
             Assert.IsNotEmpty(weapon);
             foreach (var r in weapon) Assert.AreEqual(0f, HeatOf(r), 1e-4f, r.name);

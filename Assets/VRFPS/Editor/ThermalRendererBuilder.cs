@@ -6,9 +6,9 @@ using VRFPS.Sights;
 namespace VRFPS.EditorTools
 {
     /// <summary>
-    /// Renderer de la lunette thermique (URP_Thermal) : aucun rendu normal, une passe RenderObjects qui dessine tous les
-    /// opaques avec le matériau « chaleur » (VRFPS/Heat). Placé à l'index ScopeCamera.ThermalRenderer de l'asset URP ;
-    /// le renderer normal reste le premier (par défaut). À chaque génération, la feature déjà présente est réutilisée et
+    /// Renderer de la lunette thermique (URP_Thermal) : aucun rendu normal, une passe RenderObjects qui dessine les opaques, puis HeatGlass pour les
+    /// vitres, avec le shader « chaleur » (VRFPS/Heat) à la place du leur : chaque matière garde ses textures. Placé à l'index ScopeCamera.ThermalRenderer de l'asset URP ;
+    /// le renderer normal reste le premier (par défaut). À chaque génération, les features déjà présentes sont réutilisées et
     /// seuls ses réglages sont remis : l'asset ne change pas d'une génération à l'autre (pas de nouvel identifiant).
     /// </summary>
     public static class ThermalRendererBuilder
@@ -20,54 +20,60 @@ namespace VRFPS.EditorTools
         public static void Build()
         {
             var mat = Materials.WithShader("Heat", "VRFPS/Heat");
+            mat.enableInstancing = true; // sa présence garde la variante par exemplaires dans le jeu construit
             var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
             if (!data)
             {
                 data = ScriptableObject.CreateInstance<UniversalRendererData>();
                 AssetDatabase.CreateAsset(data, RendererPath);
             }
-            // Garde la première RenderObjects de l'asset ; supprime les autres features (et les orphelines).
+            // Garde les deux features de l'asset ; supprime les autres (et les orphelines).
             RenderObjects heat = null;
+            HeatGlass glass = null;
             foreach (var sub in AssetDatabase.LoadAllAssetRepresentationsAtPath(RendererPath))
             {
                 if (!(sub is ScriptableRendererFeature f)) continue;
                 if (!heat && f is RenderObjects ro) heat = ro;
+                else if (!glass && f is HeatGlass hg) glass = hg;
                 else Object.DestroyImmediate(f, true);
             }
             data.opaqueLayerMask = 0;
             data.transparentLayerMask = 0;
             data.postProcessData = null;
 
-            if (!heat)
-            {
-                heat = ScriptableObject.CreateInstance<RenderObjects>();
-                AssetDatabase.AddObjectToAsset(heat, data);
-            }
-            heat.name = "Heat";
-            heat.settings.passTag = "Heat";
-            heat.settings.Event = RenderPassEvent.AfterRenderingOpaques;
-            heat.settings.filterSettings.RenderQueueType = RenderQueueType.Opaque;
-            heat.settings.filterSettings.LayerMask = ~0;
-            heat.settings.overrideMode = RenderObjects.RenderObjectsSettings.OverrideMaterialMode.Material;
-            heat.settings.overrideMaterial = mat;
-            heat.settings.overrideMaterialPassIndex = 0;
-            EditorUtility.SetDirty(heat);
+            if (!heat) AssetDatabase.AddObjectToAsset(heat = ScriptableObject.CreateInstance<RenderObjects>(), data);
+            if (!glass) AssetDatabase.AddObjectToAsset(glass = ScriptableObject.CreateInstance<HeatGlass>(), data);
+            glass.name = "Heat Glass";
+            glass.Heat = mat.shader;
+            var s = heat.settings;
+            heat.name = s.passTag = "Heat";
+            s.Event = RenderPassEvent.AfterRenderingOpaques;
+            s.filterSettings.RenderQueueType = RenderQueueType.Opaque;
+            s.filterSettings.LayerMask = ~0;
+            s.overrideMode = RenderObjects.RenderObjectsSettings.OverrideMaterialMode.Shader;
+            s.overrideShader = mat.shader;
+            s.overrideShaderPassIndex = 0;
+            s.overrideMaterial = mat;
+            var passes = new ScriptableRendererFeature[] { heat, glass };
+            foreach (var p in passes) EditorUtility.SetDirty(p);
 
-            // Liste et carte des features : réécrites seulement si elles ne sont plus exactement [heat].
-            AssetDatabase.TryGetGUIDAndLocalFileIdentifier(heat, out _, out long id);
+            // Liste et carte des features : réécrites seulement si elles ne sont plus exactement celles-là.
+            var ids = new long[passes.Length];
+            for (int i = 0; i < ids.Length; i++) AssetDatabase.TryGetGUIDAndLocalFileIdentifier(passes[i], out _, out ids[i]);
             var so = new SerializedObject(data);
             var features = so.FindProperty("m_RendererFeatures");
             var map = so.FindProperty("m_RendererFeatureMap");
-            bool upToDate = features.arraySize == 1 && features.GetArrayElementAtIndex(0).objectReferenceValue == heat
-                && map.arraySize == 1 && map.GetArrayElementAtIndex(0).longValue == id;
+            bool upToDate = features.arraySize == ids.Length && map.arraySize == ids.Length;
+            for (int i = 0; upToDate && i < ids.Length; i++)
+                upToDate = features.GetArrayElementAtIndex(i).objectReferenceValue == passes[i] && map.GetArrayElementAtIndex(i).longValue == ids[i];
             if (!upToDate)
             {
-                features.ClearArray();
-                features.InsertArrayElementAtIndex(0);
-                features.GetArrayElementAtIndex(0).objectReferenceValue = heat;
-                map.ClearArray();
-                map.InsertArrayElementAtIndex(0);
-                map.GetArrayElementAtIndex(0).longValue = id;
+                features.arraySize = map.arraySize = ids.Length;
+                for (int i = 0; i < ids.Length; i++)
+                {
+                    features.GetArrayElementAtIndex(i).objectReferenceValue = passes[i];
+                    map.GetArrayElementAtIndex(i).longValue = ids[i];
+                }
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
             EditorUtility.SetDirty(data);

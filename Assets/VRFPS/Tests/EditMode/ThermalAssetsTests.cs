@@ -25,25 +25,27 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void ThermalRenderer_DrawsOpaquesOnlyWithTheHeatMaterial()
+        public void ThermalRenderer_DrawsEverythingWithTheHeatShader()
         {
             var data = new SerializedObject(AssetDatabase.LoadMainAssetAtPath(ThermalPath));
             Assert.AreEqual(0, data.FindProperty("m_OpaqueLayerMask.m_Bits").intValue, "pas de rendu normal des opaques");
             Assert.AreEqual(0, data.FindProperty("m_TransparentLayerMask.m_Bits").intValue, "pas de transparents");
             var features = data.FindProperty("m_RendererFeatures");
-            Assert.AreEqual(1, features.arraySize);
-            var feature = features.GetArrayElementAtIndex(0).objectReferenceValue;
-            Assert.IsNotNull(feature);
+            Assert.AreEqual(2, features.arraySize, "opaques, puis vitres");
             Assert.AreEqual(features.arraySize, data.FindProperty("m_RendererFeatureMap").arraySize, "carte des features à jour");
-            var mat = new SerializedObject(feature).FindProperty("settings.overrideMaterial").objectReferenceValue as Material;
-            Assert.IsNotNull(mat);
-            Assert.AreEqual("VRFPS/Heat", mat.shader.name);
+            var pass = new SerializedObject(features.GetArrayElementAtIndex(0).objectReferenceValue);
+            Assert.AreEqual("VRFPS/Heat", (pass.FindProperty("settings.overrideShader").objectReferenceValue as Shader)?.name, "shader seul remplacé : les matières gardent leurs textures");
+            var glass = features.GetArrayElementAtIndex(1).objectReferenceValue;
+            Assert.AreEqual("HeatGlass", glass.GetType().Name);
+            Assert.AreEqual("VRFPS/Heat", (new SerializedObject(glass).FindProperty("Heat").objectReferenceValue as Shader)?.name);
+            foreach (var name in new[] { "CityGlass", "CarGlassClear" })
+                Assert.AreEqual(VRFPS.Core.HeatModel.GlassQueue, AssetDatabase.LoadAssetAtPath<Material>($"Assets/VRFPS/Materials/{name}.mat").renderQueue, name + " : opaque à la chaleur");
         }
 
         static long FeatureId()
         {
             var features = new SerializedObject(AssetDatabase.LoadMainAssetAtPath(ThermalPath)).FindProperty("m_RendererFeatures");
-            Assert.AreEqual(1, features.arraySize);
+            Assert.AreEqual(2, features.arraySize);
             AssetDatabase.TryGetGUIDAndLocalFileIdentifier(features.GetArrayElementAtIndex(0).objectReferenceValue, out _, out long id);
             return id;
         }
@@ -58,9 +60,9 @@ namespace VRFPS.Tests
             Assert.AreEqual(committed, FeatureId(), "deuxième génération");
             var data = new SerializedObject(AssetDatabase.LoadMainAssetAtPath(ThermalPath));
             var map = data.FindProperty("m_RendererFeatureMap");
-            Assert.AreEqual(1, map.arraySize);
+            Assert.AreEqual(2, map.arraySize);
             Assert.AreEqual(committed, map.GetArrayElementAtIndex(0).longValue, "carte des features inchangée");
-            Assert.AreEqual(1, AssetDatabase.LoadAllAssetRepresentationsAtPath(ThermalPath).Length, "pas de feature orpheline");
+            Assert.AreEqual(2, AssetDatabase.LoadAllAssetRepresentationsAtPath(ThermalPath).Length, "pas de feature orpheline");
         }
 
         [Test]

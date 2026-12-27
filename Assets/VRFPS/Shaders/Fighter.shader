@@ -12,6 +12,7 @@ Shader "VRFPS/Fighter"
         [NoScaleOffset] _BandMap ("Place du brassard", 2D) = "black" {}
         _BandColor ("Brassard (alpha 0 : aucun)", Color) = (0, 0, 0, 0)
         _GearColor ("Gilet et bottes (alpha 0 : d'origine)", Color) = (0, 0, 0, 0)
+        [HideInInspector] _Fighter ("Lu par VRFPS/Heat", Float) = 1
         [HideInInspector] _Cutoff ("", Range(0, 1)) = 0.5
         [HideInInspector] _Smoothness ("", Range(0, 1)) = 1
         [HideInInspector] _Metallic ("", Range(0, 1)) = 1

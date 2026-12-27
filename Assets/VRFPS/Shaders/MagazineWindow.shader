@@ -5,6 +5,7 @@ Shader "VRFPS/MagazineWindow"
 {
     Properties
     {
+        [HideInInspector] _Cutoff ("Vu par VRFPS/Heat", Float) = 0.5
         _Rounds ("Balles", Float) = 999
         _Case ("Étui", Color) = (0.78, 0.56, 0.24, 1)
         _Smoke ("Matière fumée", Color) = (0.62, 0.60, 0.55, 1)
