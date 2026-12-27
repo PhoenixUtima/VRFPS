@@ -317,7 +317,7 @@ namespace VRFPS.Urban
                 Dress(pieces, f.At, Quaternion.Euler(0f, f.Yaw, 0f));
                 yield return null;
             }
-            CityLights.Raise(plan, _root, rooms);
+            CityLights.Raise(plan, _root, rooms, posters);
             StreetWatch.Raise(plan, _root);
             StreetVoice.Raise(plan, _root);
             CassetteHunt.Raise(plan, rooms, _root);
@@ -327,7 +327,7 @@ namespace VRFPS.Urban
             if (TryGetComponent<Barricades>(out var boards)) boards.Raise(_root);
             foreach (var _ in mesher.Build(_root, Materials, _owned)) yield return null;
             Posters = posters;
-            foreach (var _ in PosterWalls.Raise(posters, _root, _owned)) yield return null;
+            foreach (var _ in PosterWalls.Raise(posters, _root, _owned, Materials[(int)CityMat.MetalGreen])) yield return null;
             var furniture = new GameObject("Mobilier");
             furniture.transform.SetParent(_root, false);
             Furnishing = furniture.AddComponent<CityFurnishing>();

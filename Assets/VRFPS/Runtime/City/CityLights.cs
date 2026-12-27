@@ -122,7 +122,7 @@ namespace VRFPS.Urban
             foreach (int i in _dead.Keys) if (skip-- == 0) { Arc(Cabinet(i), 0.05f, 2.5f); break; }
         }
 
-        public static CityLights Raise(CityPlan plan, Transform city, CityFurniture rooms)
+        public static CityLights Raise(CityPlan plan, Transform city, CityFurniture rooms, List<Poster> posters)
         {
             var go = new GameObject("Lumières");
             go.transform.SetParent(city, false);
@@ -130,10 +130,12 @@ namespace VRFPS.Urban
             c._lamps = StreetLamps.Of(plan);
             if (c._lamps.Count > Most) c._lamps.RemoveRange(Most, c._lamps.Count - Most);
             c._cabinets = PowerGrid.Of(rooms);
-            c._mesh = c.Draw(plan);
+            c._mesh = c.Draw(plan, posters);
             go.AddComponent<MeshFilter>().sharedMesh = c._mesh;
             c._shown = go.AddComponent<MeshRenderer>();
             c._look = new Material(Resources.Load<Shader>("VRFPS/LampLight")) { renderQueue = 2980 }; // rang écrit : sinon la lunette thermique la prend pour un opaque
+            var paper = Resources.Load<Material>("VRFPS/Posters");
+            if (paper) c._look.SetTexture("_Posters", paper.GetTexture("_BaseMap"));
             c._shown.sharedMaterial = c._look;
             c._shown.shadowCastingMode = ShadowCastingMode.Off;
             c._shown.receiveShadows = false;
@@ -288,10 +290,10 @@ namespace VRFPS.Urban
 
         // ---------- Dessin ----------
 
-        Mesh Draw(CityPlan plan)
+        Mesh Draw(CityPlan plan, List<Poster> posters)
         {
-            var p = new List<Vector3>(); var c = new List<Color>(); var uv = new List<Vector2>(); var k = new List<Vector4>(); var tri = new List<int>();
-            void Point(Vector3 at, Vector2 u, Vector4 kind, Color tint) { p.Add(at); uv.Add(u); k.Add(kind); c.Add(tint); }
+            var p = new List<Vector3>(); var c = new List<Color>(); var uv = new List<Vector2>(); var k = new List<Vector4>(); var tri = new List<int>(); var sheet = new List<Vector2>();
+            void Point(Vector3 at, Vector2 u, Vector4 kind, Color tint) { sheet.Add(Vector2.zero); p.Add(at); uv.Add(u); k.Add(kind); c.Add(tint); }
             void Quad(Vector3 a, Vector3 right, Vector3 up, Vector4 kind, Color tint)
             {
                 int f = p.Count;
@@ -337,8 +339,26 @@ namespace VRFPS.Urban
             }
             Windows(plan.Buildings, 0.06f, 0.30f, false);
             Windows(plan.Beyond.Buildings, 0.14f, 0.8f, true); // au loin, un autre réseau
+            // Affiches officielles éclairées : le papier prend la lumière d'en haut, le mur autour un peu ; même réseau que les fenêtres.
+            foreach (var q in posters)
+            {
+                if (!q.Lamp) continue;
+                var turn = Quaternion.Euler(0f, q.Yaw, 0f);
+                var tilt = turn * Quaternion.Euler(0f, 0f, q.Roll);
+                var size = q.Size;
+                float on = Window - 1 - PowerGrid.SquareOf(q.At);
+                var tint = Color.Lerp(Warm, Color.white, 0.45f);
+                int f = p.Count;
+                Quad(q.At + tilt * new Vector3(0f, 0f, 0.0085f), tilt * Vector3.left * (size.x * 0.5f), Vector3.up * 0f + tilt * Vector3.up * (size.y * 0.5f), new Vector4(on, 4f, 0f, 1.15f), tint);
+                var rect = CityPosters.RectOf(q.Number);
+                for (int i = 0; i < 4; i++) sheet[f + i] = new Vector2(rect.x + rect.width * (i % 2), rect.y + rect.height * (i / 2));
+                Quad(q.At + turn * new Vector3(0f, size.y * 0.22f, 0.004f), turn * Vector3.left * (size.x * 0.5f + 0.42f), Vector3.up * (size.y * 0.5f + 0.30f), new Vector4(on, 0f, 0f, 0.16f), tint);
+                var bulb = q.At + turn * (PosterWalls.Bulb + Vector3.up * (size.y * 0.5f));
+                Quad(bulb, turn * Vector3.right * 0.12f, turn * Vector3.forward * 0.028f, new Vector4(on, 2f, 0f, 5f), tint);
+                Quad(bulb, Vector3.zero, Vector3.zero, new Vector4(on, 1f, 0.28f, 0.8f), tint);
+            }
             var mesh = new Mesh { name = "Lumières", indexFormat = IndexFormat.UInt32 };
-            mesh.SetVertices(p); mesh.SetColors(c); mesh.SetUVs(0, uv); mesh.SetUVs(1, k); mesh.SetTriangles(tri, 0);
+            mesh.SetVertices(p); mesh.SetColors(c); mesh.SetUVs(0, uv); mesh.SetUVs(1, k); mesh.SetUVs(2, sheet); mesh.SetTriangles(tri, 0);
             mesh.RecalculateBounds();
             return mesh;
         }

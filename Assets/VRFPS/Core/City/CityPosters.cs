@@ -12,7 +12,9 @@ namespace VRFPS.Core
         public readonly float Yaw, Roll;
         /// <summary>Couche au-dessus du mur : 0 dessous, puis ce qui est collé dessus.</summary>
         public readonly byte Layer;
-        public Poster(int number, Vector3 at, float yaw, float roll, int layer) { Number = (byte)number; At = at; Yaw = yaw; Roll = roll; Layer = (byte)layer; }
+        /// <summary>Une petite lampe au-dessus d'elle.</summary>
+        public readonly bool Lamp;
+        public Poster(int number, Vector3 at, float yaw, float roll, int layer, bool lamp = false) { Lamp = lamp; Number = (byte)number; At = at; Yaw = yaw; Roll = roll; Layer = (byte)layer; }
         public Vector2 Size => CityPosters.SizeOf(Number);
     }
 
@@ -187,8 +189,26 @@ namespace VRFPS.Core
         /// <summary>Tôles, ardoises : vissées, droites, rien dessus.</summary>
         public static bool Plate(int n) => n == 2 || n == 3 || n == 4 || n == 7 || n == 20 || n == 25 || n == 32 || n == 43 || n == 44 || n == 51;
 
-        void Add(int n, int side, float s, float y, float roll, int layer) =>
-            _out.Add(new Poster(n, Place(side, s, y), _b.Ground.Yaw + (side == 0 ? 180f : side == 1 ? 0f : side == 2 ? 270f : 90f), roll, layer));
+        /// <summary>Affiche officielle de l'Ordre, sur papier. La 8 reste dans le noir : sa lampe la montrerait à tous.</summary>
+        public static bool Official(int n) => !Plate(n) && n switch
+        {
+            1 or 10 or 13 or 14 or 15 or 19 or 22 or 23 or 26 or 30 or 31 or 33 or 34 or 35 or 36 or 37 or 40 or 41 or 42 or 48 or 49 or 50 or 56 or 57 or 58 or 60 => true,
+            _ => false,
+        };
+
+        /// <summary>Hauteur de mur qu'il faut au-dessus d'une affiche pour sa lampe (m) ; deux lampes ne se touchent pas.</summary>
+        public const float LampRoom = 0.26f, LampsApart = 7f;
+
+        void Add(int n, int side, float s, float y, float roll, int layer)
+        {
+            var at = Place(side, s, y);
+            // Une sur deux, tirée de sa place : rien d'autre ne change dans la ville.
+            var size = SizeOf(n);
+            bool lamp = layer == 0 && !_b.Ruined && Official(n) && CityDetail.SeedOf(new Vector2(at.x, at.z)) % 2 == 0
+                && Free(side, new Rect(s - 0.17f, y + size.y * 0.5f, 0.34f, LampRoom));
+            if (lamp) foreach (var o in _out) if (o.Lamp && (o.At - at).sqrMagnitude < LampsApart * LampsApart) { lamp = false; break; }
+            _out.Add(new Poster(n, at, _b.Ground.Yaw + (side == 0 ? 180f : side == 1 ? 0f : side == 2 ? 270f : 90f), roll, layer, lamp));
+        }
 
         /// <summary>Ce qui a un rapport avec cet endroit, du plus parlant au plus commun.</summary>
         List<int[]> Pool(Vector3 at, bool shop, bool door)

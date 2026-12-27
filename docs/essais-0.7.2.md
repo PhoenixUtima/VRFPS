@@ -33,6 +33,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 28. **Lumière** (0.7.3e) : ville, campagne et stand plus ternes à toute heure ; la nuit, plus de poteaux qui brillent tout seuls.
 29. **Magasin** (0.7.3f) : lumière blanche au comptoir et à l'établi, six teintes d'armée à la place des vives.
 30. **Usure des armes** (0.7.3g) : joue quelques manches avec la même arme, ses arêtes s'éclaircissent et la poussière s'y pose.
+31. **Affiches éclairées** (0.7.3h) : la nuit, quelques affiches officielles ont une petite lampe ; elles s'éteignent si tu détruis l'armoire électrique du quartier.
 
 ## Téléphone
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.

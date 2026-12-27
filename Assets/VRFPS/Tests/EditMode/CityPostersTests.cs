@@ -31,6 +31,24 @@ namespace VRFPS.Tests
             }
         }
 
+        [TestCase(5)]
+        [TestCase(11)]
+        public void SomeOfficialPosters_HaveALamp_NeverTheOthers(int seed)
+        {
+            var plan = new CityPlan(seed, CityStyle.Dense);
+            var all = CityPosters.Of(plan, CityFurniture.Of(plan));
+            var lit = all.Where(p => p.Lamp).ToList();
+            Assert.Greater(lit.Count, 5);
+            Assert.Less(lit.Count, all.Count(p => CityPosters.Official(p.Number)), "pas toutes");
+            foreach (var p in lit)
+            {
+                Assert.IsTrue(CityPosters.Official(p.Number) && p.Layer == 0, "affiche " + p.Number);
+                Assert.IsFalse(p.Number == 8 || Sprayed.Contains(p.Number));
+                Assert.IsFalse(lit.Any(q => !q.Equals(p) && Vector3.Distance(p.At, q.At) < CityPosters.LampsApart));
+            }
+            TestContext.WriteLine($"{lit.Count} lampes, {all.Count} affiches");
+        }
+
         [Test]
         public void ShopPosters_AreByAShop()
         {

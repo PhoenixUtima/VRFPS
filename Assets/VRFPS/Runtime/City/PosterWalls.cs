@@ -11,7 +11,7 @@ namespace VRFPS.Urban
         const float Block = 25f, Off = 0.006f, Until = 0.24f, UntilOnPhone = 0.42f;
         const int Across = 4, Up = 5;
 
-        public static IEnumerable<object> Raise(List<Poster> posters, Transform parent, List<Object> owned)
+        public static IEnumerable<object> Raise(List<Poster> posters, Transform parent, List<Object> owned, Material metal)
         {
             var look = Resources.Load<Material>("VRFPS/Posters");
             if (!look || posters.Count == 0) yield break;
@@ -29,12 +29,68 @@ namespace VRFPS.Urban
                 var go = CityMesher.Show($"Affiches {pair.Key.x} {pair.Key.y}", parent, mesh, look);
                 var r = go.GetComponent<MeshRenderer>();
                 r.shadowCastingMode = ShadowCastingMode.Off;
+                var shown = new List<Renderer> { r };
+                var lamps = Lamps(pair.Value);
+                if (lamps)
+                {
+                    owned.Add(lamps);
+                    var l = CityMesher.Show("Lampes", go.transform, lamps, metal).GetComponent<MeshRenderer>();
+                    l.shadowCastingMode = ShadowCastingMode.Off;
+                    shown.Add(l);
+                }
                 var group = go.AddComponent<LODGroup>();
-                group.SetLODs(new[] { new LOD(Mathf.Min(0.95f, (Desktop.PhoneQuality.On ? UntilOnPhone : Until) * QualitySettings.lodBias), new Renderer[] { r }) });
+                group.SetLODs(new[] { new LOD(Mathf.Min(0.95f, (Desktop.PhoneQuality.On ? UntilOnPhone : Until) * QualitySettings.lodBias), shown.ToArray()) });
                 group.RecalculateBounds();
                 group.size = Block;
                 yield return null;
             }
+        }
+
+        /// <summary>Place de l'ampoule dans le repère de l'affiche (z vers la rue), depuis le haut de celle-ci.</summary>
+        public static readonly Vector3 Bulb = new Vector3(0f, 0.105f, 0.235f);
+
+        /// <summary>Petite lampe à col : une platine, un bras, un abat-jour penché vers le mur. Null : aucune ici.</summary>
+        static Mesh Lamps(List<Poster> posters)
+        {
+            var v = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var tris = new List<int>();
+            foreach (var p in posters)
+            {
+                if (!p.Lamp) continue;
+                var turn = Quaternion.Euler(0f, p.Yaw, 0f);
+                var top = p.At + Vector3.up * p.Size.y * 0.5f;
+                // Six faces, chacune ses sommets : arêtes nettes. a : bout du mur, b : l'autre ; demi-largeurs et demi-hauteurs aux deux bouts.
+                void Bar(Vector3 a, Vector3 b, Vector2 at, Vector2 to)
+                {
+                    var look = Quaternion.LookRotation(b - a, Mathf.Abs((b - a).normalized.y) > 0.9f ? Vector3.forward : Vector3.up);
+                    var c = new Vector3[8];
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var h = i < 4 ? at : to;
+                        c[i] = top + turn * ((i < 4 ? a : b) + look * new Vector3((i % 4 == 0 || i % 4 == 3 ? -1f : 1f) * h.x, (i % 4 < 2 ? -1f : 1f) * h.y, 0f));
+                    }
+                    foreach (var f in new[] { new[] { 0, 3, 2, 1 }, new[] { 4, 5, 6, 7 }, new[] { 0, 1, 5, 4 }, new[] { 1, 2, 6, 5 }, new[] { 2, 3, 7, 6 }, new[] { 3, 0, 4, 7 } })
+                    {
+                        int first = v.Count;
+                        foreach (int i in f) { v.Add(c[i]); uv.Add(new Vector2(c[i].x + c[i].z, c[i].y)); }
+                        tris.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+                    }
+                }
+                Bar(new Vector3(0f, 0.10f, 0f), new Vector3(0f, 0.10f, 0.012f), new Vector2(0.030f, 0.045f), new Vector2(0.026f, 0.040f));
+                Bar(new Vector3(0f, 0.11f, 0.01f), new Vector3(0f, 0.18f, 0.13f), new Vector2(0.006f, 0.006f), new Vector2(0.006f, 0.006f));
+                Bar(new Vector3(0f, 0.18f, 0.125f), new Vector3(0f, 0.165f, 0.245f), new Vector2(0.006f, 0.006f), new Vector2(0.006f, 0.006f));
+                Bar(new Vector3(0f, 0.170f, 0.250f), Bulb + new Vector3(0f, 0.008f, 0f), new Vector2(0.115f, 0.016f), new Vector2(0.150f, 0.050f));
+            }
+            if (v.Count == 0) return null;
+            var mesh = new Mesh { name = "Lampes d'affiches" };
+            mesh.SetVertices(v);
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         public static Mesh Make(List<Poster> posters)
