@@ -115,6 +115,27 @@ namespace VRFPS.Tests
             Assert.That(Vitality.Damage(30f, HitZone.Head), Is.GreaterThan(Vitality.Damage(30f, HitZone.Torso))
                 .And.GreaterThan(Vitality.Damage(30f, HitZone.Legs)));
 
+        /// <summary>Distances demandées pour un joueur couché, droit devant un bot normal ; la difficulté les suit.</summary>
+        [Test]
+        public void LowPlayer_IsSeenFrom()
+        {
+            var s = new BotSkill();
+            float From(Posture p, bool grass = false, bool moves = false, float loud = 0f, bool followed = false) => s.SightAt(0f) * s.Share(p, grass, moves, loud, followed);
+            Assert.AreEqual(60f, From(Posture.Standing), 0.5f);
+            Assert.AreEqual(33f, From(Posture.Crouched), 0.5f);
+            Assert.AreEqual(20f, From(Posture.Lying, grass: true), 0.5f, "caché dans l'herbe");
+            Assert.AreEqual(30f, From(Posture.Lying), 0.5f, "sur la route");
+            Assert.AreEqual(35f, From(Posture.Lying, moves: true), 0.5f, "en rampant");
+            Assert.AreEqual(60f, From(Posture.Lying, grass: true, loud: 1f), 0.5f, "il vient de tirer");
+            Assert.AreEqual(42f, From(Posture.Lying, grass: true, loud: 0.3f), 0.5f, "avec un silencieux");
+            Assert.Greater(From(Posture.Lying, grass: true, followed: true), 60f, "déjà repéré, il ne disparaît pas");
+            Assert.Less(BotKinds.Skill(BotKind.Runner, BotLevel.Easy).SightAt(0f), BotKinds.Skill(BotKind.Runner, BotLevel.Hard).SightAt(0f));
+            var eyes = new Pose(Vector3.zero, Quaternion.identity);
+            var behind = new Vector3(0f, 0f, -2.8f);
+            Assert.IsFalse(BotBrain.CanNotice(s, eyes, behind, s.Share(Posture.Lying, true, false, 0f, false)), "immobile dans le dos");
+            Assert.IsTrue(BotBrain.CanNotice(s, eyes, behind, s.Share(Posture.Lying, true, true, 0f, false), BotSkill.HearCrawl), "il rampe : entendu");
+        }
+
         static BotBrain Brain() => new BotBrain(WeaponCatalog.Get(WeaponId.Rifle), new BotSkill(), 7);
 
         [Test]

@@ -21,8 +21,16 @@ namespace VRFPS.Core
         public float Straight = 12f, SideSight = 20f;
         /// <summary>Accroupi, on se voit et s'entend de moins loin.</summary>
         public float CrouchFactor = 0.55f;
-        /// <summary>Allongé, moins loin encore (part de <see cref="CrouchFactor"/>).</summary>
-        public const float ProneShare = 0.6f;
+        /// <summary>Allongé, immobile : dans l'herbe, et en terrain nu ; en rampant. Parts de sa vue : 20, 30 et 35 m pour un bot normal.</summary>
+        public const float LyingInGrass = 0.33f, LyingInTheOpen = 0.5f, Crawling = 0.585f;
+        /// <summary>Un tir trahit le tireur : on le voit comme s'il était debout, tant de secondes. Un silencieux cache le bruit, pas tout à fait la lueur.</summary>
+        public const float ShotShows = 3f, SilencedShare = 0.7f;
+        /// <summary>Quelqu'un qui rampe s'entend d'aussi près (m), même dans le dos.</summary>
+        public const float HearCrawl = 3f;
+        /// <summary>Couché après avoir été visé : il tire encore là où il l'a vu, tant de secondes.</summary>
+        public const float FiresBlind = 2.5f;
+        /// <summary>Celui qu'il vise déjà se suit de plus loin.</summary>
+        public const float Followed = 1.35f;
         /// <summary>Temps en vue avant d'être remarqué (s) : de tout près, et à la limite de sa vue.</summary>
         public float NoticeNear = 0.1f, NoticeFar = 1.4f;
         /// <summary>Un tir s'entend jusque-là (m) : il va voir.</summary>
@@ -30,9 +38,19 @@ namespace VRFPS.Core
         /// <summary>Une lampe en plein dans les yeux multiplie son erreur d'autant, le temps que ça passe.</summary>
         public float Glare = 3f;
 
+        /// <summary>Part de sa vue pour quelqu'un dans cette posture. <paramref name="loud"/> : force de son dernier tir (0 : pas tiré).</summary>
+        public float Share(Posture posture, bool grass, bool moves, float loud, bool followed)
+        {
+            float share = posture == Posture.Standing ? 1f : posture == Posture.Crouched ? CrouchFactor : moves ? Crawling : grass ? LyingInGrass : LyingInTheOpen;
+            if (loud > 0f) share = Mathf.Max(share, loud < 0.99f ? SilencedShare : 1f);
+            return followed ? Followed : share; // repéré, il ne disparaît pas en se baissant
+        }
+
         /// <summary>Jusqu'où il remarque quelqu'un à tant de degrés de son regard (m).</summary>
         public float SightAt(float angle) => angle > HalfView ? 0f : Mathf.Lerp(Sight, SideSight, Mathf.InverseLerp(Straight, HalfView, angle));
     }
+
+    public enum Posture : byte { Standing, Crouched, Lying }
 
     /// <summary>Décide quand un bot tire et avec quelle erreur. Pur : l'hôte lui dit ce qu'il voit.</summary>
     public sealed class BotBrain
@@ -60,11 +78,12 @@ namespace VRFPS.Core
 
         /// <summary>Ce bot peut-il voir un point : assez près, devant lui (ou tout près). Le décor est vérifié à part.</summary>
         /// <param name="factor">Portée multipliée d'autant : cible accroupie, ou déjà repérée.</param>
-        public static bool CanNotice(BotSkill skill, Pose eyes, Vector3 point, float factor = 1f)
+        /// <param name="heard">Ce qu'on entend de lui, de tous les côtés (m).</param>
+        public static bool CanNotice(BotSkill skill, Pose eyes, Vector3 point, float factor = 1f, float heard = 0f)
         {
             var to = point - eyes.position;
             float d = to.magnitude;
-            return d <= skill.HearDistance * Mathf.Min(1f, factor) || d <= skill.SightAt(Vector3.Angle(eyes.rotation * Vector3.forward, to)) * factor;
+            return d <= Mathf.Max(heard, skill.HearDistance * Mathf.Min(1f, factor)) || d <= skill.SightAt(Vector3.Angle(eyes.rotation * Vector3.forward, to)) * factor;
         }
 
         /// <summary>Temps à rester en vue avant qu'il réagisse (s).</summary>

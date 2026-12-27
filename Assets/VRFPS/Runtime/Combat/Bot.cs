@@ -282,18 +282,21 @@ namespace VRFPS.Combat
                     || _glimpsedFor >= BotBrain.NoticeSeconds(_skill, Vector3.Distance(seen.Eyes.position, Eyes.position))) ? seen : null;
             }
             if (_target != null && !_target.Alive) _target = null;
+            if (_target != null) _ghost = _target;
+            else if (_ghost != null && (!_ghost.Alive || Exposure.PostureOf(_ghost) != Posture.Lying || now - _lastSeenAt > BotSkill.FiresBlind)) _ghost = null;
             if (_target != null) { _lastSeen = Chest(_target); _lastSeenAt = now; }
             else if (!Blind && _glimpsed != null && _glimpsed.Alive) { _lastSeen = Chest(_glimpsed); _lastSeenAt = now; } // quelque chose a bougé là : il s'y tourne
             Walk(now);
             BreakThrough(now);
             Look();
-            if (_brain.Tick(now, _target != null) && _armed.Value && now >= _aimedAt) Shoot(now); // pas avant la joue sur la crosse
+            bool blindly = _target == null && _ghost != null && !Blind && Ballistics.Clear(Eyes.position, _lastSeen); // il s'est couché : il tire là où il était
+            if (_brain.Tick(now, _target != null || blindly) && _armed.Value && now >= _aimedAt) Shoot(now); // pas avant la joue sur la crosse
         }
 
         static Vector3 Chest(ICombatant c) => c.Eyes.position + Vector3.down * Mathf.Min(0.4f, (c.Eyes.position.y - c.FeetY) * 0.4f);
 
-        /// <summary>Accroupi on se voit moins ; quelqu'un de déjà visé se suit de plus loin.</summary>
-        float Visibility(ICombatant c) => (c.Eyes.position.y - c.FeetY < 1.25f ? _skill.CrouchFactor * (c.Lying != Vector3.zero ? BotSkill.ProneShare : 1f) : 1f) * (ReferenceEquals(c, _target) ? 1.35f : 1f) * VRFPS.Sights.SideBeam.Seen(c, Eyes.position)
+        /// <summary>Posture, mouvement, herbe, tir récent (<see cref="Exposure"/>), lampe et nuit ; quelqu'un de déjà visé se suit de plus loin.</summary>
+        float Visibility(ICombatant c, out float heard) => Exposure.Share(_skill, c, ReferenceEquals(c, _target), out heard) * VRFPS.Sights.SideBeam.Seen(c, Eyes.position)
             * VRFPS.Urban.CityLights.Seen(new Vector3(c.Eyes.position.x, c.FeetY, c.Eyes.position.z));
 
         /// <summary>Hôte : un adversaire vient de tirer de là. Occupé à rien, il se tourne et va voir.</summary>
@@ -331,8 +334,10 @@ namespace VRFPS.Combat
             {
                 if (ReferenceEquals(c, this) || !c.Alive || !Ballistics.Enemies(this, c)) continue;
                 float d = Vector3.Distance(c.Eyes.position, eyes.position);
-                if (d >= bestDistance || !BotBrain.CanNotice(_skill, eyes, c.Eyes.position, Visibility(c))) continue;
-                if (!Ballistics.Clear(eyes.position, Chest(c)) && !Ballistics.Clear(eyes.position, c.Eyes.position)) continue;
+                if (d >= bestDistance || !BotBrain.CanNotice(_skill, eyes, c.Eyes.position, Visibility(c, out float heard), heard)) continue;
+                // Couché, une bordure ou un débris suffit à cacher la tête : le dos dépasse peut-être.
+                if (!Ballistics.Clear(eyes.position, Chest(c)) && !Ballistics.Clear(eyes.position, c.Eyes.position)
+                    && (c.Lying == Vector3.zero || !Ballistics.Clear(eyes.position, c.Eyes.position + c.Lying * 0.6f))) continue;
                 if (d > VRFPS.Core.WeatherRules.Sight(CityWeather.Now) || SmokeCloud.Hides(eyes.position, Chest(c))) continue;
                 best = c;
                 bestDistance = d;
@@ -340,6 +345,7 @@ namespace VRFPS.Combat
             return best;
         }
 
+        ICombatant _ghost;
         float _fleeUntil;
         const float FleeSpeed = 4.2f;
 

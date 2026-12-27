@@ -329,6 +329,7 @@ namespace VRFPS.Urban
             Furnishing = furniture.AddComponent<CityFurnishing>();
             foreach (var _ in Furnishing.Raise(plan, rooms, Materials, Furnitures, _owned)) yield return null;
             if (TryGetComponent<FurnitureMover>(out var mover)) mover.Raise(Furnishing);
+            _tufts = CityGrass.Cells(grass);
             foreach (var _ in CityGrass.Build(grass, _root, GroundMaterials[4], _owned)) yield return null;
             foreach (var t in plan.Trees)
             {
@@ -420,6 +421,10 @@ namespace VRFPS.Urban
                 wall.AddComponent<BoxCollider>().size = new Vector3(0.5f, 130f, Vector2.Distance(a, b) + 0.5f);
             }
         }
+
+        bool[] _tufts;
+        /// <summary>De l'herbe tout autour de ce point du sol : de quoi s'y cacher couché.</summary>
+        public bool InGrass(Vector3 at) => _tufts != null && CityGrass.Thick(_tufts, at.x - Center.x, at.z - Center.z);
 
         /// <summary>Terrain de marche des bots : il s'arrête aux barrages, rien au-delà.</summary>
         public void CloseGround(List<UnityEngine.AI.NavMeshBuildSource> sources)

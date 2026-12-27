@@ -51,6 +51,30 @@ namespace VRFPS.Urban
             return list;
         }
 
+        const int Side = (int)CityTerrain.HalfSize * 2;
+
+        /// <summary>Mètres carrés où pousse une touffe.</summary>
+        public static bool[] Cells(List<Vector4> places)
+        {
+            var cells = new bool[Side * Side];
+            foreach (var p in places)
+            {
+                int x = Mathf.FloorToInt(p.x) + Side / 2, z = Mathf.FloorToInt(p.z) + Side / 2;
+                if (x >= 0 && z >= 0 && x < Side && z < Side) cells[z * Side + x] = true;
+            }
+            return cells;
+        }
+
+        /// <summary>Au moins une touffe sur trois des neuf mètres carrés autour.</summary>
+        public static bool Thick(bool[] cells, float x, float z)
+        {
+            int cx = Mathf.FloorToInt(x) + Side / 2, cz = Mathf.FloorToInt(z) + Side / 2, n = 0;
+            for (int i = cx - 1; i <= cx + 1; i++)
+                for (int j = cz - 1; j <= cz + 1; j++)
+                    if (i >= 0 && j >= 0 && i < Side && j < Side && cells[j * Side + i]) n++;
+            return n >= 4;
+        }
+
         public static IEnumerable<GameObject> Build(List<Vector4> places, Transform parent, Material material, List<Object> owned)
         {
             var blocks = new Dictionary<(int, int), List<Vector4>>();

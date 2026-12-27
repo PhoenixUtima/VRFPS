@@ -41,7 +41,7 @@ namespace VRFPS.Combat
 
         public static ReadList<ICombatant> Combatants => s_all;
         public static void Register(ICombatant c) { if (!s_all.Contains(c)) s_all.Add(c); }
-        public static void Unregister(ICombatant c) => s_all.Remove(c);
+        public static void Unregister(ICombatant c) { s_all.Remove(c); Exposure.Forget(c); }
 
         /// <summary>Les joueurs peuvent être blessés : partie de combat, ou bots au stand.</summary>
         public static bool CombatOn => !City.InLobby && (MatchDirector.Wanted ? MatchDirector.Fighting : MatchRules.Combat(SessionSettings.Match.Opposition, SessionSettings.CurrentValues.Get(SettingId.Bots)));
@@ -72,6 +72,7 @@ namespace VRFPS.Combat
         public static void Pellet(WeaponSpec spec, Vector3 origin, Vector3 direction, ICombatant shooter, ulong shooterId,
             List<Vector3> points, List<Vector3> normals, List<byte> kinds, float loud = 1f)
         {
+            if (shooter != null) Exposure.Fired(shooter, loud);
             foreach (var c in s_all) if (c is Bot b && c != shooter && shooter != null && Enemies(shooter, c)) b.ServerHears(origin, loud);
             // Une porte en bois, un meuble, se traverse, et cache quand même : le premier vrai obstacle est derrière.
             RaycastHit hit;
