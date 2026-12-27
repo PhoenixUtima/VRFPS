@@ -53,6 +53,23 @@ namespace VRFPS.Audio.Synth
             for (int n = 0; n < 3; n++) Dsp.AddNoise(b, Dsp.Index(n * 0.055), 0.006, t => Dsp.Decay(t, 0.0012), r, 0.35f, Biquad.BandPass(900, 1));
         }
 
+        /// <summary>Données lues d'un coup : souffle de neige, puis un train de bits qui s'éteint.</summary>
+        public static void Burst(float[] b, Rng r)
+        {
+            var snow = Biquad.BandPass(2600, 0.5);
+            float bit = 0f;
+            double phase = 0;
+            for (int i = 0; i < b.Length; i++)
+            {
+                double t = i * (double)Dsp.Dt;
+                if (i % 160 == 0) bit = r.Signed() > 0f ? 1f : 0f;
+                phase += (bit > 0.5f ? 2200 : 1200) * (double)Dsp.Dt;
+                float fade = (float)System.Math.Max(0.0, 1.0 - t / 0.9);
+                b[i] += snow.Process(r.Signed()) * Dsp.AttackDecay(t, 0.004, 0.16) * 1.1f;
+                if (t > 0.1) b[i] += (phase % 1.0 < 0.5 ? 0.16f : -0.16f) * fade * fade;
+            }
+        }
+
         /// <summary>Pointe ou pinceau sur le papier : autant d'allers et retours, un souffle qui monte et retombe à chacun.</summary>
         public static void Rub(float[] b, Rng r, int strokes, double hz, float q)
         {

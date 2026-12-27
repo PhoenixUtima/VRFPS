@@ -66,6 +66,15 @@ namespace VRFPS.Core
 
         public bool Owns(string id) => _owned.Contains(id);
 
+        // Cassettes ramassées en ville ; écoutées en entier au moins une fois.
+        readonly SortedSet<int> _found = new SortedSet<int>(), _heard = new SortedSet<int>();
+        public int CassetteCount => _found.Count;
+        public IReadOnlyCollection<int> CassettesFound => _found;
+        public bool Found(int cassette) => _found.Contains(cassette);
+        public bool Heard(int cassette) => _heard.Contains(cassette);
+        public bool Find(int cassette) => cassette > 0 && _found.Add(cassette);
+        public bool Hear(int cassette) => _found.Contains(cassette) && _heard.Add(cassette);
+
         public void Earn(int points)
         {
             Matches++;
@@ -113,6 +122,7 @@ namespace VRFPS.Core
             foreach (var p in _paints) b.Append("peinture=").Append(p.Key).Append(':').Append(((uint)p.Value).ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (var p in _paints) b.Append("poignee=").Append(p.Key).Append(':').Append((p.Value >> 32 & 255).ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (var p in _paints) if (p.Value >> 40 != 0) b.Append("forme=").Append(p.Key).Append(':').Append((p.Value >> 40).ToString(CultureInfo.InvariantCulture)).Append('\n');
+            foreach (int n in _found) Line(b, _heard.Contains(n) ? "ecoutee" : "cassette", n);
             foreach (var l in _unknown) b.Append(l).Append('\n');
             uint sum = Sum(b.ToString()); // avant d'écrire la dernière ligne
             return b.Append("fin=").Append(sum.ToString(CultureInfo.InvariantCulture)).Append('\n').ToString();
@@ -164,6 +174,8 @@ namespace VRFPS.Core
                     case "forme":
                         if (Coat(value, out gun, out raw)) shapes[gun] = raw & 15u;
                         break;
+                    case "cassette": if (Number(value) > 0) p._found.Add(Number(value)); break;
+                    case "ecoutee": if (Number(value) > 0) { p._found.Add(Number(value)); p._heard.Add(Number(value)); } break;
                     default: p._unknown.Add(line); break;
                 }
             }

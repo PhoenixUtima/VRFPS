@@ -37,10 +37,14 @@ namespace VRFPS.Audio
         BeltRun = 92, PaintSpray = 93, TankShut = 94,
         // Feuille des touches : stylo qui raye ou écrit, pinceau du correcteur.
         PenStroke = 95, Corrector = 96,
+        /// <summary>Cassette ramassée : la caméra grésille.</summary>
+        TapeBurst = 97,
 
         // Ambiance.
         WindLoop = 60, BirdCall = 61, FootstepGravel = 62,
         DogBark = 63, CrowCall = 64, DistantBattle = 65, NightLoop = 66, RainLoop = 67,
+        /// <summary>Volée d'oiseaux qui part.</summary>
+        WingBurst = 68,
 
         // Portes et fenêtres.
         DoorOpen = 70, DoorClose = 71, GlassBreak = 72, WoodBreak = 73,

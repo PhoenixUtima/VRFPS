@@ -144,6 +144,8 @@ namespace VRFPS.EditorTools
             city.Furnitures = FurnitureModelsBuilder.Build();
             StreetCameraBuilder.Build();
             StreetSpeakerBuilder.Build();
+            CassetteBuilder.Build();
+            BirdBuilder.Build();
             return city;
         }
 

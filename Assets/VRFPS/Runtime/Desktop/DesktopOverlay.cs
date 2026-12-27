@@ -58,7 +58,14 @@ namespace VRFPS.Desktop
             if (!Player.Frozen || (Combat.HeartBeat.Local && Combat.HeartBeat.Local.State != Core.HeartState.Beats)) ShowHealth(w, h, unit);
             bool board = hud && hud.Board.Count > 0;
             if (board) ShowBoard(hud, w, h, unit);
-            if (film) _film.End(filmed, board ? 0.9f : hud && hud.Down ? 0.45f : (under.yMax + unit * 2f) / h, unit * 7f / h);
+            if (Urban.CassetteHunt.Flash is string tape)
+            {
+                Fill(new Rect(0f, h * 0.40f, w, unit * 5.4f), new Color(0.02f, 0.025f, 0.02f, 0.62f));
+                _big.fontSize = Mathf.RoundToInt(unit * 1.9f);
+                Label(new Rect(0f, h * 0.40f + unit * 0.4f, w, unit * 2.4f), "DONNÉES EXTRAITES", _big);
+                Label(new Rect(0f, h * 0.40f + unit * 2.7f, w, unit * 2.4f), tape, _big);
+            }
+            if (film) _film.End(filmed, board || Urban.CassetteHunt.Flash != null ? 0.9f : hud && hud.Down ? 0.45f : (under.yMax + unit * 2f) / h, unit * 7f / h);
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
             if (Player.Toast == null && Player.InThrow.HasValue) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), Player.PinOut ? KeyMap.NameOf(Core.GameKey.Fire) + "  lancer" : KeyMap.NameOf(Core.GameKey.Aim) + "  goupille", _center); }
             else if (Player.Toast == null && Player.Raising) { if (!Player.Hauling) Label(new Rect(0f, h * 0.62f, w, unit * 2f), "recule pour le traîner", _center); }

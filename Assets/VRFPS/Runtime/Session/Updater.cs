@@ -27,11 +27,15 @@ namespace VRFPS.Session
         /// <summary>Page des versions, à ouvrir dans un navigateur.</summary>
         public static string Page => "https://github.com/" + Depot + "/releases";
 
+        /// <summary>Essais dans l'éditeur : adresse de ce PC.</summary>
+        public static string Trial;
+
         /// <summary>« -maj-essai http://127.0.0.1:port » : essai complet sur ce PC, sans rien publier. Seulement une adresse de ce PC.</summary>
         static string Local
         {
             get
             {
+                if (Application.isEditor && Trial != null) return Trial;
                 var args = Environment.GetCommandLineArgs() ?? Array.Empty<string>();
                 int i = Array.IndexOf(args, LocalOption);
                 return i >= 0 && i + 1 < args.Length && Uri.TryCreate(args[i + 1], UriKind.Absolute, out var u) && u.Host == "127.0.0.1" ? args[i + 1].TrimEnd('/') : null;
@@ -210,6 +214,35 @@ namespace VRFPS.Session
             await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Worker())).ConfigureAwait(false);
             progress.Building = true;
             return patch.Build(Path.Combine(work, "jeu"), p => progress.Part = p, stop);
+        }
+
+        /// <summary>Un petit fichier rangé sur le dépôt du jeu (une cassette), gardé en mémoire et vérifié ; rend aussi la raison d'un échec.</summary>
+        public static Task<(byte[] data, string error)> Small(string shelf, string file, long size, string print, Action<float> part, CancellationToken stop)
+        {
+            string url = (Local ?? "https://github.com/" + Depot + "/releases/download") + "/" + shelf + "/" + file;
+            return Task.Run<(byte[], string)>(async () =>
+            {
+                try
+                {
+                    using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+                    limit.CancelAfter(TimeSpan.FromSeconds(60));
+                    using var r = await s_http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
+                    if (r.StatusCode == HttpStatusCode.NotFound) return (null, "PAS DE SIGNAL");
+                    if (!r.IsSuccessStatusCode) return (null, "RIEN NE RÉPOND");
+                    using var from = await r.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                    using var to = new MemoryStream();
+                    var block = new byte[1 << 14];
+                    for (int n; (n = await from.ReadAsync(block, 0, block.Length, limit.Token).ConfigureAwait(false)) > 0;)
+                    {
+                        to.Write(block, 0, n);
+                        if (to.Length > size) return (null, "BANDE ABÎMÉE");
+                        part?.Invoke((float)to.Length / size);
+                    }
+                    to.Position = 0;
+                    return to.Length == size && Print(to) == print ? (to.ToArray(), null) : (null, "BANDE ABÎMÉE");
+                }
+                catch (Exception e) when (e is HttpRequestException || e is OperationCanceledException || e is IOException) { return (null, stop.IsCancellationRequested ? "" : "PAS DE LIAISON"); }
+            });
         }
 
         /// <summary>Tout un petit fichier, ou un morceau d'un gros.</summary>

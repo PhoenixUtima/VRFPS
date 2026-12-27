@@ -67,6 +67,7 @@ namespace VRFPS.Combat
                 target.ApplyHit(GrenadeRules.Damage(Vector3.Distance(at, p), 1f, power), p, thrower ? thrower.OwnerClientId : ulong.MaxValue);
             }
             Bot.Noise(by, at, 70f);
+            BirdLife.ServerHeard(at, StreetBirds.Blast);
         }
 
         /// <summary>Hôte : l'aveuglante. Les bots des deux camps qui la voient perdent leur cible ; elle ne blesse pas et ne casse que les vitres toutes proches.</summary>
@@ -77,6 +78,7 @@ namespace VRFPS.Combat
                 if (c is Bot b && b.Alive) b.ServerDazzle(Dazed.Seen(b.Eyes, at));
             foreach (var way in Ways()) CityOpenings.ServerShootGlass(at, way, 1.5f);
             Bot.Noise(thrower ? thrower : null, at, 60f);
+            BirdLife.ServerHeard(at, StreetBirds.Shot);
         }
 
         // ---------- Chez tous ----------

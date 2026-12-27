@@ -154,6 +154,116 @@ namespace VRFPS.Tests
             Assert.AreEqual(StartPage.Home, _menu.Model.Page);
         }
 
+        /// <summary>Cassette : l'accord d'abord, puis téléchargée d'une adresse de ce PC, écoutée jusqu'au bout, et plus aucun fichier ; la fois d'après, l'autre enregistrement.</summary>
+        [UnityTest]
+        public IEnumerator Cassette_AskedHeardAndDestroyed()
+        {
+            string before = VRFPS.Shop.ProgressFile.Folder, folder = System.IO.Path.Combine(Application.temporaryCachePath, "progression-tele");
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            VRFPS.Shop.ProgressFile.Folder = folder;
+            string kept = System.IO.Path.Combine(Application.temporaryCachePath, "cassette.ogg");
+            var tape = VRFPS.Urban.CassetteHunt.All[0];
+            var asked = new System.Collections.Generic.List<string>();
+            var listener = new System.Net.HttpListener();
+            var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); // Windows réserve des plages de ports
+            probe.Start();
+            string source = "http://127.0.0.1:" + ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            listener.Prefixes.Add(source + "/");
+            listener.Start();
+            byte[] give = null;
+            void Answer(IAsyncResult r)
+            {
+                try
+                {
+                    var c = listener.EndGetContext(r);
+                    lock (asked) asked.Add(c.Request.Url.AbsolutePath);
+                    if (give == null) c.Response.StatusCode = 404; else c.Response.OutputStream.Write(give, 0, give.Length);
+                    c.Response.Close();
+                    listener.BeginGetContext(Answer, null);
+                }
+                catch (Exception) { } // fermé
+            }
+            listener.BeginGetContext(Answer, null);
+            VRFPS.Session.Updater.Trial = source;
+            var (sizes, prints) = ((long[])tape.Size.Clone(), (string[])tape.Print.Clone());
+            try
+            {
+                VRFPS.Shop.ProgressFile.Do(p => p.Find(tape.Number));
+                yield return new WaitForSecondsRealtime(0.5f);
+                var eye = _menu.Inputs.Head;
+                var tele = _menu.Television;
+                _menu.OpenTelevision();
+                yield return new WaitForSecondsRealtime(1.4f);
+                _menu.Model.Press(_menu.Model.Items.ToList().FindIndex(i => i.Action == StartAction.TapeShelf && i.Index == 1));
+                yield return null;
+                Snap("tele-0");
+                Press(StartAction.Analyse);
+                yield return null;
+                Snap("tele-1");
+                Assert.IsEmpty(asked, "rien sans son accord");
+                Press(StartAction.Accept);
+                yield return Wait(() => _menu.Model.Step == StartMenuModel.ReelStep.List, 8f, "rien de publié");
+                Assert.AreEqual("PAS DE SIGNAL", _menu.Model.ReelNote);
+                Assert.IsFalse(VRFPS.Shop.ProgressFile.Now.Heard(tape.Number), "elle reste à analyser");
+                give = System.IO.File.ReadAllBytes("Assets/VRFPS/Resources/VRFPS/Marechal/HP-13.ogg");
+                Press(StartAction.Analyse);
+                Press(StartAction.Accept);
+                yield return Wait(() => _menu.Model.Step == StartMenuModel.ReelStep.List, 8f, "mauvaise empreinte");
+                Assert.AreEqual("BANDE ABÎMÉE", _menu.Model.ReelNote);
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                    tape.Print[0] = tape.Print[1] = string.Concat(sha.ComputeHash(give).Select(b => b.ToString("x2")));
+                tape.Size[0] = tape.Size[1] = give.Length;
+                Press(StartAction.Analyse);
+                Press(StartAction.Accept);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Snap("tele-2");
+                yield return Wait(() => _menu.Model.Step == StartMenuModel.ReelStep.Listening, 8f, "on l'écoute");
+                Assert.IsFalse(System.IO.File.Exists(kept), "le fichier est détruit");
+                yield return new WaitForSecondsRealtime(3f);
+                Snap("tele-3");
+                Assert.IsFalse(VRFPS.Shop.ProgressFile.Now.Heard(tape.Number), "pas encore finie");
+                Press(StartAction.StopReel);
+                yield return null;
+                Assert.IsFalse(VRFPS.Shop.ProgressFile.Now.Heard(tape.Number), "coupée : elle ne compte pas");
+                Press(StartAction.Analyse);
+                Press(StartAction.Accept);
+                yield return Wait(() => _menu.Model.Step == StartMenuModel.ReelStep.Listening, 8f, "encore");
+                yield return Wait(() => _menu.Model.Step == StartMenuModel.ReelStep.List, 14f, "jusqu'au bout");
+                Assert.IsTrue(VRFPS.Shop.ProgressFile.Now.Heard(tape.Number));
+                Assert.IsTrue(_menu.Model.Reel.Value.Heard);
+                Assert.That(asked.All(a => a.EndsWith("-a.ogg")));
+                Press(StartAction.Analyse);
+                Press(StartAction.Accept);
+                yield return Wait(() => _menu.Model.Step == StartMenuModel.ReelStep.Listening, 8f, "réécoute");
+                Assert.IsTrue(asked[asked.Count - 1].EndsWith("-b.ogg"), "l'enregistrement usé");
+                Press(StartAction.StopReel);
+                Assert.IsFalse(System.IO.File.Exists(kept));
+            }
+            finally
+            {
+                VRFPS.Session.Updater.Trial = null;
+                VRFPS.Shop.ProgressFile.Folder = before;
+                listener.Close();
+                for (int k = 0; k < 2; k++) (tape.Size[k], tape.Print[k]) = (sizes[k], prints[k]);
+            }
+        }
+
+        void Snap(string name)
+        {
+            var cam = _menu.Inputs.Head.GetComponent<Camera>();
+            var rt = new RenderTexture(1280, 720, 24);
+            var was = cam.targetTexture;
+            cam.targetTexture = rt; cam.Render(); cam.targetTexture = was;
+            RenderTexture.active = rt;
+            var t = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            t.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            RenderTexture.active = null;
+            System.IO.Directory.CreateDirectory(".superpowers/photos");
+            System.IO.File.WriteAllBytes($".superpowers/photos/{name}.png", t.EncodeToPNG());
+            UnityEngine.Object.Destroy(t); UnityEngine.Object.Destroy(rt);
+        }
+
         [UnityTest]
         public IEnumerator Panel_FacesThePlayer_AllButtonsInside()
         {

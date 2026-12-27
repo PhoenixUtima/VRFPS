@@ -173,6 +173,7 @@ namespace VRFPS.Audio.Synth
             list.Add(Ui(SoundId.MenuOpen, 0.36f, (b, v, r) => UiSynth.Whoosh(b, r, rising: true)));
             list.Add(Ui(SoundId.MenuClose, 0.3f, (b, v, r) => UiSynth.Whoosh(b, r, rising: false)));
             list.Add(Ui(SoundId.MenuHover, 0.06f, (b, v, r) => UiSynth.Hover(b, r), volume: 0.3f));
+            list.Add(Ui(SoundId.TapeBurst, 0.95f, (b, v, r) => UiSynth.Burst(b, r), volume: 0.42f));
             list.Add(Ui(SoundId.MenuTape, 0.24f, (b, v, r) => UiSynth.Tape(b, r), volume: 0.16f));
             list.Add(Ui(SoundId.MenuSelect, 0.5f, (b, v, r) => UiSynth.Select(b, r), volume: 0.35f));
             list.Add(Ui(SoundId.MenuDenied, 0.24f, (b, v, r) => UiSynth.Denied(b, r), volume: 0.25f));
@@ -214,6 +215,7 @@ namespace VRFPS.Audio.Synth
                 new SoundDef { Id = id, Folder = folder, Duration = duration, Render = render, Volume = volume, MinDistance = near, MaxDistance = far, PitchJitter = 0.05f, VolumeJitter = 0.12f, Importance = importance, MaxInstances = instances };
             list.Add(Around(SoundId.DogBark, "Ambience", 1.2f, (b, v, r) => WorldSynth.Bark(b, r), 0.35f, 14f, 220f, 18, 1));
             list.Add(Around(SoundId.CrowCall, "Ambience", 1f, (b, v, r) => WorldSynth.Caw(b, r), 0.3f, 12f, 200f, 18));
+            list.Add(Around(SoundId.WingBurst, "Ambience", 2.2f, (b, v, r) => WorldSynth.Wings(b, r), 0.55f, 5f, 90f, 55, 3));
             list.Add(Around(SoundId.DistantBattle, "Ambience", 6f, (b, v, r) => WorldSynth.Rumble(b, r), 0.8f, 150f, 1500f, 25));
             var night = Around(SoundId.NightLoop, "Ambience", 10f, (b, v, r) => WorldSynth.Crickets(b, r), 0.09f, 1f, 10f, 100, 1);
             (night.Loop, night.Spatial, night.Peak) = (true, false, 0.7f);

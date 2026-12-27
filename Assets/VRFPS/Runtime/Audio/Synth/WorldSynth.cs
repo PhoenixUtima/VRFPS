@@ -52,6 +52,23 @@ namespace VRFPS.Audio.Synth
             Biquad.BandPass(1500, 1.2).Process(b);
         }
 
+        /// <summary>Une volée qui part : chacun claque des ailes à son rythme, vite d'abord, puis s'éloigne.</summary>
+        public static void Wings(float[] b, Rng r)
+        {
+            for (int bird = 0; bird < 6; bird++)
+            {
+                double rate = r.Range(8.5f, 11f);
+                float own = r.Range(0.5f, 1f);
+                for (double t = 0.01 + bird * 0.045; t < 2.0; t += 1.0 / rate)
+                {
+                    float fade = (float)System.Math.Exp(-t * 1.5) * own;
+                    Dsp.AddNoise(b, t, 0.055, x => Dsp.AttackDecay(x, 0.004, 0.016), r, fade, Biquad.BandPass(r.Range(700f, 1300f), 0.8));
+                    Dsp.AddNoise(b, t + 0.4 / rate, 0.05, x => Dsp.AttackDecay(x, 0.012, 0.02), r, fade * 0.35f, Biquad.BandPass(2600, 0.6)); // l'air entre deux coups
+                    rate *= 0.985;
+                }
+            }
+        }
+
         public static void Rumble(float[] b, Rng r)
         {
             for (double t = 0.1; t < 4; t += r.Range(0.5f, 1.4f)) Dsp.AddNoise(b, t, 1.8, x => Dsp.AttackDecay(x, 0.03, 0.5), r, r.Range(0.4f, 1f), Biquad.LowPass(160), Biquad.LowPass(240));

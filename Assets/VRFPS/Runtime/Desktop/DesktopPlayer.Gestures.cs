@@ -592,6 +592,7 @@ namespace VRFPS.Desktop
             foreach (var r in MagazineRack.All)
                 for (int i = 0; r && i < r.Slots.Length; i++) if (r.Slots[i]) Small(r.Slots[i].position, WeaponCatalog.MagazineName(MagazineRack.Types[i]));
             foreach (var (at, half, item) in VRFPS.Urban.LootDirector.Seen(eye.position)) Consider(at, item.Kind == LootKind.Weapon, item.Name, at - half, at + half);
+            foreach (var at in VRFPS.Urban.CassetteHunt.Seen(eye.position)) Small(at, VRFPS.Urban.CassetteHunt.Name);
             foreach (var w in DroppedWeapon.On(_avatar.NetworkManager)) if (w.View && w.View.GripPoint) Gun(w.View.GripPoint.position, w.View, w.Id);
             foreach (var m in DroppedMagazine.On(_avatar.NetworkManager)) Small(m.Body ? m.Body.bounds.center : m.transform.position, WeaponCatalog.MagazineName(m.Type));
             foreach (var o in VRFPS.Sights.DroppedOptic.On(_avatar.NetworkManager)) Small(o.transform.position, WeaponCatalog.OpticName(o.Type));

@@ -6,10 +6,10 @@ namespace VRFPS.Core
     public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit, Mirror, Bench, Counter, Tapes }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training, Dress, Camp, Tape, PlayTape, StopTape, SkipTape, PauseTape }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training, Dress, Camp, Tape, PlayTape, StopTape, SkipTape, PauseTape, TapeShelf, Reel, ReelPage, Analyse, Accept, Refuse, StopReel }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
-    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Training }
+    public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Training, Analyse, StopReel }
 
     /// <summary>Un texte ou un bouton du panneau (m, panneau centré sur zéro).</summary>
     public readonly struct StartItem
@@ -143,7 +143,71 @@ namespace VRFPS.Core
         public float Clock { get; private set; }
 
         public void SetTapes(IReadOnlyList<VideoTape> tapes) { Tapes = tapes; ChosenTape = 0; Playing = false; Layout(); }
-        public void OpenTapes() => Go(StartPage.Tapes);
+        public void OpenTapes() { (Shelf, Step, ReelNote) = (false, ReelStep.List, ""); Go(StartPage.Tapes); }
+
+        // ---------- Cassettes trouvées ----------
+
+        /// <summary>Une cassette du joueur ; son titre ne se lit qu'une fois écoutée en entier.</summary>
+        public readonly struct ReelRow
+        {
+            public readonly int Number; public readonly string Title; public readonly bool Heard; public readonly long Bytes;
+            public ReelRow(int number, string title, bool heard, long bytes) { Number = number; Title = title; Heard = heard; Bytes = bytes; }
+        }
+
+        public enum ReelStep : byte { List, Ask, Fetching, Listening }
+        public const int ReelRows = 5;
+
+        /// <summary>L'onglet des cassettes est ouvert.</summary>
+        public bool Shelf { get; private set; }
+        public ReelStep Step { get; private set; }
+        public IReadOnlyList<ReelRow> Reels { get; private set; } = new ReelRow[0];
+        public int ChosenReel { get; private set; }
+        public ReelRow? Reel => ChosenReel < Reels.Count ? Reels[ChosenReel] : (ReelRow?)null;
+        /// <summary>Pourquoi la dernière analyse n'a pas marché.</summary>
+        public string ReelNote { get; private set; } = "";
+        /// <summary>Part reçue ; instant, durée (s) et force du son pendant l'écoute. Écrits par le jeu, lus par l'écran.</summary>
+        public float ReelPart, ReelClock, ReelSeconds, ReelLevel;
+
+        /// <summary>Cassettes du joueur ; la même reste choisie.</summary>
+        public void SetReels(IReadOnlyList<ReelRow> reels)
+        {
+            int was = Reel?.Number ?? 0;
+            Reels = reels;
+            ChosenReel = 0;
+            for (int i = 0; i < reels.Count; i++) if (reels[i].Number == was) ChosenReel = i;
+            Layout();
+        }
+
+        /// <summary>Le fichier est là : l'écoute commence.</summary>
+        public void ReelStarts(float seconds) { if (Step != ReelStep.Fetching) return; (Step, ReelClock, ReelSeconds, ReelLevel) = (ReelStep.Listening, 0f, seconds, 0f); Layout(); }
+        /// <summary>Fini, arrêté ou raté ; <paramref name="why"/> : à dire dans la liste.</summary>
+        public void ReelEnds(string why = "") { (Step, ReelNote) = (ReelStep.List, why); Layout(); }
+
+        void ChooseReel(int i)
+        {
+            i = Mathf.Clamp(i, 0, Mathf.Max(0, Reels.Count - 1));
+            if (i == ChosenReel && ReelNote == "") return;
+            (ChosenReel, ReelNote) = (i, "");
+            Layout();
+        }
+
+        void TurnShelf(bool shelf) { if (Shelf == shelf) return; (Shelf, ReelNote) = (shelf, ""); Layout(); }
+
+        StartOrder AskReel()
+        {
+            if (Reel == null) return StartOrder.None;
+            (Step, ReelNote) = (ReelStep.Ask, "");
+            Layout();
+            return StartOrder.None;
+        }
+
+        StartOrder AcceptReel()
+        {
+            if (Reel == null || Step != ReelStep.Ask) return StartOrder.None;
+            (Step, ReelPart) = (ReelStep.Fetching, 0f);
+            Layout();
+            return StartOrder.Analyse;
+        }
 
         void PlayTape()
         {
@@ -184,7 +248,15 @@ namespace VRFPS.Core
         /// <summary>Flèches et Entrée devant la télévision.</summary>
         public bool TapeKey(int across, int down, bool enter)
         {
-            if (Page != StartPage.Tapes || Tape == null) return false;
+            if (Page != StartPage.Tapes) return false;
+            if (!Playing && Step == ReelStep.List && across != 0) { TurnShelf(across > 0); return true; }
+            if (Shelf)
+            {
+                if (Step != ReelStep.List || down == 0 || Reels.Count == 0) return false; // l'accord se donne d'un appui sur son bouton
+                ChooseReel(ChosenReel + down);
+                return true;
+            }
+            if (Tape == null) return false;
             if (Playing)
             {
                 if (enter) { Paused = !Paused; Layout(); return true; }
@@ -220,7 +292,34 @@ namespace VRFPS.Core
                 Touch(StartAction.SkipTape, "", 520f, low, 100f, index: 1);
                 return;
             }
-            Say("MAGNÉTOSCOPE", TapePage.Left, 24f, 400f);
+            if (Shelf && Step != ReelStep.List) { LayoutReel(Say, low); return; }
+            Touch(StartAction.TapeShelf, "PARTIES", TapePage.Left, 20f, 214f, index: 0, selected: !Shelf);
+            Touch(StartAction.TapeShelf, "CASSETTES", TapePage.Left + 230f, 20f, 244f, index: 1, selected: Shelf);
+            if (Shelf)
+            {
+                Touch(StartAction.Back, "ÉTEINDRE", 26f, low, 206f);
+                if (Reel is not ReelRow r)
+                {
+                    Say("AUCUNE CASSETTE TROUVÉE", 0f, 222f, TapePage.Wide, middle: true, pixels: 54f);
+                    Say("Il y en a dans les maisons.", 0f, 282f, TapePage.Wide, middle: true);
+                    return;
+                }
+                int page = ChosenReel / ReelRows, pages = (Reels.Count + ReelRows - 1) / ReelRows;
+                for (int i = page * ReelRows; i < Mathf.Min(Reels.Count, (page + 1) * ReelRows); i++)
+                    Touch(StartAction.Reel, Cassettes.IdOf(Reels[i].Number) + "  " + (Reels[i].Heard ? Reels[i].Title.ToUpperInvariant() : "À ANALYSER"), TapePage.Left, TapePage.RowTop + (i % ReelRows) * TapePage.RowStep, TapePage.RowWide, TapePage.RowHigh, i, i == ChosenReel);
+                if (pages > 1)
+                {
+                    Touch(StartAction.ReelPage, "", 236f, 408f, 70f, index: -1);
+                    Say($"{page + 1} / {pages}", 322f, 414f, 120f);
+                    Touch(StartAction.ReelPage, "", 420f, 408f, 70f, index: 1);
+                }
+                Say($"{Reels.Count} TROUVÉE{(Reels.Count > 1 ? "S" : "")}", TapePage.View.x, 24f, 400f);
+                Say(Cassettes.IdOf(r.Number), TapePage.View.x, 346f, 400f);
+                Say(r.Heard ? "DÉJÀ ÉCOUTÉE" : "JAMAIS ÉCOUTÉE", TapePage.View.x, 388f, 400f);
+                if (ReelNote.Length > 0) Say(ReelNote, 256f, low + 6f, 360f, false);
+                Touch(StartAction.Analyse, r.Heard ? "RÉÉCOUTER" : "ANALYSER", 760f, low, 250f);
+                return;
+            }
             if (Tape == null)
             {
                 Say("AUCUNE PARTIE JOUÉE", 0f, 222f, TapePage.Wide, middle: true, pixels: 54f);
@@ -238,6 +337,40 @@ namespace VRFPS.Core
             Touch(StartAction.Back, "ÉTEINDRE", 26f, low, 206f);
         }
 
+        /// <summary>Accord, réception, écoute : tout l'écran.</summary>
+        void LayoutReel(ReelWriter say, float low)
+        {
+            void Touch(StartAction a, string s, float left, float wide)
+            {
+                var p = TapePage.Point(left + wide * 0.5f, low + 27f);
+                Button(a, s, p.x, p.y, wide * TapePage.Pixel, 54f * TapePage.Pixel, TapePage.Letters * TapePage.Pixel * 10f);
+            }
+            var r = Reel.Value;
+            string id = Cassettes.IdOf(r.Number);
+            switch (Step)
+            {
+                case ReelStep.Ask:
+                    say("ANALYSER " + id + " ?", 0f, 120f, TapePage.Wide, middle: true, pixels: 64f);
+                    say($"L'enregistrement n'est pas dans le jeu : {Cassettes.Weight(r.Bytes)} à télécharger", 0f, 220f, TapePage.Wide, middle: true);
+                    say("depuis le dépôt du jeu, sur GitHub.", 0f, 262f, TapePage.Wide, middle: true);
+                    say("Le fichier est détruit après l'écoute.", 0f, 330f, TapePage.Wide, middle: true);
+                    Touch(StartAction.Accept, "TÉLÉCHARGER", 230f, 290f);
+                    Touch(StartAction.Refuse, "PAS MAINTENANT", 560f, 330f);
+                    break;
+                case ReelStep.Fetching:
+                    say("ANALYSE DE " + id, 0f, 170f, TapePage.Wide, middle: true, pixels: 64f);
+                    Touch(StartAction.StopReel, "ARRÊT", 448f, 150f);
+                    break;
+                default:
+                    say(id, 0f, 90f, TapePage.Wide, middle: true, pixels: 64f);
+                    if (r.Heard) say(r.Title.ToUpperInvariant(), 0f, 160f, TapePage.Wide, middle: true);
+                    Touch(StartAction.StopReel, "ARRÊT", 448f, 150f);
+                    break;
+            }
+        }
+
+        delegate void ReelWriter(string s, float left, float top, float wide, bool bright = true, bool middle = false, float pixels = TapePage.Letters);
+
         float _middle = -0.28f;
 
         void Go(StartPage page)
@@ -253,6 +386,7 @@ namespace VRFPS.Core
             if (page == StartPage.Join) Radio = Code.Length > 0 ? RadioState.Typing : RadioState.Waiting;
             Page = page;
             Playing = Paused = false;
+            Step = ReelStep.List;
             _warned = false;
             Listening = -1;
             Layout();
@@ -311,7 +445,7 @@ namespace VRFPS.Core
         {
             order = StartOrder.None;
             for (int i = 0; i < _items.Count; i++)
-                if (_items[i].Button && _items[i].Enabled && (_items[i].Action == StartAction.Back || _items[i].Action == StartAction.StopTape || (Page == StartPage.Join || _terminal) && _items[i].Action == StartAction.Cancel)) { order = Press(i); return true; }
+                if (_items[i].Button && _items[i].Enabled && (_items[i].Action == StartAction.Back || _items[i].Action == StartAction.StopTape || _items[i].Action == StartAction.StopReel || _items[i].Action == StartAction.Refuse || (Page == StartPage.Join || _terminal) && _items[i].Action == StartAction.Cancel)) { order = Press(i); return true; }
             return false;
         }
 
@@ -346,6 +480,21 @@ namespace VRFPS.Core
                     if (ChosenTape == it.Index) PlayTape();
                     else { ChosenTape = it.Index; Layout(); }
                     break;
+                case StartAction.TapeShelf: TurnShelf(it.Index == 1); break;
+                case StartAction.Reel:
+                    if (it.Index == ChosenReel) return AskReel();
+                    ChooseReel(it.Index);
+                    break;
+                case StartAction.ReelPage:
+                {
+                    int pages = (Reels.Count + ReelRows - 1) / ReelRows;
+                    ChooseReel((ChosenReel / ReelRows + it.Index + pages) % pages * ReelRows);
+                    break;
+                }
+                case StartAction.Analyse: return AskReel();
+                case StartAction.Accept: return AcceptReel();
+                case StartAction.Refuse: ReelEnds(); break;
+                case StartAction.StopReel: ReelEnds(); return StartOrder.StopReel;
                 case StartAction.PlayTape: PlayTape(); break;
                 case StartAction.StopTape: Playing = false; Layout(); break;
                 case StartAction.PauseTape: Paused = !Paused; Layout(); break;

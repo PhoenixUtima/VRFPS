@@ -658,9 +658,14 @@ namespace VRFPS.UI
 
         bool ShowsTelevision(Vector3 from, Vector3 way) => Television && Model.Page == StartPage.Home && Television.Pointed(from, way);
 
+        CassetteDeck _deck;
+        /// <summary>Allume la télévision, comme d'un clic dessus.</summary>
+        public void OpenTelevision() => TurnOn();
+
         void TurnOn()
         {
             Sfx.Play2D(SoundId.MenuTape);
+            if (!_deck) _deck = CassetteDeck.On(Television.transform, Model);
             Model.OpenTapes();
         }
 
@@ -746,6 +751,12 @@ namespace VRFPS.UI
                 case StartOrder.Host:
                     if (Model.Page == StartPage.Create && Sheet) StartCoroutine(StampThenPlay());
                     else Play(new MatchRequest { Setup = Model.Setup });
+                    break;
+                case StartOrder.Analyse:
+                    if (_deck) _deck.Analyse(); else Model.ReelEnds("");
+                    break;
+                case StartOrder.StopReel:
+                    if (_deck) _deck.Halt();
                     break;
                 case StartOrder.Training:
                     Play(new MatchRequest { Setup = MatchSetup.Range, Training = true });

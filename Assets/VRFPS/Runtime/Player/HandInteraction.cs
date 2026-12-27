@@ -70,7 +70,7 @@ namespace VRFPS.Player
             Register(GrabOrder.Rack, HandGrab.Of(TryTakeFromRack));
             if (_chest) Register(GrabOrder.MagRack, HandGrab.Of(_chest.TryTakeFromRack));
             Register(GrabOrder.Locker, HandGrab.Of(TryTakeFromLocker));
-            Register(GrabOrder.Loot, HandGrab.Of((h, p) => VRFPS.Urban.LootDirector.TryTake(h, p, _loadout, _rail, GetComponent<PlayerMagazines>())));
+            Register(GrabOrder.Loot, HandGrab.Of((h, p) => VRFPS.Urban.CassetteHunt.TryTake(h, p) || VRFPS.Urban.LootDirector.TryTake(h, p, _loadout, _rail, GetComponent<PlayerMagazines>())));
             Register(GrabOrder.Holster, HandGrab.Of(TryDraw));
             var drops = GetComponent<OpticDrops>();
             if (drops) Register(GrabOrder.DroppedOptic, HandGrab.Of(drops.TryPickUp));

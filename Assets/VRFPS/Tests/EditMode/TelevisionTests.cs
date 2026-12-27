@@ -36,7 +36,7 @@ namespace VRFPS.Tests
         {
             var m = Open(new VideoTape[0]);
             Assert.IsTrue(m.Items.Any(i => i.Label == "AUCUNE PARTIE JOUÉE"));
-            Assert.AreEqual(1, m.Items.Count(i => i.Button), "seulement éteindre");
+            Assert.AreEqual(3, m.Items.Count(i => i.Button), "éteindre, et les deux onglets");
             Assert.IsFalse(m.TapeKey(0, 1, true));
             Assert.IsTrue(m.Escape());
             Assert.AreEqual(StartPage.Home, m.Page);

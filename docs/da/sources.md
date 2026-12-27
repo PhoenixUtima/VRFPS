@@ -58,5 +58,6 @@ Dessiné par `docs/da/logo.py` (polygones, aucune police).
 | Quoi | Outil | Licence | Voix |
 |---|---|---|---|
 | Haut-parleurs des rues, 46 messages (`Resources/VRFPS/Marechal`) | Qwen3-TTS 1.7B VoiceDesign (la voix), puis 0.6B Base (les phrases), paquet `qwen-tts` 0.1.1, le 2026-12-27, sur le PC | Apache 2.0 | inventée d'après une description écrite (homme très âgé, grave, lent), copiée de personne ; deux autres voix inventées pour les bandes abîmées |
+| Cassettes, 32 enregistrements (pas dans le jeu : publication à part) | les mêmes outils, le même jour | Apache 2.0 | dix voix inventées d'après une description écrite, copiées de personne |
 
-Script : `tools/voix/marechal.py`. Carillon, vieux haut-parleur et écho sont calculés par ce script.
+Script : `tools/voix/marechal.py`. Carillon, vieux haut-parleur et écho sont calculés par ce script. Cassettes : `tools/voix/cassettes.py` ; bruits, musique et bande calculés par `tools/voix/bande.py`.

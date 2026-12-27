@@ -114,7 +114,7 @@ namespace VRFPS.UI
         public void Point(int item) { if (_hover == item) return; _hover = item; Paint(); }
 
         /// <summary>Un bouton éclairé : fond blanc, écriture sombre.</summary>
-        public bool Lit(int i) => _here && i >= 0 && (i == _hover || _model.Items[i].Selected && _hover < 0 || _model.Items[i].Action == StartAction.Tape && _model.Items[i].Selected);
+        public bool Lit(int i) => _here && i >= 0 && (i == _hover || _model.Items[i].Selected && _hover < 0 || (_model.Items[i].Action == StartAction.Tape || _model.Items[i].Action == StartAction.Reel || _model.Items[i].Action == StartAction.TapeShelf) && _model.Items[i].Selected);
 
         /// <summary>De l'accueil, ce regard, cette souris ou cette main montre la télévision.</summary>
         public bool Pointed(Vector3 from, Vector3 way)
@@ -132,6 +132,7 @@ namespace VRFPS.UI
             if (tick == _tick) return;
             _tick = tick;
             _snow.SetTexture("_MainTex", _snows[tick % _snows.Length]);
+            if (_here && _model != null && _model.Shelf && _model.Step >= StartMenuModel.ReelStep.Fetching) Paint();
             // La bande met un peu plus d'une seconde à remonter, toutes les sept secondes.
             float t = Mathf.Repeat(Time.unscaledTime, 7f) / 1.4f;
             _bandAt.gameObject.SetActive(t < 1f);
@@ -159,7 +160,7 @@ namespace VRFPS.UI
         {
             if (!_back) return;
             _used = 0;
-            bool playing = _here && _model.Playing, list = _here && !playing && _model.Tape != null;
+            bool playing = _here && _model.Playing, list = _here && !playing && !_model.Shelf && _model.Tape != null, shelf = _here && _model.Shelf;
             _back.SetColor(PanelKit.ColorId, playing ? Color.black : Blue);
             foreach (var t in new[] { _state, _camera, _when, _count }) t.gameObject.SetActive(playing);
             _idle.gameObject.SetActive(!_here);
@@ -185,6 +186,7 @@ namespace VRFPS.UI
                     var shot = _model.Tape.Shots[0];
                     Load(shot.Frames[shot.Frames.Count / 2]);
                 }
+                if (shelf) Reels();
                 if (playing)
                 {
                     Set(_viewAt, new Rect(0f, 0f, TapePage.Wide, TapePage.High));
@@ -209,7 +211,12 @@ namespace VRFPS.UI
             x += 12f;
             switch (it.Action)
             {
-                case StartAction.Tape: if (it.Selected) Arrow(x + 2f, middle, ink); break;
+                case StartAction.Tape: case StartAction.Reel: if (it.Selected) Arrow(x + 2f, middle, ink); break;
+                case StartAction.TapeShelf: if (it.Selected) Arrow(x + 2f, middle, ink); break;
+                case StartAction.ReelPage: Arrow(x + 10f, middle, ink, it.Index < 0); break;
+                case StartAction.Analyse: case StartAction.Accept: Arrow(x, middle, ink); break;
+                case StartAction.Refuse: Arrow(x, middle, ink, true); break;
+                case StartAction.StopReel: Mark(x + 2f, middle - 9f, 18f, 18f, ink, 2955); break;
                 case StartAction.PlayTape: Arrow(x, middle, ink); break;
                 case StartAction.Back: Arrow(x, middle, ink, true); break;
                 case StartAction.StopTape: Mark(x + 2f, middle - 9f, 18f, 18f, ink, 2955); break;
@@ -219,6 +226,51 @@ namespace VRFPS.UI
                     else { Mark(x + 2f, middle - 13f, 8f, 26f, ink, 2955); Mark(x + 16f, middle - 13f, 8f, 26f, ink, 2955); }
                     break;
             }
+        }
+
+        readonly float[] _levels = new float[40];
+        int _levelAt = -1;
+
+        /// <summary>Cassette dessinée près de la liste ; barre de réception ; trace du son pendant l'écoute.</summary>
+        void Reels()
+        {
+            Color ink = Ink, dim = Dim;
+            switch (_model.Step)
+            {
+                case StartMenuModel.ReelStep.List when _model.Reel is StartMenuModel.ReelRow r:
+                {
+                    var v = TapePage.View;
+                    float x = v.x + 34f, y = v.y + 6f, w = 320f, h = 206f;
+                    Mark(x, y, w, h, ink, 2950);
+                    Mark(x + 4f, y + 4f, w - 8f, h - 8f, Blue, 2955);
+                    Mark(x + 26f, y + 22f, w - 52f, 118f, ink, 2956);
+                    Mark(x + 70f, y + 54f, w - 140f, 58f, Blue, 2957);
+                    foreach (float s in new[] { 100f, 220f }) { Mark(x + s - 22f, y + 61f, 44f, 44f, ink, 2958, TapeLook.Disc); Mark(x + s - 9f, y + 74f, 18f, 18f, Blue, 2959, TapeLook.Disc); }
+                    Mark(x + 62f, y + 158f, w - 124f, 4f, ink, 2956);
+                    if (r.Heard) Mark(x + 26f, y + 118f, w - 52f, 6f, Blue, 2957); // étiquette rayée : déjà lue
+                    break;
+                }
+                case StartMenuModel.ReelStep.Fetching:
+                    Mark(223f, 290f, 600f, 34f, ink, 2950);
+                    Mark(227f, 294f, 592f, 26f, Blue, 2955);
+                    Mark(231f, 298f, Mathf.Max(2f, 584f * Mathf.Clamp01(_model.ReelPart)), 18f, ink, 2956);
+                    break;
+                case StartMenuModel.ReelStep.Listening:
+                {
+                    if (_levelAt < 0) { System.Array.Clear(_levels, 0, _levels.Length); _levelAt = 0; }
+                    _levels[_levelAt = (_levelAt + 1) % _levels.Length] = _model.ReelLevel;
+                    for (int i = 0; i < _levels.Length; i++)
+                    {
+                        float high = 6f + 150f * Mathf.Clamp01(_levels[(_levelAt + 1 + i) % _levels.Length]);
+                        Mark(203f + i * 16f, 310f - high * 0.5f, 9f, high, i > _levels.Length - 4 ? ink : dim, 2950);
+                    }
+                    float done = _model.ReelSeconds > 0f ? Mathf.Clamp01(_model.ReelClock / _model.ReelSeconds) : 0f;
+                    Mark(203f, 420f, 633f, 4f, dim, 2950);
+                    Mark(203f, 417f, 633f * done, 10f, ink, 2955);
+                    return;
+                }
+            }
+            _levelAt = -1;
         }
 
         static void Set(Transform t, Rect r)

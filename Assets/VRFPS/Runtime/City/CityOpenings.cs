@@ -389,6 +389,12 @@ namespace VRFPS.Urban
         [Rpc(SendTo.ClientsAndHost)]
         void SayRpc(byte speaker, byte line) { if (StreetVoice.Current) StreetVoice.Current.Say(speaker, line); }
 
+        /// <summary>Hôte : cette volée d'oiseaux part de ce côté (degrés), ou en revient, chez tous.</summary>
+        public static void ServerBirds(int flock, float way, bool steep, bool back) { if (Up && Current.IsServer) Current.BirdsRpc((byte)flock, (short)Mathf.RoundToInt(Mathf.Repeat(way, 360f)), steep, back); }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        void BirdsRpc(byte flock, short way, bool steep, bool back) { if (BirdLife.Current) BirdLife.Current.Fly(flock, way, steep, back); }
+
         /// <summary>Hôte : cette armoire électrique est détruite ; le courant revient plus tard.</summary>
         public static void ServerCutPower(int i)
         {
@@ -426,6 +432,7 @@ namespace VRFPS.Urban
             if (CityLights.Current) CityLights.Current.Restore();
             if (StreetWatch.Current) StreetWatch.Current.Restore();
             if (StreetVoice.Current) StreetVoice.Current.Restore();
+            if (BirdLife.Current) BirdLife.Current.Restore();
         }
 
         static void Broken(int what, bool loud)
