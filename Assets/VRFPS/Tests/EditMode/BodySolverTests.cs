@@ -63,6 +63,24 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void CrouchWalk_RaisesTheHips_CrawlPushesOneLegAtATime()
+        {
+            var dims = BodyDims.Reference;
+            var head = new Pose(new Vector3(0f, 1.05f, 0f), Quaternion.identity);
+            Vector3 l = new Vector3(-0.12f, 0.6f, 0.35f), r = new Vector3(0.12f, 0.6f, 0.3f);
+            var (al, ar) = BodySolver.IdealAnkles(head, Yaw(0f), 1.05f, dims, Vector3.zero);
+            BodyPose Low(float pace) => BodySolver.Solve(head, Yaw(0f), 1.05f, dims, l, r, feet: new FeetInput(al, ar, 0f, 0f, gait: new GaitPose(0f, 0f, 0f, 0f, 0f, pace)));
+            Assert.Greater(Low(1f).Pelvis.position.y, Low(0f).Pelvis.position.y + 0.02f, "accroupi en marche : hanches plus hautes");
+            var flat = new Pose(new Vector3(0f, 0.42f, 0f), Quaternion.identity);
+            BodyPose Crawl(float way) => BodySolver.Solve(flat, Yaw(0f), 0.42f, dims, l * 0.3f, r * 0.3f, lying: new Lying(1f, 0f, way));
+            BodyPose one = Crawl(0.225f), two = Crawl(0.675f);
+            Assert.Greater(one.RightLeg.Ankle.z, one.LeftLeg.Ankle.z + 0.2f, "une jambe pousse");
+            Assert.Greater(two.LeftLeg.Ankle.z, two.RightLeg.Ankle.z + 0.2f, "puis l'autre");
+            foreach (var p in new[] { one, two })
+                foreach (var at in new[] { p.Pelvis.position, p.LeftLeg.Knee, p.RightLeg.Knee, p.LeftLeg.Ankle, p.RightLeg.Ankle }) Assert.Greater(at.y, 0.02f, "rien sous le sol");
+        }
+
+        [Test]
         public void Shoulders_TurnWithBodyYaw()
         {
             foreach (float deg in new[] { 0f, 50f, 135f, -90f })

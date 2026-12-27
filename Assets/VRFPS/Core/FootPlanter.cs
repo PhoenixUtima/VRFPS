@@ -107,9 +107,9 @@ namespace VRFPS.Core
         /// <summary>
         /// Une image : pas en cours avancés, nouveau pas lancé si un pied est trop loin de sa place (ou trop tourné).
         /// <paramref name="bodyYaw"/> : cap du corps (degrés) ; <paramref name="scale"/> : échelle du corps ; <paramref name="trunk"/> : part de
-        /// l'allure donnée au tronc (0 au casque, pour soi : la vraie tête commande).
+        /// l'allure donnée au tronc (0 au casque, pour soi : la vraie tête commande) ; <paramref name="load"/> : poids de l'arme portée, 0 à 1.
         /// </summary>
-        public static FeetState Update(FeetState s, Vector3 idealLeft, Vector3 idealRight, float bodyYaw, float dt, float scale, float trunk = 1f, bool hurt = false, Ground ground = null)
+        public static FeetState Update(FeetState s, Vector3 idealLeft, Vector3 idealRight, float bodyYaw, float dt, float scale, float trunk = 1f, bool hurt = false, Ground ground = null, float load = 0f)
         {
             var mid = (idealLeft + idealRight) * 0.5f;
             float snap = SnapDistance * scale;
@@ -211,8 +211,8 @@ namespace VRFPS.Core
             s.Bob = Vector2.Lerp(s.Bob, bob, 1f - Mathf.Exp(-BobSmoothing * dt));
             float gap = Vector3.Dot(Ankle(s.Left, scale) - Ankle(s.Right, scale), forward) / scale;
             var wanted = GaitPose.Of(Vector3.Dot(s.Velocity, forward) / scale, Vector3.Dot(s.Velocity, toRight) / scale, Vector3.Dot(s.Push, forward) / scale, Vector3.Dot(s.Push, toRight) / scale, gap, swingL - swingR);
-            if (hurt) wanted = new GaitPose(wanted.Lean + HurtLean * walk, wanted.Roll - HurtRoll * onHurt, wanted.Shoulders, wanted.Hips, wanted.Sag);
-            s.Gait = GaitPose.Ease(s.Gait, wanted.Times(trunk), dt);
+            if (hurt) wanted = new GaitPose(wanted.Lean + HurtLean * walk, wanted.Roll - HurtRoll * onHurt, wanted.Shoulders, wanted.Hips, wanted.Sag, wanted.Pace);
+            s.Gait = GaitPose.Ease(s.Gait, wanted.Loaded(load).Times(trunk), dt);
             return s;
         }
 

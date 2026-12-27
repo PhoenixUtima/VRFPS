@@ -7,7 +7,7 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 **À faire ensuite (2026-12-26) : `docs/a-faire.md`** (haut de l'écran avec boussole : lui proposer des versions d'abord ; trois corrections acceptées).
 
 ## Reprendre ici (2026-12-27, après-midi)
-**0.7.1a à 0.7.3a faites et commitées en local, RIEN en ligne** : chaque publication demande son accord. À essayer par lui : `docs/essais-0.7.2.md`. PowerPoint tenu à jour : `.superpowers/diapo` (`bash faire.sh --bureau`).
+**0.7.1a à 0.7.3b faites et commitées en local, RIEN en ligne** : chaque publication demande son accord. À essayer par lui : `docs/essais-0.7.2.md`. PowerPoint tenu à jour : `.superpowers/diapo` (`bash faire.sh --bureau`).
 **Attendent sa réponse** (`docs/a-faire.md`, « Questions de la session qui code ») : trois voix russes, mise en ligne des cassettes (`.superpowers/cassettes`, 32 fois deux fichiers, publication `cassettes-1`), balancement au casque, glace et penderie, 33 visuels.
 - **Allures** : `Core/FootPlanter` (pieds, sol réel, en l'air), `Core/GaitPose` (buste, bassin), appliqués par `BodySolver.SolveTrunk` ; film avant/après : `bash .superpowers/allures.sh <dossier>`.
 - **Voix** : `tools/voix` (jamais publié) ; `russe.py`, `cassettes.py`, `marechal.py`.

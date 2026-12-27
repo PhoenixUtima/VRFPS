@@ -248,6 +248,31 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void HeavyWeapon_ShowsInTheWalk_LightDoesNot()
+        {
+            float bob = 0f;
+            FeetState Carry(float load)
+            {
+                bob = 0f;
+                var s = Run(default, Vector3.zero, 0f);
+                for (float t = 0f; t < 2f; t += Dt)
+                {
+                    var (l, r) = Ideal(Vector3.forward * RunRules.Walk * t, 0f);
+                    s = FootPlanter.Update(s, l, r, 0f, Dt, 1f, load: load);
+                    bob = Mathf.Max(bob, Mathf.Abs(s.Bob.y));
+                }
+                return s;
+            }
+            Assert.AreEqual(0f, WeaponWeight.Load(WeaponId.Pistol));
+            Assert.AreEqual(1f, WeaponWeight.Load(WeaponId.Sniper), 1e-3f);
+            var none = Carry(0f);
+            float before = bob;
+            var heavy = Carry(1f);
+            Assert.Less(heavy.Gait.Lean, none.Gait.Lean - 3f, "le buste recule pour porter");
+            Assert.AreEqual(before, bob, before * 0.1f, "la vue ne balance pas plus");
+        }
+
+        [Test]
         public void Trunk_LeansIntoTheRun_TwistsBothWays_AndComesBack()
         {
             float most = 0f, least = 0f;

@@ -40,6 +40,9 @@ namespace VRFPS.Core
             WeaponId.Pistol => 0.55f, WeaponId.Smg => 0.7f, WeaponId.Shotgun => 1.1f, WeaponId.Sniper => 1.35f, WeaponId.Dmr => 1.2f, WeaponId.Carbine => 0.8f, _ => 1f,
         };
 
+        /// <summary>Charge qui se voit dans la démarche : rien jusqu'au fusil court, 1 au fusil de précision.</summary>
+        public static float Load(WeaponId id) => Mathf.InverseLerp(0.8f, 1.35f, Heft(id));
+
         /// <summary>Temps pour épauler puis poser la joue (s) : une arme lourde monte moins vite.</summary>
         public static float AimSeconds(WeaponId id) => id switch
         {

@@ -191,7 +191,7 @@ namespace VRFPS.Core
         /// <summary>Base du cou derrière le bas du crâne (m, × échelle).</summary>
         public const float NeckBack = 0.05f;
         /// <summary>Inclinaison du torse en plus, tout à fait accroupi (degrés), et rapport des yeux où il l'est tout à fait.</summary>
-        public const float CrouchLean = 34f, CrouchFullRatio = 0.65f;
+        public const float CrouchLean = 34f, CrouchWalkLean = 20f, CrouchFullRatio = 0.65f;
         /// <summary>
         /// Avancée de l'épaule vers un poignet lointain (m, × échelle) : elle commence quand le poignet dépasse
         /// <see cref="ShoulderReachStart"/> de la portée du bras, pour garder le coude un peu plié.
@@ -343,7 +343,7 @@ namespace VRFPS.Core
         static GaitPose Settled(in GaitPose g, in StockSeat seat)
         {
             float k = 1f - 0.75f * seat.Amount;
-            return new GaitPose(g.Lean * k, g.Roll * k, g.Shoulders * k * k, g.Hips, g.Sag);
+            return new GaitPose(g.Lean * k, g.Roll * k, g.Shoulders * k * k, g.Hips, g.Sag, g.Pace * k);
         }
 
         /// <summary>Tronc dans le repère du corps (origine aux yeux) : base du cou, haut du bassin et leurs rotations.</summary>
@@ -367,7 +367,7 @@ namespace VRFPS.Core
             var skull = Quaternion.Inverse(bodyYaw) * (head.rotation * dims.NeckTopFromEyes);
             float ratio = StandRatio(eyeHeight + (skull.y - dims.NeckTopFromEyes.y) / s);
             float lean = BaseLean + ExtraLean * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LeanPitchStart, LeanPitchFull, pitchDown))
-                + CrouchLean * Crouch(ratio);
+                + (CrouchLean + CrouchWalkLean * gait.Pace) * Crouch(ratio);
             gait = gait.Times((1f - 0.6f * Crouch(ratio)) * (1f - lying.Amount));
             lean += gait.Lean;
             var rt = Quaternion.Euler(0f, 0f, -gait.Roll) * Quaternion.Euler(lean, 0f, 0f) * Quaternion.Euler(0f, turn + gait.Shoulders, 0f); // buste tourné autour de son axe
@@ -398,6 +398,13 @@ namespace VRFPS.Core
                 rp = Quaternion.Slerp(rp, Quaternion.Euler(LyingPelvis - lying.Slope, 0f, 0f), k);
                 float back0 = skull.z - LyingNeckBack * s; // le sol y est déjà un peu plus haut, ou plus bas
                 neck = Vector3.Lerp(neck, new Vector3(skull.x, (LyingNeck - eyeHeight) * s + back0 * Mathf.Tan(lying.Slope * Mathf.Deg2Rad), back0), k);
+                if (lying.Crawled != 0f)
+                {
+                    // Il rampe : le bassin roule du côté de la jambe qui pousse, les épaules à l'opposé.
+                    float sway = Mathf.Sin(lying.Crawled * 2f * Mathf.PI / CrawlCycle) * k;
+                    rt = Quaternion.Euler(0f, sway * CrawlTurn * 0.5f, -sway * CrawlRoll * 0.6f) * rt;
+                    rp = Quaternion.Euler(0f, -sway * CrawlTurn, sway * CrawlRoll) * rp;
+                }
                 spine = rt * new Vector3(0f, dims.TorsoLength, 0f);
             }
             return new Trunk { Neck = neck, Pelvis = neck - spine, TorsoRot = rt, PelvisRot = rp, Lean = lean, Ratio = ratio };
@@ -408,7 +415,9 @@ namespace VRFPS.Core
         /// <summary>L'arme du dos descend d'autant (m, × échelle).</summary>
         const float LyingSling = 0.34f;
         /// <summary>Pieds derrière les hanches (part de la jambe), écartés d'autant, et avancée de la jambe qui pousse (m, × échelle).</summary>
-        const float LyingLeg_ = 0.985f, LyingSpread = 0.11f, CrawlStep = 0.16f;
+        const float LyingLeg_ = 0.985f, LyingSpread = 0.11f, CrawlStep = 0.34f;
+        /// <summary>En rampant : bassin tourné et roulé au plus (degrés).</summary>
+        const float CrawlTurn = 7f, CrawlRoll = 9f;
         /// <summary>Longueur rampée pour un mouvement des deux jambes (m).</summary>
         const float CrawlCycle = 0.9f;
 

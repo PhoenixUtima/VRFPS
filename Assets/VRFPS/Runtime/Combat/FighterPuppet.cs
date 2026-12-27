@@ -47,6 +47,9 @@ namespace VRFPS.Combat
         public FeetState Feet => _feet;
         /// <summary>Mal en point : il boite.</summary>
         public bool Hurt { get; set; }
+        /// <summary>Accroupi ou couché : yeux plus bas de tant (m), et corps allongé.</summary>
+        public float Low { get; set; }
+        public Lying Lying { get; set; }
 
         /// <summary>Déplacé d'un coup : ses pieds se reposent sous lui.</summary>
         public void Plant()
@@ -67,7 +70,7 @@ namespace VRFPS.Combat
         /// <param name="armed">0 : arme au repos, 1 : levée vers ce qu'il regarde.</param>
         public void Pose(Vector3 feet, Vector2 look, float armed, float dt)
         {
-            var eyes = new Pose(feet + Vector3.up * BodyDims.ReferenceEye, Quaternion.Euler(look.y, look.x, 0f));
+            var eyes = new Pose(feet + Vector3.up * (BodyDims.ReferenceEye - Low), Quaternion.Euler(look.y, look.x, 0f));
             Pose(eyes, Quaternion.Euler(0f, look.x, 0f), armed, dt);
         }
 
@@ -82,7 +85,7 @@ namespace VRFPS.Combat
             var dims = BodyDims.Reference;
             // L'arme est à l'épaule : la tête descend dessus, le corps se cale derrière la crosse.
             bool longGun = WeaponCatalog.Get(Gun.Id).LongGun;
-            float cheek = CheekWeld.Head(armed), tall = BodyDims.ReferenceEye;
+            float cheek = CheekWeld.Head(armed), tall = BodyDims.ReferenceEye - Low;
             var lean = CheekWeld.Eye(longGun, true) * cheek;
             eyes = new Pose(eyes.position + yaw * lean, eyes.rotation * Quaternion.Euler(0f, 0f, longGun ? -CheekWeld.Roll * cheek : 0f));
             tall += lean.y;
@@ -91,9 +94,9 @@ namespace VRFPS.Combat
             PoseGlove(_right, HandVisual.CrossePose(Gun, HandSide.Right), HandPoseMode.Crosse);
             PoseGlove(_left, SupportHand(), HandPoseMode.Support);
             var (idealL, idealR) = BodySolver.IdealAnkles(eyes, yaw, tall, dims, Vector3.zero, lean.x);
-            _feet = FootPlanter.Update(_feet, idealL, idealR, yaw.eulerAngles.y, dt, dims.Factor, 1f, Hurt, Ballistics.Floor);
+            _feet = FootPlanter.Update(_feet, idealL, idealR, yaw.eulerAngles.y, dt, dims.Factor, 1f, Hurt, Ballistics.Floor, WeaponWeight.Load(Gun.Id));
             Body.Apply(BodySolver.Solve(eyes, yaw, tall, dims, PlayerBody.GloveWrist(_left), PlayerBody.GloveWrist(_right),
-                Vector3.zero, FeetInput.From(_feet, dims.Factor), 0f, lean.x, default, seat, BodySolver.ElbowsUp(eyes.rotation, CheekWeld.Gun(armed))), dims, false, false);
+                Vector3.zero, FeetInput.From(_feet, dims.Factor), 0f, lean.x, Lying, seat, BodySolver.ElbowsUp(eyes.rotation, CheekWeld.Gun(armed))), dims, false, false);
         }
 
         /// <summary>Arme au repos (canon vers le sol, en travers), ou épaulée, l'œil derrière la mire.</summary>
@@ -105,7 +108,8 @@ namespace VRFPS.Combat
                 var rot = yaw * Quaternion.LookRotation(barrel);
                 return new Pose(eyes.position + yaw * at - rot * grip, rot);
             }
-            var rest = Hold(new Vector3(0.12f, -0.42f, 0.26f), new Vector3(-0.5f, -0.6f, 1f));
+            float load = WeaponWeight.Load(Gun.Id); // lourde : tenue plus bas et plus près du ventre
+            var rest = Hold(new Vector3(0.12f, -0.42f - 0.06f * load, 0.26f - 0.03f * load), new Vector3(-0.5f, -0.6f - 0.12f * load, 1f));
             var sight = (Gun.RailStart ? Gun.transform.InverseTransformPoint(Gun.RailStart.position) : Vector3.zero) + Vector3.up * WeaponRig.IronSightHeight;
             bool longGun = WeaponCatalog.Get(Gun.Id).LongGun;
             eyes.position += yaw * CheekWeld.Eye(longGun, true);

@@ -159,7 +159,8 @@ namespace VRFPS.Net
             float aside = _holsters ? _holsters.Aside : 0f;
             var (idealL, idealR) = BodySolver.IdealAnkles(head, yaw, eye, dims, chest, aside);
             _feet = FootPlanter.Update(_feet, idealL, idealR, yaw.eulerAngles.y, Time.deltaTime, dims.Factor,
-                owner && UnityEngine.XR.XRSettings.isDeviceActive ? 0f : 1f, _health && _health.Alive && HeartRules.Limps(_health.Health), VRFPS.Combat.Ballistics.Floor); // au casque, chez soi, le plastron ne bouge pas sous les mains
+                owner && UnityEngine.XR.XRSettings.isDeviceActive ? 0f : 1f, _health && _health.Alive && HeartRules.Limps(_health.Health), VRFPS.Combat.Ballistics.Floor,
+                _rig && _rig.Current ? WeaponWeight.Load(_rig.Current.Id) : 0f); // au casque, chez soi, le plastron ne bouge pas sous les mains
             // Lissé : une arme dégainée, épaulée ou lâchée ne fait pas sauter le buste.
             float turn = StockAtShoulder() is StockInput stock ? BodySolver.ShoulderTurn(head, yaw, eye, dims, chest, stock, aside) : 0f;
             _shoulderTurn = Mathf.Lerp(_shoulderTurn, turn, 1f - Mathf.Exp(-ShoulderTurnSmoothing * Time.deltaTime));
