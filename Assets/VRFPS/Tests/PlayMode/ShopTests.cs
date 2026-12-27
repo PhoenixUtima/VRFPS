@@ -192,7 +192,7 @@ namespace VRFPS.Tests
             // Une teinte seule, puis le lot : celle déjà à lui n'est pas refacturée.
             int had = ProgressFile.Now.Points;
             Assert.IsFalse(Page.Press("ACHETER"), "rien de choisi");
-            Page.Press("Bleu");
+            Page.Press("Ardoise");
             Assert.AreEqual(had, ProgressFile.Now.Points, "choisi, pas encore payé");
             yield return new WaitForSeconds(0.8f);
             Shoot("plat-comptoir-choisi");
@@ -200,7 +200,7 @@ namespace VRFPS.Tests
             Assert.AreEqual(had - 200, ProgressFile.Now.Points);
             foreach (var name in new[] { "leve", "touche", "decolle" }) { yield return new WaitForSeconds(name == "touche" ? 0.12f : 0.16f); Shoot("plat-tampon-" + name); }
             yield return new WaitForSeconds(1f);
-            Page.Press("Teintes vives");
+            Page.Press("Teintes armée");
             Assert.IsTrue(Page.Press("ACHETER"));
             Assert.AreEqual(had - 200 - 750, ProgressFile.Now.Points, "cinq teintes, 25 % de moins");
             Assert.IsTrue(ProgressFile.Now.Owns("teintes-vives"));

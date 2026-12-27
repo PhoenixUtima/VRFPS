@@ -8,7 +8,7 @@ from grand import *
 from stand import lerp
 
 POTS = [[('sable', (.52, .42, .27)), ('brun', (.20, .12, .07)), ('rouille', (.36, .13, .05)), ('ocre', (.50, .30, .08))],
-        [('rouge', (.50, .03, .03)), ('orange', (.75, .22, .02)), ('jaune', (.78, .55, .03)), ('bleu', (.03, .12, .42)), ('violet', (.20, .05, .34)), ('rose', (.72, .20, .38))],
+        [('vertforet', (.1, .17, .1)), ('vertsauge', (.34, .38, .27)), ('coyote', (.4, .3, .19)), ('ardoise', (.22, .25, .27)), ('bleunuit', (.085, .115, .19)), ('briquesombre', (.21, .095, .07))],
         [('bronze', (.36, .22, .11)), ('acier', (.56, .57, .58)), ('laiton', (.66, .52, .24)), ('or', (.90, .66, .20))]]
 for g, row in enumerate(POTS):
     for n, c in row: look('pot.' + n, c, 0.36 if g == 2 else 0.22, 0.85 if g == 2 else 0.0, wear=0.0, grain=0.00001, var=0.06); look('croute.' + n, tuple(v * 0.62 for v in c), 0.6, wear=0.0, grain=0.0002, var=0.12)

@@ -813,6 +813,7 @@ namespace VRFPS.EditorTools
             shop.Standing.localPosition = new Vector3(glace, 0f, far + 1.35f);
             shop.Standing.localRotation = Quaternion.Euler(0f, 180f, 0f);
             shop.Body = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.BotPath).GetComponent<VRFPS.Combat.Bot>().Visual.gameObject;
+            ShopBuilder.WorkLamps(room.transform, shop.TablePlace, shop.BenchPlace);
             foreach (float x in new[] { glace, line, table })
             {
                 var l = new GameObject("Lampe").AddComponent<Light>();
@@ -820,8 +821,8 @@ namespace VRFPS.EditorTools
                 l.transform.localPosition = new Vector3(x, 2.35f, x == glace ? -5.35f : -4.45f); // devant la glace : entre elle et le joueur
                 l.type = LightType.Point;
                 l.range = 5.5f;
-                l.intensity = x == glace ? 2.1f : 1.3f; // la peinture se juge ici : rien de brûlé
-                l.color = new Color(1f, 0.93f, 0.80f);
+                l.intensity = x == glace ? 1.9f : 0.4f; // la peinture se juge ici : rien de brûlé ; les deux postes ont leur lampe de travail
+                l.color = ShopBuilder.White;
                 l.shadows = LightShadows.None;
             }
 

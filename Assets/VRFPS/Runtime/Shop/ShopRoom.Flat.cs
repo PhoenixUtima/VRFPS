@@ -57,7 +57,7 @@ namespace VRFPS.Shop
         void Turn(ShopPage page)
         {
             var flat = FlatMenu.Current;
-            flat.Dim(page == ShopPage.Goods ? 0.55f : page == ShopPage.Paint ? 0.26f : 1f);
+            flat.Dim(page == ShopPage.Goods ? 0.55f : page == ShopPage.Paint ? 0.26f : 1f, page != ShopPage.Dress);
             _page = page;
             foreach (var s in _flat) if (s) Destroy(s.gameObject);
             _flat.Clear();

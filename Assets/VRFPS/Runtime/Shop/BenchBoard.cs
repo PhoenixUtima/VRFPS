@@ -345,7 +345,14 @@ namespace VRFPS.Shop
                 l.Ink = has ? SegmentPanel.Green : SegmentPanel.Red;
                 l.Lamp(at.x + 36.5f, at.y + 99.5f, 5f);
             }
-            l.Glow(TankAt(color).x, TankAt(color).y, 82f, 82f, new Color(0.30f, 0.22f, 0.13f), 0.052f); // la cuve choisie est éclairée
+            // Une petite lumière ronde au fond de chaque cuve à lui, plus forte dans la cuve choisie : elle éclaire la peinture, donc elle en prend la couleur.
+            for (int c = 0; c < ShopRules.ColorCount; c++)
+            {
+                if (!ShopRules.HasColor(Mine, c)) continue;
+                var paint = c == 0 ? new Color(0.42f, 0.42f, 0.40f) : ShopRules.ColorOf(c);
+                float power = c == color ? 0.85f : 0.42f;
+                l.Glow(TankAt(c).x, TankAt(c).y, 40f, 40f, (paint + new Color(0.04f, 0.045f, 0.05f)) * power, 0.052f);
+            }
             for (int n = 0; n < ShopRules.PatternCount; n++)
             {
                 var at = PlateAt(n);

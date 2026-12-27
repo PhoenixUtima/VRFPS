@@ -1761,6 +1761,7 @@ MonoBehaviour:
   - {fileID: 2754669971747180788, guid: 5ae0e00cacd595e41ad904b90ba209a7, type: 3}
   - {fileID: 4636592137937670275, guid: e84f528f23732ba489b77ec4d64d75ce, type: 3}
   - {fileID: 2558129977100161733, guid: 07493460b2fa7284389f323d237461bc, type: 3}
+  HoldByTheBase: 0
 --- !u!114 &7074841567621375839
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1807,6 +1808,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: VRFPS.Runtime::VRFPS.Weapons.MagWellHands
   ShowTopMostFoldoutHeaderGroup: 1
+  OnDemand: 0
+  Wanted: 0
+  Shut: 0
 --- !u!114 &8122058030830757865
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2070,7 +2074,7 @@ MonoBehaviour:
   Outfit: {fileID: 2100000, guid: b10bae92f80b6ae42823785e14edcefe, type: 2}
   Gear: {fileID: 2100000, guid: 1e4e35d4a9cceaf4d8aeae4fcf56db2d, type: 2}
   OutfitColor: {r: 0.62, g: 0.64, b: 0.46, a: 1}
-  HelmetOn: 1
+  GearColor: {r: 0, g: 0, b: 0, a: 0}
   HandsOnly: 0
   Fighters:
   - Body: {fileID: 4300000, guid: 9c0c994d21f8568419a13bc93150683b, type: 2}

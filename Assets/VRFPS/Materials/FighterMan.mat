@@ -45,6 +45,7 @@ Material:
     - _BumpScale: 1
     - _Cull: 0
     - _Cutoff: 0.5
+    - _Fighter: 1
     - _Metallic: 1
     - _Smoothness: 1
     - _Surface: 0

@@ -116,6 +116,7 @@ namespace VRFPS.EditorTools
             sign.color = new Color(0.94f, 0.88f, 0.76f);
             sign.text = "MAGASIN";
 
+            WorkLamps(root, table, bench);
             foreach (int s in new[] { -1, 1 })
             {
                 var l = new GameObject("Lampe").AddComponent<Light>();
@@ -123,17 +124,43 @@ namespace VRFPS.EditorTools
                 l.transform.localPosition = new Vector3(s * 2.2f, Height - 0.5f, -0.4f);
                 l.type = LightType.Point;
                 l.range = 7f;
-                l.intensity = 3f; // plus : les couleurs du comptoir et de l’établi brûlent
-                l.color = new Color(1f, 0.93f, 0.80f);
+                l.intensity = 1.0f; // le reste vient des deux lampes de travail
+                l.color = White;
                 l.shadows = LightShadows.None;
                 l.gameObject.AddComponent<UniversalAdditionalLightData>();
             }
         }
 
+        /// <summary>Lumière d'atelier, blanche (choix 31 et 32 du joueur : moins chaleureux).</summary>
+        public static readonly Color White = new Color(0.93f, 0.98f, 1f);
+
+        /// <summary>Lampe de travail au-dessus d'un poste : une tache blanche sur ce qu'on regarde, les bords restent sombres. at et to dans le repère du poste (face vers −z).</summary>
+        public static void WorkLamp(Transform parent, Transform place, Vector3 at, Vector3 to, float angle, float power)
+        {
+            var l = new GameObject("Lampe de travail").AddComponent<Light>();
+            l.transform.SetParent(parent, false);
+            l.transform.position = place.TransformPoint(at);
+            l.transform.rotation = Quaternion.LookRotation(place.TransformPoint(to) - l.transform.position, place.right);
+            l.type = LightType.Spot;
+            l.spotAngle = angle;
+            l.innerSpotAngle = angle * 0.35f;
+            l.range = 4f;
+            l.intensity = power;
+            l.color = White;
+            l.shadows = LightShadows.None;
+            l.gameObject.AddComponent<UniversalAdditionalLightData>();
+        }
+
+        public static void WorkLamps(Transform parent, Transform table, Transform bench)
+        {
+            WorkLamp(parent, table, new Vector3(-0.15f, 1.05f, -0.75f), new Vector3(-0.15f, 0.02f, 0f), 72f, 1.35f);
+            WorkLamp(parent, bench, new Vector3(0f, 1.05f, -0.75f), new Vector3(0f, 0.16f, 0f), 88f, 1.15f); // sur l'arme
+        }
+
         /// <summary>Matières des murs du magasin, dans l'ordre d'auvent.py (ORDER).</summary>
         public static Material[] Stuff => new[]
         {
-            Materials.SteelGreen, Materials.Wood, Materials.GunPolymer, Materials.Get("ShopLamp", new Color(1f, 0.93f, 0.80f), emissive: true), Materials.Concrete,
+            Materials.SteelGreen, Materials.Wood, Materials.GunPolymer, Materials.Get("ShopLamp", White, emissive: true), Materials.Concrete,
             Materials.Textured("MenuBrick", "Brick", 1.25f, new Color(0.8f, 0.8f, 0.8f)), Materials.Textured("ShopPlaster", "PlasterWorn", 2f, new Color(0.62f, 0.60f, 0.55f), normalScale: 0.5f),
         };
 

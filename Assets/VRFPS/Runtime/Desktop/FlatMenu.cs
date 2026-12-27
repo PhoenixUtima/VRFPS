@@ -176,7 +176,15 @@ namespace VRFPS.Desktop
         }
 
         /// <summary>Force des lampes de la page, 1 à l'ouverture : moins pour des objets clairs, l'essentiel étant réglé pour des armes noires.</summary>
-        public void Dim(float part) { foreach (var (lamp, power) in _lamps) lamp.intensity = power * part; }
+        public void Dim(float part, bool white = false)
+        {
+            for (int i = 0; i < _lamps.Count; i++)
+            {
+                _lamps[i].lamp.intensity = _lamps[i].power * part;
+                _lamps[i].lamp.color = white ? new Color(0.84f, 0.94f, 1f) : Tints[i]; // atelier : lumière blanche
+            }
+        }
+        static readonly Color[] Tints = { new Color(1f, 0.95f, 0.87f), new Color(0.80f, 0.88f, 1f), new Color(1f, 0.92f, 0.84f) };
 
         public void Listen(PointerScreen screen) => _screens.Add(screen);
 
@@ -221,7 +229,7 @@ namespace VRFPS.Desktop
             _shade.SetFloat(PanelKit.EdgeId, 0f);
             _shade.SetFloat(PanelKit.GlowId, 0f);
             _shade.renderQueue = _shade.shader.renderQueue - 9;
-            void Lamp(Vector3 at, float power, Color tint)
+            void Lamp(Vector3 at, float power)
             {
                 var l = new GameObject("Lampe").AddComponent<Light>();
                 l.transform.SetParent(root, false);
@@ -229,13 +237,13 @@ namespace VRFPS.Desktop
                 l.type = LightType.Point;
                 l.range = 9f;
                 l.intensity = power;
-                l.color = tint;
+                l.color = Tints[_lamps.Count];
                 l.shadows = LightShadows.None;
                 _lamps.Add((l, power));
             }
-            Lamp(new Vector3(-1.6f, 1.5f, 0.1f), 2.4f, new Color(1f, 0.95f, 0.87f));
-            Lamp(new Vector3(1.7f, 0.5f, 0.3f), 1.1f, new Color(0.80f, 0.88f, 1f));
-            Lamp(new Vector3(0.2f, -1.2f, 0.4f), 0.35f, new Color(1f, 0.92f, 0.84f));
+            Lamp(new Vector3(-1.6f, 1.5f, 0.1f), 2.4f);
+            Lamp(new Vector3(1.7f, 0.5f, 0.3f), 1.1f);
+            Lamp(new Vector3(0.2f, -1.2f, 0.4f), 0.35f);
             root.gameObject.SetActive(false);
         }
 

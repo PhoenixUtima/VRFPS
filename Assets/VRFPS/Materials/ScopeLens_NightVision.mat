@@ -30,6 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Active: 0
+    - _Cutoff: 0.5
     - _EyeMaskRadius: 0.025
     - _EyeRadius: 0.015
     - _EyeRelief: 0.08
