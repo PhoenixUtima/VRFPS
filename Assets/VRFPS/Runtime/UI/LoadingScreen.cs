@@ -31,7 +31,7 @@ namespace VRFPS.UI
             "Les bots commencent avec un pistolet. Ils vont chercher mieux dans les bâtiments : passe avant eux.",
             "Une arme longue posée sur l'épaule tremble moins qu'à la hanche.",
             "La tache rouge montre d'où vient le tir : en haut, devant toi ; en bas, derrière.",
-            "Le verre et les planches n'arrêtent pas les balles. Le béton, si.",
+            "Cloison, tôle et bois freinent une balle sans l'arrêter. Béton et brique, si.",
             "Compte tes cartouches : un chargeur presque plein vaut mieux qu'un chargeur vide.",
             "La nuit, la lunette thermique voit les corps, pas les murs.",
             "Accroupi derrière une voiture, on dépasse encore de la tête.",

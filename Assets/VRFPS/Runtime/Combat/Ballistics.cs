@@ -74,10 +74,18 @@ namespace VRFPS.Combat
         {
             if (shooter != null) Exposure.Fired(shooter, loud);
             foreach (var c in s_all) if (c is Bot b && c != shooter && shooter != null && Enemies(shooter, c)) b.ServerHears(origin, loud);
-            // Une porte en bois, un meuble, se traverse, et cache quand même : le premier vrai obstacle est derrière.
+            // Porte en bois, meuble, cloison, tôle : elle traverse en perdant de la force. Le premier vrai obstacle est derrière.
             RaycastHit hit;
             bool wall;
-            float reach = 0f;
+            float reach = 0f, left = 1f;
+            // Vrai : il lui reste de quoi continuer derrière.
+            bool Goes(int what, RaycastHit at, float through, ImpactSurface of)
+            {
+                left *= through;
+                bool goes = left >= PierceRules.Least;
+                s_doors.Add((what, reach, at.point, at.normal, goes ? through : 0f, of));
+                return goes;
+            }
             s_doors.Clear();
             s_crossed.Clear();
             var rooms = City.Current && City.Current.Ready ? City.Current.Furnishing : null;
@@ -92,18 +100,27 @@ namespace VRFPS.Combat
                     bool again = false;
                     foreach (var (k, i, at) in s_crossed) again |= k == kind && i == index && (index >= 0 || (at - hit.point).sqrMagnitude < 4f);
                     s_crossed.Add((kind, index, hit.point));
-                    if (!again) s_doors.Add((-1, reach, hit.point, hit.normal, FurnitureMoves.Through(kind), FurnitureMoves.Steel(kind) ? ImpactSurface.Steel : ImpactSurface.Wood));
+                    if (!again && !Goes(-1, hit, PierceRules.Left(FurnitureMoves.Through(kind), spec.Ammo), FurnitureMoves.Steel(kind) ? ImpactSurface.Steel : ImpactSurface.Wood)) { wall = false; break; }
                     reach += 0.01f;
                     continue;
                 }
                 if (wall && door < 0 && s_doors.Count < 8 && Barricades.Of(hit.collider, out int board))
                 {
-                    s_doors.Add((-2 - board, reach, hit.point, hit.normal, BoardRules.Through, ImpactSurface.Wood));
+                    if (!Goes(-2 - board, hit, PierceRules.Left(BoardRules.Through, spec.Ammo), ImpactSurface.Wood)) { wall = false; break; }
                     reach += 0.035f;
                     continue;
                 }
-                if (door < 0 || s_doors.Count >= 6) break;
-                s_doors.Add((door, reach, hit.point, hit.normal, CityPassages.ThroughWood, ImpactSurface.Wood));
+                if (wall && door < 0 && s_doors.Count < 10 && ThinWalls.Through(hit, direction, spec.Ammo, out var exit, out float rest, out var stuff) && left * rest >= PierceRules.Least)
+                {
+                    var of = stuff == ThinStuff.Sheet ? ImpactSurface.Steel : stuff == ThinStuff.Wood ? ImpactSurface.Wood : ImpactSurface.Ground;
+                    Goes(-1, hit, rest, of);
+                    reach = Vector3.Dot(exit.point - origin, direction);
+                    Goes(-1, exit, 1f, of); // le trou de sortie
+                    reach += 0.005f;
+                    continue;
+                }
+                if (door < 0 || s_doors.Count >= 10) break;
+                if (!Goes(door, hit, PierceRules.Left(CityPassages.ThroughWood, spec.Ammo), ImpactSurface.Wood)) { wall = false; break; }
                 reach += 0.08f;
             }
             ICombatant body = null;

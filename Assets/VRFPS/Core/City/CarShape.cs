@@ -4,7 +4,7 @@ using UnityEngine;
 namespace VRFPS.Core
 {
     /// <summary>
-    /// Ce qui arrête et ce qui laisse passer dans une voiture : tôle, moteur, sièges et montants arrêtent les balles ; les vitres, non. Mêmes places
+    /// Ce qui arrête et ce qui laisse passer dans une voiture : moteur, coffre et roues arrêtent les balles ; tôle et sièges les freinent ; les vitres, non. Mêmes places
     /// que les modèles dessinés par l'éditeur (CarMeshes). Repère : milieu au sol, avant en +x.
     /// </summary>
     public static class CarShape
@@ -42,11 +42,11 @@ namespace VRFPS.Core
             };
         }
 
-        /// <summary>Tout ce qui arrête une balle.</summary>
+        /// <summary>Tout ce qui arrête ou freine une balle.</summary>
         internal static IEnumerable<CityPiece> Solids(CityProp p)
         {
             const CityMat m = CityMat.MetalWhite;
-            CityPiece Box(float x0, float x1, float y0, float y1, float z0, float z1) => new CityPiece(m, new Vector3(x0 + x1, y0 + y1, z0 + z1) * 0.5f, new Vector3(x1 - x0, y1 - y0, z1 - z0));
+            CityPiece Box(float x0, float x1, float y0, float y1, float z0, float z1, CityMat of = m) => new CityPiece(of, new Vector3(x0 + x1, y0 + y1, z0 + z1) * 0.5f, new Vector3(x1 - x0, y1 - y0, z1 - z0));
             CityPiece Bar(float xa, float ya, float xb, float yb, float z) => new CityPiece(m, new Vector3((xa + xb) * 0.5f, (ya + yb) * 0.5f, z),
                 new Vector3(new Vector2(xb - xa, yb - ya).magnitude, 0.07f, 0.09f), new Vector3(0f, 0f, Mathf.Atan2(yb - ya, xb - xa) * Mathf.Rad2Deg));
             if (p.Kind == PropKind.Car)
@@ -65,7 +65,7 @@ namespace VRFPS.Core
                     yield return Bar(0.92f, 0.93f, 0.15f, 1.38f, s * 0.7f);
                     yield return Bar(-0.92f, 1.38f, -1.55f, 0.95f, s * 0.7f);
                     yield return Box(-0.34f, -0.24f, 0.95f, 1.38f, s * 0.71f - 0.04f, s * 0.71f + 0.04f);
-                    foreach (float x in new[] { -1.33f, 1.33f }) yield return Box(x - 0.3f, x + 0.3f, 0f, 0.6f, s * 0.78f - 0.11f, s * 0.78f + 0.11f);
+                    foreach (float x in new[] { -1.33f, 1.33f }) yield return Box(x - 0.3f, x + 0.3f, 0f, 0.6f, s * 0.78f - 0.11f, s * 0.78f + 0.11f, CityMat.Dark);
                 }
                 yield break;
             }
@@ -89,7 +89,7 @@ namespace VRFPS.Core
                 if (closed) yield return Box(-2.95f, 0.58f, 1.4f, 2.3f, s * 0.97f - 0.05f, s * 0.97f + 0.05f);
                 else
                     foreach (float x in new[] { 0.56f, -0.57f, -1.69f, -2.85f }) yield return Box(x - 0.05f, x + 0.05f, 1.4f, 2.3f, s * 0.97f - 0.05f, s * 0.97f + 0.05f);
-                foreach (float x in new[] { -1.95f, 2f }) yield return Box(x - 0.34f, x + 0.34f, 0f, 0.7f, s * 0.92f - 0.13f, s * 0.92f + 0.13f);
+                foreach (float x in new[] { -1.95f, 2f }) yield return Box(x - 0.34f, x + 0.34f, 0f, 0.7f, s * 0.92f - 0.13f, s * 0.92f + 0.13f, CityMat.Dark);
             }
         }
     }

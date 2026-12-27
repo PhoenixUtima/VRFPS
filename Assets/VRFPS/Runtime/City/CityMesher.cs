@@ -461,13 +461,19 @@ namespace VRFPS.Urban
                     var box = go.AddComponent<BoxCollider>();
                     box.center = p.Center;
                     box.size = p.Size;
+                    ThinWalls.Note(box, p);
                     continue;
                 }
                 var part = new GameObject("Pièce").transform;
                 part.SetParent(go.transform, false);
                 part.localPosition = p.Center;
                 part.localRotation = Quaternion.Euler(p.Euler);
-                if (p.Shape == CityShape.Box || p.Shape == CityShape.Kit) part.gameObject.AddComponent<BoxCollider>().size = p.Size;
+                if (p.Shape == CityShape.Box || p.Shape == CityShape.Kit) 
+                {
+                    var box = part.gameObject.AddComponent<BoxCollider>();
+                    box.size = p.Size;
+                    ThinWalls.Note(box, p);
+                }
                 else
                 {
                     part.localScale = p.Size;

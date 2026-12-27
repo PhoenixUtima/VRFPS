@@ -247,6 +247,7 @@ namespace VRFPS.Urban
         {
             Rooms = rooms;
             Plan = plan;
+            ThinWalls.Clear();
             _root = new GameObject("Ville").transform;
             _root.gameObject.AddComponent<CloudShadows>();
             _root.SetParent(transform, false);
