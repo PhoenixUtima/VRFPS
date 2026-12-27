@@ -436,13 +436,16 @@ namespace VRFPS.Core
             readonly CityFurniture _all;
             readonly CityRandom _rng;
             readonly List<Footprint> _put = new List<Footprint>();
-            readonly List<Vector2> _doors = new List<Vector2>();
+            readonly List<Vector2> _doors = new List<Vector2>(), _lamps = new List<Vector2>();
+            readonly List<StreetCrossing> _crossings;
 
             public Outside(CityPlan plan, CityFurniture all)
             {
                 _plan = plan;
                 _all = all;
                 _rng = new CityRandom(plan.Seed ^ 0x6e29);
+                _crossings = StreetPlaces.Crossings(plan);
+                foreach (var l in StreetLamps.Of(plan)) _lamps.Add(new Vector2(l.Foot.x, l.Foot.z));
                 // Devant chaque ouverture du rez-de-chaussée : on y passe.
                 foreach (var b in plan.Buildings)
                     foreach (var o in b.Openings)
@@ -463,11 +466,13 @@ namespace VRFPS.Core
                     Walls(b, here);
                     if (b.FlatRoof) Roof(b, here);
                 }
-                if (_plan.Paved) foreach (var s in _plan.Streets) Street(s);
+                if (!_plan.Paved) return;
+                Signs(); // d'abord : ils ont leur place, le reste se met autour
+                foreach (var s in _plan.Streets) Street(s);
             }
 
             /// <summary>Se pose ici : rien dessous, sol assez plat, aucun passage bouché.</summary>
-            bool Try(FurnitureKind kind, Vector2 at, float yaw, List<Furnished> to, CityBuilding own = null)
+            bool Try(FurnitureKind kind, Vector2 at, float yaw, List<Furnished> to, CityBuilding own = null, int look = -1)
             {
                 var s = Furniture.Size(kind);
                 bool soft = Furniture.Soft(kind);
@@ -480,6 +485,8 @@ namespace VRFPS.Core
                 foreach (var o in _plan.Props) if (o.Ground.Gap(f) < (soft ? 0.05f : 0.8f)) return false;
                 foreach (var t in _plan.Trees) if (f.Distance(new Vector2(t.Position.x, t.Position.z)) < 0.6f) return false;
                 foreach (var o in _put) if (o.Gap(f) < 0.12f) return false;
+                foreach (var l in _lamps) if (f.Distance(l) < 0.25f) return false;
+                foreach (var p in _plan.Parkings) if (p.Ground.Gap(f) < 0.05f) return false;
                 if (!soft) foreach (var d in _doors) if (f.Distance(d) < 0.75f) return false;
                 float lo = float.MaxValue, hi = float.MinValue;
                 foreach (int x in new[] { -1, 0, 1 })
@@ -491,7 +498,8 @@ namespace VRFPS.Core
                     }
                 if (hi - lo > (s.y < 0.2f ? 0.02f : 0.1f)) return false;
                 _put.Add(f);
-                to.Add(new Furnished(kind, _rng.Int(0, Furniture.Looks - 1), new Vector3(at.x, s.y < 0.2f ? hi : lo, at.y), yaw));
+                int drawn = _rng.Int(0, Furniture.Looks - 1);
+                to.Add(new Furnished(kind, look < 0 ? drawn : look, new Vector3(at.x, s.y < 0.2f ? hi : lo, at.y), yaw));
                 return true;
             }
 
@@ -567,24 +575,59 @@ namespace VRFPS.Core
                 // Plaques d'égout, déchets, cônes sur la chaussée.
                 for (float t = -CityTerrain.HalfSize + 6f; t < CityTerrain.HalfSize; t += 11f)
                 {
-                    if (Crossing(t, 0.5f)) continue;
+                    if (Crossing(t, StreetCrossing.Half * 2f + 1f)) continue; // jamais sous un passage piéton
                     Try(FurnitureKind.Manhole, s.Point(t, _rng.Range(-1.5f, 1.5f)), s.AlongX ? 0f : 90f, _all.Streets);
                     if (_rng.Chance(0.4f)) Try(FurnitureKind.Litter, s.Point(t + 4f, _rng.Pick(-2.6f, 2.6f)), _rng.Range(0f, 360f), _all.Streets);
                     if (_rng.Chance(0.1f)) Try(FurnitureKind.Cone, s.Point(t + 6f, _rng.Range(-2.4f, 2.4f)), _rng.Range(0f, 360f), _all.Streets);
                 }
-                // Aux carrefours : panneaux et potelets aux coins.
-                foreach (var o in _plan.Streets)
+            }
+
+            /// <summary>Chaque panneau dit vrai : il lit la place des passages, des parkings et des barrages.</summary>
+            void Signs()
+            {
+                const float post = CityStreet.HalfRoad + 0.4f;
+                int bollard = new CityRandom(_plan.Seed ^ 0x19c3).Int(0, Furniture.Looks - 1); // les mêmes dans toute la ville
+                void Post(FurnitureKind kind, int look, CityStreet s, float along, float before, float side) => Try(kind, s.Point(along, side * post), StreetPlaces.Facing(s, before), _all.Streets, look: look);
+                foreach (var c in _crossings)
                 {
-                    if (o.AlongX == s.AlongX) continue;
-                    foreach (float before in new[] { -1f, 1f })
-                    {
-                        float along = o.At + before * (edge + 0.5f);
-                        // À droite de qui arrive, tourné vers lui.
-                        float side = s.AlongX ? before : -before;
-                        Try(_rng.Chance(0.5f) ? FurnitureKind.StopSign : FurnitureKind.StreetSign, s.Point(along, side * (CityStreet.HalfRoad + 0.4f)), s.AlongX ? (before > 0f ? 90f : 270f) : before > 0f ? 0f : 180f, _all.Streets);
-                        for (int k = 0; k < 3; k++) Try(FurnitureKind.Bollard, s.Point(along + before * (1f + k * 1.3f), -side * (CityStreet.HalfRoad + 0.25f)), 0f, _all.Streets);
-                    }
+                    var s = c.Street;
+                    if (c.Marked)
+                        foreach (float side in new[] { -1f, 1f })
+                            for (int k = -1; k <= 1; k++) Try(FurnitureKind.Bollard, s.Point(c.Mid + k * 1.3f, side * (CityStreet.HalfRoad + 0.25f)), 0f, _all.Streets, look: bollard);
+                    // À droite de qui arrive, tourné vers lui, à hauteur de la ligne.
+                    float along = c.Line + c.Before * 0.35f;
+                    if (!c.Yields) Post(FurnitureKind.StreetSign, 2, s, along, c.Before, c.Right); // route prioritaire
+                    else if (c.Stop) Post(FurnitureKind.StopSign, 0, s, along, c.Before, c.Right);
+                    else Post(FurnitureKind.RoadSign, 1, s, along, c.Before, c.Right);
+                    // Passage annoncé un peu avant ; nom de la rue en face, pour qui y entre.
+                    if (c.Marked && !c.Yields) Post(FurnitureKind.RoadSign, 0, s, along + c.Before * 1.6f, c.Before, c.Right);
+                    int name = Name(s);
+                    Post(name < Furniture.Looks ? FurnitureKind.NameSign : FurnitureKind.NameSign2, name % Furniture.Looks, s, along, -c.Before, -c.Right);
                 }
+                foreach (var p in _plan.Parkings)
+                {
+                    float before = p.Street.AlongX ? p.Side : -p.Side; // on y arrive par ce bout
+                    Post(FurnitureKind.StreetSign, 1, p.Street, before > 0f ? p.From + CityParking.Length + 0.5f : p.From - 0.5f, before, p.Side);
+                }
+                // Au bout de chaque rue, le barrage : danger d'abord, puis route barrée et déviation.
+                foreach (var s in _plan.Streets)
+                    foreach (float way in new[] { -1f, 1f })
+                    {
+                        float end = 0f;
+                        while (end < CityTerrain.HalfSize && _plan.Edge.Contains(s.Point(way * end, 0f)) && !_plan.StreetEnds(s.Point(way * end, 0f))) end += 0.5f;
+                        if (end >= CityTerrain.HalfSize || _plan.StreetEnds(s.Point(way * end, 0f))) continue;
+                        float right = StreetPlaces.Right(s, -way);
+                        Post(FurnitureKind.RoadSign, 2, s, way * (end - 14f), -way, right);
+                        Post(FurnitureKind.ClosedSign, 0, s, way * (end - 5f), -way, right);
+                        Post(FurnitureKind.ClosedSign, 2, s, way * (end - 5f), -way, -right);
+                    }
+            }
+
+            /// <summary>Un nom par rue, tant qu'il en reste.</summary>
+            int Name(CityStreet s)
+            {
+                for (int i = 0; i < _plan.Streets.Count; i++) if (_plan.Streets[i].AlongX == s.AlongX && _plan.Streets[i].At == s.At) return i % (Furniture.Looks * 2);
+                return 0;
             }
         }
     }

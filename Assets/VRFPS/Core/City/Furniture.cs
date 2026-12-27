@@ -14,6 +14,8 @@ namespace VRFPS.Core
         Bench, Bin, Dumpster, Hydrant, StreetSign, StopSign, BusShelter, Bollard, Cabinet, Planter, BinBags, Mailbox, Cone, Bicycle, Woodpile, GasBottles, Litter, Manhole,
         // toits
         RoofUnit, WaterTank, Vent, SolarPanel, Clothesline,
+        // panneaux : (passage piéton, cédez-le-passage, danger), (route barrée, sens interdit, déviation), noms de rues
+        RoadSign, ClosedSign, NameSign, NameSign2,
     }
 
     /// <summary>Un meuble à sa place (repère de la ville). Son dos est au mur, il regarde +z.</summary>
@@ -75,7 +77,11 @@ namespace VRFPS.Core
                 case FurnitureKind.Dumpster: return new Vector3(1.35f, 1.3f, 0.85f);
                 case FurnitureKind.Hydrant: return new Vector3(0.36f, 0.85f, 0.36f);
                 case FurnitureKind.StreetSign: return new Vector3(0.6f, 2.7f, 0.12f);
+                case FurnitureKind.RoadSign:
+                case FurnitureKind.ClosedSign:
                 case FurnitureKind.StopSign: return new Vector3(0.6f, 2.6f, 0.12f);
+                case FurnitureKind.NameSign:
+                case FurnitureKind.NameSign2: return new Vector3(0.9f, 2.7f, 0.12f);
                 case FurnitureKind.BusShelter: return new Vector3(3f, 2.45f, 1.25f);
                 case FurnitureKind.Bollard: return new Vector3(0.2f, 0.9f, 0.2f);
                 case FurnitureKind.Cabinet: return new Vector3(0.95f, 1.2f, 0.4f);
@@ -146,6 +152,10 @@ namespace VRFPS.Core
                     foreach (float x in new[] { -hx, hx - 0.08f }) yield return Part(x, x + 0.08f, 0f, 2.33f, 0f, 0.08f);
                     break;
                 case FurnitureKind.StreetSign:
+                case FurnitureKind.RoadSign:
+                case FurnitureKind.ClosedSign:
+                case FurnitureKind.NameSign:
+                case FurnitureKind.NameSign2:
                 case FurnitureKind.StopSign: yield return Part(-0.05f, 0.05f, 0f, s.y, 0.01f, 0.11f); break;
                 case FurnitureKind.Planter: yield return Part(-hx, hx, 0f, 0.5f, 0f, s.z); break;
                 case FurnitureKind.Bicycle: yield return Part(-0.75f, 0.75f, 0f, 0.7f, 0.12f, 0.24f); break;
@@ -556,6 +566,18 @@ namespace VRFPS.Core
                     if (look == 0) { k.Disc(CityMat.PaintRed, 0f, 2.35f, 0.3f, 0.09f, 0.105f); k.Disc(CityMat.Enamel, 0f, 2.35f, 0.225f, 0.105f, 0.109f); k.Box(CityMat.Dark, -0.1f, 0.1f, 2.31f, 2.39f, 0.109f, 0.112f); }
                     else if (look == 1) { k.Box(CityMat.PaintBlue, -0.28f, 0.28f, 2.07f, 2.63f, 0.09f, 0.105f); k.Box(CityMat.Enamel, -0.05f, 0.05f, 2.16f, 2.54f, 0.105f, 0.109f); k.Box(CityMat.Enamel, -0.17f, 0.17f, 2.4f, 2.48f, 0.105f, 0.109f); }
                     else { k.Box(CityMat.PaintYellow, -0.27f, 0.27f, 2.08f, 2.62f, 0.09f, 0.105f, roll: 45f); k.Box(CityMat.Dark, -0.03f, 0.03f, 2.24f, 2.5f, 0.105f, 0.109f); k.Box(CityMat.Dark, -0.03f, 0.03f, 2.15f, 2.2f, 0.105f, 0.109f); }
+                    break;
+                case FurnitureKind.RoadSign:
+                case FurnitureKind.ClosedSign:
+                    k.Round(CityMat.Zinc, 0f, 0.06f, 0.03f, 0f, s.y);
+                    k.Box(CityMat.Enamel, -0.28f, 0.28f, 2.05f, 2.6f, 0.085f, 0.1f);
+                    k.Box(look == 0 ? CityMat.PaintBlue : CityMat.PaintYellow, -0.25f, 0.25f, 2.08f, 2.57f, 0.1f, 0.105f);
+                    break;
+                case FurnitureKind.NameSign:
+                case FurnitureKind.NameSign2:
+                    k.Round(CityMat.Zinc, 0f, 0.06f, 0.03f, 0f, s.y);
+                    k.Box(CityMat.Enamel, -0.45f, 0.45f, 2.38f, 2.66f, 0.085f, 0.1f);
+                    k.Box(CityMat.PaintBlue, -0.43f, 0.43f, 2.4f, 2.64f, 0.1f, 0.105f);
                     break;
                 case FurnitureKind.StopSign:
                     k.Round(CityMat.Zinc, 0f, 0.06f, 0.03f, 0f, s.y);

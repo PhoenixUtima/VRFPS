@@ -29,7 +29,7 @@ namespace VRFPS.Tests
             Assert.IsTrue(OpticRules.TryAttach(slot, Optic.Flashlight, 0f));
             loadout.Publish();
             yield return new WaitForSeconds(0.5f);
-            var beam = Object.FindAnyObjectByType<SideBeam>();
+            var beam = System.Array.Find(Object.FindObjectsByType<SideBeam>(FindObjectsSortMode.None), b => b.Lit); // une autre peut traîner au sol, éteinte
             Assert.IsTrue(beam && beam.Lit);
             // Le même mur, de nuit, au crépuscule, à midi.
             Vector3 wall = default, normal = default;

@@ -605,6 +605,37 @@ def street_sign(l):
     return o, None
 
 
+def road_sign(l):
+    """Passage piéton, cédez-le-passage, danger."""
+    o = pole(2.6) + clips((2.15, 2.45))
+    if l == 0:
+        sq = lambda r: [(-r, 2.3 - r, 0.03), (r, 2.3 - r, 0.03), (r, 2.3 + r, 0.03), (-r, 2.3 + r, 0.03)]
+        o += [bevel(front(sq(0.29), 0.088, 0.098, 'laque.blanc', 5), 0.002), front(sq(0.275), 0.0975, 0.0992, 'laque.bleu', 5), front([(-0.22, 2.10), (0.22, 2.10), (0, 2.50)], 0.0990, 0.0998, 'laque.blanc')]
+        # bonhomme qui marche, et les bandes sous ses pieds
+        o += [turned_z([(0.0996, 0), (0.0996, 0.026), (0.1004, 0.026), (0.1004, 0)], 0.004, 2.392, 'laque.noir', 20)]
+        o += [front(q, 0.0996, 0.1004, 'laque.noir') for q in ([(-0.022, 2.245), (0.026, 2.245), (0.030, 2.360), (-0.018, 2.360)], [(-0.022, 2.25), (0.004, 2.25), (-0.040, 2.150), (-0.066, 2.150)], [(0.000, 2.25), (0.026, 2.25), (0.066, 2.150), (0.040, 2.150)], [(-0.018, 2.35), (-0.012, 2.325), (-0.062, 2.262), (-0.076, 2.274)], [(0.024, 2.35), (0.030, 2.325), (0.076, 2.282), (0.066, 2.268)])]
+        return o + [front([(x, 2.118), (x + 0.036, 2.118), (x + 0.036, 2.138), (x, 2.138)], 0.0996, 0.1004, 'laque.noir') for x in (-0.155, -0.085, -0.018, 0.049, 0.119)], None
+    s = -1 if l == 1 else 1
+    tri = lambda r: [(-r * 0.866, 2.3 - s * r * 0.5, 0.03), (r * 0.866, 2.3 - s * r * 0.5, 0.03), (0, 2.3 + s * r, 0.03)][::s]
+    o += [bevel(front(tri(0.37), 0.088, 0.098, 'laque.blanc', 5), 0.002), front(tri(0.35), 0.0975, 0.0992, 'laque.rouge', 5), front(tri(0.225), 0.0990, 0.0998, 'laque.blanc', 5)]
+    return o + ([text('!', (0, 2.30, 0.0996), 0.24, 'laque.noir')] if l == 2 else []), None
+
+
+def closed_sign(l):
+    """Route barrée, sens interdit, déviation."""
+    o = pole(2.6) + clips((2.15, 2.45)); rect = lambda x, y0, y1: [(-x, y0, 0.02), (x, y0, 0.02), (x, y1, 0.02), (-x, y1, 0.02)]
+    if l == 1: return o + [turned_z([(0.088, 0), (0.088, 0.300), (0.092, 0.303), (0.098, 0.303), (0.098, 0)], 0, 2.3, 'zinc', 48), turned_z([(0.097, 0), (0.097, 0.298), (0.0986, 0.298), (0.0986, 0)], 0, 2.3, 'laque.rouge', 48), front([(-0.21, 2.255), (0.21, 2.255), (0.21, 2.345), (-0.21, 2.345)], 0.0985, 0.0994, 'laque.blanc')], None
+    if l == 0: return o + [bevel(front(rect(0.36, 2.10, 2.50), 0.088, 0.098, 'laque.rouge', 5), 0.002), front(rect(0.335, 2.125, 2.475), 0.0975, 0.0992, 'laque.blanc', 5), text('ROUTE', (0, 2.385, 0.0990), 0.15, 'laque.noir'), text('BARREE', (0, 2.215, 0.0990), 0.15, 'laque.noir')], None
+    return o + [bevel(front(rect(0.42, 2.16, 2.46), 0.088, 0.098, 'laque.noir', 5), 0.002), front(rect(0.40, 2.18, 2.44), 0.0975, 0.0992, 'laque.jaune', 5), text('DEVIATION', (-0.065, 2.31, 0.0990), 0.10, 'laque.noir'), front([(0.24, 2.265), (0.24, 2.355), (0.355, 2.31)], 0.0990, 0.0998, 'laque.noir')], None
+
+
+def name_sign(names):
+    def made(l):
+        rect = lambda x, y0, y1: [(-x, y0, 0.02), (x, y0, 0.02), (x, y1, 0.02), (-x, y1, 0.02)]; a, b = names[l]
+        return pole(2.7) + clips((2.46, 2.58)) + [bevel(front(rect(0.45, 2.38, 2.66), 0.088, 0.098, 'laque.blanc', 5), 0.002), front(rect(0.435, 2.395, 2.645), 0.0975, 0.0992, 'laque.bleu', 5), text(a, (0, 2.592, 0.0990), 0.065, 'laque.blanc'), text(b, (0, 2.485, 0.0990), 0.115, 'laque.blanc')], None
+    return made
+
+
 def stop_sign():
     o = pole(2.6) + clips((2.15, 2.45)); oc = lambda r: [(r * math.sin(R(22.5 + 45 * i)), 2.3 + r * math.cos(R(22.5 + 45 * i))) for i in range(8)]
     return o + [bevel(front(oc(0.325), 0.088, 0.098, 'laque.blanc'), 0.002), front(oc(0.298), 0.0975, 0.0992, 'laque.rouge'), text('STOP', (0, 2.30, 0.0990), 0.225, 'laque.blanc')], None
@@ -858,7 +889,8 @@ K = dict(Bed=(bed, 1024), DoubleBed=(double_bed, 1024), Wardrobe=(wardrobe, 1024
          DiningTable=(dining_table, 1024), Chair=(chair, 512), Counter=(counter, 1024), Sink=(sink, 1024), Stove=(stove, 1024), Fridge=(fridge, 512), Bath=(bath, 1024), Basin=(basin, 512), Toilet=(toilet, 512), Washer=(washer, 512), Plant=(plant, 512),
          Desk=(desk, 1024), OfficeChair=(office_chair, 512), FilingCabinet=(filing_cabinet, 512), Rack=(rack, 1024), Till=(till, 1024), Workbench=(workbench, 1024), Drum=(drum, 512), Pallet=(pallet, 1024, 3), Boxes=(boxes, 512, 3), Shelving=(shelving, 1024),
          Bench=(bench, 512), Bin=(bin_, 512), Dumpster=(dumpster, 1024), Hydrant=(hydrant, 512), StreetSign=(street_sign, 512, 3), StopSign=(stop_sign, 512), BusShelter=(bus_shelter, 1024), Bollard=(bollard, 256), Cabinet=(cabinet, 512), Planter=(planter, 1024), BinBags=(bin_bags, 512),
-         Mailbox=(mailbox, 512), Cone=(cone, 256), Bicycle=(bicycle, 512), Woodpile=(woodpile, 1024), GasBottles=(gas_bottles, 512), Litter=(litter, 256, 3), Manhole=(manhole, 512), RoofUnit=(roof_unit, 1024), WaterTank=(water_tank, 1024), Vent=(vent, 512), SolarPanel=(solar, 512), Clothesline=(clothesline, 512, 3))
+         Mailbox=(mailbox, 512), Cone=(cone, 256), Bicycle=(bicycle, 512), Woodpile=(woodpile, 1024), GasBottles=(gas_bottles, 512), Litter=(litter, 256, 3), Manhole=(manhole, 512), RoofUnit=(roof_unit, 1024), WaterTank=(water_tank, 1024), Vent=(vent, 512), SolarPanel=(solar, 512), Clothesline=(clothesline, 512, 3), RoadSign=(road_sign, 512, 3), ClosedSign=(closed_sign, 512, 3),
+         NameSign=(name_sign((('RUE DU', 'MOULIN'), ('RUE DES', 'TANNEURS'), ('RUE DE LA', 'GARE'))), 512, 3), NameSign2=(name_sign((('RUE DU', 'PONT VIEUX'), ('RUE DES', 'TILLEULS'), ('RUE DU', 'MARCHE'))), 512, 3))
 
 
 # Ce qui est posé dessus tombe quand on pousse ou renverse le meuble (FurnitureMover) : maillages à part, même texture.

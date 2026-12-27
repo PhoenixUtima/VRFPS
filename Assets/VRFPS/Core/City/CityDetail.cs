@@ -624,6 +624,14 @@ namespace VRFPS.Core
         {
             var d = new CityDetail { _rng = new CityRandom(plan.Seed ^ 0x2c1b) };
             if (!plan.Paved) return d._out;
+            var crossings = StreetPlaces.Crossings(plan);
+            foreach (var p in plan.Parkings)
+            {
+                // Un trait entre les places, un autre le long de la chaussée.
+                for (int i = 0; i <= CityParking.Places; i++) d.Paint(plan, p.Street, p.From + i * CityParking.Long - 0.06f, p.From + i * CityParking.Long + 0.06f, p.Aside, CityParking.Wide * 0.5f - 0.08f, thick: 0.01f);
+                const float bit = CityParking.Long / 8f;
+                for (int i = 0; i < CityParking.Places * 8; i++) d.Paint(plan, p.Street, p.From + i * bit, p.From + (i + 1) * bit + 0.01f, p.Side * (CityStreet.HalfRoad - CityParking.Wide), 0.05f, thick: 0.01f);
+            }
             const float reach = CityTerrain.HalfSize; // elles passent sous les barrages et continuent
             foreach (var street in plan.Streets)
             {
@@ -633,15 +641,25 @@ namespace VRFPS.Core
                 // Bordures de trottoir.
                 for (float s = -reach; s < reach - 1f; s += 1f)
                     if (!Crossing(s + 0.5f, 0.5f))
-                        foreach (int k in new[] { -1, 1 }) d.Kerb(plan, street, s, k);
-                // Passages piétons aux carrefours, un peu effacés, et rustines de goudron.
-                foreach (var o in plan.Streets)
-                {
-                    if (o.AlongX == street.AlongX) continue;
-                    foreach (int k in new[] { -1, 1 })
                     {
-                        float near = o.At + k * (CityStreet.HalfRoad + CityStreet.Sidewalk + 0.3f), mid = near + k * 1.1f;
-                        if (plan.StreetEnds(street.Point(mid, 0f)) || !d._rng.Chance(0.8f)) continue;
+                        // Abaissée devant un passage piéton.
+                        bool low = crossings.Exists(c => c.Marked && c.Street.AlongX == street.AlongX && c.Street.At == street.At && Mathf.Abs(c.Mid - s - 0.5f) < StreetCrossing.Half);
+                        foreach (int k in new[] { -1, 1 }) d.Kerb(plan, street, s, k, low ? 0.055f : 0f);
+                    }
+                // Passages piétons aux carrefours, un peu effacés, et rustines de goudron.
+                foreach (var c in crossings)
+                {
+                    if (c.Street.AlongX != street.AlongX || c.Street.At != street.At) continue;
+                    float mid = c.Mid;
+                    if (c.Yields)
+                    {
+                        // Sur la moitié de qui arrive : trait plein d'un stop, tirets d'un cédez-le-passage.
+                        float from = c.Line - 0.2f;
+                        if (c.Stop) d.Paint(plan, street, from, from + 0.4f, c.Right * 1.5f, 1.35f, thick: 0.01f);
+                        else for (int i = 0; i < 4; i++) d.Paint(plan, street, from, from + 0.4f, c.Right * (0.42f + i * 0.72f), 0.22f, thick: 0.01f);
+                    }
+                    if (c.Marked)
+                    {
                         for (float aside = -2.5f; aside < 2.6f; aside += 1f)
                             for (int i = 0; i < 3; i++)
                                 if (!d._rng.Chance(0.07f)) d.Paint(plan, street, mid - 1.1f + i * 0.73f, mid - 1.1f + i * 0.73f + 0.735f, aside, 0.24f, thick: 0.01f);
@@ -677,14 +695,14 @@ namespace VRFPS.Core
         }
 
         /// <summary>Un mètre de bordure, face côté chaussée, qui suit la pente.</summary>
-        void Kerb(CityPlan plan, CityStreet street, float from, int k)
+        void Kerb(CityPlan plan, CityStreet street, float from, int k, float drop)
         {
             float aside = k * (CityStreet.HalfRoad + 0.04f);
             Vector2 a = street.Point(from, aside), b = street.Point(from + 1f, aside), m = (a + b) * 0.5f;
             float ya = plan.Terrain.Height(a.x, a.y), yb = plan.Terrain.Height(b.x, b.y), tilt = Mathf.Atan2(yb - ya, 1f) * Mathf.Rad2Deg;
             float bump = Mathf.Max(0f, plan.Terrain.Height(m.x, m.y) - (ya + yb) * 0.5f);
             bool along = street.AlongX == k > 0; // le long de la pièce va dans le sens de la rue
-            _out.Add(new CityPiece(CityMat.Trim, new Vector3(m.x, (ya + yb) * 0.5f + bump - 0.05f, m.y), new Vector3(1f, 0.24f, 0.18f),
+            _out.Add(new CityPiece(CityMat.Trim, new Vector3(m.x, (ya + yb) * 0.5f + bump - 0.05f - drop, m.y), new Vector3(1f, 0.24f, 0.18f),
                 new Vector3(0f, street.AlongX ? (k > 0 ? 0f : 180f) : k > 0 ? 90f : 270f, along ? tilt : -tilt), solid: false, shape: CityShape.Kit, part: CityPart.Kerb));
         }
 

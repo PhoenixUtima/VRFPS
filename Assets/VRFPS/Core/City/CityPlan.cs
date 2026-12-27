@@ -78,6 +78,8 @@ namespace VRFPS.Core
         public Footprint MiddleGround { get; private set; }
         /// <summary>Emprises des bases, puis des départs.</summary>
         public IReadOnlyList<Footprint> Shelters => _shelters;
+        public IReadOnlyList<CityParking> Parkings => _parkings;
+        readonly List<CityParking> _parkings = new List<CityParking>();
 
         readonly List<CityStreet> _streets = new List<CityStreet>();
         readonly List<CityBuilding> _buildings = new List<CityBuilding>();
@@ -157,6 +159,7 @@ namespace VRFPS.Core
             var houses = CityBeyond.Houses(this);
             ShapeGround(houses);
             Beyond = new CityBeyond(this, houses);
+            LayParkings();
             LayProps(debris);
             LayTrees(trees);
             LayCover();
@@ -433,6 +436,7 @@ namespace VRFPS.Core
             if (kind == PropKind.Rubble && !NearRuin(at, 5f)) kind = Paved && OnStreet(new Footprint(at, Vector2.one, 0f), CityStreet.HalfRoad) ? PropKind.Barrier : PropKind.BrokenWall;
             var ground = new Footprint(at, CityProp.HalfSize(kind), yaw);
             if (!Free(ground, WallGap, PropGap)) return false;
+            foreach (var p in _parkings) if (p.Ground.Gap(ground) < 0.6f) return false; // une place vide reste vide
             _props.Add(new CityProp(kind, at, yaw, _rng) { Y = Terrain.Height(at), Up = Terrain.Normal(at.x, at.y) });
             return true;
         }
@@ -441,6 +445,35 @@ namespace VRFPS.Core
         {
             foreach (var b in _buildings) if (b.Ruined && b.Ground.Distance(at) < reach) return true;
             return false;
+        }
+
+        /// <summary>Petites zones de stationnement le long des rues goudronnées, loin des carrefours, avec des voitures bien garées. Tirées à part.</summary>
+        void LayParkings()
+        {
+            if (!Paved) return;
+            var rng = new CityRandom(Seed ^ 0x4b91);
+            foreach (var s in _streets)
+                for (int tries = 0; tries < 14 && _parkings.Count < 4; tries++)
+                {
+                    float half = CityParking.Length * 0.5f, mid = rng.Range(half - CityTerrain.Buildable, CityTerrain.Buildable - half);
+                    var zone = new CityParking(s, mid - half, rng.Pick(-1f, 1f));
+                    bool clear = true;
+                    foreach (var o in _streets) if (o.AlongX != s.AlongX && Mathf.Abs(o.At - mid) < half + 9f) clear = false;
+                    if (!clear || !Free(zone.Ground, WallGap, PropGap) || StreetEnds(zone.Ground.Center)) continue;
+                    int empty = rng.Int(0, CityParking.Places * 2 - 1); // une fois sur deux, une place vide
+                    int cars = 0;
+                    for (int i = 0; i < CityParking.Places; i++)
+                    {
+                        if (i == empty) continue;
+                        var at = zone.Place(i);
+                        var car = new Footprint(at, CityProp.HalfSize(PropKind.Car), (s.AlongX ? 0f : 90f) + rng.Range(-1.5f, 1.5f) + (rng.Chance(0.2f) ? 180f : 0f));
+                        if (!Free(car, WallGap, PropGap)) continue;
+                        _props.Add(new CityProp(PropKind.Car, at, car.Yaw, rng) { Y = Terrain.Height(at), Up = Terrain.Normal(at.x, at.y) });
+                        cars++;
+                    }
+                    if (cars > 0) _parkings.Add(zone);
+                    break;
+                }
         }
 
         void LayProps(int count)
