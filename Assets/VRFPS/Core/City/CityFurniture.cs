@@ -17,6 +17,9 @@ namespace VRFPS.Core
         /// <summary>Passage gardé libre devant une porte ou une fenêtre qu'on enjambe, et largeur d'un corps (m).</summary>
         public const float Clear = 0.95f, Body = 0.6f;
 
+        /// <summary>Un magasin au rez-de-chaussée (premier tirage de <see cref="Inside"/>).</summary>
+        public static bool IsShop(CityBuilding b, bool town) => b.Kind == BuildingKind.Block && town && new CityRandom(CityDetail.SeedOf(b.Ground.Center) ^ 0x3f17).Chance(0.5f);
+
         public static CityFurniture Of(CityPlan plan)
         {
             var all = new CityFurniture();
@@ -77,7 +80,7 @@ namespace VRFPS.Core
                 _rng = rng;
                 _hx = b.Ground.Half.x;
                 _hz = b.Ground.Half.y;
-                bool offices = b.Kind == BuildingKind.Tower && rng.Chance(0.45f), shop = b.Kind == BuildingKind.Block && town && rng.Chance(0.5f);
+                bool offices = b.Kind == BuildingKind.Tower && rng.Chance(0.45f), shop = b.Kind == BuildingKind.Block && town && rng.Chance(0.5f); // le même tirage que IsShop
                 for (_storey = 0; _storey < b.Storeys; _storey++)
                 {
                     if (b.Ruined && _storey == b.Storeys - 1) continue; // à ciel ouvert : tout a été emporté

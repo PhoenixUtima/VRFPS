@@ -304,7 +304,7 @@ namespace VRFPS.Core
             for (int side = 0; side < 4; side++)
             {
                 float half = side < 2 ? _hx : _hz, at = _rng.Range(-half + 0.6f, half - 0.6f);
-                // Compteur et sa gaine, ou affiches.
+                // Compteur et sa gaine.
                 if (_rng.Chance(0.6f) && Bare(side, at - 0.25f, at + 0.25f, 0.6f, 1.6f))
                 {
                     if (house || _rng.Chance(0.5f))
@@ -313,9 +313,10 @@ namespace VRFPS.Core
                     }
                     else for (int i = 0; i < 2; i++)
                     {
-                        float s = at - 0.32f + i * 0.34f;
-                        On(side, _rng.Pick(CityMat.Paper, CityMat.PaintYellow, CityMat.PaintWhite), s, s + 0.3f, 1.2f + i * 0.05f, 1.64f + i * 0.05f, 0f, 0.004f, true, roll: _rng.Range(-5f, 5f));
-                        On(side, _rng.Pick(CityMat.PaintRed, CityMat.PaintBlue, CityMat.Dark), s + 0.05f, s + 0.25f, 1.42f + i * 0.05f, 1.56f + i * 0.05f, 0.004f, 0.007f, true);
+                        // Les affiches sont maintenant dans CityPosters ; le reste garde son tirage.
+                        _rng.Pick(CityMat.Paper, CityMat.PaintYellow, CityMat.PaintWhite);
+                        _rng.Range(-5f, 5f);
+                        _rng.Pick(CityMat.PaintRed, CityMat.PaintBlue, CityMat.Dark);
                     }
                 }
                 // Câbles qui courent sous les bandeaux, et grilles d'aération.

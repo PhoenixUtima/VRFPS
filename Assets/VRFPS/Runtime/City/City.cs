@@ -46,6 +46,7 @@ namespace VRFPS.Urban
         public CityFurnishing Furnishing { get; private set; }
         /// <summary>Tous les meubles de cette ville, à leur place d'origine.</summary>
         public CityFurniture Rooms { get; private set; }
+        public IReadOnlyList<Poster> Posters { get; private set; }
         public bool Ready { get; private set; }
         /// <summary>Une ville est demandée mais pas encore debout.</summary>
         public static bool Pending => Current && !Current.Ready && (Current.Seed != 0 || Current.Waiting);
@@ -208,10 +209,10 @@ namespace VRFPS.Urban
         {
             float asked = Time.realtimeSinceStartup;
             if (Ready) Lower();
-            var thinking = Task.Run(() => { var p = new CityPlan(seed); return (plan: p, grass: CityGrass.Places(p), rooms: CityFurniture.Of(p)); });
+            var thinking = Task.Run(() => { var p = new CityPlan(seed); var r = CityFurniture.Of(p); return (plan: p, grass: CityGrass.Places(p), rooms: r, posters: CityPosters.Of(p, r)); });
             while (!thinking.IsCompleted) yield return null;
             var clock = Stopwatch.StartNew();
-            for (var work = Build(thinking.Result.plan, thinking.Result.grass, thinking.Result.rooms); work.MoveNext();)
+            for (var work = Build(thinking.Result.plan, thinking.Result.grass, thinking.Result.rooms, thinking.Result.posters); work.MoveNext();)
             {
                 if (clock.Elapsed.TotalMilliseconds < SliceMs) continue;
                 yield return null;
@@ -236,12 +237,13 @@ namespace VRFPS.Urban
         /// <summary>Toute la ville d'un coup (captures de l'éditeur, essais).</summary>
         public void BuildNow(CityPlan plan)
         {
-            for (var work = Build(plan, CityGrass.Places(plan), CityFurniture.Of(plan)); work.MoveNext();) { }
+            var laid = CityFurniture.Of(plan);
+            for (var work = Build(plan, CityGrass.Places(plan), laid, CityPosters.Of(plan, laid)); work.MoveNext();) { }
             Physics.SyncTransforms();
             Ready = true;
         }
 
-        IEnumerator Build(CityPlan plan, List<Vector4> grass, CityFurniture rooms)
+        IEnumerator Build(CityPlan plan, List<Vector4> grass, CityFurniture rooms, List<Poster> posters)
         {
             Rooms = rooms;
             Plan = plan;
@@ -318,6 +320,8 @@ namespace VRFPS.Urban
             if (TryGetComponent<CityOpenings>(out var openings)) foreach (var _ in openings.Raise(plan, _root)) yield return null;
             if (TryGetComponent<Barricades>(out var boards)) boards.Raise(_root);
             foreach (var _ in mesher.Build(_root, Materials, _owned)) yield return null;
+            Posters = posters;
+            foreach (var _ in PosterWalls.Raise(posters, _root, _owned)) yield return null;
             var furniture = new GameObject("Mobilier");
             furniture.transform.SetParent(_root, false);
             Furnishing = furniture.AddComponent<CityFurnishing>();
