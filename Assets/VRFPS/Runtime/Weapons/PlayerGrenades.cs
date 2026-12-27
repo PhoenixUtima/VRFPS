@@ -34,6 +34,7 @@ namespace VRFPS.Weapons
         PlayerHealth _health;
         HandInteraction _touch;
         PlayerInputs _inputs;
+        Player.RigLocomotion _walk;
 
         /// <summary>Lancées, pas encore décomptées par l'hôte (propriétaire).</summary>
         readonly int[] _thrown = new int[GrenadeRules.Kinds];
@@ -42,7 +43,7 @@ namespace VRFPS.Weapons
 
         readonly Transform[] _lighters = new Transform[2];
 
-        /// <summary>À l'écran, la vitesse du prochain lancer ; null : celle de la main.</summary>
+        /// <summary>À l'écran, la vitesse que le bras donne au prochain lancer ; null : celle de la main.</summary>
         public Vector3? Toss { get; set; }
 
         /// <summary>Au stand, elles ne s'épuisent pas.</summary>
@@ -170,7 +171,9 @@ namespace VRFPS.Weapons
             var at = _avatar.GripFrame(hand).position;
             var eye = _avatar.Head.position;
             if (!Ballistics.Clear(eye, at)) at = eye + (at - eye).normalized * 0.12f; // la main traverse un mur : pas la grenade
-            var speed = toss ?? GrenadeRules.HandThrow(palm);
+            if (!_walk) _walk = FindAnyObjectByType<Player.RigLocomotion>();
+            var body = _walk ? _walk.Velocity : Vector3.zero;
+            var speed = toss is Vector3 arm ? GrenadeRules.WithBody(arm, body) : GrenadeRules.HandThrow(palm, body);
             _thrown[(int)kind]++;
             _thrownAt[(int)kind] = Time.time;
             ThrownGrenade.Launch(kind, at, speed, _health);
@@ -185,7 +188,7 @@ namespace VRFPS.Weapons
             var k = (GrenadeKind)kind;
             if (kind >= GrenadeRules.Kinds || Count(_stock.Value, k) <= 0 || (at - _avatar.Head.position).sqrMagnitude > 9f) return;
             if (!Endless) Stock(k, Count(_stock.Value, k) - 1);
-            FlyRpc(kind, at, Vector3.ClampMagnitude(speed, GrenadeRules.Fastest));
+            FlyRpc(kind, at, Vector3.ClampMagnitude(speed, GrenadeRules.Swiftest));
         }
 
         [Rpc(SendTo.ClientsAndHost)]

@@ -21,6 +21,8 @@ namespace VRFPS.Player
         public Vector3 Strain { get; set; }
 
         CharacterController _cc;
+        /// <summary>Vitesse du corps en ce moment (m/s), chute comprise.</summary>
+        public Vector3 Velocity => _cc && _cc.enabled ? _cc.velocity : Vector3.zero;
         float _vy;
         bool _turnArmed = true;
         readonly VRFPS.Core.RunRules _run = new VRFPS.Core.RunRules();

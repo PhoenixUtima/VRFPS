@@ -36,7 +36,13 @@ namespace VRFPS.Core
         /// <summary>Au casque, le bras d'un joueur va moins vite que celui d'un lanceur : vitesse de la main multipliée, et la plus grande (m/s).</summary>
         public const float HandBoost = 2.1f, Fastest = 17f;
 
-        public static Vector3 HandThrow(Vector3 palm) => Vector3.ClampMagnitude(palm * HandBoost, Fastest);
+        /// <summary>Le plus vite, course du lanceur comprise (m/s).</summary>
+        public const float Swiftest = 24f;
+
+        /// <summary>Au casque : la main (dans la ville) porte déjà la course du corps ; seul le geste du bras est amplifié.</summary>
+        public static Vector3 HandThrow(Vector3 palm, Vector3 body) => WithBody(Vector3.ClampMagnitude((palm - body) * HandBoost, Fastest), body);
+        /// <summary>Ce qu'on lance garde la vitesse du lanceur : plus loin en courant, plus court en reculant, dévié de côté.</summary>
+        public static Vector3 WithBody(Vector3 arm, Vector3 body) => Vector3.ClampMagnitude(arm + body, Swiftest);
 
         // ---------- Explosion ----------
 

@@ -33,6 +33,19 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Throw_KeepsTheRunOfTheThrower()
+        {
+            var arm = new Vector3(0f, 3f, 13f);
+            float Far(Vector3 body) => Throw(GrenadeRules.WithBody(arm, body), 6f, Floor).At.z;
+            Assert.Greater(Far(Vector3.forward * 4f), Far(Vector3.zero) + 3f, "en courant");
+            Assert.Less(Far(Vector3.back * 2f), Far(Vector3.zero) - 1f, "en reculant");
+            Assert.Greater(Throw(GrenadeRules.WithBody(arm, Vector3.right * 2f), 6f, Floor).At.x, 1f, "de côté");
+            // Au casque, la course n'est pas comptée deux fois.
+            var run = Vector3.forward * 4f;
+            Assert.AreEqual(4f, GrenadeRules.HandThrow(run, run).z, 0.01f, "bras immobile");
+        }
+
+        [Test]
         public void Wall_SendsItBack()
         {
             var f = Throw(new Vector3(0f, 2f, 10f), 4f, (at, way, far) =>
@@ -46,8 +59,8 @@ namespace VRFPS.Tests
         [Test]
         public void HandThrow_IsBoosted_AndBounded()
         {
-            Assert.AreEqual(2f * GrenadeRules.HandBoost, GrenadeRules.HandThrow(Vector3.forward * 2f).z, 1e-3f);
-            Assert.AreEqual(GrenadeRules.Fastest, GrenadeRules.HandThrow(Vector3.forward * 30f).magnitude, 1e-3f);
+            Assert.AreEqual(2f * GrenadeRules.HandBoost, GrenadeRules.HandThrow(Vector3.forward * 2f, Vector3.zero).z, 1e-3f);
+            Assert.AreEqual(GrenadeRules.Fastest, GrenadeRules.HandThrow(Vector3.forward * 30f, Vector3.zero).magnitude, 1e-3f);
         }
 
         [Test]
