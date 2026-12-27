@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.phoenixutima.vrfps.patch" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="25" android:targetSdkVersion="35" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <queries><package android:name="com.phoenixutima.vrfps" /></queries>
+    <application android:label="VRFPS dépannage" android:icon="@android:drawable/stat_sys_download_done" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".Screen" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <provider android:name=".AppFile" android:authorities="com.phoenixutima.vrfps.patch.file" android:exported="false" android:grantUriPermissions="true" />
+    </application>
+</manifest>
