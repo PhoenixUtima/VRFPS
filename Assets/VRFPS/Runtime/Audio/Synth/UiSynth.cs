@@ -50,7 +50,7 @@ namespace VRFPS.Audio.Synth
                 float beat = t % 0.055 < 0.012 ? 0.45f : 1f;
                 b[i] += bp.Process(r.Signed()) * Dsp.AttackDecay(t, 0.006, 0.06) * beat * 0.8f;
             }
-            for (int n = 0; n < 3; n++) Dsp.AddNoise(b, Dsp.Index(n * 0.055), 0.006, t => Dsp.Decay(t, 0.0012), r, 0.35f, Biquad.BandPass(900, 1));
+            for (int n = 0; n < 3; n++) Dsp.AddNoise(b, n * 0.055, 0.006, t => Dsp.Decay(t, 0.0012), r, 0.35f, Biquad.BandPass(900, 1));
         }
 
         /// <summary>Données lues d'un coup : souffle de neige, puis un train de bits qui s'éteint.</summary>

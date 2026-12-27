@@ -9,7 +9,7 @@ using VRFPS.UI;
 namespace VRFPS.Shop
 {
     /// <summary>
-    /// Magasin de l'accueil : la pièce derrière la planque, avec la glace, l'établi et le comptoir côte à côte. Les mêmes plateaux que dans la pièce du
+    /// Magasin de l'accueil : la pièce derrière la planque, avec la penderie et la glace, l'établi et le comptoir côte à côte. Les mêmes plateaux que dans la pièce du
     /// stand, sans partie ni réseau. Elle n'est là que lorsqu'on y va. C'est <see cref="StartMenu"/> qui y emmène le joueur et qui dit où il vise.
     /// </summary>
     public sealed class HomeShop : MonoBehaviour
@@ -22,6 +22,10 @@ namespace VRFPS.Shop
         public BenchBoard BenchModel;
         public Transform TablePlace, BenchPlace, Door;
         public ShopMirror Mirror;
+        [Tooltip("Penderie motorisée, à côté de la glace.")]
+        public WardrobeBoard Rack;
+        /// <summary>Tenue et silhouette choisies à la penderie : à porter tout de suite.</summary>
+        public System.Action<int, int> Dressed;
         [Tooltip("Corps des combattants : celui qu'on voit dans la glace.")]
         public GameObject Body;
         [Tooltip("Où l'on se tient devant la glace, les pieds au sol, tourné vers elle.")]
@@ -71,6 +75,8 @@ namespace VRFPS.Shop
             Counter = Instantiate(TableModel, TablePlace, false).Fill(false, null);
             Bench = Instantiate(BenchModel, BenchPlace, false);
             Bench.Fill(false, null);
+            Rack.Fill();
+            Rack.Changed += (kit, figure) => Dressed?.Invoke(kit, figure);
             var body = Instantiate(Body, Room.transform, false).transform;
             body.gameObject.SetActive(true);
             _me = new FighterPuppet(body);
@@ -123,7 +129,7 @@ namespace VRFPS.Shop
         public ScreenButton Under(Ray ray)
         {
             if (!Counter || !Shown) return null;
-            foreach (var s in new[] { Counter, Bench.Screen })
+            foreach (var s in new[] { Counter, Bench.Screen, Rack.Screen })
             {
                 var screen = s.GetComponent<PointerScreen>();
                 if (!ScreenRay.Hit(ray.origin, ray.direction, screen.Pose, screen.Size * screen.Scale, out _, out var local, 4f)) continue;
@@ -154,6 +160,7 @@ namespace VRFPS.Shop
                 Bench.Screen.Refresh();
             }
             if (!Bench.Moving && Bench.Weapon != _held) Hold(Bench.Weapon);
+            Rack.Show(outfit, figure);
             _me.Body.Dress(outfit, Wardrobe.Camp(outfit));
             _me.Body.Figure = figure;
             float breath = Mathf.Sin(Time.unscaledTime * 1.5f);

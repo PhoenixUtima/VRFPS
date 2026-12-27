@@ -858,6 +858,7 @@ namespace VRFPS.EditorTools
             ShopBuilder.Stand(shop.BenchPlace, new Vector3(line, 0f, far + 0.60f), Vector3.back);
             var glass = new Vector2(1.2f, 2.05f);
             shop.Mirror = ShopBuilder.Glass(room.transform, new Vector3(glace, 1.14f, far + 0.045f), Vector3.back, glass);
+            shop.Rack = WardrobeBuilder.Build(room.transform, new Vector3(2.45f, 0f, far), Quaternion.identity);
             shop.Standing = Spot("Devant la glace");
             shop.Standing.localPosition = new Vector3(glace + 0.42f, 0f, far + 1.35f); // vu au milieu de la glace depuis la place du menu
             shop.Standing.localRotation = Quaternion.Euler(0f, 180f, 0f);
@@ -888,7 +889,7 @@ namespace VRFPS.EditorTools
             }
             var all = new List<MenuStation>(menu.Stations)
             {
-                Place("Glace", StartPage.Mirror, new Vector3(3.05f, 1.17f, far), Quaternion.Euler(0f, 180f, 0f), 2.35f), // la glace et la penderie, côte à côte
+                Place("Glace", StartPage.Mirror, new Vector3(3.05f, 1.16f, far), Quaternion.Euler(0f, 180f, 0f), 2.24f), // la glace et la penderie, côte à côte
                 Place("Etabli", StartPage.Bench, shop.BenchPlace.position, shop.BenchPlace.rotation, 0.90f),
                 Place("Comptoir", StartPage.Counter, shop.TablePlace.position, Quaternion.Euler(44f, 180f, 0f), 1.02f),
             };

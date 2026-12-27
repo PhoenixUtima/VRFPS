@@ -6,7 +6,7 @@ namespace VRFPS.Core
     public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit, Mirror, Bench, Counter, Tapes, Icon }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training, Dress, Camp, Tape, PlayTape, StopTape, SkipTape, PauseTape, TapeShelf, Reel, ReelPage, Analyse, Accept, Refuse, StopReel, MakeIcon }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training, Camp, Tape, PlayTape, StopTape, SkipTape, PauseTape, TapeShelf, Reel, ReelPage, Analyse, Accept, Refuse, StopReel, MakeIcon }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
     public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Training, Analyse, StopReel, MakeIcon }
@@ -473,11 +473,6 @@ namespace VRFPS.Core
                 case StartAction.Back: Go(Page == StartPage.Controls ? StartPage.Settings : StartPage.Home); break;
                 case StartAction.Quit: return StartOrder.Quit;
                 case StartAction.Shop: OpenShop(it.Index); break;
-                case StartAction.Dress:
-                    if (it.Index < Wardrobe.Pieces) Wear(Wardrobe.Turn(Outfit, (OutfitPiece)it.Index), Figure);
-                    else if (it.Index == DressCamp) Wear(Wardrobe.WithCamp(Outfit, 1 - Camp), Figure);
-                    else Wear(Outfit, Turn(SettingId.Figure, Figure, 1));
-                    return StartOrder.Settings;
                 case StartAction.Camp:
                     Camp = 1 - Camp;
                     Layout();
@@ -721,22 +716,13 @@ namespace VRFPS.Core
         public static Vector2 PhotoAt(int map) => new Vector2(-0.683f + map * 0.2727f, 0.4018f);
         public static readonly Vector2 PrintSize = new Vector2(0.262f, 0.176f);
 
-        /// <summary>Tenue : les trois pièces d'abord (<see cref="OutfitPiece"/>), puis le camp et la silhouette.</summary>
-        public const int DressCamp = 3, DressFigure = 4;
-
-        /// <summary>Magasin : tout en bas, les trois endroits et le retour ; devant la glace, la tenue sur le côté.</summary>
+        /// <summary>Magasin : tout en bas, les trois endroits et le retour. La tenue se choisit à la penderie, à côté de la glace.</summary>
         void LayoutShop()
         {
             const float low = -0.475f, h = 0.078f;
             for (int i = 0; i < ShopPages.Length; i++)
                 Button(StartAction.Shop, ShopNames[i], -0.555f + i * 0.37f, low, 0.35f, h, 0.46f, i, Page == ShopPages[i], Page != ShopPages[i]);
             Button(StartAction.Back, "Retour", 0.555f, low, 0.35f, h, 0.46f);
-            if (Page != StartPage.Mirror) return;
-            const float x = 0.17f; // sur le mur, entre la glace et la trappe
-            void Row(string words, int index, float y) => Button(StartAction.Dress, words, x, y, 0.55f, 0.095f, 0.40f, index);
-            Row("Camp : " + Camps.Names[Camp], DressCamp, 0.26f);
-            for (int i = 0; i < Wardrobe.Pieces; i++) Row(Wardrobe.PieceNames[i] + " : " + Wardrobe.Name(Outfit, (OutfitPiece)i), i, 0.13f - i * 0.115f);
-            Row(SessionRules.Label(SettingId.Figure) + " : " + SessionRules.Format(SettingId.Figure, Figure), DressFigure, -0.23f);
         }
 
         /// <summary>Mots tapés à la file sur la carte, chacun à la largeur de son texte ; celui qui est choisi est entouré.</summary>

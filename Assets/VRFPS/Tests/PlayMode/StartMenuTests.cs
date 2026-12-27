@@ -365,8 +365,8 @@ namespace VRFPS.Tests
 
                 Press(StartAction.Shop, 0);
                 yield return new WaitForSecondsRealtime(2.5f);
-                Press(StartAction.Dress, 1);
-                Assert.AreNotEqual(outfit, _menu.Model.Outfit);
+                Assert.IsTrue(_menu.Annex.Rack.Screen.Press("Veste >"));
+                yield return Wait(() => outfit != _menu.Model.Outfit, 6f, "la veste passe devant la glace");
                 Assert.AreEqual(_menu.Model.Outfit, PlayerPrefs.GetInt(VRFPS.Weapons.HolsterRig.PrefKey(SettingId.OutfitColor)), "gardé pour les parties");
                 yield return new WaitForSecondsRealtime(0.5f);
 

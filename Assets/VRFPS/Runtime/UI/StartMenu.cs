@@ -130,6 +130,7 @@ namespace VRFPS.UI
             Model.PushToTalk = KeyMap.PushToTalk;
             Model.Immersion = SessionRules.Clamp(SettingId.Immersion, PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Immersion), 0));
             Model.Remember(Preferences.Load());
+            if (Annex) Annex.Dressed = (outfit, figure) => { Model.Wear(outfit, figure); Do(StartOrder.Settings); };
             bool dressed = PlayerPrefs.HasKey(WardrobeKey);
             if (!dressed) PlayerPrefs.SetInt(WardrobeKey, 1); // avant la 0.7.4j, ce nombre était une couleur : on repart de la tenue de départ
             Model.Wear(dressed ? PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.OutfitColor), Wardrobe.Default) : Wardrobe.WithCamp(Wardrobe.Default, Preferences.Camp), PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Figure), 0));
