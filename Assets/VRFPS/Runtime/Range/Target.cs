@@ -52,7 +52,7 @@ namespace VRFPS.Range
             if (!IsServer || Down.Value) return;
             Down.Value = true;
             _raiseAt = Time.time + RangeRules.RaiseSeconds;
-            if (Scoreboard.Instance) Scoreboard.Instance.AddHit(RangeRules.PointsFor(Distance));
+            if (Scoreboard.Instance) Scoreboard.Instance.AddHit(shooter, RangeRules.PointsFor(Distance));
         }
 
         public void Raise()

@@ -237,6 +237,7 @@ namespace VRFPS.Weapons
             bool accepted = ServerAccept(item, out var id);
             _mags.ServerAckShot(seq); // même image que les listes : le tireur oublie ce tir prédit, accepté ou refusé
             if (!accepted) return;
+            if (Range.Scoreboard.Instance) Range.Scoreboard.Instance.AddShot(OwnerClientId);
             var spec = WeaponCatalog.Get(id);
             var rng = new System.Random(unchecked((int)(seq * 2654435761u ^ (uint)OwnerClientId)));
             var points = new List<Vector3>(spec.Pellets);

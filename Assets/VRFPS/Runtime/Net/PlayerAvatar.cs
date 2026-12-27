@@ -29,6 +29,7 @@ namespace VRFPS.Net
         public static PlayerAvatar Local { get; private set; }
 
         static readonly List<PlayerAvatar> s_all = new List<PlayerAvatar>();
+        public static ReadList<PlayerAvatar> All => s_all;
         readonly NetworkVariable<byte> _spot = new NetworkVariable<byte>();
         /// <summary>Sa place à l'apparition, donnée par l'hôte (<see cref="SpawnSpots"/>).</summary>
         public int Spot => _spot.Value;

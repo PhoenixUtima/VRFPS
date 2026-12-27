@@ -7,13 +7,15 @@ namespace VRFPS.Range
 {
     /// <summary>
     /// Bouton physique sur l'établi : une main (de n'importe quel joueur) qui l'enfonce relève toutes les cibles
-    /// et remet le score à zéro. Détecté par l'hôte sur les mains synchronisées ; une fois par appui.
+    /// et remet à zéro le compte de sa ligne. Détecté par l'hôte sur les mains synchronisées ; une fois par appui.
     /// </summary>
     public class ResetButton : NetworkBehaviour
     {
         public const float PressRadius = 0.07f;
         public const float ReleaseRadius = 0.12f;
         public Transform Cap;
+        /// <summary>Ligne de tir qu'il remet à zéro.</summary>
+        public int Lane;
 
         bool _pressed;
 
@@ -51,7 +53,7 @@ namespace VRFPS.Range
         public void Press()
         {
             if (!IsServer) return;
-            if (Scoreboard.Instance) Scoreboard.Instance.ResetScore();
+            if (Scoreboard.Instance) Scoreboard.Instance.ResetLane(Lane);
             foreach (var t in Target.All) t.Raise();
         }
 

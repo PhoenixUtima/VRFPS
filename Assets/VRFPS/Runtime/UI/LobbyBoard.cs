@@ -14,14 +14,15 @@ namespace VRFPS.UI
 {
     /// <summary>
     /// Salle de préparation, au stand : grand écran au-dessus des cibles (code de la partie, mode, joueurs) et tablette sur l'établi de chacun
-    /// (la partie, son équipement, son équipe, prêt, lancer). On y prend ses armes au râtelier et on tire en attendant. Visible seulement pendant la préparation.
+    /// (la partie, son équipement, son équipe, prêt, lancer). On y prend ses armes au râtelier et on tire en attendant. Hors préparation, le grand écran montre
+    /// le classement des lignes de tir (LobbyBoard.Ranking).
     /// </summary>
-    public sealed class LobbyBoard : MonoBehaviour
+    public sealed partial class LobbyBoard : MonoBehaviour
     {
         public static readonly Vector2 WallSize = new Vector2(7.2f, 2.5f), DeskSize = new Vector2(0.72f, 0.45f);
         /// <summary>Milieu de l'écran de la tablette, depuis la place du joueur ; son inclinaison vers lui est celle de sa béquille (tools/blender/auvent.py, tablet).</summary>
         static readonly Vector3 DeskAt = new Vector3(-0.50f, 1.146f, 1.24f);
-        const float Tilt = 18.8f;
+        public const float Tilt = 18.8f;
 
         public Material Panel;
         [Tooltip("Portique et cadre du grand écran ; son origine est le centre de l'écran.")]
@@ -39,7 +40,7 @@ namespace VRFPS.UI
         readonly List<Material> _owned = new List<Material>();
         TextMeshPro _mode, _goal, _codeTitle, _code, _players, _count, _say, _arm, _hint, _with, _deskMode, _deskMap;
         Renderer _map, _gun, _sidearm;
-        Transform _desk;
+        Transform _desk, _page;
         float _next;
 
         static MatchDirector Director => MatchDirector.Current;
@@ -59,10 +60,16 @@ namespace VRFPS.UI
         void Update()
         {
             bool on = City.InLobby && Director && PlayerAvatar.Local;
-            if (Wall.activeSelf != on)
+            // Au stand, le même grand écran montre le classement des lignes.
+            bool ranking = !on && !City.InLobby && !City.Playing && Range.Scoreboard.Instance && PlayerAvatar.Local;
+            if (Wall.activeSelf != (on || ranking)) Wall.SetActive(on || ranking);
+            if (ranking && !_ranking) BuildRanking();
+            if (_ranking && _ranking.gameObject.activeSelf != ranking) _ranking.gameObject.SetActive(ranking);
+            if (ranking && Time.time >= _next) { _next = Time.time + 0.25f; RefreshRanking(); }
+            if (Desk.activeSelf != on)
             {
                 if (on && !Screen) Build();
-                Wall.SetActive(on);
+                _page.gameObject.SetActive(on);
                 Desk.SetActive(on);
                 if (on) PlaceDesk();
             }
@@ -190,8 +197,7 @@ namespace VRFPS.UI
 
         void Build()
         {
-            var w = Wall.transform;
-            Back(w, WallSize);
+            var w = _page = Page("Preparation");
             float x = WallSize.x * 0.5f, y = WallSize.y * 0.5f;
             const float split = 0.35f, pad = 0.22f;
             float left = split + x - pad, middle = (-x + pad + split) * 0.5f;
@@ -314,7 +320,7 @@ namespace VRFPS.UI
             m.SetFloat(PanelKit.GlowId, 0f);
         }
 
-        static TextMeshPro Words(Transform on, string text, Vector2 at, Vector2 size, float font, Color color, FontStyles style)
+        internal static TextMeshPro Words(Transform on, string text, Vector2 at, Vector2 size, float font, Color color, FontStyles style)
         {
             var t = PanelKit.Text("Texte", on, at, size, font, TextAlignmentOptions.Left);
             t.transform.localPosition = new Vector3(at.x, at.y, -0.008f);

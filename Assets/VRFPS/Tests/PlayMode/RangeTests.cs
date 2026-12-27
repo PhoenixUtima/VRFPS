@@ -33,6 +33,8 @@ namespace VRFPS.Tests
             base.OnServerAndClientsCreated();
         }
 
+        /// <summary>Le joueur d'essai est à l'origine : la ligne du milieu.</summary>
+        const int Mine = 2;
         Scoreboard Board() => SpawnObject(_boardPrefab, m_ServerNetworkManager).GetComponent<Scoreboard>();
 
         Target SpawnTarget(float distance)
@@ -49,9 +51,33 @@ namespace VRFPS.Tests
             var t = SpawnTarget(100f);
             yield return null;
             t.ApplyHit(30f, Vector3.zero, 0);
-            Assert.AreEqual(5, board.Score.Value);
-            Assert.AreEqual(1, board.Hits.Value);
+            Assert.AreEqual(5, board[Mine].Points);
+            Assert.AreEqual(1, board[Mine].Hits);
             Assert.IsTrue(t.Down.Value);
+        }
+
+        [UnityTest]
+        public IEnumerator Points_GoToTheLaneShotFrom()
+        {
+            var board = Board();
+            var t = SpawnTarget(25f);
+            t.transform.position = new Vector3(-3f, 0f, 25f); // cible de la ligne 2
+            var avatar = m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<PlayerAvatar>();
+            avatar.Head.position = new Vector3(6.4f, 1.6f, -1f); // ligne 5
+            yield return null;
+            board.AddShot(0);
+            board.AddShot(0);
+            t.ApplyHit(30f, Vector3.zero, 0);
+            yield return null;
+            Assert.AreEqual(2, board[4].Points);
+            Assert.AreEqual(50, board[4].Accuracy);
+            Assert.AreEqual(0, board[1].Points);
+            board.ResetLane(1);
+            Assert.AreEqual(2, board[4].Points, "chaque ligne sa remise à zéro");
+            board.ResetLane(4);
+            Assert.AreEqual(0, board[4].Points);
+            Assert.AreEqual(2, board[4].Best, "le meilleur score reste");
+            Assert.IsNull(board[4].Accuracy);
         }
 
         [UnityTest]
@@ -62,8 +88,8 @@ namespace VRFPS.Tests
             yield return null;
             t.ApplyHit(30f, Vector3.zero, 0);
             t.ApplyHit(30f, Vector3.zero, 0);
-            Assert.AreEqual(2, board.Score.Value);
-            Assert.AreEqual(1, board.Hits.Value);
+            Assert.AreEqual(2, board[Mine].Points);
+            Assert.AreEqual(1, board[Mine].Hits);
         }
 
         [UnityTest]
@@ -86,15 +112,16 @@ namespace VRFPS.Tests
             var t = SpawnTarget(50f);
             var button = SpawnObject(_buttonPrefab, m_ServerNetworkManager).GetComponent<ResetButton>();
             button.transform.position = new Vector3(5f, 1f, 5f);
+            button.Lane = Mine;
             yield return null;
             t.ApplyHit(30f, Vector3.zero, 0);
-            Assert.AreEqual(3, board.Score.Value);
+            Assert.AreEqual(3, board[Mine].Points);
 
             var avatar = m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<PlayerAvatar>();
             avatar.RightHand.position = button.transform.position;
             yield return null; yield return null;
-            Assert.AreEqual(0, board.Score.Value);
-            Assert.AreEqual(0, board.Hits.Value);
+            Assert.AreEqual(0, board[Mine].Points);
+            Assert.AreEqual(0, board[Mine].Hits);
             Assert.IsFalse(t.Down.Value);
         }
 
@@ -104,6 +131,7 @@ namespace VRFPS.Tests
             var board = Board();
             var button = SpawnObject(_buttonPrefab, m_ServerNetworkManager).GetComponent<ResetButton>();
             button.transform.position = new Vector3(5f, 1f, 5f);
+            button.Lane = Mine;
             var avatar = m_ServerNetworkManager.LocalClient.PlayerObject.GetComponent<PlayerAvatar>();
             avatar.RightHand.position = button.transform.position;
             yield return null; yield return null;
@@ -111,7 +139,7 @@ namespace VRFPS.Tests
             yield return null;
             t.ApplyHit(30f, Vector3.zero, 0); // main toujours sur le bouton : pas de nouvelle remise à zéro
             yield return null; yield return null;
-            Assert.AreEqual(1, board.Score.Value);
+            Assert.AreEqual(1, board[Mine].Points);
         }
 
         [UnityTest]

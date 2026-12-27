@@ -189,7 +189,6 @@ namespace VRFPS.EditorTools
             BuildNightLights(root);
 
             BuildScoreboard(root);
-            BuildResetButton(root);
             BuildAmmoCrates(root);
             BuildRacks(root);
             BuildLocker(root, "OpticLocker", OpticLocker.Sights, 2, CityShelter.Locker, "POINT ROUGE", "HOLO", "LUNETTE ×4", "LUNETTE ×8", "VISION NOCT.", "THERMIQUE");
@@ -238,11 +237,7 @@ namespace VRFPS.EditorTools
             var desk = new GameObject("Tablette").transform;
             desk.SetParent(root, false);
             desk.localPosition = RigSpawn + new Vector3(-0.50f, 1.146f, 1.24f);
-            float dw = LobbyBoard.DeskSize.x, dh = LobbyBoard.DeskSize.y;
-            k = new MeshKit();
-            k.Box(1, new Vector3(0f, 0f, 0.024f), new Vector3(dw + 0.06f, dh + 0.05f, 0.036f), 0.012f);
-            foreach (int s in new[] { -1, 1 }) k.Box(0, new Vector3(s * 0.2f, -0.08f, 0.11f), new Vector3(0.012f, 0.28f, 0.008f), 0.003f, Quaternion.Euler(-32f, 0f, 0f)); // béquille
-            k.Build("Boitier", desk, $"{RangeDecor.MeshDir}/LobbyDesk.asset", mats);
+            TabletCase(desk);
             board.Desk = desk.gameObject;
             board.MapPhotos = CinemaStudio.MapPhotos();
             board.ArmPhotos = CinemaStudio.ArmPhotos();
@@ -606,91 +601,49 @@ namespace VRFPS.EditorTools
             MeshObject(pivot, "Bull", BullMesh(), Materials.SteelOrange, new Vector3(0f, 0.45f, -0.017f));
         }
 
+        /// <summary>Les points du stand, et la tablette de chaque ligne de tir : même modèle que celle de la salle de préparation, un peu plus petit.</summary>
         static void BuildScoreboard(Transform parent)
         {
             var go = new GameObject("Scoreboard");
             go.transform.SetParent(parent, false);
-            go.transform.position = new Vector3(-0.85f, 1.25f, 0.6f);
-            go.transform.rotation = Quaternion.Euler(0f, -15f, 0f);
             go.AddComponent<NetworkObject>();
-            var board = go.AddComponent<Scoreboard>();
+            go.AddComponent<Scoreboard>();
+            for (int i = 0; i < SpawnSpots.Lanes; i++)
+            {
+                var root = new GameObject($"Tablette ligne {i + 1}");
+                root.transform.SetParent(parent, false);
+                var tablet = root.AddComponent<LaneTablet>();
+                tablet.Lane = i;
+                tablet.Panel = Materials.WithShader("MenuPanel", "VRFPS/Panel");
+                var body = new GameObject("Tablette").transform;
+                body.SetParent(root.transform, false);
+                var at = new Vector3((i - 2) * LaneWidth + 0.4f, 0f, -1f) + new Vector3(-0.77f, RangeDecor.BenchSize.y + 0.246f * LaneTablet.Part, 1.17f);
+                body.position = at;
+                body.rotation = Quaternion.LookRotation(new Vector3(-0.77f, 0f, 1.17f)) * Quaternion.Euler(LobbyBoard.Tilt, 0f, 0f);
+                TabletCase(body).transform.localScale = Vector3.one * LaneTablet.Part;
+                tablet.Body = body.gameObject;
+                BuildResetButton(parent, i);
+            }
+        }
 
-            // Panneau sombre dans un cadre métallique, sur un pied posé sur l'établi (plateau à y = 0,9).
+        /// <summary>Boîtier de tablette, sur sa béquille (tools/blender/auvent.py, tablet).</summary>
+        static GameObject TabletCase(Transform on)
+        {
+            float w = LobbyBoard.DeskSize.x, h = LobbyBoard.DeskSize.y;
             var k = new MeshKit();
-            k.Box(0, new Vector3(0f, 0f, 0.022f), new Vector3(0.7f, 0.35f, 0.012f), 0.002f);
-            k.Box(1, new Vector3(0f, 0.19f, 0.024f), new Vector3(0.76f, 0.03f, 0.04f), 0.006f);
-            k.Box(1, new Vector3(0f, -0.19f, 0.024f), new Vector3(0.76f, 0.03f, 0.04f), 0.006f);
-            k.Box(1, new Vector3(-0.365f, 0f, 0.024f), new Vector3(0.03f, 0.35f, 0.04f), 0.006f);
-            k.Box(1, new Vector3(0.365f, 0f, 0.024f), new Vector3(0.03f, 0.35f, 0.04f), 0.006f);
-            k.Box(1, new Vector3(0f, 0f, 0.034f), new Vector3(0.7f, 0.35f, 0.008f), 0.002f);
-            k.Box(1, new Vector3(0f, -0.27f, 0.05f), new Vector3(0.04f, 0.18f, 0.03f), 0.004f);
-            k.Box(1, new Vector3(0f, -0.343f, 0.07f), new Vector3(0.22f, 0.014f, 0.16f), 0.003f);
-            k.Build("Panel", go.transform, $"{RangeDecor.MeshDir}/Scoreboard.asset",
-                new[] { Materials.Get("PanelDark", new Color(0.05f, 0.06f, 0.07f), smoothness: 0.6f), Materials.SteelGreen });
-
-            var textGo = new GameObject("Label");
-            textGo.transform.SetParent(go.transform, false);
-            var tmp = textGo.AddComponent<TextMeshPro>();
-            tmp.rectTransform.sizeDelta = new Vector2(0.64f, 0.3f);
-            tmp.fontSize = 1f;
-            tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = new Color(0.96f, 0.66f, 0.28f);
-            tmp.text = "SCORE  0";
-            board.Label = tmp;
-            BuildScreenMenuButton(go.transform);
+            k.Box(1, new Vector3(0f, 0f, 0.024f), new Vector3(w + 0.06f, h + 0.05f, 0.036f), 0.012f);
+            foreach (int s in new[] { -1, 1 }) k.Box(0, new Vector3(s * 0.2f, -0.08f, 0.11f), new Vector3(0.012f, 0.28f, 0.008f), 0.003f, Quaternion.Euler(-32f, 0f, 0f)); // béquille
+            return k.Build("Boitier", on, $"{RangeDecor.MeshDir}/LobbyDesk.asset", new[] { Materials.SteelGreen, Materials.GunPolymer });
         }
 
-        /// <summary>
-        /// L'écran des scores se vise au canon (laser) ; son bouton « Menu », en bas à droite, ouvre la tablette quand
-        /// on tire dessus (la balle ne part pas).
-        /// </summary>
-        static void BuildScreenMenuButton(Transform board)
+        static void BuildResetButton(Transform parent, int lane)
         {
-            var screen = board.gameObject.AddComponent<VRFPS.UI.PointerScreen>();
-            screen.Size = new Vector2(0.7f, 0.35f);
-            var go = new GameObject("MenuButton");
-            go.transform.SetParent(board, false);
-            go.transform.localPosition = new Vector3(0.26f, -0.13f, -0.004f);
-            var button = go.AddComponent<VRFPS.UI.ScreenButton>();
-            button.Size = new Vector2(0.13f, 0.06f);
-            button.Action = VRFPS.UI.ScreenAction.OpenMenu;
-            // Le menu s'affiche à la place du score : score et bouton s'effacent tant qu'il est ouvert.
-            screen.HideWhenMenu = new[] { board.GetComponent<Scoreboard>().Label.gameObject, go };
-
-            var mat = Materials.WithShader("ScreenButton", "VRFPS/Panel");
-            mat.SetColor("_Color", VRFPS.UI.PanelKit.Selected);
-            mat.SetColor("_EdgeColor", VRFPS.UI.PanelKit.Accent);
-            mat.SetFloat("_Edge", 0.08f);
-            mat.SetFloat("_EdgeGlow", 0.35f);
-            EditorUtility.SetDirty(mat);
-            var face = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Object.DestroyImmediate(face.GetComponent<Collider>());
-            face.name = "Face";
-            face.transform.SetParent(go.transform, false);
-            face.transform.localScale = new Vector3(button.Size.x, button.Size.y, 1f);
-            var r = face.GetComponent<MeshRenderer>();
-            r.sharedMaterial = mat;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            button.Face = r;
-
-            var textGo = new GameObject("MenuText");
-            textGo.transform.SetParent(go.transform, false);
-            textGo.transform.localPosition = new Vector3(0f, 0f, -0.001f);
-            var tmp = textGo.AddComponent<TextMeshPro>();
-            tmp.rectTransform.sizeDelta = button.Size;
-            tmp.fontSize = 0.32f;
-            tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = VRFPS.UI.PanelKit.TextOn;
-            tmp.text = "MENU";
-        }
-
-        static void BuildResetButton(Transform parent)
-        {
-            var go = new GameObject("ResetButton");
+            var go = new GameObject(lane == 2 ? "ResetButton" : $"ResetButton {lane + 1}");
             go.transform.SetParent(parent, false);
-            go.transform.position = new Vector3(0.9f, 0.9f, 0.3f);
+            go.transform.position = new Vector3((lane - 2) * LaneWidth + 0.9f, 0.9f, 0.3f);
             go.AddComponent<NetworkObject>();
             var button = go.AddComponent<ResetButton>();
+            button.Lane = lane;
 
             // Boîtier jaune vissé sur l'établi, collerette noire ; le champignon rouge s'enfonce dedans.
             var k = new MeshKit();
