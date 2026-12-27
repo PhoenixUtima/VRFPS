@@ -13,6 +13,8 @@ namespace VRFPS.UI
         readonly List<int> _tris = new List<int>(), _first = new List<int>();
         bool _moved;
 
+        public MeshRenderer Seen { get; }
+
         public PartMesh(string name, Transform on, Material look, bool shadows)
         {
             _mesh.MarkDynamic();
@@ -21,6 +23,7 @@ namespace VRFPS.UI
             go.AddComponent<MeshFilter>().sharedMesh = _mesh;
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = look;
+            Seen = r;
             if (!shadows) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 

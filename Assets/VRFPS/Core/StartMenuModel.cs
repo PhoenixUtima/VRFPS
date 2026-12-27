@@ -100,6 +100,24 @@ namespace VRFPS.Core
         public string Installed { get; set; } = "";
         public void OfferUpdate(string version) { Update = version; Layout(); }
 
+        // Au poste de liaison (page Mise à jour, sur un écran) : attente et réponses s'y écrivent aussi, avec un titre.
+        bool _terminal, _again;
+        public string Heading { get; private set; } = "";
+        /// <summary>Réception ou préparation en cours : part faite (0 à 1), poids à recevoir (0 : inconnu).</summary>
+        public bool Receiving { get; private set; }
+        public float Part { get; private set; }
+        public long Bytes { get; private set; }
+
+        /// <summary>Avancée d'une étape de la mise à jour ; ne refait la page que si le pourcentage change.</summary>
+        public void ShowProgress(string step, string heading, float part, long bytes)
+        {
+            string text = $"{step} : {Mathf.FloorToInt(Mathf.Clamp01(part) * 100f)} %";
+            (Part, Bytes) = (Mathf.Clamp01(part), bytes);
+            if (Page == StartPage.Busy && Receiving && Text == text) return;
+            (Text, Heading, Receiving) = (text, heading, true);
+            Go(StartPage.Busy);
+        }
+
         /// <summary>Première page : au casque ou au clavier ?</summary>
         public void AskHow(int countdown = 0) { Countdown = countdown; Go(StartPage.Gate); }
         public void Count(int left) { if (Countdown == left) return; Countdown = left; Layout(); }
@@ -117,13 +135,16 @@ namespace VRFPS.Core
             bool behind = page == StartPage.Update || page == StartPage.Quit;
             if (page == StartPage.Home || page == StartPage.Gate || behind && InHeadset) _middle = -0.28f;
             else if (page != StartPage.Busy && page != StartPage.Message) _middle = 0f;
+            bool stays = page == StartPage.Busy || page == StartPage.Message;
+            if (!stays) (_terminal, Receiving, Heading) = (page == StartPage.Update && !InHeadset, false, "");
+            if (stays && Page == StartPage.Settings) _middle = -0.28f; // le tableau n'a pas de place pour écrire : à l'accueil
             if (page == StartPage.Join) Radio = Code.Length > 0 ? RadioState.Typing : RadioState.Waiting;
             Page = page;
             Listening = -1;
             Layout();
         }
 
-        public void ShowBusy(string text) { Text = text; Go(StartPage.Busy); }
+        public void ShowBusy(string text, string heading = "Un instant") { (Text, Heading, Receiving) = (text, heading, false); Go(StartPage.Busy); }
         /// <summary>La radio appelle ce code ; elle est reliée ; elle dit pourquoi elle n'a pas pu.</summary>
         public void Call(string code)
         {
@@ -138,7 +159,8 @@ namespace VRFPS.Core
         void Tune(RadioState state) { Radio = state; Layout(); }
         bool Deaf => Page != StartPage.Join || Radio == RadioState.Calling || Radio == RadioState.Linked;
 
-        public void ShowMessage(string text) { Text = text; Go(StartPage.Message); }
+        /// <param name="again">Au poste de liaison : propose de réessayer.</param>
+        public void ShowMessage(string text, string heading = "Mise à jour arrêtée", bool again = true) { (Text, Heading, Receiving, _again) = (text, heading, false, again); Go(StartPage.Message); }
 
         /// <summary>Lettre du clavier, ou texte collé : complète le code (page Rejoindre seulement).</summary>
         public void Type(string text)
@@ -175,7 +197,7 @@ namespace VRFPS.Core
         {
             order = StartOrder.None;
             for (int i = 0; i < _items.Count; i++)
-                if (_items[i].Button && _items[i].Enabled && (_items[i].Action == StartAction.Back || Page == StartPage.Join && _items[i].Action == StartAction.Cancel)) { order = Press(i); return true; }
+                if (_items[i].Button && _items[i].Enabled && (_items[i].Action == StartAction.Back || (Page == StartPage.Join || _terminal) && _items[i].Action == StartAction.Cancel)) { order = Press(i); return true; }
             return false;
         }
 
@@ -249,7 +271,7 @@ namespace VRFPS.Core
                     Tune(RadioState.Typing);
                     return StartOrder.Cancel;
                 case StartAction.Cancel:
-                    Go(StartPage.Home);
+                    Go(_terminal ? StartPage.Update : StartPage.Home);
                     return StartOrder.Cancel;
             }
             return StartOrder.None;
@@ -315,11 +337,21 @@ namespace VRFPS.Core
                     Button(StartAction.OpenUpdate, Update == null ? "Mise à jour" : "Mise à jour prête : " + Update, _middle, y - 0.142f, 1.1f, 0.070f, 0.46f, selected: Update != null);
                     Button(StartAction.OpenQuit, "Quitter", _middle, y - 0.213f, 1.1f, 0.070f, 0.46f);
                     break;
+                case StartPage.Busy when _terminal: case StartPage.Message when _terminal: case StartPage.Update when _terminal: LayoutTerminal(); break;
                 case StartPage.Update:
                     Note(Update == null ? "Mise à jour" : "La version " + Update + " est prête", 0.14f, 0.7f);
                     Note("Version installée : " + Installed, 0.03f, 0.45f);
                     Line(StartAction.Update, Update == null ? "Chercher" : "Installer", -0.13f);
                     Line(StartAction.Back, "Retour", -0.30f, 0.10f, 0.5f);
+                    break;
+                case StartPage.Quit when !InHeadset: // peint au pochoir sur la porte
+                    void Painted(StartAction a, string s, float at)
+                    {
+                        var p = TerminalPage.Point(788f, at);
+                        Button(a, s, p.x, p.y, 776f * TerminalPage.Pixel, 150f * TerminalPage.Pixel);
+                    }
+                    Painted(StartAction.Quit, "Quitter", 425f);
+                    Painted(StartAction.Back, "Rester", 600f);
                     break;
                 case StartPage.Quit:
                     Note("Quitter le jeu ?", 0.14f, 0.7f);
@@ -340,6 +372,50 @@ namespace VRFPS.Core
                     Line(StartAction.Back, "Retour", -0.30f, 0.10f, 0.5f);
                     break;
             }
+        }
+
+        /// <summary>Écran du poste de liaison : en-tête, titre, texte ou barres, puis les choix l'un sous l'autre.</summary>
+        void LayoutTerminal()
+        {
+            void Say(string s, float left, float y, float pixels, bool awake = true)
+            {
+                var p = TerminalPage.Point(left, y);
+                float wide = (TerminalPage.Left + TerminalPage.Wide - left) * TerminalPage.Pixel;
+                _items.Add(new StartItem(StartAction.None, 0, s, new Vector2(p.x + wide * 0.5f, p.y), new Vector2(wide, pixels * TerminalPage.Pixel), false, awake, TerminalPage.Font(pixels)));
+            }
+            float y = 178f;
+            string installed = "VERSION INSTALLÉE : " + Installed;
+            Say("POSTE DE LIAISON", TerminalPage.Left, y, TerminalPage.Small);
+            Say(installed, TerminalPage.Left + TerminalPage.Wide - installed.Length * TerminalPage.Small * 0.4f, y, TerminalPage.Small);
+            string heading = Heading, body = Text;
+            if (Page == StartPage.Update)
+                (heading, body) = Update == null ? ("Mise à jour", "Le poste écoute. Rien n'est reçu sans ton accord.") : ("La version " + Update + " est prête", "Seul ce qui a changé depuis ta version est reçu.");
+            if (Receiving) heading += $"   {Mathf.FloorToInt(Part * 100f)} %";
+            Say(heading.ToUpperInvariant(), TerminalPage.Left, Receiving ? 278f : 300f, TerminalPage.Big);
+            y = 744f;
+            if (Receiving)
+                for (int b = 0; b < TerminalPage.Blocks; b++)
+                {
+                    int full = TerminalPage.Filled(b, Part);
+                    Say("BLOC " + (b + 1), TerminalPage.Left, TerminalPage.BarY(b), TerminalPage.Small, Part * TerminalPage.Blocks >= b);
+                    if (full == TerminalPage.Cells) Say(Bytes > 0 ? "reçu" : "fait", 1016f, TerminalPage.BarY(b), TerminalPage.Small);
+                    else if (full > 0 && Bytes > 0) Say(UpdateRules.Megabytes((long)(Bytes * (double)Part)), 1016f, TerminalPage.BarY(b), TerminalPage.Small);
+                }
+            else
+            {
+                y = 391f;
+                foreach (var line in TerminalPage.Wrap(body)) { Say(line, TerminalPage.Left, y, TerminalPage.Small); y += TerminalPage.Step; }
+                y = Mathf.Min(y + 62f, 672f); // les deux choix restent sur l'écran
+            }
+            void Choice(StartAction a, string s)
+            {
+                var p = TerminalPage.Point(281f + TerminalPage.KeyWide * 0.5f, y);
+                Button(a, s, p.x, p.y, TerminalPage.KeyWide * TerminalPage.Pixel, TerminalPage.KeyHigh * TerminalPage.Pixel, TerminalPage.Font(TerminalPage.Key));
+                y += TerminalPage.KeyHigh;
+            }
+            if (Page == StartPage.Busy) { Choice(StartAction.Cancel, "Annuler"); return; }
+            if (Page == StartPage.Update || _again) Choice(StartAction.Update, Update != null ? "Installer" : Page == StartPage.Update ? "Chercher" : "Réessayer");
+            Choice(StartAction.Back, "Retour");
         }
 
         /// <summary>Ligne du menu d'accueil, sur la gauche du panneau.</summary>

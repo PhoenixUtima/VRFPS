@@ -53,6 +53,8 @@ namespace VRFPS.EditorTools
             menu.Sheet = Sheet(menu);
             menu.Radio = Object.FindAnyObjectByType<RadioFace>();
             menu.Board = Object.FindAnyObjectByType<BoardFace>();
+            menu.Terminal = Object.FindAnyObjectByType<TerminalFace>();
+            menu.Door = Object.FindAnyObjectByType<DoorFace>();
             Annex(decor, menu);
 
             // Deux rondes qui ne se croisent pas : lui à droite, elle au milieu de la brèche.
@@ -642,6 +644,16 @@ namespace VRFPS.EditorTools
             return m;
         }
 
+        /// <summary>Objet vivant d'une page, exactement à la place de cette page.</summary>
+        static T On<T>(string name, Transform decor, Pose page, float scale) where T : Component
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(decor, false);
+            t.SetPositionAndRotation(page.position, page.rotation);
+            t.localScale = Vector3.one * scale;
+            return t.gameObject.AddComponent<T>();
+        }
+
         static MenuStation Panel(Transform decor)
         {
             const float scale = 1f;
@@ -717,7 +729,10 @@ namespace VRFPS.EditorTools
                 foreach (float x in new[] { -0.3f, -0.2f, 0.34f }) k.Cylinder(Black, new Vector3(x, 0.34f, 0.16f), Quaternion.Euler(-90f, 0f, 0f), 0.014f, 0f, 1.1f, 0f, 10); // câbles
             });
             k.Build("Liaison", decor, RangeDecor.MeshDir + "/MenuTerminal.asset", Stuff);
-            var s = Facing("Liaison", MenuSurface.Metal, page, scale, StartPage.Update);
+            var face = On<TerminalFace>("Écran du poste", decor, page, scale);
+            face.Light = Materials.WithShader("ShopSegments", "VRFPS/Segments");
+            face.Panel = Materials.WithShader("MenuPanel", "VRFPS/Panel");
+            var s = Facing("Liaison", MenuSurface.Terminal, page, scale, StartPage.Update);
             s.ScreenOnly = true;
             return s;
         }
@@ -730,7 +745,10 @@ namespace VRFPS.EditorTools
             var k = new MeshKit();
             k.At(page.position, page.rotation, () => k.Box(Black, new Vector3(0f, -0.01f, 0.025f), new Vector3(0.70f, 0.40f, 0.030f), 0.006f));
             k.Build("Écriteau", decor, RangeDecor.MeshDir + "/MenuDoorSign.asset", Stuff);
-            var s = Facing("Porte", MenuSurface.Metal, page, scale, StartPage.Quit);
+            var face = On<DoorFace>("Pochoir de la porte", decor, page, scale);
+            face.Light = Materials.WithShader("ShopSegments", "VRFPS/Segments");
+            face.Letters = Painted("DoorLetters", MenuImage("LettresPorte"));
+            var s = Facing("Porte", MenuSurface.Door, page, scale, StartPage.Quit);
             s.ScreenOnly = true;
             return s;
         }

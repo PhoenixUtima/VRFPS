@@ -116,9 +116,47 @@ namespace VRFPS.Tests
             m.ShowBusy("…");
             Assert.Less(m.Items[0].Center.x, 0f);
             m.ShowHome();
-            Press(m, StartAction.OpenSettings);
+            Press(m, StartAction.OpenCreate);
             m.ShowBusy("…");
             Assert.IsTrue(m.Items.All(i => i.Center.x == 0f));
+            m.ShowHome();
+            Press(m, StartAction.OpenSettings);
+            m.ShowBusy("…");
+            Assert.Less(m.Items[0].Center.x, 0f, "le tableau n'a pas de place pour écrire : à l'accueil");
+        }
+
+        /// <summary>Poste de liaison : cherche, annonce, reçoit par blocs ; annuler et échouer laissent au poste, le casque garde sa page.</summary>
+        [Test]
+        public void Terminal_TellsEachStep_AndStaysThere()
+        {
+            var m = new StartMenuModel { Installed = "0.7.0" };
+            bool Says(string s) => m.Items.Any(i => i.Label.Contains(s));
+            Press(m, StartAction.OpenUpdate);
+            m.ShowProgress("Téléchargement", "Réception de la 0.7.1", 0.57f, 40L << 20);
+            Assert.IsTrue(Says("RÉCEPTION DE LA 0.7.1   57 %"));
+            Assert.AreEqual(4, m.Items.Count(i => i.Label == "reçu"));
+            Assert.IsTrue(Says("22,8 Mo"));
+            int version = m.Version;
+            m.ShowProgress("Téléchargement", "Réception de la 0.7.1", 0.575f, 40L << 20);
+            Assert.AreEqual(version, m.Version, "même pourcentage : rien à refaire");
+            Assert.AreEqual(0.575f, m.Part);
+            Assert.IsTrue(m.Escape(out var order));
+            Assert.AreEqual(StartOrder.Cancel, order);
+            Assert.AreEqual(StartPage.Update, m.Page);
+            m.ShowMessage(string.Join(" ", Enumerable.Repeat("connexion", 34)), "Pas de liaison");
+            Assert.IsTrue(m.Items.Where(i => !i.Button).All(i => i.Label.Length <= TerminalPage.Columns));
+            Assert.Greater(m.Items.Last(i => !i.Button).Center.y - 0.03f, m.Items.First(i => i.Button).Center.y + m.Items.First(i => i.Button).Size.y / 2f, "le texte finit au-dessus des choix");
+            foreach (var b in m.Items.Where(i => i.Button)) Assert.LessOrEqual(Mathf.Abs(b.Center.y) + b.Size.y / 2f, StartMenuModel.PanelSize.y / 2f);
+            Assert.AreEqual(StartOrder.Update, Press(m, StartAction.Update), "réessayer");
+            m.ShowMessage("Rien de plus récent.", "Tout est à jour", false);
+            Assert.IsFalse(m.Items.Any(i => i.Action == StartAction.Update));
+            Press(m, StartAction.Back);
+            Assert.AreEqual(StartPage.Home, m.Page);
+            m.InHeadset = true;
+            Press(m, StartAction.OpenUpdate);
+            Assert.IsFalse(Says("POSTE"));
+            Assert.AreEqual(0, TerminalPage.Filled(0, 0f));
+            Assert.AreEqual(TerminalPage.Cells, TerminalPage.Filled(TerminalPage.Blocks - 1, 1f));
         }
 
         [Test]

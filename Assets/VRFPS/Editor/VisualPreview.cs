@@ -46,7 +46,8 @@ namespace VRFPS.EditorTools
             {
                 if (press.HasValue) menu.Model.Press(menu.Model.Items.ToList().FindIndex(i => i.Action == press.Value));
                 show.Invoke(menu, null);
-                var station = menu.Stations.FirstOrDefault(s => s.Has(menu.Model.Page)) ?? menu.Stations[name == "busy" ? 3 : 0];
+                if (name == "quit_vise") menu.Glow(0);
+                var station = menu.Stations.FirstOrDefault(s => s.Has(menu.Model.Page)) ?? menu.Stations.First(s => s.Has(name.StartsWith("update") ? VRFPS.Core.StartPage.Update : VRFPS.Core.StartPage.Home));
                 // Un rien de travers, comme la caméra du jeu : deux surfaces à la même profondeur se voient.
                 var from = station.View.position + station.View.rotation * new Vector3(0.006f, 0.005f, 0f);
                 Shoot(cam, from, from + station.View.rotation * new Vector3(0.004f, 0.003f, 1f), "menu_" + name, 60f, 1600, 900);
@@ -116,9 +117,15 @@ namespace VRFPS.EditorTools
             menu.Model.Remember(menu.Model.Choices);
             Page("controls", VRFPS.Core.StartAction.OpenControls);
             menu.Model.ShowHome();
+            menu.Model.Installed = Application.version;
             Page("update", VRFPS.Core.StartAction.OpenUpdate);
+            menu.Model.ShowProgress("Téléchargement", "Réception de la 0.7.2", 0.572f, 39845888);
+            Page("update_recoit", null);
+            menu.Model.ShowMessage("Impossible de chercher une mise à jour : vérifie ta connexion Internet, puis réessaie dans un moment. Rien n'a été changé sur ce PC.", "Pas de liaison");
+            Page("update_echec", null);
             menu.Model.ShowHome();
             Page("quit", VRFPS.Core.StartAction.OpenQuit);
+            Page("quit_vise", null);
             menu.Model.ShowHome();
             menu.Model.ShowBusy("Démarrage du casque…\nCela peut prendre jusqu'à une minute.");
             Page("busy", null);

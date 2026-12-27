@@ -30,6 +30,9 @@ namespace VRFPS.Core
         /// <summary>Numéro qu'Android compare avant d'installer par-dessus : 0.3.1 donne 301.</summary>
         public static int Code(string version) => Number(version) is Version v ? v.Major * 10000 + v.Minor * 100 + v.Build : 1;
 
+        /// <summary>« 22,0 Mo ».</summary>
+        public static string Megabytes(long bytes) => (bytes / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + " Mo";
+
         /// <summary>« (3 Mo) » ; rien tant qu'on ne sait pas.</summary>
         public static string Weight(long bytes) => bytes <= 0 ? "" : bytes < 1 << 20 ? " (moins de 1 Mo)" : $" ({(bytes + (1 << 19)) >> 20} Mo)";
 

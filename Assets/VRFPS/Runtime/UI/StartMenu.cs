@@ -51,6 +51,10 @@ namespace VRFPS.UI
         public RadioFace Radio;
         [Tooltip("Leviers, voyants et curseurs du tableau : page Réglages.")]
         public BoardFace Board;
+        [Tooltip("Écran vert du poste de liaison : page Mise à jour.")]
+        public TerminalFace Terminal;
+        [Tooltip("Mots au pochoir de la porte : page Quitter.")]
+        public DoorFace Door;
         [Tooltip("Caméra sport du décor ; un clic montre ce qu'elle filme.")]
         public MenuCamera Filming;
         [Tooltip("Pièce du magasin, derrière la planque.")]
@@ -132,6 +136,9 @@ namespace VRFPS.UI
             if (!back && direct >= 0 && direct + 1 < args.Length && int.TryParse(args[direct + 1], out int place)) Model.OpenShop(place);
             direct = Array.IndexOf(args, "-page"); // « -menu -page Create » : une autre page, de même
             if (!back && direct >= 0 && direct + 1 < args.Length && Enum.TryParse(args[direct + 1], out StartPage wanted)) Model.Open(wanted);
+            direct = Array.IndexOf(args, "-coupure"); // « -menu -coupure 0.3 » : l'image de la coupure de la caméra, arrêtée à cet instant
+            if (!back && direct >= 0 && direct + 1 < args.Length && float.TryParse(args[direct + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float at))
+                StartCoroutine(CutAt(at));
             Show();
             if (DesktopMode.Keyboard == false) yield return new WaitForSeconds(0.3f); // première position du casque
             Place();
@@ -244,6 +251,8 @@ namespace VRFPS.UI
 
         MenuStation StationOf(StartPage page)
         {
+            // Le tableau n'a pas de place pour écrire : l'attente du casque s'affiche à l'accueil.
+            if (_station?.Surface == MenuSurface.Board && (page == StartPage.Busy || page == StartPage.Message)) page = StartPage.Home;
             foreach (var s in Stations) if (s.Has(page) && (_keyboard || !s.ScreenOnly)) return s;
             return _station ?? (Stations.Length > 0 ? Stations[0] : null); // attente, message : là où l'on est
         }
@@ -477,12 +486,16 @@ namespace VRFPS.UI
         public bool PressAt(Vector2 at)
         {
             int i = Model.IndexAt(at);
-            if (i < 0) return false;
+            return i >= 0 && PressItem(i, at.x);
+        }
+
+        bool PressItem(int i, float x = 0f)
+        {
             bool on = Model.Items[i].Enabled;
             if (Model.Items[i].Action is StartAction.Volume or StartAction.Mouse)
             {
                 _drag = _slider = Model.Items[i].Action;
-                Drag(at.x);
+                Drag(x);
                 return true;
             }
             bool lever = _station?.Surface == MenuSurface.Board && Board && on;
@@ -613,6 +626,33 @@ namespace VRFPS.UI
             Sfx.Play2D(SoundId.MenuHover, 0.5f);
         }
 
+        // Poste de liaison et porte : la ligne choisie, à la souris ou aux flèches ; Entrée l'appuie.
+        int _cursor = -1;
+        (StartAction, int) _again; // bouton déjà survolé avant que la page soit refaite : il ne resonne pas
+        bool ByCursor => _station != null && (_station.Surface == MenuSurface.Terminal || _station.Surface == MenuSurface.Door);
+
+        void MoveCursor(int step)
+        {
+            var items = Model.Items;
+            for (int i = _cursor < 0 ? (step > 0 ? 0 : items.Count - 1) : _cursor + step; i >= 0 && i < items.Count; i += step)
+                if (items[i].Button) { SetCursor(i); Sfx.Play2D(SoundId.MenuHover, 0.35f); return; }
+        }
+
+        void SetCursor(int i)
+        {
+            _cursor = i;
+            bool terminal = _station?.Surface == MenuSurface.Terminal;
+            if (terminal)
+                for (int j = 0; j < Model.Items.Count; j++)
+                    if (Model.Items[j].Button)
+                    {
+                        _texts[j].text = (j == i ? "> " : "  ") + Model.Items[j].Label.ToUpperInvariant();
+                        _texts[j].color = j == i ? TerminalFace.Dark : TerminalFace.Ink;
+                    }
+            if (Terminal && terminal) Terminal.Point(i);
+            if (Door) Door.Point(i >= 0 && _station?.Surface == MenuSurface.Door ? Model.Items[i].Action : StartAction.None);
+        }
+
         void Keys()
         {
             var k = Keyboard.current;
@@ -624,6 +664,12 @@ namespace VRFPS.UI
                 if (k.downArrowKey.wasPressedThisFrame) _slider = StartAction.Mouse;
                 if (k.leftArrowKey.wasPressedThisFrame) NudgeSlider(_slider, -1);
                 if (k.rightArrowKey.wasPressedThisFrame) NudgeSlider(_slider, 1);
+            }
+            if (ByCursor)
+            {
+                if (k.upArrowKey.wasPressedThisFrame) MoveCursor(-1);
+                if (k.downArrowKey.wasPressedThisFrame) MoveCursor(1);
+                if ((k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && _cursor >= 0) { PressItem(_cursor); return; }
             }
             bool radio = Radio && Model.Page == StartPage.Join;
             if (k.backspaceKey.wasPressedThisFrame) { if (radio) Radio.Press(RadioKeys.Erase); Model.Erase(); }
@@ -696,9 +742,19 @@ namespace VRFPS.UI
                     Model.Type(GUIUtility.systemCopyBuffer);
                     break;
                 case StartOrder.Quit:
-                    Application.Quit();
+                    if (!_keyboard) { Application.Quit(); break; }
+                    Ready = false;
+                    CameraCut.Play(() => { Application.Quit(); if (Application.isEditor) Ready = true; });
                     break;
             }
+        }
+
+        IEnumerator CutAt(float at)
+        {
+            Model.Open(StartPage.Quit);
+            yield return new WaitForSecondsRealtime(3f);
+            CameraCut.Hold = at;
+            Do(StartOrder.Quit);
         }
 
         // ---------- Mise à jour ----------
@@ -719,7 +775,7 @@ namespace VRFPS.UI
                 s_update = ask.Result.Found;
             }
             if (s_update != null) Model.OfferUpdate(s_update.Version);
-            if (s_update != null && Updater.Rehearsal) Do(StartOrder.Update);
+            if (s_update != null && Updater.Rehearsal) { Model.Open(StartPage.Update); yield return new WaitForSeconds(2f); Do(StartOrder.Update); }
         }
 
         static int s_halts; // installations arrêtées depuis que l'appli est téléchargée
@@ -728,38 +784,42 @@ namespace VRFPS.UI
         {
             if (s_update == null)
             {
-                Model.ShowBusy("Recherche d'une mise à jour…");
+                Model.ShowBusy("Appel du dépôt des versions…", "Recherche");
                 var ask = Updater.Check();
                 while (!ask.IsCompleted) yield return null;
                 var a = ask.Result;
-                if (a.Error != null) { Model.ShowMessage(a.Error); yield break; }
+                if (a.Error != null) { Model.ShowMessage(a.Error, "Pas de liaison"); yield break; }
                 if (a.PageOnly)
                 {
                     Application.OpenURL(Updater.Page);
-                    Model.ShowMessage("La page des versions s'ouvre dans ton navigateur" + (Model.InHeadset ? ", sur l'écran du PC." : ".") + $" Tu as la version {Application.version}.");
+                    Model.ShowMessage("La page des versions s'ouvre dans ton navigateur" + (Model.InHeadset ? ", sur l'écran du PC." : ".") + $" Tu as la version {Application.version}.", "Page des versions", false);
                     yield break;
                 }
-                if (a.Found == null) { Model.ShowMessage($"Tu as la dernière version ({Application.version})."); yield break; }
+                if (a.Found == null) { Model.ShowMessage($"Tu as la dernière version ({Application.version}).", "Tout est à jour", false); yield break; }
                 s_update = a.Found;
                 Model.OfferUpdate(s_update.Version);
+                Model.Open(StartPage.Update); // elle dit laquelle ; rien n'est reçu sans son accord
+                Sfx.Play2D(SoundId.Confirm, 0.6f);
+                _search = null;
+                yield break;
             }
             bool phone = Application.isMobilePlatform;
             if (phone && !Updater.MayInstall)
             {
                 // Une seule fois : Android demande d'autoriser le jeu à installer ses mises à jour.
-                Model.ShowBusy("Android va te demander d'autoriser le jeu à se mettre à jour. Active l'autorisation, puis reviens ici.");
+                Model.ShowBusy("Android va te demander d'autoriser le jeu à se mettre à jour. Active l'autorisation, puis reviens ici.", "Autorisation");
                 yield return new WaitForSeconds(2.5f);
                 Updater.AskToInstall();
                 yield return new WaitForSeconds(1f);
                 while (!Application.isFocused) yield return null;
                 yield return new WaitForSeconds(0.5f);
-                if (!Updater.MayInstall) { Model.ShowMessage("Sans cette autorisation, le jeu ne peut pas se mettre à jour tout seul. Tu peux réessayer."); yield break; }
+                if (!Updater.MayInstall) { Model.ShowMessage("Sans cette autorisation, le jeu ne peut pas se mettre à jour tout seul. Tu peux réessayer.", "Autorisation refusée"); yield break; }
             }
             if (phone && s_halts > 0 && Updater.AppReady)
             {
                 // Déjà téléchargée et vérifiée : on passe par l'installateur du téléphone, puis en dernier recours par la page des versions.
                 string closed = s_halts++ == 1 ? Updater.OpenApp() : "";
-                if (closed == null) { Model.ShowMessage("L'installateur du téléphone s'ouvre. Si rien ne change, appuie encore sur « Installer » : la page des versions s'ouvrira."); yield break; }
+                if (closed == null) { Model.ShowMessage("L'installateur du téléphone s'ouvre. Si rien ne change, appuie encore sur « Installer » : la page des versions s'ouvrira.", "Installation"); yield break; }
                 Application.OpenURL(Updater.Page);
                 Model.ShowMessage((closed.Length > 0 ? closed + " " : "") + "La page des versions s'ouvre : prends le fichier .apk et installe-le par-dessus le jeu, sans le désinstaller.");
                 yield break;
@@ -768,26 +828,25 @@ namespace VRFPS.UI
             var progress = new Updater.Progress();
             _stopFetch = new CancellationTokenSource();
             var fetch = Updater.Fetch(s_update, progress, _stopFetch.Token);
-            for (string shown = null; !fetch.IsCompleted;)
+            while (!fetch.IsCompleted)
             {
-                string part = Mathf.FloorToInt(progress.Part * 100f) + " %";
-                string now = progress.Comparing ? "Comparaison avec ta version : " + part : progress.Building ? "Préparation : " + part
-                    : $"Téléchargement de la version {s_update.Version}{UpdateRules.Weight(progress.Bytes)} : {part}";
-                if (now != shown) Model.ShowBusy(shown = now);
+                if (progress.Comparing) Model.ShowProgress("Comparaison avec ta version", "Comparaison", progress.Part, 0);
+                else if (progress.Building) Model.ShowProgress("Préparation", "Préparation", progress.Part, 0);
+                else Model.ShowProgress($"Téléchargement de la version {s_update.Version}{UpdateRules.Weight(progress.Bytes)}", "Réception de la " + s_update.Version, progress.Part, progress.Bytes);
                 yield return null;
             }
             _search = null;
             if (fetch.Result != null) { Model.ShowMessage(fetch.Result); yield break; }
             if (phone)
             {
-                Model.ShowBusy("Installation… Le jeu se ferme ; rouvre-le ensuite.");
+                Model.ShowBusy("Installation… Le jeu se ferme ; rouvre-le ensuite.", $"Version {s_update.Version} reçue et vérifiée");
                 yield return new WaitForSeconds(0.8f);
                 string refused = Updater.InstallApp();
                 while (refused == null) { yield return new WaitForSeconds(0.3f); refused = Updater.InstallAnswer; }
                 if (refused.StartsWith(Updater.Mute) && Updater.OpenApp() == null)
                 {
                     s_halts = 2;
-                    Model.ShowMessage("L'installateur du téléphone s'ouvre : accepte la mise à jour. Si rien ne s'ouvre, appuie encore sur « Installer » : la page des versions s'ouvrira.");
+                    Model.ShowMessage("L'installateur du téléphone s'ouvre : accepte la mise à jour. Si rien ne s'ouvre, appuie encore sur « Installer » : la page des versions s'ouvrira.", "Installation");
                     yield break;
                 }
                 if (refused.StartsWith(Updater.Mute)) refused = Updater.Halted + refused.Substring(Updater.Mute.Length);
@@ -797,7 +856,7 @@ namespace VRFPS.UI
                 Model.ShowMessage((halted ? "Installation arrêtée par le téléphone" + (why.Length > 0 ? " (" + why + ")." : ".") : why) + " Appuie encore sur « Installer » : le téléphone s'en chargera, sans retélécharger.");
                 yield break;
             }
-            Model.ShowBusy("Le jeu se ferme, se met à jour et se rouvre…");
+            Model.ShowBusy("Le jeu se ferme, se met à jour et se rouvre…", $"Version {s_update.Version} reçue et vérifiée");
             yield return new WaitForSeconds(1.2f);
             if (Updater.Install()) Application.Quit();
             else Model.ShowMessage("La mise à jour n'a pas pu démarrer. Réessaie plus tard.");
@@ -981,9 +1040,14 @@ namespace VRFPS.UI
         }
 
         /// <summary>Refait l'affichage d'après le modèle ; panneaux et textes resservent d'une page à l'autre.</summary>
+        readonly List<(StartAction, int)> _drawn = new List<(StartAction, int)>();
+
         void Show()
         {
             _shown = Model.Version;
+            _again = _hover >= 0 && _hover < _drawn.Count ? _drawn[_hover] : default;
+            _drawn.Clear();
+            foreach (var it in Model.Items) _drawn.Add((it.Action, it.Index));
             _hover = -1;
             Calm();
             GoToStation();
@@ -1007,6 +1071,10 @@ namespace VRFPS.UI
             }
             if (Radio) Radio.Show(Model, Application.isPlaying);
             if (Board) Board.Show(Model, Application.isPlaying);
+            if (Terminal) Terminal.Show(Model, surface == MenuSurface.Terminal ? _texts : null, Application.isPlaying);
+            int first = -1;
+            if (surface == MenuSurface.Terminal) for (int i = items.Count - 1; i >= 0; i--) if (items[i].Button) first = i;
+            SetCursor(first);
             if (!Sheet) return;
             if (surface == MenuSurface.Map) Sheet.Show(items, Application.isPlaying);
             else Sheet.Hide();
@@ -1031,6 +1099,7 @@ namespace VRFPS.UI
             t.enableAutoSizing = surface == MenuSurface.Radio;
             t.fontSize = it.FontSize;
             t.color = TextColor(it, surface, false);
+            t.enabled = true;
             bool typed = surface == MenuSurface.Map;
             if (!_plain) _plain = t.font;
             if (typed)
@@ -1046,6 +1115,17 @@ namespace VRFPS.UI
             t.OnPreRenderText -= MapSheet.Type;
             if (typed) t.OnPreRenderText += MapSheet.Type;
             if (typed) { _quads[i].gameObject.SetActive(false); return; } // rien que des mots sur la carte ; ses photos y sont punaisées
+            if (surface == MenuSurface.Door) { t.gameObject.SetActive(false); _quads[i].gameObject.SetActive(false); return; } // peint sur l'écriteau
+            if (surface == MenuSurface.Terminal)
+            {
+                _quads[i].gameObject.SetActive(false);
+                t.font = TapeLook.Screen ?? _plain;
+                (t.fontStyle, t.characterSpacing) = (FontStyles.Normal, 0f);
+                (t.alignment, t.textWrappingMode, t.overflowMode) = (TextAlignmentOptions.Left, TextWrappingModes.NoWrap, TextOverflowModes.Overflow);
+                t.color = it.Enabled ? TerminalFace.Ink : TerminalFace.Asleep;
+                t.transform.localPosition = new Vector3(it.Center.x + (it.Button ? 22f * TerminalPage.Pixel : 0f), it.Center.y, TerminalFace.TextDepth);
+                return;
+            }
             if (surface == MenuSurface.Board)
             {
                 // Tout est modelé et gravé ; il ne reste que les chiffres des deux afficheurs.
@@ -1121,18 +1201,20 @@ namespace VRFPS.UI
                 var m = _quads[i].sharedMaterial;
                 m.SetColor(PanelKit.ColorId, Fill(it, surface, photo, on));
                 m.SetFloat(PanelKit.GlowId, Edge(it, surface, photo, on));
-                _texts[i].color = TextColor(it, surface, on);
-                _quads[i].gameObject.SetActive(it.Button && surface != MenuSurface.Map && surface != MenuSurface.Radio && surface != MenuSurface.Board);
+                if (!ByCursor) _texts[i].color = TextColor(it, surface, on);
+                _quads[i].gameObject.SetActive(it.Button && (surface == MenuSurface.Air || surface == MenuSurface.Paper || surface == MenuSurface.Metal));
             }
+            if (ByCursor && hover >= 0) SetCursor(hover);
             Underline(hover);
             if (Board) Board.Point(hover >= 0 && _station?.Surface == MenuSurface.Board ? Model.Items[hover] : (StartItem?)null);
             if (Radio) Radio.Point(hover >= 0 && _station?.Surface == MenuSurface.Radio && Model.Items[hover].Enabled ? RadioKeys.Of(Model.Items[hover]) : -1);
             if (Sheet && _station?.Surface == MenuSurface.Map) Sheet.Point(hover >= 0 ? Model.Items[hover] : (StartItem?)null, hover >= 0 ? _texts[hover].preferredWidth : 0f);
-            if (hover >= 0 && Model.Items[hover].Enabled)
+            if (hover >= 0 && Model.Items[hover].Enabled && _again != (Model.Items[hover].Action, Model.Items[hover].Index))
             {
                 if ((_station?.Surface ?? MenuSurface.Air) == MenuSurface.Air) Crackle(hover);
                 else Sfx.Play2D(SoundId.MenuHover, 0.35f);
             }
+            _again = default;
             _hover = hover;
         }
 

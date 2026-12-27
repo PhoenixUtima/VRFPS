@@ -288,6 +288,21 @@ namespace VRFPS.Tests
             Assert.AreEqual(before, _menu.Model.Choices);
         }
 
+        /// <summary>Poste de liaison : l'écran s'écrit, une ligne est choisie d'avance ; ailleurs les écritures reviennent.</summary>
+        [UnityTest]
+        public IEnumerator Terminal_WritesItself_ThenTheOtherPagesAreIntact()
+        {
+            yield return MenuReady();
+            Press(StartAction.OpenUpdate);
+            yield return new WaitForSecondsRealtime(1.5f);
+            var texts = _menu.GetComponentsInChildren<TMPro.TextMeshPro>().Where(t => t.name.StartsWith("Texte") && !t.name.Contains(" ")).ToArray();
+            Assert.IsTrue(texts.All(t => t.enabled), "tout est écrit");
+            Assert.IsTrue(texts.Any(t => t.text == "> CHERCHER"), string.Join(" | ", texts.Select(t => t.text)));
+            Press(StartAction.Back);
+            yield return new WaitForSecondsRealtime(1.3f);
+            Assert.IsTrue(_menu.GetComponentsInChildren<TMPro.TextMeshPro>().Where(t => t.name.StartsWith("Texte") && !t.name.Contains(" ")).All(t => t.enabled));
+        }
+
         [UnityTest]
         public IEnumerator Create_PlaysWithBots_ThenComesBack()
         {

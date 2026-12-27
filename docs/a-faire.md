@@ -215,8 +215,8 @@ Demandes du 2026-12-26 :
     - Rejoindre, **radio** **FAIT 0.7.1s** : tout tient dans l'appareil, écran à affichage lumineux pour le code, touches et boutons de la radio, voyant quand ça cherche ;
     - Réglages, **tableau** **FAIT 0.7.1t (curseurs qu'on fait glisser, voyants, leviers ; molette et flèches aussi ; vu dans l'éditeur, pas encore au casque ni au téléphone)** : interrupteurs, curseurs et voyants, étiquettes gravées ;
     - Touches, **feuille punaisée** : tapée à la machine, corrigée au stylo ;
-    - Mise à jour, **poste de liaison** : écran à texte lumineux, barre qui avance ligne par ligne ;
-    - Quitter, **porte** : lettres peintes au pochoir ;
+    - Mise à jour, **poste de liaison** **FAIT 0.7.1u (texte vert, huit barres, ligne choisie à la souris ou aux flèches ; une version trouvée est annoncée avant d'être reçue ; vu dans le jeu PC construit, pas au téléphone)** : écran à texte lumineux, barre qui avance ligne par ligne ;
+    - Quitter, **porte** **FAIT 0.7.1u (pochoir, puis la caméra qui se coupe ; un clic écourte ; au casque, le jeu se ferme sans effet ; vu dans le jeu PC construit)** : lettres peintes au pochoir ;
     - Magasin et télévision (nouveaux) : ticket de caisse et étiquettes au comptoir, étiquettes à l'établi, menu de magnétoscope sur la télé.
   - Rester lisible et facile à toucher au téléphone et au casque ; l'éclairage de la pièce touche aussi la page. **Une image avant/après de chaque page à lui montrer**, une par une ; commencer par la carte et la radio, qu'il a citées.
   - **Animations des pages, demandées par lui** (style par objet ci-dessus accepté) :
