@@ -248,6 +248,7 @@ namespace VRFPS.Tests
             Press(StartAction.Opposition, (int)Opposition.PlayersVsBots);
             for (int i = MatchRules.MaxPlaces; i > 4; i--) Press(StartAction.Places, -1);
             Press(StartAction.Launch);
+            Assert.IsTrue(_menu.Sheet.Striking, "le tampon s'abat d'abord");
             yield return Wait(() => LoadingScreen.Covering, 3f, "écran de chargement");
             yield return Wait(() => PlayerAvatar.Local && SessionSettings.Current && SessionSettings.Current.IsSpawned
                 && SessionSettings.Current.Values.Get(SettingId.Bots) == 3, 20f, "3 bots");

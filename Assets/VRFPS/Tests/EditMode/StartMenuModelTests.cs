@@ -206,19 +206,48 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Create_BotLevel_GoesRound_AndHidesWithoutBots()
+        public void Create_BotLevel_IsChosen_AndHidesWithoutBots()
         {
             var m = new StartMenuModel();
             Press(m, StartAction.OpenCreate);
             Assert.AreEqual(BotLevel.Normal, m.Setup.Level);
-            Press(m, StartAction.BotLevel);
+            Press(m, StartAction.BotLevel, (int)BotLevel.Hard);
             Assert.AreEqual(BotLevel.Hard, m.Setup.Level);
             Press(m, StartAction.Mode, (int)MatchMode.LastStanding);
             Assert.AreEqual(BotLevel.Hard, m.Setup.Level, "gardé en changeant de mode");
-            Press(m, StartAction.BotLevel);
+            Press(m, StartAction.BotLevel, (int)BotLevel.Easy);
             Assert.AreEqual(BotLevel.Easy, m.Setup.Level);
             Press(m, StartAction.Opposition, (int)Opposition.PlayersOnly);
             Assert.IsFalse(m.Items.Any(i => i.Action == StartAction.BotLevel));
+        }
+
+        [Test]
+        public void Create_WordsStayOnTheMap_AndApart()
+        {
+            var m = new StartMenuModel();
+            Press(m, StartAction.OpenCreate);
+            foreach (MatchMode mode in System.Enum.GetValues(typeof(MatchMode)))
+            {
+                Press(m, StartAction.Mode, (int)mode);
+                var b = m.Items.Where(i => i.Button).ToList();
+                foreach (var i in b) Assert.Less(Mathf.Abs(i.Center.x) + i.Size.x / 2f, 0.911f, mode + " : " + i.Label);
+                for (int i = 0; i < b.Count; i++)
+                    for (int j = i + 1; j < b.Count; j++)
+                        Assert.IsFalse(Mathf.Abs(b[i].Center.x - b[j].Center.x) < (b[i].Size.x + b[j].Size.x) / 2f - 0.012f
+                            && Mathf.Abs(b[i].Center.y - b[j].Center.y) < (b[i].Size.y + b[j].Size.y) / 2f - 0.004f, $"{mode} : {b[i].Label} sur {b[j].Label}");
+            }
+        }
+
+        [Test]
+        public void Home_Camp_Switches_AndIsKept()
+        {
+            var m = new StartMenuModel { Camp = 0 };
+            m.ShowHome();
+            Assert.AreEqual(StartOrder.Settings, Press(m, StartAction.Camp));
+            Assert.AreEqual(1, m.Camp);
+            Assert.IsTrue(m.Items.Any(i => i.Label == "Camp : Veilleurs"));
+            Press(m, StartAction.Camp);
+            Assert.AreEqual(0, m.Camp);
         }
 
         [Test]

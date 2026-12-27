@@ -45,6 +45,8 @@ namespace VRFPS.UI
         [Tooltip("Photos des cartes, dans l'ordre de MatchMap.")]
         public Texture2D[] MapPhotos = new Texture2D[0];
         public MenuStation[] Stations = new MenuStation[0];
+        [Tooltip("La carte de la table : traits de crayon et tampon.")]
+        public MapSheet Sheet;
         [Tooltip("Caméra sport du décor ; un clic montre ce qu'elle filme.")]
         public MenuCamera Filming;
         [Tooltip("Pièce du magasin, derrière la planque.")]
@@ -106,6 +108,7 @@ namespace VRFPS.UI
             Model.Newcomer = !Training.Known;
             Model.Installed = Application.version;
             Model.KeyName = i => KeyMap.NameOf((GameKey)i);
+            Model.Camp = Preferences.Camp;
             Model.Immersion = SessionRules.Clamp(SettingId.Immersion, PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Immersion), 0));
             Model.Remember(Preferences.Load());
             Model.Wear(PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.OutfitColor), 0), PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Figure), 0));
@@ -123,6 +126,8 @@ namespace VRFPS.UI
             var args = Environment.GetCommandLineArgs();
             int direct = Array.IndexOf(args, "-magasin");
             if (!back && direct >= 0 && direct + 1 < args.Length && int.TryParse(args[direct + 1], out int place)) Model.OpenShop(place);
+            direct = Array.IndexOf(args, "-page"); // « -menu -page Create » : une autre page, de même
+            if (!back && direct >= 0 && direct + 1 < args.Length && Enum.TryParse(args[direct + 1], out StartPage wanted)) Model.Open(wanted);
             Show();
             if (DesktopMode.Keyboard == false) yield return new WaitForSeconds(0.3f); // première position du casque
             Place();
@@ -360,6 +365,11 @@ namespace VRFPS.UI
             Inputs.Head.SetPositionAndRotation(Vector3.Lerp(_from.position, _station.View.position, k) + _station.View.rotation * sway,
                 Quaternion.Slerp(_from.rotation, _station.View.rotation, k));
             var eye = Inputs.Head.GetComponent<Camera>();
+            if (Sheet && Sheet.Jolt != Vector3.zero) // la table encaisse le coup de tampon ; au casque, la vue ne bouge jamais
+            {
+                Inputs.Head.position += Inputs.Head.rotation * Sheet.Jolt;
+                Inputs.Head.rotation *= Quaternion.Euler(0f, 0f, Sheet.Roll);
+            }
             if (!eye) return;
             eye.fieldOfView = Field(eye, Mathf.Sin(Mathf.PI * _glide)); // on recule, on plonge
         }
@@ -561,7 +571,8 @@ namespace VRFPS.UI
             switch (order)
             {
                 case StartOrder.Host:
-                    Play(new MatchRequest { Setup = Model.Setup });
+                    if (Model.Page == StartPage.Create && Sheet) StartCoroutine(StampThenPlay());
+                    else Play(new MatchRequest { Setup = Model.Setup });
                     break;
                 case StartOrder.Training:
                     Play(new MatchRequest { Setup = MatchSetup.Range, Training = true });
@@ -583,6 +594,7 @@ namespace VRFPS.UI
                     PlayerPrefs.SetInt(Weapons.HolsterRig.PrefKey(SettingId.Immersion), Model.Immersion);
                     PlayerPrefs.SetInt(Weapons.HolsterRig.PrefKey(SettingId.OutfitColor), Model.Outfit);
                     PlayerPrefs.SetInt(Weapons.HolsterRig.PrefKey(SettingId.Figure), Model.Figure);
+                    Preferences.Camp = Model.Camp;
                     Preferences.Save(Model.Choices);
                     break;
                 case StartOrder.ResetKeys:
@@ -728,6 +740,18 @@ namespace VRFPS.UI
             _search = null;
             if (far.Result.Error != null) Model.ShowMessage(far.Result.Error);
             else Play(new MatchRequest { Client = true, Code = code, Address = BridgeRules.HostName(far.Result.Address), Bridge = true });
+        }
+
+        /// <summary>« Lancer la partie » : le tampon de son camp s'abat sur la carte, puis la partie se charge.</summary>
+        IEnumerator StampThenPlay()
+        {
+            Ready = false;
+            Glow(-1);
+            Sheet.Hit(Model.Camp);
+            yield return new WaitForSecondsRealtime(MapSheet.Strike);
+            if (!_keyboard) foreach (var side in BothHands.Sides) VRFPS.Weapons.Haptics.Pulse(side, 0.7f, 0.06f);
+            while (Sheet.Striking) yield return null;
+            Play(new MatchRequest { Setup = Model.Setup });
         }
 
         void Play(MatchRequest request)
@@ -884,6 +908,9 @@ namespace VRFPS.UI
                 _quads[i].gameObject.SetActive(used && items[i].Button);
                 if (used) Draw(i, items[i], surface);
             }
+            if (!Sheet) return;
+            if (surface == MenuSurface.Map) Sheet.Show(items, Application.isPlaying);
+            else Sheet.Hide();
         }
 
         void Draw(int i, StartItem it, MenuSurface surface)
@@ -904,6 +931,21 @@ namespace VRFPS.UI
             t.characterSpacing = title ? 1f : 0f;
             t.fontSize = it.FontSize;
             t.color = TextColor(it, surface, false);
+            bool typed = surface == MenuSurface.Map;
+            if (!_plain) _plain = t.font;
+            if (typed)
+            {
+                bool heavy = it.Action == StartAction.Launch || it.Action == StartAction.Back || !it.Button && it.FontSize >= 0.37f;
+                t.font = (heavy ? TapeLook.Typed : TapeLook.TypedLight) ?? _plain;
+                t.fontStyle = FontStyles.Normal;
+                t.characterSpacing = 0f;
+                t.overflowMode = TextOverflowModes.Overflow;
+                t.transform.localPosition = new Vector3(center.x, center.y, MapSheet.Deep);
+            }
+            else if (t.font != _plain) t.font = _plain;
+            t.OnPreRenderText -= MapSheet.Type;
+            if (typed) t.OnPreRenderText += MapSheet.Type;
+            if (typed) { _quads[i].gameObject.SetActive(false); return; } // rien que des mots sur la carte ; ses photos y sont punaisées
             if (!it.Button) return;
             var q = _quads[i];
             var m = q.sharedMaterial;
@@ -924,6 +966,7 @@ namespace VRFPS.UI
         }
 
         static Color TextColor(StartItem it, MenuSurface surface, bool hover) =>
+            surface == MenuSurface.Map ? new Color(0.055f, 0.042f, 0.034f, it.Enabled ? 0.95f : 0.30f) :
             surface == MenuSurface.Paper
                 ? !it.Enabled ? InkOff : it.Selected && it.Action != StartAction.Map ? PanelKit.TextOn : it.Selected || hover ? InkRed : Ink
                 : !it.Enabled ? PanelKit.TextOff : (hover || it.Selected) && surface == MenuSurface.Air ? PanelKit.Accent : PanelKit.TextOn;
@@ -939,6 +982,8 @@ namespace VRFPS.UI
         static float Edge(StartItem it, MenuSurface surface, bool photo, bool hover) =>
             surface == MenuSurface.Air ? 0f : photo ? 1f : surface == MenuSurface.Paper ? (it.Enabled ? 0.85f : 0.3f) : hover ? 1f : Rest;
 
+        TMP_FontAsset _plain;
+
         /// <summary>Allume le bouton visé (-1 : aucun). Public pour les tests et les captures.</summary>
         public void Glow(int hover)
         {
@@ -953,9 +998,10 @@ namespace VRFPS.UI
                 m.SetColor(PanelKit.ColorId, Fill(it, surface, photo, on));
                 m.SetFloat(PanelKit.GlowId, Edge(it, surface, photo, on));
                 _texts[i].color = TextColor(it, surface, on);
-                _quads[i].gameObject.SetActive(it.Button);
+                _quads[i].gameObject.SetActive(it.Button && surface != MenuSurface.Map);
             }
             Underline(hover);
+            if (Sheet && _station?.Surface == MenuSurface.Map) Sheet.Point(hover >= 0 ? Model.Items[hover] : (StartItem?)null, hover >= 0 ? _texts[hover].preferredWidth : 0f);
             if (hover >= 0 && Model.Items[hover].Enabled)
             {
                 if ((_station?.Surface ?? MenuSurface.Air) == MenuSurface.Air) Crackle(hover);

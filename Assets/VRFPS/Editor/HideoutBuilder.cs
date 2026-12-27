@@ -50,6 +50,7 @@ namespace VRFPS.EditorTools
                     StartPage.Home, StartPage.Gate),
                 Table(decor), Radio(decor), Panel(decor), Sheet(decor), Terminal(decor), Door(decor),
             };
+            menu.Sheet = Sheet(menu);
             Annex(decor, menu);
 
             // Deux rondes qui ne se croisent pas : lui à droite, elle au milieu de la brèche.
@@ -428,7 +429,72 @@ namespace VRFPS.EditorTools
             q.transform.SetPositionAndRotation(page.position + page.rotation * Vector3.forward * 0.007f, page.rotation);
             q.transform.localScale = new Vector3(1.13f, 0.75f, 1f);
             q.GetComponent<MeshRenderer>().sharedMaterial = paper;
-            return Facing("Table", MenuSurface.Paper, page, scale, StartPage.Create);
+            Prints(decor, page, scale);
+            return Facing("Table", MenuSurface.Map, page, scale, StartPage.Create);
+        }
+
+        /// <summary>Photos des cartes, chacune tenue par une punaise : le papier rebique vers le bas (planche faite par tools/menu_carte.py).</summary>
+        static void Prints(Transform decor, Pose page, float scale)
+        {
+            const int cols = 12, rows = 8;
+            var paper = Materials.Get("MenuPrints", Color.white, smoothness: 0.34f);
+            paper.SetTexture("_BaseMap", MenuImage("PhotosCartes"));
+            paper.SetFloat("_AlphaClip", 1f);
+            paper.SetFloat("_Cutoff", 0.5f);
+            paper.EnableKeyword("_ALPHATEST_ON");
+            paper.SetFloat("_Cull", 0f);
+            paper.doubleSidedGI = true;
+            var k = new MeshKit();
+            var pins = new System.Collections.Generic.List<Vector3>();
+            for (int i = 0; i < 6; i++)
+            {
+                var center = StartMenuModel.PhotoAt(i) * scale;
+                var size = StartMenuModel.PrintSize * scale;
+                var turn = Quaternion.Euler(0f, 0f, new[] { -1.4f, 0.9f, -0.5f, 1.1f, -1.2f, 1.6f }[i]);
+                float left = new[] { 1.1f, 0.7f, 1.0f, 0.5f, 0.9f, 0.6f }[i], right = new[] { 0.6f, 1.0f, 0.8f, 1.1f, 0.6f, 1.15f }[i];
+                Vector3 At(float u, float v) // u, v : de 0 à 1, v vers le bas
+                {
+                    float side = u * 2f - 1f, corner = side < 0f ? left : right;
+                    float lift = 0.0007f + 0.0016f * v * v + 0.0034f * corner * Mathf.Pow(Mathf.Abs(side), 2.4f) * v * v + 0.0006f * side * side;
+                    var p = turn * new Vector3(side * size.x / 2f, (0.5f - v) * size.y, 0f);
+                    return page.position + page.rotation * new Vector3(center.x + p.x, center.y + p.y, 0.0068f - lift);
+                }
+                var grid = new int[(cols + 1) * (rows + 1)];
+                for (int y = 0; y <= rows; y++)
+                    for (int x = 0; x <= cols; x++)
+                    {
+                        float u = x / (float)cols, v = y / (float)rows, e = 0.02f;
+                        var n = Vector3.Cross(At(u + e, v) - At(u - e, v), At(u, v - e) - At(u, v + e)).normalized;
+                        if (Vector3.Dot(n, page.rotation * Vector3.back) < 0f) n = -n;
+                        grid[y * (cols + 1) + x] = k.V(At(u, v), n, new Vector2((i % 3 + u) / 3f, 1f - (i / 3 + v) / 2f));
+                    }
+                for (int y = 0; y < rows; y++)
+                    for (int x = 0; x < cols; x++)
+                    {
+                        int a = y * (cols + 1) + x;
+                        k.Quad(0, grid[a], grid[a + 1], grid[a + cols + 2], grid[a + cols + 1]);
+                    }
+                pins.Add(At(0.5f, 0.07f) + page.rotation * Vector3.back * 0.0004f);
+            }
+            k.Build("Photos des cartes", decor, RangeDecor.MeshDir + "/MenuPrints.asset", new[] { paper });
+            if (!BlenderModels.TryLoad(RangeDecor.MeshDir + "/MenuPin.asset", out var pin, out var look)) throw new System.Exception("Modèle absent : MenuPin");
+            for (int i = 0; i < pins.Count; i++) RangeDecor.Place("Punaise" + i, decor, pin, new[] { look }, pins[i], page.rotation * Quaternion.Euler(4f * (i % 3 - 1), 3f * (i % 2 * 2 - 1), 0f));
+        }
+
+        static Texture2D MenuImage(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{ProceduralTextures.Dir}/Menu/{name}.png");
+
+        /// <summary>Ce qui se dessine sur la carte quand sa page est ouverte ; l'outil du tampon y attend, caché.</summary>
+        static MapSheet Sheet(StartMenu menu)
+        {
+            var sheet = new GameObject("Feuille de carte").AddComponent<MapSheet>();
+            sheet.transform.SetParent(menu.transform, false);
+            sheet.Panel = menu.PanelMaterial;
+            sheet.Inks = new[] { MenuImage("EncreGarde"), MenuImage("EncreVeilleurs") };
+            sheet.DustLook = AssetDatabase.LoadAssetAtPath<Material>("Assets/VRFPS/Prefabs/Fx/Materials/FxAmbientDust.mat");
+            if (!BlenderModels.TryLoad(RangeDecor.MeshDir + "/MenuStamp.asset", out var tool, out var look)) throw new System.Exception("Modèle absent : MenuStamp");
+            sheet.Stamp = RangeDecor.Place("Tampon", sheet.transform, tool, new[] { look }, Vector3.zero, Quaternion.identity, 1f / 0.62f).transform; // dessiné en mètres
+            sheet.Stamp.gameObject.SetActive(false);
+            return sheet;
         }
 
         static MenuStation Radio(Transform decor)

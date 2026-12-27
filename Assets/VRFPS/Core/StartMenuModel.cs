@@ -6,7 +6,7 @@ namespace VRFPS.Core
     public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit, Mirror, Bench, Counter }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training, Dress }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training, Dress, Camp }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
     public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Training }
@@ -84,6 +84,9 @@ namespace VRFPS.Core
         public int Figure { get; private set; }
         public void Wear(int outfit, int figure) { Outfit = SessionRules.Clamp(SettingId.OutfitColor, outfit); Figure = SessionRules.Clamp(SettingId.Figure, figure); Layout(); }
 
+        /// <summary>Camp du joueur (<see cref="Camps.Names"/>) : l'emblème du tampon qui lance ses parties. Ne change ni les équipes, ni les règles.</summary>
+        public int Camp { get; set; } = 1;
+
         /// <summary>Endroits du magasin, dans l'ordre où ils se suivent dans la pièce.</summary>
         public static readonly StartPage[] ShopPages = { StartPage.Mirror, StartPage.Bench, StartPage.Counter };
         static readonly string[] ShopNames = { "Glace", "Établi", "Comptoir" };
@@ -100,6 +103,8 @@ namespace VRFPS.Core
         public void AskHow(int countdown = 0) { Countdown = countdown; Go(StartPage.Gate); }
         public void Count(int left) { if (Countdown == left) return; Countdown = left; Layout(); }
         public void ShowHome() => Go(StartPage.Home);
+        /// <summary>Droit à cette page (essais du jeu construit).</summary>
+        public void Open(StartPage page) => Go(page);
         public void Remember(MenuChoices c) { Choices = c; Layout(); }
 
         float _middle = -0.28f;
@@ -172,6 +177,10 @@ namespace VRFPS.Core
                     if (System.Math.Abs(it.Index) == 1) Wear(Turn(SettingId.OutfitColor, Outfit, it.Index), Figure);
                     else Wear(Outfit, Turn(SettingId.Figure, Figure, it.Index / 2));
                     return StartOrder.Settings;
+                case StartAction.Camp:
+                    Camp = 1 - Camp;
+                    Layout();
+                    return StartOrder.Settings;
                 case StartAction.Training: return StartOrder.Training;
                 case StartAction.Headset: return StartOrder.Headset;
                 case StartAction.Keyboard: return StartOrder.Keyboard;
@@ -211,7 +220,7 @@ namespace VRFPS.Core
                     Change(Setup.With(map: (MatchMap)it.Index, mode: it.Index == (int)MatchMap.Range ? MatchMode.Free : Setup.Mode));
                     break;
                 case StartAction.Mode: Change(Setup.With(mode: (MatchMode)it.Index)); break;
-                case StartAction.BotLevel: Change(Setup.With(level: (BotLevel)(((int)Setup.Level + 1) % SessionRules.LevelNames.Length))); break;
+                case StartAction.BotLevel: Change(Setup.With(level: (BotLevel)it.Index)); break;
                 case StartAction.Returns: Change(Setup.With(returns: Setup.Returns + it.Index)); break;
                 case StartAction.Launch: return StartOrder.Host;
                 case StartAction.Key: Type(JoinCode.Alphabet[it.Index].ToString()); break;
@@ -267,23 +276,23 @@ namespace VRFPS.Core
                     Line(StartAction.Quit, "Quitter", -0.40f, 0.10f, 0.5f);
                     break;
                 case StartPage.Home:
-                    // Une ligne chacun : cinq grandes, trois petites (maquette de l'accueil).
+                    // Une ligne chacun : cinq grandes, quatre petites (maquette de l'accueil).
                     float y = 0.165f;
                     void Row(StartAction action, string label, bool selected = false)
                     {
-                        Button(action, label, _middle, y, 1.1f, 0.094f, 0.72f, selected: selected);
-                        y -= 0.097f;
+                        Button(action, label, _middle, y, 1.1f, 0.087f, 0.70f, selected: selected);
+                        y -= 0.0895f;
                     }
                     Row(StartAction.OpenCreate, "Créer une partie");
                     Row(StartAction.OpenJoin, "Rejoindre");
                     Row(StartAction.Range, "Stand de tir");
                     if (!InHeadset) Row(StartAction.Training, "Entraînement", Newcomer);
-                    Button(StartAction.Shop, "Magasin", _middle, y, 1.1f, 0.094f, 0.72f, ShopPages.Length - 1);
-                    y -= 0.097f;
-                    y -= 0.002f;
-                    Button(StartAction.OpenSettings, "Réglages", _middle, y + 0.012f, 1.1f, 0.072f, 0.46f);
-                    Button(StartAction.OpenUpdate, Update == null ? "Mise à jour" : "Mise à jour prête : " + Update, _middle, y - 0.062f, 1.1f, 0.072f, 0.46f, selected: Update != null);
-                    Button(StartAction.OpenQuit, "Quitter", _middle, y - 0.136f, 1.1f, 0.072f, 0.46f);
+                    Button(StartAction.Shop, "Magasin", _middle, y, 1.1f, 0.087f, 0.70f, ShopPages.Length - 1);
+                    y -= 0.0835f;
+                    Button(StartAction.Camp, "Camp : " + Camps.Names[Camp], _middle, y, 1.1f, 0.070f, 0.46f);
+                    Button(StartAction.OpenSettings, "Réglages", _middle, y - 0.071f, 1.1f, 0.070f, 0.46f);
+                    Button(StartAction.OpenUpdate, Update == null ? "Mise à jour" : "Mise à jour prête : " + Update, _middle, y - 0.142f, 1.1f, 0.070f, 0.46f, selected: Update != null);
+                    Button(StartAction.OpenQuit, "Quitter", _middle, y - 0.213f, 1.1f, 0.070f, 0.46f);
                     break;
                 case StartPage.Update:
                     Note(Update == null ? "Mise à jour" : "La version " + Update + " est prête", 0.14f, 0.7f);
@@ -319,7 +328,10 @@ namespace VRFPS.Core
         void Note(string s, float y, float font = 0.36f) => Words(s, _middle, y, 1.04f, font);
 
         /// <summary>Taille d'une photo de carte, légende comprise.</summary>
-        public static readonly Vector2 PhotoSize = new Vector2(0.255f, 0.225f);
+        public static readonly Vector2 PhotoSize = new Vector2(0.266f, 0.237f);
+        /// <summary>Milieu de la photo de cette carte (m, sans sa légende), et sa taille ; la vraie photo est punaisée là (HideoutBuilder).</summary>
+        public static Vector2 PhotoAt(int map) => new Vector2(-0.683f + map * 0.2727f, 0.4018f);
+        public static readonly Vector2 PrintSize = new Vector2(0.262f, 0.176f);
 
         /// <summary>Magasin : tout en bas, les trois endroits et le retour ; devant la glace, la tenue sur le côté.</summary>
         void LayoutShop()
@@ -340,49 +352,67 @@ namespace VRFPS.Core
             Row(SessionRules.Label(SettingId.Figure) + " : " + SessionRules.Format(SettingId.Figure, Figure), 2, -0.05f);
         }
 
+        /// <summary>Mots tapés à la file sur la carte, chacun à la largeur de son texte ; celui qui est choisi est entouré.</summary>
+        void InLine(StartAction action, float x, float y, int chosen, float font, float air, params (string name, int index)[] all)
+        {
+            foreach (var (name, index) in all)
+            {
+                float w = name.Length * 0.06f * font + air;
+                Button(action, name, x + w / 2f, y, w, 0.082f, font, index, index == chosen);
+                x += w;
+            }
+        }
+
+        /// <summary>Sur la carte de la table (docs/preparation/maquettes/creer-partie.html) : mots tapés, sans cadre, et la place du tampon.</summary>
         void LayoutCreate()
         {
-            const float h = 0.088f;
+            const float font = 0.38f, h = 0.082f, titles = -0.6565f, column = -0.332f, step = 0.3338f, left = -0.50f;
             for (int i = 0; i < 6; i++)
-                Button(StartAction.Map, MatchRules.Name((MatchMap)i), -0.675f + i * 0.27f, 0.375f, PhotoSize.x, PhotoSize.y, 0.36f, i, (int)Setup.Map == i);
-            Words("Adversaires", LabelX, 0.19f, 0.34f, 0.45f);
+                Button(StartAction.Map, MatchRules.Name((MatchMap)i), PhotoAt(i).x, 0.373f, PhotoSize.x, PhotoSize.y, 0.348f, i, (int)Setup.Map == i);
+            Words("Adversaires", titles, 0.193f, 0.34f, font);
             if (Setup.Mode == MatchMode.Free)
-                for (int i = 0; i < 4; i++)
-                    Button(StartAction.Opposition, MatchRules.Name((Opposition)i), -0.33f + i * 0.33f, 0.19f, 0.31f, h, 0.38f, i, (int)Setup.Opposition == i);
-            else if (Setup.Mode == MatchMode.Survival) Words("les bots, par vagues", 0.17f, 0.19f, 1.2f, 0.42f);
-            else
-            {
-                // Qui se bat contre qui vient du mode ; reste à dire si des bots complètent.
-                Button(StartAction.Opposition, "Joueurs et bots", -0.165f, 0.19f, 0.64f, h, 0.42f, (int)Opposition.PlayersAndBots, Setup.Opposition == Opposition.PlayersAndBots);
-                Button(StartAction.Opposition, "Joueurs seulement", 0.495f, 0.19f, 0.64f, h, 0.42f, (int)Opposition.PlayersOnly, Setup.Opposition == Opposition.PlayersOnly);
-            }
-            Words("Mode", LabelX, 0.09f, 0.34f, 0.45f);
+                InLine(StartAction.Opposition, left, 0.193f, (int)Setup.Opposition, 0.355f, 0.052f, (MatchRules.Name((Opposition)0), 0), (MatchRules.Name((Opposition)1), 1), (MatchRules.Name((Opposition)2), 2), (MatchRules.Name((Opposition)3), 3));
+            else if (Setup.Mode == MatchMode.Survival) Words("les bots, par vagues", -0.24f, 0.193f, 0.6f, 0.36f);
+            else // Qui se bat contre qui vient du mode ; reste à dire si des bots complètent.
+                InLine(StartAction.Opposition, left, 0.193f, (int)Setup.Opposition, font, 0.057f, ("Joueurs et bots", (int)Opposition.PlayersAndBots), ("Joueurs seuls", (int)Opposition.PlayersOnly));
+            Words("Mode", titles, 0.0965f, 0.34f, font);
             for (int i = 0; i < MatchModes.Count; i++)
-                Button(StartAction.Mode, MatchModes.Name((MatchMode)i), -0.33f + i % 4 * 0.33f, 0.09f - i / 4 * 0.098f, 0.31f, h, 0.42f, i, (int)Setup.Mode == i);
-            Words(MatchModes.Goal(Setup.Mode), 0f, -0.085f, 1.6f, 0.38f);
-            Words("Places", LabelX, -0.17f, 0.34f, 0.45f);
-            Button(StartAction.Places, "-", -0.43f, -0.17f, 0.11f, h, 0.7f, -1, enabled: Setup.Places > MatchRules.MinPlaces);
-            Words(Setup.Places.ToString(), -0.30f, -0.17f, 0.14f, 0.65f);
-            Button(StartAction.Places, "+", -0.17f, -0.17f, 0.11f, h, 0.7f, 1, enabled: Setup.Places < MatchRules.MaxPlaces);
+            {
+                string name = MatchModes.Name((MatchMode)i);
+                Button(StartAction.Mode, name, column + i % 4 * step, 0.0965f - i / 4 * 0.0885f, name.Length * 0.06f * font + 0.057f, h, font, i, (int)Setup.Mode == i);
+            }
+            Words(MatchModes.Goal(Setup.Mode), 0f, -0.075f, 1.7f, 0.316f);
+            const float places = -0.172f, sign = 0.54f;
+            Words("Places", titles, places, 0.34f, font);
+            Button(StartAction.Places, "–", -0.441f, places, 0.089f, h, sign, -1, enabled: Setup.Places > MatchRules.MinPlaces);
+            Words(Setup.Places.ToString(), -0.3465f, places, 0.12f, 0.60f);
+            Button(StartAction.Places, "+", -0.252f, places, 0.089f, h, sign, 1, enabled: Setup.Places < MatchRules.MaxPlaces);
             if (Setup.Mode == MatchMode.LastStanding)
             {
-                Words("Retours", 0.015f, -0.17f, 0.2f, 0.42f);
-                Button(StartAction.Returns, "-", 0.17f, -0.17f, 0.1f, h, 0.7f, -1, enabled: Setup.Returns > 0);
-                Words(Setup.Returns.ToString(), 0.265f, -0.17f, 0.1f, 0.6f);
-                Button(StartAction.Returns, "+", 0.36f, -0.17f, 0.1f, h, 0.7f, 1, enabled: Setup.Returns < MatchModes.MaxReturns);
+                Words("Retours", -0.085f, places, 0.24f, font);
+                Button(StartAction.Returns, "–", 0.075f, places, 0.089f, h, sign, -1, enabled: Setup.Returns > 0);
+                Words(Setup.Returns.ToString(), 0.155f, places, 0.08f, 0.60f);
+                Button(StartAction.Returns, "+", 0.235f, places, 0.089f, h, sign, 1, enabled: Setup.Returns < MatchModes.MaxReturns);
             }
-            else Words(MatchRules.FillsWithBots(Setup.Opposition) ? "places vides : des bots" : "sans bots", 0.15f, -0.17f, 0.5f, 0.36f);
-            // Un appui passe au niveau suivant.
             if (MatchRules.FillsWithBots(Setup.Opposition))
-                Button(StartAction.BotLevel, "Bots : " + SessionRules.LevelNames[(int)Setup.Level].ToLowerInvariant(), 0.62f, -0.17f, 0.39f, h, 0.42f);
-            Words("Ouverte à", LabelX, -0.27f, 0.34f, 0.45f);
-            for (int i = 0; i < 3; i++)
-                Button(StartAction.Access, MatchRules.Name((MatchAccess)i), -0.28f + i * 0.43f, -0.27f, 0.41f, h, 0.45f, i, (int)Setup.Access == i);
+            {
+                Words("Bots", titles, -0.2665f, 0.34f, font);
+                for (int i = 0; i < SessionRules.LevelNames.Length; i++)
+                {
+                    string name = SessionRules.LevelNames[i];
+                    Button(StartAction.BotLevel, name, -0.386f + i * 0.253f, -0.2665f, name.Length * 0.06f * font + 0.057f, h, font, i, (int)Setup.Level == i);
+                }
+            }
+            Words("Ouverte à", titles, -0.361f, 0.34f, font);
+            InLine(StartAction.Access, left, -0.361f, (int)Setup.Access, font, 0.057f, (MatchRules.Name((MatchAccess)0), 0), (MatchRules.Name((MatchAccess)1), 1), (MatchRules.Name((MatchAccess)2), 2));
             if (Setup.Access != MatchAccess.Solo)
-                Words("Le code à donner s'affiche dans la partie (menu, page Partie)", 0f, -0.35f, 1.6f, 0.36f);
-            Button(StartAction.Back, "Retour", -0.55f, -0.45f, 0.45f, 0.11f, 0.55f);
-            Button(StartAction.Launch, "Lancer", 0.40f, -0.445f, 0.8f, 0.13f, 0.75f);
+                Words("Le code à donner s'affiche dans la partie (menu, page Partie)", -0.10f, -0.470f, 0.72f, 0.27f);
+            Button(StartAction.Back, "‹ Retour", -0.668f, -0.481f, 0.30f, 0.090f, 0.427f);
+            Button(StartAction.Launch, "Lancer la partie", LaunchAt.x, LaunchAt.y, 0.4746f, 0.3820f, 0.427f);
         }
+
+        /// <summary>Milieu de la place du tampon.</summary>
+        public static readonly Vector2 LaunchAt = new Vector2(0.571f, -0.3386f);
 
         void LayoutSettings()
         {

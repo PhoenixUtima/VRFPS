@@ -66,3 +66,4 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 - Planches, essai « trois images par seconde » : raté une fois sur cinq le 2026-12-26 (un bot 2 cm au-delà du milieu de la porte, planches encore là), PC très chargé (deux Unity à la fois). Pas revu en quatre passages seul.
 - (0.7.0v) Clavier : en baissant les yeux, l'arme et le bras cachent les bandages à la ceinture, alors que leur nombre ne s'écrit plus à l'écran. Trouver une place mieux visible.
 - (0.7.0v) Écran de mort (bilan sous « Retour dans… ») : contrôlé par essai automatique, pas encore vu en image.
+- (0.7.1r) Dans l'éditeur seulement, la première photo prise de la carte a montré trois fois un papier ou des photos bleus, matière fausse pendant une image, sans cause trouvée. Jamais vu dans le jeu PC construit (dix photos, deux lancements).

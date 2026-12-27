@@ -8,7 +8,10 @@ namespace VRFPS.Desktop
     /// <summary>Réglages de cette machine (page Réglages du menu) : gardés d'une fois sur l'autre, appliqués au démarrage.</summary>
     public static class Preferences
     {
-        const string VolumeKey = "VRFPS.Volume", MouseKey = "VRFPS.Souris", QualityKey = "VRFPS.Image", HeadsetKey = "VRFPS.Casque", WindowKey = "VRFPS.Fenetre", SteadyKey = "VRFPS.Stable", FilmKey = "VRFPS.Camera";
+        const string VolumeKey = "VRFPS.Volume", MouseKey = "VRFPS.Souris", QualityKey = "VRFPS.Image", HeadsetKey = "VRFPS.Casque", WindowKey = "VRFPS.Fenetre", SteadyKey = "VRFPS.Stable", FilmKey = "VRFPS.Camera", CampKey = "VRFPS.Camp";
+
+        /// <summary>Camp choisi à l'accueil (<see cref="Camps.Names"/>) : l'emblème de son tampon. Ni équipe, ni règle.</summary>
+        public static int Camp { get => Mathf.Clamp(PlayerPrefs.GetInt(CampKey, 1), 0, 1); set => PlayerPrefs.SetInt(CampKey, value); }
 
         /// <summary>L'image ne suit pas le balancement des pas.</summary>
         public static bool Steady { get; private set; }

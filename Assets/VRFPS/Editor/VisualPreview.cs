@@ -76,6 +76,23 @@ namespace VRFPS.EditorTools
                 Shoot(cam, new Vector3(0f, 1.65f, -0.1f), there, "menu_camvue" + c, 16f, 1600, 900);
             }
             Page("create", VRFPS.Core.StartAction.OpenCreate);
+            menu.Model.Press(menu.Model.Items.ToList().FindIndex(i => i.Action == VRFPS.Core.StartAction.Mode && i.Index == (int)VRFPS.Core.MatchMode.Teams));
+            menu.Model.Press(menu.Model.Items.ToList().FindIndex(i => i.Action == VRFPS.Core.StartAction.Map && i.Index == (int)VRFPS.Core.MatchMap.Town));
+            menu.Model.Press(menu.Model.Items.ToList().FindIndex(i => i.Action == VRFPS.Core.StartAction.Access && i.Index == 1));
+            show.Invoke(menu, null);
+            menu.Glow(menu.Model.Items.ToList().FindIndex(i => i.Label == "Zone"));
+            Page("create_choix", null);
+            menu.Glow(menu.Model.Items.ToList().FindIndex(i => i.Label == "Zone"));
+            menu.Sheet.Hit(1);
+            foreach (var (t, tag) in new[] { (0.12f, "leve"), (0.35f, "touche"), (0.62f, "part"), (0.95f, "encre") }) { menu.Sheet.Step(t); Page2("create_" + tag); }
+            menu.Sheet.Hit(0);
+            menu.Sheet.Step(0.95f);
+            Page2("create_garde");
+            void Page2(string name)
+            {
+                var v = menu.Stations.First(s => s.Has(VRFPS.Core.StartPage.Create)).View;
+                Shoot(cam, v.position, v.position + v.forward, "menu_" + name, 60f, 1600, 900);
+            }
             menu.Model.ShowHome();
             Page("join", VRFPS.Core.StartAction.OpenJoin);
             menu.Model.ShowHome();
