@@ -13,28 +13,32 @@ using VRFPS.Urban;
 namespace VRFPS.UI
 {
     /// <summary>
-    /// Salle de préparation, au stand : grand écran au-dessus des cibles (code de la partie, mode, joueurs) et pupitre sur l'établi de chacun
-    /// (équipe, prêt, lancer). On y prend ses armes au râtelier et on tire en attendant. Visible seulement pendant la préparation.
+    /// Salle de préparation, au stand : grand écran au-dessus des cibles (code de la partie, mode, joueurs) et tablette sur l'établi de chacun
+    /// (la partie, son équipement, son équipe, prêt, lancer). On y prend ses armes au râtelier et on tire en attendant. Visible seulement pendant la préparation.
     /// </summary>
     public sealed class LobbyBoard : MonoBehaviour
     {
-        public static readonly Vector2 WallSize = new Vector2(7.2f, 2.5f), DeskSize = new Vector2(0.98f, 0.50f);
-        /// <summary>Pupitre, depuis la place du joueur.</summary>
-        static readonly Vector3 DeskAt = new Vector3(-0.42f, 1.24f, 1.5f);
+        public static readonly Vector2 WallSize = new Vector2(7.2f, 2.5f), DeskSize = new Vector2(0.72f, 0.45f);
+        /// <summary>Milieu de l'écran de la tablette, depuis la place du joueur ; son inclinaison vers lui est celle de sa béquille (tools/blender/auvent.py, tablet).</summary>
+        static readonly Vector3 DeskAt = new Vector3(-0.50f, 1.146f, 1.24f);
+        const float Tilt = 18.8f;
 
         public Material Panel;
         [Tooltip("Portique et cadre du grand écran ; son origine est le centre de l'écran.")]
         public GameObject Wall;
-        [Tooltip("Boîtier du pupitre ; son origine est le centre de l'écran.")]
+        [Tooltip("Boîtier de la tablette ; son origine est le centre de l'écran.")]
         public GameObject Desk;
+        [Tooltip("Photos des cartes (ordre de MatchMap) et des armes (ordre de WeaponId).")]
+        public Texture2D[] MapPhotos = new Texture2D[0], ArmPhotos = new Texture2D[0];
 
         /// <summary>Pupitre affiché (essais).</summary>
         public PointerScreen Screen { get; private set; }
 
-        sealed class Item { public GameObject Root; public ScreenButton Button; public TextMeshPro Text; public Renderer Face; public Func<string> Label; public Func<bool> On, Shown; public Color Chosen; }
+        sealed class Item { public GameObject Root; public ScreenButton Button; public TextMeshPro Text; public Renderer Face; public Func<string> Label; public Func<bool> On, Shown; public Color Chosen, Idle = PanelKit.ButtonOn; }
         readonly List<Item> _items = new List<Item>();
         readonly List<Material> _owned = new List<Material>();
-        TextMeshPro _mode, _goal, _codeTitle, _code, _players, _count, _say, _arm;
+        TextMeshPro _mode, _goal, _codeTitle, _code, _players, _count, _say, _arm, _hint, _with, _deskMode, _deskMap;
+        Renderer _map, _gun, _sidearm;
         Transform _desk;
         float _next;
 
@@ -75,8 +79,8 @@ namespace VRFPS.UI
         {
             var stand = SessionBootstrap.Stand(PlayerAvatar.Local.Spot % SpawnSpots.Lanes);
             var at = stand.position + stand.rotation * DeskAt;
-            var eye = stand.position + Vector3.up * 1.6f;
-            Desk.transform.SetPositionAndRotation(at, Quaternion.LookRotation(at - eye));
+            var away = Vector3.ProjectOnPlane(at - stand.position, Vector3.up);
+            Desk.transform.SetPositionAndRotation(at, Quaternion.LookRotation(away) * Quaternion.Euler(Tilt, 0f, 0f));
         }
 
         void Go()
@@ -123,7 +127,7 @@ namespace VRFPS.UI
                 n++;
                 bool set = p.Host || p.Ready;
                 if (set) ready++;
-                string side = !teams ? "D9D2C6" : p.Side == 0 ? "6E94FF" : p.Side == 1 ? "FF6A5C" : "D9D2C6";
+                string side = teams && p.Side < 2 ? ColorUtility.ToHtmlStringRGB(Color.Lerp(Camps.Sign(p.Side), Color.white, 0.2f)) : "D9D2C6";
                 bool mine = p.Id == PlayerAvatar.Local.NetworkObjectId;
                 list.Append("<color=#").Append(side).Append('>').Append(mine ? "Toi" : "Joueur " + (p.Spot + 1)).Append("</color>").Append(p.Host ? "  (hôte)" : "");
                 if (arms && Director.Body(p.Id) is Component body && body.TryGetComponent(out Weapons.PlayerLoadout loadout))
@@ -138,13 +142,30 @@ namespace VRFPS.UI
             int bots = Session.SessionSettings.CurrentValues.Get(SettingId.Bots);
             Set(_count, $"{n} joueur{(n > 1 ? "s" : "")}" + (bots > 0 ? $"  +  {bots} bot{(bots > 1 ? "s" : "")}" : ""));
 
-            Set(_say, Host ? n > 1 ? $"{ready - 1} sur {n - 1} prêt{(ready > 2 ? "s" : "")}. Tu lances quand tu veux." : "Tu lances quand tu veux." : "L'hôte lancera la partie.");
-            if (arms && PlayerAvatar.Local.TryGetComponent(out Weapons.PlayerLoadout own))
+            Set(_say, Host ? n > 1 ? $"{ready - 1} sur {n - 1} prêt{(ready > 2 ? "s" : "")}" : "Tu lances quand tu veux." : "L'hôte lancera la partie.");
+            Set(_deskMode, MatchModes.LongName(mode));
+            var map = City.Current.LobbyMap;
+            Set(_deskMap, MatchRules.Name(map) + "  ·  " + _count.text);
+            Show(_map, (int)map < MapPhotos.Length ? MapPhotos[(int)map] : null);
+            bool own = PlayerAvatar.Local.TryGetComponent(out Weapons.PlayerLoadout kit);
+            if (arms && own)
             {
-                MatchDirector.StartArm(own, out var arm, out var optic, out bool quiet);
-                Set(_arm, "Tu pars avec : pistolet" + (arm.HasValue ? " et " + ArmText(arm, optic, quiet).ToLowerInvariant() : " seul") + "\n<size=80%><color=#8D8A84>Change d'arme au râtelier, de viseur au casier.</color></size>");
+                MatchDirector.StartArm(kit, out var arm, out var optic, out bool quiet);
+                Set(_with, "TU PARS AVEC");
+                Set(_arm, ArmText(arm, optic, quiet));
+                Set(_hint, "Change d'arme au râtelier, de viseur au casier.");
+                Show(_gun, ArmPhoto(arm ?? WeaponId.Pistol));
+                Show(_sidearm, arm.HasValue ? ArmPhoto(WeaponId.Pistol) : null);
             }
-            else Set(_arm, mode == MatchMode.Free ? "Tu gardes en ville ce que tu portes ici." : "Au départ : un pistolet. Le reste se trouve en ville.");
+            else
+            {
+                bool free = mode == MatchMode.Free;
+                Set(_with, free ? "TU GARDES TON ÉQUIPEMENT" : "AU DÉPART");
+                Set(_arm, free ? "Ce que tu portes ici" : WeaponCatalog.Get(WeaponId.Pistol).DisplayName);
+                Set(_hint, free ? "Tu entres en ville avec ce que tu as pris au stand." : "Un pistolet. Le reste se trouve en ville.");
+                Show(_gun, ArmPhoto(free && own && kit.SoleModel is WeaponId held ? held : WeaponId.Pistol));
+                Show(_sidearm, null);
+            }
 
             foreach (var i in _items)
             {
@@ -152,7 +173,7 @@ namespace VRFPS.UI
                 if (i.Root.activeSelf != shown) i.Root.SetActive(shown);
                 if (!shown) continue;
                 Set(i.Text, i.Label());
-                i.Face.material.SetColor(PanelKit.ColorId, i.On() ? i.Chosen : PanelKit.ButtonOn);
+                i.Face.material.SetColor(PanelKit.ColorId, i.On() ? i.Chosen : i.Idle);
             }
         }
 
@@ -206,26 +227,76 @@ namespace VRFPS.UI
             Screen.Size = DeskSize;
             Screen.Flat = () => FlatMenu.Current.Show(Screen, Panel);
             Back(_desk, DeskSize);
-            var mode = Director.State.Mode;
-            bool teams = MatchModes.TwoTeams(mode);
-            _say = Words(_desk, "", new Vector2(0f, 0.205f), new Vector2(0.92f, 0.05f), 0.32f, PanelKit.TextOff, FontStyles.Normal);
-            _say.alignment = TextAlignmentOptions.Center;
-            _arm = Words(_desk, "", new Vector2(0f, teams ? 0.12f : 0.08f), new Vector2(0.92f, 0.1f), 0.36f, PanelKit.TextOn, FontStyles.Normal);
-            _arm.alignment = TextAlignmentOptions.Center;
+            // Même page que le grand écran : titre ambre, filet, texte rangé à gauche. À gauche la partie, à droite ce que l'on emporte.
+            bool teams = MatchModes.TwoTeams(Director.State.Mode);
+            const float edge = 0.336f, half = 0.31f, leftAt = -edge + half * 0.5f, rightAt = edge - half * 0.5f;
+            float low = teams ? -0.058f : -0.112f; // bas des deux colonnes
+            Words(_desk, "PRÉPARATION", new Vector2(leftAt, 0.198f), new Vector2(half, 0.03f), 0.20f, PanelKit.Accent, FontStyles.Bold);
+            _with = Fit(Words(_desk, "", new Vector2(rightAt, 0.198f), new Vector2(half, 0.03f), 0.20f, PanelKit.TextOff, FontStyles.Bold));
+            _map = Picture("Carte", new Vector2(leftAt, (0.172f + low + 0.062f) * 0.5f), new Vector2(half, 0.172f - low - 0.062f));
+            _deskMode = Fit(Words(_desk, "", new Vector2(leftAt, low + 0.040f), new Vector2(half, 0.036f), 0.28f, PanelKit.TextOn, FontStyles.Bold | FontStyles.UpperCase));
+            _deskMap = Fit(Words(_desk, "", new Vector2(leftAt, low + 0.011f), new Vector2(half, 0.024f), 0.17f, PanelKit.TextOff, FontStyles.Normal));
+            Paint(PanelKit.Quad("Filet", _desk, new Vector2(0f, (0.212f + low) * 0.5f), new Vector2(0.003f, 0.212f - low), -0.002f, Panel), PanelKit.Accent);
+            _gun = Picture("Arme", new Vector2(rightAt, 0.118f), new Vector2(half, half * 0.375f));
+            _sidearm = Picture("Pistolet", new Vector2(edge - 0.045f, 0.045f), new Vector2(0.09f, 0.09f * 0.375f));
+            _arm = Fit(Words(_desk, "", new Vector2(rightAt, 0.022f), new Vector2(half, 0.034f), 0.24f, PanelKit.TextOn, FontStyles.Bold));
+            _hint = Fit(Words(_desk, "", new Vector2(rightAt, -0.022f), new Vector2(half, 0.046f), 0.17f, PanelKit.TextOff, FontStyles.Normal));
+            _hint.textWrappingMode = TextWrappingModes.Normal;
             if (teams)
                 for (byte side = 0; side < 2; side++)
                 {
                     byte s = side;
-                    Add(new Vector2(s == 0 ? -0.235f : 0.235f, 0.005f), new Vector2(0.45f, 0.1f), 0.42f, () => $"{Camps.Names[s]}  ({Count(s)})", () => Mine(s), null,
-                        () => Director.ChooseSide(Mine(s) ? MatchModes.Nobody : s), Camps.Sign((byte)s));
+                    Add(new Vector2(s == 0 ? leftAt : rightAt, -0.102f), new Vector2(half, 0.060f), 0.27f, () => $"{Camps.Names[s]}  ({Count(s)})", () => Mine(s), null,
+                        () => Director.ChooseSide(Mine(s) ? MatchModes.Nobody : s), Camps.Sign(s));
                 }
             string key = HudEye.Centered && !TouchControls.Wanted ? "  (Entrée)" : "";
-            var at = new Vector2(0f, -0.15f);
-            var size = new Vector2(0.92f, 0.13f);
-            Add(at, size, 0.52f, () => "Lancer la partie" + key, () => true, () => Host, Go, PanelKit.Accent);
-            Add(at, size, 0.52f, () => (Director.LobbyFind(PlayerAvatar.Local.NetworkObjectId, out var me) && me.Ready ? "Prêt : en attente de l'hôte" : "Je suis prêt") + key,
-                () => Director.LobbyFind(PlayerAvatar.Local.NetworkObjectId, out var me) && me.Ready, () => !Host, Go, PanelKit.Accent);
+            var at = new Vector2(0f, -0.178f);
+            var size = new Vector2(edge * 2f, 0.066f);
+            Launch(Add(at, size, 0.32f, () => "Lancer la partie" + key, () => true, () => Host, Go, PanelKit.Accent));
+            Launch(Add(at, size, 0.32f, () => (Ready ? "Prêt : en attente de l'hôte" : "Je suis prêt") + key, () => Ready, () => !Host, Go, PanelKit.Accent));
+            _say = Fit(Words(_desk, "", new Vector2(edge - 0.115f, -0.178f), new Vector2(0.21f, 0.05f), 0.17f, PanelKit.TextOff, FontStyles.Normal));
+            _say.alignment = TextAlignmentOptions.Right;
+            _say.textWrappingMode = TextWrappingModes.Normal;
+            _say.transform.localPosition += Vector3.back * 0.002f;
         }
+
+        static bool Ready => Director.LobbyFind(PlayerAvatar.Local.NetworkObjectId, out var me) && me.Ready;
+
+        /// <summary>Le bouton principal fait partie de la page : ambre sur fond à peine teinté, texte rangé à gauche comme le reste.</summary>
+        static void Launch(Item i)
+        {
+            i.Chosen = i.Idle = Color.Lerp(PanelKit.Back, PanelKit.Accent, 0.13f);
+            i.Text.color = PanelKit.Accent;
+            i.Text.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+            i.Text.alignment = TextAlignmentOptions.Left;
+            i.Text.rectTransform.sizeDelta = new Vector2(0.44f, 0.05f);
+            i.Text.transform.localPosition += new Vector3(-0.336f + 0.22f + 0.018f, 0f, 0f);
+            Fit(i.Text);
+        }
+
+        static TextMeshPro Fit(TextMeshPro t)
+        {
+            t.enableAutoSizing = true;
+            t.fontSizeMax = t.fontSize;
+            t.fontSizeMin = t.fontSize * 0.55f;
+            return t;
+        }
+
+        Renderer Picture(string name, Vector2 at, Vector2 size)
+        {
+            var q = PanelKit.Quad(name, _desk, at, size, -0.002f, Panel);
+            Paint(q, Color.white);
+            q.enabled = false;
+            return q;
+        }
+
+        static void Show(Renderer r, Texture2D image)
+        {
+            r.enabled = image;
+            if (image && r.sharedMaterial.GetTexture("_MainTex") != image) r.sharedMaterial.SetTexture("_MainTex", image);
+        }
+
+        Texture2D ArmPhoto(WeaponId w) => (int)w < ArmPhotos.Length ? ArmPhotos[(int)w] : null;
 
         void Back(Transform on, Vector2 size)
         {
@@ -253,7 +324,7 @@ namespace VRFPS.UI
             return t;
         }
 
-        void Add(Vector2 at, Vector2 size, float font, Func<string> label, Func<bool> on, Func<bool> shown, Action press, Color chosen)
+        Item Add(Vector2 at, Vector2 size, float font, Func<string> label, Func<bool> on, Func<bool> shown, Action press, Color chosen)
         {
             var root = new GameObject("Bouton").transform;
             root.SetParent(_desk, false);
@@ -267,7 +338,9 @@ namespace VRFPS.UI
             b.Face = face;
             var t = PanelKit.Text("Texte", root, Vector2.zero, size, font, TextAlignmentOptions.Center);
             t.transform.localPosition = new Vector3(0f, 0f, -0.004f);
-            _items.Add(new Item { Root = root.gameObject, Button = b, Text = t, Face = face, Label = label, On = on, Shown = shown, Chosen = Color.Lerp(chosen, Color.black, 0.3f) });
+            var item = new Item { Root = root.gameObject, Button = b, Text = t, Face = face, Label = label, On = on, Shown = shown, Chosen = Color.Lerp(chosen, Color.black, 0.3f) };
+            _items.Add(item);
+            return item;
         }
 
         /// <summary>Appuie sur le bouton de ce nom (essais).</summary>

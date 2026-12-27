@@ -44,6 +44,76 @@ namespace VRFPS.EditorTools
             return all;
         }
 
+        public static Texture2D[] ArmPhotos()
+        {
+            var all = new Texture2D[Enum.GetValues(typeof(WeaponId)).Length];
+            for (int i = 0; i < all.Length; i++) all[i] = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Dir}/Arme{(WeaponId)i}.png");
+            return all;
+        }
+
+        /// <summary>Chaque arme de profil, sur fond transparent : la tablette de la salle de préparation.</summary>
+        public static void TakeArmPhotos()
+        {
+            const int w = 512, h = 192;
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.57f, 0.60f);
+            RenderSettings.ambientEquatorColor = new Color(0.40f, 0.39f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.22f, 0.21f, 0.20f);
+            foreach (var turn in new[] { new Vector3(42f, -120f, 0f), new Vector3(8f, -60f, 0f) })
+            {
+                var l = new GameObject("Lampe").AddComponent<Light>();
+                l.type = LightType.Directional;
+                l.intensity = 1.05f;
+                l.transform.rotation = Quaternion.Euler(turn);
+            }
+            var cam = VisualPreview.MakeCamera(new Color(0f, 0f, 0f, 0f));
+            cam.orthographic = true;
+            foreach (WeaponId id in Enum.GetValues(typeof(WeaponId)))
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{id}.prefab");
+                if (!prefab) throw new Exception("[VRFPS] arme absente : " + id);
+                var gun = Object.Instantiate(prefab);
+                Bounds? all = null;
+                foreach (var r in gun.GetComponentsInChildren<MeshRenderer>())
+                    if (r.enabled) { if (all == null) all = r.bounds; else { var b = all.Value; b.Encapsulate(r.bounds); all = b; } }
+                var box = all.Value;
+                cam.orthographicSize = 0.52f * Mathf.Max(box.size.y, box.size.z * h / w);
+                cam.transform.SetPositionAndRotation(box.center + Vector3.right * 2f, Quaternion.LookRotation(Vector3.left));
+                // Deux fois, sur noir puis sur blanc : ce qui change est transparent (l'image de l'URP n'a pas de transparence à elle).
+                Color[] On(Color back)
+                {
+                    cam.backgroundColor = back;
+                    var rt = RenderTexture.GetTemporary(w * 2, h * 2, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB, 8);
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    cam.Render();
+                    cam.targetTexture = null;
+                    var before = RenderTexture.active;
+                    RenderTexture.active = rt;
+                    var shot = new Texture2D(w * 2, h * 2, TextureFormat.RGB24, false);
+                    shot.ReadPixels(new Rect(0, 0, w * 2, h * 2), 0, 0);
+                    RenderTexture.active = before;
+                    RenderTexture.ReleaseTemporary(rt);
+                    var all = shot.GetPixels();
+                    Object.DestroyImmediate(shot);
+                    return all;
+                }
+                Color[] dark = On(Color.black), light = On(Color.white);
+                for (int i = 0; i < dark.Length; i++)
+                {
+                    float solid = Mathf.Clamp01(1f - (light[i].g - dark[i].g));
+                    dark[i] = solid < 0.01f ? Color.clear : new Color(dark[i].r / solid, dark[i].g / solid, dark[i].b / solid, solid);
+                }
+                var tex = new Texture2D(w * 2, h * 2, TextureFormat.RGBA32, false);
+                tex.SetPixels(dark);
+                File.WriteAllBytes($"{Dir}/Arme{id}.png", tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                Object.DestroyImmediate(gun);
+            }
+            AssetDatabase.Refresh(); // réglages : TextureImportRules
+        }
+
         static MatchMap MapOf(CityStyle style) => (MatchMap)((int)MatchMap.Clearing + (int)style);
 
         static Camera s_cam;

@@ -642,6 +642,19 @@ namespace VRFPS.EditorTools
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
                 return;
             }
+            if (assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Arme"))
+            {
+                // Armes de profil de la tablette (CinemaStudio.TakeArmPhotos) : découpées.
+                ti.sRGBTexture = true;
+                ti.alphaSource = TextureImporterAlphaSource.FromInput;
+                ti.alphaIsTransparency = true;
+                ti.npotScale = TextureImporterNPOTScale.None;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.maxTextureSize = 1024;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                return;
+            }
             if (name.StartsWith("Leaves"))
             {
                 // Rameau découpé : la transparence garde sa surface de loin, sinon l'arbre maigrit.

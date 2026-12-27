@@ -1,6 +1,6 @@
 """Architecture du stand : auvent, magasin (pièce + meubles), écran de la salle de préparation, séparateurs, projecteurs, panneaux de distance.
 Cotes de RangeDecor.cs, ShopBuilder.cs, SceneBuilder.cs, RangeLighting.cs.
-  bl.sh auvent.py [Auvent Magasin Rayons Ecran Panneaux] [essai]
+  bl.sh auvent.py [Auvent Magasin Rayons Ecran Tablette Panneaux] [essai]
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -266,13 +266,6 @@ def screen():
     for i in range(6): o.append(bx(-3.0 + i * 1.2 - 0.28, -3.0 + i * 1.2 + 0.28, -1.05, -0.75, 0.125, 0.145, 'clair', 0.004)); o += [bx(-3.0 + i * 1.2 - 0.24, -3.0 + i * 1.2 + 0.24, -1.02 + k * 0.045, -1.00 + k * 0.045, 0.142, 0.150, 'dark', 0) for k in range(6)]
     o.append(tube([(x - 0.4, -1.2, 0.17), (x - 0.15, -1.45, 0.20), (x - 0.09, -1.7, 0.26), (x - 0.09, foot + 0.3, 0.26), (x - 0.05, foot + 0.02, 0.32)], 0.016, 'caoutchouc', 7))
     Piece('Range/LobbyWall', *o)
-    dw, dh = 0.98, 0.50
-    c = zcase(dw + 0.05, dh + 0.05, 0.008, 0.052, 0, 'tole', 0.020, 0.005); o = [c]
-    o += [bevel(front([(-dw / 2 + 0.004, -dh / 2 + 0.004, 0.008), (dw / 2 - 0.004, -dh / 2 + 0.004, 0.008), (dw / 2 - 0.004, dh / 2 - 0.004, 0.008), (-dw / 2 + 0.004, dh / 2 - 0.004, 0.008)], 0.006, 0.012, 'noir', 2), 0.001)]
-    o += [bx(-0.30, 0.30, -0.12, 0.12, 0.050, 0.075, 'noir', 0.008, seg=2)] + [bx(-0.22, 0.22, -0.08 + i * 0.026, -0.068 + i * 0.026, 0.073, 0.0765, 'dark', 0) for i in range(7)]
-    o += [rotate(bx(-0.05, 0.05, -dh / 2 - 0.115, -dh / 2 + 0.06, 0.045, 0.072, 'noir', 0.006, seg=2), (0, -dh / 2, 0.06), (6, 0, 0)), bx(-0.21, 0.21, -dh / 2 - 0.135, -dh / 2 - 0.115, -0.05, 0.17, 'noir', 0.008, seg=2)] + [screwz(s * (dw / 2 + 0.011), y, 0.0075, 0.005) for s in (-1, 1) for y in (-0.2, 0.2)]
-    o.append(tube([(0.28, -0.10, 0.075), (0.31, -0.20, 0.10), (0.26, -dh / 2 - 0.10, 0.14), (0.34, -dh / 2 - 0.13, 0.26), (0.30, -dh / 2 - 0.135, 0.42)], 0.0055, 'caoutchouc', 7))
-    Piece('Range/LobbyDesk', *o, at=(0, 2.4, 0))
     # Séparateur : voile de béton préfabriqué, coiffe et socle en tôle, trous de levage.
     o = [bx(-0.04, 0.04, 0.0, 1.555, -2.5, 2.5, 'beton', 0.008, seg=2)]
     for z in (-1.25, 0, 1.25): o += [bx(s * 0.0402 - 0.0012, s * 0.0402 + 0.0012, 0.08, 1.55, z - 0.006, z + 0.006, 'dark', 0) for s in (-1, 1)]
@@ -292,6 +285,36 @@ def screen():
     Piece('Range/Lamp', *o, at=(0, 3.4, 0))
 
 
+def tablet():
+    """Tablette de terrain sur sa béquille, inclinée de TILT sur l'établi ; origine au centre de l'écran, face vers −z."""
+    w, h, tilt = 0.72, 0.45, 18.8; W, H = w + 0.060, h + 0.050; o = []
+    shell = zcase(W, H, 0.004, 0.040, 0, 'plastique', 0.034, 0.005)
+    cut(shell, front([(-w / 2 - 0.004, -h / 2 - 0.004, 0.010), (w / 2 + 0.004, -h / 2 - 0.004, 0.010), (w / 2 + 0.004, h / 2 + 0.004, 0.010), (-w / 2 - 0.004, h / 2 + 0.004, 0.010)], -0.01, 0.0075, 'plastique', 4)); o.append(shell)
+    o.append(bx(-w / 2 - 0.0035, w / 2 + 0.0035, -h / 2 - 0.0035, h / 2 + 0.0035, 0.006, 0.010, 'ecran', 0))
+    # Protections de caoutchouc aux quatre coins, à deux crans ; vis de la façade.
+    for s in (-1, 1):
+        for u in (-1, 1):
+            c = [(s * (W / 2 - 0.085), u * (H / 2 - 0.004)), (s * (W / 2 + 0.006), u * (H / 2 - 0.004)), (s * (W / 2 + 0.006), u * (H / 2 - 0.085)), (s * (W / 2 - 0.004), u * (H / 2 - 0.085)), (s * (W / 2 - 0.004), u * (H / 2 + 0.007) - u * 0.030), (s * (W / 2 - 0.085), u * (H / 2 + 0.007))]
+            for z0, z1, g in ((-0.001, 0.045, 0.0), (0.012, 0.032, 0.003)):
+                o += [bx(*sorted((s * (W / 2 - 0.080 + g), s * (W / 2 + 0.007 + g))), *sorted((u * (H / 2 - 0.006), u * (H / 2 + 0.007 + g))), z0, z1, 'caoutchouc', 0.004, seg=2), bx(*sorted((s * (W / 2 - 0.006), s * (W / 2 + 0.007 + g))), *sorted((u * (H / 2 - 0.080 + g), u * (H / 2 + 0.007 + g))), z0, z1, 'caoutchouc', 0.004, seg=2)]
+            o.append(screwz(s * (W / 2 - 0.0125), u * (H / 2 - 0.105), 0.0035, 0.0045))
+        o.append(screwz(s * 0.17, H / 2 - 0.0115, 0.0035, 0.0040)); o.append(screwz(s * 0.17, -H / 2 + 0.0115, 0.0035, 0.0040))
+    # Façade : objectif et voyant en haut, trois touches à droite, marque en bas.
+    o += [lathe([(0.0035, 0.0052), (0.0022, 0.0050), (0.0022, 0.0038), (0.0050, 0.0030), (0.0050, 0), (0.0060, 0), (0.0060, 0.0052), (0.0035, 0.0052)], (0, H / 2 - 0.0120, 0), 'z', 20, 'noir'), bx(0.022, 0.026, H / 2 - 0.0135, H / 2 - 0.0105, 0.0030, 0.0045, 'clair', 0.0005)]
+    for i in range(3): o += [bx(W / 2 - 0.019, W / 2 - 0.009, -0.052 + i * 0.040, -0.024 + i * 0.040, 0.0010, 0.0060, 'caoutchouc', 0.002, seg=2), bx(W / 2 - 0.0152, W / 2 - 0.0128, -0.040 + i * 0.040, -0.036 + i * 0.040, 0.0004, 0.0020, 'blancmarque', 0)]
+    o.append(label('PHX  T-10', -0.030, -H / 2 + 0.0075, 0.0038, 0.0075))
+    # Dos : trappe de batterie, nervures, prise sous son capuchon, dragonne.
+    o += [bx(-0.15, 0.15, -0.115, 0.100, 0.038, 0.050, 'plastique', 0.005, seg=2)] + [bx(-0.13, 0.13, -0.092 + i * 0.018, -0.086 + i * 0.018, 0.048, 0.0525, 'plastique', 0.0015) for i in range(9)] + [bx(s * 0.115 - 0.016, s * 0.115 + 0.016, 0.078, 0.092, 0.048, 0.0545, 'zinc', 0.002) for s in (-1, 1)]
+    o += [bx(-W / 2 - 0.0035, -W / 2 + 0.004, -0.030, 0.030, 0.012, 0.030, 'caoutchouc', 0.002, seg=2)]
+    # Béquille d'acier rabattable : l'arceau part du dos et se pose à plat sur l'établi, dans l'inclinaison de la tablette.
+    st, ct = math.sin(R(tilt)), math.cos(R(tilt)); low = -H / 2 - 0.0075
+    foot = lambda x, d, up=0.0: (x, low + d * st + up * ct, 0.022 + d * ct - up * st)
+    o += [tube([(s * 0.205, 0.045, 0.047), foot(s * 0.205, 0.185, 0.010), foot(s * 0.190, 0.196, 0.0065), foot(s * 0.02, 0.196, 0.0065)], 0.0052, 'zinc', 10) for s in (-1, 1)]
+    o += [tube([foot(-0.03, 0.196, 0.0065), foot(0.03, 0.196, 0.0065)], 0.0052, 'zinc', 10), tube([foot(-0.13, 0.196, 0.0070), foot(0.13, 0.196, 0.0070)], 0.0072, 'caoutchouc', 10)]
+    for s in (-1, 1): o += [bx(s * 0.205 - 0.016, s * 0.205 + 0.016, 0.030, 0.060, 0.038, 0.0535, 'zinc', 0.002, seg=2), lathe([(s * 0.205 - 0.019, 0), (s * 0.205 - 0.019, 0.006), (s * 0.205 + 0.019, 0.006), (s * 0.205 + 0.019, 0)], (0, 0.045, 0.047), 'x', 14, 'zinc')]
+    Piece('Range/LobbyDesk', *o)
+
+
 def signs():
     o = []
     def board(foot, s, ph):
@@ -309,7 +332,7 @@ def signs():
 
 
 def main():
-    args = sys.argv[sys.argv.index('--') + 1:]; trial = 'essai' in args; todo = [a for a in args if a != 'essai'] or ['Auvent', 'Magasin', 'Rayons', 'Ecran', 'Panneaux']
+    args = sys.argv[sys.argv.index('--') + 1:]; trial = 'essai' in args; todo = [a for a in args if a != 'essai'] or ['Auvent', 'Magasin', 'Rayons', 'Ecran', 'Tablette', 'Panneaux']
     BASE = dict(zoom=0.05, edge=0.003, round=0.002, ao=0.05, dust=(0.09, 0.075, 0.058)); wide = (1200, 750)
     if 'Auvent' in todo:
         clean(); ATELIER.update(BASE); o = canopy(); write_tiled('Range/Canopy', o, ORDER); Piece('c', o[0]); photo('Auvent', baked=False, views=[dict(yaw=205, pitch=-6, at=(6, 2.2, -1), dist=8, lens=28), dict(yaw=-30, pitch=12, at=(0, 2, -1), dist=16, lens=28)], res=wide)
@@ -319,6 +342,8 @@ def main():
         clean(); ATELIER.update(BASE); Piece('Range/ShopProps', *shelves()); make('Stand_Rayons', 4096, bake_it=not trial, views=[dict(yaw=0, pitch=12, at=(2.3, 1.1, -3.1), dist=4.2, lens=32), dict(yaw=-70, pitch=16, at=(4.1, 1.1, -0.2), dist=2.6, lens=32), dict(yaw=20, pitch=20, at=(0.6, 1.05, -2.8), dist=1.8, lens=32)], res=wide)
     if 'Ecran' in todo:
         clean(); ATELIER.update(BASE); screen(); make('Stand_Ecran', 2048, bake_it=not trial, views=[dict(yaw=200, pitch=6, at=(1, -0.8, 0), dist=12, lens=32), dict(yaw=30, pitch=10, at=(0, 3, 0), dist=2.6, lens=40), dict(yaw=60, pitch=20, at=(6, 0.9, 1), dist=4, lens=32)], res=wide)
+    if 'Tablette' in todo:
+        clean(); ATELIER.update(BASE); tablet(); make('Stand_Tablette', 1024, bake_it=not trial, views=[dict(yaw=200, pitch=14, at=(0, 0, 0), dist=1.5, lens=40), dict(yaw=35, pitch=16, at=(0, 0, 0), dist=1.5, lens=40)], res=wide)
     if 'Panneaux' in todo:
         clean(); ATELIER.update(BASE); signs(); make('Stand_Panneaux', 1024, bake_it=not trial, views=[dict(yaw=190, pitch=12, at=(-4, 0.4, 7), dist=4, lens=32)], res=wide)
 

@@ -200,8 +200,8 @@ namespace VRFPS.EditorTools
         }
 
         /// <summary>
-        /// Salle de préparation d'une partie (<see cref="LobbyBoard"/>) : un grand écran sur un portique, au-dessus des cibles, et le boîtier d'un
-        /// pupitre que chaque machine pose sur l'établi de son joueur. Éteints quand on s'entraîne seul.
+        /// Salle de préparation d'une partie (<see cref="LobbyBoard"/>) : un grand écran sur un portique, au-dessus des cibles, et la
+        /// tablette que chaque machine pose sur l'établi de son joueur. Éteints quand on s'entraîne seul.
         /// </summary>
         static void BuildLobby(Transform parent)
         {
@@ -235,16 +235,17 @@ namespace VRFPS.EditorTools
             }
             board.Wall = wall.gameObject;
 
-            var desk = new GameObject("Pupitre").transform;
+            var desk = new GameObject("Tablette").transform;
             desk.SetParent(root, false);
-            desk.localPosition = RigSpawn + new Vector3(-0.42f, 1.24f, 1.5f);
+            desk.localPosition = RigSpawn + new Vector3(-0.50f, 1.146f, 1.24f);
             float dw = LobbyBoard.DeskSize.x, dh = LobbyBoard.DeskSize.y;
             k = new MeshKit();
-            k.Box(0, new Vector3(0f, 0f, 0.030f), new Vector3(dw + 0.05f, dh + 0.05f, 0.044f), 0.012f);
-            k.Box(1, new Vector3(0f, -dh * 0.5f - 0.05f, 0.05f), new Vector3(0.12f, 0.16f, 0.05f), 0.01f);
-            k.Box(1, new Vector3(0f, -dh * 0.5f - 0.12f, 0.06f), new Vector3(0.42f, 0.03f, 0.22f), 0.008f);
+            k.Box(1, new Vector3(0f, 0f, 0.024f), new Vector3(dw + 0.06f, dh + 0.05f, 0.036f), 0.012f);
+            foreach (int s in new[] { -1, 1 }) k.Box(0, new Vector3(s * 0.2f, -0.08f, 0.11f), new Vector3(0.012f, 0.28f, 0.008f), 0.003f, Quaternion.Euler(-32f, 0f, 0f)); // béquille
             k.Build("Boitier", desk, $"{RangeDecor.MeshDir}/LobbyDesk.asset", mats);
             board.Desk = desk.gameObject;
+            board.MapPhotos = CinemaStudio.MapPhotos();
+            board.ArmPhotos = CinemaStudio.ArmPhotos();
         }
 
         /// <summary>
