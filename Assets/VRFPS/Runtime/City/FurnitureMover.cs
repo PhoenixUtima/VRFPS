@@ -113,7 +113,7 @@ namespace VRFPS.Urban
 
         /// <summary>Où est ce meuble maintenant (essais).</summary>
         public static (Pose at, FurnitureTip tip) Where(int index) =>
-            Current._pieces.TryGetValue(index, out var p) ? (p.Goal, p.Tip) : (Current._all.Home(index), FurnitureTip.Up);
+            Current._pieces.TryGetValue(index, out var p) ? (p.Goal, p.Tip) : (Current._all.Home(index), Current._all.Get(index).Tip);
 
         /// <summary>Part de sa chute : 1, à plat ; moins, il est resté penché.</summary>
         public static float RestOf(int index) => Current._pieces.TryGetValue(index, out var p) ? p.Rest : 1f;
@@ -176,6 +176,11 @@ namespace VRFPS.Urban
                 box.size = part.size;
                 p.Boxes.Add(box);
                 _all.Claim(box, index);
+            }
+            if (of.Tip != FurnitureTip.Up)
+            {
+                p.Tip = p.Was = of.Tip; // déjà par terre
+                Lay(p);
             }
             if (IsServer)
             {
@@ -393,7 +398,7 @@ namespace VRFPS.Urban
         void Send(Piece p)
         {
             _sentAt = Time.time;
-            if ((p.Goal.position - _all.Home(p.Index).position).sqrMagnitude < 1e-5f && p.Tip == FurnitureTip.Up && Mathf.Abs(Mathf.DeltaAngle(p.Goal.rotation.eulerAngles.y, _all.Get(p.Index).Yaw)) < 0.1f && !Shared(p.Index)) return;
+            if ((p.Goal.position - _all.Home(p.Index).position).sqrMagnitude < 1e-5f && p.Tip == _all.Get(p.Index).Tip && Mathf.Abs(Mathf.DeltaAngle(p.Goal.rotation.eulerAngles.y, _all.Get(p.Index).Yaw)) < 0.1f && !Shared(p.Index)) return;
             MoveRpc(Net(p));
         }
 
@@ -427,7 +432,7 @@ namespace VRFPS.Urban
         {
             var kind = _all.Get(m.Index).Kind;
             var home = _all.Home(m.Index);
-            if ((m.Tip != FurnitureTip.Up || (m.At - home.position).sqrMagnitude > ShakeAfter * ShakeAfter) && _spilled.Add(m.Index)) LootDirector.ServerSpill(home, FurnitureMoves.Space(kind, FurnitureTip.Up));
+            if ((m.Tip != FurnitureTip.Up || (m.At - home.position).sqrMagnitude > ShakeAfter * ShakeAfter) && _spilled.Add(m.Index)) LootDirector.ServerSpill(home, FurnitureMoves.Space(kind, Current._all.Get(m.Index).Tip));
             for (int k = 0; k < _moved.Count; k++)
                 if (_moved[k].Index == m.Index) { if (!_moved[k].Equals(m)) _moved[k] = m; return; }
             _moved.Add(m);

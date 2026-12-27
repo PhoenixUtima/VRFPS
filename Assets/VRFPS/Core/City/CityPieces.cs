@@ -8,7 +8,7 @@ namespace VRFPS.Core
     public enum CityMat : byte { PlasterCream, PlasterOchre, PlasterGrey, Brick, Concrete, Roof, Wood, MetalGreen, MetalRust, MetalWhite, Rubble, Sandbag, Hay, Bark,
         Trim, PaintBlue, PaintGreen, PaintRed, PaintWhite, Zinc, Dark, Glass, CarGlass, Paper, PlasterRose, Planks, Tiling, Rug, Grime,
         // Meubles : ajouter à la fin.
-        ClothBlue, Cloth, Cardboard, Ceramic, Leaf, PaintYellow, Enamel, Linen, LacquerRed, LacquerBlue, LacquerGreen }
+        ClothBlue, Cloth, Cardboard, Ceramic, Leaf, PaintYellow, Enamel, Linen, LacquerRed, LacquerBlue, LacquerGreen, Peel }
 
     public enum CityShape : byte
     {
@@ -23,6 +23,8 @@ namespace VRFPS.Core
         Wheel,
         /// <summary>Voile de crasse sur une façade, seulement sa face dehors : sale en bas ; <see cref="Drip"/> : sale en haut, il coule.</summary>
         Stain, Drip,
+        /// <summary>Plaque d'enduit tombé, collée au mur : dehors, sa face dehors ; dedans, sa face vers la pièce. Morceau d'image : <see cref="CityPiece.Uv"/>.</summary>
+        Peel,
         /// <summary>Pièce modelée (<see cref="CityPart"/>), étirée à la taille voulue. Dehors = −z.</summary>
         Kit
     }
@@ -52,10 +54,13 @@ namespace VRFPS.Core
         public readonly CityMat Second;
         /// <summary>Pièce modelée retournée, gauche pour droite.</summary>
         public readonly bool Mirror;
+        /// <summary><see cref="CityShape.Peel"/> : coins de l'image (gauche, bas, droite, haut).</summary>
+        public readonly Vector4 Uv;
 
         public CityPiece(CityMat mat, Vector3 center, Vector3 size, Vector3 euler = default, bool visible = true, bool solid = true, CityShape shape = CityShape.Box, bool indoor = false, bool fine = false,
-            CityPart part = CityPart.None, CityMat second = default, bool mirror = false)
+            CityPart part = CityPart.None, CityMat second = default, bool mirror = false, Vector4 uv = default)
         {
+            Uv = uv;
             Part = part;
             Second = second;
             Mirror = mirror;

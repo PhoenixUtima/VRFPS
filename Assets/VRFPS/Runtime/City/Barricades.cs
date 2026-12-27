@@ -67,7 +67,7 @@ namespace VRFPS.Urban
             base.OnDestroy();
         }
 
-        /// <summary>Nouvelle ville : rien de cloué, sauf ce qui l'était avant l'arrivée de ce joueur.</summary>
+        /// <summary>Nouvelle ville : quelques fenêtres clouées par l'hôte, et ce qui l'était avant l'arrivée de ce joueur.</summary>
         public void Raise(Transform city)
         {
             Current = this;
@@ -77,12 +77,35 @@ namespace VRFPS.Urban
             if (!IsSpawned) return;
             if (IsServer && _boards.Count > 0) _boards.Clear();
             foreach (var b in _boards) Apply(b, false);
+            if (IsServer) Nail();
         }
 
-        /// <summary>Hôte, nouvelle manche : tout est démonté.</summary>
+        /// <summary>Fenêtres déjà barricadées par ceux qui sont partis : une sur dix à peu près, jamais une porte.</summary>
+        const float NailedShare = 0.10f;
+        const int NailedMost = 36;
+
+        void Nail()
+        {
+            int put = 0, count = CityOpenings.Count, from = count > 0 ? Random.Range(0, count) : 0;
+            for (int k = 0; k < count && put < NailedMost; k++)
+            {
+                int i = (from + k) % count;
+                var p = CityOpenings.Get(i);
+                if (p.Kind != OpeningKind.Window || p.Bare || !BoardRules.Takes(p) || Random.value > NailedShare) continue;
+                int skip = Random.value < 0.6f ? -1 : Random.Range(0, BoardRules.Slots); // souvent une planche manque
+                var made = new BoardNet { Index = (ushort)i };
+                for (int s = 0; s < BoardRules.Slots; s++) if (s != skip) made.Set[s] = (byte)Random.Range(40, BoardRules.Whole + 1);
+                _boards.Add(made);
+                put++;
+            }
+        }
+
+        /// <summary>Hôte, nouvelle manche : tout est démonté, d'autres fenêtres sont clouées.</summary>
         public static void ServerRenew()
         {
-            if (Current && Current.IsSpawned && Current.IsServer && Current._boards.Count > 0) Current._boards.Clear();
+            if (!Current || !Current.IsSpawned || !Current.IsServer) return;
+            if (Current._boards.Count > 0) Current._boards.Clear();
+            if (Up) Current.Nail();
         }
 
         // ---------- Questions ----------

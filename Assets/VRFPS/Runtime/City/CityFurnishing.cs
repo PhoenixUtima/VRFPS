@@ -144,7 +144,8 @@ namespace VRFPS.Urban
                 }
                 var turn = Quaternion.Euler(0f, f.Yaw, 0f);
                 var at = transform.position + f.At;
-                if (inside != null || (_models && _models.Has(f.Kind))) g.Items.Add(new Item { At = at, Place = Matrix4x4.TRS(at, turn, Vector3.one), Look = LookOf(f), Index = index });
+                var lying = FurnitureMoves.Lying(f.Kind, f.Tip); // debout : rien ne change
+                if (inside != null || (_models && _models.Has(f.Kind))) g.Items.Add(new Item { At = at, Place = Matrix4x4.TRS(at + turn * lying.position, turn * lying.rotation, Vector3.one), Look = LookOf(f), Index = index });
                 sum += at;
                 float quarter = Mathf.DeltaAngle(yaw, f.Yaw) / 90f;
                 bool square = Mathf.Abs(quarter - Mathf.Round(quarter)) < 0.001f;
@@ -155,8 +156,10 @@ namespace VRFPS.Urban
                     on.transform.SetParent(body.transform, false);
                     on.transform.SetPositionAndRotation(at, turn);
                 }
-                foreach (var part in Furniture.Solids(f.Kind))
+                foreach (var solid in Furniture.Solids(f.Kind))
                 {
+                    var wide = lying.rotation * solid.size;
+                    var part = new Bounds(lying.position + lying.rotation * solid.center, new Vector3(Mathf.Abs(wide.x), Mathf.Abs(wide.y), Mathf.Abs(wide.z)));
                     var box = on.AddComponent<BoxCollider>();
                     _of[box] = (f.Kind, index);
                     if (index >= 0) _boxes[index].Add(box);

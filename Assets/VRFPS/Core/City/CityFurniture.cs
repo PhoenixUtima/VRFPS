@@ -55,6 +55,19 @@ namespace VRFPS.Core
             }
         }
 
+        /// <summary>Emprise du même, peut-être renversé.</summary>
+        public static Rect Print(FurnitureKind kind, Vector2 at, int quarter, FurnitureTip tip)
+        {
+            if (tip == FurnitureTip.Up) return Print(kind, at, quarter);
+            var s = Furniture.Size(kind);
+            var lying = FurnitureMoves.Lying(kind, tip);
+            Vector3 a = lying.position + lying.rotation * new Vector3(-s.x * 0.5f, 0f, 0f), b = lying.position + lying.rotation * new Vector3(s.x * 0.5f, s.y, s.z);
+            var turn = Quaternion.Euler(0f, quarter * 90f, 0f);
+            a = turn * a;
+            b = turn * b;
+            return Box(at.x + Mathf.Min(a.x, b.x), at.x + Mathf.Max(a.x, b.x), at.y + Mathf.Min(a.z, b.z), at.y + Mathf.Max(a.z, b.z));
+        }
+
         // ---------- Chez les gens ----------
 
         enum Use { Living, Kitchen, Bedroom, Bath, Office, Shop }
@@ -145,6 +158,7 @@ namespace VRFPS.Core
                     if (use == Use.Bath && _room.width > 4.7f) use = Use.Bedroom;
                     last = use;
                     Fill(use);
+                    Left(use);
                 }
             }
 
@@ -194,6 +208,31 @@ namespace VRFPS.Core
                 }
             }
 
+            /// <summary>Partis en vitesse (choix 13A du joueur) : cartons, sacs, une chaise par terre, des papiers partout.</summary>
+            void Left(Use use)
+            {
+                if (use != Use.Bath)
+                {
+                    Wall(FurnitureKind.Boxes, 0.3f);
+                    Wall(FurnitureKind.BinBags, 0.18f);
+                    if (_rng.Chance(use == Use.Office ? 0.15f : 0.35f))
+                        for (int tries = 0; tries < 8; tries++)
+                            if (Place(FurnitureKind.Chair, Anywhere(), _rng.Int(0, 3), -1, _rng.Pick(FurnitureTip.Back, FurnitureTip.Left, FurnitureTip.Right, FurnitureTip.Front))) break;
+                }
+                // En dernier : rien ne se pose par-dessus.
+                for (int i = 0, n = use == Use.Bath ? 1 : _rng.Int(1, 2); i < n; i++)
+                    for (int tries = 0; tries < 10; tries++)
+                    {
+                        var at = Anywhere();
+                        int q = _rng.Int(0, 3);
+                        if (!Place(FurnitureKind.Litter, at, q, _rng.Int(0, 2))) continue;
+                        _taken.Add(Print(FurnitureKind.Litter, at, q));
+                        break;
+                    }
+            }
+
+            Vector2 Anywhere() => new Vector2(_rng.Range(_room.xMin + 0.5f, _room.xMax - 0.5f), _rng.Range(_room.yMin + 0.5f, _room.yMax - 0.5f));
+
             void Hangar()
             {
                 Reserve();
@@ -218,16 +257,16 @@ namespace VRFPS.Core
                 return true;
             }
 
-            bool Place(FurnitureKind kind, Vector2 at, int quarter, int look = -1)
+            bool Place(FurnitureKind kind, Vector2 at, int quarter, int look = -1, FurnitureTip tip = FurnitureTip.Up)
             {
-                var r = Print(kind, at, quarter);
+                var r = Print(kind, at, quarter, tip);
                 if (!Fits(r) || Hides(kind, r)) return false;
                 if (!Furniture.Soft(kind))
                 {
                     _taken.Add(r);
                     if (!Walks()) { _taken.RemoveAt(_taken.Count - 1); return false; }
                 }
-                Out.Add(new Furnished(kind, look < 0 ? _look : look, _b.ToCity(new Vector3(at.x, _y + 0.009f, at.y)), _b.Ground.Yaw + quarter * 90f));
+                Out.Add(new Furnished(kind, look < 0 ? _look : look, _b.ToCity(new Vector3(at.x, _y + (kind == FurnitureKind.Litter ? 0.019f : 0.009f), at.y)), _b.Ground.Yaw + quarter * 90f, tip));
                 return true;
             }
 
@@ -568,7 +607,8 @@ namespace VRFPS.Core
                             if (!shelter && _rng.Chance(0.12f)) shelter = Try(FurnitureKind.BusShelter, s.Point(along, side * (edge - 0.02f)), Yaw(side), _all.Streets);
                             else
                             {
-                                var kind = _rng.Pick(FurnitureKind.Bench, FurnitureKind.Bin, FurnitureKind.Bin, FurnitureKind.Planter, FurnitureKind.Cabinet, FurnitureKind.Mailbox, FurnitureKind.BinBags, FurnitureKind.Bicycle, FurnitureKind.Hydrant, FurnitureKind.Litter, FurnitureKind.Dumpster);
+                                var kind = _rng.Pick(FurnitureKind.Bench, FurnitureKind.Bin, FurnitureKind.Bin, FurnitureKind.Planter, FurnitureKind.Cabinet, FurnitureKind.Mailbox, FurnitureKind.BinBags, FurnitureKind.BinBags,
+                                    FurnitureKind.Bicycle, FurnitureKind.Hydrant, FurnitureKind.Litter, FurnitureKind.Litter, FurnitureKind.Dumpster, FurnitureKind.Chair, FurnitureKind.Boxes); // abandonnée : choix 12A du joueur
                                 Try(kind, s.Point(along, side * (edge - 0.02f)), Yaw(side), _all.Streets);
                             }
                         }
@@ -577,7 +617,7 @@ namespace VRFPS.Core
                 {
                     if (Crossing(t, StreetCrossing.Half * 2f + 1f)) continue; // jamais sous un passage piéton
                     Try(FurnitureKind.Manhole, s.Point(t, _rng.Range(-1.5f, 1.5f)), s.AlongX ? 0f : 90f, _all.Streets);
-                    if (_rng.Chance(0.4f)) Try(FurnitureKind.Litter, s.Point(t + 4f, _rng.Pick(-2.6f, 2.6f)), _rng.Range(0f, 360f), _all.Streets);
+                    if (_rng.Chance(0.6f)) Try(FurnitureKind.Litter, s.Point(t + 4f, _rng.Pick(-2.6f, 2.6f)), _rng.Range(0f, 360f), _all.Streets);
                     if (_rng.Chance(0.1f)) Try(FurnitureKind.Cone, s.Point(t + 6f, _rng.Range(-2.4f, 2.4f)), _rng.Range(0f, 360f), _all.Streets);
                 }
             }

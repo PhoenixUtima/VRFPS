@@ -159,6 +159,7 @@ namespace VRFPS.Urban
             if (piece.Shape == CityShape.Prism) Prism(b, piece, origin, turn);
             else if (piece.Shape == CityShape.Box || piece.Shape == CityShape.Kit) Box(b, piece, origin + turn * piece.Center, turn * own);
             else if (piece.Shape == CityShape.Stain || piece.Shape == CityShape.Drip) Veil(b, piece, origin, turn);
+            else if (piece.Shape == CityShape.Peel) Peel(b, piece, origin, turn);
             else if (piece.Shape == CityShape.Wheel) Wheel(b, piece, origin + turn * piece.Center, turn * own);
             else Rings(b, piece, origin + turn * piece.Center, turn * own);
         }
@@ -354,6 +355,18 @@ namespace VRFPS.Urban
             Fan(b, first, 4);
         }
 
+        /// <summary>Plaque d'enduit tombé : un rectangle, son image rognée comme lui.</summary>
+        static void Peel(Batch b, in CityPiece piece, Vector3 origin, Quaternion turn)
+        {
+            var half = piece.Size * 0.5f;
+            int k = piece.Size.x < piece.Size.z ? 0 : 2, u = 2 - k, first = b.V.Count;
+            float s = Mathf.Sign(piece.Center[k]) * (piece.Indoor ? -1f : 1f), way = Mathf.Sign(piece.Uv.z - piece.Uv.x);
+            foreach (var c in Corners)
+                Vertex(b, origin + turn * (piece.Center + Axes[k] * (s * half[k]) + Axes[u] * (c.x * half[u]) + Vector3.up * (c.y * half.y)), turn * (Axes[k] * s), turn * (Axes[u] * way),
+                    new Vector2(c.x < 0f ? piece.Uv.x : piece.Uv.z, c.y < 0f ? piece.Uv.y : piece.Uv.w));
+            Fan(b, first, 4);
+        }
+
         static void Prism(Batch b, in CityPiece piece, Vector3 origin, Quaternion turn)
         {
             var h = piece.Size * 0.5f;
@@ -393,7 +406,7 @@ namespace VRFPS.Urban
                 mesh.UploadMeshData(true);
                 owned.Add(mesh);
                 var go = Show(mesh.name, parent, mesh, materials[(int)pair.Key.Item3]);
-                if (pair.Key.Item3 == CityMat.Grime || pair.Key.Item4 == Trims) go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                if (pair.Key.Item3 == CityMat.Grime || pair.Key.Item3 == CityMat.Peel || pair.Key.Item4 == Trims) go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
                 if (pair.Key.Item4 != Always && pair.Key.Item4 != Trims)
                 {
                     var block = (pair.Key.Item1, pair.Key.Item2, pair.Key.Item4);

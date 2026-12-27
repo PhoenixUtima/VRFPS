@@ -76,6 +76,8 @@ namespace VRFPS.Core
             d.Rooms();
             d._rng = new CityRandom(SeedOf(b.Ground.Center) ^ 0x71c3); // à part : le reste garde son tirage
             d.Extras();
+            d._rng = new CityRandom(SeedOf(b.Ground.Center) ^ 0x2e95);
+            d.Peels();
             return d._out;
         }
 
@@ -163,6 +165,54 @@ namespace VRFPS.Core
             }
             On(side, CityMat.Grime, from, half, -0.05f, 0.95f, 0.036f, 0.04f, shape: CityShape.Stain);
             if (!_b.Ruined) On(side, CityMat.Grime, -half, half, full - (hangar ? 1.4f : 0.8f), full - 0.04f, 0.001f, 0.004f, shape: CityShape.Drip);
+        }
+
+        // ---------- Enduit tombé ----------
+
+        /// <summary>Côté d'une plaque (m) : la brique de l'image y est à sa vraie taille.</summary>
+        const float PeelSide = 2.5f;
+
+        /// <summary>Ville abandonnée (choix 12A et 13A du joueur) : l'enduit tombe par plaques, jusqu'à la brique, dehors et chez les gens. Chaque maison à son point.</summary>
+        void Peels()
+        {
+            if (_b.Kind == BuildingKind.Hangar) return;
+            bool coated = _b.WallMat == CityMat.PlasterCream || _b.WallMat == CityMat.PlasterOchre || _b.WallMat == CityMat.PlasterGrey, tower = _b.Kind == BuildingKind.Tower;
+            float worn = _b.Ruined ? 1.6f : _rng.Range(0.35f, 1.35f), h = _b.StoreyHeight;
+            for (int side = 0; side < 4; side++)
+            {
+                float half = side < 2 ? _hx : _hz;
+                if (coated && !tower)
+                {
+                    int most = Mathf.RoundToInt(half * 2f * _b.Storeys * h / 13f * worn);
+                    for (int i = 0; i < most; i++) Peel(side, _rng.Range(-half, half), _rng.Range(0f, _b.Storeys * h), 0f, _b.Storeys * h, false);
+                }
+                float inner = half - CityBuilding.Wall;
+                for (int s = 0; s < _b.Storeys; s++)
+                    for (int i = 0, n = Mathf.RoundToInt(inner * 2f / (tower ? 11f : 6f) * worn * _rng.Range(0.6f, 1.4f)); i < n; i++)
+                        Peel(side, _rng.Range(-inner, inner), s * h + _rng.Range(0f, h), s * h, (s + 1) * h - CityBuilding.Slab, true);
+            }
+        }
+
+        /// <summary>Une plaque, découpée par les ouvertures : un morceau par pan de mur touché.</summary>
+        void Peel(int side, float at, float y, float low, float high, bool indoor)
+        {
+            float size = PeelSide * _rng.Range(0.88f, 1.12f), half = size * 0.5f;
+            int look = _rng.Int(0, 3);
+            bool flip = _rng.Chance(0.5f);
+            if (look == 3) y = low + half; // celle du pied du mur
+            foreach (var w in _b.Walls)
+            {
+                if (w.side != side) continue;
+                float limit = (side < 2 ? _hx : _hz) - (indoor ? CityBuilding.Wall : 0f);
+                float s0 = Mathf.Max(at - half, w.s0, -limit), s1 = Mathf.Min(at + half, w.s1, limit), y0 = Mathf.Max(y - half, w.y0, low), y1 = Mathf.Min(y + half, w.y1, high);
+                if (s1 - s0 < 0.03f || y1 - y0 < 0.03f) continue;
+                float U(float s) { float u = (s - at + half) / size; return (look % 2 + (flip ? 1f - u : u)) * 0.5f; }
+                float V(float t) => (1 - look / 2 + (t - y + half) / size) * 0.5f; // l'image part d'en haut
+                float d = indoor ? -CityBuilding.Wall - 0.0145f : 0.001f, face = side == 0 ? -_hz : side == 1 ? _hz : side == 2 ? -_hx : _hx, dir = side == 0 || side == 2 ? -1f : 1f;
+                float c = face + dir * (d + 0.001f), sm = (s0 + s1) * 0.5f, ym = (y0 + y1) * 0.5f;
+                _out.Add(new CityPiece(CityMat.Peel, side < 2 ? new Vector3(sm, ym, c) : new Vector3(c, ym, sm), side < 2 ? new Vector3(s1 - s0, y1 - y0, 0.002f) : new Vector3(0.002f, y1 - y0, s1 - s0),
+                    solid: false, shape: CityShape.Peel, indoor: indoor, uv: new Vector4(U(s0), V(y0), U(s1), V(y1))));
+            }
         }
 
         /// <summary>Chaînes d'angle : pierres longues et courtes en alternance.</summary>

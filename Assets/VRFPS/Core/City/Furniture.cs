@@ -25,7 +25,9 @@ namespace VRFPS.Core
         public readonly byte Look;
         public readonly Vector3 At;
         public readonly float Yaw;
-        public Furnished(FurnitureKind kind, int look, Vector3 at, float yaw) { Kind = kind; Look = (byte)look; At = at; Yaw = yaw; }
+        /// <summary>Renversé dès le départ : on est parti vite. Il se relève comme un autre.</summary>
+        public readonly FurnitureTip Tip;
+        public Furnished(FurnitureKind kind, int look, Vector3 at, float yaw, FurnitureTip tip = FurnitureTip.Up) { Kind = kind; Look = (byte)look; At = at; Yaw = yaw; Tip = tip; }
     }
 
     /// <summary>

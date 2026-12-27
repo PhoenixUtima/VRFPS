@@ -69,7 +69,7 @@ namespace VRFPS.Tests
             for (int i = 0; i < CityOpenings.Count; i++)
             {
                 var p = CityOpenings.Get(i);
-                if (p.Kind != kind || p.Bare || CityOpenings.StateOf(i) != state || CityOpenings.LostOf(i) != 0 || p.Sill > 1.3f) continue;
+                if (p.Kind != kind || p.Bare || Barricades.Blocks(i) || CityOpenings.StateOf(i) != state || CityOpenings.LostOf(i) != 0 || p.Sill > 1.3f) continue;
                 if (!Physics.Raycast(World(p, 0f, 1f, 1.6f), Vector3.down, out var hit, 2f) || hit.distance > 1.5f || hit.distance < 0.7f) continue;
                 if (Physics.CheckCapsule(World(p, 0f, 0.9f, 0.9f), World(p, 0f, 1.6f, 2.4f), 0.45f)) continue;
                 if (Physics.CheckCapsule(World(p, 0f, 0.6f, -0.9f), World(p, 0f, 1.5f, -1.6f), 0.4f)) continue;

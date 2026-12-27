@@ -74,7 +74,7 @@ namespace VRFPS.Tests
                 {
                     kinds.Add(f.Kind);
                     var l = b.Ground.ToLocal(new Vector2(f.At.x, f.At.z));
-                    var r = CityFurniture.Print(f.Kind, l, Mathf.RoundToInt((f.Yaw - b.Ground.Yaw) / 90f));
+                    var r = CityFurniture.Print(f.Kind, l, Mathf.RoundToInt((f.Yaw - b.Ground.Yaw) / 90f), f.Tip);
                     float y = f.At.y - b.FloorY;
                     int storey = Mathf.RoundToInt(y / b.StoreyHeight);
                     string who = $"{b.Kind} étage {storey} {f.Kind} {r}";

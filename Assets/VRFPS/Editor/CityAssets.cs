@@ -62,6 +62,7 @@ namespace VRFPS.EditorTools
                     case CityMat.LacquerRed: return Materials.Get("CityLacquerRed", new Color(0.36f, 0.07f, 0.05f), smoothness: 0.4f);
                     case CityMat.LacquerBlue: return Materials.Get("CityLacquerBlue", new Color(0.08f, 0.16f, 0.27f), smoothness: 0.4f);
                     case CityMat.LacquerGreen: return Materials.Get("CityLacquerGreen", new Color(0.11f, 0.2f, 0.12f), smoothness: 0.4f);
+                    case CityMat.Peel: return Peel();
                     case CityMat.Grime:
                         var grime = Materials.WithShader("CityGrime", "VRFPS/Grime");
                         grime.SetTexture("_MainTex", ProceduralTextures.Albedo("Grime"));
@@ -80,6 +81,43 @@ namespace VRFPS.EditorTools
                 EditorUtility.SetDirty(all[(int)m]);
             }
             return all.ToArray();
+        }
+
+        /// <summary>Enduit tombé (tools/enduit.py) : fondu sur le mur, dessiné juste après lui et sans épaisseur pour la profondeur, les impacts de balle restent devant.</summary>
+        static Material Peel()
+        {
+            var m = ClearGlass("CityPeel", Bright(0.80f, 0.80f, 0.80f));
+            Texture2D Load(string part) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{ProceduralTextures.Dir}/Ville/Enduit_{part}.png") ?? throw new System.Exception("Planche absente : Enduit_" + part);
+            m.SetTexture("_BaseMap", Load("A"));
+            m.SetTexture("_MainTex", Load("A"));
+            m.SetTexture("_BumpMap", Load("N"));
+            m.SetTexture("_MetallicGlossMap", Load("M"));
+            m.SetTexture("_OcclusionMap", Load("M"));
+            foreach (var word in new[] { "_NORMALMAP", "_METALLICSPECGLOSSMAP", "_OCCLUSIONMAP" }) m.EnableKeyword(word);
+            m.SetTextureScale("_BaseMap", Vector2.one);
+            m.SetTextureScale("_MainTex", Vector2.one);
+            m.SetFloat("_Metallic", 1f);
+            m.SetFloat("_Smoothness", 1f);
+            m.SetFloat("_QueueOffset", PeelQueue - 3000);
+            m.renderQueue = PeelQueue;
+            m.SetOverrideTag("RenderType", "Opaque"); // la lunette thermique y voit un mur, pas une vitre
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        const int PeelQueue = 2455;
+
+        /// <summary>Remet les matières de la ville dans la scène de jeu, sans rien refaire d'autre.</summary>
+        public static void RefreshMaterials()
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/VRFPS/Scenes/Range.unity");
+            var city = Object.FindAnyObjectByType<City>(FindObjectsInactive.Include);
+            city.Materials = PieceMaterials();
+            EditorUtility.SetDirty(city);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+            UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("MATIERES OK " + city.Materials.Length);
         }
 
         /// <summary>Grandes taches d'usure par-dessus la texture, à une autre échelle : l'œil ne voit plus le motif se répéter.</summary>

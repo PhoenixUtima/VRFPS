@@ -26,6 +26,7 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 21. **Caisses** : ouvertes, l'arme couchée dedans, son nom devant et un trait de la couleur du calibre. Prendre l'arme reste-t-il facile, au casque aussi ?
 22. **Avion abattu** : il brûle encore, braises au sol et colonne noire visible de loin. Joli, ou gênant pour voir ?
 23. **Page « Mise à jour »** : l'écran vert éclaire le poste.
+24. **Ville abandonnée** (0.7.3a) : enduit tombé, chaises renversées, sacs, papiers, fenêtres clouées de planches. Assez, trop, ou des planches gênantes pour passer ?
 
 ## Téléphone
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.

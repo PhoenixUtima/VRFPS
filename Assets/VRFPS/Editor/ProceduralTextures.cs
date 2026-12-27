@@ -655,6 +655,21 @@ namespace VRFPS.EditorTools
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
                 return;
             }
+            if (assetPath.StartsWith(ProceduralTextures.Dir + "/Ville/Enduit"))
+            {
+                bool bump = name.EndsWith("_N"), color = name.EndsWith("_A");
+                ti.textureType = bump ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                ti.sRGBTexture = color;
+                ti.alphaSource = bump ? TextureImporterAlphaSource.None : TextureImporterAlphaSource.FromInput;
+                ti.alphaIsTransparency = color;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.anisoLevel = 4;
+                ti.maxTextureSize = color ? 2048 : 1024;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = color ? 1024 : 512, format = TextureImporterFormat.ASTC_6x6 });
+                return;
+            }
             if (name.StartsWith("Leaves"))
             {
                 // Rameau découpé : la transparence garde sa surface de loin, sinon l'arbre maigrit.
