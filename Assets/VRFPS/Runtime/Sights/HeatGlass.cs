@@ -7,7 +7,7 @@ using VRFPS.Core;
 namespace VRFPS.Sights
 {
     /// <summary>
-    /// Vitres de l'image thermique : opaques à la chaleur, elles se dessinent par-dessus le reste. Elles se reconnaissent à leur rang dans la file de
+    /// Traces de chaleur (<see cref="HeatTraces"/>), puis vitres de l'image thermique : opaques à la chaleur, elles se dessinent par-dessus le reste. Elles se reconnaissent à leur rang dans la file de
     /// rendu, juste avant les autres transparents : fumées, halos et pluie, eux, se traversent et ne sont donc jamais dessinés.
     /// </summary>
     public sealed class HeatGlass : ScriptableRendererFeature
@@ -41,7 +41,11 @@ namespace VRFPS.Sights
                 builder.UseRendererList(data.List);
                 builder.SetRenderAttachment(target.activeColorTexture, 0);
                 builder.SetRenderAttachmentDepth(target.activeDepthTexture, AccessFlags.ReadWrite);
-                builder.SetRenderFunc(static (Data d, RasterGraphContext context) => context.cmd.DrawRendererList(d.List));
+                builder.SetRenderFunc(static (Data d, RasterGraphContext context) =>
+                {
+                    HeatTraces.Draw(context.cmd); // sur le décor, sous les vitres
+                    context.cmd.DrawRendererList(d.List);
+                });
             }
         }
     }

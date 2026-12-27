@@ -170,6 +170,9 @@ namespace VRFPS.Audio.Synth
                     Id = id, Folder = "UI", Duration = duration, Render = render, Volume = volume, Spatial = spatial,
                     MinDistance = 0.5f, MaxDistance = 15f, PitchJitter = 0.01f, VolumeJitter = 0.03f, Importance = 100, MaxInstances = 2,
                 };
+            list.Add(Ui(SoundId.RangeBeep, 0.16f, (b, v, r) => UiSynth.Beep(b, 1900, 0.09), volume: 0.6f, spatial: true));
+            list.Add(Ui(SoundId.RangeGo, 0.5f, (b, v, r) => UiSynth.Beep(b, 2700, 0.4), volume: 0.8f, spatial: true));
+            list.Add(Ui(SoundId.RangeEnd, 0.95f, (b, v, r) => UiSynth.Beep(b, 2700, 0.24, 0.36, 2), volume: 0.8f, spatial: true));
             list.Add(Ui(SoundId.MenuOpen, 0.36f, (b, v, r) => UiSynth.Whoosh(b, r, rising: true)));
             list.Add(Ui(SoundId.MenuClose, 0.3f, (b, v, r) => UiSynth.Whoosh(b, r, rising: false)));
             list.Add(Ui(SoundId.MenuHover, 0.06f, (b, v, r) => UiSynth.Hover(b, r), volume: 0.3f));

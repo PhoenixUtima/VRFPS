@@ -38,6 +38,8 @@ Shader "VRFPS/ScopeLens"
         _MilUnits ("One Mil (lens units)", Float) = 0.0188
         _ReticleStyle ("Reticle (0 drop marks, 1 mil scale)", Float) = 0
         _FlatScreen ("On A Flat Screen", Float) = 0
+        [NoScaleOffset] _InfoTex ("Thermal Readout (ScopeScreen)", 2D) = "black" {}
+        _Info ("Show Readout", Float) = 0
     }
     SubShader
     {
@@ -56,6 +58,8 @@ Shader "VRFPS/ScopeLens"
 
             TEXTURE2D(_ScopeTex);
             SAMPLER(sampler_ScopeTex);
+            TEXTURE2D(_InfoTex);
+            SAMPLER(sampler_InfoTex);
 
             CBUFFER_START(UnityPerMaterial)
                 float _Active;
@@ -79,6 +83,7 @@ Shader "VRFPS/ScopeLens"
                 float _MilUnits;
                 float _ReticleStyle;
                 float _FlatScreen;
+                float _Info;
             CBUFFER_END
 
             static const half3 LumW = half3(0.2126, 0.7152, 0.0722);
@@ -215,6 +220,13 @@ Shader "VRFPS/ScopeLens"
                         float cross_ = max(max(Band(q.x, line_ * 1.3), Band(q.y, line_ * 1.3)) * arm, 1 - smoothstep(0.010, 0.016, r));
                         float rim = max(max(Band(q.x, line_ * 3.2), Band(q.y, line_ * 3.2)) * arm, 1 - smoothstep(0.022, 0.030, r));
                         img = lerp(lerp(img, half3(0, 0, 0), rim * 0.8), half3(1, 1, 1), cross_);
+                        if (_Info > 0.5)
+                        {
+                            // Écrit par la lunette (ScopeScreen) : cap, distance, grossissement ; l'échelle de chaleur suit la palette.
+                            half4 said = SAMPLE_TEXTURE2D_LOD(_InfoTex, sampler_InfoTex, q * 0.5 + 0.5, 0);
+                            half ink = lerp(said.r, _Palette > 0.5 ? 1 - said.r : said.r, saturate(said.b));
+                            img = lerp(img, ink.xxx * 0.92, said.a);
+                        }
                     }
                     else
                     {

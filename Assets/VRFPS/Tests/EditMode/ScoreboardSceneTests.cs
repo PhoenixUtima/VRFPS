@@ -23,6 +23,7 @@ namespace VRFPS.Tests
                 Assert.AreEqual(SpawnSpots.Lanes, tablets.Length, "relancer SceneBuilder.BuildAll");
                 Assert.AreEqual(SpawnSpots.Lanes, buttons.Length);
                 Assert.AreEqual(1, roots.SelectMany(g => g.GetComponentsInChildren<Scoreboard>(true)).Count());
+                Assert.IsNotNull(roots.SelectMany(g => g.GetComponentsInChildren<Scoreboard>(true)).Single().GetComponent<RangeChallenge>(), "défi de 60 s");
                 for (int i = 0; i < SpawnSpots.Lanes; i++)
                 {
                     Assert.AreEqual(i, tablets[i].Lane);

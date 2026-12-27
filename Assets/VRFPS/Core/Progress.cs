@@ -80,6 +80,16 @@ namespace VRFPS.Core
         public bool Find(int cassette) => cassette > 0 && _found.Add(cassette);
         public bool Hear(int cassette) => _found.Contains(cassette) && _heard.Add(cassette);
 
+        /// <summary>Record du défi de 60 secondes au stand, en difficile.</summary>
+        public int Challenge { get; private set; }
+        /// <summary>Faux : pas mieux que son record.</summary>
+        public bool Beat(int points)
+        {
+            if (points <= Challenge) return false;
+            Challenge = Math.Min(MostPoints, points);
+            return true;
+        }
+
         public void Earn(int points)
         {
             Matches++;
@@ -130,6 +140,7 @@ namespace VRFPS.Core
             Line(b, "points", Points);
             Line(b, "gagnes", Earned);
             Line(b, "parties", Matches);
+            if (Challenge > 0) Line(b, "defi", Challenge);
             if (Kit != "") b.Append("depart=").Append(Kit).Append('\n');
             foreach (var id in _owned) b.Append("achat=").Append(id).Append('\n');
             // Les quatre premières zones comme avant, la poignée sur sa ligne : une version plus ancienne relit les siennes et garde l'autre.
@@ -178,6 +189,7 @@ namespace VRFPS.Core
                     case "points": p.Points = Number(value); break;
                     case "gagnes": p.Earned = Number(value); break;
                     case "parties": p.Matches = Number(value); break;
+                    case "defi": p.Challenge = Number(value); break;
                     case "depart": p.Kit = value; break;
                     case "achat": if (value != "") p._owned.Add(value); break;
                     case "peinture":

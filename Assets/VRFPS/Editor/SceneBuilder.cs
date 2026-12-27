@@ -618,6 +618,7 @@ namespace VRFPS.EditorTools
             go.transform.SetParent(parent, false);
             go.AddComponent<NetworkObject>();
             go.AddComponent<Scoreboard>();
+            go.AddComponent<RangeChallenge>();
             for (int i = 0; i < SpawnSpots.Lanes; i++)
             {
                 var root = new GameObject($"Tablette ligne {i + 1}");

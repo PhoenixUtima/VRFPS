@@ -53,6 +53,21 @@ namespace VRFPS.Audio.Synth
             for (int n = 0; n < 3; n++) Dsp.AddNoise(b, n * 0.055, 0.006, t => Dsp.Decay(t, 0.0012), r, 0.35f, Biquad.BandPass(900, 1));
         }
 
+        /// <summary>Bip de chronomètre de tir : petit haut-parleur aigu, un peu carré, sans claquement au début ni à la fin.</summary>
+        public static void Beep(float[] b, double hz, double length, double every = 0, int times = 1)
+        {
+            for (int n = 0; n < times; n++)
+            {
+                int from = Dsp.Index(n * every), count = Math.Min(Dsp.Index(length), b.Length - from);
+                for (int i = 0; i < count; i++)
+                {
+                    double t = i * (double)Dsp.Dt, w = 2 * Math.PI * hz * t;
+                    double edge = Math.Min(1.0, Math.Min(t, (count - i) * (double)Dsp.Dt) / 0.004);
+                    b[from + i] += (float)(edge * (0.7 * Math.Sin(w) + 0.2 * Math.Sin(3 * w)));
+                }
+            }
+        }
+
         /// <summary>Données lues d'un coup : souffle de neige, puis un train de bits qui s'éteint.</summary>
         public static void Burst(float[] b, Rng r)
         {

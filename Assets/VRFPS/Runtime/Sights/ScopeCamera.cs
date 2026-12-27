@@ -25,6 +25,8 @@ namespace VRFPS.Sights
         static readonly int MipsId = Shader.PropertyToID("_ScopeMips");
         static readonly int MilId = Shader.PropertyToID("_MilUnits");
         static readonly int FlatId = Shader.PropertyToID("_FlatScreen");
+        static readonly int InfoId = Shader.PropertyToID("_Info");
+        static readonly int InfoTexId = Shader.PropertyToID("_InfoTex");
 
         static ScopeCamera s_local;
         public static bool HasLocal => s_local;
@@ -67,6 +69,8 @@ namespace VRFPS.Sights
 
         MaterialPropertyBlock _block;
         RenderTexture _rt;
+        /// <summary>Petit écran de la thermique : cap, distance.</summary>
+        public readonly ThermalInfo Info = new ThermalInfo();
 
         void Awake()
         {
@@ -136,6 +140,7 @@ namespace VRFPS.Sights
                 transform.SetPositionAndRotation(lens.position, lens.rotation);
                 Camera.nearClipPlane = Mathf.Max(0.05f, Bound.TubeLength + 0.02f);
                 Camera.fieldOfView = ScopeOptics.FixedFovDeg(Bound.LensRadius, mag);
+                if (Bound.Type == Optic.Thermal) Info.Tick(lens, Camera.nearClipPlane, mag);
             }
             Camera.enabled = rear;
             SetLens(rear);
@@ -156,12 +161,16 @@ namespace VRFPS.Sights
             _block.SetFloat(MilId, ScopeOptics.MilInLens(Bound.LensRadius, ScopeOptics.Magnification(Bound.Type)));
             // Au casque, l'œil bouge vraiment : pas d'ombre qui le punisse (choix de l'utilisateur). À l'écran, elle suit le recul.
             _block.SetFloat(FlatId, UI.HudEye.Centered ? 1f : 0f);
+            bool info = active && Bound.Type == Optic.Thermal && Info.Texture;
+            _block.SetFloat(InfoId, info ? 1f : 0f);
+            if (info) _block.SetTexture(InfoTexId, Info.Texture);
             r.SetPropertyBlock(_block);
         }
 
         void OnDestroy()
         {
             if (_rt) { _rt.Release(); Destroy(_rt); }
+            Info.Drop();
             if (s_local == this) s_local = null;
         }
     }

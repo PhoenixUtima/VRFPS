@@ -87,6 +87,8 @@ namespace VRFPS.Combat
         }
         public WeaponView Gun => _puppet?.Gun;
         public PlayerBody Body => _puppet?.Body;
+        /// <summary>Pieds plantés (bruit des pas, traces de chaleur).</summary>
+        public FeetState Feet => _puppet != null ? _puppet.Feet : default;
         /// <summary>Chez tous : un bot a tiré (arme, bouche du canon, direction).</summary>
         public static event System.Action<WeaponId, Vector3, Vector3> AnyShot;
         public WeaponId Weapon => (WeaponId)_gun.Value;

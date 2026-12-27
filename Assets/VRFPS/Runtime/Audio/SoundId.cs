@@ -23,6 +23,8 @@ namespace VRFPS.Audio
         SteelDing = 40, TargetFall = 41, TargetRaise = 42, ImpactDirt = 43,
         /// <summary>Balle qui frôle la tête.</summary>
         BulletCrack = 44,
+        /// <summary>Défi de 60 secondes : bip court, bip de départ, bip de fin.</summary>
+        RangeBeep = 45, RangeGo = 46, RangeEnd = 47,
 
         // Bande du menu de la partie.
         MenuTape = 49,

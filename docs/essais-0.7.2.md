@@ -48,6 +48,9 @@ Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé
 43. Accueil, Magasin, Glace : toucher les flèches du casque, de la veste, du pantalon, puis les plaques. La pièce glisse du côté de la flèche, le bras change le casque, et la glace montre la nouvelle tenue. Partir en plein mouvement garde ce qui était demandé.
 44. Au casque, en partie, appuyer sur ≡ : court noir, puis le poste avec ses deux écrans. Viser une page avec la main forte, gâchette. ≡ ou « Retour au jeu » ramène au même endroit. Dire si le texte se lit bien et si le passage gêne.
 45. Porte fermée, de l'intérieur, en plein jour : plus de filet clair entre les deux battants.
+46. Lunette thermique, la nuit : suivre les pas d'un bot. Dire si on les voit assez de jour, et si l'écriture est assez fine.
+47. Au stand, DÉFI 60 S sur la tablette : choisir un niveau, tirer une minute, puis relancer le jeu en difficile et vérifier que le record est resté.
+48. À la télévision de la planque, écouter une cassette trouvée : elle doit se télécharger puis se lire.
 
 ## Téléphone
 1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.
