@@ -649,6 +649,7 @@ namespace VRFPS.Combat
                 var dir = Quaternion.LookRotation(aim) * Quaternion.Euler(off.y, off.x, 0f) * Vector3.forward;
                 Ballistics.Pellet(spec, origin, dir, this, ulong.MaxValue, _points, _normals, _kinds);
             }
+            MatchDirector.ServerShot(this, _kinds);
             ShotRpc(origin, aim, _points.ToArray(), _normals.ToArray(), _kinds.ToArray());
             Fired?.Invoke();
         }

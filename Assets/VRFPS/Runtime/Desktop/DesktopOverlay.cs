@@ -56,7 +56,9 @@ namespace VRFPS.Desktop
             // À terre, son bilan est plus bas, sous « Retour dans… » : c'est là qu'il regarde.
             if (hud) _compass.Strong(hud.Down ? new Rect(0f, h * 0.22f + unit * 3f, w, unit * 1.5f) : under, hud.Under, unit * (hud.Down ? 1.1f : 0.9f), true, 46f);
             if (!Player.Frozen || (Combat.HeartBeat.Local && Combat.HeartBeat.Local.State != Core.HeartState.Beats)) ShowHealth(w, h, unit);
-            if (film) _film.End(filmed, hud && hud.Down ? 0.45f : (under.yMax + unit * 2f) / h, unit * 7f / h);
+            bool board = hud && hud.Board.Count > 0;
+            if (board) ShowBoard(hud, w, h, unit);
+            if (film) _film.End(filmed, board ? 0.9f : hud && hud.Down ? 0.45f : (under.yMax + unit * 2f) / h, unit * 7f / h);
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
             if (Player.Toast == null && Player.InThrow.HasValue) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), Player.PinOut ? KeyMap.NameOf(Core.GameKey.Fire) + "  lancer" : KeyMap.NameOf(Core.GameKey.Aim) + "  goupille", _center); }
             else if (Player.Toast == null && Player.Raising) { if (!Player.Hauling) Label(new Rect(0f, h * 0.62f, w, unit * 2f), "recule pour le traîner", _center); }
@@ -86,6 +88,44 @@ namespace VRFPS.Desktop
                 _big.fontSize = Mathf.RoundToInt(unit * 1.5f);
                 Label(new Rect(0f, h * 0.22f, w, unit * 3f), hud.Big, _big);
             }
+        }
+
+        GUIStyle _cell;
+
+        /// <summary>Fin de manche : le tableau, comme incrusté par la caméra.</summary>
+        void ShowBoard(VRFPS.UI.MatchHud hud, float w, float h, float unit)
+        {
+            _cell ??= new GUIStyle(_text) { fontStyle = FontStyle.Bold };
+            int rows = hud.Board.Count + 1;
+            float line = Mathf.Min(unit * 1.55f, h * 0.46f / (rows + 2)), wide = Mathf.Min(w * 0.8f, line * 27f), x = (w - wide) * 0.5f, y = h * 0.33f, pad = line * 0.8f;
+            _cell.fontSize = Mathf.RoundToInt(line * 0.66f);
+            Fill(new Rect(x - pad, y - pad * 0.5f, wide + pad * 2f, line * (rows + (hud.Best.Length > 0 ? 1.6f : 0f)) + pad), new Color(0.02f, 0.025f, 0.02f, 0.62f));
+            void Row(int i, System.Func<int, string> cell, Color color)
+            {
+                for (int c = 0; c < VRFPS.UI.MatchHud.Columns.Length; c++)
+                {
+                    float to = VRFPS.UI.MatchHud.Edges[c], from = c == 0 ? 0f : VRFPS.UI.MatchHud.Edges[c - 1];
+                    _cell.alignment = c == 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
+                    Tinted(new Rect(x + from * wide, y + i * line, (to - from) * wide, line), cell(c), color);
+                }
+            }
+            Row(0, c => VRFPS.UI.MatchHud.Columns[c], new Color(0.72f, 0.77f, 0.74f));
+            Fill(new Rect(x, y + line - 1f, wide, 1f), new Color(0.72f, 0.77f, 0.74f, 0.6f));
+            for (int i = 0; i < hud.Board.Count; i++) { var r = hud.Board[i]; Row(i + 1, c => VRFPS.UI.MatchHud.Cell(r, c), r.Mine ? Amber : Color.white); }
+            if (hud.Best.Length == 0) return;
+            float foot = y + (rows + 0.5f) * line;
+            _cell.alignment = TextAnchor.MiddleLeft;
+            Tinted(new Rect(x, foot, wide, line), "MEILLEUR MOMENT", new Color(0.72f, 0.77f, 0.74f));
+            _cell.alignment = TextAnchor.MiddleRight;
+            Tinted(new Rect(x, foot, wide, line), hud.Best, Color.white);
+        }
+
+        void Tinted(Rect r, string s, Color color)
+        {
+            _cell.normal.textColor = Color.black;
+            GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), s, _cell);
+            _cell.normal.textColor = color;
+            GUI.Label(r, s, _cell);
         }
 
         float _fineSince;

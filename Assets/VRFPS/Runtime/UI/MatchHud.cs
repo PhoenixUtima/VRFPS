@@ -39,9 +39,20 @@ namespace VRFPS.UI
         /// <summary>À terre pendant la manche.</summary>
         public bool Down { get; private set; }
 
+        /// <summary>Fin de manche : une ligne par combattant, et le meilleur moment dessous.</summary>
+        public readonly List<TallyRow> Board = new List<TallyRow>();
+        public string Best { get; private set; } = "";
+        public static readonly string[] Columns = { "", "ABATTUS", "MORTS", "PRÉCISION", "PLUS LOIN" };
+        /// <summary>Bord droit de chaque colonne, en part de la largeur (la première part de la gauche).</summary>
+        public static readonly float[] Edges = { 0.30f, 0.46f, 0.61f, 0.80f, 1f };
+        public static string Cell(in TallyRow r, int column) =>
+            column == 0 ? r.Name : column == 1 ? r.Kills.ToString() : column == 2 ? r.Deaths.ToString() : column == 3 ? r.Accuracy : r.Far;
+
         float _next;
         Transform _panel;
-        TextMeshPro _lines, _big;
+        TextMeshPro _lines, _big, _table;
+        Renderer _back;
+        Material _backLook;
         Camera _eye;
 
         void Awake() => Current = this;
@@ -50,6 +61,7 @@ namespace VRFPS.UI
         {
             if (Current == this) Current = null;
             if (_panel) Destroy(_panel.gameObject);
+            if (_backLook) Destroy(_backLook);
         }
 
         void Update()
@@ -68,6 +80,8 @@ namespace VRFPS.UI
             if (Fighting) Left = LeftSmall = Right = RightSmall = ""; else Sides(s, me);
             Under = s.Phase == GamePhase.Prepare ? MatchModes.Goal(s.Mode) : s.Phase == GamePhase.Over || Down ? Own : "";
             FindGoals(s, me, known);
+            Director.Board(Board);
+            Best = RoundBoard.Best(Board);
         }
 
         // ---------- Textes ----------
@@ -208,13 +222,13 @@ namespace VRFPS.UI
         string BigLine(MatchStateNet s, FighterNet me, bool known)
         {
             if (s.Phase == GamePhase.Prepare)
-                return known && me.Side < MatchModes.FirstSolo && s.Opposition != Opposition.PlayersVsBots ? "Tu es avec les " + Team(s, me.Side) : Time.time < Director.NewsUntil ? Director.News : "";
+                return known && me.Side < MatchModes.FirstSolo && s.Opposition != Opposition.PlayersVsBots ? "Tu es avec " + (me.Side == 0 ? "la " : "les ") + Team(s, me.Side) : Time.time < Director.NewsUntil ? Director.News : "";
             if (s.Phase == GamePhase.Over)
             {
                 if (s.Mode == MatchMode.Survival) return s.Winner == 0 ? "Les 10 vagues sont repoussées !" : $"Vous êtes tombés à la vague {s.Wave}";
                 if (s.Winner == MatchModes.Nobody) return "Égalité";
                 if (known && s.Winner == me.Side) return "Victoire !";
-                if (s.Winner < MatchModes.FirstSolo) return "Victoire des " + Team(s, s.Winner);
+                if (s.Winner < MatchModes.FirstSolo) return "Victoire " + (s.Winner == 0 && s.Opposition != Opposition.PlayersVsBots ? "de la " : "des ") + Team(s, s.Winner);
                 for (int i = 0; i < Director.Fighters.Count; i++)
                     if (Director.Fighters[i].Side == s.Winner) return $"{(Director.Fighters[i].Bot ? "Bot" : "Joueur")} {Director.Fighters[i].Seat + 1} gagne";
                 return "Manche finie";
@@ -247,12 +261,52 @@ namespace VRFPS.UI
                 _panel = new GameObject("MatchHud").transform;
                 _lines = Line(hud.OverlayMaterial, Up, 0.56f);
                 _big = Line(hud.OverlayMaterial, BigUp, 0.75f);
+                _table = Line(hud.OverlayMaterial, -7f, 0.46f);
+                _table.alignment = TextAlignmentOptions.TopLeft;
+                _table.rectTransform.sizeDelta = new Vector2(TableWide, 0.5f);
+                _back = PanelKit.Quad("Fond", _table.transform, Vector2.zero, Vector2.one, 0f, null);
+                _backLook = new Material(Shader.Find("VRFPS/Panel")) { renderQueue = 3990 };
+                _backLook.SetFloat("_ZTest", (float)UnityEngine.Rendering.CompareFunction.Always);
+                _backLook.SetFloat(PanelKit.EdgeId, 0f);
+                _backLook.SetFloat(PanelKit.GlowId, 0f);
+                _backLook.SetColor(PanelKit.ColorId, new Color(0.02f, 0.025f, 0.02f, 0.72f));
+                _back.sharedMaterial = _backLook;
             }
             _panel.gameObject.SetActive(true);
             _panel.SetPositionAndRotation(_eye.transform.position, _eye.transform.rotation);
             var text = Own.Length > 0 ? Top + "\n" + Own : Top;
             if (_lines.text != text) _lines.text = text;
             if (_big.text != Big) _big.text = Big;
+            var table = Table();
+            _back.enabled = table.Length > 0;
+            if (_table.text == table) return;
+            _table.text = table;
+            if (table.Length == 0) return;
+            _table.ForceMeshUpdate();
+            var b = _table.textBounds;
+            _back.transform.localPosition = new Vector3(b.center.x, b.center.y, 0.002f);
+            _back.transform.localScale = new Vector3(b.size.x + 0.08f, b.size.y + 0.06f, 1f);
+        }
+
+        const float TableWide = 1.24f;
+
+        /// <summary>Au casque : le même tableau, sous le résultat.</summary>
+        string Table()
+        {
+            if (Board.Count == 0) return "";
+            var b = new System.Text.StringBuilder();
+            void Row(System.Func<int, string> cell, string color)
+            {
+                b.Append("<color=").Append(color).Append('>');
+                for (int c = 0; c < Columns.Length; c++) b.Append("<pos=").Append(c == 0 ? 0 : Mathf.RoundToInt((Edges[c] - 0.12f) * 100f)).Append("%>").Append(cell(c));
+                b.Append("</color>\n");
+            }
+            b.Append("<size=70%>");
+            Row(c => Columns[c], "#B8C4BC");
+            b.Append("</size>");
+            foreach (var r in Board) Row(c => Cell(r, c), r.Mine ? "#FFB440" : "#FFFFFF");
+            if (Best.Length > 0) b.Append("\n<color=#B8C4BC>MEILLEUR MOMENT</color>   ").Append(Best);
+            return b.ToString();
         }
 
         TextMeshPro Line(Material overlay, float up, float size)

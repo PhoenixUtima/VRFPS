@@ -249,6 +249,7 @@ namespace VRFPS.Weapons
                 VRFPS.Combat.Ballistics.Pellet(spec, origin, dir, Health, OwnerClientId, points, normals, kinds,
                     _loadout.Loadout.Value.Get(item).Suppressed ? WeaponCatalog.SuppressedHearing : 1f);
             }
+            VRFPS.Combat.MatchDirector.ServerShot(Health, kinds);
             ShotFxRpc((byte)id, origin, direction, points.ToArray(), normals.ToArray(), kinds.ToArray());
         }
 

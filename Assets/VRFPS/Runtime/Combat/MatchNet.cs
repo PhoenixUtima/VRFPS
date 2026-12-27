@@ -57,6 +57,17 @@ namespace VRFPS.Combat
             && Rescue == o.Rescue && Help == o.Help && Fell == o.Fell;
     }
 
+    /// <summary>Bilan d'un combattant, envoyé une fois la manche finie.</summary>
+    public struct TallyNet : INetworkSerializeByMemcpy, IEquatable<TallyNet>
+    {
+        public ulong Id;
+        public byte Seat, Kills, Deaths, Chain, ChainSeconds;
+        public bool Bot;
+        public ushort Shots, Hits, Longest;
+        public bool Equals(TallyNet o) => Id == o.Id && Seat == o.Seat && Kills == o.Kills && Deaths == o.Deaths && Chain == o.Chain && ChainSeconds == o.ChainSeconds
+            && Bot == o.Bot && Shots == o.Shots && Hits == o.Hits && Longest == o.Longest;
+    }
+
     public struct LobbyNet : INetworkSerializeByMemcpy, IEquatable<LobbyNet>
     {
         public ulong Id;

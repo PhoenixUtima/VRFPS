@@ -48,6 +48,49 @@ namespace VRFPS.Combat
         public const WeaponId FirstArm = WeaponId.Rifle;
         readonly List<Vector3> _others = new List<Vector3>();
 
+        // ---------- Tableau de fin de manche ----------
+
+        readonly NetworkList<TallyNet> _tally = new NetworkList<TallyNet>();
+        readonly Dictionary<ulong, RoundTally> _tallies = new Dictionary<ulong, RoundTally>();
+
+        static RoundTally TallyOf(ICombatant who)
+        {
+            if (who == null || !Fighting) return null;
+            if (!Current._tallies.TryGetValue(who.Id, out var t)) Current._tallies[who.Id] = t = new RoundTally();
+            return t;
+        }
+
+        /// <summary>Hôte : un coup vient de partir ; une cartouche à plombs n'en fait qu'un.</summary>
+        public static void ServerShot(ICombatant by, List<byte> kinds) => TallyOf(by)?.Shot(kinds.Contains((byte)Weapons.ImpactSurface.Body));
+
+        /// <summary>Hôte : la manche finie, les comptes partent ; la suivante les efface.</summary>
+        void Tell()
+        {
+            if (_game.Phase != GamePhase.Over) { if (_tally.Count > 0) _tally.Clear(); if (_game.Phase == GamePhase.Prepare) _tallies.Clear(); return; }
+            foreach (var f in _game.Fighters)
+            {
+                if (!f.Here || (f.Bot && _game.Mode == MatchMode.Survival)) continue;
+                if (!_tallies.TryGetValue(f.Id, out var t)) t = new RoundTally();
+                byte B(float v) => (byte)Mathf.Clamp(Mathf.RoundToInt(v), 0, 255);
+                ushort S(float v) => (ushort)Mathf.Clamp(Mathf.RoundToInt(v), 0, 65535);
+                _tally.Add(new TallyNet { Id = f.Id, Seat = (byte)f.Seat, Bot = f.Bot, Kills = B(f.Kills), Deaths = B(f.Deaths), Chain = B(t.Chain), ChainSeconds = B(t.ChainSeconds), Shots = S(t.Shots), Hits = S(t.Hits), Longest = S(t.Longest) });
+            }
+        }
+
+        /// <summary>Tableau de la manche finie, le meilleur en haut ; vide pendant qu'on se bat.</summary>
+        public void Board(List<TallyRow> into)
+        {
+            into.Clear();
+            if (State.Phase != GamePhase.Over) return;
+            ulong me = PlayerAvatar.Local ? PlayerAvatar.Local.NetworkObjectId : 0;
+            for (int i = 0; i < _tally.Count; i++)
+            {
+                var t = _tally[i];
+                into.Add(new TallyRow { Id = t.Id, Mine = t.Id == me, Name = t.Id == me ? "Toi" : (t.Bot ? "Bot " : "Joueur ") + (t.Seat + 1), Kills = t.Kills, Deaths = t.Deaths, Shots = t.Shots, Hits = t.Hits, Chain = t.Chain, ChainSeconds = t.ChainSeconds, Longest = t.Longest });
+            }
+            RoundBoard.Sort(into);
+        }
+
         public MatchStateNet State => _state.Value;
         public NetworkList<FighterNet> Fighters => _fighters;
         public NetworkList<FlagNet> Flags => _flags;
@@ -174,6 +217,7 @@ namespace VRFPS.Combat
         public static void ServerDown(ICombatant who, ICombatant shooter)
         {
             PlayerHealth.ServerConfirm(shooter, who);
+            if (shooter != null && !ReferenceEquals(shooter, who) && Enemies(shooter, who)) TallyOf(shooter)?.Kill(Time.time, Vector3.Distance(shooter.Eyes.position, who.Eyes.position));
             if (!Current || Current._game == null) return;
             // Où il est, tout de suite ; tombé en l'air : au sol dessous.
             var feet = new Vector3(who.Eyes.position.x, who.FeetY, who.Eyes.position.z);
@@ -326,6 +370,7 @@ namespace VRFPS.Combat
             _game.Lost += f => { if (Drops && LootDirector.Current && Body(f.Id) is ICombatant c) LootDirector.Current.ServerDrop(c, f.Fell); };
             _game.SideChanged += f => Body(f.Id)?.ServerReturn(ShelterOf(f));
             _game.Said += s => SayRpc(new FixedString64Bytes(s));
+            _game.PhaseChanged += Tell;
             _game.PhaseChanged += () => Debug.Log($"[VRFPS] manche {_game.Round} ({_game.Mode}) : {_game.Phase}"
                 + (_game.Phase == GamePhase.Over ? $", gagne {_game.Winner}, après {_lastPhase:F0} s" : ""));
         }
