@@ -25,6 +25,7 @@ Shader "VRFPS/MenuSky"
                 float4 _FromSet, _ToSet;
                 half _Mix;
             CBUFFER_END
+            half _HideoutDim; // devant la télévision, la pièce s'éteint (ScreenGlow)
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 dir : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
             Varyings Vert(Attributes i)
@@ -52,7 +53,7 @@ Shader "VRFPS/MenuSky"
                 float3 d = normalize(i.dir);
                 float3 c = Dose(SAMPLE_TEXTURE2D_LOD(_From, sampler_From, Place(d, _FromSet.y), 0).rgb, _FromSet);
                 if (_Mix > 0.0) c = lerp(c, Dose(SAMPLE_TEXTURE2D_LOD(_To, sampler_From, Place(d, _ToSet.y), 0).rgb, _ToSet), _Mix);
-                return half4(c * lerp(0.12, 1.0, smoothstep(-0.12, 0.0, d.y)), 1); // sous l'horizon : le sol, pas un ciel étiré
+                return half4(c * (1.0 - _HideoutDim) * lerp(0.12, 1.0, smoothstep(-0.12, 0.0, d.y)), 1); // sous l'horizon : le sol, pas un ciel étiré
             }
             ENDHLSL
         }

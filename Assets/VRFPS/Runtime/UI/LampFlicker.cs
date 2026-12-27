@@ -8,6 +8,8 @@ namespace VRFPS.UI
     {
         [Range(0f, 1f)] public float Amount = 0.08f;
         public float Seed;
+        /// <summary>Part de lumière laissée à la pièce ; 1 : toute (<see cref="ScreenGlow"/>).</summary>
+        public static float Room = 1f;
         Light _light;
         float _full;
 
@@ -22,7 +24,7 @@ namespace VRFPS.UI
             float t = Time.time + Seed;
             float tremble = Mathf.PerlinNoise(t * 7f, Seed) - 0.5f;
             float drop = Mathf.PerlinNoise(t * 0.35f, Seed + 9f) > 0.72f ? Mathf.PerlinNoise(t * 23f, Seed + 4f) * 3f : 0f;
-            _light.intensity = _full * Mathf.Clamp(1f + Amount * (2f * tremble - drop), 0.3f, 1.2f);
+            _light.intensity = _full * Room * Mathf.Clamp(1f + Amount * (2f * tremble - drop), 0.3f, 1.2f);
         }
     }
 }

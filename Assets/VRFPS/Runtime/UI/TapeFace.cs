@@ -102,11 +102,15 @@ namespace VRFPS.UI
             Paint();
         }
 
+        ScreenGlow _glow;
+
         /// <param name="here">Le joueur est devant.</param>
         public void Show(StartMenuModel model, bool here)
         {
             Build();
             (_model, _here, _hover) = (model, here, -1);
+            if (!_glow) _glow = ScreenGlow.Before(transform, Vector3.zero);
+            _glow.On = here;
             if (here) _pointed = false;
             Paint();
         }
@@ -161,6 +165,7 @@ namespace VRFPS.UI
             if (!_back) return;
             _used = 0;
             bool playing = _here && _model.Playing, list = _here && !playing && !_model.Shelf && _model.Tape != null, shelf = _here && _model.Shelf;
+            if (_glow) _glow.Playing = playing;
             _back.SetColor(PanelKit.ColorId, playing ? Color.black : Blue);
             foreach (var t in new[] { _state, _camera, _when, _count }) t.gameObject.SetActive(playing);
             _idle.gameObject.SetActive(!_here);

@@ -36,6 +36,7 @@ namespace VRFPS.UI
         public Transform[] Birds = new Transform[0];
 
         OutsideClock _clock;
+        float _room = 1f;
         Material _photo, _sky;
         System.Random _dice;
         float _nextFlash = 6f, _flash, _nextBirds = 5f, _flight = -1f, _rumble = -1f;
@@ -74,11 +75,12 @@ namespace VRFPS.UI
             _sky.SetVector(FromSetId, a.SkySet);
             _sky.SetVector(ToSetId, b.SkySet);
             _sky.SetFloat(MixId, mix);
-            RenderSettings.ambientSkyColor = Color.Lerp(a.AmbientSky, b.AmbientSky, mix);
-            RenderSettings.ambientEquatorColor = Color.Lerp(a.AmbientEquator, b.AmbientEquator, mix);
-            RenderSettings.ambientGroundColor = Color.Lerp(a.AmbientGround, b.AmbientGround, mix);
+            RenderSettings.ambientSkyColor = Color.Lerp(a.AmbientSky, b.AmbientSky, mix) * LampFlicker.Room;
+            RenderSettings.ambientEquatorColor = Color.Lerp(a.AmbientEquator, b.AmbientEquator, mix) * LampFlicker.Room;
+            RenderSettings.ambientGroundColor = Color.Lerp(a.AmbientGround, b.AmbientGround, mix) * LampFlicker.Room;
+            _room = LampFlicker.Room;
             Sun.color = Color.Lerp(a.Sun, b.Sun, mix);
-            Sun.intensity = Mathf.Lerp(a.SunPower, b.SunPower, mix);
+            Sun.intensity = Mathf.Lerp(a.SunPower, b.SunPower, mix) * LampFlicker.Room;
             Sun.transform.rotation = Quaternion.Slerp(a.SunTurn, b.SunTurn, mix);
             RainNow = Mathf.Lerp(a.Rain, b.Rain, mix);
         }
@@ -88,7 +90,7 @@ namespace VRFPS.UI
             float dt = Time.unscaledDeltaTime;
             float before = _clock.Mix;
             _clock.Step(Mathf.Min(dt, 0.1f));
-            if (_clock.Mix != before) Show(_clock.From, _clock.To, _clock.Mix);
+            if (_clock.Mix != before || _room != LampFlicker.Room) Show(_clock.From, _clock.To, _clock.Mix);
             var view = Views[_clock.Mix < 0.5f ? _clock.From : _clock.To];
             Pour();
             Fight(view, dt);

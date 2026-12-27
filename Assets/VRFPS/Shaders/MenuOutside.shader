@@ -26,6 +26,7 @@ Shader "VRFPS/MenuOutside"
                 float4 _Flash;
                 half _Mix;
             CBUFFER_END
+            half _HideoutDim; // devant la télévision, la pièce s'éteint (ScreenGlow)
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
             Varyings Vert(Attributes i)
@@ -45,7 +46,7 @@ Shader "VRFPS/MenuOutside"
                 float2 d = (i.uv - _Flash.xy) * float2(7.0, 11.0);
                 c += half3(1.0, 0.62, 0.30) * _Flash.z * exp(-dot(d, d)) * (0.25 + c); // le ciel et les façades la renvoient
                 float2 rim = min(i.uv.x, 1.0 - i.uv.x) * float2(12.0, 0.0) + float2(0.0, (1.0 - i.uv.y) * 5.0);
-                return half4(c, smoothstep(0.0, 1.0, saturate(rim.x)) * smoothstep(0.0, 1.0, saturate(rim.y)));
+                return half4(c * (1.0 - _HideoutDim), smoothstep(0.0, 1.0, saturate(rim.x)) * smoothstep(0.0, 1.0, saturate(rim.y)));
             }
             ENDHLSL
         }
