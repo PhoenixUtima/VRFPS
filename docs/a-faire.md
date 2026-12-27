@@ -342,3 +342,10 @@ Demandes du 2026-12-26 :
   - **Validés, à coder** : 23, 25 et 26, néons ; 30, menu en partie (déformation dans le même sens que le jeu).
   - **Casse 7, en miettes** : du verre flottait ; corrigée et renvoyée, attendre son accord. **Règle pour toutes les casses** : un morceau de vitre qui ne tient plus au bord, directement ou par ses voisins, tombe.
   - **Sans réponse, ne pas coder** : casses 5, 6 et 8 ; hauteur de « Ennemi abattu » ; bras de la penderie qui se range avant que le rail bouge.
+- **Casse de la caméra à la mort (n° 6) : animée en deux temps, sa demande (rapportée par la session de préparation, le 27 décembre 2026).** La vitre ne doit pas être déjà cassée avant de toucher le sol. Vaut aussi pour les quatre casses déjà validées.
+  - **Maquette des huit casses à lui faire valider, ne pas coder l'animation avant** : `docs/preparation/visuels/casses-animees.mp4`. Proposé : vitre intacte pendant la chute ; premier choc, elle se fend sans rien perdre, rebond de 0,36 s ; second choc, casse complète, les éclats volent puis se posent.
+  - Durées et règle pour le casque : `docs/preparation/visuels/choix.md`, partie « Animation de la casse ».
+- **Ses réponses sur les casses animées (rapportées par la session de préparation, le 27 décembre 2026 ; remplacent les attentes plus haut)** : détail dans `docs/preparation/visuels/choix.md`.
+  - **Validés, à coder** : 6, casse en deux chocs (durées dans `choix.md` ; au casque, la vue ne bouge pas), avec les casses 1 à 4 ; 5, hauteur de « Ennemi abattu » (centre à 26 % de la hauteur de l'écran depuis le haut) ; 33, le bras rentre dans le mur avant que le rail bouge et ressort rail immobile. **La penderie est donc entièrement validée.**
+  - **« Ennemi abattu », ses demandes en plus** : même police que le numéro de caméra (`TapeLook.Font`), pas de carré orange, texte courbé par l'objectif à sa nouvelle hauteur. Maquette refaite à lui faire valider : `abattu-6.mp4`, `img4/abattu.jpg`.
+  - **Pas dit clairement** : garde-t-il aussi les casses 5 à 8 ? Il a validé le rythme, montré sur les huit.
