@@ -239,6 +239,16 @@ namespace VRFPS.EditorTools
             desk.localPosition = RigSpawn + new Vector3(-0.50f, 1.146f, 1.24f);
             TabletCase(desk);
             board.Desk = desk.gameObject;
+            // À deux camps : une planche à la place du boîtier, la feuille d'affectation dessus.
+            var plank = new MeshKit();
+            float dw = LobbyBoard.DeskSize.x, dh = LobbyBoard.DeskSize.y;
+            plank.Box(0, new Vector3(0f, 0f, 0.014f), new Vector3(dw + 0.012f, dh + 0.012f, 0.020f), 0.003f);
+            foreach (int s in new[] { -1, 1 }) plank.Box(1, new Vector3(s * 0.2f, -0.08f, 0.105f), new Vector3(0.012f, 0.28f, 0.008f), 0.003f, Quaternion.Euler(-32f, 0f, 0f)); // béquille
+            board.Plank = plank.Build("Planche", desk, $"{RangeDecor.MeshDir}/LobbyPlank.asset", new[] { Materials.Wood, Materials.SteelGreen });
+            board.Plank.SetActive(false);
+            board.Paper = Materials.WithShader("CampSheet", "VRFPS/Sheet");
+            foreach (var (slot, file) in new[] { ("_Photo", "FeuilleCamp"), ("_Garde", "CraieGarde"), ("_Veilleurs", "CraieVeilleurs"), ("_Pret", "EncrePret"), ("_Lancer", "EncreLancer") })
+                board.Paper.SetTexture(slot, AssetDatabase.LoadAssetAtPath<Texture2D>($"{ProceduralTextures.Dir}/Menu/{file}.png"));
             board.MapPhotos = CinemaStudio.MapPhotos();
             board.ArmPhotos = CinemaStudio.ArmPhotos();
         }

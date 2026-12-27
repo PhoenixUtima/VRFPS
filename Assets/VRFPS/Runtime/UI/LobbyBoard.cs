@@ -71,10 +71,12 @@ namespace VRFPS.UI
             {
                 if (on && !Screen) Build();
                 Desk.SetActive(on);
+                if (_paper) { Desk.transform.Find("Boitier").gameObject.SetActive(false); Plank.SetActive(true); }
                 if (!on) { _page.gameObject.SetActive(false); if (_score) _score.gameObject.SetActive(false); }
                 if (on) PlaceDesk();
             }
             if (!on) return;
+            if (_paper) PointSheet();
             var keys = Keyboard.current;
             if (HudEye.Centered && !LoadingScreen.Covering && keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) Go();
             if (Time.time < _next) return;
@@ -137,6 +139,17 @@ namespace VRFPS.UI
             int bots = Session.SessionSettings.CurrentValues.Get(SettingId.Bots);
             string count = $"{n} joueur{(n > 1 ? "s" : "")}" + (bots > 0 ? $"  +  {bots} bot{(bots > 1 ? "s" : "")}" : "");
 
+            if (_paper)
+            {
+                string with = WeaponCatalog.Get(WeaponId.Pistol).DisplayName, hint = "Le reste se trouve en ville.";
+                if (arms && PlayerAvatar.Local.TryGetComponent(out Weapons.PlayerLoadout bag))
+                {
+                    MatchDirector.StartArm(bag, out var mine, out var sight, out bool hushed);
+                    (with, hint) = (ArmText(mine, sight, hushed), "Arme au râtelier, viseur au casier.");
+                }
+                RefreshSheet(with, hint);
+                return;
+            }
             Set(_say, Host ? n > 1 ? $"{ready - 1} sur {n - 1} prêt{(ready > 2 ? "s" : "")}" : "Tu lances quand tu veux." : "L'hôte lancera la partie.");
             Set(_deskMode, MatchModes.LongName(mode));
             var map = City.Current.LobbyMap;
@@ -166,7 +179,7 @@ namespace VRFPS.UI
             {
                 bool shown = i.Shown == null || i.Shown();
                 if (i.Root.activeSelf != shown) i.Root.SetActive(shown);
-                if (!shown) continue;
+                if (!shown || !i.Text) continue; // sur la feuille, le bouton est l'encre elle-même
                 Set(i.Text, i.Label());
                 i.Face.material.SetColor(PanelKit.ColorId, i.On() ? i.Chosen : i.Idle);
             }
@@ -193,6 +206,7 @@ namespace VRFPS.UI
             Screen = _desk.gameObject.AddComponent<PointerScreen>();
             Screen.Size = DeskSize;
             Screen.Flat = () => FlatMenu.Current.Show(Screen, Panel);
+            if (MatchModes.TwoTeams(Director.State.Mode) && Paper) { BuildSheet(); return; }
             Back(_desk, DeskSize);
             // Même page que le grand écran : titre ambre, filet, texte rangé à gauche. À gauche la partie, à droite ce que l'on emporte.
             bool teams = MatchModes.TwoTeams(Director.State.Mode);

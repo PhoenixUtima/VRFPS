@@ -643,6 +643,19 @@ namespace VRFPS.EditorTools
                 return;
             }
             ti.mipmapEnabled = true;
+            if (assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/FeuilleCamp"))
+            {
+                // Une photo, et à part, dans sa transparence, l'usure de l'encre : les couleurs restent telles quelles.
+                ti.sRGBTexture = true;
+                ti.alphaSource = TextureImporterAlphaSource.FromInput;
+                ti.alphaIsTransparency = false;
+                ti.npotScale = TextureImporterNPOTScale.None;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.filterMode = FilterMode.Trilinear;
+                ti.maxTextureSize = 2048;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                return;
+            }
             if (assetPath.StartsWith(Branding.Dir + "/"))
             {
                 ti.textureType = TextureImporterType.Sprite;

@@ -106,6 +106,11 @@ namespace VRFPS.Tests
             Assert.IsTrue(board.Press("Veilleurs"));
             yield return new WaitForSeconds(0.4f);
             Assert.IsTrue(MatchDirector.Current.LobbyFind(PlayerAvatar.Local.NetworkObjectId, out var me) && me.Side == 1 && me.Host);
+            // La feuille d'affectation : son nom et les bots, répartis dans les deux camps.
+            var written = board.Screen.GetComponentsInChildren<TMPro.TextMeshPro>().Select(t => t.text).ToArray();
+            Assert.AreEqual(3, written.Count(t => t == "Bot"));
+            Assert.AreEqual(1, written.Count(t => t.StartsWith("Joueur ")));
+            Assert.IsTrue(board.Plank.activeInHierarchy);
 
             var stand = Rig.position;
             Assert.IsTrue(board.Press("Lancer"));
