@@ -216,8 +216,8 @@ namespace VRFPS.UI
                 for (byte side = 0; side < 2; side++)
                 {
                     byte s = side;
-                    Add(new Vector2(s == 0 ? -0.235f : 0.235f, 0.005f), new Vector2(0.45f, 0.1f), 0.42f, () => $"{(s == 0 ? "Bleus" : "Rouges")}  ({Count(s)})", () => Mine(s), null,
-                        () => Director.ChooseSide(Mine(s) ? MatchModes.Nobody : s), s == 0 ? MatchDirector.Blue : MatchDirector.Red);
+                    Add(new Vector2(s == 0 ? -0.235f : 0.235f, 0.005f), new Vector2(0.45f, 0.1f), 0.42f, () => $"{Camps.Names[s]}  ({Count(s)})", () => Mine(s), null,
+                        () => Director.ChooseSide(Mine(s) ? MatchModes.Nobody : s), Camps.Sign((byte)s));
                 }
             string key = HudEye.Centered && !TouchControls.Wanted ? "  (Entrée)" : "";
             var at = new Vector2(0f, -0.15f);

@@ -220,7 +220,7 @@ namespace VRFPS.Shop
         void FillDress(ShopScreen s, float w)
         {
             float y = (Top - Bottom) * 0.5f;
-            var rows = new[] { SettingId.OutfitColor, SettingId.Helmet, SettingId.Figure };
+            var rows = new[] { SettingId.OutfitColor, SettingId.Figure };
             for (int i = 0; i < rows.Length; i++)
             {
                 var id = rows[i];
@@ -275,7 +275,6 @@ namespace VRFPS.Shop
             }
             if (_model == null) return;
             _model.Body.OutfitColor = OutfitPalette.Color(Worn(SettingId.OutfitColor));
-            _model.Body.HelmetOn = Worn(SettingId.Helmet) != 0;
             _model.Body.Figure = Worn(SettingId.Figure);
             const float high = 2.35f; // hauteur vue à cette distance (m)
             float away = FlatMenu.Distance * (high - 1f);

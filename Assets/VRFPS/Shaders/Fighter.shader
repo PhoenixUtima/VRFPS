@@ -9,6 +9,9 @@ Shader "VRFPS/Fighter"
         [NoScaleOffset] _BumpMap ("Relief", 2D) = "bump" {}
         _BumpScale ("Force du relief", Float) = 1
         [NoScaleOffset] _MetallicGlossMap ("Métal, rugosité, tissu", 2D) = "black" {}
+        [NoScaleOffset] _BandMap ("Place du brassard", 2D) = "black" {}
+        _BandColor ("Brassard (alpha 0 : aucun)", Color) = (0, 0, 0, 0)
+        _GearColor ("Gilet et bottes (alpha 0 : d'origine)", Color) = (0, 0, 0, 0)
         [HideInInspector] _Cutoff ("", Range(0, 1)) = 0.5
         [HideInInspector] _Smoothness ("", Range(0, 1)) = 1
         [HideInInspector] _Metallic ("", Range(0, 1)) = 1
@@ -51,16 +54,29 @@ Shader "VRFPS/Fighter"
             #define InitializeStandardLitSurfaceData LitSurfaceFromUrp
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #undef InitializeStandardLitSurfaceData
+            TEXTURE2D(_BandMap);
+            half4 _GearColor;
+            half4 _BandColor; // posée par combattant (PlayerBody.Tint)
             inline void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData s)
             {
                 s = (SurfaceData)0;
                 half3 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).rgb;
                 half3 m = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, uv).rgb;
+                half light = dot(c, half3(0.3, 0.59, 0.11));
+                c = lerp(c, light * _GearColor.rgb, (1 - m.b) * _GearColor.a);
                 s.albedo = c * lerp(half3(1, 1, 1), _BaseColor.rgb, m.b);
+                // Brassard : le tissu garde ses plis, pas son motif.
+                half band = smoothstep(0.35, 0.65, SAMPLE_TEXTURE2D(_BandMap, sampler_BaseMap, uv).r) * _BandColor.a;
+                half folds = clamp(light * 2.2, 0.7, 1.15);
+                s.albedo = lerp(s.albedo, _BandColor.rgb * folds, band);
                 s.alpha = 1;
-                s.metallic = m.r;
+                s.metallic = m.r * (1 - band);
                 s.smoothness = (1 - m.g) * 0.7;
-                s.occlusion = 1;
+                // Le visage (métal noir, voir tools/combattants_ombre.py) ne renvoie rien, même en plein soleil.
+                half hidden = saturate((m.r - 0.6) * 4) * saturate(1 - dot(c, half3(1, 1, 1)) * 12) * (1 - m.b);
+                s.albedo *= 1 - hidden;
+                s.smoothness *= 1 - hidden;
+                s.occlusion = 1 - hidden;
                 s.normalTS = SampleNormal(uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
             }
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"

@@ -211,21 +211,27 @@ namespace VRFPS.EditorTools
         public static void Films()
         {
             s_draft = Environment.GetEnvironmentVariable("VRFPS_BROUILLON") == "1";
-            if (Directory.Exists(Frames)) Directory.Delete(Frames, true);
-            Film(CityStyle.Clearing, DayPreset.Dawn);
-            Film(CityStyle.Hamlet, DayPreset.Afternoon);
-            Film(CityStyle.Town, DayPreset.Dusk);
-            Film(CityStyle.Dense, DayPreset.Afternoon);
-            Stand();
-            Flyover(CityStyle.Clearing, DayPreset.Noon);
-            Flyover(CityStyle.Hamlet, DayPreset.Dawn);
-            Flyover(CityStyle.Town, DayPreset.Noon);
-            Flyover(CityStyle.Dense, DayPreset.Dusk);
-            Wreckage(CityStyle.Clearing, DayPreset.Dusk);
-            Lookout(CityStyle.Hamlet, DayPreset.Afternoon);
-            Lookout(CityStyle.Town, DayPreset.Dawn);
-            Wreckage(CityStyle.Dense, DayPreset.MoonNight);
-            Armory();
+            // VRFPS_DES=10 : reprend au onzième, sans toucher aux premiers.
+            int.TryParse(Environment.GetEnvironmentVariable("VRFPS_DES"), out int from);
+            if (from == 0 && Directory.Exists(Frames)) Directory.Delete(Frames, true);
+            var films = new Action[]
+            {
+                () => Film(CityStyle.Clearing, DayPreset.Dawn),
+                () => Film(CityStyle.Hamlet, DayPreset.Afternoon),
+                () => Film(CityStyle.Town, DayPreset.Dusk),
+                () => Film(CityStyle.Dense, DayPreset.Afternoon),
+                () => Stand(),
+                () => Flyover(CityStyle.Clearing, DayPreset.Noon),
+                () => Flyover(CityStyle.Hamlet, DayPreset.Dawn),
+                () => Flyover(CityStyle.Town, DayPreset.Noon),
+                () => Flyover(CityStyle.Dense, DayPreset.Dusk),
+                () => Wreckage(CityStyle.Clearing, DayPreset.Dusk),
+                () => Lookout(CityStyle.Hamlet, DayPreset.Afternoon),
+                () => Lookout(CityStyle.Town, DayPreset.Dawn),
+                () => Wreckage(CityStyle.Dense, DayPreset.MoonNight),
+                () => Armory(),
+            };
+            for (int i = from; i < films.Length; i++) films[i]();
             Debug.Log("[VRFPS] films OK");
         }
 
@@ -294,11 +300,14 @@ namespace VRFPS.EditorTools
             var all = CityPassages.Of(s_city.Plan);
             CityPassage pick = default;
             float score = float.NegativeInfinity;
+            // D'abord une pièce dégagée au rez-de-chaussée ; à défaut plus meublée, puis à l'étage.
+            foreach (var (room, high) in new[] { (0.9f, 3f), (0.6f, 3f), (0.9f, 12f), (0.6f, 12f), (0.4f, 12f) })
             foreach (var p in all)
             {
-                if (p.Kind != OpeningKind.Window || p.Bare || p.Start != LeafState.Open || p.Sill > 1.3f || p.Sill < 0.6f || p.Foot.y > 3f) continue;
+                if (!float.IsNegativeInfinity(score) && p.Equals(all[0])) break; // trouvé au tour d'avant
+                if (p.Kind != OpeningKind.Window || p.Bare || p.Start != LeafState.Open || p.Sill > 1.3f || p.Sill < 0.6f || p.Foot.y > high) continue;
                 Vector3 inside = City.Center + p.At(0f, 0.3f, -1.7f), out_ = City.Center + p.At(0f, 0.6f, 0.4f);
-                if (Physics.CheckSphere(inside, 0.9f, 1) || Physics.CheckSphere(City.Center + p.At(1.2f, 0.4f, 2.6f), 0.4f, 1)) continue;
+                if (Physics.CheckSphere(inside, room, 1) || Physics.CheckSphere(City.Center + p.At(1.2f, 0.4f, 2.6f), 0.4f, 1)) continue;
                 float free = Physics.Raycast(out_, p.Out, out var hit, 80f, 1) ? hit.distance : 60f;
                 float good = -Mathf.Abs(free - 25f);
                 if (good > score) { score = good; pick = p; }
@@ -327,18 +336,35 @@ namespace VRFPS.EditorTools
             glow.color = new Color(1f, 0.48f, 0.16f);
             glow.range = 24f;
             glow.transform.position = City.Center + site + new Vector3(0f, 2.2f, 0f);
+            // Le côté d'où l'on voit l'épave et les deux combattants, sans mur sur le chemin de la caméra.
+            Vector3 Eye(float side, float k) => World(at + new Vector2(Mathf.Cos(side), Mathf.Sin(side)) * Mathf.Lerp(15f, 11.5f, k), Mathf.Lerp(3.4f, 1.3f, k));
+            float from = 1.15f;
+            int least = int.MaxValue;
+            for (int n = 0; n < 24; n++)
+            {
+                float side = 1.15f + n * Mathf.PI / 12f;
+                int blocked = 0;
+                for (int s = 0; s <= 8; s++)
+                {
+                    var eye = Eye(side - s * 0.04f, s / 8f);
+                    if (Physics.CheckSphere(eye, 0.7f, 1)) blocked += 3;
+                    foreach (float a in new[] { side - 0.07f, side - 0.33f, side - 0.55f })
+                        if (Physics.Linecast(eye, World(at + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 8.2f, 1.2f), 1)) blocked++;
+                }
+                if (blocked < least) (least, from) = (blocked, side);
+            }
+            Debug.Log($"[VRFPS] épave {style} : {least} gênes");
             var squad = Squad(2);
             Shoot(LoadingRules.Film(MapOf(style), 2), (t, dt) =>
             {
                 glow.intensity = 26f + 9f * Mathf.PerlinNoise(t * 5f, 0.3f);
                 for (int i = 0; i < 2; i++)
                 {
-                    float a = 1.08f - i * 0.26f - t * 0.06f;
+                    float a = from - 0.07f - i * 0.26f - t * 0.06f;
                     Vector2 p = at + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 8.2f, ahead = new Vector2(Mathf.Sin(a), -Mathf.Cos(a));
                     squad[i].Pose(World(p, 0f), new Vector2(Mathf.Atan2(ahead.x, ahead.y) * Mathf.Rad2Deg + 35f * Mathf.Sin(t * 0.7f + i), 4f), 0.45f, dt);
                 }
-                float turn = 1.15f - t * 0.04f, k = t / Seconds;
-                Look(World(at + new Vector2(Mathf.Cos(turn), Mathf.Sin(turn)) * Mathf.Lerp(15f, 11.5f, k), Mathf.Lerp(3.4f, 1.3f, k)), World(at, 1.5f), 50f);
+                Look(Eye(from - t * 0.04f, t / Seconds), World(at, 1.5f), 50f);
             });
         }
 
@@ -380,7 +406,8 @@ namespace VRFPS.EditorTools
             {
                 all[i] = new FighterPuppet(Object.Instantiate(bot.Visual.gameObject).transform);
                 all[i].Body.Figure = i % 2;
-                all[i].Body.OutfitColor = OutfitPalette.Color(i * 2);
+                all[i].Body.TeamColor = Camps.Outfit(Camps.Veilleurs, i * 2);
+                all[i].Body.Armband = Camps.Armband(Camps.Veilleurs);
                 foreach (var hand in all[i].Visual.GetComponentsInChildren<VRFPS.Player.Hands.HandVisual>(true)) hand.Skin.forceMatrixRecalculationPerRender = true;
                 all[i].Arm(bot.WeaponPrefabs[(int)arms[i]]);
             }

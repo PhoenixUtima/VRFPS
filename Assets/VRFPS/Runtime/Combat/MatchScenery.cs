@@ -157,7 +157,7 @@ namespace VRFPS.Combat
             Dress();
         }
 
-        static Color SideColor(byte side) => side == 0 ? MatchDirector.Blue : side == 1 ? MatchDirector.Red : MatchDirector.Gold;
+        static Color SideColor(byte side) => Camps.Sign(side);
 
         void ShowFlags(MatchStateNet s, FighterNet me)
         {
@@ -276,8 +276,11 @@ namespace VRFPS.Combat
                 if (!(Director.Body(f.Id) is Component c)) continue;
                 var body = c.GetComponentInChildren<PlayerBody>(true);
                 // Survie : tous ensemble contre les bots, chacun garde sa tenue.
-                if (body) body.TeamColor = Director.State.Mode == MatchMode.Survival && !f.Bot ? null : f.Side < MatchModes.FirstSolo ? (Color?)Color.Lerp(SideColor(f.Side), Color.gray, 0.25f)
-                    : f.Bot ? SoloColor(f.Seat) : (Color?)null;
+                if (!body) continue;
+                bool camp = f.Side < MatchModes.FirstSolo && !(Director.State.Mode == MatchMode.Survival && !f.Bot);
+                body.TeamColor = camp ? Camps.Outfit(f.Side, f.Seat) : f.Bot ? SoloColor(f.Seat) : (Color?)null;
+                body.GearColor = camp ? Camps.Gear(f.Side) : Color.clear;
+                body.Armband = camp ? Camps.Armband(f.Side) : (Color?)null;
             }
         }
     }

@@ -89,8 +89,9 @@ namespace VRFPS.Tests
             Assert.IsFalse(Ballistics.Enemies(_me, ally));
             Assert.IsTrue(Ballistics.Enemies(_me, foes[0]));
             yield return new WaitForSeconds(0.7f);
-            Assert.AreEqual(ally.GetComponentInChildren<PlayerBody>().TeamColor, _me.GetComponentInChildren<PlayerBody>().TeamColor, "même couleur");
-            Assert.AreNotEqual(ally.GetComponentInChildren<PlayerBody>().TeamColor, foes[0].GetComponentInChildren<PlayerBody>().TeamColor);
+            Assert.AreEqual(Camps.Armband(mine.Side), ally.GetComponentInChildren<PlayerBody>().Armband, "même brassard");
+            Assert.AreEqual(ally.GetComponentInChildren<PlayerBody>().Armband, _me.GetComponentInChildren<PlayerBody>().Armband);
+            Assert.AreNotEqual(ally.GetComponentInChildren<PlayerBody>().Armband, foes[0].GetComponentInChildren<PlayerBody>().Armband);
 
             foes[0].ServerHit(500f, _me.Eyes.position, _me);
             yield return new WaitForSeconds(0.5f);

@@ -272,7 +272,7 @@ namespace VRFPS.Combat
             {
                 var r = player.RendererOf(part.Key);
                 if (!done.Add(r) && r is SkinnedMeshRenderer) continue; // déjà habillé d'un seul tenant
-                bool worn = part.Key == PlayerBody.Part.Helmet ? player.HelmetOn : r.gameObject.activeInHierarchy;
+                bool worn = part.Key == PlayerBody.Part.Helmet || r.gameObject.activeInHierarchy;
                 if (worn) Copy(r, part.Value); // même la tête, que le joueur ne voit pas d'ordinaire sur lui
             }
             var guns = new Dictionary<WeaponView, Rigidbody>();
@@ -305,7 +305,6 @@ namespace VRFPS.Combat
             foreach (var source in new[] { player.BodySkin, player.HeadSkin })
             {
                 done.Add(source);
-                if (source == player.HeadSkin && !player.HelmetOn) continue;
                 var r = new GameObject(source.name) { layer = Layer }.AddComponent<SkinnedMeshRenderer>();
                 r.transform.SetParent(transform, false);
                 r.sharedMesh = source.sharedMesh;

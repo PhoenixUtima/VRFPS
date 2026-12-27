@@ -25,8 +25,6 @@ namespace VRFPS.Combat
         /// <summary>Drapeau et retour, devant l'abri (m).</summary>
         const float BaseAhead = 2.4f;
 
-        public static readonly Color Blue = new Color(0.16f, 0.36f, 0.95f), Red = new Color(0.9f, 0.16f, 0.12f), Gold = new Color(1f, 0.75f, 0.15f);
-
         public static MatchDirector Current { get; private set; }
 
         readonly NetworkVariable<MatchStateNet> _state = new NetworkVariable<MatchStateNet>();

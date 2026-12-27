@@ -121,21 +121,14 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
-        public IEnumerator Helmet_YesOrNo_HeadStays()
+        public IEnumerator Helmet_AlwaysWorn_WhateverWasSaved()
         {
             yield return Ready();
             var seen = ClientOnHost.GetComponent<PlayerBody>();
-            var mine = ClientOnClient.GetComponent<PlayerBody>();
-            Assert.IsTrue(seen.IsVisible(PlayerBody.Part.Helmet) && seen.IsVisible(PlayerBody.Part.Head), "casque et tête");
             ClientOnClient.GetComponent<HolsterRig>().SetPersonal(SettingId.Helmet, 0);
-            yield return WaitForConditionOrTimeOut(() => !seen.IsVisible(PlayerBody.Part.Helmet));
-            AssertOnTimeout("casque retiré, vu par l'hôte");
-            Assert.IsTrue(seen.IsVisible(PlayerBody.Part.Head), "la tête reste");
-            Assert.IsFalse(mine.RendererOf(PlayerBody.Part.Helmet).enabled, "chez soi, plus même l'ombre du casque");
-            Assert.AreEqual(ShadowCastingMode.ShadowsOnly, mine.RendererOf(PlayerBody.Part.Head).shadowCastingMode, "tête : ombre seule chez soi");
-            ClientOnClient.GetComponent<HolsterRig>().SetPersonal(SettingId.Helmet, 1);
-            yield return WaitForConditionOrTimeOut(() => seen.IsVisible(PlayerBody.Part.Helmet));
-            AssertOnTimeout("casque remis");
+            yield return WaitForConditionOrTimeOut(() => ClientOnHost.GetComponent<HolsterRig>().Personal(SettingId.Helmet) == 0);
+            yield return null; yield return null;
+            Assert.IsTrue(seen.IsVisible(PlayerBody.Part.Helmet), "un ancien réglage « sans casque » ne le retire plus");
         }
 
         [UnityTest]

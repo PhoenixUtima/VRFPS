@@ -47,9 +47,13 @@ namespace VRFPS.Net
         public Color OutfitColor = DefaultOutfit;
         /// <summary>Couleur de son équipe, par-dessus sa tenue ; null : pas d'équipe.</summary>
         public Color? TeamColor;
+        /// <summary>Brassard du camp, au bras droit ; null : aucun.</summary>
+        public Color? Armband;
+        /// <summary>Teinte du gilet et des bottes ; alpha 0 : d'origine.</summary>
+        public Color GearColor = Color.clear;
+        Color? _appliedBand;
+        Color _appliedGear;
         Color ShownColor => TeamColor ?? OutfitColor;
-        [Tooltip("Casque porté (sinon seule la tête en cagoule).")]
-        public bool HelmetOn = true;
         [Tooltip("Chez soi : corps caché, mains seules (sans effet chez les autres).")]
         public bool HandsOnly;
 
@@ -97,7 +101,7 @@ namespace VRFPS.Net
         readonly bool[] _fallback = new bool[PartCount];
         MaterialPropertyBlock _block;
         Color _appliedColor;
-        (bool owner, bool helmet, bool hidden)? _appliedLook;
+        (bool owner, bool hidden)? _appliedLook;
         static Material _outfitFallback, _gearFallback;
         static Mesh _cube;
 
@@ -114,7 +118,7 @@ namespace VRFPS.Net
         {
             if (!_bodySkin || p == Part.Backpack) return _renderers[(int)p];
             if (p == Part.Helmet) return _headSkin;
-            if (p == Part.Head || p == Part.Neck) return HelmetOn ? _headSkin : (Renderer)_renderers[(int)p];
+            if (p == Part.Head || p == Part.Neck) return _headSkin;
             return _bodySkin;
         }
         /// <summary>La pièce est rendue par une caméra (active, ni cachée ni réduite à son ombre).</summary>
@@ -143,7 +147,6 @@ namespace VRFPS.Net
             if (_holsters)
             {
                 OutfitColor = OutfitPalette.Color(_holsters.Personal(SettingId.OutfitColor));
-                HelmetOn = _holsters.Personal(SettingId.Helmet) != 0;
                 HandsOnly = _holsters.Personal(SettingId.BodyShown) != 0;
                 Figure = _holsters.Personal(SettingId.Figure);
             }
@@ -211,7 +214,7 @@ namespace VRFPS.Net
             Dims = dims;
             Wear();
             Look(owner);
-            if (_appliedColor != ShownColor) Tint();
+            if (_appliedColor != ShownColor || _appliedBand != Armband || _appliedGear != GearColor) Tint();
 
             float s = dims.Factor;
             var uniform = Vector3.one * s;
@@ -230,25 +233,24 @@ namespace VRFPS.Net
         }
 
         /// <summary>
-        /// Pièces rendues : chez soi, tête, cou et casque en ombre seule ; casque ôté (partout) ; « mains seules » chez soi :
+        /// Pièces rendues : chez soi, tête, cou et casque en ombre seule ; casque toujours porté ; « mains seules » chez soi :
         /// toutes les pièces éteintes, ombres comprises.
         /// </summary>
         void Look(bool owner)
         {
-            var look = (owner, HelmetOn, owner && HandsOnly);
+            var look = (owner, owner && HandsOnly);
             if (_appliedLook == look) return;
             _appliedLook = look;
             var self = owner ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
             _renderers[(int)Part.Helmet].shadowCastingMode = self;
             _renderers[(int)Part.Head].shadowCastingMode = self;
             _renderers[(int)Part.Neck].shadowCastingMode = self;
-            for (int i = 0; i < PartCount; i++) _renderers[i].enabled = !look.Item3;
-            _renderers[(int)Part.Helmet].enabled = !look.Item3 && HelmetOn;
+            for (int i = 0; i < PartCount; i++) _renderers[i].enabled = !look.Item2;
             if (!_bodySkin) return;
             for (int i = 0; i < PartCount; i++)
-                _renderers[i].enabled &= (Part)i == Part.Backpack || (!HelmetOn && ((Part)i == Part.Head || (Part)i == Part.Neck));
-            _bodySkin.enabled = !look.Item3;
-            _headSkin.enabled = !look.Item3 && HelmetOn;
+                _renderers[i].enabled &= (Part)i == Part.Backpack;
+            _bodySkin.enabled = !look.Item2;
+            _headSkin.enabled = !look.Item2;
             _headSkin.shadowCastingMode = self;
         }
 
@@ -412,6 +414,8 @@ namespace VRFPS.Net
         void Tint()
         {
             _appliedColor = ShownColor;
+            _appliedBand = Armband;
+            _appliedGear = GearColor;
             var outfit = Outfit ? Outfit : OutfitFallback();
             foreach (var r in _renderers)
             {
@@ -428,6 +432,8 @@ namespace VRFPS.Net
                 r.GetPropertyBlock(_block, 0);
                 if (_block.isEmpty) r.GetPropertyBlock(_block);
                 _block.SetColor("_BaseColor", ShownColor);
+                _block.SetColor("_BandColor", Armband is Color b ? new Color(b.r, b.g, b.b, 1f) : Color.clear);
+                _block.SetColor("_GearColor", r == _bodySkin ? GearColor : Color.clear);
                 r.SetPropertyBlock(_block, 0);
             }
         }

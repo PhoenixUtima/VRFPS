@@ -192,7 +192,7 @@ namespace VRFPS.Shop
             var s = DressScreen = ShopScreen.On(Dress, DressSize, Panel);
             float y = DressSize.y * 0.5f;
             s.Words(new Vector2(0f, y - 0.09f), new Vector2(0.64f, 0.11f), 0.75f, () => "TENUE", PanelKit.Accent, style: FontStyles.Bold);
-            var rows = new[] { SettingId.OutfitColor, SettingId.Helmet, SettingId.Figure };
+            var rows = new[] { SettingId.OutfitColor, SettingId.Figure };
             for (int i = 0; i < rows.Length; i++)
             {
                 var id = rows[i];

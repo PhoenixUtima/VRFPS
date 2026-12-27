@@ -103,7 +103,7 @@ namespace VRFPS.Tests
             var rifle = loadout.Inventory.Get(loadout.Inventory.FindModel(MatchDirector.FirstArm).Value);
             OpticRules.TryAttach(rifle, Optic.RedDot, WeaponCatalog.Get(MatchDirector.FirstArm).RailDefault);
             loadout.Publish();
-            Assert.IsTrue(board.Press("Rouges"));
+            Assert.IsTrue(board.Press("Veilleurs"));
             yield return new WaitForSeconds(0.4f);
             Assert.IsTrue(MatchDirector.Current.LobbyFind(PlayerAvatar.Local.NetworkObjectId, out var me) && me.Side == 1 && me.Host);
 
@@ -149,7 +149,7 @@ namespace VRFPS.Tests
         {
             yield return Open(MatchMode.Survival, 2);
             yield return new WaitForSeconds(0.5f);
-            Assert.IsFalse(UnityEngine.Object.FindAnyObjectByType<LobbyBoard>().Press("Rouges"), "pas d'équipe à choisir");
+            Assert.IsFalse(UnityEngine.Object.FindAnyObjectByType<LobbyBoard>().Press("Veilleurs"), "pas d'équipe à choisir");
             MatchDirector.Current.Launch();
             yield return Wait(() => MatchDirector.Active, 60f, "manche ouverte");
             yield return new WaitForSeconds(0.5f);

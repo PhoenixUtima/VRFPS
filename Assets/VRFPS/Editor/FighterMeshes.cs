@@ -61,6 +61,7 @@ namespace VRFPS.EditorTools
             m.SetTexture("_BaseMap", Photo(n, "A"));
             m.SetTexture("_BumpMap", Photo(n, "N"));
             m.SetTexture("_MetallicGlossMap", Photo(n, "M"));
+            m.SetTexture("_BandMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{ProceduralTextures.Dir}/Fighter{n}_B.png")); // la tête n'en a pas
             m.SetFloat("_BumpScale", 1f);
             m.EnableKeyword("_NORMALMAP");
             EditorUtility.SetDirty(m);

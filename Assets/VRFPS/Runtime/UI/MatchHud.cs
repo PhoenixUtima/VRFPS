@@ -79,7 +79,7 @@ namespace VRFPS.UI
         }
 
         static string Team(MatchStateNet s, byte side) =>
-            s.Opposition == Opposition.PlayersVsBots ? (side == 0 ? "Joueurs" : "Bots") : side == 0 ? "Bleus" : "Rouges";
+            s.Opposition == Opposition.PlayersVsBots ? (side == 0 ? "Joueurs" : "Bots") : Camps.Names[side == 0 ? 0 : 1];
 
         int Standing(byte side)
         {

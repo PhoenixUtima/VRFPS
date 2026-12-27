@@ -89,11 +89,28 @@ namespace VRFPS.Tests
             Assert.AreEqual(7, bad.Get(SettingId.OutfitColor));
         }
 
+        /// <summary>Garde : brassard noir ; Veilleurs : ocre. Jamais de brassard rouge, à cause de l'histoire réelle.</summary>
+        [Test]
+        public void Camps_HaveTheirArmband_NeverRed()
+        {
+            CollectionAssert.AreEqual(new[] { "Garde", "Veilleurs" }, Camps.Names);
+            Assert.Less(Camps.Armband(Camps.Garde).maxColorComponent, 0.05f, "noir");
+            foreach (byte side in new[] { Camps.Garde, Camps.Veilleurs })
+            {
+                foreach (var c in new[] { Camps.Armband(side), Camps.Sign(side), Camps.Outfit(side, 0), Camps.Outfit(side, 2) })
+                {
+                    Color.RGBToHSV(c, out float hue, out float strong, out float light);
+                    Assert.IsFalse(strong > 0.4f && light > 0.2f && (hue < 0.055f || hue > 0.93f), "rouge : " + c);
+                }
+                Assert.AreNotEqual(Camps.Outfit(side, 0), Camps.Outfit(side, 2), "deux tenues par camp");
+            }
+        }
+
         [Test]
         public void JoueurPage_ListsTheAppearanceSettings()
         {
             CollectionAssert.AreEqual(new[] { SettingId.LeftHanded, SettingId.ChestHeight, SettingId.ChestDistance, SettingId.ChestReach,
-                SettingId.OutfitColor, SettingId.Helmet, SettingId.BodyShown }, TabletMenuModel.RowsOf(MenuPage.Joueur));
+                SettingId.OutfitColor, SettingId.BodyShown }, TabletMenuModel.RowsOf(MenuPage.Joueur));
             var m = new TabletMenuModel(false); // invité : réglages personnels quand même
             m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Joueur), SessionValues.Defaults, out _, out _);
             Assert.IsTrue(m.Press(new TabletButton(TabletButtonKind.Plus, 4), SessionValues.Defaults, out var id, out var value));
