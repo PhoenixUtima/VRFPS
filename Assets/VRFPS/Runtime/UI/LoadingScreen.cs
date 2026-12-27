@@ -61,7 +61,7 @@ namespace VRFPS.UI
         static int s_film = -1, s_tip = -1;
         AudioSource _bed, _hit;
         float _bedVolume;
-        bool _skip, _closing, _menu, _plain, _headset;
+        bool _starting, _skip, _closing, _menu, _plain, _headset;
         Quaternion _facing;
         bool _faced;
 
@@ -200,7 +200,7 @@ namespace VRFPS.UI
             _bed = Source(film == 2 ? SoundId.NightLoop : SoundId.WindLoop, true, 0.16f, 0f);
             _hit = Source(film == 1 ? SoundId.JetPass : SoundId.DistantBattle, false, film == 1 ? 0.4f : 0.3f, film == 1 ? 0.2f : 1.2f);
         }
-        float _hitVolume;
+        float _hitVolume, _loud = 1f;
 
         // ---------- Passage d'une partie jouée ----------
 
@@ -315,13 +315,20 @@ namespace VRFPS.UI
         {
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             _since += dt;
-            if (_closing) _target = 0f;
+            if (_closing && !_starting && !_headset && !_menu && Desktop.Preferences.Film)
+            {
+                _starting = true;
+                CameraStart.Play(() => { if (this) Destroy(gameObject); });
+            }
+            if (_starting) { _alpha = Mathf.Max(_alpha, 0.02f); _target = _alpha; }
+            else if (_closing) _target = 0f;
             _alpha = Mathf.MoveTowards(_alpha, _menu && !_closing ? 1f : _target, dt / (_target > _alpha ? FadeIn : FadeOut));
-            if (_closing && _alpha <= 0f) { Destroy(gameObject); return; }
+            if (_closing && !_starting && _alpha <= 0f) { Destroy(gameObject); return; }
             if (_since > 1f && (Pressed(Keyboard.current?.anyKey) || Pressed(Mouse.current?.leftButton) || Pressed(Touchscreen.current?.primaryTouch.press))) _skip = true;
             _shown = Mathf.MoveTowards(_shown, _progress, dt * 0.6f);
-            if (_bed) _bed.volume = _bedVolume * _alpha * Sfx.MasterVolume;
-            if (_hit) _hit.volume = _hitVolume * _alpha * Sfx.MasterVolume;
+            if (_starting) _loud = Mathf.MoveTowards(_loud, 0f, dt / 0.15f);
+            if (_bed) _bed.volume = _loud * _bedVolume * _alpha * Sfx.MasterVolume;
+            if (_hit) _hit.volume = _loud * _hitVolume * _alpha * Sfx.MasterVolume;
             var eye = Camera.main;
             _frame.gameObject.SetActive(eye);
             if (!eye) return;
@@ -390,7 +397,7 @@ namespace VRFPS.UI
         void Paint()
         {
             // Le noir vient d'abord et part en dernier ; l'image passe en fondu par-dessus.
-            float cover = _closing ? _alpha : Mathf.Clamp01(_alpha * 2f), over = _closing ? _alpha * _alpha : Mathf.Clamp01(_alpha * 2f - 1f);
+            float cover = _closing && !_starting ? _alpha : Mathf.Clamp01(_alpha * 2f), over = _closing && !_starting ? _alpha * _alpha : Mathf.Clamp01(_alpha * 2f - 1f);
             Set(_black, Color.black, cover);
             bool words = !_menu && !_plain;
             if (words && _tape != null) _seen = Mathf.MoveTowards(_seen, 1f, Time.unscaledDeltaTime / 0.6f);
