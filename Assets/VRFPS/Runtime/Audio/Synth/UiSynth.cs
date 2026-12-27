@@ -40,6 +40,19 @@ namespace VRFPS.Audio.Synth
             Dsp.AddNoise(b, 0, 0.002, t => Dsp.Decay(t, 0.0003), r, 0.3f, Biquad.BandPass(4000, 1));
         }
 
+        /// <summary>Souffle de bande : bruit autour de 3 kHz qui s'éteint en 0,2 s, haché par trois petits accrocs graves.</summary>
+        public static void Tape(float[] b, Rng r)
+        {
+            var bp = Biquad.BandPass(3100, 0.7);
+            for (int i = 0; i < b.Length; i++)
+            {
+                double t = i * (double)Dsp.Dt;
+                float beat = t % 0.055 < 0.012 ? 0.45f : 1f;
+                b[i] += bp.Process(r.Signed()) * Dsp.AttackDecay(t, 0.006, 0.06) * beat * 0.8f;
+            }
+            for (int n = 0; n < 3; n++) Dsp.AddNoise(b, Dsp.Index(n * 0.055), 0.006, t => Dsp.Decay(t, 0.0012), r, 0.35f, Biquad.BandPass(900, 1));
+        }
+
         /// <summary>Note douce : fondamental + 2e harmonique (0,25) + 3e (0,08), attaque 4 ms, décroissance exponentielle.</summary>
         static void Note(float[] b, double t0, double hz, double tau, float gain)
         {

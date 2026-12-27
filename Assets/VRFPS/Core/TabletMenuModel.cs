@@ -2,11 +2,11 @@ using System.Collections.Generic;
 
 namespace VRFPS.Core
 {
-    public enum MenuPage : byte { Partie, Munitions, Objets, Joueur, Equipement, Armes }
+    public enum MenuPage : byte { Partie, Munitions, Objets, Joueur, Equipement, Armes, Reglages }
 
-    public enum TabletButtonKind : byte { Tab, Minus, Plus, Close, Recall, Recalibrate, Leave, Home }
+    public enum TabletButtonKind : byte { Tab, Minus, Plus, Close, Recall, Recalibrate, Leave, Keys, KeysBack, KeysReset, Bind }
 
-    /// <summary>Bouton de la tablette. <see cref="Index"/> : page pour un onglet, rang de la ligne pour − et +.</summary>
+    /// <summary>Bouton de la tablette. <see cref="Index"/> : page pour un onglet, rang de la ligne pour − et +, commande (<see cref="GameKey"/>) pour Bind.</summary>
     public readonly struct TabletButton
     {
         public TabletButtonKind Kind { get; }
@@ -56,7 +56,7 @@ namespace VRFPS.Core
     /// <summary>Pages, lignes et effet des boutons du menu ≡, sans rien d'Unity : la tablette ne fait qu'afficher et toucher.</summary>
     public sealed class TabletMenuModel
     {
-        public const int PageCount = 6;
+        public const int PageCount = 7;
 
         static readonly SettingId[][] PageRows =
         {
@@ -68,16 +68,16 @@ namespace VRFPS.Core
             new[] { SettingId.ThighHeight, SettingId.ThighSide, SettingId.ThighReach,
                 SettingId.BeltHeight, SettingId.BeltSide, SettingId.BeltReach, SettingId.Figure },
             new SettingId[0], // Armes : une ligne par arme au sol (Weapons)
+            new SettingId[0], // Réglages : ceux de cette machine (MachineRules)
         };
 
-        public static readonly string[] PageNames = { "Partie", "Munitions", "Objets", "Joueur", "Équipement", "Armes" };
+        public static readonly string[] PageNames = { "Partie", "Munitions", "Objets", "Joueur", "Équipement", "Armes", "Réglages" };
+        /// <summary>Ordre de la liste : « Armes », qui n'existe qu'en créatif, à la fin pour ne pas laisser de trou.</summary>
+        public static readonly MenuPage[] Order = { MenuPage.Partie, MenuPage.Munitions, MenuPage.Objets, MenuPage.Joueur, MenuPage.Equipement, MenuPage.Reglages, MenuPage.Armes };
 
         /// <summary>Hôte : change les réglages de la partie. Les réglages personnels se changent toujours.</summary>
         public bool CanEdit { get; set; }
         public MenuPage Page { get; private set; }
-        /// <summary>Écran de départ : un gros bouton par page. <see cref="Page"/> garde alors la dernière page vue.</summary>
-        public bool AtHome { get; private set; }
-        public void ShowHome() => AtHome = true;
         public bool CloseRequested { get; private set; }
 
         /// <summary>Partie en créatif : la page « Armes » (rappel) existe.</summary>
@@ -90,15 +90,15 @@ namespace VRFPS.Core
         public bool PageVisible(MenuPage page) => page != MenuPage.Armes || Creative;
 
         /// <summary>Bouton « Recalibrer la taille » (une action, pas un réglage) : page Joueur, avec les réglages du corps.</summary>
-        public bool RecalibrateShown => !AtHome && Page == MenuPage.Joueur;
+        public bool RecalibrateShown => Page == MenuPage.Joueur && !KeysShown;
         public const string RecalibrateLabel = "Recalibrer la taille";
 
         /// <summary>La partie met les bots aux places vides : le réglage ne fait que les compter.</summary>
         public bool BotsFixed { get; set; }
 
-        /// <summary>On peut revenir au menu de démarrage : bouton de l'écran de départ et de la page Partie, en deux appuis.</summary>
+        /// <summary>On peut revenir au menu de démarrage : en deux appuis.</summary>
         public bool CanLeave { get; set; }
-        public bool LeaveShown => (AtHome || Page == MenuPage.Partie) && CanLeave;
+        public bool LeaveShown => CanLeave && !KeysShown;
         bool _leaveAsked;
         public string LeaveLabel => _leaveAsked ? (CanEdit ? "Fermer la partie ?" : "Quitter ?") : "Retour au menu";
 
@@ -108,6 +108,35 @@ namespace VRFPS.Core
             bool sure = _leaveAsked && LeaveShown;
             _leaveAsked = !sure && LeaveShown;
             return sure;
+        }
+
+        // ---------- Réglages de cette machine ----------
+
+        public MenuChoices Choices { get; set; } = MenuChoices.Default;
+        /// <summary>Téléphone ; casque ; sinon écran et clavier.</summary>
+        public bool Touch { get; set; }
+        public bool InHeadset { get; set; }
+
+        /// <summary>Bouton « Touches » (« Boutons » au téléphone) de la page Réglages ; rien à y changer au casque.</summary>
+        public bool KeysOffered => Page == MenuPage.Reglages && !InHeadset && !KeysShown;
+        public string KeysLabel => Touch ? "Déplacer les boutons" : "Changer les touches";
+        /// <summary>La page des touches prend toute la place.</summary>
+        public bool KeysShown { get; private set; }
+        /// <summary>Commande dont on attend la nouvelle touche ; −1 : aucune.</summary>
+        public int Listening { get; private set; } = -1;
+        public void StopListening() => Listening = -1;
+        public void ShowKeys(bool shown) { KeysShown = shown && Page == MenuPage.Reglages && !Touch && !InHeadset; Listening = -1; }
+
+        /// <summary>− ou + de la page Réglages. Vrai : ces choix sont à garder et à appliquer.</summary>
+        public bool PressChoice(TabletButton b)
+        {
+            if (Page != MenuPage.Reglages || KeysShown || b.Kind != TabletButtonKind.Minus && b.Kind != TabletButtonKind.Plus) return false;
+            var rows = MachineRules.Rows(Touch, InHeadset);
+            if (b.Index < 0 || b.Index >= rows.Count) return false;
+            var next = MachineRules.Step(rows[b.Index], Choices, b.Kind == TabletButtonKind.Plus ? 1 : -1);
+            if (next.Equals(Choices)) return false;
+            Choices = next;
+            return true;
         }
 
         /// <summary>Page devenue invisible (repassé en réel) : retour à la première.</summary>
@@ -147,6 +176,13 @@ namespace VRFPS.Core
                 }
                 return weapons;
             }
+            if (Page == MenuPage.Reglages)
+            {
+                var own = MachineRules.Rows(Touch, InHeadset);
+                var lines = new MenuRow[own.Count];
+                for (int i = 0; i < lines.Length; i++) lines[i] = new MenuRow(default, MachineRules.Label(own[i]), MachineRules.Format(own[i], Choices), true, "");
+                return lines;
+            }
             var ids = RowsOf(Page);
             var rows = new MenuRow[ids.Count];
             for (int i = 0; i < ids.Count; i++)
@@ -170,11 +206,20 @@ namespace VRFPS.Core
                     if (b.Index >= 0 && b.Index < PageCount && PageVisible((MenuPage)b.Index))
                     {
                         Page = (MenuPage)b.Index;
-                        AtHome = false;
+                        ShowKeys(false);
                     }
                     return false;
-                case TabletButtonKind.Home:
-                    AtHome = true;
+                case TabletButtonKind.Keys:
+                    if (KeysOffered) ShowKeys(true);
+                    return false;
+                case TabletButtonKind.KeysBack:
+                    ShowKeys(false);
+                    return false;
+                case TabletButtonKind.KeysReset:
+                    Listening = -1; // les touches d'origine : au jeu de les remettre
+                    return false;
+                case TabletButtonKind.Bind:
+                    if (KeysShown && b.Index >= 0 && b.Index < KeyChoices.Count) Listening = b.Index;
                     return false;
                 case TabletButtonKind.Close:
                     CloseRequested = true;
@@ -194,6 +239,10 @@ namespace VRFPS.Core
         }
 
         /// <summary>Le menu est rouvert : la demande de fermeture est oubliée.</summary>
-        public void ResetClose() => CloseRequested = _leaveAsked = false;
+        public void ResetClose()
+        {
+            CloseRequested = _leaveAsked = false;
+            ShowKeys(false);
+        }
     }
 }

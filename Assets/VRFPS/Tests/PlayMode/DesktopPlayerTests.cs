@@ -1259,6 +1259,36 @@ namespace VRFPS.Tests
             yield return Wait(() => !tablet.Tablet.gameObject.activeSelf, 1f, "puis elle disparaît");
         }
 
+        /// <summary>Changer une touche sans quitter la partie : la même page, les mêmes touches qu'à l'accueil.</summary>
+        [UnityTest]
+        public IEnumerator Menu_ChangesAKey_InGame()
+        {
+            var tablet = PlayerAvatar.Local.GetComponent<VRFPS.Player.MenuHands>();
+            int was = KeyMap.Now[GameKey.Reload], other = (int)UnityEngine.InputSystem.Key.F7;
+            try
+            {
+                _p.Menu();
+                yield return new WaitForSeconds(0.3f);
+                void Click(TabletButtonKind kind, int i) => FlatMenu.Current.Click(tablet.Tablet.ButtonCenter(new TabletButton(kind, i)));
+                Click(TabletButtonKind.Tab, (int)MenuPage.Reglages);
+                Click(TabletButtonKind.Keys, 0);
+                Assert.IsTrue(tablet.Tablet.Model.KeysShown);
+                Click(TabletButtonKind.Bind, (int)GameKey.Reload);
+                Assert.IsTrue(tablet.Tablet.Hear(other, null));
+                Assert.AreEqual(other, KeyMap.Now[GameKey.Reload]);
+                Click(TabletButtonKind.Bind, (int)GameKey.Reload);
+                FlatMenu.Current.Back();
+                Assert.AreEqual(-1, tablet.Tablet.Model.Listening, "Échap renonce d'abord");
+                Assert.IsTrue(FlatMenu.IsOpen && tablet.Tablet.Model.KeysShown);
+                Assert.AreEqual(other, KeyMap.Now[GameKey.Reload]);
+                FlatMenu.Current.Back();
+                Assert.IsTrue(FlatMenu.IsOpen && !tablet.Tablet.Model.KeysShown, "puis quitte la page");
+                FlatMenu.Current.Back();
+                Assert.IsFalse(FlatMenu.IsOpen, "puis ferme");
+            }
+            finally { KeyMap.Set(GameKey.Reload, was); }
+        }
+
         /// <summary>Le menu grandit au lieu d'apparaître d'un coup ; ses boutons répondent déjà.</summary>
         [UnityTest]
         public IEnumerator Menu_Grows_InsteadOfAppearingAtOnce()

@@ -4,24 +4,25 @@ using TMPro;
 using UnityEngine;
 using VRFPS.Audio;
 using VRFPS.Core;
+using VRFPS.Desktop;
 using VRFPS.Range;
 using VRFPS.Session;
 
 namespace VRFPS.UI
 {
     /// <summary>
-    /// Tablette du menu ≡ : écran plat construit par code (quads + TextMeshPro), fixe dans le monde, touché au doigt.
+    /// Menu ≡ de la partie, façon caméscope : la liste des pages à gauche, leurs réglages à droite, la date et la pile en haut. Fixe dans le monde
+    /// au casque, visé au laser ; à plat devant l'image au clavier et au téléphone (<see cref="FlatMenu"/>).
     /// Repère local : x à droite, y en haut, écran dans le plan z = 0, joueur du côté −z (avant = du joueur vers l'écran).
-    /// S'ouvre sur un écran de départ, un gros bouton par page ; la page grandit depuis son bouton et y retourne.
-    /// L'étape 7 réutilise <see cref="TryPressAt"/> pour le laser et les tablettes de poste.
     /// </summary>
     public class MenuTablet : MonoBehaviour
     {
-        public const float Width = 0.36f, Height = 0.24f;
+        public const float Width = 0.42f, Height = 0.24f;
         const int MaxRows = 7;
-        const float RowTop = 0.058f, RowStep = 0.025f, TabY = 0.095f, HintY = -0.110f;
-        /// <summary>Bouton « Recalibrer la taille » à droite de la ligne de consigne (page Joueur, sous la 7e ligne sans la toucher), consigne réduite à gauche.</summary>
-        const float RecalX = 0.104f, RecalY = -0.104f, RecalWidth = 0.132f, HintRecalX = -0.07f, HintRecalWidth = 0.20f;
+        const float RowTop = 0.057f, RowStep = 0.0215f, ListTop = 0.066f, ListStep = 0.0245f, ListX = -0.134f, ListWidth = 0.128f;
+        const float FootY = -0.1045f, HintY = -0.0885f, TopY = 0.106f;
+        const int KeyRows = (KeyChoices.Count + 1) / 2;
+        const float KeysTop = 0.080f, KeysStep = 0.0109f;
         const float HoverDistance = 0.03f;
         /// <summary>Sur un écran : part de sa hauteur occupée, et décalage devant sa surface (m).</summary>
         const float DockFill = 0.96f, DockOffset = 0.006f;
@@ -43,57 +44,57 @@ namespace VRFPS.UI
         public event Action<int> RecallPressed;
         /// <summary>« Recalibrer la taille » touché (page Joueur) : vrai si la taille a été remesurée.</summary>
         public Func<bool> RecalibratePressed;
-        /// <summary>« Retour au menu » confirmé (page Partie).</summary>
+        /// <summary>« Retour au menu » confirmé.</summary>
         public event Action LeavePressed;
-        /// <summary>Ligne de la page Partie : le code à donner, ou ce qui empêche d'ouvrir la partie.</summary>
+        /// <summary>Une case de la liste vient de grésiller (petite vibration au casque).</summary>
+        public event Action Crackled;
+        /// <summary>Le code à donner, ou ce qui empêche d'ouvrir la partie.</summary>
         public Func<string> Status = () => "";
-        /// <summary>Page « Armes » : distances relues à ce rythme (s).</summary>
+        /// <summary>Page « Armes » : distances relues à ce rythme (s) ; réglages de la machine aussi (F11 change la fenêtre).</summary>
         const float WeaponsRefresh = 0.25f;
 
         public bool IsOpen { get; private set; }
         /// <summary>La fenêtre grandit devant soi, dépasse à peine sa taille et se pose ; elle repart plus vite (s).</summary>
         public const float OpenSeconds = 0.45f, CloseSeconds = 0.22f;
-        /// <summary>Tout ce qui se voit. Seul lui grandit : les boutons, eux, sont tout de suite à leur place.</summary>
+        /// <summary>Tout ce qui se voit. Seul lui grandit ou saute : les boutons, eux, sont tout de suite à leur place.</summary>
         Transform _window;
         float _shownPart;
         public string HintText => _hint ? _hint.text : "";
 
-        /// <summary>D'un bouton de l'écran de départ à sa page, et retour (s).</summary>
-        public const float ZoomSeconds = 0.38f;
-        /// <summary>Part du trajet où l'on voit encore ce que l'on quitte ; taille de la page dans son bouton ; approche de l'écran de départ.</summary>
-        const float LeavePart = 0.35f, CardPart = 0.30f, HomeZoom = 1.08f;
-        /// <summary>Écran de départ, page, et ce qui n'arrive qu'à la fin du trajet (consigne, code, « Retour au menu »).</summary>
-        Transform _home, _sheet, _late;
-        float _zoom = 1f;
-        bool _shownHome = true;
-        TextMeshPro _title;
-        Renderer _titlePicto, _mark, _band;
-
         sealed class Hit
         {
-            /// <summary>Se touche : à sa place finale, même pendant le trajet.</summary>
+            /// <summary>Se touche.</summary>
             public bool Live;
-            public Renderer Picto;
             public TabletButton Button;
             public Vector2 Center, Size;
             public Renderer Quad;
             public TextMeshPro Text;
+            /// <summary>Case sans cadre, écrite comme sur la bande : la liste et le bas de l'image.</summary>
+            public TapeText Tape;
         }
 
         readonly List<Hit> _hits = new List<Hit>();
         readonly List<Material> _owned = new List<Material>();
         readonly TextMeshPro[] _labels = new TextMeshPro[MaxRows], _values = new TextMeshPro[MaxRows];
         readonly GameObject[] _rowRoots = new GameObject[MaxRows];
+        readonly List<Renderer> _marks = new List<Renderer>();
+        readonly List<Color> _markColors = new List<Color>();
+        /// <summary>Liste et réglages ; page des touches ; ce qui montre la case choisie.</summary>
+        Transform _main, _keys, _chosen;
+        TapeText _title, _date, _live, _goesOn, _keysTitle;
+        readonly Renderer[] _cells = new Renderer[4];
         TextMeshPro _hint, _status;
         string _shownStatus = "";
         Material _material;
         SessionValues _shown;
         float _shownDarkness = -1f;
-        bool _shownCanEdit, _shownCreative, _built;
+        bool _shownCanEdit, _shownCreative, _shownTape, _built;
         float _nextWeapons;
         MenuPage _shownPage;
-        int _hover = -1;
+        int _hover = -1, _bent = -1, _second = -1;
+        bool _jumped;
         Renderer _back;
+        TapeCrackle _crackle;
 
         public static MenuTablet Create(string name, Material material = null)
         {
@@ -117,6 +118,9 @@ namespace VRFPS.UI
         public Material Material => _material;
         /// <summary>Point visé au laser sur la tablette (affichée sur un écran), ou null : son bouton s'éclaire.</summary>
         public Vector3? LaserPoint;
+
+        /// <summary>« Rendu caméra » : sans lui, ni franges, ni grésillement, ni saut.</summary>
+        bool Tape => HudEye.Centered ? Preferences.Film : Values().Get(SettingId.Immersion) > 0;
 
         public void OpenAt(Pose pose)
         {
@@ -143,21 +147,22 @@ namespace VRFPS.UI
         void Appear()
         {
             Model.ResetClose();
-            Model.ShowHome();
-            _shownHome = true;
-            _zoom = 1f;
+            Model.Touch = TouchControls.Wanted;
+            Model.InHeadset = !HudEye.Centered;
             IsOpen = true;
+            _crackle ??= new TapeCrackle(Environment.TickCount);
+            _crackle.Opened(Time.unscaledTime);
             gameObject.SetActive(true);
             _shownPart = Application.isPlaying ? 0f : 1f; // captures de l'éditeur : tout de suite entière
             Grow(0f);
             Refresh();
-            Zoom(0f);
         }
 
         public void Close()
         {
             IsOpen = false;
             LaserPoint = null;
+            Model.ShowKeys(false);
             // Sur un écran, le score reprend la place tout de suite.
             if (DockedOn || !Application.isPlaying) gameObject.SetActive(false);
             Undock();
@@ -170,34 +175,6 @@ namespace VRFPS.UI
             float size = IsOpen ? 1f + 2.1f * u * u * u + 1.1f * u * u : _shownPart * _shownPart * (3f - 2f * _shownPart);
             _window.localScale = Vector3.one * Mathf.Max(0.001f, size);
             if (!IsOpen && _shownPart <= 0f) gameObject.SetActive(false);
-        }
-
-        static Vector2 CardCenter(int page) => new Vector2(-0.112f + page % 3 * 0.112f, 0.036f - page / 3 * 0.080f);
-
-        /// <summary>On plonge dans le bouton touché, d'où sort la page ; au retour, elle y rentre.</summary>
-        void Zoom(float dt)
-        {
-            _zoom = Mathf.MoveTowards(_zoom, 1f, dt / ZoomSeconds);
-            bool leaving = _zoom < LeavePart;
-            float part = leaving ? _zoom / LeavePart : (_zoom - LeavePart) / (1f - LeavePart);
-            bool home = leaving != Model.AtHome;
-            float near = leaving ? part * part : 1f - (1f - part) * (1f - part) * (1f - part); // part vite, se pose doucement
-            Vector3 card = CardCenter((int)Model.Page);
-            if (home)
-            {
-                float s = Mathf.Lerp(HomeZoom, 1f, leaving ? 1f - near : near);
-                _home.localScale = Vector3.one * s;
-                _home.localPosition = card * (1f - s);
-            }
-            else
-            {
-                float open = leaving ? 1f - near : near;
-                _sheet.localScale = Vector3.one * Mathf.Lerp(CardPart, 1f, open);
-                _sheet.localPosition = card * (1f - open);
-            }
-            _home.gameObject.SetActive(home);
-            _sheet.gameObject.SetActive(!home);
-            _late.gameObject.SetActive(_zoom >= 1f);
         }
 
         void Undock()
@@ -213,12 +190,42 @@ namespace VRFPS.UI
         {
             Grow(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
             if (!IsOpen) return;
-            if (_zoom < 1f) Zoom(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
             var v = Values();
             float d = Shader.GetGlobalFloat(TimeOfDay.DarknessId);
-            bool weapons = Model.Page == MenuPage.Armes && Time.unscaledTime >= _nextWeapons;
-            if (v != _shown || Model.CanEdit != _shownCanEdit || Model.Page != _shownPage || Model.AtHome != _shownHome || d != _shownDarkness
-                || Creative() != _shownCreative || weapons || Status() != _shownStatus) Refresh();
+            bool again = (Model.Page == MenuPage.Armes || Model.Page == MenuPage.Reglages) && Time.unscaledTime >= _nextWeapons;
+            if (v != _shown || Model.CanEdit != _shownCanEdit || Model.Page != _shownPage || d != _shownDarkness
+                || Creative() != _shownCreative || again || Status() != _shownStatus || Tape != _shownTape) Refresh();
+            Clock();
+            Shiver();
+        }
+
+        /// <summary>Date et heure de la caméra ; la pile est celle de l'appareil, pleine s'il n'en a pas.</summary>
+        void Clock()
+        {
+            var now = DateTime.Now;
+            if (now.Second == _second) return;
+            _second = now.Second;
+            _date.Write(now.ToString("yyyy-MM-dd  HH:mm:ss") + "\nCAM 07   VRFPS");
+            float charge = SystemInfo.batteryLevel;
+            int full = charge < 0f ? _cells.Length : Mathf.Clamp(Mathf.CeilToInt(charge * _cells.Length), 1, _cells.Length);
+            for (int i = 0; i < _cells.Length; i++) _cells[i].enabled = i < full;
+        }
+
+        /// <summary>La case survolée grésille un instant ; à plat, l'image du menu saute, rarement. Rien de ce qui se clique ne bouge.</summary>
+        void Shiver()
+        {
+            float now = Time.unscaledTime, power = _shownTape && _bent >= 0 ? _crackle.Power(now) : 0f;
+            if (_bent >= 0)
+            {
+                _hits[_bent].Tape.Bend(power, _crackle.Step(now), Flat ? 1f : 0.5f);
+                if (power <= 0f) _bent = -1;
+            }
+            bool jump = Flat && _shownTape && _crackle.Jumping(now);
+            if (jump == _jumped) return;
+            _jumped = jump;
+            _window.localPosition = jump ? new Vector3(0.0022f, -0.0012f, 0f) : Vector3.zero;
+            foreach (var h in _hits)
+                if (h.Tape != null && h.Live) h.Tape.Bend(jump ? 0.5f : 0f, 1, 1f);
         }
 
         /// <summary>Bouton sous ce point (projeté sur l'écran) ; <paramref name="depth"/> : distance signée au plan, positive côté joueur.</summary>
@@ -259,31 +266,45 @@ namespace VRFPS.UI
         {
             if (IsOpen) Refresh(); // armes au sol et mode à jour avant de viser un bouton
             if (!TryHit(world, out var b, out _)) return false;
+            _crackle.Clicked(Time.unscaledTime);
             var v = Values();
-            if (b.Kind == TabletButtonKind.Recall)
+            switch (b.Kind)
             {
-                bool ok = Model.RecallEnabled(b.Index);
-                Sfx.Play2D(ok ? SoundId.MenuSelect : SoundId.MenuDenied);
-                if (ok) RecallPressed?.Invoke(b.Index);
-                Refresh();
-                return true;
+                case TabletButtonKind.Recall:
+                    bool ok = Model.RecallEnabled(b.Index);
+                    Sfx.Play2D(ok ? SoundId.MenuSelect : SoundId.MenuDenied);
+                    if (ok) RecallPressed?.Invoke(b.Index);
+                    Refresh();
+                    return true;
+                case TabletButtonKind.Recalibrate:
+                    bool done = Model.RecalibrateShown && RecalibratePressed != null && RecalibratePressed();
+                    Sfx.Play2D(done ? SoundId.MenuSelect : SoundId.MenuDenied);
+                    Refresh();
+                    return true;
+                case TabletButtonKind.Leave:
+                    Sfx.Play2D(SoundId.MenuSelect);
+                    if (Model.PressLeave()) LeavePressed?.Invoke();
+                    Refresh();
+                    return true;
+                case TabletButtonKind.Keys when Model.Touch: // au téléphone : les boutons, à leur vraie place
+                    Sfx.Play2D(SoundId.MenuSelect);
+                    Model.Press(new TabletButton(TabletButtonKind.Close, 0), v, out _, out _);
+                    TouchEditor.Begin();
+                    return true;
+                case TabletButtonKind.KeysReset:
+                    KeyMap.Reset();
+                    break;
             }
-            if (b.Kind == TabletButtonKind.Recalibrate)
+            bool row = b.Kind == TabletButtonKind.Minus || b.Kind == TabletButtonKind.Plus;
+            if (row && Model.Page == MenuPage.Reglages)
             {
-                bool done = Model.RecalibrateShown && RecalibratePressed != null && RecalibratePressed();
-                Sfx.Play2D(done ? SoundId.MenuSelect : SoundId.MenuDenied);
-                Refresh();
-                return true;
-            }
-            if (b.Kind == TabletButtonKind.Leave)
-            {
-                Sfx.Play2D(SoundId.MenuSelect);
-                if (Model.PressLeave()) LeavePressed?.Invoke();
+                bool changed = Model.PressChoice(b);
+                if (changed) Preferences.Save(Model.Choices);
+                Sfx.Play2D(changed ? SoundId.MenuSelect : SoundId.MenuDenied);
                 Refresh();
                 return true;
             }
             bool request = Model.Press(b, v, out var id, out var value);
-            bool row = b.Kind == TabletButtonKind.Minus || b.Kind == TabletButtonKind.Plus;
             Sfx.Play2D(row && !request ? SoundId.MenuDenied : SoundId.MenuSelect);
             if (request)
             {
@@ -294,7 +315,26 @@ namespace VRFPS.UI
             return true;
         }
 
-        /// <summary>Surligne le bord du bouton le plus proche d'un doigt (moins de 3 cm de l'écran).</summary>
+        /// <summary>
+        /// Page des touches, une commande attend la sienne : ce qu'on vient d'enfoncer est pour elle ; 0 : on y renonce. Un clic sur un autre
+        /// bouton de la page reste un clic : faux, rien n'a servi.
+        /// </summary>
+        public bool Hear(int code, Vector3? pointed)
+        {
+            if (Model.Listening < 0) return false;
+            if (code == KeyMap.MouseBase && pointed.HasValue && TryHit(pointed.Value, out var b, out _)
+                && !(b.Kind == TabletButtonKind.Bind && b.Index == Model.Listening)) return false;
+            if (code != 0)
+            {
+                KeyMap.Set((GameKey)Model.Listening, code);
+                Sfx.Play2D(SoundId.MenuSelect);
+            }
+            Model.StopListening();
+            Refresh();
+            return true;
+        }
+
+        /// <summary>Éclaire le bouton le plus proche d'un doigt (moins de 3 cm de l'écran) ou visé ; une case de la liste grésille.</summary>
         public void Hover(Vector3? fingerA, Vector3? fingerB)
         {
             int best = -1;
@@ -309,7 +349,24 @@ namespace VRFPS.UI
             }
             if (best == _hover) return;
             _hover = best;
-            for (int i = 0; i < _hits.Count; i++) SetGlow(_hits[i].Quad, i == _hover ? 1f : 0.35f);
+            for (int i = 0; i < _hits.Count; i++) Glow(i);
+            if (best < 0 || _hits[best].Tape == null || !_shownTape || !_crackle.Enter(Time.unscaledTime)) return;
+            if (_bent >= 0) _hits[_bent].Tape.Bend(0f, 0, 1f);
+            _bent = best;
+            Sfx.Play2D(SoundId.MenuTape, Flat ? 1f : 0.6f);
+            Crackled?.Invoke();
+        }
+
+        void Glow(int i)
+        {
+            var m = _hits[i].Quad.sharedMaterial;
+            if (!m) return;
+            if (_hits[i].Tape != null) m.SetColor(PanelKit.ColorId, new Color(PanelKit.TextOn.r, PanelKit.TextOn.g, PanelKit.TextOn.b, i == _hover ? 0.09f : 0f));
+            else
+            {
+                m.SetFloat(PanelKit.GlowId, i == _hover ? 1f : 0.3f);
+                m.SetColor(PanelKit.EdgeColorId, i == _hover ? PanelKit.Accent : PanelKit.TextOn);
+            }
         }
 
         public string RowValueText(int row) => row >= 0 && row < MaxRows && _values[row] ? _values[row].text : "";
@@ -320,152 +377,179 @@ namespace VRFPS.UI
             var v = Values();
             _shown = v;
             _shownCanEdit = Model.CanEdit;
+            _shownTape = Tape;
             Model.Creative = _shownCreative = Creative();
             Model.Weapons = Weapons() ?? Array.Empty<RecallRow>();
+            Model.Choices = Preferences.Load();
             _nextWeapons = Time.unscaledTime + WeaponsRefresh;
             var rows = Model.Rows(v); // revient à la première page si « Armes » a disparu
             _shownPage = Model.Page;
-            if (_shownHome != Model.AtHome)
-            {
-                _shownHome = Model.AtHome;
-                _zoom = Application.isPlaying ? 0f : 1f; // captures de l'éditeur : tout de suite arrivé
-                Zoom(0f);
-            }
-            bool armes = Model.Page == MenuPage.Armes;
+            bool armes = Model.Page == MenuPage.Armes, keys = Model.KeysShown;
             _shownDarkness = Shader.GetGlobalFloat(TimeOfDay.DarknessId);
-            float k = Flat ? 1f : SunMath.NightTint(_shownDarkness, NightScale);
+            float k = Flat ? 1f : SunMath.NightTint(_shownDarkness, NightScale), fringes = !_shownTape ? 0f : Flat ? 1f : 0.5f;
+            _main.gameObject.SetActive(!keys);
+            _keys.gameObject.SetActive(keys);
             for (int i = 0; i < MaxRows; i++)
             {
                 bool used = i < rows.Count;
                 _rowRoots[i].SetActive(used);
                 if (!used) continue;
                 var r = rows[i];
-                _labels[i].text = r.Hint.Length > 0 ? $"{r.Label}  <size=60%>({r.Hint})</size>" : r.Label;
+                _labels[i].text = r.Hint.Length > 0 ? $"{r.Label}  <size=70%>({r.Hint})</size>" : r.Label;
                 _values[i].text = r.Value;
                 _labels[i].color = _values[i].color = Dim(r.Editable ? PanelKit.TextOn : PanelKit.TextOff, k);
             }
             foreach (var h in _hits)
             {
-                bool row = h.Button.Kind == TabletButtonKind.Minus || h.Button.Kind == TabletButtonKind.Plus || h.Button.Kind == TabletButtonKind.Recall;
-                bool shown = h.Button.Kind == TabletButtonKind.Tab ? Model.PageVisible((MenuPage)h.Button.Index)
-                    : h.Button.Kind == TabletButtonKind.Recall ? armes
-                    : h.Button.Kind == TabletButtonKind.Recalibrate ? Model.RecalibrateShown
-                    : h.Button.Kind == TabletButtonKind.Leave ? Model.LeaveShown
-                    : h.Button.Kind == TabletButtonKind.Close || h.Button.Kind == TabletButtonKind.Home || !armes;
-                h.Quad.gameObject.SetActive(shown);
-                h.Text.gameObject.SetActive(shown);
-                if (h.Picto) { h.Picto.gameObject.SetActive(shown); SetColor(h.Picto, Dim(MenuPictos.Tint((MenuPage)h.Button.Index), k)); }
-                h.Live = shown && (h.Button.Kind == TabletButtonKind.Tab ? Model.AtHome
-                    : h.Button.Kind == TabletButtonKind.Home ? !Model.AtHome
-                    : !row || !Model.AtHome && h.Button.Index < rows.Count);
-                Color c;
+                int n = h.Button.Index;
+                bool on = true, shown;
                 switch (h.Button.Kind)
                 {
-                    case TabletButtonKind.Tab:
-                    case TabletButtonKind.Home:
-                        c = PanelKit.ButtonOn;
-                        break;
-                    case TabletButtonKind.Leave:
-                        h.Text.text = Model.LeaveLabel;
-                        c = PanelKit.ButtonOn;
-                        break;
-                    case TabletButtonKind.Close:
-                    case TabletButtonKind.Recalibrate: c = PanelKit.ButtonOn; break;
-                    case TabletButtonKind.Recall: c = Model.RecallEnabled(h.Button.Index) ? PanelKit.ButtonOn : PanelKit.ButtonOff; break;
-                    default: c = h.Button.Index < rows.Count && rows[h.Button.Index].Editable ? PanelKit.ButtonOn : PanelKit.ButtonOff; break;
+                    case TabletButtonKind.Tab: shown = !keys && Model.PageVisible((MenuPage)n); break;
+                    case TabletButtonKind.Recall: shown = armes && n < rows.Count; on = Model.RecallEnabled(n); break;
+                    case TabletButtonKind.Recalibrate: shown = Model.RecalibrateShown; break;
+                    case TabletButtonKind.Leave: shown = Model.LeaveShown; h.Tape.Write(Model.LeaveLabel.ToUpper()); break;
+                    case TabletButtonKind.Keys: shown = Model.KeysOffered; h.Text.text = Model.KeysLabel; break;
+                    case TabletButtonKind.Close: shown = !keys; break;
+                    case TabletButtonKind.KeysBack:
+                    case TabletButtonKind.KeysReset: shown = keys; break;
+                    case TabletButtonKind.Bind: shown = keys; if (keys) h.Text.text = Model.Listening == n ? "…" : KeyMap.NameOf((GameKey)n); break;
+                    default: shown = !keys && !armes && n < rows.Count; on = shown && rows[n].Editable; break;
                 }
-                SetColor(h.Quad, Dim(c, k));
-                h.Text.color = Dim(PanelKit.TextOn, k);
+                h.Live = shown;
+                h.Quad.gameObject.SetActive(shown);
+                if (h.Tape != null)
+                {
+                    h.Tape.Main.transform.parent.gameObject.SetActive(shown);
+                    h.Tape.Paint(Dim(PanelKit.TextOn, k), fringes);
+                    continue;
+                }
+                h.Text.gameObject.SetActive(shown);
+                bool waiting = h.Button.Kind == TabletButtonKind.Bind && Model.Listening == n;
+                SetColor(h.Quad, Dim(waiting ? PanelKit.Selected : new Color(0.08f, 0.09f, 0.10f, on ? 0.72f : 0.35f), k));
+                h.Text.color = Dim(on ? PanelKit.TextOn : PanelKit.TextOff, k);
             }
-            var tint = Dim(MenuPictos.Tint(Model.Page), k);
-            _title.text = TabletMenuModel.PageNames[(int)Model.Page];
-            _title.color = tint;
-            foreach (var r in new[] { _titlePicto, _mark })
-                if (r.sharedMaterial) r.sharedMaterial.SetTexture("_MainTex", MenuPictos.Image(Model.Page));
-            SetColor(_titlePicto, tint);
-            SetColor(_mark, new Color(tint.r, tint.g, tint.b, 0.07f));
-            SetColor(_band, tint);
-            _hint.color = Dim(PanelKit.TextOn, k);
-            SetColor(_back, PanelKit.Back);
-            bool personal = Model.Page == MenuPage.Joueur || Model.Page == MenuPage.Equipement;
-            // Page Joueur : la consigne laisse la droite au bouton « Recalibrer la taille ».
-            bool recal = Model.RecalibrateShown || Model.LeaveShown;
+            _chosen.localPosition = new Vector3(0f, ListY(Model.Page), 0f);
+            _title.Write(TabletMenuModel.PageNames[(int)Model.Page].ToUpper());
+            _title.Paint(Dim(PanelKit.Accent, k), fringes);
+            _keysTitle.Write(Model.Listening < 0 ? "TOUCHES" : "APPUIE SUR UNE TOUCHE OU UN BOUTON DE SOURIS   [ÉCHAP] GARDER");
+            _keysTitle.Paint(Dim(PanelKit.Accent, k), fringes);
+            _date.Paint(Dim(PanelKit.TextOn, k * 0.85f), fringes);
+            _live.Paint(Dim(PanelKit.TextOn, k * 0.85f), fringes);
+            _goesOn.Paint(Dim(PanelKit.TextOn, k * 0.85f), fringes);
+            for (int i = 0; i < _marks.Count; i++) SetColor(_marks[i], Dim(_markColors[i], k));
+            // À plat, le jeu assombri se voit derrière ; au casque et sur un écran, un fond.
+            SetColor(_back, new Color(PanelKit.Back.r, PanelKit.Back.g, PanelKit.Back.b, Flat ? 0f : PanelKit.Back.a));
             _shownStatus = Status();
-            _status.text = Model.AtHome || Model.Page == MenuPage.Partie ? _shownStatus : "";
-            _status.transform.localPosition = Model.AtHome ? new Vector3(-0.07f, -0.101f, -0.001f) : new Vector3(0f, -0.066f, -0.001f);
-            _status.rectTransform.sizeDelta = new Vector2(Model.AtHome ? HintRecalWidth : Width - 0.03f, Model.AtHome ? 0.036f : 0.044f);
-            _status.fontSize = Model.AtHome ? 0.085f : 0.11f;
+            _status.text = _shownStatus;
             _status.color = Dim(PanelKit.TextOn, k);
-            _hint.transform.localPosition = new Vector3(recal ? HintRecalX : 0f, HintY, -0.001f);
-            _hint.rectTransform.sizeDelta = new Vector2(recal ? HintRecalWidth : Width - 0.02f, 0.022f);
-            _hint.text = Model.AtHome ? ""
-                : armes ? (rows.Count == 0 ? "Aucune de vos armes au sol"
+            _hint.color = Dim(PanelKit.TextOff, k);
+            bool personal = Model.Page == MenuPage.Joueur || Model.Page == MenuPage.Equipement || Model.Page == MenuPage.Reglages;
+            _hint.text = armes ? (rows.Count == 0 ? "Aucune de vos armes au sol"
                     : DockedOn ? "Plus de 10 m : visez « Rappel » et tirez" : "Plus de 10 m : touchez « Rappel »")
                 : !(Model.CanEdit || personal) ? "Réglages : hôte seulement"
                 : HudEye.Centered ? ""
-                : DockedOn ? "Visez + / − et tirez" : "Touchez + / − du bout du doigt";
+                : DockedOn ? "Visez + / − et tirez" : "Visez + / − et appuyez";
         }
+
+        static float ListY(MenuPage page) => ListTop - Array.IndexOf(TabletMenuModel.Order, page) * ListStep;
 
         void Build()
         {
             _built = true;
             _window = new GameObject("Window").transform;
             _window.SetParent(transform, false);
-            var bg = Quad("Back", Vector2.zero, new Vector2(Width, Height), 0.002f);
-            if (bg.sharedMaterial)
+            _back = Quad("Back", Vector2.zero, new Vector2(Width, Height), 0.002f);
+            if (_back.sharedMaterial)
             {
-                bg.sharedMaterial.SetFloat(PanelKit.EdgeId, 0.012f);
+                _back.sharedMaterial.SetFloat(PanelKit.EdgeId, 0f);
+                _back.sharedMaterial.SetFloat(PanelKit.GlowId, 0f);
                 // Toujours sous les boutons : le tri par distance dessinerait sinon les boutons excentrés avant le fond.
-                bg.sharedMaterial.renderQueue = bg.sharedMaterial.shader.renderQueue - 5;
+                _back.sharedMaterial.renderQueue = _back.sharedMaterial.shader.renderQueue - 5;
             }
-            _back = bg;
-            _home = Root("Home");
-            _sheet = Root("Page");
-            _late = Root("Late");
-            var name = PanelKit.Text("Menu", _home, new Vector2(-0.065f, TabY), new Vector2(0.20f, 0.03f), 0.17f, TextAlignmentOptions.Left);
-            name.text = "Menu";
-            // Un gros bouton par page, sur deux rangs (« Armes » en créatif seulement).
-            for (int p = 0; p < TabletMenuModel.PageCount; p++)
-            {
-                var c = CardCenter(p);
-                var card = AddButton(new TabletButton(TabletButtonKind.Tab, p), c, new Vector2(0.104f, 0.072f), TabletMenuModel.PageNames[p], 0.11f, _home);
-                card.Text.transform.localPosition = new Vector3(c.x, c.y - 0.024f, -0.001f);
-                card.Text.rectTransform.sizeDelta = new Vector2(0.098f, 0.02f);
-                card.Picto = Picture("Picto" + p, _home, c + Vector2.up * 0.010f, 0.040f, 1);
-                if (card.Picto.sharedMaterial) card.Picto.sharedMaterial.SetTexture("_MainTex", MenuPictos.Image((MenuPage)p));
-                if (card.Quad.sharedMaterial)
-                {
-                    card.Quad.sharedMaterial.SetFloat(PanelKit.EdgeId, 0.03f);
-                    card.Quad.sharedMaterial.SetColor(PanelKit.EdgeColorId, MenuPictos.Tint((MenuPage)p));
-                }
-            }
-            // En-tête d'une page : retour, dessin, nom, trait de sa couleur ; le même dessin en grand derrière les lignes.
-            AddButton(new TabletButton(TabletButtonKind.Home, 0), new Vector2(-0.141f, TabY), new Vector2(0.062f, 0.026f), "< Retour", 0.09f, _sheet);
-            _titlePicto = Picture("TitlePicto", _sheet, new Vector2(-0.088f, TabY), 0.026f, 1);
-            _title = PanelKit.Text("Title", _sheet, new Vector2(0.030f, TabY), new Vector2(0.20f, 0.03f), 0.16f, TextAlignmentOptions.Left);
-            _band = Quad("Band", new Vector2(0f, 0.0765f), new Vector2(Width - 0.02f, 0.0014f), 0f, _sheet);
-            if (_band.sharedMaterial) _band.sharedMaterial.SetFloat(PanelKit.GlowId, 0f);
-            _mark = Picture("Mark", _sheet, new Vector2(0f, -0.018f), 0.17f, -4);
-            AddButton(new TabletButton(TabletButtonKind.Close, 0), new Vector2(0.158f, TabY), new Vector2(0.03f, 0.026f), "X", 0.13f, _window);
+            _main = Root("Page");
+            _keys = Root("Keys");
+            BuildTop();
+
+            // La liste : la case choisie a son trait et son triangle ambre.
+            _chosen = new GameObject("Chosen").transform;
+            _chosen.SetParent(_main, false);
+            Mark("Fond", _chosen, new Vector2(ListX, 0f), new Vector2(ListWidth, ListStep * 0.9f), With(PanelKit.Accent, 0.24f), TapeLook.Fade);
+            Mark("Trait", _chosen, new Vector2(ListX - ListWidth * 0.5f, 0f), new Vector2(0.0012f, ListStep * 0.9f), PanelKit.Accent);
+            Mark("Triangle", _chosen, new Vector2(ListX - ListWidth * 0.5f + 0.006f, 0f), new Vector2(0.0055f, 0.0065f), PanelKit.Accent, TapeLook.Arrow);
+            foreach (var page in TabletMenuModel.Order)
+                AddTape(new TabletButton(TabletButtonKind.Tab, (int)page), new Vector2(ListX, ListY(page)), new Vector2(ListWidth, ListStep * 0.96f),
+                    TabletMenuModel.PageNames[(int)page].ToUpper(), 0.165f, TextAlignmentOptions.Left, 0.0135f, _main);
+            Mark("Séparation", _main, new Vector2(-0.063f, -0.008f), new Vector2(0.0004f, 0.165f), With(PanelKit.TextOn, 0.35f));
+            _title = new TapeText("Title", _main, new Vector2(0.04f, 0.077f), new Vector2(0.18f, 0.02f), 0.115f, TextAlignmentOptions.Left);
+
             for (int i = 0; i < MaxRows; i++)
             {
                 float y = RowTop - i * RowStep;
                 var root = new GameObject("Row" + i);
-                root.transform.SetParent(_sheet, false);
+                root.transform.SetParent(_main, false);
                 _rowRoots[i] = root;
-                _labels[i] = PanelKit.Text("Label", root.transform, new Vector2(-0.092f, y), new Vector2(0.16f, 0.024f), 0.11f, TextAlignmentOptions.Left);
-                _values[i] = PanelKit.Text("Value", root.transform, new Vector2(0.046f, y), new Vector2(0.10f, 0.024f), 0.11f, TextAlignmentOptions.Center);
-                AddButton(new TabletButton(TabletButtonKind.Minus, i), new Vector2(0.118f, y), new Vector2(0.032f, 0.022f), "-", 0.16f, root.transform);
-                AddButton(new TabletButton(TabletButtonKind.Plus, i), new Vector2(0.158f, y), new Vector2(0.032f, 0.022f), "+", 0.16f, root.transform);
-                AddButton(new TabletButton(TabletButtonKind.Recall, i), new Vector2(0.138f, y), new Vector2(0.072f, 0.022f), "Rappel", 0.1f, root.transform);
+                _labels[i] = PanelKit.Text("Label", root.transform, new Vector2(0.012f, y), new Vector2(0.124f, 0.02f), 0.102f, TextAlignmentOptions.Left);
+                _values[i] = PanelKit.Text("Value", root.transform, new Vector2(0.1395f, y), new Vector2(0.071f, 0.02f), 0.102f, TextAlignmentOptions.Center);
+                _values[i].fontStyle = FontStyles.Bold;
+                _values[i].enableAutoSizing = true;
+                (_values[i].fontSizeMin, _values[i].fontSizeMax) = (0.07f, 0.102f);
+                AddButton(new TabletButton(TabletButtonKind.Minus, i), new Vector2(0.088f, y), new Vector2(0.030f, 0.0185f), "-", 0.19f, root.transform);
+                AddButton(new TabletButton(TabletButtonKind.Plus, i), new Vector2(0.191f, y), new Vector2(0.030f, 0.0185f), "+", 0.14f, root.transform);
+                AddButton(new TabletButton(TabletButtonKind.Recall, i), new Vector2(0.186f, y), new Vector2(0.040f, 0.0185f), "Rappel", 0.095f, root.transform);
+                if (i > 0) Mark("Ligne", root.transform, new Vector2(0.078f, y + RowStep * 0.5f), new Vector2(0.256f, 0.0003f), With(PanelKit.TextOn, 0.14f));
             }
-            _hint = PanelKit.Text("Hint", _late, new Vector2(0f, HintY), new Vector2(Width - 0.02f, 0.022f), 0.09f, TextAlignmentOptions.Center);
-            AddButton(new TabletButton(TabletButtonKind.Recalibrate, 0), new Vector2(RecalX, RecalY), new Vector2(RecalWidth, 0.016f),
-                TabletMenuModel.RecalibrateLabel, 0.08f, _late);
-            AddButton(new TabletButton(TabletButtonKind.Leave, 0), new Vector2(RecalX, RecalY), new Vector2(RecalWidth, 0.016f), "", 0.08f, _late);
-            // Sous les quatre lignes de la page Partie ; un message d'erreur tient sur deux lignes.
-            _status = PanelKit.Text("Status", _late, new Vector2(0f, -0.066f), new Vector2(Width - 0.03f, 0.044f), 0.11f, TextAlignmentOptions.Center);
+            _hint = PanelKit.Text("Hint", _main, new Vector2(0.078f, HintY), new Vector2(0.256f, 0.014f), 0.08f, TextAlignmentOptions.Left);
+            AddButton(new TabletButton(TabletButtonKind.Recalibrate, 0), new Vector2(0.028f, FootY), new Vector2(0.105f, 0.0185f),
+                TabletMenuModel.RecalibrateLabel, 0.09f, _window);
+            AddButton(new TabletButton(TabletButtonKind.Keys, 0), new Vector2(0.137f, RowTop - (MaxRows - 1) * RowStep), new Vector2(0.138f, 0.0185f), "", 0.10f, _window);
+
+            bool escape = HudEye.Centered && !TouchControls.Wanted;
+            AddTape(new TabletButton(TabletButtonKind.Close, 0), new Vector2(-0.1255f, FootY), new Vector2(0.145f, 0.021f),
+                escape ? "RETOUR AU JEU [ÉCHAP]" : "RETOUR AU JEU", 0.105f, TextAlignmentOptions.Left, 0.012f, _window, true);
+            AddTape(new TabletButton(TabletButtonKind.Leave, 0), new Vector2(0.146f, FootY), new Vector2(0.112f, 0.021f), "", 0.105f, TextAlignmentOptions.Right, 0.004f, _window);
+            BuildKeys();
+        }
+
+        /// <summary>Haut de l'image : date et caméra, le code de la partie, « EN DIRECT » et la pile. La partie continue pendant qu'on règle.</summary>
+        void BuildTop()
+        {
+            _date = new TapeText("Date", _main, new Vector2(-0.140f, TopY), new Vector2(0.118f, 0.02f), 0.076f, TextAlignmentOptions.Left);
+            _status = PanelKit.Text("Status", _main, new Vector2(0f, TopY), new Vector2(0.155f, 0.022f), 0.088f, TextAlignmentOptions.Center);
             _status.textWrappingMode = TextWrappingModes.Normal;
+            const float line = 0.0041f;
+            _live = new TapeText("Direct", _main, new Vector2(0.140f, TopY + line), new Vector2(0.080f, 0.01f), 0.076f, TextAlignmentOptions.Right);
+            _live.Write("EN DIRECT");
+            _goesOn = new TapeText("Continue", _main, new Vector2(0.141f, TopY - line), new Vector2(0.118f, 0.01f), 0.076f, TextAlignmentOptions.Right);
+            _goesOn.Write("LA PARTIE CONTINUE");
+            Mark("Point", _main, new Vector2(0.1345f, TopY + line), new Vector2(0.0042f, 0.0042f), new Color(0.85f, 0.14f, 0.11f), TapeLook.Disc);
+            var at = new Vector2(0.1915f, TopY + line);
+            var box = Mark("Pile", _main, at, new Vector2(0.015f, 0.0066f), With(PanelKit.TextOn, 0f));
+            if (box.sharedMaterial)
+            {
+                box.sharedMaterial.SetFloat(PanelKit.AspectId, 0.015f / 0.0066f);
+                box.sharedMaterial.SetFloat(PanelKit.EdgeId, 0.09f);
+                box.sharedMaterial.SetFloat(PanelKit.GlowId, 0.8f);
+                box.sharedMaterial.SetColor(PanelKit.EdgeColorId, PanelKit.TextOn);
+            }
+            Mark("Borne", _main, at + new Vector2(0.0085f, 0f), new Vector2(0.0012f, 0.003f), With(PanelKit.TextOn, 0.8f));
+            for (int i = 0; i < _cells.Length; i++)
+                _cells[i] = Mark("Charge", _main, at + new Vector2(-0.0047f + i * 0.00313f, 0f), new Vector2(0.0024f, 0.0042f), With(PanelKit.TextOn, 0.85f));
+        }
+
+        /// <summary>Toutes les commandes sur deux colonnes, chacune avec sa touche à toucher pour la changer.</summary>
+        void BuildKeys()
+        {
+            _keysTitle = new TapeText("Titre", _keys, new Vector2(0f, 0.102f), new Vector2(Width - 0.02f, 0.02f), 0.105f, TextAlignmentOptions.Left);
+            for (int i = 0; i < KeyChoices.Count; i++)
+            {
+                float x = i < KeyRows ? 0f : 0.212f, y = KeysTop - i % KeyRows * KeysStep;
+                var name = PanelKit.Text("Commande" + i, _keys, new Vector2(-0.146f + x, y), new Vector2(0.108f, KeysStep), 0.077f, TextAlignmentOptions.Left);
+                name.text = KeyChoices.Names[i];
+                AddButton(new TabletButton(TabletButtonKind.Bind, i), new Vector2(-0.050f + x, y), new Vector2(0.080f, KeysStep * 0.92f), "", 0.077f, _keys);
+            }
+            AddTape(new TabletButton(TabletButtonKind.KeysBack, 0), new Vector2(-0.1455f, FootY), new Vector2(0.105f, 0.019f), "RETOUR", 0.105f, TextAlignmentOptions.Left, 0.012f, _keys, true);
+            AddTape(new TabletButton(TabletButtonKind.KeysReset, 0), new Vector2(0.135f, FootY), new Vector2(0.134f, 0.019f), "TOUCHES D'ORIGINE", 0.105f, TextAlignmentOptions.Right, 0.004f, _keys);
         }
 
         Transform Root(string name)
@@ -475,26 +559,50 @@ namespace VRFPS.UI
             return t;
         }
 
-        /// <summary>Dessin carré, sans bord ; <paramref name="over"/> : rang de dessin par rapport aux boutons.</summary>
-        Renderer Picture(string name, Transform parent, Vector2 at, float size, int over)
+        static Color With(Color c, float a) => new Color(c.r, c.g, c.b, a);
+
+        /// <summary>Trait, point ou triangle, sans bord ; suit la nuit.</summary>
+        Renderer Mark(string name, Transform parent, Vector2 at, Vector2 size, Color color, Texture image = null)
         {
-            var r = Quad(name, at, Vector2.one * size, -0.0005f, parent);
+            var r = Quad(name, at, size, 0.0005f, parent);
+            _marks.Add(r);
+            _markColors.Add(color);
             if (!r.sharedMaterial) return r;
             r.sharedMaterial.SetFloat(PanelKit.EdgeId, 0f);
             r.sharedMaterial.SetFloat(PanelKit.GlowId, 0f);
-            r.sharedMaterial.renderQueue = r.sharedMaterial.shader.renderQueue + over;
+            r.sharedMaterial.renderQueue = r.sharedMaterial.shader.renderQueue - 1;
+            if (image) r.sharedMaterial.SetTexture("_MainTex", image);
             return r;
         }
 
-        Hit AddButton(TabletButton b, Vector2 center, Vector2 size, string label, float fontSize, Transform parent)
+        /// <summary>Case écrite sur la bande, sans cadre ; <paramref name="back"/> : un triangle vers la gauche devant.</summary>
+        void AddTape(TabletButton b, Vector2 center, Vector2 size, string label, float fontSize, TextAlignmentOptions align, float margin, Transform parent, bool back = false)
+        {
+            var q = Quad(b.Kind + "" + b.Index, center, size, 0f, parent);
+            if (q.sharedMaterial) q.sharedMaterial.SetFloat(PanelKit.GlowId, 0f);
+            var root = new GameObject("Tape" + b.Kind + b.Index).transform;
+            root.SetParent(parent, false);
+            bool left = align == TextAlignmentOptions.Left;
+            var t = new TapeText("Text", root, center + new Vector2((left ? margin : -margin) * 0.5f, 0f), size - new Vector2(margin, 0f), fontSize, align);
+            t.Write(label);
+            if (back)
+            {
+                var m = Mark("Retour", root, center + new Vector2(0.0045f - size.x * 0.5f, 0f), new Vector2(0.0055f, 0.0065f), PanelKit.TextOn, TapeLook.Arrow);
+                m.transform.localRotation = Quaternion.Euler(0f, 0f, 180f);
+            }
+            _hits.Add(new Hit { Button = b, Center = center, Size = size, Quad = q, Tape = t });
+            Glow(_hits.Count - 1);
+        }
+
+        void AddButton(TabletButton b, Vector2 center, Vector2 size, string label, float fontSize, Transform parent)
         {
             var q = Quad(b.Kind + "" + b.Index, center, size, 0f, parent);
             if (q.sharedMaterial) q.sharedMaterial.SetFloat(PanelKit.AspectId, size.x / size.y);
             var t = PanelKit.Text("Text" + b.Kind + b.Index, parent, center, size, fontSize, TextAlignmentOptions.Center);
             t.text = label;
-            var h = new Hit { Button = b, Center = center, Size = size, Quad = q, Text = t };
-            _hits.Add(h);
-            return h;
+            t.overflowMode = TextOverflowModes.Overflow; // un signe plus haut que son bouton s'effacerait
+            _hits.Add(new Hit { Button = b, Center = center, Size = size, Quad = q, Text = t });
+            Glow(_hits.Count - 1);
         }
 
         Renderer Quad(string name, Vector2 center, Vector2 size, float z, Transform parent = null)
@@ -509,11 +617,6 @@ namespace VRFPS.UI
         static void SetColor(Renderer r, Color c)
         {
             if (r.sharedMaterial) r.sharedMaterial.SetColor(PanelKit.ColorId, c);
-        }
-
-        static void SetGlow(Renderer r, float g)
-        {
-            if (r.sharedMaterial) r.sharedMaterial.SetFloat(PanelKit.GlowId, g);
         }
 
         void OnDestroy()

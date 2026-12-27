@@ -30,7 +30,7 @@ namespace VRFPS.Desktop
                 _flat = true;
                 Player.PointerHeld = false;
                 Player.Still();
-                if (keys.escapeKey.wasPressedThisFrame) FlatMenu.Current.Close();
+                if (keys.escapeKey.wasPressedThisFrame) FlatMenu.Current.Back();
                 return;
             }
             if (_flat)

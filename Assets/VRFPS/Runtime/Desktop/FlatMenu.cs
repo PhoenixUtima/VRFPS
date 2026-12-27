@@ -35,6 +35,7 @@ namespace VRFPS.Desktop
         int _openedAt;
         Action _closed;
         MenuTablet _tablet;
+        Renderer _lines;
         readonly List<PointerScreen> _screens = new List<PointerScreen>();
         PointerScreen _moved;
         Transform _home;
@@ -105,6 +106,12 @@ namespace VRFPS.Desktop
                 _moved.transform.localScale = _homeScale;
                 _moved = null;
             }
+            if (_lines)
+            {
+                Destroy(_lines.sharedMaterial.mainTexture);
+                Destroy(_lines.sharedMaterial);
+                _lines = null;
+            }
             _screens.Clear();
             foreach (Transform t in _stage) Destroy(t.gameObject);
             _stage.parent.gameObject.SetActive(false);
@@ -116,11 +123,27 @@ namespace VRFPS.Desktop
         /// <summary>Le menu de la partie.</summary>
         public void Show(MenuTablet tablet)
         {
-            Open(tablet.Material, 0.55f);
+            Open(tablet.Material, 0.62f);
             _tablet = tablet;
+            DrawLines(tablet.Material);
             tablet.Flat = true;
             tablet.OpenAt(new Pose(_stage.position, _stage.rotation));
             tablet.transform.localScale = Vector3.one * Mathf.Min(0.95f / MenuTablet.Height, Width * 0.96f / MenuTablet.Width);
+        }
+
+        /// <summary>Lignes de l'image de caméscope, par-dessus le menu de la partie ; ôtées avec le rendu « Net ».</summary>
+        void DrawLines(Material panel)
+        {
+            const float ahead = 0.004f;
+            float part = (Distance - ahead) / Distance;
+            _lines = PanelKit.Quad("Lignes", _stage, Vector2.zero, new Vector2(4f, part), -ahead, panel);
+            var m = _lines.sharedMaterial;
+            m.SetFloat(PanelKit.EdgeId, 0f);
+            m.SetFloat(PanelKit.GlowId, 0f);
+            m.SetColor(PanelKit.ColorId, new Color(0f, 0f, 0f, 0.20f));
+            m.SetTexture("_MainTex", TapeLook.Lines(Screen.height));
+            m.renderQueue = 3100; // après les textes
+            _lines.enabled = Preferences.Film;
         }
 
         /// <summary>Un écran du décor, amené devant l'image puis remis à sa place.</summary>
@@ -219,18 +242,38 @@ namespace VRFPS.Desktop
             if (!_open) return;
             bool gone = _tablet ? !_tablet.IsOpen : _moved && _home && !_home.gameObject.activeInHierarchy;
             if (gone || !Player || !Player.Ready || Player.Frozen || LoadingScreen.Covering || !_under) { Close(); return; }
+            if (_lines) _lines.enabled = Preferences.Film;
             Pointer pointer = TouchControls.Wanted ? Touchscreen.current : Mouse.current;
             if (pointer == null) return;
             if (!TouchControls.Wanted && Mouse.current != null) Wheel = Mathf.Clamp(Mouse.current.scroll.ReadValue().y, -1f, 1f);
             // Retour d'Android.
-            if (TouchControls.Wanted && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) { Close(); return; }
+            if (TouchControls.Wanted && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) { Back(); return; }
             bool held = pointer.press.isPressed, press = pointer.press.wasPressedThisFrame && Time.frameCount > _openedAt;
             var at = pointer.position.ReadValue();
             if (held && !press && _dragging) Dragged = (at - _last) / Mathf.Max(1, Screen.height);
             _last = at;
             if (!held) _dragging = false;
+            if (_tablet && _tablet.Model.Listening >= 0 && !TouchControls.Wanted && Heard(_eye.ScreenPointToRay(at))) return;
             Point(_eye.ScreenPointToRay(at), held || !TouchControls.Wanted, press);
         }
+
+        /// <summary>Échap du menu : renonce à changer une touche, quitte la page des touches, ou ferme.</summary>
+        public void Back()
+        {
+            if (_tablet && _tablet.Model.Listening >= 0) _tablet.Hear(0, null);
+            else if (_tablet && _tablet.Model.KeysShown) _tablet.TryPressAt(_tablet.ButtonCenter(new TabletButton(TabletButtonKind.KeysBack, 0)));
+            else Close();
+        }
+
+        /// <summary>Une commande attend sa touche : celle qu'on vient d'enfoncer est pour elle.</summary>
+        bool Heard(Ray ray)
+        {
+            int code = KeyMap.Heard(Keyboard.current, Mouse.current);
+            return code != 0 && _tablet.Hear(code, OnTablet(ray, out var point) ? point : (Vector3?)null);
+        }
+
+        bool OnTablet(Ray ray, out Vector3 point) => ScreenRay.Hit(ray.origin, ray.direction, new Pose(_tablet.transform.position, _tablet.transform.rotation),
+            new Vector2(MenuTablet.Width, MenuTablet.Height) * _tablet.transform.localScale.x, out point, out _);
 
         /// <summary>Ce qui est sous ce point de la page (unités de la page) est cliqué, comme à la souris (essais).</summary>
         public void Click(Vector3 world) { if (_open) Point(new Ray(_eye.transform.position, (world - _eye.transform.position).normalized), true, true); }
@@ -239,11 +282,9 @@ namespace VRFPS.Desktop
         {
             if (_tablet)
             {
-                var pose = new Pose(_tablet.transform.position, _tablet.transform.rotation);
-                bool on = ScreenRay.Hit(ray.origin, ray.direction, pose, new Vector2(MenuTablet.Width, MenuTablet.Height) * _tablet.transform.localScale.x, out var point, out _);
+                bool on = OnTablet(ray, out var point);
                 _tablet.LaserPoint = on && shown ? point : (Vector3?)null;
                 if (press && on) _tablet.TryPressAt(point);
-                else if (press) Close(); // à côté : refermé
                 return;
             }
             ScreenButton over = null;

@@ -22,6 +22,9 @@ namespace VRFPS.Audio
         // Cibles et impacts.
         SteelDing = 40, TargetFall = 41, TargetRaise = 42, ImpactDirt = 43,
 
+        // Bande du menu de la partie.
+        MenuTape = 49,
+
         // Interface (menus en rond, viseurs, prise de l'arme).
         MenuOpen = 50, MenuClose = 51, MenuHover = 52, MenuSelect = 53, MenuDenied = 54,
         OpticAttach = 55, OpticDetach = 56, WeaponGrab = 57, WeaponRelease = 58, Confirm = 59,

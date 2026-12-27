@@ -32,6 +32,7 @@ namespace VRFPS.Player
         HolsterRig _holsters;
         PlayerLoadout _loadout;
         PlayerMagazines _mags;
+        ScreenPointer _pointer;
         /// <summary>Ses armes au sol, dans l'ordre des lignes de la page « Armes » au dernier rafraîchissement.</summary>
         readonly List<DroppedWeapon> _recallable = new List<DroppedWeapon>();
 
@@ -50,12 +51,19 @@ namespace VRFPS.Player
             Tablet.PersonalChanged += OnPersonalChanged;
             _loadout = GetComponent<PlayerLoadout>();
             _mags = GetComponent<PlayerMagazines>();
+            _pointer = GetComponent<ScreenPointer>();
             Tablet.Creative = () => _mags && (GameMode)_mags.Mode.Value == GameMode.Creative;
             Tablet.Weapons = RecallRows;
             Tablet.RecallPressed += OnRecall;
             var height = GetComponent<BodyHeight>();
             Tablet.RecalibratePressed = () => height && height.Recalibrate();
             Tablet.Status = () => MatchStatus.Line;
+            // Au casque, une case de la liste se sent aussi sous le doigt.
+            Tablet.Crackled += () =>
+            {
+                var hand = _pointer ? _pointer.LaserHand : null;
+                if (!HudEye.Centered && hand.HasValue) Haptics.Pulse(hand.Value, 0.15f, 0.03f);
+            };
             Tablet.LeavePressed += () => SessionBootstrap.Leave();
             _inputs = FindAnyObjectByType<PlayerInputs>();
             if (_inputs) _inputs.MenuPressed += Toggle;

@@ -20,24 +20,95 @@ namespace VRFPS.Tests
         }
 
         [Test]
-        public void Home_LeadsToEachPage_AndBack()
+        public void EveryPage_IsOneTouchAway_LeavingToo()
         {
             var m = new TabletMenuModel(true) { CanLeave = true };
-            foreach (var page in new[] { MenuPage.Munitions, MenuPage.Joueur })
+            CollectionAssert.AreEquivalent(System.Enum.GetValues(typeof(MenuPage)), TabletMenuModel.Order);
+            Assert.AreEqual(MenuPage.Armes, TabletMenuModel.Order.Last(), "cachée hors créatif, sans laisser de trou");
+            foreach (var page in new[] { MenuPage.Munitions, MenuPage.Joueur, MenuPage.Reglages })
             {
-                m.ShowHome();
-                Assert.IsTrue(m.LeaveShown, "« Retour au menu » dès l'écran de départ");
-                Assert.IsFalse(m.RecalibrateShown);
                 m.Press(new TabletButton(TabletButtonKind.Tab, (int)page), D, out _, out _);
-                Assert.IsFalse(m.AtHome);
                 Assert.AreEqual(page, m.Page);
-                Assert.IsFalse(m.LeaveShown);
-                m.Press(new TabletButton(TabletButtonKind.Home, 0), D, out _, out _);
-                Assert.IsTrue(m.AtHome);
-                Assert.AreEqual(page, m.Page, "le retour rentre dans le bon bouton");
+                Assert.IsTrue(m.LeaveShown, "« Retour au menu » depuis chaque page");
             }
             m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Armes), D, out _, out _);
-            Assert.IsTrue(m.AtHome, "page cachée hors créatif");
+            Assert.AreEqual(MenuPage.Reglages, m.Page, "page cachée hors créatif");
+        }
+
+        [Test]
+        public void Settings_AreThoseOfThisMachine_EvenForAGuest()
+        {
+            var m = new TabletMenuModel(false) { Choices = new MenuChoices(9, 8, 2) };
+            m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Reglages), D, out _, out _);
+            CollectionAssert.AreEqual(new[] { "90 %", "8", "Belle", "Plein écran", "Vivante", "Caméra" }, m.Rows(D).Select(r => r.Value));
+            Assert.IsTrue(m.Rows(D).All(r => r.Editable));
+            Assert.IsTrue(m.PressChoice(new TabletButton(TabletButtonKind.Plus, 0)));
+            Assert.AreEqual(10, m.Choices.Volume);
+            Assert.IsFalse(m.PressChoice(new TabletButton(TabletButtonKind.Plus, 0)), "déjà au plus fort");
+            Assert.IsTrue(m.PressChoice(new TabletButton(TabletButtonKind.Plus, 2)));
+            Assert.AreEqual(0, m.Choices.Quality, "une liste tourne en boucle");
+            for (int i = 3; i < 6; i++) Assert.IsTrue(m.PressChoice(new TabletButton(TabletButtonKind.Minus, i)));
+            Assert.IsTrue(m.Choices.Window && m.Choices.Steady && !m.Choices.Film);
+            Assert.AreEqual(8, m.Choices.Mouse, "le reste n'a pas bougé");
+            Assert.IsFalse(m.Press(new TabletButton(TabletButtonKind.Plus, 0), D, out _, out _), "jamais envoyé à la partie");
+            Assert.IsFalse(m.PressChoice(new TabletButton(TabletButtonKind.Plus, 9)));
+        }
+
+        [Test]
+        public void Settings_OnlyWhatWorksHere()
+        {
+            CollectionAssert.DoesNotContain(MachineRules.Rows(true, false), MachineSetting.Mouse);
+            CollectionAssert.DoesNotContain(MachineRules.Rows(true, false), MachineSetting.Quality);
+            CollectionAssert.DoesNotContain(MachineRules.Rows(false, true), MachineSetting.Screen);
+            CollectionAssert.DoesNotContain(MachineRules.Rows(false, true), MachineSetting.Film);
+        }
+
+        [Test]
+        public void Keys_TakeTheWholeMenu_OneCommandListensAtATime()
+        {
+            var m = new TabletMenuModel(false) { CanLeave = true };
+            m.Press(new TabletButton(TabletButtonKind.Keys, 0), D, out _, out _);
+            Assert.IsFalse(m.KeysShown, "seulement depuis la page Réglages");
+            m.Press(new TabletButton(TabletButtonKind.Tab, (int)MenuPage.Reglages), D, out _, out _);
+            Assert.IsTrue(m.KeysOffered);
+            m.Press(new TabletButton(TabletButtonKind.Keys, 0), D, out _, out _);
+            Assert.IsTrue(m.KeysShown && !m.LeaveShown && !m.KeysOffered);
+            m.Press(new TabletButton(TabletButtonKind.Bind, 4), D, out _, out _);
+            m.Press(new TabletButton(TabletButtonKind.Bind, 7), D, out _, out _);
+            Assert.AreEqual(7, m.Listening);
+            m.Press(new TabletButton(TabletButtonKind.KeysBack, 0), D, out _, out _);
+            Assert.IsTrue(!m.KeysShown && m.Listening < 0 && m.Page == MenuPage.Reglages);
+            m.InHeadset = true;
+            Assert.IsFalse(m.KeysOffered, "au casque, pas de touches à choisir");
+        }
+
+        [Test]
+        public void Crackle_IsShort_NeverLoops_AndNeverJumpsUnderAClick()
+        {
+            var c = new TapeCrackle(3);
+            Assert.AreEqual(0f, c.Power(0f), "au repos : droit");
+            Assert.IsTrue(c.Enter(1f));
+            Assert.Greater(c.Power(1.02f), 0.8f);
+            Assert.IsFalse(c.Enter(1.3f), "balayer la liste ne crépite pas");
+            Assert.AreEqual(0f, c.Power(1f + TapeCrackle.Seconds));
+            Assert.LessOrEqual(TapeCrackle.Seconds, 0.25f);
+            Assert.IsTrue(c.Enter(1.6f));
+
+            c.Opened(0f);
+            int jumps = 0;
+            bool was = false;
+            for (float t = 0f; t < 600f; t += 0.02f)
+            {
+                bool now = c.Jumping(t);
+                if (now && !was) jumps++;
+                was = now;
+            }
+            Assert.That(jumps, Is.InRange(15, 45), "de temps en temps, rarement");
+            for (float t = 600f; t < 700f; t += 0.02f)
+            {
+                c.Clicked(t);
+                Assert.IsFalse(c.Jumping(t), "jamais au moment d'un clic");
+            }
         }
 
         [Test]
@@ -117,7 +188,7 @@ namespace VRFPS.Tests
             CollectionAssert.AreEqual(new[] { SettingId.Casings, SettingId.CopiesPerModel, SettingId.DetachedOptics }, TabletMenuModel.RowsOf(MenuPage.Objets));
             Assert.AreEqual(6, TabletMenuModel.RowsOf(MenuPage.Munitions).Count);
             Assert.AreEqual(SettingId.LeftHanded, TabletMenuModel.RowsOf(MenuPage.Joueur)[0]);
-            Assert.AreEqual(6, TabletMenuModel.PageCount);
+            Assert.AreEqual(7, TabletMenuModel.PageCount);
             Assert.AreEqual("Équipement", TabletMenuModel.PageNames[(int)MenuPage.Equipement]);
         }
 

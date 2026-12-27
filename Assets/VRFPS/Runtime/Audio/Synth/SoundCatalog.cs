@@ -166,6 +166,7 @@ namespace VRFPS.Audio.Synth
             list.Add(Ui(SoundId.MenuOpen, 0.36f, (b, v, r) => UiSynth.Whoosh(b, r, rising: true)));
             list.Add(Ui(SoundId.MenuClose, 0.3f, (b, v, r) => UiSynth.Whoosh(b, r, rising: false)));
             list.Add(Ui(SoundId.MenuHover, 0.06f, (b, v, r) => UiSynth.Hover(b, r), volume: 0.3f));
+            list.Add(Ui(SoundId.MenuTape, 0.24f, (b, v, r) => UiSynth.Tape(b, r), volume: 0.16f));
             list.Add(Ui(SoundId.MenuSelect, 0.5f, (b, v, r) => UiSynth.Select(b, r), volume: 0.35f));
             list.Add(Ui(SoundId.MenuDenied, 0.24f, (b, v, r) => UiSynth.Denied(b, r), volume: 0.25f));
             list.Add(Ui(SoundId.Confirm, 0.22f, (b, v, r) => UiSynth.Confirm(b, r), volume: 0.6f));

@@ -272,7 +272,6 @@ namespace VRFPS.EditorTools
                 foreach (var (page, edit) in new[] { (VRFPS.Core.MenuPage.Partie, true), (VRFPS.Core.MenuPage.Munitions, false), (VRFPS.Core.MenuPage.Objets, true), (VRFPS.Core.MenuPage.Joueur, false), (VRFPS.Core.MenuPage.Equipement, false), (VRFPS.Core.MenuPage.Armes, false) })
                 {
                     tablet.OpenAt(new Pose(Vector3.zero, Quaternion.identity));
-                    if (page == VRFPS.Core.MenuPage.Partie) Shoot(cam, new Vector3(0f, 0f, -0.30f), Vector3.zero, $"menu_tablet_home_{tag}", 60f);
                     tablet.Model.CanEdit = edit;
                     tablet.Model.Press(new VRFPS.Core.TabletButton(VRFPS.Core.TabletButtonKind.Tab, (int)page), VRFPS.Core.SessionValues.Defaults, out _, out _);
                     tablet.SendMessage("Refresh");
