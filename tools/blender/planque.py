@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from grand import *
 from equip import ribbon, stitch
 import stand
+import poste
 
 L, RT, BK, FR, HI = -2.7, 2.7, -2.3, 3.9, 2.9
 BASE = dict(zoom=0.05, edge=0.003, round=0.002, ao=0.05, dust=(0.10, 0.085, 0.065))
@@ -212,7 +213,15 @@ def radio_():
     for s in (-1, 1):
         for i in range(9): cut(c, box((s * 0.492, -0.26 + i * 0.055, 0.20), (0.016, 0.022, 0.17), 'vertarmee'))
     o.append(c)
-    f = front([(-0.397, -0.252, 0.010), (0.397, -0.252, 0.010), (0.397, 0.252, 0.010), (-0.397, 0.252, 0.010)], 0.014, 0.034, 'facade', 3); o.append(bevel(f, 0.002))
+    f = front([(-0.397, -0.252, 0.010), (0.397, -0.252, 0.010), (0.397, 0.252, 0.010), (-0.397, 0.252, 0.010)], 0.014, 0.041, 'facade', 3)
+    for x, y, w, h in poste.KEYS: x0, x1, y0, y1 = poste.place(x - 3, y - 3, w + 6, h + 6); cut(f, box(((x0 + x1) / 2, (y0 + y1) / 2, 0.011), (x1 - x0, y1 - y0, 0.022), 'dark'))      # logement de chaque touche
+    for x, y, w, h, deep in poste.NICHES:             # creux des lampes et de l'afficheur, leur cadre moulé
+        x0, x1, y0, y1 = poste.place(x, y, w, h); q = lambda d, r: [(x0 - d, y0 - d, r), (x1 + d, y0 - d, r), (x1 + d, y1 + d, r), (x0 - d, y1 + d, r)]
+        hole = lambda: front(q(0, 0.004), 0.0, 0.014 + deep, 'dark', 3)
+        cut(f, hole())
+        if deep > 0.03: cut(c, hole())
+        b = front(q(0.0065, 0.009), 0.0105, 0.020, 'facade', 4); cut(b, front(q(0, 0.004), 0.0, 0.05, 'facade', 3)); o.append(bevel(b, 0.0016, 2))
+    o.append(bevel(f, 0.0012))
     rim = front([(-0.418, -0.273, 0.018), (0.418, -0.273, 0.018), (0.418, 0.273, 0.018), (-0.418, 0.273, 0.018)], 0.012, 0.030, 'facade', 3)
     cut(rim, front([(-0.399, -0.254, 0.010), (0.399, -0.254, 0.010), (0.399, 0.254, 0.010), (-0.399, 0.254, 0.010)], -0.02, 0.05, 'facade', 3)); o.append(bevel(rim, 0.002))
     for x in (-0.408, 0.408):

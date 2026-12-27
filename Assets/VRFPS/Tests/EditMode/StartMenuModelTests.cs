@@ -304,7 +304,7 @@ namespace VRFPS.Tests
             var m = new StartMenuModel();
             Press(m, StartAction.OpenJoin);
             Assert.AreEqual(StartOrder.None, Press(m, StartAction.Join));
-            Press(m, StartAction.Key, 0);
+            Press(m, StartAction.Key, RadioKeys.Of('2'));
             Assert.AreEqual("2", m.Code);
             m.Type("a");
             m.Erase();
@@ -315,6 +315,54 @@ namespace VRFPS.Tests
             Assert.AreEqual(StartOrder.Join, m.Enter());
             m.Type("5");
             Assert.AreEqual("ABC234", m.Code);
+        }
+
+        /// <summary>Clavier complet pour faire vrai ; cinq touches n'écrivent rien, et tout signe d'un code a la sienne.</summary>
+        [Test]
+        public void Radio_HasEveryKey_FiveStayMute()
+        {
+            var m = new StartMenuModel();
+            Press(m, StartAction.OpenJoin);
+            Assert.AreEqual(RadioKeys.Count, m.Items.Count(i => i.Button));
+            foreach (char c in "01ILO") Press(m, StartAction.Key, RadioKeys.Of(c));
+            Assert.AreEqual("", m.Code);
+            Assert.AreEqual(RadioState.Waiting, m.Radio);
+            foreach (char c in JoinCode.Alphabet) Assert.GreaterOrEqual(RadioKeys.Of(c), 0, c.ToString());
+            Assert.AreEqual(5, RadioKeys.Signs.Count(c => JoinCode.Alphabet.IndexOf(c) < 0));
+        }
+
+        [Test]
+        public void Radio_Calls_CanBeStopped_AndSaysWhyItFailed()
+        {
+            var m = new StartMenuModel();
+            m.Call("abc234"); // « -menu -code » : depuis n'importe quelle page
+            Assert.AreEqual(StartPage.Join, m.Page);
+            Assert.AreEqual(RadioState.Calling, m.Radio);
+            m.Type("K7M4XR");
+            m.Erase();
+            Assert.AreEqual("ABC234", m.Code, "pendant l'appel, le code ne bouge plus");
+            Assert.AreEqual(StartOrder.None, m.Enter());
+            Assert.AreEqual(StartOrder.None, Press(m, StartAction.Join));
+            Assert.IsTrue(m.Escape(out var order));
+            Assert.AreEqual(StartOrder.Cancel, order);
+            Assert.AreEqual(StartPage.Join, m.Page, "l'appel s'arrête, on garde son code");
+            Assert.AreEqual(StartOrder.Join, m.Enter());
+            m.Call(m.Code);
+            m.NoAnswer("Aucune partie à ce code");
+            Assert.IsTrue(m.Items.Any(i => i.Label == "AUCUNE PARTIE À CE CODE"));
+            m.Erase();
+            Assert.AreEqual(RadioState.Typing, m.Radio);
+            Assert.IsFalse(m.Items.Any(i => i.Label.StartsWith("AUCUNE")));
+            Press(m, StartAction.Back);
+            Assert.AreEqual(StartPage.Home, m.Page);
+        }
+
+        /// <summary>Sur l'afficheur, chaque signe d'un code a son dessin à lui (le 5 et le S surtout).</summary>
+        [Test]
+        public void Radio_DrawsEverySignDifferently()
+        {
+            var drawn = RadioKeys.Signs.Select(c => string.Concat(VRFPS.Shop.SegmentPanel.Codes[c].OrderBy(s => s))).ToArray();
+            Assert.AreEqual(drawn.Length, drawn.Distinct().Count());
         }
 
         [Test]

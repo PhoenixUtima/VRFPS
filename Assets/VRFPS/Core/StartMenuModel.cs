@@ -43,8 +43,7 @@ namespace VRFPS.Core
     public sealed class StartMenuModel
     {
         public static readonly Vector2 PanelSize = new Vector2(1.7f, 1.06f);
-        const int KeysPerRow = 8;
-        const float LabelX = -0.65f, KeyX = -0.63f, KeyY = 0.16f, KeyStepX = 0.18f, KeyStepY = 0.125f;
+        const float LabelX = -0.65f;
 
         readonly List<StartItem> _items = new List<StartItem>();
 
@@ -52,6 +51,8 @@ namespace VRFPS.Core
         public MatchSetup Setup { get; private set; } = new MatchSetup(Opposition.PlayersAndBots, MatchRules.MaxPlaces, MatchAccess.Solo, MatchMap.AnyCity);
         public string Code { get; private set; } = "";
         public string Text { get; private set; } = "";
+        /// <summary>Où en est la radio (page Rejoindre).</summary>
+        public RadioState Radio { get; private set; }
         /// <summary>Change à chaque fois que l'affichage est à refaire.</summary>
         public int Version { get; private set; }
         public IReadOnlyList<StartItem> Items => _items;
@@ -116,32 +117,48 @@ namespace VRFPS.Core
             bool behind = page == StartPage.Update || page == StartPage.Quit;
             if (page == StartPage.Home || page == StartPage.Gate || behind && InHeadset) _middle = -0.28f;
             else if (page != StartPage.Busy && page != StartPage.Message) _middle = 0f;
+            if (page == StartPage.Join) Radio = Code.Length > 0 ? RadioState.Typing : RadioState.Waiting;
             Page = page;
             Listening = -1;
             Layout();
         }
 
         public void ShowBusy(string text) { Text = text; Go(StartPage.Busy); }
+        /// <summary>La radio appelle ce code ; elle est reliée ; elle dit pourquoi elle n'a pas pu.</summary>
+        public void Call(string code)
+        {
+            if (Page != StartPage.Join) Go(StartPage.Join);
+            Code = JoinCode.Clean(code);
+            Tune(RadioState.Calling);
+        }
+
+        public void Linked() => Tune(RadioState.Linked);
+        public void NoAnswer(string why) { Text = why; Tune(RadioState.Failed); }
+
+        void Tune(RadioState state) { Radio = state; Layout(); }
+        bool Deaf => Page != StartPage.Join || Radio == RadioState.Calling || Radio == RadioState.Linked;
+
         public void ShowMessage(string text) { Text = text; Go(StartPage.Message); }
 
         /// <summary>Lettre du clavier, ou texte collé : complète le code (page Rejoindre seulement).</summary>
         public void Type(string text)
         {
-            if (Page != StartPage.Join) return;
+            if (Deaf) return;
+            string before = Code;
             var whole = JoinCode.Clean(text);
             Code = whole.Length == JoinCode.Length ? whole : JoinCode.Clean(Code + text);
-            Layout();
+            if (Code != before) Tune(RadioState.Typing);
         }
 
         public void Erase()
         {
-            if (Page != StartPage.Join || Code.Length == 0) return;
+            if (Deaf || Code.Length == 0) return;
             Code = Code.Substring(0, Code.Length - 1);
-            Layout();
+            Tune(Code.Length > 0 ? RadioState.Typing : RadioState.Waiting);
         }
 
         /// <summary>Touche Entrée : rejoint si le code est entier.</summary>
-        public StartOrder Enter() => Page == StartPage.Gate ? (Headset != null && Countdown > 0 ? StartOrder.Headset : StartOrder.Keyboard) : Page == StartPage.Join && JoinCode.IsComplete(Code) ? StartOrder.Join : StartOrder.None;
+        public StartOrder Enter() => Page == StartPage.Gate ? (Headset != null && Countdown > 0 ? StartOrder.Headset : StartOrder.Keyboard) : !Deaf && JoinCode.IsComplete(Code) ? StartOrder.Join : StartOrder.None;
 
         /// <summary>Bouton sous ce point du panneau, ou −1.</summary>
         public int IndexAt(Vector2 point)
@@ -152,10 +169,13 @@ namespace VRFPS.Core
         }
 
         /// <summary>Échap, ou le retour d'Android : comme le bouton « Retour » de la page ; ailleurs, rien.</summary>
-        public bool Escape()
+        public bool Escape() => Escape(out _);
+
+        public bool Escape(out StartOrder order)
         {
+            order = StartOrder.None;
             for (int i = 0; i < _items.Count; i++)
-                if (_items[i].Button && _items[i].Enabled && _items[i].Action == StartAction.Back) { Press(i); return true; }
+                if (_items[i].Button && _items[i].Enabled && (_items[i].Action == StartAction.Back || Page == StartPage.Join && _items[i].Action == StartAction.Cancel)) { order = Press(i); return true; }
             return false;
         }
 
@@ -223,10 +243,13 @@ namespace VRFPS.Core
                 case StartAction.BotLevel: Change(Setup.With(level: (BotLevel)it.Index)); break;
                 case StartAction.Returns: Change(Setup.With(returns: Setup.Returns + it.Index)); break;
                 case StartAction.Launch: return StartOrder.Host;
-                case StartAction.Key: Type(JoinCode.Alphabet[it.Index].ToString()); break;
+                case StartAction.Key: Type(RadioKeys.Signs[it.Index].ToString()); break; // celles qui ne sont dans aucun code n'écrivent rien
                 case StartAction.Erase: Erase(); break;
                 case StartAction.Paste: return StartOrder.Paste;
                 case StartAction.Join: return StartOrder.Join;
+                case StartAction.Cancel when Page == StartPage.Join: // l'appel s'arrête, le code reste
+                    Tune(RadioState.Typing);
+                    return StartOrder.Cancel;
                 case StartAction.Cancel:
                     Go(StartPage.Home);
                     return StartOrder.Cancel;
@@ -478,19 +501,23 @@ namespace VRFPS.Core
             Button(StartAction.ResetKeys, "Remettre d'origine", 0.36f, -0.44f, 0.6f, 0.10f, 0.5f);
         }
 
+        /// <summary>Tout tient dans l'appareil : touches modelées à ces places, code en segments (<see cref="RadioKeys"/>) ; seule la ligne sous le code est un texte.</summary>
         void LayoutJoin()
         {
-            Words("Code de la partie", 0f, 0.45f, 1.6f, 0.5f);
-            var code = Code.PadRight(JoinCode.Length, '_');
-            Words(code.Substring(0, 3) + "  " + code.Substring(3), 0f, 0.32f, 1.4f, 1f);
-            int n = JoinCode.Alphabet.Length;
-            for (int i = 0; i < n; i++)
-                Button(StartAction.Key, JoinCode.Alphabet[i].ToString(), KeyX + i % KeysPerRow * KeyStepX, KeyY - i / KeysPerRow * KeyStepY, 0.165f,
-                    font: 0.6f, index: i, enabled: Code.Length < JoinCode.Length);
-            Button(StartAction.Erase, "<", KeyX + n % KeysPerRow * KeyStepX, KeyY - n / KeysPerRow * KeyStepY, 0.165f, font: 0.6f, enabled: Code.Length > 0);
-            Button(StartAction.Back, "Retour", -0.55f, -0.41f, 0.4f);
-            Button(StartAction.Paste, "Coller", -0.1f, -0.41f, 0.4f);
-            Button(StartAction.Join, "Rejoindre", 0.42f, -0.41f, 0.55f, 0.14f, 0.7f, enabled: JoinCode.IsComplete(Code));
+            bool free = Radio != RadioState.Calling && Radio != RadioState.Linked;
+            var line = Radio switch { RadioState.Calling => "APPEL", RadioState.Linked => "RELIÉ", RadioState.Failed => Text.ToUpperInvariant(), _ => "CODE DE LA PARTIE" };
+            var at = RadioKeys.Point(788f, 279f);
+            Words(line, at.x, at.y, 0.82f, Radio == RadioState.Failed ? 0.31f : 0.237f); // la raison d'un échec se lit aussi au téléphone
+            void Key(int key, StartAction action, string label, bool enabled)
+            {
+                Vector2 p = RadioKeys.CenterOf(key), size = RadioKeys.SizeOf(key);
+                Button(action, label, p.x, p.y, size.x, size.y, 0.5f, action == StartAction.Key ? key : 0, enabled: enabled);
+            }
+            for (int i = 0; i < RadioKeys.Signs.Length; i++) Key(i, StartAction.Key, RadioKeys.Signs[i].ToString(), free);
+            Key(RadioKeys.Erase, StartAction.Erase, "Effacer", free);
+            Key(RadioKeys.Back, free ? StartAction.Back : StartAction.Cancel, "Retour", Radio != RadioState.Linked);
+            Key(RadioKeys.Paste, StartAction.Paste, "Coller", free);
+            Key(RadioKeys.Join, StartAction.Join, "Rejoindre", free && JoinCode.IsComplete(Code));
         }
     }
 }

@@ -47,6 +47,8 @@ namespace VRFPS.UI
         public MenuStation[] Stations = new MenuStation[0];
         [Tooltip("La carte de la table : traits de crayon et tampon.")]
         public MapSheet Sheet;
+        [Tooltip("Touches, afficheur et lampes de la radio : page Rejoindre.")]
+        public RadioFace Radio;
         [Tooltip("Caméra sport du décor ; un clic montre ce qu'elle filme.")]
         public MenuCamera Filming;
         [Tooltip("Pièce du magasin, derrière la planque.")]
@@ -473,7 +475,9 @@ namespace VRFPS.UI
             int i = Model.IndexAt(at);
             if (i < 0) return false;
             bool on = Model.Items[i].Enabled;
-            Sfx.Play2D(on ? SoundId.MenuSelect : SoundId.MenuDenied);
+            int key = _station?.Surface == MenuSurface.Radio && Radio ? RadioKeys.Of(Model.Items[i]) : -1;
+            if (key >= 0) Radio.Press(key);
+            if (key < 0 || !on) Sfx.Play2D(on ? SoundId.MenuSelect : SoundId.MenuDenied);
             Do(Model.Press(i));
             return on;
         }
@@ -553,15 +557,22 @@ namespace VRFPS.UI
         {
             var k = Keyboard.current;
             if (k == null) return;
-            if (k.backspaceKey.wasPressedThisFrame) Model.Erase();
-            if (k.escapeKey.wasPressedThisFrame && Model.Escape()) Sfx.Play2D(SoundId.MenuSelect);
-            if (k.ctrlKey.isPressed && k.vKey.wasPressedThisFrame) Do(StartOrder.Paste);
-            if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) Do(Model.Enter());
+            bool radio = Radio && Model.Page == StartPage.Join;
+            if (k.backspaceKey.wasPressedThisFrame) { if (radio) Radio.Press(RadioKeys.Erase); Model.Erase(); }
+            if (k.escapeKey.wasPressedThisFrame && Model.Escape(out var order))
+            {
+                if (radio) Radio.Press(RadioKeys.Back); else Sfx.Play2D(SoundId.MenuSelect);
+                Do(order);
+            }
+            if (k.ctrlKey.isPressed && k.vKey.wasPressedThisFrame) { if (radio) Radio.Press(RadioKeys.Paste); Do(StartOrder.Paste); }
+            if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) { if (radio) Radio.Press(RadioKeys.Join); Do(Model.Enter()); }
         }
 
         void OnText(char c)
         {
-            if (Ready && !char.IsControl(c)) Model.Type(c.ToString());
+            if (!Ready || char.IsControl(c)) return;
+            if (Radio && Model.Page == StartPage.Join && RadioKeys.Of(c) >= 0) Radio.Press(RadioKeys.Of(c)); // la touche s'enfonce comme au doigt
+            Model.Type(c.ToString());
         }
 
         // ---------- Effets ----------
@@ -727,19 +738,37 @@ namespace VRFPS.UI
         /// <summary>D'abord autour de soi (réseau local), puis dans l'annuaire.</summary>
         IEnumerator Search(string code)
         {
-            Model.ShowBusy("Recherche de la partie " + JoinCode.Pretty(code) + "…");
+            Model.Call(code);
+            for (float t = 0f; t < 0.8f; t += Time.unscaledDeltaTime) yield return null; // le temps de voir la radio appeler
             var near = LanBeacon.Search(code);
             while (!near.IsCompleted) yield return null;
             if (near.Result != null)
             {
+                yield return Linked();
                 Play(new MatchRequest { Client = true, Code = code, Address = near.Result.Address.ToString(), Port = (ushort)near.Result.Port });
                 yield break;
             }
             var far = CodeBook.Find(code);
             while (!far.IsCompleted) yield return null;
+            var answer = far.Result;
+            if (answer.Error != null)
+            {
+                _search = null;
+                Model.NoAnswer(answer.Unknown ? "Aucune partie à ce code" : answer.Error == CodeBook.Silent ? "Pas de réponse : vérifie Internet" : answer.Error);
+                Sfx.Play2D(SoundId.MenuDenied);
+                yield break;
+            }
+            yield return Linked();
+            Play(new MatchRequest { Client = true, Code = code, Address = BridgeRules.HostName(answer.Address), Bridge = true });
+        }
+
+        /// <summary>« RELIÉ » : les lampes se calment, puis la partie se charge.</summary>
+        IEnumerator Linked()
+        {
+            Model.Linked();
+            Sfx.Play2D(SoundId.Confirm, 0.6f);
+            for (float t = 0f; t < 0.7f; t += Time.unscaledDeltaTime) yield return null;
             _search = null;
-            if (far.Result.Error != null) Model.ShowMessage(far.Result.Error);
-            else Play(new MatchRequest { Client = true, Code = code, Address = BridgeRules.HostName(far.Result.Address), Bridge = true });
         }
 
         /// <summary>« Lancer la partie » : le tampon de son camp s'abat sur la carte, puis la partie se charge.</summary>
@@ -757,7 +786,7 @@ namespace VRFPS.UI
         void Play(MatchRequest request)
         {
             Ready = false;
-            Model.ShowBusy("Chargement…");
+            if (Model.Page != StartPage.Join) Model.ShowBusy("Chargement…"); // la radio, elle, reste reliée
             SessionBootstrap.Request = request;
             LoadingScreen.Load(request);
         }
@@ -908,6 +937,7 @@ namespace VRFPS.UI
                 _quads[i].gameObject.SetActive(used && items[i].Button);
                 if (used) Draw(i, items[i], surface);
             }
+            if (Radio) Radio.Show(Model, Application.isPlaying);
             if (!Sheet) return;
             if (surface == MenuSurface.Map) Sheet.Show(items, Application.isPlaying);
             else Sheet.Hide();
@@ -929,6 +959,7 @@ namespace VRFPS.UI
             bool title = it.FontSize >= 0.55f && it.Button && it.Label.Length > 1;
             t.fontStyle = title ? FontStyles.UpperCase | FontStyles.Bold : surface == MenuSurface.Paper && !it.Button ? FontStyles.Bold : FontStyles.Normal;
             t.characterSpacing = title ? 1f : 0f;
+            t.enableAutoSizing = surface == MenuSurface.Radio;
             t.fontSize = it.FontSize;
             t.color = TextColor(it, surface, false);
             bool typed = surface == MenuSurface.Map;
@@ -946,6 +977,18 @@ namespace VRFPS.UI
             t.OnPreRenderText -= MapSheet.Type;
             if (typed) t.OnPreRenderText += MapSheet.Type;
             if (typed) { _quads[i].gameObject.SetActive(false); return; } // rien que des mots sur la carte ; ses photos y sont punaisées
+            if (surface == MenuSurface.Radio)
+            {
+                // Les touches sont modelées, leurs lettres peintes dessus ; il ne reste que la ligne lumineuse, au fond de l'afficheur.
+                t.gameObject.SetActive(!it.Button);
+                _quads[i].gameObject.SetActive(false);
+                t.transform.localPosition = new Vector3(it.Center.x, it.Center.y, RadioFace.TextDepth);
+                t.fontSizeMax = it.FontSize;
+                t.fontSizeMin = it.FontSize * 0.5f;
+                t.textWrappingMode = TextWrappingModes.NoWrap;
+                t.characterSpacing = it.Label.Length > 20 ? 6f : 20f;
+                return;
+            }
             if (!it.Button) return;
             var q = _quads[i];
             var m = q.sharedMaterial;
@@ -966,6 +1009,7 @@ namespace VRFPS.UI
         }
 
         static Color TextColor(StartItem it, MenuSurface surface, bool hover) =>
+            surface == MenuSurface.Radio ? new Color(0.85f, 0.52f, 0.20f, 0.9f) :
             surface == MenuSurface.Map ? new Color(0.055f, 0.042f, 0.034f, it.Enabled ? 0.95f : 0.30f) :
             surface == MenuSurface.Paper
                 ? !it.Enabled ? InkOff : it.Selected && it.Action != StartAction.Map ? PanelKit.TextOn : it.Selected || hover ? InkRed : Ink
@@ -998,9 +1042,10 @@ namespace VRFPS.UI
                 m.SetColor(PanelKit.ColorId, Fill(it, surface, photo, on));
                 m.SetFloat(PanelKit.GlowId, Edge(it, surface, photo, on));
                 _texts[i].color = TextColor(it, surface, on);
-                _quads[i].gameObject.SetActive(it.Button && surface != MenuSurface.Map);
+                _quads[i].gameObject.SetActive(it.Button && surface != MenuSurface.Map && surface != MenuSurface.Radio);
             }
             Underline(hover);
+            if (Radio) Radio.Point(hover >= 0 && _station?.Surface == MenuSurface.Radio && Model.Items[hover].Enabled ? RadioKeys.Of(Model.Items[hover]) : -1);
             if (Sheet && _station?.Surface == MenuSurface.Map) Sheet.Point(hover >= 0 ? Model.Items[hover] : (StartItem?)null, hover >= 0 ? _texts[hover].preferredWidth : 0f);
             if (hover >= 0 && Model.Items[hover].Enabled)
             {

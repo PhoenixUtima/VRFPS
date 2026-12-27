@@ -95,6 +95,13 @@ namespace VRFPS.EditorTools
             }
             menu.Model.ShowHome();
             Page("join", VRFPS.Core.StartAction.OpenJoin);
+            menu.Model.Type("K7M4XR");
+            show.Invoke(menu, null);
+            menu.Glow(menu.Model.Items.ToList().FindIndex(i => i.Label == "G"));
+            menu.Radio.Show(menu.Model, false);
+            Page("join_pret", null);
+            menu.Model.NoAnswer("Aucune partie à ce code");
+            Page("join_echec", null);
             menu.Model.ShowHome();
             Page("settings", VRFPS.Core.StartAction.OpenSettings);
             Page("controls", VRFPS.Core.StartAction.OpenControls);

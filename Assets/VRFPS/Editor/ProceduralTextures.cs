@@ -585,7 +585,7 @@ namespace VRFPS.EditorTools
     {
         public override uint GetVersion() => 9;
 
-        static readonly string[] Held = { "Pistol", "Rifle", "Carbine", "Smg", "Shotgun", "Sniper", "Dmr", "Chargeur_", "Viseur_", "Main_", "Equip_", "Matiere_", "Stand_Comptoir", "Stand_Etabli", "Stand_Tampon" };
+        static readonly string[] Held = { "Pistol", "Rifle", "Carbine", "Smg", "Shotgun", "Sniper", "Dmr", "Chargeur_", "Viseur_", "Main_", "Equip_", "Matiere_", "Stand_Comptoir", "Stand_Etabli", "Stand_Tampon", "Stand_Radio" };
 
         void OnPreprocessTexture()
         {
@@ -642,7 +642,7 @@ namespace VRFPS.EditorTools
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
                 return;
             }
-            if (assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Arme") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Encre") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Motifs"))
+            if (assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Arme") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Encre") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Lettres") || assetPath.StartsWith(ProceduralTextures.Dir + "/Menu/Motifs"))
             {
                 // Armes de profil de la tablette (CinemaStudio.TakeArmPhotos) : découpées.
                 ti.sRGBTexture = true;

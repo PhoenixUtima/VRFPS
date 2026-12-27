@@ -51,6 +51,7 @@ namespace VRFPS.EditorTools
                 Table(decor), Radio(decor), Panel(decor), Sheet(decor), Terminal(decor), Door(decor),
             };
             menu.Sheet = Sheet(menu);
+            menu.Radio = Object.FindAnyObjectByType<RadioFace>();
             Annex(decor, menu);
 
             // Deux rondes qui ne se croisent pas : lui à droite, elle au milieu de la brèche.
@@ -522,7 +523,114 @@ namespace VRFPS.EditorTools
             sound.transform.position = page.position;
             sound.AddComponent<AudioSource>().playOnAwake = false;
             sound.AddComponent<RadioStatic>();
-            return Facing("Radio", MenuSurface.Metal, page, scale, StartPage.Join);
+            Face(decor, page);
+            return Facing("Radio", MenuSurface.Radio, page, scale, StartPage.Join);
+        }
+
+        /// <summary>Touches, lettres, lampes et vitre de l'afficheur, dans les creux de la façade (tools/blender/poste.py et planque.py).</summary>
+        static void Face(Transform decor, Pose page)
+        {
+            Mesh Model(string name, out Material look)
+            {
+                if (!BlenderModels.TryLoad($"{RangeDecor.MeshDir}/{name}.asset", out var m, out look)) throw new System.Exception("Modèle absent : " + name);
+                return m;
+            }
+            var face = new GameObject("Façade de la radio").AddComponent<RadioFace>();
+            face.transform.SetParent(decor, false);
+            face.transform.SetPositionAndRotation(page.position, page.rotation);
+            face.Light = Materials.WithShader("ShopSegments", "VRFPS/Segments");
+
+            // Toutes les touches en un seul maillage : une seule chose à dessiner, et chacune s'enfonce quand même (RadioFace.Move).
+            var kinds = new[] { Model("RadioKey", out var plastic), Model("RadioErase", out _), Model("RadioWide", out _), Model("RadioWide", out _), Model("RadioJoin", out _) };
+            var verts = new List<Vector3>(); var normals = new List<Vector3>(); var tangents = new List<Vector4>(); var uvs = new List<Vector2>(); var tris = new List<int>();
+            face.First = new int[RadioKeys.Count + 1];
+            for (int key = 0; key < RadioKeys.Count; key++)
+            {
+                var m = kinds[Mathf.Max(0, key - RadioKeys.Erase + 1)];
+                Vector3 at = RadioKeys.CenterOf(key) * RadioFace.Scale;
+                at.z = RadioFace.Plate;
+                int from = face.First[key] = verts.Count;
+                foreach (var v in m.vertices) verts.Add(at + v);
+                normals.AddRange(m.normals); tangents.AddRange(m.tangents); uvs.AddRange(m.uv);
+                foreach (int t in m.GetTriangles(0)) tris.Add(from + t);
+            }
+            face.First[RadioKeys.Count] = verts.Count;
+            var keys = new Mesh { name = "RadioKeys" };
+            keys.SetVertices(verts); keys.SetNormals(normals); keys.SetTangents(tangents); keys.SetUVs(0, uvs); keys.SetTriangles(tris, 0);
+            face.Keys = Part("Touches", face.transform, keys, plastic);
+
+            // Lettres : un morceau de la planche de tools/menu_radio.py par touche.
+            const float left = 305f, top = 320f, wide = 2048f / 2.2f, high = 1024f / 2.2f;
+            var paint = Painted("RadioLetters", MenuImage("LettresRadio"));
+            verts.Clear(); uvs.Clear(); tris.Clear(); normals.Clear(); tangents.Clear();
+            for (int key = 0; key < RadioKeys.Count; key++)
+            {
+                var r = RadioKeys.Pixels(key);
+                r = new Rect(r.x + 9f, r.y + 9f, r.width - 18f, r.height - 18f);
+                int from = verts.Count;
+                foreach (var p in new[] { new Vector2(r.xMin, r.yMax), new Vector2(r.xMin, r.yMin), new Vector2(r.xMax, r.yMin), new Vector2(r.xMax, r.yMax) })
+                {
+                    Vector3 at = RadioKeys.Point(p.x, p.y) * RadioFace.Scale;
+                    at.z = RadioFace.Top + 0.0002f; // au ras du bord : plus bas, le creux de la touche mangerait le haut des mots
+                    verts.Add(at); normals.Add(Vector3.back); tangents.Add(new Vector4(1f, 0f, 0f, -1f));
+                    uvs.Add(new Vector2((p.x - left) / wide, 1f - (p.y - top) / high));
+                }
+                foreach (int t in new[] { 0, 1, 2, 0, 2, 3 }) tris.Add(from + t);
+            }
+            var letters = new Mesh { name = "RadioLetters" };
+            letters.SetVertices(verts); letters.SetNormals(normals); letters.SetTangents(tangents); letters.SetUVs(0, uvs); letters.SetTriangles(tris, 0);
+            face.Legends = Part("Lettres", face.transform, letters, paint);
+
+            var lamp = Model("RadioLamp", out var parts);
+            var k = new MeshKit();
+            const float u = RadioFace.Unit;
+            for (int i = 0; i < RadioFace.Lamps; i++)
+            {
+                var foot = RadioFace.LampAt(i);
+                RangeDecor.Place("Lampe" + i, face.transform, lamp, new[] { parts }, foot, Quaternion.identity, 1f);
+                var glass = new List<Vector2> { new Vector2(0.35f * u, 0.262f * u) };
+                for (int j = 0; j <= 9; j++) { float a = j * Mathf.PI / 18f; glass.Add(new Vector2((1.56f - 0.25f + 0.25f * Mathf.Sin(a)) * u, 0.262f * Mathf.Cos(a) * u)); }
+                k.At(foot, Quaternion.identity, () => k.Lathe(0, Vector3.zero, Quaternion.Euler(-90f, 0f, 0f), glass, 28, 60f));
+            }
+            k.Build("Verre des lampes", face.transform, RangeDecor.MeshDir + "/RadioGlass.asset", new[] { CityAssets.ClearGlass("RadioGlass", new Color(0.80f, 0.86f, 0.90f, 0.07f)) }, false);
+
+            var screen = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(screen.GetComponent<Collider>());
+            screen.name = "Vitre de l'afficheur";
+            screen.transform.SetParent(face.transform, false);
+            Vector3 mid = RadioKeys.Point(516f + 272f, 134f + 83f) * RadioFace.Scale;
+            screen.transform.localPosition = new Vector3(mid.x, mid.y, 0.0340f);
+            screen.transform.localScale = new Vector3(544f, 166f, 1f) * RadioFace.Pixel;
+            screen.GetComponent<MeshRenderer>().sharedMaterial = Materials.Get("RadioScreen", new Color(0.012f, 0.010f, 0.009f), smoothness: 0.86f);
+        }
+
+        static MeshFilter Part(string name, Transform parent, Mesh mesh, Material look)
+        {
+            string path = $"{RangeDecor.MeshDir}/{mesh.name}.asset";
+            var known = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (known) { EditorUtility.CopySerialized(mesh, known); Object.DestroyImmediate(mesh); mesh = known; } else AssetDatabase.CreateAsset(mesh, path);
+            mesh.RecalculateBounds();
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var f = go.AddComponent<MeshFilter>();
+            f.sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = look;
+            return f;
+        }
+
+        /// <summary>Peinture posée sur un objet : l'image s'y voit par sa transparence, éclairée comme lui.</summary>
+        static Material Painted(string name, Texture2D image)
+        {
+            var m = CityAssets.ClearGlass(name, Color.white);
+            m.SetTexture("_BaseMap", image);
+            m.SetTexture("_MainTex", image);
+            m.SetTextureScale("_BaseMap", Vector2.one);
+            m.SetTextureScale("_MainTex", Vector2.one);
+            m.SetFloat("_Smoothness", 0.35f);
+            m.SetFloat("_QueueOffset", -10f);
+            m.renderQueue = 2990;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         static MenuStation Panel(Transform decor)

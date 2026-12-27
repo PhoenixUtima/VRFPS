@@ -240,6 +240,33 @@ namespace VRFPS.Tests
             }
         }
 
+        /// <summary>Page Rejoindre : la touche s'enfonce et remonte, muette ou non ; les lampes vivent pendant l'appel et s'éteignent en cas d'échec.</summary>
+        [UnityTest]
+        public IEnumerator Radio_KeysMove_LampsFollowTheCall()
+        {
+            yield return MenuReady();
+            Press(StartAction.OpenJoin);
+            yield return new WaitForSecondsRealtime(1.5f);
+            var radio = _menu.Radio;
+            float Deepest() => radio.Keys.sharedMesh.vertices.Max(v => v.z);
+            float rest = Deepest();
+            foreach (char c in "0K")
+            {
+                Press(StartAction.Key, RadioKeys.Of(c));
+                float most = rest;
+                for (float t = 0f; t < 1f && (t < 0.1f || radio.Moving); t += Time.unscaledDeltaTime) { most = Mathf.Max(most, Deepest()); yield return null; }
+                Assert.Greater(most, rest + 0.001f, c + " ne s'enfonce pas");
+                Assert.AreEqual(rest, Deepest(), 1e-5f, c + " ne remonte pas");
+            }
+            Assert.AreEqual("K", _menu.Model.Code, "le 0 n'écrit rien");
+            _menu.Model.Call("ABC234");
+            yield return Wait(() => radio.Lit.Any(l => l >= 0.25f), 6f, "lampes qui s'animent");
+            _menu.Model.NoAnswer("Aucune partie à ce code");
+            yield return Wait(() => radio.Lit.All(l => l == 0f), 2f, "lampes éteintes");
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.IsTrue(radio.Lit.All(l => l == 0f), "elles restent éteintes");
+        }
+
         [UnityTest]
         public IEnumerator Create_PlaysWithBots_ThenComesBack()
         {

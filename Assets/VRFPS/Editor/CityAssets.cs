@@ -100,7 +100,7 @@ namespace VRFPS.EditorTools
         /// <summary>Vitre de voiture : un peu plus teintée, on voit quand même les sièges et ce qui est posé dessus.</summary>
         internal static Material CarGlass() => ClearGlass("CarGlassClear", new Color(0.16f, 0.2f, 0.21f, 0.34f));
 
-        static Material ClearGlass(string name, Color color)
+        internal static Material ClearGlass(string name, Color color)
         {
             var m = Materials.Textured(name, "PaintedSteel", 1f, color, "White");
             m.SetTexture("_BaseMap", null);

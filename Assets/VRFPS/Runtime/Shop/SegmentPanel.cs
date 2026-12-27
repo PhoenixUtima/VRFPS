@@ -32,6 +32,12 @@ namespace VRFPS.Shop
             ['-'] = "gG", ['%'] = "fjkc", [' '] = "",
         };
 
+        /// <summary>Codes de partie : le 5 se distingue du S, le 7 et le 1 ont leur barre (maquette de la radio).</summary>
+        public static readonly Dictionary<char, string> Codes = new Dictionary<char, string>(Letters) { ['0'] = "abcdefjk", ['1'] = "bcj", ['7'] = "ajk", ['S'] = "ahGcd" };
+
+        /// <summary>Dessin des lettres qu'on écrit ensuite.</summary>
+        public Dictionary<char, string> Face = Letters;
+
         /// <summary>Largeur d'une lettre et de son vide, en largeurs de lettre ; hauteur, de même.</summary>
         public const float Pitch = 1.36f, Tall = 1.75f;
         /// <summary>Couleur d'un afficheur : segment allumé, choisi, éteint, lueur, voyant.</summary>
@@ -44,6 +50,7 @@ namespace VRFPS.Shop
         static Color32 C(byte r, byte g, byte b) => new Color32(r, g, b, 255);
         public static readonly Tint Green = new Tint(C(0x3F, 0xE8, 0x60), C(0xA4, 0xFF, 0xB0), C(0x35, 0xFF, 0x5A), C(0x12, 0xC0, 0x3A), C(0x7D, 0xFF, 0x8A)),
             Amber = new Tint(C(0xFF, 0xA0, 0x3A), C(0xFF, 0xC0, 0x70), C(0xFF, 0x8A, 0x1E), C(0xFF, 0x7A, 0x00), C(0xFF, 0xB6, 0x48)),
+            Radio = new Tint(C(0xFF, 0xC4, 0x52), C(0xFF, 0xC4, 0x52), C(0xFF, 0x9A, 0x2E), C(0xFF, 0x90, 0x18), C(0xFF, 0xC4, 0x52)),
             Red = new Tint(C(0xE0, 0x24, 0x16), C(0xFF, 0x7A, 0x60), C(0xFF, 0x2A, 0x18), C(0xFF, 0x20, 0x10), C(0xFF, 0x53, 0x40));
 
         /// <summary>Couleur de ce qu'on écrit ensuite.</summary>
@@ -110,7 +117,7 @@ namespace VRFPS.Shop
             for (int i = 0; i < cells; i++)
             {
                 float left = x + i * wide * Pitch + wide * 0.12f;
-                var lit = i < text.Length ? Letters[text[i]] : "";
+                var lit = i < text.Length ? Face[text[i]] : "";
                 if (lit != "") Glow(left + 26f * k, y + 48f * k, wide * 1.15f, wide * 1.5f, glow);
                 foreach (var pair in Shapes)
                 {
