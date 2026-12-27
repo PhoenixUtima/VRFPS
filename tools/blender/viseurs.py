@@ -167,21 +167,22 @@ def thermal():
     ridge = bevel(box((0, y + b + 0.0010, -0.012), (0.0310, 0.0080, 0.0920), 'poly'), 0.0022, 2)
     out.append(ridge)
     out += [lathe([(back + 0.003, 0), (back + 0.003, 0.021), (back - 0.012, 0.0198), (back - 0.012, 0)], at, 'z', 40, 'poly'), knurl(at, 0.0211, back - 0.011, back - 0.002, 30, 'rubber', 40), eyecup(y, back - 0.012, 0.007)]
-    hw = 0.033
-    hood = front([(-hw, y - hw, 0.005), (hw, y - hw, 0.005), (hw, y + hw, 0.005), (-hw, y + hw, 0.005)], bd - 0.001, fr, 'poly', 3)
-    cut(hood, front([(-hw + 0.0036, y - hw + 0.0036, 0.004), (hw - 0.0036, y - hw + 0.0036, 0.004), (hw - 0.0036, y + hw - 0.0036, 0.004), (-hw + 0.0036, y + hw - 0.0036, 0.004)], bd + 0.003, fr + 0.01, 'dark', 3))
-    bevel(hood, 0.0008)
-    out += [hood, lathe([(bd, 0), (bd, 0.0285), (bd + 0.0082, 0.0285), (bd + 0.009, 0.0277), (bd + 0.009, 0.0255), (bd + 0.006, 0.0250), (bd + 0.006, 0)], at, 'z', 44, 'metal2'),
-            lathe([(bd + 0.0066, 0.0252), (bd + 0.0088, 0.0170), (bd + 0.0098, 0.0080), (bd + 0.0100, 0), (bd + 0.0050, 0), (bd + 0.0050, 0.0252), (bd + 0.0066, 0.0252)], at, 'z', 40, 'germanium')]
-    for sx in (-1, 1):
-        for sy in (-1, 1): out.append(screw((sx * 0.0262, y + sy * 0.0262, bd + 0.0030), 0.0020, 'z', 1))
-    hy, hz = y + hw + 0.002, fr - 0.003
-    out.append(cyl((0, hy, hz), 0.0025, 0.0400, 'x', 14))
-    for s in (-1, 1): out.append(bevel(box((s * 0.0120, hy - 0.0012, hz), (0.0080, 0.0044, 0.0070), 'poly'), 0.0010))
-    flap = bevel(box((0, 0, -hw), (2 * hw - 0.004, 0.004, 2 * hw - 0.004), 'rubber'), 0.0016, 2)
-    cut(flap, box((0, -0.0024, -hw), (2 * hw - 0.014, 0.0018, 2 * hw - 0.014), 'rubber'))
-    t = R(105)
-    out.append(bend(flap, lambda x, yy, z: (x, hy + yy * math.cos(t) - z * math.sin(t), hz + yy * math.sin(t) + z * math.cos(t))))
+    # Avant rond, comme les vraies : cône de raccord, bague de mise au point crantée, bord, lentille de germanium en retrait.
+    out += [lathe([(bd - 0.004, 0), (bd - 0.004, 0.0268), (bd + 0.0016, 0.0286), (bd + 0.0040, 0.0290), (bd + 0.0046, 0.0284), (bd + 0.0046, 0)], at, 'z', 56, 'poly'),
+            lathe([(bd + 0.0040, 0), (bd + 0.0040, 0.0292), (bd + 0.0048, 0.0302), (bd + 0.0172, 0.0302), (bd + 0.0180, 0.0292), (bd + 0.0180, 0)], at, 'z', 56, 'metal2'), knurl(at, 0.0303, bd + 0.0060, bd + 0.0160, 44, 'rubber', 56)]
+    rim = lathe([(bd + 0.0176, 0.0200), (bd + 0.0176, 0.0288), (bd + 0.0186, 0.0296), (fr - 0.0014, 0.0296), (fr, 0.0282), (fr, 0.0268), (fr - 0.0012, 0.0258), (fr - 0.0080, 0.0250), (fr - 0.0080, 0.0200), (bd + 0.0176, 0.0200)], at, 'z', 56, 'metal')
+    out += [rim, lathe([(fr - 0.0086, 0.0252), (fr - 0.0066, 0.0170), (fr - 0.0056, 0.0080), (fr - 0.0053, 0), (bd + 0.0100, 0), (bd + 0.0100, 0.0252), (fr - 0.0086, 0.0252)], at, 'z', 48, 'germanium')]
+    out.append(bevel(box((0, y + 0.0304, bd + 0.0205), (0.0012, 0.0010, 0.0030), 'white'), 0.0002))  # repère de mise au point
+    # Bouchon rond en caoutchouc, rabattu contre le flanc gauche : hors de la vue en joue.
+    cr, hx = 0.0290, -0.0318
+    cap = lathe([(0, 0), (0, cr - 0.0010), (0.0008, cr), (0.0066, cr), (0.0070, cr - 0.0006), (0.0070, cr - 0.0026), (0.0022, cr - 0.0030), (0.0022, 0)], (0, 0, 0), 'z', 48, 'rubber')
+    cut(cap, lathe([(-0.0010, 0.0190), (0.0006, 0.0190), (0.0006, 0.0202), (-0.0010, 0.0202), (-0.0010, 0.0190)], (0, 0, 0), 'z', 40, 'rubber'))
+    t = R(6)
+    turn = lambda x, yy, z: (hx - 0.0096 + (z - 0.0035) * math.cos(t) + (x - cr) * math.sin(t) * -1, y + yy, fr - 0.0060 + (x - cr) * math.cos(t) + (z - 0.0035) * math.sin(t))
+    out += [bend(cap, turn), bend(bevel(box((-cr - 0.0030, 0, 0.0034), (0.0090, 0.0120, 0.0040), 'rubber'), 0.0012, 2), turn)]  # languette pour le pouce
+    out += [cyl((hx - 0.0030, y, fr - 0.0060), 0.0022, 0.0200, 'y', 14), bevel(box((hx + 0.0004, y, fr - 0.0060), (0.0060, 0.0110, 0.0060), 'metal'), 0.0008)]
+    band = bevel(box((hx - 0.0060, y, fr - 0.0066), (0.0074, 0.0084, 0.0030), 'rubber'), 0.0008)
+    out.append(band)
     top_ = y + b + 0.005
     for i in range(3):
         bt = bevel(box((0, top_ + 0.0012, -0.046 + i * 0.013), (0.0115, 0.0038, 0.0092), 'rubber'), 0.0012, 2)

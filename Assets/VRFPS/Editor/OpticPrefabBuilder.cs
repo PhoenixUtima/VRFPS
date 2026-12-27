@@ -275,8 +275,8 @@ namespace VRFPS.EditorTools
         }
 
         /// <summary>
-        /// Thermique : boîtier anguleux en polymère noir, pare-soleil carré autour d'un verre au germanium (reflets
-        /// violets), clapet de protection ouvert vers le haut, trois boutons et une molette crantée sur le dessus,
+        /// Thermique : boîtier anguleux en polymère noir, avant rond autour d'un verre au germanium (reflets
+        /// violets), bouchon rond rabattu sur le côté, hors de la vue en joue, trois boutons et une molette crantée sur le dessus,
         /// trappe de pile sur le flanc droit, cache de prise sur le gauche, embase intégrée à levier.
         /// </summary>
         static OpticView BuildThermal()
@@ -294,22 +294,10 @@ namespace VRFPS.EditorTools
             k.Lathe(Rub, axis, default, new[] { V(back - 0.011f, 0f), V(back - 0.011f, 0.0208f), V(back - 0.002f, 0.0208f), V(back - 0.002f, 0f) }, 40, 30f, 30, 0.06f);
             Eyecup(k, axis, back - 0.012f, 0.007f);
 
-            // Pare-soleil carré, bague de l'objectif, verre au germanium en retrait.
-            const float t = 0.004f, hw = 0.033f, hood = front - body;
-            float hz = body + hood * 0.5f;
-            k.Box(Met, new Vector3(0f, y + hw - t * 0.5f, hz), new Vector3(2f * hw, t, hood), 0.0015f);
-            k.Box(Met, new Vector3(0f, y - hw + t * 0.5f, hz), new Vector3(2f * hw, t, hood), 0.0015f);
-            for (int sx = -1; sx <= 1; sx += 2)
-                k.Box(Met, new Vector3(sx * (hw - t * 0.5f), y, hz), new Vector3(t, 2f * hw - 2f * t, hood), 0.0015f);
-            k.Box(Met, new Vector3(0f, y, body + 0.001f), new Vector3(2f * hw, 2f * hw, 0.004f), 0.001f);
-            k.Lathe(Alu, axis, default, new[] { V(body, 0f), V(body, 0.0285f), V(body + 0.009f, 0.0285f), V(body + 0.009f, 0.0255f), V(body + 0.006f, 0.0255f), V(body + 0.006f, 0f) }, 48, 35f);
-            k.Lathe(Glass, axis, default, new[] { V(body + 0.0065f, 0.0255f), V(body + 0.0065f, 0f) }, 48);
-
-            // Clapet de protection ouvert : charnière en haut du pare-soleil, volet relevé, légèrement penché vers l'avant.
-            var hinge = new Vector3(0f, y + hw + 0.002f, front - 0.003f);
-            k.Cylinder(Steel, hinge + new Vector3(-0.02f, 0f, 0f), Quaternion.Euler(0f, 90f, 0f), 0.0025f, 0f, 0.04f, 0.0005f, 12);
-            var flap = Quaternion.Euler(105f, 0f, 0f);
-            k.Box(Rub, hinge + flap * new Vector3(0f, 0f, -hw), new Vector3(2f * hw - 0.004f, 0.004f, 2f * hw - 0.004f), 0.002f, flap);
+            // Avant rond : bague de mise au point, verre au germanium en retrait ; bouchon rond rabattu contre le flanc gauche.
+            k.Lathe(Alu, axis, default, new[] { V(body, 0f), V(body, 0.0285f), V(body + 0.018f, 0.0302f), V(front, 0.029f), V(front, 0.026f), V(front - 0.008f, 0.025f), V(front - 0.008f, 0f) }, 48, 35f);
+            k.Lathe(Glass, axis, default, new[] { V(front - 0.0066f, 0.025f), V(front - 0.0055f, 0f) }, 48);
+            k.Cylinder(Rub, new Vector3(-0.045f, y, front - 0.035f), Quaternion.Euler(0f, 84f, 0f), 0.029f, 0f, 0.007f, 0.001f, 40);
 
             // Commandes sur le dessus : trois boutons (celui du milieu = palette), molette crantée devant.
             float top = y + h * 0.5f + 0.005f;
