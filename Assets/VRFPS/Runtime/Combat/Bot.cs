@@ -662,6 +662,7 @@ namespace VRFPS.Combat
             FxManager.Ensure().Shot(Gun, Weapon, muzzle, direction, transform);
             VRFPS.Audio.SfxPlayer.Ensure().PlayShot(Weapon, muzzle, 1f);
             AnyShot?.Invoke(Weapon, muzzle, direction);
+            NearMiss.Shot(Weapon, origin, direction, points);
             for (int i = 0; i < points.Length; i++)
                 WeaponFiring.RaiseImpact(new ImpactInfo(Weapon, points[i], normals[i], (ImpactSurface)kinds[i], origin));
         }

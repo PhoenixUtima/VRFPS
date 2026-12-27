@@ -156,6 +156,13 @@ namespace VRFPS.Audio.Synth
                 Volume = 0.5f, MinDistance = 8f, MaxDistance = 300f, PitchJitter = 0.08f, VolumeJitter = 0.15f, Importance = 45, MaxInstances = 3,
             });
 
+            list.Add(new SoundDef
+            {
+                Id = SoundId.BulletCrack, Folder = "Targets", Variants = 4, Duration = 0.4f,
+                Render = (b, v, r) => TargetSynth.Crack(b, r),
+                Volume = 0.8f, MinDistance = 1.5f, MaxDistance = 12f, PitchJitter = 0.08f, VolumeJitter = 0.12f, Importance = 90, MaxInstances = 3,
+            });
+
             // ---------- Interface ----------
             SoundDef Ui(SoundId id, float duration, Action<float[], int, Rng> render, float volume = 0.5f, bool spatial = false) =>
                 new SoundDef

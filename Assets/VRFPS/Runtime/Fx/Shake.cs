@@ -29,7 +29,18 @@ namespace VRFPS.Fx
             if (!eye) return;
             float distance = Vector3.Distance(eye.transform.position, at), strength = ShakeRules.Strength(distance, near, far);
             if (strength <= 0.002f) return;
-            s_waves.Add(new Wave { At = Time.time + Acoustics.PropagationDelay(distance), Strength = strength, Seconds = seconds });
+            Add(Time.time + Acoustics.PropagationDelay(distance), strength, seconds);
+        }
+
+        /// <summary>Petit sursaut tout de suite ; sous une rafale, ils ne s'ajoutent pas.</summary>
+        public static void Tap(float strength, float seconds)
+        {
+            if (Now < strength) Add(Time.time, strength - Now, seconds);
+        }
+
+        static void Add(float at, float strength, float seconds)
+        {
+            s_waves.Add(new Wave { At = at, Strength = strength, Seconds = seconds });
             if (!s_one) s_one = new GameObject("Secousses").AddComponent<Shake>();
         }
 

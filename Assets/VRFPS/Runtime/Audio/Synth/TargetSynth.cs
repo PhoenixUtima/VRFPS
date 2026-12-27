@@ -107,6 +107,16 @@ namespace VRFPS.Audio.Synth
                 Dsp.AddNoise(b, t, dur, x => Dsp.Bell(x, dur), r, g, Biquad.BandPass(r.Range(1500f, 4500f), 1.2));
             }
         }
+
+        /// <summary>Balle qui frôle : coup de fouet très sec, puis le souffle qu'elle laisse, qui descend et s'éteint.</summary>
+        public static void Crack(float[] b, Rng r)
+        {
+            Dsp.AddNoise(b, 0, 0.012, t => Dsp.Decay(t, 0.0011), r, 1f, Biquad.HighPass(r.Range(1500f, 2200f)));
+            Dsp.AddSweep(b, 0, 0.02, 1900, 500, 0.003, t => Dsp.AttackDecay(t, 0.0002, 0.003), 0.7f);
+            float low = r.Range(1100f, 1600f);
+            Dsp.AddNoise(b, 0.004, 0.1, t => Dsp.AttackDecay(t, 0.006, 0.022), r, 0.5f, Biquad.BandPass(low * 2.4f, 2.0));
+            Dsp.AddNoise(b, 0.02, 0.3, t => Dsp.AttackDecay(t, 0.02, 0.06), r, 0.4f, Biquad.BandPass(low, 1.6));
+        }
     }
 }
 #endif

@@ -21,6 +21,8 @@ namespace VRFPS.Audio
 
         // Cibles et impacts.
         SteelDing = 40, TargetFall = 41, TargetRaise = 42, ImpactDirt = 43,
+        /// <summary>Balle qui frôle la tête.</summary>
+        BulletCrack = 44,
 
         // Bande du menu de la partie.
         MenuTape = 49,

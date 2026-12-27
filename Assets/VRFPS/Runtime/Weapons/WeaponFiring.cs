@@ -289,6 +289,7 @@ namespace VRFPS.Weapons
                 if (_rig) _rig.OnShot();
                 var muzzle = View ? View.Muzzle : null;
                 AnyShot?.Invoke(this, id, muzzle ? muzzle.position : origin, muzzle ? muzzle.forward : direction);
+                VRFPS.Combat.NearMiss.Shot(id, origin, direction, points);
             }
             for (int i = 0; i < points.Length; i++)
             {
