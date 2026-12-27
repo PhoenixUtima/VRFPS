@@ -31,6 +31,24 @@ MonoBehaviour:
   - Name: Fumigene_cuillere
     Mesh: {fileID: 4300000, guid: 3b513d4f022958040b912be113b631ed, type: 2}
     Look: {fileID: 2100000, guid: b6f711bf31f166e469b607e33aa997c8, type: 2}
+  - Name: Aveuglante
+    Mesh: {fileID: 4300000, guid: a987e49a326fbdb4aa268fb230a98b80, type: 2}
+    Look: {fileID: 2100000, guid: 6527e48a9af0df44da9b72139e256fcf, type: 2}
+  - Name: Aveuglante_goupille
+    Mesh: {fileID: 4300000, guid: 1c46876fa2e28944e8a48c6244c288d0, type: 2}
+    Look: {fileID: 2100000, guid: 6527e48a9af0df44da9b72139e256fcf, type: 2}
+  - Name: Aveuglante_cuillere
+    Mesh: {fileID: 4300000, guid: 7d6e41642953b5e40b19cef4e99a4d38, type: 2}
+    Look: {fileID: 2100000, guid: 6527e48a9af0df44da9b72139e256fcf, type: 2}
+  - Name: Impact
+    Mesh: {fileID: 4300000, guid: 97821ad587f2b654eb9ba2dceb1ea316, type: 2}
+    Look: {fileID: 2100000, guid: f33737c2bfc88044cbfeec5ac31bd6c7, type: 2}
+  - Name: Impact_goupille
+    Mesh: {fileID: 4300000, guid: bf2d6dee96ac9a1409ca9773258eeb26, type: 2}
+    Look: {fileID: 2100000, guid: f33737c2bfc88044cbfeec5ac31bd6c7, type: 2}
+  - Name: Impact_cuillere
+    Mesh: {fileID: 4300000, guid: 78906daf885ee4b468e2a9933664665f, type: 2}
+    Look: {fileID: 2100000, guid: f33737c2bfc88044cbfeec5ac31bd6c7, type: 2}
   - Name: Bandage
     Mesh: {fileID: 4300000, guid: ebd758c6eff85de4a904e898edae0cb6, type: 2}
     Look: {fileID: 2100000, guid: fd5d9e9295f40244fa3faab6379257df, type: 2}

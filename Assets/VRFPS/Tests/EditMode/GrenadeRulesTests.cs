@@ -21,6 +21,64 @@ namespace VRFPS.Tests
             return f;
         }
 
+        /// <summary>L'aveuglante : de face elle aveugle, de dos presque pas ; un seul éclat, plus doux au casque.</summary>
+        [Test]
+        public void Flash_DependsOnWhereYouLook_AndRisesOnlyOnce()
+        {
+            Assert.AreEqual(1f, GrenadeRules.Flash(3f, 0f), 1e-4f);
+            Assert.Less(GrenadeRules.Flash(6f, 170f), 0.3f, "dos tourné");
+            Assert.AreEqual(0f, GrenadeRules.Flash(18f, 0f), "trop loin");
+            foreach (bool headset in new[] { false, true })
+                foreach (float force in new[] { 0.3f, 1f })
+                {
+                    float before = 0f, most = 0f;
+                    bool falling = false;
+                    for (float t = 0f; t < 6f; t += 0.01f)
+                    {
+                        float w = GrenadeRules.White(t, force, headset);
+                        if (w < before - 1e-5f) falling = true;
+                        Assert.IsFalse(falling && w > before + 1e-5f, "il ne remonte jamais");
+                        (before, most) = (w, Mathf.Max(most, w));
+                    }
+                    Assert.AreEqual(0f, before, "la vue revient");
+                    if (headset) Assert.LessOrEqual(most, 0.7f);
+                    else if (force == 1f) Assert.AreEqual(1f, most, 0.01f);
+                }
+        }
+
+        [Test]
+        public void Ears_ComeBack_AndAWallHelps()
+        {
+            Assert.Greater(GrenadeRules.Deafens(2f, GrenadeRules.EarsBlast, true), GrenadeRules.Deafens(2f, GrenadeRules.EarsBlast, false));
+            Assert.AreEqual(0f, GrenadeRules.Deafens(8f, GrenadeRules.EarsBlast, true));
+            Assert.AreEqual(0f, GrenadeRules.DeafAt(GrenadeRules.DeafMost + 0.1f, 1f));
+            Assert.Less(GrenadeRules.DeafCutoff(1f), 1000f);
+            Assert.AreEqual(22000f, GrenadeRules.DeafCutoff(0f), 1f);
+        }
+
+        /// <summary>La même touche : la grenade, puis celle à impact, puis rien.</summary>
+        [Test]
+        public void OneKey_GoesThroughBoth()
+        {
+            var have = new System.Collections.Generic.Dictionary<GrenadeKind, int> { [GrenadeKind.Frag] = 1, [GrenadeKind.Impact] = 1 };
+            int Left(GrenadeKind k) => have.TryGetValue(k, out int n) ? n : 0;
+            Assert.AreEqual(GrenadeKind.Frag, GrenadeRules.Next(GrenadeKind.Frag, null, Left));
+            Assert.AreEqual(GrenadeKind.Impact, GrenadeRules.Next(GrenadeKind.Frag, GrenadeKind.Frag, Left));
+            Assert.IsNull(GrenadeRules.Next(GrenadeKind.Frag, GrenadeKind.Impact, Left), "rangée");
+            Assert.IsNull(GrenadeRules.Next(GrenadeKind.Smoke, null, Left));
+            have.Remove(GrenadeKind.Frag);
+            Assert.AreEqual(GrenadeKind.Impact, GrenadeRules.Next(GrenadeKind.Frag, null, Left), "plus de grenade : l'autre tout de suite");
+            Assert.AreEqual(GrenadeKind.Impact, GrenadeRules.Next(GrenadeKind.Frag, GrenadeKind.Molotov, Left));
+        }
+
+        [Test]
+        public void Impact_IsWeaker()
+        {
+            for (float d = 0.5f; d < 11f; d += 0.5f) Assert.LessOrEqual(GrenadeRules.Damage(d, 1f, GrenadeRules.ImpactPower), GrenadeRules.Damage(d, 1f));
+            Assert.Greater(GrenadeRules.Damage(1f, 1f, GrenadeRules.ImpactPower), 90f);
+            Assert.AreEqual(0f, GrenadeRules.Damage(7f, 1f, GrenadeRules.ImpactPower));
+        }
+
         [Test]
         public void ScreenThrow_LandsAtAUsefulDistance_AndStops()
         {

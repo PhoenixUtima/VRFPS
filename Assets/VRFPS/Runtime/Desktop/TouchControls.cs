@@ -79,7 +79,17 @@ namespace VRFPS.Desktop
         }
 
         /// <summary>Il en reste, ou elle est en main et peut encore se ranger.</summary>
-        bool Offered(GrenadeKind kind) => Player.InThrow == kind ? !Player.PinOut : !Player.PinOut && Player.GrenadesLeft(kind) > 0;
+        bool Offered(GrenadeKind key) => !Player.PinOut && (Player.NextGrenade(key).HasValue || Player.InThrow is GrenadeKind held && KeyOf(held) == key);
+
+        static GrenadeKind KeyOf(GrenadeKind kind) => kind == GrenadeKind.Impact ? GrenadeKind.Frag : kind == GrenadeKind.Flash ? GrenadeKind.Smoke : kind;
+
+        /// <summary>Un bouton de grenade dit ce qu'il va sortir.</summary>
+        string GrenadeLabel(TouchButton b)
+        {
+            if (b != TouchButton.Frag && b != TouchButton.Smoke && b != TouchButton.Molotov) return null;
+            var next = Player.NextGrenade(b == TouchButton.Frag ? GrenadeKind.Frag : b == TouchButton.Smoke ? GrenadeKind.Smoke : GrenadeKind.Molotov);
+            return next == null ? "RANGER" : next == GrenadeKind.Impact ? "IMPACT" : next == GrenadeKind.Flash ? "AVEUGL." : Names[(int)b];
+        }
 
         /// <summary>Ne laisse à l'écran que les boutons qui servent maintenant.</summary>
         void HideUseless()
@@ -297,7 +307,7 @@ namespace VRFPS.Desktop
             else foreach (var s in Pad.Spots)
             {
                 if (Pad.Hidden(s.Button)) continue;
-                string name = Player.InThrow is GrenadeKind held && s.Button == TouchButton.Fire ? Player.PinOut ? "LANCER" : held == GrenadeKind.Molotov ? "ALLUMER" : "GOUPILLE" : Player.InThrow is GrenadeKind own && s.Button == (own == GrenadeKind.Frag ? TouchButton.Frag : own == GrenadeKind.Smoke ? TouchButton.Smoke : TouchButton.Molotov) ? "RANGER" : s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.CanRaise ? "RELEVER" : s.Button == TouchButton.Take && Player.AimedScreen ? "OUVRIR" : s.Button == TouchButton.Talk && !Voice.PlayerVoice.ByPressing ? "MICRO" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : s.Button == TouchButton.Take && !Player.CanTake && Player.CanNail ? "CLOUER" : Names[(int)s.Button];
+                string name = Player.InThrow is GrenadeKind held && s.Button == TouchButton.Fire ? Player.PinOut ? "LANCER" : held == GrenadeKind.Molotov ? "ALLUMER" : "GOUPILLE" : GrenadeLabel(s.Button) is string which ? which : s.Button == TouchButton.Crouch && Player.Crouch ? "DEBOUT" : s.Button == TouchButton.Take && Player.CanRaise ? "RELEVER" : s.Button == TouchButton.Take && Player.AimedScreen ? "OUVRIR" : s.Button == TouchButton.Talk && !Voice.PlayerVoice.ByPressing ? "MICRO" : s.Button == TouchButton.Take && Player.DoorHint is string door ? door == "ouvrir" ? "OUVRIR" : "FERMER" : s.Button == TouchButton.Take && !Player.CanTake && Player.CanNail ? "CLOUER" : Names[(int)s.Button];
                 bool lit = Pad.Holds(s.Button) || (s.Button == TouchButton.Aim && Pad.Aim) || (s.Button == TouchButton.Crouch && Player.Crouch) || (s.Button == TouchButton.LeanLeft && Player.Peek < 0) || (s.Button == TouchButton.LeanRight && Player.Peek > 0);
                 Draw(s, name, lit, HolsterOf(s.Button) is WeaponLocation l ? Player.WeaponIn(l) is WeaponId w ? Short[(int)w] : "ranger" : null);
             }

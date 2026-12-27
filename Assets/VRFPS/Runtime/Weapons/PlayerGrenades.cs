@@ -17,11 +17,11 @@ namespace VRFPS.Weapons
     [DefaultExecutionOrder(111)]
     public class PlayerGrenades : NetworkBehaviour
     {
-        const byte Pinless = 4;
+        const byte Pinless = 8;
 
         /// <summary>Portées : 4 bits par sorte, dans l'ordre de <see cref="GrenadeKind"/>.</summary>
-        readonly NetworkVariable<ushort> _stock = new NetworkVariable<ushort>((ushort)(1 | 1 << 4));
-        /// <summary>Dans chaque main (3 bits par main) : 0 rien, 1 grenade, 2 fumigène, 3 molotov ; + 4 sans goupille.</summary>
+        readonly NetworkVariable<uint> _stock = new NetworkVariable<uint>(1 | 1 << 4);
+        /// <summary>Dans chaque main (4 bits par main) : 0 rien, sinon la sorte + 1 ; + 8 sans goupille.</summary>
         readonly NetworkVariable<byte> _hands = new NetworkVariable<byte>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         PlayerAvatar _avatar;
@@ -79,9 +79,9 @@ namespace VRFPS.Weapons
             if (_inputs) _inputs.TriggerPressed -= Trigger;
         }
 
-        static int Count(ushort stock, GrenadeKind kind) => stock >> ((int)kind * 4) & 15;
+        static int Count(uint stock, GrenadeKind kind) => (int)(stock >> ((int)kind * 4) & 15);
 
-        void Counted(ushort before, ushort now)
+        void Counted(uint before, uint now)
         {
             for (int k = 0; k < GrenadeRules.Kinds; k++) if (Count(now, (GrenadeKind)k) < Count(before, (GrenadeKind)k) && _thrown[k] > 0) _thrown[k]--;
         }
@@ -90,9 +90,9 @@ namespace VRFPS.Weapons
 
         // ---------- État ----------
 
-        public GrenadeKind? InHand(HandSide hand) => (_hands.Value >> ((int)hand * 3) & 3) is int k && k > 0 ? (GrenadeKind)(k - 1) : (GrenadeKind?)null;
+        public GrenadeKind? InHand(HandSide hand) => (_hands.Value >> ((int)hand * 4) & 7) is int k && k > 0 ? (GrenadeKind)(k - 1) : (GrenadeKind?)null;
         public bool Holds(HandSide hand) => InHand(hand).HasValue;
-        public bool Armed(HandSide hand) => (_hands.Value >> ((int)hand * 3) & Pinless) != 0;
+        public bool Armed(HandSide hand) => (_hands.Value >> ((int)hand * 4) & Pinless) != 0;
 
         /// <summary>Encore au plastron.</summary>
         public int Left(GrenadeKind kind)
@@ -104,8 +104,8 @@ namespace VRFPS.Weapons
 
         void Set(HandSide hand, int bits)
         {
-            int shift = (int)hand * 3;
-            _hands.Value = (byte)(_hands.Value & ~(7 << shift) | bits << shift);
+            int shift = (int)hand * 4;
+            _hands.Value = (byte)(_hands.Value & ~(15 << shift) | bits << shift);
         }
 
         /// <summary>Où elle est portée (monde).</summary>
@@ -122,16 +122,15 @@ namespace VRFPS.Weapons
         public bool TryTake(HandSide hand, Vector3 palm)
         {
             if (!IsOwner || !IsSpawned || !Free(hand) || (_health && _health.Out)) return false;
+            int best = -1;
+            float near = GrenadeRules.Reach;
             for (int k = 0; k < GrenadeRules.Kinds; k++)
-            {
-                var kind = (GrenadeKind)k;
-                if (Left(kind) <= 0 || Vector3.Distance(palm, Place(kind).position) > GrenadeRules.Reach) continue;
-                Set(hand, k + 1);
-                Haptics.Pulse(hand, 0.35f, 0.04f);
-                ManeuverSounds.Play(this, SoundId.WeaponGrab, palm, 0.4f);
-                return true;
-            }
-            return false;
+                if (Left((GrenadeKind)k) > 0 && Vector3.Distance(palm, Place((GrenadeKind)k).position) is float far && far <= near) (best, near) = (k, far);
+            if (best < 0) return false;
+            Set(hand, best + 1);
+            Haptics.Pulse(hand, 0.35f, 0.04f);
+            ManeuverSounds.Play(this, SoundId.WeaponGrab, palm, 0.4f);
+            return true;
         }
 
         /// <summary>L'autre main, refermée sur l'anneau.</summary>
@@ -202,7 +201,7 @@ namespace VRFPS.Weapons
         void Stock(GrenadeKind kind, int count)
         {
             int shift = (int)kind * 4;
-            _stock.Value = (ushort)(_stock.Value & ~(15 << shift) | Mathf.Clamp(count, 0, GrenadeRules.Most) << shift);
+            _stock.Value = _stock.Value & ~(15u << shift) | (uint)Mathf.Clamp(count, 0, GrenadeRules.Most) << shift;
         }
 
         public void ServerStartKit() { for (int k = 0; k < GrenadeRules.Kinds; k++) Stock((GrenadeKind)k, GrenadeRules.Given((GrenadeKind)k)); }

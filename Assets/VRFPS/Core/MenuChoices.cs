@@ -5,7 +5,7 @@ namespace VRFPS.Core
     /// <summary>Page Réglages du menu de démarrage : son, souris, qualité d'image ; valeurs toujours bornées.</summary>
     public readonly struct MenuChoices : IEquatable<MenuChoices>
     {
-        public static readonly string[] QualityNames = { "Légère", "Équilibrée", "Belle" };
+        public static readonly string[] QualityNames = { "Légère", "Équilibrée", "Belle" }, EarsNames = { "Non", "Doux", "Normal" }; // avant Default, qui s'en sert
         public const int MaxVolume = 10, MinMouse = 1, MaxMouse = 20;
         public static readonly MenuChoices Default = new MenuChoices(10, 8, 1);
 
@@ -19,8 +19,12 @@ namespace VRFPS.Core
         /// <summary>Image d'une caméra portée (bords courbés, grain, franges) : PC et téléphone, jamais au casque.</summary>
         public bool Film { get; }
 
-        public MenuChoices(int volume, int mouse, int quality, bool window = false, bool steady = false, bool film = true)
+        /// <summary>Après une explosion toute proche, son étouffé et sifflement : 0 non, 1 doux, 2 normal.</summary>
+        public int Ears { get; }
+
+        public MenuChoices(int volume, int mouse, int quality, bool window = false, bool steady = false, bool film = true, int ears = 2)
         {
+            Ears = Math.Clamp(ears, 0, EarsNames.Length - 1);
             Film = film;
             Steady = steady;
             Window = window;
@@ -29,8 +33,8 @@ namespace VRFPS.Core
             Quality = Math.Clamp(quality, 0, QualityNames.Length - 1);
         }
 
-        public bool Equals(MenuChoices o) => Volume == o.Volume && Mouse == o.Mouse && Quality == o.Quality && Window == o.Window && Steady == o.Steady && Film == o.Film;
+        public bool Equals(MenuChoices o) => Volume == o.Volume && Mouse == o.Mouse && Quality == o.Quality && Window == o.Window && Steady == o.Steady && Film == o.Film && Ears == o.Ears;
         public override bool Equals(object o) => o is MenuChoices c && Equals(c);
-        public override int GetHashCode() => Volume * 1000 + Mouse * 10 + Quality + (Window ? 100000 : 0) + (Steady ? 200000 : 0) + (Film ? 400000 : 0);
+        public override int GetHashCode() => Volume * 1000 + Mouse * 10 + Quality + (Window ? 100000 : 0) + (Steady ? 200000 : 0) + (Film ? 400000 : 0) + Ears * 1000000;
     }
 }

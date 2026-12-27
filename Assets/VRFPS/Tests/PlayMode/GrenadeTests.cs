@@ -148,6 +148,75 @@ namespace VRFPS.Tests
             Shoot("grenade-6");
         }
 
+        /// <summary>Aveuglante : écran blanc et oreilles bouchées, puis tout revient ; le bot qui la regarde ne tire plus un moment. Trouvée en ville, sortie par la touche du fumigène.</summary>
+        [UnityTest]
+        public IEnumerator Flash_BlindsMeAndTheBot_ThenItPasses()
+        {
+            yield return Open(MatchMode.LastStanding, 1);
+            Assert.AreEqual(0, _g.Left(GrenadeKind.Flash), "à trouver");
+            Assert.IsTrue(_g.ServerGive(GrenadeKind.Flash) && _g.ServerGive(GrenadeKind.Impact));
+            yield return null;
+            _p.Grenade(GrenadeKind.Smoke);
+            yield return Wait(() => _g.InHand(HandSide.Left) == GrenadeKind.Smoke, 3f, "fumigène");
+            yield return new WaitForSeconds(0.5f);
+            _p.Grenade(GrenadeKind.Smoke);
+            yield return Wait(() => _g.InHand(HandSide.Left) == GrenadeKind.Flash, 4f, "puis l'aveuglante");
+            yield return new WaitForSeconds(0.5f);
+            Shoot("flash-0");
+            _p.Grenade(GrenadeKind.Smoke);
+            yield return Wait(() => !_p.Busy && !_g.Holds(HandSide.Left), 4f, "rangée");
+            Clearing(24f, out var at, out var way);
+            Stand(at);
+            var bot = Bots[0];
+            var there = at + way * 9f;
+            bot.ServerPlace(there, Quaternion.LookRotation(-way).eulerAngles.y);
+            _p.LookAt(there + Vector3.up * 1.3f);
+            yield return new WaitForSeconds(0.3f);
+            Shoot("flash-1");
+            ThrownGrenade.Launch(GrenadeKind.Flash, at + way * 4f + Vector3.up * 0.2f, Vector3.zero, null);
+            yield return Wait(() => Dazed.White > 0.9f, 4f, "écran blanc");
+            int shots = 0;
+            bot.Fired += () => shots++;
+            bot.Blind = false;
+            yield return null; yield return null;
+            Shoot("flash-2");
+            Assert.Greater(Dazed.Deaf, 0.4f);
+            var muffle = UnityEngine.Object.FindAnyObjectByType<AudioListener>().GetComponent<AudioLowPassFilter>();
+            Assert.IsTrue(muffle && muffle.enabled && muffle.cutoffFrequency < 9000f, "étouffé");
+            yield return new WaitForSeconds(1.6f);
+            Shoot("flash-3");
+            Assert.AreEqual(0, shots, "il ne voit rien");
+            bot.Blind = true;
+            Assert.AreEqual(Vitality.Max, _health.Health, "elle ne blesse pas");
+            yield return new WaitForSeconds(5f);
+            Assert.AreEqual(0f, Dazed.White);
+            Assert.AreEqual(0f, Dazed.Deaf);
+            Assert.IsFalse(muffle.enabled);
+            Shoot("flash-4");
+        }
+
+        /// <summary>À impact : elle éclate en touchant le sol, bien avant une mèche ; elle tue de près, pas à 7 m.</summary>
+        [UnityTest]
+        public IEnumerator Impact_GoesOffOnTheGround()
+        {
+            yield return Open(MatchMode.LastStanding, 1);
+            Clearing(24f, out var at, out var way);
+            Stand(at);
+            var bot = Bots[0];
+            bot.ServerPlace(at + way * 12f, 0f);
+            _p.LookAt(at + way * 12f);
+            int before = Traces.Count;
+            float start = Time.time;
+            var g = ThrownGrenade.Launch(GrenadeKind.Impact, at + way * 11f + Vector3.up * 1.5f, Vector3.zero, _health);
+            yield return Wait(() => !g, 2f, "au choc");
+            Assert.Less(Time.time - start, 1f);
+            yield return null;
+            Shoot("impact-1");
+            Assert.AreEqual(before + 1, Traces.Count);
+            Assert.IsTrue(bot.Down);
+            Assert.AreEqual(Vitality.Max, _health.Health);
+        }
+
         [UnityTest]
         public IEnumerator Smoke_HidesFromABot_ThenClears()
         {

@@ -25,18 +25,23 @@ namespace VRFPS.Desktop
         /// <summary>Encore sur soi (affichage) ; 0 sans joueur.</summary>
         public int GrenadesLeft(GrenadeKind kind) => Ready && _grenades ? _grenades.Left(kind) : 0;
 
-        /// <summary>Sort cette grenade ; déjà en main avec sa goupille : la range, ou l'échange contre l'autre.</summary>
+        /// <summary>Ce qu'un appui de plus sortirait ; null : rien, ou celle en main se range.</summary>
+        public GrenadeKind? NextGrenade(GrenadeKind key) => GrenadeRules.Next(key, InThrow, GrenadesLeft);
+
+        /// <summary>Sort cette grenade, ou l'autre de la même touche (<see cref="GrenadeRules.Next"/>) ; la dernière en main avec sa goupille : la range.</summary>
         public void Grenade(GrenadeKind kind)
         {
-            if (InThrow is GrenadeKind held)
+            var next = NextGrenade(kind);
+            if (InThrow.HasValue)
             {
                 if (PinOut) return;
-                (_putBack, _other) = (true, kind == held ? (GrenadeKind?)null : kind);
+                (_putBack, _other) = (true, next);
                 return;
             }
             if (!Ready || Pointing || (Busy && !_auto)) return;
-            if (Later(() => Begin(Toss(kind)))) return;
-            Begin(Toss(kind));
+            var out_ = next ?? kind;
+            if (Later(() => Begin(Toss(out_)))) return;
+            Begin(Toss(out_));
         }
 
         /// <summary>La gâchette ne tire pas l'arme tant qu'une grenade est en main, ni sur l'appui qui vient de la lancer.</summary>

@@ -502,7 +502,7 @@ namespace VRFPS.UI
             _hint = PanelKit.Text("Hint", _main, new Vector2(0.078f, HintY), new Vector2(0.256f, 0.014f), 0.08f, TextAlignmentOptions.Left);
             AddButton(new TabletButton(TabletButtonKind.Recalibrate, 0), new Vector2(0.028f, FootY), new Vector2(0.105f, 0.0185f),
                 TabletMenuModel.RecalibrateLabel, 0.09f, _window);
-            AddButton(new TabletButton(TabletButtonKind.Keys, 0), new Vector2(0.137f, RowTop - (MaxRows - 1) * RowStep), new Vector2(0.138f, 0.0185f), "", 0.10f, _window);
+            AddButton(new TabletButton(TabletButtonKind.Keys, 0), new Vector2(0.028f, FootY), new Vector2(0.105f, 0.0185f), "", 0.10f, _window); // même place : jamais sur la même page
 
             bool escape = HudEye.Centered && !TouchControls.Wanted;
             AddTape(new TabletButton(TabletButtonKind.Close, 0), new Vector2(-0.1255f, FootY), new Vector2(0.145f, 0.021f),

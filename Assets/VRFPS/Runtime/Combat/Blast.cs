@@ -27,7 +27,7 @@ namespace VRFPS.Combat
 
         // ---------- Hôte ----------
 
-        public static void Strike(Vector3 ground, PlayerHealth thrower)
+        public static void Strike(Vector3 ground, PlayerHealth thrower, float power = 1f)
         {
             var at = ground + Vector3.up * 0.12f;
             var by = thrower ? thrower : null;
@@ -40,22 +40,22 @@ namespace VRFPS.Combat
                     var feet = new Vector3(eyes.x, c.FeetY + 0.15f, eyes.z);
                     var chest = Vector3.Lerp(feet, eyes, 0.7f);
                     float far = Mathf.Min(Vector3.Distance(at, chest), Vector3.Distance(at, feet));
-                    if (far >= GrenadeRules.Blast) continue;
+                    if (far >= GrenadeRules.Blast * power) continue;
                     float open = (Ballistics.Clear(at, chest) ? 0.5f : 0f) + (Ballistics.Clear(at, eyes) ? 0.3f : 0f) + (Ballistics.Clear(at, feet) ? 0.2f : 0f);
-                    float hurt = GrenadeRules.Damage(far, open);
+                    float hurt = GrenadeRules.Damage(far, open, power);
                     if (hurt > 0f) c.ServerHit(hurt, at, self ? null : by, true); // sa propre grenade ne marque pas de point
                 }
             for (int i = 0; i < CityOpenings.Count; i++)
             {
                 var p = CityOpenings.Get(i);
                 if (CityOpenings.StateOf(i) != LeafState.Closed || p.Kind == OpeningKind.Gate) continue;
-                if ((City.Center + p.Foot + Vector3.up - at).magnitude < (p.Kind == OpeningKind.Window ? GrenadeRules.GlassBlast : GrenadeRules.DoorBlast)) CityOpenings.ServerBlow(i);
+                if ((City.Center + p.Foot + Vector3.up - at).magnitude < (p.Kind == OpeningKind.Window ? GrenadeRules.GlassBlast : GrenadeRules.DoorBlast) * power) CityOpenings.ServerBlow(i);
             }
             foreach (var way in Ways()) CityOpenings.ServerShootGlass(at, way, ShardReach); // vitres des voitures aussi
-            CityLights.ServerBlast(at, StreetLamps.Blast);
-            StreetWatch.ServerBlast(at, StreetLamps.Blast);
-            FurnitureMover.ServerBlast(at, GrenadeRules.FurnitureBlast);
-            Barricades.ServerBlast(at, GrenadeRules.FurnitureBlast);
+            CityLights.ServerBlast(at, StreetLamps.Blast * power);
+            StreetWatch.ServerBlast(at, StreetLamps.Blast * power);
+            FurnitureMover.ServerBlast(at, GrenadeRules.FurnitureBlast * power);
+            Barricades.ServerBlast(at, GrenadeRules.FurnitureBlast * power);
             int n = Physics.OverlapSphereNonAlloc(at, GrenadeRules.Blast * 0.6f, s_near, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             var hit = new HashSet<IShootable>();
             for (int i = 0; i < n; i++)
@@ -63,22 +63,56 @@ namespace VRFPS.Combat
                 var target = s_near[i].GetComponentInParent<IShootable>();
                 if (target == null || !hit.Add(target)) continue;
                 var p = s_near[i].bounds.center;
-                target.ApplyHit(GrenadeRules.Damage(Vector3.Distance(at, p), 1f), p, thrower ? thrower.OwnerClientId : ulong.MaxValue);
+                target.ApplyHit(GrenadeRules.Damage(Vector3.Distance(at, p), 1f, power), p, thrower ? thrower.OwnerClientId : ulong.MaxValue);
             }
             Bot.Noise(by, at, 70f);
         }
 
+        /// <summary>Hôte : l'aveuglante. Les bots des deux camps qui la voient perdent leur cible ; elle ne blesse pas et ne casse que les vitres toutes proches.</summary>
+        public static void Dazzle(Vector3 ground, PlayerHealth thrower)
+        {
+            var at = ground + Vector3.up * 0.12f;
+            foreach (var c in Ballistics.Combatants)
+                if (c is Bot b && b.Alive) b.ServerDazzle(Dazed.Seen(b.Eyes, at));
+            foreach (var way in Ways()) CityOpenings.ServerShootGlass(at, way, 1.5f);
+            Bot.Noise(thrower ? thrower : null, at, 60f);
+        }
+
         // ---------- Chez tous ----------
+
+        /// <summary>L'éclat blanc de l'aveuglante : court, sans feu ni trace.</summary>
+        public static void ShowFlash(Vector3 ground)
+        {
+            var at = ground + Vector3.up * 0.12f;
+            Ready();
+            Sfx.PlayPropagated(SoundId.ShotSniper, at, 1f); // claquement sec
+            Sfx.PlayPropagated(SoundId.Explosion, at, 0.35f);
+            for (int i = 0; i < 6; i++) Puffs.Puff(s_fire, at + Random.insideUnitSphere * 0.2f, Random.insideUnitSphere * 2f, Random.Range(1.6f, 3f), Random.Range(0.06f, 0.14f), new Color32(255, 255, 255, 255));
+            for (int i = 0; i < 7; i++) Puffs.Puff(s_smoke, at + Random.insideUnitSphere * 0.2f, Random.insideUnitSphere * 0.9f + Vector3.up * 0.5f, Random.Range(0.7f, 1.3f), Random.Range(1f, 2.2f), new Color32(196, 196, 192, 150));
+            if (!Application.isMobilePlatform) Lit(at, Color.white, 110f, 22f, 0.12f);
+            Dazed.Flash(at);
+            Dazed.Boom(at, GrenadeRules.EarsFlash);
+        }
+
+        static void Lit(Vector3 at, Color color, float strong, float reach, float seconds)
+        {
+            var light = new GameObject("Éclair").AddComponent<Light>();
+            light.transform.position = at + Vector3.up * 0.4f;
+            light.type = LightType.Point;
+            light.color = color;
+            light.intensity = strong;
+            light.range = reach;
+            light.shadows = LightShadows.None;
+            Object.Destroy(light.gameObject, seconds);
+        }
 
         static ParticleSystem s_fire, s_smoke, s_ball;
         static Transform s_root;
 
-        public static void Show(Vector3 ground)
+        static void Ready()
         {
-            FurnitureMover.Boom(ground);
+            if (s_root) return;
             var lib = FxLibrary.Load();
-            bool phone = Application.isMobilePlatform;
-            if (!s_root)
             {
                 s_root = new GameObject("Explosions").transform;
                 s_fire = Puffs.Emitter("Feu", s_root, lib ? lib.Glow : null, 80, false);
@@ -92,38 +126,37 @@ namespace VRFPS.Combat
                 }
                 s_smoke = Puffs.Emitter("Fumée", s_root, lib ? lib.Smoke : null, 160, true);
             }
-            var at = ground + Vector3.up * 0.25f;
-            Sfx.PlayPropagated(SoundId.Explosion, at, 0.85f);
-            Shake.From(at, 3f, 26f, 0.7f);
-            Desktop.CameraGlitch.Blast(at);
+        }
 
-            for (int i = 0; i < 14; i++) Puffs.Puff(s_fire, at + Random.insideUnitSphere * 0.8f, Random.insideUnitSphere * 7f + Vector3.up * 3f, Random.Range(2f, 4.4f), Random.Range(0.14f, 0.36f), i % 3 == 0 ? Puffs.Flame : Puffs.Hot);
+        /// <param name="power">1 pour une grenade ; moins pour celle à impact.</param>
+        public static void Show(Vector3 ground, float power = 1f)
+        {
+            FurnitureMover.Boom(ground);
+            bool phone = Application.isMobilePlatform;
+            Ready();
+            var at = ground + Vector3.up * 0.25f;
+            Sfx.PlayPropagated(SoundId.Explosion, at, 0.85f * Mathf.Sqrt(power));
+            Shake.From(at, 3f * power, 26f * power, 0.7f);
+            Desktop.CameraGlitch.Blast(at);
+            Dazed.Boom(at, GrenadeRules.EarsBlast * power);
+
+            for (int i = 0; i < 14; i++) Puffs.Puff(s_fire, at + Random.insideUnitSphere * 0.8f, (Random.insideUnitSphere * 7f + Vector3.up * 3f) * power, Random.Range(2f, 4.4f) * power, Random.Range(0.14f, 0.36f), i % 3 == 0 ? Puffs.Flame : Puffs.Hot);
             for (int i = 0; i < (phone ? 9 : 16); i++)
             {
                 var way = Random.insideUnitSphere;
                 way.y = Mathf.Abs(way.y) * 0.8f;
-                Puffs.Puff(s_ball, at + way * 0.7f, way * 6f + Vector3.up * 1.5f, Random.Range(1.6f, 3f), Random.Range(0.22f, 0.55f), i % 3 == 0 ? new Color32(255, 170, 70, 255) : i % 3 == 1 ? new Color32(255, 92, 14, 255) : new Color32(120, 34, 8, 255));
+                Puffs.Puff(s_ball, at + way * 0.7f, (way * 6f + Vector3.up * 1.5f) * power, Random.Range(1.6f, 3f) * power, Random.Range(0.22f, 0.55f), i % 3 == 0 ? new Color32(255, 170, 70, 255) : i % 3 == 1 ? new Color32(255, 92, 14, 255) : new Color32(120, 34, 8, 255));
             }
             var dust = new Color32(118, 108, 94, 235);
             for (int i = 0; i < (phone ? 12 : 26); i++)
             {
                 var way = Random.insideUnitSphere;
                 way.y = Mathf.Abs(way.y);
-                Puffs.Puff(s_smoke, at + way * 0.5f, way * Random.Range(1f, 5f) + Vector3.up * 0.6f, Random.Range(1.6f, 3.6f), Random.Range(1.2f, 3.4f), i % 3 == 0 ? Puffs.Soot : dust);
+                Puffs.Puff(s_smoke, at + way * 0.5f, way * (Random.Range(1f, 5f) * power) + Vector3.up * 0.6f, Random.Range(1.6f, 3.6f) * power, Random.Range(1.2f, 3.4f), i % 3 == 0 ? Puffs.Soot : dust);
             }
-            if (FxManager.Ensure() is FxManager fx) fx.Debris(at, phone ? 14 : 34);
-            if (!phone)
-            {
-                var light = new GameObject("Éclair").AddComponent<Light>();
-                light.transform.position = at + Vector3.up * 0.4f;
-                light.type = LightType.Point;
-                light.color = new Color(1f, 0.72f, 0.4f);
-                light.intensity = 60f;
-                light.range = 14f;
-                light.shadows = LightShadows.None;
-                Object.Destroy(light.gameObject, 0.09f);
-            }
-            Traces.Leave(at, Ways(), ShardReach);
+            if (FxManager.Ensure() is FxManager fx) fx.Debris(at, Mathf.RoundToInt((phone ? 14 : 34) * power));
+            if (!phone) Lit(at, new Color(1f, 0.72f, 0.4f), 60f * power, 14f * power, 0.09f);
+            Traces.Leave(at, Ways(), ShardReach * power, power);
         }
     }
 
@@ -144,14 +177,14 @@ namespace VRFPS.Combat
         Mesh _mesh;
         City _city;
 
-        public static void Leave(Vector3 at, IEnumerable<Vector3> shards, float reach)
+        public static void Leave(Vector3 at, IEnumerable<Vector3> shards, float reach, float size = 1f)
         {
             s_all.RemoveAll(t => !t);
             while (s_all.Count >= (Application.isMobilePlatform ? MostOnPhone : Most)) { Destroy(s_all[0].gameObject); s_all.RemoveAt(0); }
             var t = new GameObject("Traces").AddComponent<Traces>();
             t._city = City.Current;
             // Le sol, puis les murs et le plafond autour : plus c'est loin, plus la tache est petite.
-            if (Look(at, Vector3.down, 1.6f, out var floor)) t.Burn(floor, 1.7f);
+            if (Look(at, Vector3.down, 1.6f, out var floor)) t.Burn(floor, 1.7f * size);
             for (int i = 0; i < 9; i++)
             {
                 var way = i == 8 ? Vector3.up : Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward;
@@ -160,7 +193,7 @@ namespace VRFPS.Combat
                 foreach (var (p, n) in t._walls) again |= Vector3.Dot(n, wall.normal) > 0.9f && Mathf.Abs(Vector3.Dot(wall.point - p, n)) < 0.1f;
                 if (again) continue; // le même mur
                 t._walls.Add((wall.point, wall.normal));
-                t.Burn(wall, Mathf.Lerp(1.5f, 0.6f, wall.distance / 2.4f));
+                t.Burn(wall, Mathf.Lerp(1.5f, 0.6f, wall.distance / 2.4f) * size);
             }
             int k = 0;
             foreach (var way in shards) if (Look(at, way, reach, out var hit)) t.Hole(hit, 0.035f + 0.03f * (k++ * 7 % 5) / 4f);

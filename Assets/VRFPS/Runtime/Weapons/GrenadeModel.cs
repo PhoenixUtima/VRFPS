@@ -22,8 +22,8 @@ namespace VRFPS.Weapons
         public static Transform Build(GrenadeKind kind, Transform parent)
         {
             if (kind == GrenadeKind.Molotov) return Bottle(parent);
-            bool frag = kind == GrenadeKind.Frag;
-            string made = frag ? "Grenade" : "Fumigene";
+            bool frag = kind == GrenadeKind.Frag || kind == GrenadeKind.Impact;
+            string made = kind switch { GrenadeKind.Frag => "Grenade", GrenadeKind.Impact => "Impact", GrenadeKind.Flash => "Aveuglante", _ => "Fumigene" };
             if (HeldModels.Find(made, out var body, out var look))
             {
                 var all = new GameObject(GrenadeRules.Name(kind)).transform;
@@ -38,7 +38,7 @@ namespace VRFPS.Weapons
             if (!s_ring) { s_ring = Ringed(); s_spoon = Lever(); }
             var root = new GameObject(GrenadeRules.Name(kind)).transform;
             root.SetParent(parent, false);
-            Part("Corps", s_bodies[(int)kind], s_paint[(int)kind], root);
+            Part("Corps", s_bodies[(int)kind], s_paint[frag ? 0 : 1], root);
             Part(Pin, s_ring, new[] { s_paint[0][2] }, root);
             Part(Spoon, s_spoon, new[] { s_paint[0][2] }, root).localPosition = new Vector3(frag ? 0f : 0.004f, 0f, 0f);
             return root;

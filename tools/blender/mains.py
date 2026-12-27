@@ -11,6 +11,8 @@ look('olive', (0.052, 0.060, 0.030), 0.50, 0.15, wear=0.75, worn=(0.20, 0.20, 0.
 look('gristube', (0.150, 0.160, 0.155), 0.46, 0.15, wear=0.65, worn=(0.36, 0.36, 0.35), grain=0.00006, scale=1800, var=0.12)
 look('jaunebande', (0.50, 0.33, 0.035), 0.50, wear=0.7, worn=(0.10, 0.10, 0.07), grain=0.0001, var=0.14)
 look('blancbande', (0.55, 0.55, 0.52), 0.50, wear=0.6, worn=(0.16, 0.17, 0.16), grain=0.0001, var=0.12)
+look('noirmat', (0.030, 0.031, 0.032), 0.55, 0.25, wear=0.7, worn=(0.26, 0.26, 0.25), grain=0.00008, scale=1500, var=0.18)
+look('orangebande', (0.52, 0.17, 0.02), 0.50, wear=0.7, worn=(0.10, 0.09, 0.07), grain=0.0001, var=0.14)
 look('acier', (0.30, 0.295, 0.285), 0.38, 0.95, wear=0.6, worn=(0.52, 0.52, 0.50), grain=0.00005, var=0.30, scratch=0.8)
 look('acierpeint', (0.052, 0.060, 0.030), 0.46, 0.35, wear=0.95, worn=(0.36, 0.36, 0.34), grain=0.00006, var=0.15)
 look('gaze', (0.62, 0.59, 0.51), 0.95, cloth=1, wear=0.0, grain=0.00020, scale=2600, var=0.10)
@@ -74,6 +76,31 @@ def smoke():
     Piece('Held/Fumigene', b, band, *fuse())
     Piece('Held/Fumigene_goupille', *pin()); s = spoon(-0.024); Piece('Held/Fumigene_cuillere', s)
     return 'Main_Fumigene', marks('Fumigene', -0.03, 0.03, -0.062, 0.040, [['FUMIGÈNE', 0.0, -0.0080, 0.0060, 1, -1], ['BLANC', 0.0, -0.0170, 0.0050, 1, -1], ['PHX F2 · LOT 41', 0.0, -0.0430, 0.0030, 1, -1]])
+
+
+def flash():
+    """Aveuglante : tube d'acier percé entre deux bouts à six pans, charge claire au fond des trous."""
+    core = lathe([(y * m, r * m) for y, r in ((-52, 0), (-52, 15), (28, 15), (28, 0))], (0, 0, 0), 'y', 32, 'gristube')
+    b = lathe([(y * m, r * m) for y, r in ((-50, 17), (-50, 22.4), (26, 22.4), (26, 17), (-50, 17))], (0, 0, 0), 'y', 48, 'noirmat')
+    for row in range(4):
+        for i in range(6):
+            a = R(60 * i + (30 if row % 2 else 0)); cut(b, rotate(cyl((0.020, (-38 + row * 17) * m, 0), 0.0056, 0.016, 'x', 18, 'dark'), (0, 0, 0), (0, math.degrees(-a), 0)))
+    ends = [bevel(lathe([(y0 * m, 0), (y0 * m, 27.5 * m), (y1 * m, 27.5 * m), (y1 * m, 0)], (0, 0, 0), 'y', 6, 'noirmat'), 0.0012, 2) for y0, y1 in ((-62, -48), (24, 38))]
+    band = lathe([(-0.0145, 0.0222), (-0.0143, 0.02272), (-0.0107, 0.02272), (-0.0105, 0.0222), (-0.0145, 0.0222)], (0, 0, 0), 'y', 48, 'blancbande')
+    Piece('Held/Aveuglante', core, b, band, *ends, *fuse())
+    Piece('Held/Aveuglante_goupille', *pin()); Piece('Held/Aveuglante_cuillere', spoon(-0.024))
+    return 'Main_Aveuglante', None
+
+
+def impact():
+    """À impact : boule lisse, plus petite que la grenade, cerclée d'orange, talon plat."""
+    prof = [(-38, 0), (-38, 11), (-37, 13), (-34, 15.5), (-30, 20), (-24, 24.2), (-16, 27), (-8, 28), (0, 28), (8, 27), (16, 24.2), (22, 20.5), (27, 16.5), (31, 14.5), (34, 14), (34, 0)]
+    b = lathe([(y * m, r * m) for y, r in prof], (0, 0, 0), 'y', 48, 'olive')
+    for y in (-0.0130, 0.0050): cut(b, lathe([(y - 0.0009, 0.0262), (y - 0.0009, 0.032), (y + 0.0009, 0.032), (y + 0.0009, 0.0262), (y - 0.0009, 0.0262)], (0, 0, 0), 'y', 48, 'olive'))
+    band = lathe([(-0.0092, 0.0276), (-0.0090, 0.0283), (0.0010, 0.0283), (0.0012, 0.0276), (-0.0092, 0.0276)], (0, 0, 0), 'y', 48, 'orangebande')
+    Piece('Held/Impact', b, band, *fuse())
+    Piece('Held/Impact_goupille', *pin()); Piece('Held/Impact_cuillere', spoon(-0.020))
+    return 'Main_Impact', marks('Impact', -0.03, 0.03, -0.038, 0.035, [['IMPACT', 0.0, 0.0140, 0.0050, 1, -1], ['PHX M7', 0.0, -0.0190, 0.0034, 1, -1]])
 
 
 def bandage():
@@ -153,7 +180,7 @@ def board():
     return 'Main_Planche', None
 
 
-ALL = dict(Grenade=(frag, 1024), Fumigene=(smoke, 1024), Bandage=(bandage, 1024), Plaque=(plate, 1024), Marteau=(hammer, 1024), Planche=(board, 1024))
+ALL = dict(Grenade=(frag, 1024), Fumigene=(smoke, 1024), Aveuglante=(flash, 1024), Impact=(impact, 1024), Bandage=(bandage, 1024), Plaque=(plate, 1024), Marteau=(hammer, 1024), Planche=(board, 1024))
 
 
 def main():

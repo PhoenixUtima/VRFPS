@@ -71,6 +71,19 @@ namespace VRFPS.Combat
         public event Action Fired;
         /// <summary>Ne voit plus rien : il se promène sans tirer.</summary>
         public bool Blind { get; set; }
+        float _whiteUntil;
+        bool Sightless => Blind || Time.time < _whiteUntil;
+
+        /// <summary>Hôte : une aveuglante vient d'éclater dans ses yeux, avec cette force (0 à 1). Il ne voit plus rien, puis vise mal un moment.</summary>
+        public void ServerDazzle(float force)
+        {
+            if (force < 0.1f) return;
+            _whiteUntil = Mathf.Max(_whiteUntil, Time.time + GrenadeRules.BotBlind * force);
+            _dazzle = 1f;
+            _glimpsed = null;
+            _glimpsedFor = 0f;
+            _ghost = null;
+        }
         public WeaponView Gun => _puppet?.Gun;
         public WeaponId Weapon => (WeaponId)_gun.Value;
         /// <summary>Hôte : numéro de l'arme qu'il va chercher (<see cref="LootDirector"/>), ou -1.</summary>
@@ -269,7 +282,7 @@ namespace VRFPS.Combat
                 return;
             }
             _dazzle = Mathf.Max(0f, _dazzle - Time.deltaTime / LampRules.Recover);
-            if (Blind) _target = null;
+            if (Sightless) _target = null;
             else if (now >= _nextLook)
             {
                 _nextLook = now + LookEvery;
@@ -285,11 +298,11 @@ namespace VRFPS.Combat
             if (_target != null) _ghost = _target;
             else if (_ghost != null && (!_ghost.Alive || Exposure.PostureOf(_ghost) != Posture.Lying || now - _lastSeenAt > BotSkill.FiresBlind)) _ghost = null;
             if (_target != null) { _lastSeen = Chest(_target); _lastSeenAt = now; }
-            else if (!Blind && _glimpsed != null && _glimpsed.Alive) { _lastSeen = Chest(_glimpsed); _lastSeenAt = now; } // quelque chose a bougé là : il s'y tourne
+            else if (!Sightless && _glimpsed != null && _glimpsed.Alive) { _lastSeen = Chest(_glimpsed); _lastSeenAt = now; } // quelque chose a bougé là : il s'y tourne
             Walk(now);
             BreakThrough(now);
             Look();
-            bool blindly = _target == null && _ghost != null && !Blind && Ballistics.Clear(Eyes.position, _lastSeen); // il s'est couché : il tire là où il était
+            bool blindly = _target == null && _ghost != null && !Sightless && Ballistics.Clear(Eyes.position, _lastSeen); // il s'est couché : il tire là où il était
             if (_brain.Tick(now, _target != null || blindly) && _armed.Value && now >= _aimedAt) Shoot(now); // pas avant la joue sur la crosse
         }
 
@@ -302,7 +315,7 @@ namespace VRFPS.Combat
         /// <summary>Hôte : un adversaire vient de tirer de là. Occupé à rien, il se tourne et va voir.</summary>
         public void ServerHears(Vector3 shot, float loud = 1f)
         {
-            if (_down.Value || Blind || _target != null || (shot - transform.position).sqrMagnitude > _skill.HearShot * _skill.HearShot * loud * loud) return;
+            if (_down.Value || Sightless || _target != null || (shot - transform.position).sqrMagnitude > _skill.HearShot * _skill.HearShot * loud * loud) return;
             _lastSeen = shot;
             _lastSeenAt = Time.time;
         }

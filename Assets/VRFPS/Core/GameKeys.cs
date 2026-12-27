@@ -14,7 +14,7 @@ namespace VRFPS.Core
         public static readonly string[] Names =
         {
             "Avancer", "Reculer", "Aller à gauche", "Aller à droite", "Courir", "S'accroupir", "Tirer", "Viser", "Recharger", "Actionner la culasse",
-            "Arme du dos, droite", "Arme du dos, gauche", "Pistolet", "Prendre à droite", "Lâcher", "Inventaire", "Voir l'arme de près", "Ôter le viseur", "Mode de tir", "Arrêtoir de culasse", "Prendre à gauche", "Lancer une grenade", "Lancer un fumigène", "Poser un bandage", "Poser une plaque", "Parler", "Lampe ou laser", "Se pencher à gauche", "Se pencher à droite", "Coup de crosse", "Signaler un lieu", "Lancer un molotov",
+            "Arme du dos, droite", "Arme du dos, gauche", "Pistolet", "Prendre à droite", "Lâcher", "Inventaire", "Voir l'arme de près", "Ôter le viseur", "Mode de tir", "Arrêtoir de culasse", "Prendre à gauche", "Lancer une grenade", "Fumigène, aveuglante", "Poser un bandage", "Poser une plaque", "Parler", "Lampe ou laser", "Se pencher à gauche", "Se pencher à droite", "Coup de crosse", "Signaler un lieu", "Lancer un molotov",
         };
 
         /// <summary>Numéro de la touche A (Key.A).</summary>

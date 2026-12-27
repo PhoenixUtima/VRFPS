@@ -63,7 +63,7 @@ namespace VRFPS.Combat
                 var from = _flight.At;
                 _flight.Move(Cast);
                 var gone = _flight.At - from;
-                if (Kind == GrenadeKind.Molotov && (_flight.Hit > 0.3f || _flight.Resting)) { Break(); return; } // le même pas chez tous
+                if (GrenadeRules.OnContact(Kind) && (_flight.Hit > 0.3f || _flight.Resting)) { Go(); return; } // le même pas chez tous
                 if (gone.sqrMagnitude > 1e-6f) Urban.CityOpenings.ServerShootGlass(from, gone.normalized, gone.magnitude); // elle ne brise que la vitre qu'elle traverse
             }
             transform.position = _flight.At;
@@ -76,22 +76,35 @@ namespace VRFPS.Combat
             _flight.Hit = 0f;
             if (!_flight.Resting) transform.rotation = Quaternion.Euler(_tumble * dt) * transform.rotation;
             if (_age < GrenadeRules.Fuse(Kind)) return;
-            if (Kind == GrenadeKind.Molotov) { Break(); return; }
-            if (Kind == GrenadeKind.Smoke) SmokeCloud.Open(this, _flight.At);
-            else
-            {
-                Blast.Show(_flight.At);
-                var nm = NetworkManager.Singleton;
-                if (nm && nm.IsServer) Blast.Strike(_flight.At, _by);
-                Destroy(gameObject);
-            }
+            Go();
+        }
+
+        void Go()
+        {
             enabled = false; // le fumigène reste au sol pendant qu'il fume
+            var at = _flight.At;
+            var nm = NetworkManager.Singleton;
+            bool host = nm && nm.IsServer;
+            switch (Kind)
+            {
+                case GrenadeKind.Molotov: Break(); return;
+                case GrenadeKind.Smoke: SmokeCloud.Open(this, at); return;
+                case GrenadeKind.Flash:
+                    Blast.ShowFlash(at);
+                    if (host) Blast.Dazzle(at, _by);
+                    break;
+                default:
+                    float power = Kind == GrenadeKind.Impact ? GrenadeRules.ImpactPower : 1f;
+                    Blast.Show(at, power);
+                    if (host) Blast.Strike(at, _by, power);
+                    break;
+            }
+            Destroy(gameObject);
         }
 
         /// <summary>La bouteille casse : l'essence coule jusqu'au sol dessous, suit la pente, s'arrête aux murs, et brûle.</summary>
         void Break()
         {
-            enabled = false;
             Destroy(gameObject);
             var at = _flight.At;
             Sfx.PlayPropagated(SoundId.GlassBreak, at, 0.9f);

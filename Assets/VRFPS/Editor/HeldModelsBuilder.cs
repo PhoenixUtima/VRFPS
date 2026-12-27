@@ -8,7 +8,7 @@ namespace VRFPS.EditorTools
     /// <summary>Range les petits objets tenus en main dans l'asset que le jeu charge.</summary>
     public static class HeldModelsBuilder
     {
-        static readonly string[] s_names = { "Grenade", "Grenade_goupille", "Grenade_cuillere", "Fumigene", "Fumigene_goupille", "Fumigene_cuillere", "Bandage", "Plaque", "Marteau", "Planche" };
+        static readonly string[] s_names = { "Grenade", "Grenade_goupille", "Grenade_cuillere", "Fumigene", "Fumigene_goupille", "Fumigene_cuillere", "Aveuglante", "Aveuglante_goupille", "Aveuglante_cuillere", "Impact", "Impact_goupille", "Impact_cuillere", "Bandage", "Plaque", "Marteau", "Planche" };
 
         public static void Build()
         {
