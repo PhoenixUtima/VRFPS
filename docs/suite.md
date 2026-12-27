@@ -6,7 +6,14 @@ Ce fichier remplace la mémoire de la conversation. **Une conversation = une ét
 
 **À faire ensuite (2026-12-26) : `docs/a-faire.md`** (haut de l'écran avec boussole : lui proposer des versions d'abord ; trois corrections acceptées).
 
-## Reprendre ici (2026-12-27, 1 h 15)
+## Reprendre ici (2026-12-27, midi)
+**0.7.1a à 0.7.2r faites et commitées en local, RIEN en ligne** : chaque publication demande son accord. À essayer par lui : `docs/essais-0.7.2.md`. PowerPoint tenu à jour : `.superpowers/diapo` (`bash faire.sh --bureau`).
+**Attendent sa réponse** (`docs/a-faire.md`, « Questions de la session qui code ») : trois voix russes, mise en ligne des cassettes (`.superpowers/cassettes`, 32 fois deux fichiers, publication `cassettes-1`), balancement au casque, glace et penderie, 33 visuels.
+- **Allures** : `Core/FootPlanter` (pieds, sol réel, en l'air), `Core/GaitPose` (buste, bassin), appliqués par `BodySolver.SolveTrunk` ; film avant/après : `bash .superpowers/allures.sh <dossier>`.
+- **Voix** : `tools/voix` (jamais publié) ; `russe.py`, `cassettes.py`, `marechal.py`.
+- **Essais complets** : `python .superpowers/moities.py`, mettre les deux moitiés dans `moitie1.txt`, `python .superpowers/morceaux.py 10`, puis `bash .superpowers/morceau.sh 0 1…`.
+
+### Avant (2026-12-27, 1 h 15)
 **0.7.0 EN LIGNE** (v0.7.0, cinq fichiers, code sur `main`), son accord direct. Essais complets réussis : 1589 EditMode, 573 PlayMode. À essayer par lui : `docs/essais-0.7.0.md` (la session « El manitou » lui donne la liste et note ses réponses dans `docs/a-faire.md`).
 **En cours : 0.7.1a, 0.7.1b…** dans l'ordre de `docs/a-faire.md`, seul la nuit du 26 au 27, sans questions. GitHub : seulement avec son accord pour chaque nouvelle version.
 - **Essais complets sans saturer la mémoire** : un seul Unity, `python .superpowers/morceaux.py 6` puis `bash .superpowers/morceau.sh 0 1…` (moitié 1) ; `MatchDirectorTests` à part.

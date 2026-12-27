@@ -269,6 +269,11 @@ namespace VRFPS.Tests
         [UnityTest]
         public IEnumerator RemotePlayer_HasFullBody_OnClient()
         {
+            // Un sol, comme en jeu : sans lui, le corps se croit en l'air et replie les jambes.
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.localScale = new Vector3(60f, 0.1f, 60f);
+            floor.transform.position = new Vector3(0f, -0.05f, 0f);
+            Physics.SyncTransforms();
             ulong hostId = m_ServerNetworkManager.LocalClientId;
             ulong clientId = m_ClientNetworkManagers[0].LocalClientId;
             var hostOnHost = m_PlayerNetworkObjects[hostId][hostId].GetComponent<PlayerAvatar>();
@@ -288,6 +293,7 @@ namespace VRFPS.Tests
             Assert.Less(body.Segment(PlayerBody.Part.BootL).position.y, 0.2f, "bottes au sol");
             Assert.Less(BodyTestTools.WristGap(remote, HandSide.Left), 0.01f, "bras gauche au gant");
             Assert.Less(BodyTestTools.WristGap(remote, HandSide.Right), 0.01f, "bras droit au gant");
+            Object.Destroy(floor);
         }
     }
 }

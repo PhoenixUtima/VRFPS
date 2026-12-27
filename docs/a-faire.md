@@ -305,3 +305,11 @@ Demandes du 2026-12-26 :
 - **Questions de la session qui code, le 27 décembre 2026 (voix russes)** :
   - **Les trois voix lui plaisent-elles ?** (envoyées : la Garde, un Veilleur, une Veilleuse). Si oui : dix par camp avec `tools/voix/russe.py`, cinq hommes et cinq femmes, puis changer les nombres dans `RadioRules.Voices`. Sinon : dire ce qui ne va pas (trop lent, trop robot, trop fort).
   - Phrases à faire vérifier par quelqu'un qui parle russe (`docs/preparation/voix-russes.md`).
+- **Ses choix sur les 33 visuels (rapportés par la session de préparation, le 27 décembre 2026)** : tableau complet dans `docs/preparation/visuels/choix.md`. Remplace « tant qu'il n'a pas choisi » plus haut.
+  - **À coder, l'image montrée suffit** : 2B (effet caméra fort seulement quand on est blessé) ; 4B (boutons du téléphone en traits fins, en arc ; vérifier qu'aucune touche ne disparaît) ; 10B (objectif = fumée, rien d'affiché sur la caméra) ; 12A et 13A (rues et intérieurs abandonnés) ; 15B (avion qui brûle encore) ; 18A (caisses ouvertes, avec la bonne arme dedans, nom possible) ; 27A (mise à jour : c'est l'écran qui éclaire).
+  - **Ne pas toucher** : 3 (écran épuré d'aujourd'hui, tel quel) et 22 (accueil).
+  - **Refusé : la fin d'été dorée partout.** La lumière dépend de l'heure et de la météo ; le jeu n'est pas joyeux.
+  - **Tenues (20)** : en équipe, les deux camps, aucun plus visible que l'autre de loin (à mesurer) ; seul contre tous, la tenue que le joueur s'est faite. **Remplace le camp tiré au hasard en mêlée générale.**
+  - **Bras robotique : accepté.** Rails, chaînes et pinces : il n'en a rien dit, donc **la penderie attend encore**.
+  - **Tous les autres numéros** : idée décidée, image à refaire par la session de préparation. **Ne pas coder avant son accord sur la nouvelle image.**
+  - **À éclaircir avec lui, ne pas trancher** : le n° 5 veut « Ennemi abattu » bien visible (sans la distance), alors que l'écran épuré, qu'il garde tel quel (n° 3), l'a retiré.

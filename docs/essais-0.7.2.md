@@ -1,0 +1,33 @@
+# Essais de la 0.7.2
+
+Tout ce qui a changé depuis la 0.7.0. À essayer par l'utilisateur ; contrôlé seulement par essais automatiques, photos et films. Les plus importants d'abord.
+
+## PC, clavier et souris
+1. **Accueil** : il vit (gardes, météo, heure). Chaque page est sur un objet : carte, radio, tableau, feuille, poste, porte. Tout se lit et se clique ?
+2. **Lancer une partie** : coup de tampon sur la carte, chargement, caméra qui s'allume. Trop long ?
+3. **Mouvements** : regarder les bots marcher, courir, s'arrêter, aller de côté, monter un escalier, boiter quand ils sont blessés. Naturel ?
+4. **Caméra qui saute** : bien plus rare qu'avant. Assez, trop peu ?
+5. **Lancer** une grenade en courant, en reculant, de côté : la distance est-elle juste ? Aveuglante et « à impact » : même touche que la grenade, un appui de plus.
+6. **Radio** : à chaque ennemi abattu, ta radio le dit en russe ; on t'entend à 6 m. Trop fort, trop bas ? Voix provisoires. Sous-titres : menu de la partie, Réglages.
+7. **Mode de tir** : l'arme se penche un instant pour montrer le sélecteur.
+8. **Se coucher** : les bots te voient moins, mais pas s'ils t'ont déjà vu. Juste ?
+9. **Balles** : elles traversent bois, tôle et cloisons fines ; une balle qui frôle claque à l'oreille.
+10. **Mort** : tes dernières secondes vues par une autre caméra. Ensuite, la vue d'un coéquipier (clic pour changer).
+11. **Traîner un blessé** : tenir « relever » et reculer.
+12. **Courant** : quatre balles dans une armoire électrique, ou une grenade.
+13. **Haut-parleurs** : les entend-on assez, et les faire taire d'une balle. **Oiseaux** : ils s'envolent quand on passe.
+14. **Cassettes** : trois par ville, sur les meubles. Tant que les enregistrements ne sont pas en ligne, la télévision dit « PAS DE SIGNAL ».
+15. **Magasin** : on y va à pied par la porte ; ticket au comptoir, peinture et poignées à l'établi, glace.
+16. **Lunette thermique** : nouvelle forme, vraie image de chaleur.
+17. **Icône** : question au premier lancement.
+18. **Fin de manche** : le tableau.
+
+## Téléphone
+1. **Mise à jour par l'appli** : à installer une fois à la main, puis essayer le bouton à la version suivante.
+2. **Fluidité** : accueil, autour de la ville, oiseaux.
+3. Boutons « relever » et changement de grenade ; pages de l'accueil au doigt.
+
+## Casque
+1. La vue ne doit **jamais** bouger toute seule. En marchant au joystick, un léger balancement existe depuis le 24 décembre : à garder ou à enlever ?
+2. Son propre corps : jambes en marchant, en montant un escalier.
+3. Traîner un blessé à deux mains ; pages de l'accueil au laser et à la main ; cassette ramassée.

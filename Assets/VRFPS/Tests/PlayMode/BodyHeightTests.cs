@@ -107,6 +107,11 @@ namespace VRFPS.Tests
         [UnityTest]
         public IEnumerator RemoteClient_SeesTheOwnersStandingHeight()
         {
+            // Un sol, comme en jeu : sans lui, le corps se croit en l'air et replie les jambes.
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.localScale = new Vector3(60f, 0.1f, 60f);
+            floor.transform.position = new Vector3(0f, -0.05f, 0f);
+            Physics.SyncTransforms();
             HostStands(1.82f);
             var remote = HostOnClient;
             var height = remote.GetComponent<BodyHeight>();
@@ -115,11 +120,12 @@ namespace VRFPS.Tests
             yield return WaitForConditionOrTimeOut(() => Mathf.Abs(height.StandingHeight - 1.82f) < 0.01f && body.Built
                 && Mathf.Abs(body.Dims.Factor - 1.82f / BodyDims.ReferenceEye) < 0.01f && Mathf.Abs(head.position.y - 1.82f) < 0.005f);
             AssertOnTimeout($"taille de l'hôte vue par le client : {height.StandingHeight}, échelle {body.Dims.Factor}");
-            yield return new WaitForSeconds(0.6f); // pas de sol dans cette scène : le corps qui grandit met un instant à reposer ses pieds
+            yield return null; yield return null;
             Assert.IsFalse(height.IsOwner);
             Assert.AreEqual(1.82f / BodyDims.ReferenceEye, body.Segment(PlayerBody.Part.Pelvis).localScale.x, 0.01f, "bassin à l'échelle");
             Assert.Less(body.Segment(PlayerBody.Part.BootL).position.y, 0.15f, "bottes au sol");
             Assert.Greater(body.Segment(PlayerBody.Part.BootL).position.y, 0.0f);
+            Object.Destroy(floor);
         }
     }
 }

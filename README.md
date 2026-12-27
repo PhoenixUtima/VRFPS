@@ -10,10 +10,11 @@ Version : **0.7.0**. À installer depuis les [publications](../../releases/lates
 - **Sept armes** : pistolet, pistolet-mitrailleur, fusil d'assaut, carabine courte, fusil semi-automatique, fusil à pompe, fusil de précision.
   Chargeurs, culasse, pompe et verrou se manœuvrent pour de vrai.
 - **À monter dessus** : point rouge, holo, lunettes ×4 et ×8, vision nocturne, thermique, silencieux, lampe, laser.
-- **Équipement** : grenade, fumigène, molotov (à trouver en ville), bandages, plaques, planches à clouer aux portes et aux fenêtres, sac.
+- **Équipement** : grenade, fumigène, molotov, aveuglante, grenade à impact (à trouver en ville), bandages, plaques, planches à clouer aux portes et aux fenêtres, sac.
 - **Villes** : une nouvelle à chaque partie (clairière, hameau, bourg ou ville dense), où l'on entre dans les bâtiments. Portes et fenêtres s'ouvrent
-  et se cassent, les meubles se poussent et se renversent, le feu brûle, les lampadaires s'allument la nuit. Beau temps, pluie, brouillard ou orage.
-- **Magasin** : les points gagnés en jouant paient des peintures ; armes et équipements de départ sont gratuits pour tous.
+  et se cassent, les meubles se poussent et se renversent, le feu brûle, les lampadaires s'allument la nuit, et une armoire électrique détruite éteint le quartier. Les balles traversent le bois et la tôle. Des haut-parleurs
+  parlent, des oiseaux s'envolent sur votre passage, des cassettes sont cachées. Beau temps, pluie, brouillard ou orage.
+- **Magasin** : les points gagnés en jouant paient des peintures ; formes de poignée au choix ; armes et équipements de départ sont gratuits pour tous.
 - **Voix de proximité**, micro éteint au départ.
 - **À l'écran** (clavier, téléphone) : l'image d'une caméra. Tant qu'on est en vie, seulement une règle de boussole, l'heure, le numéro de la caméra
   et son rythme cardiaque, qui dit l'état de santé. Les balles se comptent à l'œil, par la bande transparente du chargeur ; le bilan s'affiche une fois à terre.
@@ -115,7 +116,7 @@ Toutes les touches se changent dans Réglages, page « Touches ». Celles d'orig
 | A | inventaire |
 | I ou molette enfoncée | voir l'arme de près |
 | T | ôter le viseur |
-| 4 / 5 / 6 | sortir une grenade / un fumigène / un molotov, ou les ranger ; ensuite clic droit : ôter la goupille ou allumer, clic gauche : lancer |
+| 4 / 5 / 6 | sortir une grenade / un fumigène / un molotov ; un appui de plus passe à l'autre sorte, puis range ; ensuite clic droit : ôter la goupille ou allumer, clic gauche : lancer |
 | H / J (tenues) | bandage / plaque |
 | L | lampe ou laser |
 | N | parler |

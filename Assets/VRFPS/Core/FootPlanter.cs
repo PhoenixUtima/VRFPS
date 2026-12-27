@@ -41,6 +41,8 @@ namespace VRFPS.Core
         public float Air;
         /// <summary>Depuis quand il ne monte ni ne descend, en l'air (s).</summary>
         public float Level;
+        /// <summary>Depuis quand il monte ou descend (s).</summary>
+        public float Moving;
         /// <summary>Le dernier pied parti est le gauche : au droit, maintenant.</summary>
         public bool LastLeft;
 
@@ -236,8 +238,9 @@ namespace VRFPS.Core
         {
             // Au sol sans bouger de hauteur, pas besoin de regarder dessous.
             bool level = Mathf.Abs(moved.y) < 0.2f * dt;
-            if (s.Air <= 0f && level) return false;
             s.Level = level ? s.Level + dt : 0f;
+            s.Moving = level ? 0f : s.Moving + dt;
+            if (s.Air <= 0f && s.Moving < 0.05f) return false; // une image de travers (taille reçue, position corrigée) n'est pas une chute
             var mid = (idealLeft + idealRight) * 0.5f;
             bool under = ground(mid) is float floor && mid.y - floor < Fall * scale
                 || s.Level > 0.15f; // il ne monte ni ne descend plus : posé sur quelque chose qu'on ne voit pas

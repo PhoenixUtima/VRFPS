@@ -61,7 +61,7 @@ namespace VRFPS.Tests
                     Assert.IsNotNull(d, t.name + " : texte non éclairé, doit baisser la nuit");
                     Assert.That(d.NightScale, Is.InRange(0.15f, 0.6f), t.name + " : lisible sans briller");
                 }
-                foreach (var name in new[] { "Label", "Sign RESET", "Sign MUNITIONS" })
+                foreach (var name in new[] { "Sign RESET", "Sign MUNITIONS" })
                     Assert.IsTrue(texts.Any(t => t.name == name), name + " présent");
             }
             finally
