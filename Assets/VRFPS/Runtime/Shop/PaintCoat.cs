@@ -29,14 +29,24 @@ namespace VRFPS.Shop
         {
             if (!view) return;
             job = ShopRules.Clean(job);
+            bool changed = GripKit.Set(view, job);
             if (!view.TryGetComponent(out PaintCoat coat))
             {
                 if (job.Bare) return;
                 coat = view.gameObject.AddComponent<PaintCoat>();
                 coat._view = view;
-                coat.Build();
             }
-            if (!coat.Job.Equals(job)) coat.Show(job);
+            if (changed) coat.Strip();
+            if (coat._coats.Count == 0) coat.Build();
+            if (changed || !coat.Job.Equals(job)) coat.Show(job);
+        }
+
+        /// <summary>Retire la couche : les pièces dessous ont changé.</summary>
+        void Strip()
+        {
+            foreach (var (_, coat) in _coats)
+                if (coat) { coat.gameObject.SetActive(false); coat.transform.SetParent(null, false); Destroy(coat.gameObject); }
+            _coats.Clear();
         }
 
         void Build()

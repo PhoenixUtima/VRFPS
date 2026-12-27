@@ -61,3 +61,6 @@ MonoBehaviour:
   - Name: Planche
     Mesh: {fileID: 4300000, guid: 1143469601fbf0146b04c9033a02d35b, type: 2}
     Look: {fileID: 2100000, guid: 7fd28115bc5e18242ba3bb798a5b0d70, type: 2}
+  - Name: PoigneeAvant
+    Mesh: {fileID: 4300000, guid: 995d3e0654e24b44ba12b2005357e9b9, type: 2}
+    Look: {fileID: 2100000, guid: 70da8e01009fc34439ecc7f492261db6, type: 2}

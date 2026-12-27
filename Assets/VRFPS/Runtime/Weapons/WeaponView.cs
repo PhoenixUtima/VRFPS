@@ -31,6 +31,14 @@ namespace VRFPS.Weapons
         public Transform TriggerPoint;
         /// <summary>Pose crosse calée sur cette poignée (générée avec le prefab).</summary>
         public CrosseFit HandFit;
+
+        [System.Serializable]
+        public struct GripForm { public Mesh Mesh; public CrosseFit Fit; }
+        /// <summary>Autres poignées (GripShape 1, 2, 3) : le corps entier avec cette poignée, et la main calée dessus. Vide : une seule forme.</summary>
+        public GripForm[] GripForms = new GripForm[0];
+        public MeshFilter GripBody;
+        /// <summary>Dessous du garde-main, juste devant la main qui soutient ; zéro : pas de petite poignée ici.</summary>
+        public Vector3 ForeAt;
         /// <summary>
         /// Entrée du puits de chargeur : up = sens d'insertion (vers l'intérieur de l'arme), right = avant du chargeur.
         /// Null pour le fusil à pompe (tube).

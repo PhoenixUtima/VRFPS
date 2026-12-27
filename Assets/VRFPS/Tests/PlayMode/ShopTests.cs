@@ -237,6 +237,28 @@ namespace VRFPS.Tests
                 yield return new WaitForSeconds(0.2f);
                 Shoot("plat-peinture-" + i);
             }
+            Page.Press(">");
+            yield return new WaitForSeconds(0.9f);
+            yield return Wait(() => !bench.Moving, 2f, "fusil revenu");
+            Assert.AreEqual(WeaponId.Rifle, bench.Weapon);
+            Page.Press("Corps");
+            Page.Press("Poignée");
+            for (int i = 1; i <= 4; i++)
+            {
+                Page.Press("Poignée");
+                Assert.AreEqual((GripShape)(i % 4), ProgressFile.Now.Paint("Rifle").Grip, "toucher encore : autre forme");
+                yield return new WaitForSeconds(0.3f);
+                Shoot("plat-poignee-" + i % 4);
+            }
+            Page.Press("Avant");
+            Page.Press("Avant");
+            Assert.IsTrue(ProgressFile.Now.Paint("Rifle").Fore, "petite poignée mise");
+            Page.Press("Poignée");
+            Page.Press("Poignée");
+            yield return new WaitForSeconds(0.3f);
+            Shoot("plat-poignee-avant");
+            var worn = PlayerAvatar.Local.GetComponent<PlayerStyle>().Style[(int)WeaponId.Rifle];
+            Assert.AreEqual((GripShape.Straight, true), (worn.Grip, worn.Fore), "vue par tous");
             Assert.IsTrue(Tab("RETOUR"));
             shop.OpenFlat(ShopPage.Dress);
             int was = PlayerAvatar.Local.GetComponent<HolsterRig>().Personal(SettingId.OutfitColor);

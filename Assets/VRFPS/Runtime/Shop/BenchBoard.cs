@@ -245,9 +245,29 @@ namespace VRFPS.Shop
         void Pick(PaintZone zone)
         {
             if (Moving || _here == null) return;
+            if (zone == Zone && Turn(zone)) return;
             if ((_here.Zones >> (int)zone & 1) == 0) { Say("Pas de " + ShopRules.ZoneName(zone)); Sfx.Play2D(SoundId.MenuDenied); return; }
             Zone = zone;
             _said = -99f;
+            if (HasForms(zone)) Say(zone == PaintZone.Grip ? "Encore - autre forme" : "Encore - poignee avant");
+        }
+
+        bool HasForms(PaintZone zone) => zone == PaintZone.Grip ? _here.View.GripForms.Length > 0 : zone == PaintZone.Guard && _here.View.ForeAt != Vector3.zero;
+
+        /// <summary>Toucher encore la partie choisie : une autre poignée, ou la petite poignée à l'avant, mise puis ôtée.</summary>
+        bool Turn(PaintZone zone)
+        {
+            if (!HasForms(zone)) return false;
+            var job = zone == PaintZone.Grip ? Job.With((GripShape)(((int)Job.Grip + 1) % GripShapes.Count), Job.Fore) : Job.With(Job.Grip, !Job.Fore);
+            ProgressFile.Do(p => { p.SetPaint(Weapon.ToString(), job); return true; });
+            // Toute l'arme est reposée : son ombre et les traits du laser suivent sa nouvelle forme.
+            _here.Root.gameObject.SetActive(false);
+            Destroy(_here.Root.gameObject);
+            _here = Lay(Weapon);
+            Around();
+            Say(zone == PaintZone.Grip ? "Forme " + GripShapes.Name(job.Grip) : job.Fore ? "Poignee avant mise" : "Poignee avant otee");
+            Sfx.Play2D(SoundId.OpticAttach);
+            return true;
         }
 
         void Locked(int price)
@@ -278,7 +298,7 @@ namespace VRFPS.Shop
         void Clean()
         {
             if (Moving) return;
-            Spray(default);
+            Spray(Job.Unpainted);
             Say("Arme nettoyee");
         }
 

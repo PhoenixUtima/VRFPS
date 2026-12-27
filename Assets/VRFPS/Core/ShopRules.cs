@@ -174,6 +174,7 @@ namespace VRFPS.Core
                 int c = job.Color(zone), n = job.Pattern(zone);
                 if (c >= Colors.Length || n >= Patterns.Length) job = job.With(zone, c >= Colors.Length ? 0 : c, n >= Patterns.Length ? 0 : n);
             }
+            if ((int)job.Grip >= GripShapes.Count) job = job.With(GripShape.Own, job.Fore);
             return job;
         }
 

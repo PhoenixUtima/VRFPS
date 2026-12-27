@@ -292,6 +292,7 @@ namespace VRFPS.EditorTools
                 others.Add(new WeaponView.MagazineVariant { Type = type, Model = model2 });
             }
             v.OtherMagazines = others.ToArray();
+            if (GripShapes.Fits(spec.Id)) GripFormsBuilder.Add(v, spec.Id);
 
             return PrefabBuilder.Save(root, $"{PrefabBuilder.PrefabDir}/Weapons/{spec.Id}.prefab").GetComponent<WeaponView>();
         }

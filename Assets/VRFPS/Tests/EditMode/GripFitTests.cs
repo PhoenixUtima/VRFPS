@@ -14,9 +14,30 @@ namespace VRFPS.Tests
     /// </summary>
     public class GripFitTests
     {
-        static readonly string[] Names = { "Pistol", "Rifle", "Shotgun", "Sniper" };
+        /// <summary>« Rifle 1 » : avec la poignée droite du magasin (GripShape).</summary>
+        static readonly string[] Names =
+        {
+            "Pistol", "Rifle", "Shotgun", "Sniper", "Rifle 1", "Rifle 2", "Rifle 3", "Carbine 1", "Carbine 2", "Carbine 3", "Dmr 1", "Dmr 2", "Dmr 3",
+            "Shotgun 1", "Shotgun 2", "Shotgun 3", "Sniper 1", "Sniper 2", "Sniper 3",
+        };
+        static WeaponView s_changed;
 
-        static WeaponView Load(string name) =>
+        [TearDown]
+        public void PutAway() { if (s_changed) Object.DestroyImmediate(s_changed.gameObject); }
+
+        static WeaponView Load(string name)
+        {
+            var words = name.Split(' ');
+            var own = Prefab(words[0]);
+            if (words.Length == 1) return own;
+            s_changed = Object.Instantiate(own);
+            s_changed.name = name;
+            VRFPS.Shop.GripKit.Set(s_changed, new PaintJob().With((GripShape)int.Parse(words[1]), false));
+            Assert.AreNotSame(own.GripBody.sharedMesh, s_changed.GripBody.sharedMesh);
+            return s_changed;
+        }
+
+        static WeaponView Prefab(string name) =>
             AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/VRFPS/Prefabs/Weapons/{name}.prefab").GetComponent<WeaponView>();
 
         static Matrix4x4[] Pose(WeaponView v, HandSide side, float touch)

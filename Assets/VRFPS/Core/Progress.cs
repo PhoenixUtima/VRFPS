@@ -18,7 +18,16 @@ namespace VRFPS.Core
 
         public int Color(PaintZone z) => (int)(Raw >> ((int)z * 8)) & 31;
         public int Pattern(PaintZone z) => (int)(Raw >> ((int)z * 8 + 5)) & 7;
-        public bool Bare => Raw == 0;
+        /// <summary>Aucune peinture (la forme de la poignée ne compte pas).</summary>
+        public bool Bare => (Raw & Paints) == 0;
+        const ulong Paints = (1ul << Zones * 8) - 1;
+        public PaintJob Unpainted => new PaintJob(Raw & ~Paints);
+
+        /// <summary>Forme de la poignée (3 bits après les zones), puis la petite poignée à l'avant (1 bit).</summary>
+        public GripShape Grip => (GripShape)((Raw >> Zones * 8) & 7);
+        public bool Fore => (Raw >> Zones * 8 + 3 & 1) != 0;
+        public PaintJob With(GripShape shape, bool fore) =>
+            new PaintJob((Raw & ~(15ul << Zones * 8)) | (ulong)((int)shape & 7) << Zones * 8 | (fore ? 1ul : 0ul) << Zones * 8 + 3);
 
         public PaintJob With(PaintZone z, int color, int pattern)
         {
@@ -86,7 +95,7 @@ namespace VRFPS.Core
 
         public void SetPaint(string weapon, PaintJob job)
         {
-            if (job.Bare) _paints.Remove(weapon); else _paints[weapon] = job.Raw;
+            if (job.Raw == 0) _paints.Remove(weapon); else _paints[weapon] = job.Raw;
         }
 
         // ---------- Texte ----------
@@ -102,7 +111,8 @@ namespace VRFPS.Core
             foreach (var id in _owned) b.Append("achat=").Append(id).Append('\n');
             // Les quatre premières zones comme avant, la poignée sur sa ligne : une version plus ancienne relit les siennes et garde l'autre.
             foreach (var p in _paints) b.Append("peinture=").Append(p.Key).Append(':').Append(((uint)p.Value).ToString(CultureInfo.InvariantCulture)).Append('\n');
-            foreach (var p in _paints) b.Append("poignee=").Append(p.Key).Append(':').Append((p.Value >> 32).ToString(CultureInfo.InvariantCulture)).Append('\n');
+            foreach (var p in _paints) b.Append("poignee=").Append(p.Key).Append(':').Append((p.Value >> 32 & 255).ToString(CultureInfo.InvariantCulture)).Append('\n');
+            foreach (var p in _paints) if (p.Value >> 40 != 0) b.Append("forme=").Append(p.Key).Append(':').Append((p.Value >> 40).ToString(CultureInfo.InvariantCulture)).Append('\n');
             foreach (var l in _unknown) b.Append(l).Append('\n');
             uint sum = Sum(b.ToString()); // avant d'écrire la dernière ligne
             return b.Append("fin=").Append(sum.ToString(CultureInfo.InvariantCulture)).Append('\n').ToString();
@@ -130,6 +140,7 @@ namespace VRFPS.Core
             var p = new Progress();
             bool first = true;
             var grips = new Dictionary<string, uint>(StringComparer.Ordinal);
+            var shapes = new Dictionary<string, uint>(StringComparer.Ordinal);
             foreach (var line in body.Split('\n'))
             {
                 if (first) { first = false; continue; }
@@ -150,6 +161,9 @@ namespace VRFPS.Core
                     case "poignee":
                         if (Coat(value, out gun, out raw)) grips[gun] = raw & 255u;
                         break;
+                    case "forme":
+                        if (Coat(value, out gun, out raw)) shapes[gun] = raw & 15u;
+                        break;
                     default: p._unknown.Add(line); break;
                 }
             }
@@ -157,7 +171,7 @@ namespace VRFPS.Core
             foreach (var gun in new List<string>(p._paints.Keys))
             {
                 ulong grip = grips.TryGetValue(gun, out uint own) ? own : p._paints[gun] & 255ul;
-                if ((p._paints[gun] |= grip << 32) == 0) p._paints.Remove(gun);
+                if ((p._paints[gun] |= grip << 32 | (shapes.TryGetValue(gun, out uint shape) ? (ulong)shape << 40 : 0ul)) == 0) p._paints.Remove(gun);
             }
             foreach (var (id, price) in ShopRules.Refunded) if (p._owned.Remove(id)) p.Points = Math.Min(MostPoints, p.Points + price);
             return p;
