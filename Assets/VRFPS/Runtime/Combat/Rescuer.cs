@@ -36,6 +36,13 @@ namespace VRFPS.Combat
         /// <summary>Allié sur qui on a la main ; 0 : aucun.</summary>
         public ulong Helping => _sent;
         public int Marks => _marks.Count;
+        /// <summary>À l'écran : les deux mains sont sur lui et on recule.</summary>
+        public bool Pull { get; set; }
+        /// <summary>Allié qu'on traîne ; 0 : aucun.</summary>
+        public ulong Hauling { get; private set; }
+        RigLocomotion _walk;
+        PlayerInputs _inputs;
+        PlayerLoadout _loadout;
 
         public static void Attach(PlayerAvatar avatar)
         {
@@ -43,11 +50,22 @@ namespace VRFPS.Combat
             r._avatar = avatar;
             r._health = avatar.GetComponent<PlayerHealth>();
             r._hud = avatar.GetComponent<AimHud>();
+            r._loadout = avatar.GetComponent<PlayerLoadout>();
         }
 
         void OnDestroy()
         {
             foreach (var m in _marks.Values) m.Remove();
+            if (_walk) _walk.Hauls = null;
+        }
+
+        /// <summary>Au casque : les deux mains, vides et serrées, sur lui ; ensuite il suffit de ne pas les ouvrir.</summary>
+        bool Clutched(ulong id, Vector3 chest)
+        {
+            if (!_inputs || !_loadout) return false;
+            foreach (var h in BothHands.Sides)
+                if (!_inputs.GripHeld(h) || !_loadout.HandFree(h) || (Hauling != id && Vector3.Distance(_avatar.Hand(h).position, chest) > RescueRules.Palm * 1.3f)) return false;
+            return true;
         }
 
         /// <summary>Poitrine du corps tel qu'on le voit ici ; sinon là où il est tombé.</summary>
@@ -62,7 +80,8 @@ namespace VRFPS.Combat
         {
             var d = MatchDirector.Current;
             Near = 0;
-            ulong touched = 0;
+            ulong touched = 0, hauled = 0;
+            Vector3 load = default;
             foreach (var m in _marks.Values) m.Seen = false;
             if (d && MatchDirector.Active && d.State.Phase == GamePhase.Play && !_health.Out && d.Find(_avatar.NetworkObjectId, out var me))
             {
@@ -70,6 +89,8 @@ namespace VRFPS.Combat
                 {
                     _nextSearch = Time.unscaledTime + 1f;
                     _desktop = FindAnyObjectByType<DesktopPlayer>();
+                    if (!_walk) _walk = FindAnyObjectByType<RigLocomotion>();
+                    if (!_inputs) _inputs = FindAnyObjectByType<PlayerInputs>();
                 }
                 var head = _avatar.Head;
                 float best = float.PositiveInfinity;
@@ -80,6 +101,14 @@ namespace VRFPS.Combat
                     var chest = ChestOf(d, f);
                     if (!_marks.TryGetValue(f.Id, out var mark)) _marks[f.Id] = mark = new Mark(_hud ? _hud.OverlayMaterial : null);
                     mark.Show(chest, head, f.Rescue, f.Help / (float)RescueRules.Steps);
+                    bool close = Vector3.ProjectOnPlane(chest - head.position, Vector3.up).magnitude < RescueRules.Lost;
+                    if (!_desktop && hauled == 0 && close && Clutched(f.Id, chest)) (hauled, load) = (f.Id, chest);
+                    if (_desktop && Pull && Hauling == f.Id && close)
+                    {
+                        // Tenu : il le reste, même s'il se laisse un peu distancer.
+                        (hauled, load, Near, NearAt, best) = (f.Id, chest, f.Id, chest, -1f);
+                        continue;
+                    }
                     if (_desktop)
                     {
                         var to = chest - head.position;
@@ -101,11 +130,20 @@ namespace VRFPS.Combat
                         Haptics.Pulse(h, 0.2f + 0.4f * f.Help / RescueRules.Steps, 0.06f);
                     }
                 }
+                if (_desktop && Pull && hauled == 0) (hauled, load) = (Near, NearAt);
                 if (_desktop && Press) touched = Near;
+                if (hauled != 0) touched = 0; // on le traîne ou on le relève
             }
             foreach (var m in _marks) if (!m.Value.Seen) _gone.Add(m.Key);
             foreach (ulong id in _gone) { _marks[id].Remove(); _marks.Remove(id); }
             _gone.Clear();
+            if (_walk) _walk.Hauls = hauled != 0 ? load : (Vector3?)null;
+            if (hauled != Hauling)
+            {
+                Hauling = hauled;
+                if (d && d.IsSpawned) d.HaulRpc(hauled);
+                if (!_desktop) foreach (var h in BothHands.Sides) Haptics.Pulse(h, 0.4f, 0.06f);
+            }
             if (touched == _sent) return;
             _sent = touched;
             if (d && d.IsSpawned) d.HelpRpc(touched);

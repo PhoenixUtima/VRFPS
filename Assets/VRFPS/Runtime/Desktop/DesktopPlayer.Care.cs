@@ -101,11 +101,53 @@ namespace VRFPS.Desktop
                     return new Pose(eye.position + Vector3.ClampMagnitude(_rescuer.NearAt - eye.position, 0.75f), Upright(h, eye.rotation));
                 }
                 yield return MoveHand(h, At, 0.2f);
-                while (Raising && !_frozen) { _rescuer.Press = true; yield return null; }
+                WeaponLocation? stowed = null;
+                while (Raising && !_frozen)
+                {
+                    if (Move.y < -0.3f)
+                    {
+                        _rescuer.Press = false;
+                        if (MainItem.HasValue && _view)
+                        {
+                            stowed = FreeHolster(_view.Id);
+                            yield return Stow();
+                            if (MainItem.HasValue) { stowed = null; yield return Support(); break; } // aucun étui : il faut d'abord la lâcher
+                        }
+                        yield return Haul();
+                        h = GunHand;
+                        SetGoal(h, At, 0.2f);
+                        continue;
+                    }
+                    _rescuer.Press = true;
+                    yield return null;
+                }
                 _rescuer.Press = false;
-                if (MainItem.HasValue) yield return Support();
+                _raising = false;
+                if (stowed is WeaponLocation from && !MainItem.HasValue) yield return DrawOrStow(from); // l'arme revient d'elle-même
+                else if (MainItem.HasValue) yield return Support();
             }
-            finally { _raising = false; if (_rescuer) _rescuer.Press = false; }
+            finally { _raising = false; if (_rescuer) _rescuer.Press = _rescuer.Pull = false; }
+        }
+
+        public bool Hauling => _rescuer && _rescuer.Hauling != 0;
+
+        /// <summary>Touche toujours tenue, on recule : les deux mains le prennent et il suit. Arrêté un instant, une main le relève de nouveau.</summary>
+        IEnumerator Haul()
+        {
+            foreach (var h in Hands)
+            {
+                var hand = h;
+                SetGoal(h, () =>
+                {
+                    var eye = Eye;
+                    var to = Vector3.ClampMagnitude(_rescuer.NearAt - eye.position, 0.72f);
+                    return new Pose(eye.position + to + Quaternion.Euler(0f, eye.rotation.eulerAngles.y, 0f) * Vector3.right * (hand == HandSide.Left ? -0.13f : 0.13f), Upright(hand, eye.rotation));
+                }, 0.2f);
+            }
+            yield return new WaitForSeconds(0.2f);
+            for (float still = 0f; Raising && !_frozen && still < 0.35f; still = Move.y < -0.1f ? 0f : still + Time.deltaTime) { _rescuer.Pull = true; yield return null; }
+            _rescuer.Pull = false;
+            Rest(FreeHand, 0.2f);
         }
     }
 }

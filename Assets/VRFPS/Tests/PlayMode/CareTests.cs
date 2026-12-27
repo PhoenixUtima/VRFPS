@@ -81,6 +81,67 @@ namespace VRFPS.Tests
         }
 
         [UnityTest]
+        public IEnumerator Keyboard_DragsAnAlly_ThenRaisesHimThere()
+        {
+            yield return Open(MatchMode.Teams, 3);
+            byte mine = Game.Find(_health.Id).Side;
+            var ally = Bots.First(b => Game.Find(b.Id).Side == mine);
+            Clearing(9f, out var far, out var way);
+            var at = far + way * 7f; // il reculera vers far
+            Stand(at);
+            _p.LookAt(at + way + Vector3.up * 1.5f);
+            _p.Slot(WeaponLocation.Thigh);
+            yield return new WaitForSeconds(1.5f);
+            var there = at + way * 1.5f;
+            ally.ServerPlace(there, 0f);
+            _p.LookAt(there + Vector3.up * 0.3f);
+            yield return null; yield return null;
+            ally.ServerHit(500f, at + way * 6f + Vector3.up);
+            yield return Wait(() => _p.CanRaise, 3f, "à portée");
+            yield return new WaitForSeconds(1.2f);
+            var rescuer = PlayerAvatar.Local.GetComponent<Rescuer>();
+            _p.LookAt(rescuer.NearAt);
+            yield return null;
+            var from = Game.Find(ally.Id).Fell;
+            var torso = ally.Fallen.Torso.position;
+            float left = Game.Find(ally.Id).Rescue;
+            _p.Raising = true;
+            yield return null;
+            _p.Move = new Vector2(0f, -1f);
+            yield return Wait(() => rescuer.Hauling == ally.Id, 4f, "les deux mains sur lui");
+            var kit = PlayerAvatar.Local.GetComponent<PlayerLoadout>();
+            Assert.IsTrue(kit.HandFree(HandSide.Right) && kit.HandFree(HandSide.Left), "arme rangée");
+            left = Game.Find(ally.Id).Rescue;
+            float start = Time.time;
+            var began = _rig.position;
+            for (; Time.time < start + 4f;)
+            {
+                _p.Raising = true;
+                _p.Fire = true;
+                _p.LookAt(rescuer.NearAt);
+                if (Time.time > start + 2f && Time.time - Time.deltaTime <= start + 2f)
+                    Shoot("trainer-1");
+                yield return null;
+            }
+            _p.Fire = false;
+            Shoot("trainer-2");
+            var fell = Game.Find(ally.Id).Fell;
+            Assert.That(Vector3.Distance(began, _rig.position), Is.InRange(3f, RescueRules.Pace * 4.3f), "lentement");
+            Assert.Greater(Vector3.Distance(from, fell), 2.5f, "il suit");
+            Assert.Less(Vector3.ProjectOnPlane(ally.Fallen.Torso.position - fell, Vector3.up).magnitude, 0.8f, "son corps aussi");
+            Assert.Less(ally.Fallen.Torso.position.y - fell.y, 0.7f, "au sol");
+            Assert.AreEqual(left, Game.Find(ally.Id).Rescue, 0.5f, "le temps s'arrête");
+            _p.Move = Vector2.zero;
+            start = Time.time;
+            for (; Time.time < start + 8f && ally.Down;) { _p.Raising = true; yield return null; }
+            Assert.IsFalse(ally.Down, "relevé sur place, sans lâcher la touche");
+            Assert.Less(Vector3.Distance(ally.transform.position, fell), 1.5f);
+            Assert.AreEqual(0ul, rescuer.Hauling);
+            _p.Raising = false;
+            yield return Wait(() => !kit.HandFree(HandSide.Right) && !_p.Busy, 4f, "l'arme revient");
+        }
+
+        [UnityTest]
         public IEnumerator FallenPlayer_KeepsHisThings_AndComesBackInPlace()
         {
             yield return Open(MatchMode.BattleRoyale, 3);

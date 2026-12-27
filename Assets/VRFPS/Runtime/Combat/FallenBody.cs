@@ -191,10 +191,32 @@ namespace VRFPS.Combat
             foreach (var b in _bones) b.isKinematic = true;
         }
 
+        Vector3 _lies, _pulledTo;
+        bool _placed;
+        float _pulledUntil;
+
+        /// <summary>Où l'hôte dit qu'il est couché : si cela change, on le traîne, et le corps suit par le buste.</summary>
+        public void Lies(Vector3 at)
+        {
+            if (!_placed) { _placed = true; _lies = at; return; }
+            if ((at - _lies).sqrMagnitude < 0.0004f) return;
+            _lies = _pulledTo = at;
+            _pulledUntil = Time.time + 1.5f;
+        }
+
+        void Trail()
+        {
+            if (Time.time > _pulledUntil || Torso.isKinematic) return;
+            var to = _pulledTo + Vector3.up * 0.34f - Torso.position;
+            if (Vector3.ProjectOnPlane(to, Vector3.up).magnitude < 0.12f) return;
+            Torso.linearVelocity = Vector3.ClampMagnitude(to * 7f, 2.6f);
+        }
+
         void FixedUpdate()
         {
             float since = Time.time - _fallsAt;
             if (since < 0f) return;
+            if (since > 0.5f) Trail();
             if (Torso.isKinematic)
             {
                 foreach (var b in _bones) b.isKinematic = false;

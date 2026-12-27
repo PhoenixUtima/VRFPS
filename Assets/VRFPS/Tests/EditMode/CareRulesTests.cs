@@ -108,6 +108,17 @@ namespace VRFPS.Tests
         }
 
         [Test]
+        public void Hauled_FollowsAtARopesLength_NeverPushed()
+        {
+            var lies = Vector3.zero;
+            Assert.AreEqual(lies, RescueRules.Hauled(lies, new Vector3(0.6f, 0f, 0f), 1f), "tout près : il ne bouge pas");
+            for (int i = 0; i < 200; i++) lies = RescueRules.Hauled(lies, new Vector3(4f, 0.5f, 0f), 0.05f);
+            Assert.AreEqual(4f - RescueRules.Rope, lies.x, 0.01f);
+            Assert.AreEqual(0.5f, lies.y, 0.01f, "il monte avec lui");
+            Assert.Less(RescueRules.Hauled(Vector3.zero, new Vector3(4f, 0f, 0f), 0.1f).x, 0.25f, "sans à-coup");
+        }
+
+        [Test]
         public void EnemiesFarOnesAndTheFallen_CannotHelp()
         {
             var g = Teams(MatchMode.BattleRoyale, out var lost, out _);

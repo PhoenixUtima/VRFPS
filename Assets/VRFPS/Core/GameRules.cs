@@ -445,6 +445,21 @@ namespace VRFPS.Core
             return true;
         }
 
+        /// <summary>Le sol sous un corps qu'on traîne, hors des murs ; nul : il va où on le tire.</summary>
+        public System.Func<Vector3, Vector3> Ground;
+
+        /// <summary>Ce joueur traîne cet allié à terre à deux mains : il suit, et le temps s'arrête.</summary>
+        public bool Haul(ulong puller, ulong id, float dt)
+        {
+            Fighter by = Find(puller), f = Find(id);
+            if (Phase != GamePhase.Play || by == null || f == null || !by.Up || f.Up || f.Rescue <= 0f || by.Side != f.Side) return false;
+            if (Flat(by.At, f.Fell) > RescueRules.Reach || Mathf.Abs(by.At.y - f.Fell.y) > RescueRules.Height) return false;
+            f.HelpedAt = PhaseSeconds;
+            var next = RescueRules.Hauled(f.Fell, by.At, dt);
+            if (next != f.Fell) f.Fell = Ground != null ? Ground(next) : next;
+            return true;
+        }
+
         void CountRescues(float dt)
         {
             foreach (var f in _fighters)

@@ -270,6 +270,20 @@ namespace VRFPS.Combat
             Publish();
         }
 
+        /// <summary>Chez tous : un corps qu'on traîne suit sa place.</summary>
+        void LateUpdate()
+        {
+            if (!IsSpawned || !Active) return;
+            for (int i = 0; i < _fighters.Count; i++)
+            {
+                var f = _fighters[i];
+                if (f.Up || f.Rescue == 0) continue;
+                var body = Body(f.Id);
+                var fallen = body is PlayerHealth p ? p.Fallen : body is Bot b ? b.Fallen : null;
+                if (fallen) fallen.Lies(f.Fell);
+            }
+        }
+
         /// <summary>Joueurs (par leur numéro de machine) qui ont la main sur un allié à terre.</summary>
         readonly Dictionary<ulong, ulong> _helping = new Dictionary<ulong, ulong>();
 
@@ -280,8 +294,22 @@ namespace VRFPS.Combat
             if (id == 0) _helping.Remove(rpc.Receive.SenderClientId); else _helping[rpc.Receive.SenderClientId] = id;
         }
 
+        readonly Dictionary<ulong, ulong> _hauling = new Dictionary<ulong, ulong>();
+
+        /// <summary>Celui-ci traîne cet allié à terre ; 0 : il l'a lâché.</summary>
+        [Rpc(SendTo.Server)]
+        public void HaulRpc(ulong id, RpcParams rpc = default)
+        {
+            if (id == 0) _hauling.Remove(rpc.Receive.SenderClientId); else _hauling[rpc.Receive.SenderClientId] = id;
+        }
+
+        /// <summary>Là où l'on peut tenir debout : celui qu'on relève ne se retrouve pas dans un mur.</summary>
+        static Vector3 Floor(Vector3 at) => UnityEngine.AI.NavMesh.SamplePosition(at, out var hit, 0.7f, UnityEngine.AI.NavMesh.AllAreas) ? hit.position : at;
+
         void HelpAll(float dt)
         {
+            foreach (var h in _hauling)
+                if (NetworkManager.ConnectedClients.TryGetValue(h.Key, out var who) && who.PlayerObject) _game.Haul(who.PlayerObject.NetworkObjectId, h.Value, dt);
             foreach (var h in _helping)
                 if (NetworkManager.ConnectedClients.TryGetValue(h.Key, out var client) && client.PlayerObject) _game.Help(client.PlayerObject.NetworkObjectId, h.Value, dt);
         }
@@ -289,8 +317,9 @@ namespace VRFPS.Combat
         void Create()
         {
             _helping.Clear();
+            _hauling.Clear();
             var setup = SessionSettings.Match;
-            _game = new MatchGame(setup.Mode, setup.Opposition, setup.Returns) { Base = BaseOf, Place = PlaceOf, Once = City.FromLobby };
+            _game = new MatchGame(setup.Mode, setup.Opposition, setup.Returns) { Base = BaseOf, Place = PlaceOf, Once = City.FromLobby, Ground = Floor };
             _game.RoundStarted += PlaceEveryone;
             _game.Returned += Return;
             _game.Raised += f => Body(f.Id)?.ServerReturn(new Pose(f.Fell, Quaternion.Euler(0f, Body(f.Id).Eyes.rotation.eulerAngles.y, 0f)), RescueRules.Health);

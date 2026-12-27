@@ -59,6 +59,7 @@ namespace VRFPS.Desktop
             if (film) _film.End(filmed, hud && hud.Down ? 0.45f : (under.yMax + unit * 2f) / h, unit * 7f / h);
             // Aucun réticule, sur aucune plateforme : pour viser, il faut mettre en joue, comme au casque.
             if (Player.Toast == null && Player.InThrow.HasValue) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), Player.PinOut ? KeyMap.NameOf(Core.GameKey.Fire) + "  lancer" : KeyMap.NameOf(Core.GameKey.Aim) + "  goupille", _center); }
+            else if (Player.Toast == null && Player.Raising) { if (!Player.Hauling) Label(new Rect(0f, h * 0.62f, w, unit * 2f), "recule pour le traîner", _center); }
             else if (Player.Toast == null && Player.CanRaise) { if (!TouchControls.Wanted) Label(new Rect(0f, h * 0.62f, w, unit * 2f), PressTo("relever"), _center); }
             else if (Player.Toast == null && Player.CanTake) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? Player.TakeWhat : PressTo(Player.TakeWhat), _center);
             else if (Player.Toast == null && Player.AimedScreen) Label(new Rect(0f, h * 0.62f, w, unit * 2f), TouchControls.Wanted ? "OUVRIR" : PressTo("ouvrir"), _center);

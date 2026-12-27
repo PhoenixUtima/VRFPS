@@ -292,7 +292,7 @@ namespace VRFPS.Desktop
             ApplyHead();
             WatchKit();
             if (_frozen) return;
-            _pad.Move = Vector2.ClampMagnitude(Move, 1f);
+            _pad.Move = _raising && !Hauling ? Vector2.zero : Vector2.ClampMagnitude(Move, 1f); // penché sur un allié : il range d'abord son arme, puis recule avec lui
             _pad.Run = Sprint && !Crouch && !Aim;
             if (!_walk) _walk = FindAnyObjectByType<RigLocomotion>();
             if (_walk) _walk.Speed = Prone ? CrawlSpeed : Sprint && Aim && !Crouch ? RunRules.AimedHurry : RunRules.Walk;

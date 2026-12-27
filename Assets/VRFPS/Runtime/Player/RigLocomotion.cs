@@ -20,6 +20,9 @@ namespace VRFPS.Player
         /// <summary>Avance des mains sur le meuble qu'elles poussent (m) : plus il traîne, moins on avance dans ce sens.</summary>
         public Vector3 Strain { get; set; }
 
+        /// <summary>Allié à terre qu'on traîne (monde) : on recule lentement, on n'avance pas sur lui. Nul : rien.</summary>
+        public Vector3? Hauls { get; set; }
+
         CharacterController _cc;
         /// <summary>Vitesse du corps en ce moment (m/s), chute comprise.</summary>
         public Vector3 Velocity => _cc && _cc.enabled ? _cc.velocity : Vector3.zero;
@@ -134,6 +137,12 @@ namespace VRFPS.Player
             var fwd = Forward;
             var right = Vector3.Cross(Vector3.up, fwd);
             var velocity = (fwd * stick.y + right * stick.x) * _run.Update(stick, Inputs.RunPressed, Inputs.RunHeld, true, Speed, dt);
+            if (Hauls is Vector3 load)
+            {
+                var toward = Vector3.ProjectOnPlane(load - Head.position, Vector3.up).normalized;
+                velocity -= toward * Mathf.Max(0f, Vector3.Dot(velocity, toward));
+                velocity = Vector3.ClampMagnitude(velocity, VRFPS.Core.RescueRules.Pace);
+            }
             float lag = Strain.magnitude;
             if (lag > 0.02f)
             {

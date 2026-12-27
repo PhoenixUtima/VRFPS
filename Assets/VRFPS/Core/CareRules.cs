@@ -47,5 +47,19 @@ namespace VRFPS.Core
         public const float Reach = 3f, Near = 1.9f, Palm = 0.3f, Height = 1.6f;
         /// <summary>Pas envoyés à tous pendant le geste.</summary>
         public const int Steps = 20;
+
+        /// <summary>Traîné à deux mains : il suit à cette distance (m), à cette allure (m/s) ; plus loin que <see cref="Lost"/>, il a échappé.</summary>
+        public const float Rope = 0.95f, Pace = 1.2f, Lost = 2.6f;
+
+        /// <summary>Où il arrive quand celui qui le tire est là.</summary>
+        public static Vector3 Hauled(Vector3 lies, Vector3 puller, float dt)
+        {
+            var to = Vector3.ProjectOnPlane(puller - lies, Vector3.up);
+            float far = to.magnitude;
+            if (far <= Rope) return lies;
+            var next = lies + to / far * Mathf.Min(far - Rope, Pace * 1.6f * dt);
+            next.y = Mathf.MoveTowards(lies.y, puller.y, 1.5f * dt);
+            return next;
+        }
     }
 }
