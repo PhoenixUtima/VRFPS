@@ -53,3 +53,10 @@ Armes, accessoires, gants, équipement, stand, planque, meubles, voitures, avion
 
 ## Logo
 Dessiné par `docs/da/logo.py` (polygones, aucune police).
+
+## Voix de synthèse
+| Quoi | Outil | Licence | Voix |
+|---|---|---|---|
+| Haut-parleurs des rues, 46 messages (`Resources/VRFPS/Marechal`) | Qwen3-TTS 1.7B VoiceDesign (la voix), puis 0.6B Base (les phrases), paquet `qwen-tts` 0.1.1, le 2026-12-27, sur le PC | Apache 2.0 | inventée d'après une description écrite (homme très âgé, grave, lent), copiée de personne ; deux autres voix inventées pour les bandes abîmées |
+
+Script : `tools/voix/marechal.py`. Carillon, vieux haut-parleur et écho sont calculés par ce script.

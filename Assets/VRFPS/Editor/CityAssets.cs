@@ -143,6 +143,7 @@ namespace VRFPS.EditorTools
             CarMeshes.Fill(city);
             city.Furnitures = FurnitureModelsBuilder.Build();
             StreetCameraBuilder.Build();
+            StreetSpeakerBuilder.Build();
             return city;
         }
 

@@ -47,6 +47,13 @@ namespace VRFPS.Urban
         /// <summary>Façade de cette armoire (monde).</summary>
         public static Vector3 Cabinet(int i) => Current.transform.TransformPoint(Current._cabinets[i]);
         public static bool Powered(int i) => !Current._dead.ContainsKey(i);
+        /// <summary>Le courant est coupé ici (repère de la ville).</summary>
+        public static bool CutAt(Vector3 at)
+        {
+            if (Current) foreach (int d in Current._dead.Keys) if (PowerGrid.Cuts(Current._cabinets[d], at)) return true;
+            return false;
+        }
+
         /// <summary>Lumière des fenêtres de ce carré de ville.</summary>
         public static float WindowsOf(int square) => Current._lit[Window - 1 - square];
 

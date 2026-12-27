@@ -375,11 +375,19 @@ namespace VRFPS.Urban
 
         // ---------- Lampadaires ----------
 
-        const int FirstWatcher = 1000, FirstCabinet = 2000;
+        const int FirstWatcher = 1000, FirstCabinet = 2000, FirstSpeaker = 3000;
         readonly List<(int what, float until)> _repairs = new List<(int, float)>();
 
         public static void ServerBreakLamp(int lamp) => ServerBreak(lamp, World(CityLights.Get(lamp).Bulb));
         public static void ServerBreakWatcher(int i) => ServerBreak(FirstWatcher + i, StreetWatch.HeadOf(i));
+
+        public static void ServerBreakSpeaker(int i, Vector3 at) => ServerBreak(FirstSpeaker + i, at);
+
+        /// <summary>Hôte : ces haut-parleurs passent ce message, chez tous.</summary>
+        public static void ServerSay(int speaker, int line) { if (Up && Current.IsServer) Current.SayRpc((byte)speaker, (byte)line); }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        void SayRpc(byte speaker, byte line) { if (StreetVoice.Current) StreetVoice.Current.Say(speaker, line); }
 
         /// <summary>Hôte : cette armoire électrique est détruite ; le courant revient plus tard.</summary>
         public static void ServerCutPower(int i)
@@ -413,15 +421,17 @@ namespace VRFPS.Urban
         {
             if (e.Type == NetworkListEvent<ushort>.EventType.Add) Broken(e.Value, true);
             if (e.Type == NetworkListEvent<ushort>.EventType.Remove || e.Type == NetworkListEvent<ushort>.EventType.RemoveAt)
-                if (e.Value >= FirstCabinet && CityLights.Current) CityLights.Current.Switch(e.Value - FirstCabinet, true, true);
+                if (e.Value >= FirstCabinet && e.Value < FirstSpeaker && CityLights.Current) CityLights.Current.Switch(e.Value - FirstCabinet, true, true);
             if (e.Type != NetworkListEvent<ushort>.EventType.Clear) return;
             if (CityLights.Current) CityLights.Current.Restore();
             if (StreetWatch.Current) StreetWatch.Current.Restore();
+            if (StreetVoice.Current) StreetVoice.Current.Restore();
         }
 
         static void Broken(int what, bool loud)
         {
-            if (what >= FirstCabinet) { if (CityLights.Current) CityLights.Current.Switch(what - FirstCabinet, false, loud); }
+            if (what >= FirstSpeaker) { if (StreetVoice.Current) StreetVoice.Current.Break(what - FirstSpeaker, loud); }
+            else if (what >= FirstCabinet) { if (CityLights.Current) CityLights.Current.Switch(what - FirstCabinet, false, loud); }
             else if (what >= FirstWatcher) { if (StreetWatch.Current) StreetWatch.Current.Break(what - FirstWatcher, loud); }
             else if (CityLights.Current) CityLights.Current.Break(what, loud);
         }

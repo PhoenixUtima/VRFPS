@@ -319,6 +319,7 @@ namespace VRFPS.Urban
             }
             CityLights.Raise(plan, _root, rooms);
             StreetWatch.Raise(plan, _root);
+            StreetVoice.Raise(plan, _root);
             yield return null;
             if (TryGetComponent<CityOpenings>(out var openings)) foreach (var _ in openings.Raise(plan, _root)) yield return null;
             if (TryGetComponent<Barricades>(out var boards)) boards.Raise(_root);

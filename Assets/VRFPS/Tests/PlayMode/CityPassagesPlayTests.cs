@@ -280,6 +280,50 @@ namespace VRFPS.Tests
             Assert.IsTrue(CityLights.Powered(cab), "neuf à la manche suivante");
         }
 
+        /// <summary>Haut-parleurs : l'hôte les fait parler, le son vient du poteau, un tir voisin arrête la bande, une balle les fait taire pour de bon.</summary>
+        [UnityTest]
+        public IEnumerator Loudspeakers_TalkAndFallSilent()
+        {
+            yield return Open(0);
+            VRFPS.Range.TimeOfDay.Current.Preset = DayPreset.Noon;
+            var v = StreetVoice.Current;
+            Assert.That(v.Count, Is.InRange(2, StreetSpeakers.Most));
+            Assert.AreEqual(-1, v.Speaking);
+            v.ServerSpeak(0);
+            yield return Wait(() => v.Speaking == 0 && v.Mouth.isPlaying, 5f, "il parle");
+            Assert.IsTrue(StreetSpeakers.Of(SpeakerMood.Day).Contains(v.Line) || StreetSpeakers.DamagedLines.Contains(v.Line), "un message du jour");
+            Assert.Less((v.Mouth.transform.position - StreetVoice.HornOf(0, 0)).magnitude, 0.6f, "le son vient de là");
+            v.ServerSpeak(1);
+            yield return Wait(() => v.Speaking == 1 && v.Mouth.isPlaying, 5f, "un seul à la fois");
+            // On tire juste à côté : la bande s'arrête, mais il marche encore.
+            VRFPS.Audio.Sfx.Play(VRFPS.Audio.SoundId.ShotRifle, StreetVoice.HornOf(1, 0) + Vector3.down * 4f);
+            StreetVoice.ServerHeard(StreetVoice.HornOf(1, 0) + Vector3.down * 4f);
+            yield return Wait(() => v.Speaking < 0, 3f, "coupé par le tir");
+            Assert.IsTrue(v.Works(1));
+            Assert.AreEqual(SpeakerMood.Fight, v.MoodOf(1), "on se bat tout près");
+            // Le courant : la nuit seulement, et il parle quand même.
+            v.ServerSpeak(1);
+            yield return Wait(() => v.Speaking == 1 && v.Mouth.isPlaying, 5f, "il reprend");
+            var horn = StreetVoice.HornOf(1, 0);
+            var out_ = (horn - StreetVoice.HornOf(1, 1)).normalized;
+            Snap("hautparleur-0", horn + out_ * 1.6f + Vector3.down * 0.9f + Vector3.Cross(out_, Vector3.up) * 1.5f, horn - out_ * 0.4f);
+            Combat.Ballistics.Pellet(WeaponCatalog.Get(WeaponId.Rifle), horn + out_ * 6f, -out_, null, 0, new System.Collections.Generic.List<Vector3>(), new System.Collections.Generic.List<Vector3>(), new System.Collections.Generic.List<byte>());
+            yield return null; yield return null;
+            Assert.IsFalse(v.Works(1), "cassé");
+            Assert.Less(v.Speaking, 0, "tu au milieu d'un mot");
+            v.ServerSpeak(1);
+            yield return null; yield return null;
+            Assert.Less(v.Speaking, 0, "il ne parle plus");
+            Snap("hautparleur-1", horn + out_ * 1.6f + Vector3.down * 0.9f + Vector3.Cross(out_, Vector3.up) * 1.5f, horn - out_ * 0.4f);
+            Snap("hautparleur-2", horn + out_ * 12f + Vector3.down * 2.8f + Vector3.Cross(out_, Vector3.up) * 3f, horn);
+            Combat.Blast.Strike(StreetVoice.HornOf(0, 0) + out_ * 2f, null);
+            yield return null; yield return null;
+            Assert.IsFalse(v.Works(0), "une grenade aussi");
+            CityOpenings.ServerRenew();
+            yield return null; yield return null;
+            Assert.IsTrue(v.Works(0) && v.Works(1), "neufs à la manche suivante");
+        }
+
         static void Snap(string name, Vector3 eye, Vector3 look)
         {
             var cam = Camera.main;

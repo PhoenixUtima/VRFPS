@@ -74,6 +74,7 @@ namespace VRFPS.Combat
         {
             if (shooter != null) Exposure.Fired(shooter, loud);
             foreach (var c in s_all) if (c is Bot b && c != shooter && shooter != null && Enemies(shooter, c)) b.ServerHears(origin, loud);
+            if (loud > 0.6f) StreetVoice.ServerHeard(origin);
             // Porte en bois, meuble, cloison, tôle : elle traverse en perdant de la force. Le premier vrai obstacle est derrière.
             RaycastHit hit;
             bool wall;
@@ -146,6 +147,7 @@ namespace VRFPS.Combat
             CityOpenings.ServerShootGlass(origin, direction, reach);
             CityLights.ServerShoot(origin, direction, reach);
             StreetWatch.ServerShoot(origin, direction, reach);
+            StreetVoice.ServerShoot(origin, direction, reach);
             if (body != null)
             {
                 points.Add(origin + direction * reach);
