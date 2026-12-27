@@ -32,6 +32,17 @@ Shader "VRFPS/SkyPhoto"
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 dir : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
 
+            float4 _VRFPS_Clouds; // vent (xy), vitesse des nuages (z), 0 : ciel immobile
+
+            float3 Photo(float3 d)
+            {
+                float2 uv = float2(0.5 - (atan2(d.z, d.x) + _Rotation * (PI / 180.0)) / (2.0 * PI), 1.0 - acos(clamp(d.y, -1.0, 1.0)) / PI);
+                uv.x = frac(uv.x);
+                uv.y = max(uv.y, 0.502);
+                // Niveau 0 imposé : la couture du panorama ne choisit pas une petite image.
+                return min(SAMPLE_TEXTURE2D_LOD(_MainTex, sampler_MainTex, uv, 0).rgb, _Max);
+            }
+
             Varyings Vert(Attributes i)
             {
                 Varyings o;
@@ -46,11 +57,18 @@ Shader "VRFPS/SkyPhoto"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float3 d = normalize(i.dir);
-                float2 uv = float2(0.5 - (atan2(d.z, d.x) + _Rotation * (PI / 180.0)) / (2.0 * PI), 1.0 - acos(clamp(d.y, -1.0, 1.0)) / PI);
-                uv.x = frac(uv.x);
-                uv.y = max(uv.y, 0.502);
-                // Niveau 0 imposé : la couture du panorama ne choisit pas une petite image.
-                float3 c = min(SAMPLE_TEXTURE2D_LOD(_MainTex, sampler_MainTex, uv, 0).rgb, _Max) * _Exposure * _Tint.rgb;
+                float3 c;
+                float still = smoothstep(0.90, 0.985, dot(d, _MainLightPosition.xyz)); // le soleil, lui, ne bouge pas
+                if (_VRFPS_Clouds.z > 0.0 && d.y > 0.005 && still < 0.999)
+                {
+                    // Les nuages glissent sur un plafond plat, dans le sens du vent. Deux passages décalés se relaient en fondu : la photo n'a pas de suite.
+                    float t = _Time.y * _VRFPS_Clouds.z;
+                    float a = frac(t), b = frac(t + 0.5);
+                    float3 slide = float3(_VRFPS_Clouds.x, 0.0, _VRFPS_Clouds.y) * (d.y + 0.05) * (1.0 - still);
+                    c = lerp(Photo(normalize(d - slide * (a - 0.5))), Photo(normalize(d - slide * (b - 0.5))), abs(2.0 * a - 1.0));
+                }
+                else c = Photo(d);
+                c *= _Exposure * _Tint.rgb;
                 float haze = 1.0 - smoothstep(0.0, max(_Haze, 1e-3), d.y);
                 return half4(lerp(c, unity_FogColor.rgb, haze * haze), 1);
             }

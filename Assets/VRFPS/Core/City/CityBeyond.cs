@@ -3,6 +3,17 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
+    public enum Crop : byte { Ploughed, Stubble, Green }
+
+    /// <summary>Un champ : son emprise, les sillons le long de z, et des haies sur certains côtés (bits : -x, +x, -z, +z).</summary>
+    public readonly struct CityParcel
+    {
+        public readonly Footprint Ground;
+        public readonly Crop Crop;
+        public readonly int Hedges;
+        public CityParcel(Footprint ground, Crop crop, int hedges) { Ground = ground; Crop = crop; Hedges = hedges; }
+    }
+
     /// <summary>
     /// Ce qu'on voit derrière les barrages, sans jamais y aller : le sol continue sans couture jusqu'aux montagnes, avec des maisons, des bois et
     /// des champs. Le sol est fait d'anneaux carrés posés les uns autour des autres, le premier exactement sur le bord du terrain.
@@ -21,6 +32,15 @@ namespace VRFPS.Core
         public IReadOnlyList<CityTree> Trees => _trees;
         readonly List<CityBuilding> _buildings = new List<CityBuilding>();
         readonly List<CityTree> _trees = new List<CityTree>();
+        /// <summary>Champs, et chemins de terre qui relient chaque maison à sa rue.</summary>
+        public IReadOnlyList<CityParcel> Parcels => _parcels;
+        public IReadOnlyList<Footprint> Drives => _drives;
+        readonly List<CityParcel> _parcels = new List<CityParcel>();
+        readonly List<Footprint> _drives = new List<Footprint>(), _gardens = new List<Footprint>();
+        /// <summary>Terrain clos de haies autour des maisons.</summary>
+        public IReadOnlyList<Footprint> Gardens => _gardens;
+        /// <summary>Une maison n'est jamais plus loin d'une rue, un immeuble encore moins (m).</summary>
+        public const float HouseFromStreet = 60f, BlockFromStreet = 38f;
 
         /// <summary>Maisons à voir, à poser avant de donner sa forme au terrain ; elles tirent à part et ne changent pas la ville.</summary>
         public static List<CityBuilding> Houses(CityPlan plan)
@@ -29,7 +49,7 @@ namespace VRFPS.Core
             var list = new List<CityBuilding>();
             int count = plan.Style == CityStyle.Clearing ? 3 : plan.Style == CityStyle.Hamlet ? 9 : plan.Style == CityStyle.Town ? 18 : 24;
             float reach = plan.Style >= CityStyle.Town ? 75f : 130f;
-            for (int tries = 0; list.Count < count && tries < 1500; tries++)
+            for (int tries = 0; list.Count < count && tries < 4000; tries++)
             {
                 var at = new Vector2(rng.Range(-250f, 250f), rng.Range(-250f, 250f));
                 float far = -plan.Edge.Depth(at);
@@ -44,7 +64,10 @@ namespace VRFPS.Core
                 if (far < round + 6f) continue;
                 bool free = true;
                 foreach (var b in list) free &= b.Ground.Gap(ground) > 7f;
-                foreach (var s in plan.Streets) free &= s.Distance(at) > round + CityStreet.HalfRoad + 2f;
+                float street = float.PositiveInfinity;
+                foreach (var s in plan.Streets) street = Mathf.Min(street, s.Distance(at));
+                free &= street > round + CityStreet.HalfRoad + 2f;
+                if (plan.Streets.Count > 0) free &= street < (kind == BuildingKind.House || kind == BuildingKind.Hangar ? HouseFromStreet : BlockFromStreet); // rien d'isolé au milieu des champs
                 if (free) list.Add(new CityBuilding(kind, ground, storeys, false, rng));
             }
             return list;
@@ -76,7 +99,57 @@ namespace VRFPS.Core
                 for (int k = 0; k < 4; k++) top = Mathf.Max(top, Height(b.Ground.ToWorld(new Vector2((k & 1) == 0 ? -b.Ground.Half.x : b.Ground.Half.x, (k & 2) == 0 ? -b.Ground.Half.y : b.Ground.Half.y))));
                 b.FloorY = top + CityBuilding.FloorLift;
             }
+            Lay(plan);
             Plant(plan);
+        }
+
+        void Lay(CityPlan plan)
+        {
+            foreach (var b in _buildings)
+            {
+                CityStreet? best = null;
+                foreach (var s in plan.Streets) if (best == null || s.Distance(b.Ground.Center) < best.Value.Distance(b.Ground.Center)) best = s;
+                if (!(best is CityStreet street)) continue;
+                var c = b.Ground.Center;
+                float to = street.At - (street.AlongX ? c.y : c.x), side = Mathf.Sign(to), from = (street.AlongX ? b.Ground.Extent.y : b.Ground.Extent.x) * 0.8f, until = Mathf.Abs(to) - CityStreet.HalfRoad + 0.6f;
+                if (until - from < 2f) continue;
+                var way = street.AlongX ? new Vector2(0f, side) : new Vector2(side, 0f);
+                var drive = new Footprint(c + way * ((from + until) * 0.5f), new Vector2(1.5f, (until - from) * 0.5f), street.AlongX ? 0f : 90f);
+                bool free = !plan.StreetEnds(drive.Center) && plan.Edge.Depth(c + way * until) < -1f;
+                foreach (var o in _buildings) if (o != b) free &= o.Ground.Gap(drive) > 0.5f;
+                if (free) _drives.Add(drive);
+            }
+            foreach (var b in _buildings)
+            {
+                if (b.Kind != BuildingKind.House) continue;
+                var g = new Footprint(b.Ground.Center, b.Ground.Half + new Vector2(5f, 6f), b.Ground.Yaw);
+                bool free = plan.Edge.Depth(g.Center) < -(g.Half.magnitude + 2f) && !plan.StreetEnds(g.Center);
+                foreach (var s in plan.Streets) free &= s.Distance(g.Center) > (s.AlongX ? g.Extent.y : g.Extent.x) + CityStreet.HalfRoad + 2.5f;
+                foreach (var o in _buildings) free &= o == b || o.Ground.Gap(g) > 2.5f;
+                foreach (var o in _gardens) free &= o.Gap(g) > 2.5f;
+                if (free) _gardens.Add(g);
+            }
+            var rng = new CityRandom(plan.Seed ^ 0x6c1d);
+            int count = plan.Style == CityStyle.Dense ? 20 : 24;
+            for (int tries = 0; _parcels.Count < count && tries < 5000; tries++)
+            {
+                var f = new Footprint(new Vector2(rng.Range(-310f, 310f), rng.Range(-310f, 310f)), new Vector2(rng.Range(14f, 30f), rng.Range(18f, 38f)), rng.Int(0, 1) * 90f + rng.Range(-4f, 4f));
+                var crop = (Crop)rng.Int(0, 2);
+                int hedges = rng.Int(1, 15);
+                bool free = true;
+                for (int k = 0; k < 9 && free; k++)
+                {
+                    var p = f.ToWorld(new Vector2((k % 3 - 1) * f.Half.x, (k / 3 - 1) * f.Half.y));
+                    free = plan.Edge.Depth(p) < -7f && !plan.StreetEnds(p);
+                }
+                if (!free) continue;
+                foreach (var s in plan.Streets) free &= s.Distance(f.Center) > (s.AlongX ? f.Extent.y : f.Extent.x) + CityStreet.HalfRoad + 3f;
+                foreach (var b in _buildings) free &= b.Ground.Gap(f) > 7f;
+                foreach (var d in _drives) free &= d.Gap(f) > 1.5f;
+                foreach (var g in _gardens) free &= g.Gap(f) > 3f;
+                foreach (var o in _parcels) free &= o.Ground.Gap(f) > 4f;
+                if (free) _parcels.Add(new CityParcel(f, crop, hedges));
+            }
         }
 
         /// <summary>Point n° i du bord du terrain (un par maille), en tournant.</summary>
@@ -122,6 +195,8 @@ namespace VRFPS.Core
                 bool free = true;
                 foreach (var b in _buildings) free &= b.Ground.Distance(at) > 3.5f;
                 foreach (var s in plan.Streets) free &= s.Distance(at) > CityStreet.HalfRoad + 2f;
+                foreach (var f in _parcels) free &= f.Ground.Distance(at) > 2.2f;
+                foreach (var d in _drives) free &= d.Distance(at) > 1.5f;
                 foreach (var t in _trees) free &= (new Vector2(t.Position.x, t.Position.z) - at).sqrMagnitude > 9f;
                 if (!free) continue;
                 float r = rng.Range(0f, 1f);
@@ -129,8 +204,5 @@ namespace VRFPS.Core
                 _trees.Add(new CityTree(kind, rng.Int(0, CityPlan.TreeModels - 1), new Vector3(at.x, Height(at) - 0.1f, at.y), rng.Range(0f, 360f), rng.Range(0.9f, 1.5f)));
             }
         }
-
-        /// <summary>Champ labouré ou fauché à cet endroit : par grandes parcelles.</summary>
-        public bool Field(int ring, int i) => ring > 1 && ring < Rings.Length - 2 && CityTerrain.Noise(i / 34 * 7.3f, ring / 2 * 5.1f, 1f, _seed + 9) > 0.62f;
     }
 }

@@ -147,15 +147,25 @@ namespace VRFPS.Urban
                     yield return go;
                 }
             yield return Outskirts(plan, parent, materials, owned);
+            foreach (var go in Fields(plan, parent, materials, owned)) yield return go;
             yield return Roads(plan, parent, materials[1], owned);
-            yield return Mountains(plan, parent, materials, owned);
+            foreach (var go in CityMountains.Build(plan, parent, materials, owned)) yield return go;
         }
 
-        static GameObject Far(string name, Transform parent, List<Vector3> v, List<Object> owned, Material[] mats, params List<int>[] tris)
+        /// <summary>La même matière, teintée.</summary>
+        internal static Material Tint(Material from, string name, Color by, List<Object> owned)
+        {
+            var m = new Material(from) { name = name };
+            m.SetColor("_BaseColor", m.GetColor("_BaseColor") * by);
+            owned.Add(m);
+            return m;
+        }
+
+        internal static GameObject Far(string name, Transform parent, List<Vector3> v, List<Object> owned, Material[] mats, params List<int>[] tris)
         {
             var uv = new List<Vector2>(v.Count);
             foreach (var p in v) uv.Add(new Vector2(p.x, p.z));
-            var mesh = new Mesh { name = name, subMeshCount = tris.Length };
+            var mesh = new Mesh { name = name, indexFormat = v.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16, subMeshCount = tris.Length };
             mesh.SetVertices(v);
             mesh.SetUVs(0, uv);
             for (int s = 0; s < tris.Length; s++) mesh.SetTriangles(tris[s], s);
@@ -167,11 +177,11 @@ namespace VRFPS.Urban
             return go;
         }
 
-        /// <summary>Prairies et champs, du bord du terrain aux montagnes ; sans collision, personne n'y va. Le premier anneau suit le terrain point par point.</summary>
+        /// <summary>Prairies, du bord du terrain aux montagnes ; sans collision, personne n'y va. Le premier anneau suit le terrain point par point.</summary>
         static GameObject Outskirts(CityPlan plan, Transform parent, Material[] materials, List<Object> owned)
         {
             var v = new List<Vector3>();
-            List<int> grass = new List<int>(), field = new List<int>();
+            var grass = new List<int>();
             int rings = CityBeyond.Rings.Length, n = CityBeyond.Around;
             for (int k = 0; k < rings; k++)
                 for (int i = 0; i < n; i++)
@@ -183,9 +193,82 @@ namespace VRFPS.Urban
                 for (int i = 0; i < n; i++)
                 {
                     int j = (i + 1) % n, a = k * n + i, b = k * n + j, c = a + n, d = b + n;
-                    (plan.Beyond.Field(k, i) ? field : grass).AddRange(new[] { a, b, d, a, d, c });
+                    grass.AddRange(new[] { a, b, d, a, d, c });
                 }
-            return Far("Campagne", parent, v, owned, new[] { materials[0], materials[3] }, grass, field);
+            return Far("Campagne", parent, v, owned, new[] { materials[0] }, grass);
+        }
+
+        /// <summary>Champs à sillons, haies et chemins des maisons, posés sur la campagne ; les bords s'enfoncent dans le sol.</summary>
+        static IEnumerable<GameObject> Fields(CityPlan plan, Transform parent, Material[] materials, List<Object> owned)
+        {
+            const float furrow = 0.9f;
+            var v = new List<Vector3>();
+            var tris = new[] { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
+            void Lay(Footprint f, float across, float along, float lift, float ridge, List<int> into)
+            {
+                int nx = Mathf.Max(2, Mathf.RoundToInt(f.Half.x * 2f / across)), nz = Mathf.Max(2, Mathf.RoundToInt(f.Half.y * 2f / along)), first = v.Count;
+                for (int j = 0; j <= nz; j++)
+                    for (int i = 0; i <= nx; i++)
+                    {
+                        var p = f.ToWorld(new Vector2((i * 2f / nx - 1f) * f.Half.x, (j * 2f / nz - 1f) * f.Half.y));
+                        bool edge = i == 0 || j == 0 || i == nx || j == nz;
+                        v.Add(new Vector3(p.x, plan.Beyond.Height(p) + (edge ? -0.25f : lift + (i % 2 == 0 && j > 1 && j < nz - 1 ? ridge : 0f)), p.y));
+                    }
+                for (int j = 0; j < nz; j++)
+                    for (int i = 0; i < nx; i++)
+                    {
+                        int a = first + j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+                        into.AddRange(new[] { a, c, b, b, c, d });
+                    }
+            }
+            foreach (var p in plan.Beyond.Parcels) Lay(p.Ground, furrow, 5f, 0.16f, p.Crop == Crop.Ploughed ? 0.28f : p.Crop == Crop.Green ? 0.4f : 0.14f, tris[(int)p.Crop]);
+            foreach (var d in plan.Beyond.Drives) Lay(d, 0.75f, 2f, 0.05f, 0f, tris[3]);
+            yield return Far("Champs", parent, v, owned, new[]
+            {
+                Tint(materials[3], "Labour", new Color(0.7f, 0.58f, 0.5f), owned), Tint(materials[3], "Chaume", new Color(1.75f, 1.7f, 1.05f), owned),
+                Tint(materials[0], "Culture", new Color(1.9f, 1.75f, 0.35f), owned), materials[3],
+            }, tris);
+
+            // Haies : un bourrelet irrégulier, avec un trou pour entrer.
+            v = new List<Vector3>();
+            var hedge = new List<int>();
+            var rng = new CityRandom(plan.Seed ^ 0x1d07);
+            void Around(Footprint ground, int sides, bool garden)
+            {
+                for (int side = 0; side < 4; side++)
+                {
+                    if ((sides >> side & 1) == 0) continue;
+                    bool alongZ = side < 2;
+                    float far = (alongZ ? ground.Half.x : ground.Half.y) + 1.1f, half = alongZ ? ground.Half.y : ground.Half.x, sign = side % 2 == 0 ? -1f : 1f;
+                    int steps = Mathf.RoundToInt(half * (garden ? 2f : 1f)), gap = garden ? -5 : rng.Int(2, steps - 4), last = -1;
+                    for (int k = 0; k <= steps; k++)
+                    {
+                        var middle = ground.ToWorld(alongZ ? new Vector2(sign * far, (k * 2f / steps - 1f) * half) : new Vector2((k * 2f / steps - 1f) * half, sign * far));
+                        bool crossed = false;
+                        foreach (var d in plan.Beyond.Drives) crossed |= d.Distance(middle) < 0.6f;
+                        if (k == gap || k == gap + 1 || crossed) { last = -1; continue; }
+                        int first = v.Count;
+                        bool end = k == 0 || k == steps || k == gap - 1 || k == gap + 2;
+                        float tall = garden ? rng.Range(1.1f, 1.3f) : (end ? 0.5f : 1f) * rng.Range(1.1f, 1.9f), wide = garden ? rng.Range(0.45f, 0.55f) : (end ? 0.6f : 1f) * rng.Range(0.7f, 1.05f), at = (k * 2f / steps - 1f) * half;
+                        for (int q = 0; q < 5; q++)
+                        {
+                            float x = (q - 2) * 0.5f * wide * (q == 1 || q == 3 ? 1.6f : 1f) + sign * far, y = q == 0 || q == 4 ? -0.2f : tall * (q == 2 ? 1f : 0.72f) + rng.Range(-0.12f, 0.12f);
+                            var w = ground.ToWorld(alongZ ? new Vector2(x, at) : new Vector2(at, x));
+                            v.Add(new Vector3(w.x, plan.Beyond.Height(w) + y, w.y));
+                        }
+                        if (last >= 0)
+                            for (int q = 0; q < 4; q++)
+                            {
+                                int a = last + q, b = a + 1, c = first + q, d = c + 1;
+                                hedge.AddRange(alongZ ? new[] { a, c, b, b, c, d } : new[] { a, b, c, b, d, c });
+                            }
+                        last = first;
+                    }
+                }
+            }
+            foreach (var p in plan.Beyond.Parcels) Around(p.Ground, p.Hedges, false);
+            foreach (var g in plan.Beyond.Gardens) Around(g, 15, true);
+            if (hedge.Count > 0) yield return Far("Haies", parent, v, owned, new[] { Tint(materials[0], "Haie", new Color(0.42f, 0.55f, 0.32f), owned) }, hedge);
         }
 
         /// <summary>Les rues continuent dans la campagne et s'y perdent.</summary>
@@ -214,42 +297,6 @@ namespace VRFPS.Urban
                         }
                 }
             return Far("Routes au loin", parent, v, owned, new[] { road }, tris);
-        }
-
-        /// <summary>Montagnes tout autour, bleuies par la brume : la roche en haut, l'herbe en bas.</summary>
-        static GameObject Mountains(CityPlan plan, Transform parent, Material[] materials, List<Object> owned)
-        {
-            const int around = 220, deep = 14;
-            const float near = 430f, far = 1050f;
-            int seed = (plan.Seed & 0xffff) + 31;
-            float Noise(float a, float r, float size, int s)
-            {
-                // Sur un cercle : aucun raccord visible après un tour.
-                return CityTerrain.Noise(Mathf.Cos(a) * 640f + r * 0.35f, Mathf.Sin(a) * 640f + r * 0.2f, size, seed + s);
-            }
-            var v = new List<Vector3>();
-            for (int j = 0; j <= deep; j++)
-                for (int i = 0; i < around; i++)
-                {
-                    float a = i * 2f * Mathf.PI / around, t = j / (float)deep, r = Mathf.Lerp(near, far, t);
-                    float ridge = 1f - Mathf.Abs(Noise(a, r, 210f, 0) * 2f - 1f), tall = 0.35f + 0.9f * Noise(a, 0f, 420f, 1);
-                    float h = 235f * tall * Mathf.Pow(t, 1.25f) * (0.45f + 0.55f * ridge) + (Noise(a, r, 75f, 2) - 0.5f) * 46f * Mathf.Clamp01(t * 3f);
-                    v.Add(new Vector3(Mathf.Cos(a) * r, h - 9f, Mathf.Sin(a) * r));
-                }
-            List<int> grass = new List<int>(), rock = new List<int>();
-            for (int j = 0; j < deep; j++)
-                for (int i = 0; i < around; i++)
-                {
-                    int k = (i + 1) % around, a = j * around + i, b = j * around + k, c = a + around, d = b + around;
-                    foreach (var tri in new[] { new[] { a, b, d }, new[] { a, d, c } })
-                    {
-                        var n = Vector3.Cross(v[tri[1]] - v[tri[0]], v[tri[2]] - v[tri[0]]);
-                        if (n.y < 0f) { (tri[1], tri[2]) = (tri[2], tri[1]); n = -n; }
-                        float high = (v[tri[0]].y + v[tri[1]].y + v[tri[2]].y) / 3f;
-                        (high > 95f || n.normalized.y < 0.8f && high > 35f ? rock : grass).AddRange(tri);
-                    }
-                }
-            return Far("Montagnes", parent, v, owned, new[] { materials[0], materials[4] }, grass, rock);
         }
     }
 }

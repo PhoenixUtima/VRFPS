@@ -248,6 +248,7 @@ namespace VRFPS.Urban
             Rooms = rooms;
             Plan = plan;
             _root = new GameObject("Ville").transform;
+            _root.gameObject.AddComponent<CloudShadows>();
             _root.SetParent(transform, false);
             _root.position = Center;
             var ground = new[] { GroundMaterials[0], GroundMaterials[plan.Paved ? 1 : 3], GroundMaterials[2], GroundMaterials[3], GroundMaterials[5] };

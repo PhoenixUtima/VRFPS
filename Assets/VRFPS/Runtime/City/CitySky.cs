@@ -99,6 +99,7 @@ namespace VRFPS.Urban
             if (e.Kind != SkyEventKind.None && t < SkyPlan.Seconds(e.Kind) + 0.5f) Fly(e, t);
             else if (_planes.Count > 0) { foreach (var p in _planes) Destroy(p.gameObject); _planes.Clear(); _engine.Stop(); }
             Burn();
+            Distant();
         }
 
         // ---------- Hôte ----------
@@ -286,6 +287,20 @@ namespace VRFPS.Urban
         }
 
         // ---------- Épave ----------
+
+        Vector3[] _fires;
+        CityPlan _firesOf;
+        float _nextDistant;
+
+        /// <summary>Deux colonnes de fumée au pied des montagnes : la guerre est aussi là-bas.</summary>
+        void Distant()
+        {
+            var plan = City.Current ? City.Current.Plan : null;
+            if (plan == null || Time.time < _nextDistant) return;
+            if (_firesOf != plan) { _firesOf = plan; _fires = CityMountains.Fires(plan); }
+            _nextDistant = Time.time + 0.8f;
+            foreach (var f in _fires) Puff(_smoke, City.Center + f + Random.insideUnitSphere * 3f, new Vector3(2.6f, Random.Range(4.2f, 6f), 1.3f), Random.Range(38f, 60f), Random.Range(20f, 28f), Soot);
+        }
 
         void Burn()
         {

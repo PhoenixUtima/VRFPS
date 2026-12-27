@@ -31,6 +31,8 @@ namespace VRFPS.Urban
             }
             foreach (var b in plan.Buildings) Block_(b.Ground);
             foreach (var b in plan.Beyond.Buildings) Block_(b.Ground);
+            foreach (var f in plan.Beyond.Parcels) Block_(f.Ground);
+            foreach (var d in plan.Beyond.Drives) Block_(d);
             foreach (var p in plan.Props) Block_(p.Ground);
             foreach (var s in plan.Shelters) Block_(s);
             for (float x = -reach; x < reach; x += Every)

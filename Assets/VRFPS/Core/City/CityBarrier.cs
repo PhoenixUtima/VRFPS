@@ -123,7 +123,12 @@ namespace VRFPS.Core
                     Box(CityMat.Concrete, 0f, 0f, 0f, wide - 0.1f, 1.05f, 0.62f, skew: twist, shape: CityShape.Foot);
                     Box(CityMat.Concrete, wide * 0.3f, 0f, -1.1f, wide * 0.8f, 0.95f, 0.6f, skew: twist * 3f, shape: CityShape.Foot);
                     for (int k = 0; k < 4; k++) Box(k % 2 == 0 ? CityMat.PaintRed : CityMat.PaintWhite, wide * (k / 4f - 0.375f), 1.18f, 0.12f, wide * 0.25f, 0.16f, 0.05f, solid: false);
-                    Box(CityMat.Dark, -wide * 0.5f, 0.9f, 0.12f, 0.06f, 0.5f, 0.06f, solid: false);
+                    // Deux pieds scellés dans chaque bloc portent la barrière.
+                    foreach (float x in new[] { -0.3f, 0.3f })
+                    {
+                        Box(CityMat.Dark, x * wide, 0.95f, 0.08f, 0.06f, 0.42f, 0.04f, solid: false);
+                        Box(CityMat.Dark, x * wide, 1.04f, 0.04f, 0.2f, 0.025f, 0.2f, solid: false);
+                    }
                     if (number % 2 == 0)
                     {
                         float x = rng.Range(-0.3f, 0.3f), z = 1.5f + rng.Range(0f, 0.4f), spin = rng.Range(0f, 90f);
