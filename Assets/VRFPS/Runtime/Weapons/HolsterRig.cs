@@ -189,7 +189,7 @@ namespace VRFPS.Weapons
             {
                 UpdateYaw();
                 var h = _avatar.Head;
-                return BodySolver.Anchors(new Pose(h.position, h.rotation), BodyYaw, EyeHeight, Dims, Fit.ChestOffset, _body ? _body.ShoulderTurn : 0f, _aside, Lying, _body ? _body.Seat : default);
+                return BodySolver.Anchors(new Pose(h.position, h.rotation), BodyYaw, EyeHeight, Dims, Fit.ChestOffset, _body ? _body.ShoulderTurn : 0f, _aside, Lying, _body ? _body.Seat : default, _body ? _body.Feet.Gait : default);
             }
         }
 

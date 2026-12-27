@@ -45,6 +45,7 @@ namespace VRFPS.Combat
         readonly NetworkVariable<Vector2> _look = new NetworkVariable<Vector2>();
         /// <summary>Arme levée vers la cible (sinon canon vers le sol).</summary>
         readonly NetworkVariable<bool> _armed = new NetworkVariable<bool>();
+        readonly NetworkVariable<bool> _limps = new NetworkVariable<bool>();
 
         readonly Vitality _vitality = new Vitality();
         BotSkill _skill = new BotSkill();
@@ -170,7 +171,7 @@ namespace VRFPS.Combat
             _kind.OnValueChanged += OnKind;
             if (_down.Value) Visual.gameObject.SetActive(false); // arrivé pendant qu'il est à terre
             _shownLook = _look.Value;
-            VRFPS.Audio.FootstepSound.Attach(gameObject, transform, 0f);
+            VRFPS.Audio.FootstepSound.Attach(gameObject, () => _puppet != null ? _puppet.Feet : default);
             if (!IsServer) return;
             _brain = new BotBrain(WeaponCatalog.Get(Weapon), _skill, 31 * _number.Value + 7);
             _agent = gameObject.AddComponent<NavMeshAgent>();
@@ -700,6 +701,8 @@ namespace VRFPS.Combat
             float k = 1f - Mathf.Exp(-18f * dt);
             _shownLook = new Vector2(Mathf.LerpAngle(_shownLook.x, _look.Value.x, k), Mathf.LerpAngle(_shownLook.y, _look.Value.y, k));
             _shownArmed = Mathf.MoveTowards(_shownArmed, _armed.Value ? 1f : 0f, dt / WeaponWeight.AimSeconds(Weapon));
+            if (IsServer) _limps.Value = HeartRules.Limps(_vitality.Health);
+            _puppet.Hurt = _limps.Value;
             _puppet.Pose(transform.position, _shownLook, _shownArmed, dt);
             if (!_warm)
             {

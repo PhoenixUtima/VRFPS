@@ -48,7 +48,8 @@ namespace VRFPS.Net
             if (IsOwner) { Combat.Rescuer.Attach(this); Combat.PlaceMarks.Attach(this); Combat.HeartBeat.Attach(this); UI.WristGauge.Attach(this); Desktop.HeadsetLook.Attach(this); Shop.MatchEarnings.Attach(this); }
             if (!IsOwner)
             {
-                FootstepSound.Attach(gameObject, Head);
+                var legs = GetComponent<PlayerBody>();
+                FootstepSound.Attach(gameObject, () => legs.Feet);
                 return;
             }
             Local = this;

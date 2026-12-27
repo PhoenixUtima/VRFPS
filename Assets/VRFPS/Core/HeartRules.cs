@@ -9,6 +9,8 @@ namespace VRFPS.Core
     {
         /// <summary>En dessous, le battement s'entend ; en dessous, il se sent aussi dans les manettes (parts de la santé).</summary>
         public const float HeardUnder = 0.7f, FeltUnder = 0.35f;
+        /// <summary>Mal en point : il boite.</summary>
+        public static bool Limps(float health) => health < FeltUnder * Vitality.Max;
 
         /// <summary>Battements par minute. L'effort accélère un peu, jamais autant qu'une blessure.</summary>
         public static float Rate(float health, float effort) =>

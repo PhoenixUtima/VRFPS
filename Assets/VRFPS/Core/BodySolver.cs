@@ -31,9 +31,12 @@ namespace VRFPS.Core
         public float LeftPitch { get; }
         public float RightPitch { get; }
         public float Drop { get; }
+        /// <summary>Ce que l'allure donne au tronc.</summary>
+        public GaitPose Gait { get; }
 
-        public FeetInput(Vector3 leftAnkle, Vector3 rightAnkle, float leftYaw, float rightYaw, float leftPitch = 0f, float rightPitch = 0f, float drop = 0f)
+        public FeetInput(Vector3 leftAnkle, Vector3 rightAnkle, float leftYaw, float rightYaw, float leftPitch = 0f, float rightPitch = 0f, float drop = 0f, GaitPose gait = default)
         {
+            Gait = gait;
             LeftPitch = leftPitch;
             RightPitch = rightPitch;
             Drop = drop;
@@ -45,7 +48,7 @@ namespace VRFPS.Core
 
         public static FeetInput From(in FeetState s, float scale) => new FeetInput(
             FootPlanter.Ankle(s.Left, scale), FootPlanter.Ankle(s.Right, scale), FootPlanter.FootYaw(s.Left), FootPlanter.FootYaw(s.Right),
-            s.Left.Pitch, s.Right.Pitch, FootPlanter.HipDrop(s, scale) * scale);
+            s.Left.Pitch, s.Right.Pitch, FootPlanter.HipDrop(s, scale) * scale, s.Gait);
     }
 
     /// <summary>Crosse d'une arme longue tenue : plaque de couche (monde), direction du canon et main forte.</summary>
@@ -299,7 +302,7 @@ namespace VRFPS.Core
         {
             var eyes = head.position;
             Vector3 W(Vector3 local) => eyes + bodyYaw * local;
-            var trunk = SolveTrunk(head, bodyYaw, eyeHeight, dims, seat.Turn(shoulderTurn), PlatePush(chestOffset), aside, lying);
+            var trunk = SolveTrunk(head, bodyYaw, eyeHeight, dims, seat.Turn(shoulderTurn), PlatePush(chestOffset), aside, lying, Settled(feet?.Gait ?? default, seat));
             Sit(ref trunk, seat);
             head = new Pose(eyes - head.rotation * new Vector3(seat.Side * SeatHeadAside * dims.Factor * seat.Amount, 0f, 0f), head.rotation * Quaternion.Euler(0f, 0f, -seat.Side * SeatHeadRoll * seat.Amount));
             if (feet.HasValue)
@@ -336,6 +339,13 @@ namespace VRFPS.Core
             return pose;
         }
 
+        /// <summary>En joue, le buste se tient : il ne garde qu'un peu de l'allure, le bassin et les jambes font le reste.</summary>
+        static GaitPose Settled(in GaitPose g, in StockSeat seat)
+        {
+            float k = 1f - 0.75f * seat.Amount;
+            return new GaitPose(g.Lean * k, g.Roll * k, g.Shoulders * k * k, g.Hips, g.Sag);
+        }
+
         /// <summary>Tronc dans le repère du corps (origine aux yeux) : base du cou, haut du bassin et leurs rotations.</summary>
         struct Trunk
         {
@@ -347,7 +357,7 @@ namespace VRFPS.Core
         /// <summary>Part de l'écart de la tête, penchée de côté, que prend l'inclinaison du buste ; le reste vient des hanches.</summary>
         const float AsideByTorso = 0.75f;
 
-        static Trunk SolveTrunk(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, float turn, float push = 0f, float aside = 0f, Lying lying = default)
+        static Trunk SolveTrunk(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, float turn, float push = 0f, float aside = 0f, Lying lying = default, GaitPose gait = default)
         {
             float s = dims.Factor;
             // Inclinaison du torse d'après la tête baissée (dans le repère du corps) et l'accroupissement.
@@ -358,8 +368,10 @@ namespace VRFPS.Core
             float ratio = StandRatio(eyeHeight + (skull.y - dims.NeckTopFromEyes.y) / s);
             float lean = BaseLean + ExtraLean * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LeanPitchStart, LeanPitchFull, pitchDown))
                 + CrouchLean * Crouch(ratio);
-            var rt = Quaternion.Euler(lean, 0f, 0f) * Quaternion.Euler(0f, turn, 0f); // buste tourné autour de son axe
-            var rp = Quaternion.Euler(lean * PelvisLeanShare, 0f, 0f);
+            gait = gait.Times((1f - 0.6f * Crouch(ratio)) * (1f - lying.Amount));
+            lean += gait.Lean;
+            var rt = Quaternion.Euler(0f, 0f, -gait.Roll) * Quaternion.Euler(lean, 0f, 0f) * Quaternion.Euler(0f, turn + gait.Shoulders, 0f); // buste tourné autour de son axe
+            var rp = Quaternion.Euler(0f, 0f, -gait.Roll * 0.4f) * Quaternion.Euler(lean * PelvisLeanShare, 0f, 0f) * Quaternion.Euler(0f, gait.Hips, gait.Sag);
 
             if (aside != 0f)
             {
@@ -466,11 +478,11 @@ namespace VRFPS.Core
         /// <para>Étui et cartouchière : fixés au bassin. Plastron : plaqué sur le devant du ventre ; en s'accroupissant il
         /// remonte du bassin vers le bas du torse, pour ne pas rentrer dans les cuisses, et il tourne à moitié avec le buste.</para>
         /// </summary>
-        public static BodyAnchors Anchors(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, Vector3 chestOffset = default, float shoulderTurn = 0f, float aside = 0f, Lying lying = default, StockSeat seat = default)
+        public static BodyAnchors Anchors(Pose head, Quaternion bodyYaw, float eyeHeight, BodyDims dims, Vector3 chestOffset = default, float shoulderTurn = 0f, float aside = 0f, Lying lying = default, StockSeat seat = default, GaitPose gait = default)
         {
             float s = dims.Factor, push = PlatePush(chestOffset);
             shoulderTurn = seat.Turn(shoulderTurn);
-            var t = SolveTrunk(head, bodyYaw, eyeHeight, dims, shoulderTurn, push, aside, lying);
+            var t = SolveTrunk(head, bodyYaw, eyeHeight, dims, shoulderTurn, push, aside, lying, Settled(gait, seat));
             Sit(ref t, seat);
             var rest = Rest(dims, push);
             Pose World(Vector3 p, Quaternion r) => new Pose(head.position + bodyYaw * p, bodyYaw * r);

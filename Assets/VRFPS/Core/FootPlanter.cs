@@ -16,6 +16,8 @@ namespace VRFPS.Core
         /// <summary>Botte penchée (degrés) : + talon levé, il pousse sur la pointe ; − pointe levée, il se pose sur le talon.</summary>
         public float Pitch;
         public float FromPitch;
+        /// <summary>Part de course du pas (0 : marche, 1 : course) : talon ramené vers la fesse, genou haut.</summary>
+        public float Run;
     }
 
     /// <summary>État explicite des deux pieds, rendu par <see cref="FootPlanter.Update"/> et repassé à l'image suivante.</summary>
@@ -27,6 +29,12 @@ namespace VRFPS.Core
         public Vector3 LastMid, Velocity;
         /// <summary>Balancement du corps au rythme des pas (m) : x vers la droite, y vers le haut, haut à mi-pas, bas quand un pied se pose.</summary>
         public Vector2 Bob;
+        /// <summary>Accélération lissée (m/s²), et ce que l'allure donne au tronc.</summary>
+        public Vector3 Push;
+        public GaitPose Gait;
+        /// <summary>Pieds posés en marchant depuis le début (un bruit de pas chacun), et où le dernier s'est posé.</summary>
+        public int Landed;
+        public Vector3 LandedAt;
         /// <summary>Le dernier pied parti est le gauche : au droit, maintenant.</summary>
         public bool LastLeft;
 
@@ -52,6 +60,14 @@ namespace VRFPS.Core
         public const float MinStepTime = 0.26f;
         /// <summary>En marchant, un pied se pose un peu avant que l'autre parte.</summary>
         const float SwingShare = 0.86f;
+        /// <summary>En courant, la jambe reste en l'air plus longtemps que l'autre au sol (s) : les deux quittent le sol à chaque foulée.</summary>
+        const float RunStepTime = 0.38f;
+        /// <summary>De côté, pas chassés : le pied de devant s'écarte, l'autre le rejoint sans le croiser (part de la foulée).</summary>
+        const float SideLead = 1.25f, SideFollow = -0.32f;
+        /// <summary>Blessé (moins d'un tiers de sa vie) : la jambe gauche fait un grand pas prudent, la droite un pas court ; le corps tombe sur la gauche.</summary>
+        const float HurtLead = 1.1f, SoundLead = 0.6f, HurtDip = 0.035f, HurtLean = 5f, HurtRoll = 4f;
+        /// <summary>Vitesse à partir de laquelle un pied qui se pose s'entend (m/s).</summary>
+        const float HeardFrom = 0.5f;
         /// <summary>Saut au-delà duquel les pieds sont reposés d'un coup (téléportation, apparition), m.</summary>
         public const float SnapDistance = 1.2f;
         /// <summary>Vitesse retenue au plus (m/s) et rapidité du lissage (1/s).</summary>
@@ -76,9 +92,10 @@ namespace VRFPS.Core
 
         /// <summary>
         /// Une image : pas en cours avancés, nouveau pas lancé si un pied est trop loin de sa place (ou trop tourné).
-        /// <paramref name="bodyYaw"/> : cap du corps (degrés) ; <paramref name="scale"/> : échelle du corps.
+        /// <paramref name="bodyYaw"/> : cap du corps (degrés) ; <paramref name="scale"/> : échelle du corps ; <paramref name="trunk"/> : part de
+        /// l'allure donnée au tronc (0 au casque, pour soi : la vraie tête commande).
         /// </summary>
-        public static FeetState Update(FeetState s, Vector3 idealLeft, Vector3 idealRight, float bodyYaw, float dt, float scale)
+        public static FeetState Update(FeetState s, Vector3 idealLeft, Vector3 idealRight, float bodyYaw, float dt, float scale, float trunk = 1f, bool hurt = false)
         {
             var mid = (idealLeft + idealRight) * 0.5f;
             float snap = SnapDistance * scale;
@@ -92,6 +109,8 @@ namespace VRFPS.Core
                 s.LastMid = mid;
                 s.Velocity = Vector3.zero;
                 s.Bob = Vector2.zero;
+                s.Push = Vector3.zero;
+                s.Gait = default;
                 return s;
             }
             if (dt > 1e-6f)
@@ -99,25 +118,41 @@ namespace VRFPS.Core
                 var raw = Vector3.ProjectOnPlane(mid - s.LastMid, Vector3.up) / dt;
                 if (raw.magnitude > JumpSpeed * scale) raw = Vector3.zero; // un saut de la tête, pas une course
                 raw = Vector3.ClampMagnitude(raw, MaxSpeed * scale);
+                var before = s.Velocity;
                 s.Velocity = Vector3.Lerp(s.Velocity, raw, 1f - Mathf.Exp(-SpeedSmoothing * dt));
+                s.Push = Vector3.Lerp(s.Push, Vector3.ClampMagnitude((s.Velocity - before) / dt, 14f * scale), 1f - Mathf.Exp(-9f * dt));
             }
             var moved = mid - s.LastMid;
             s.LastMid = mid;
 
             var forward = Quaternion.Euler(0f, bodyYaw, 0f) * Vector3.forward;
+            var toRight = new Vector3(forward.z, 0f, -forward.x);
+            // Le bassin recule quand le buste s'engage : les pieds restent dessous.
+            var under = -(forward * Mathf.Sin(s.Gait.Lean * Mathf.Deg2Rad) + toRight * Mathf.Sin(s.Gait.Roll * Mathf.Deg2Rad)) * (BodyDims.RefTorsoLength * scale);
+            idealLeft += under;
+            idealRight += under;
             float speed = s.Velocity.magnitude / scale;
             var (ahead, behind) = Reach(speed);
-            // De côté, les jambes se croiseraient : foulée plus courte.
             float along = speed > 0.05f ? Mathf.Abs(Vector3.Dot(s.Velocity, forward)) / (speed * scale) : 1f;
-            ahead *= Mathf.Lerp(0.5f, 1f, along);
+            float across = speed > 0.05f ? Vector3.Dot(s.Velocity, toRight) / (speed * scale) : 0f; // + vers la droite
+            float LeadOf(float side) => Mathf.Lerp(across * side > 0f ? SideLead : SideFollow, 1f, along * along);
+            float leadL = LeadOf(-1f), leadR = LeadOf(1f);
+            if (hurt) (leadL, leadR) = (leadL * HurtLead, leadR * SoundLead); // il boite : la jambe droite se dépêche de reprendre le poids
             behind = Mathf.Min(behind, Mathf.Lerp(MaxDrift, behind, along));
             float stance = (ahead + behind) / Mathf.Max(speed, 0.01f);
-            float duration = Mathf.Clamp(stance * SwingShare, MinStepTime, StepTime);
+            float running = Mathf.InverseLerp(2.4f, 3.6f, speed) * along;
+            float duration = Mathf.Lerp(Mathf.Clamp(stance * SwingShare, MinStepTime, StepTime), RunStepTime, running);
             var lead = speed > 0.01f ? s.Velocity.normalized * (ahead * scale) : Vector3.zero;
-            float height = StepLift * Mathf.Lerp(1f, 2.4f, Mathf.InverseLerp(0.8f, 4f, speed));
+            float height = StepLift * Mathf.Lerp(Mathf.Lerp(1f, 1.7f, Mathf.InverseLerp(0.8f, 2.4f, speed)), 4.3f, running);
             float gait = Mathf.InverseLerp(0.4f, 1.2f, speed) * Mathf.Sign(Vector3.Dot(s.Velocity, forward) + 0.01f) * along;
-            s.Left = Advance(s.Left, idealLeft, lead, bodyYaw, dt / duration, forward, gait, scale);
-            s.Right = Advance(s.Right, idealRight, lead, bodyYaw, dt / duration, forward, gait, scale);
+            bool wasLeft = s.Left.Stepping, wasRight = s.Right.Stepping;
+            s.Left = Advance(s.Left, idealLeft, lead * leadL, bodyYaw, dt / duration, forward, gait, scale);
+            s.Right = Advance(s.Right, idealRight, lead * leadR, bodyYaw, dt / duration, forward, gait, scale);
+            if (speed > HeardFrom && (wasLeft && !s.Left.Stepping || wasRight && !s.Right.Stepping))
+            {
+                s.Landed++;
+                s.LandedAt = wasLeft && !s.Left.Stepping ? s.Left.Planted : s.Right.Planted;
+            }
 
             float dl = Vector3.Distance(s.Left.Planted, idealLeft) / scale, dr = Vector3.Distance(s.Right.Planted, idealRight) / scale;
             float tl = Mathf.Abs(Mathf.DeltaAngle(s.Left.Yaw, bodyYaw)), tr = Mathf.Abs(Mathf.DeltaAngle(s.Right.Yaw, bodyYaw));
@@ -146,22 +181,28 @@ namespace VRFPS.Core
                 left = dl > dr + 1e-4f || (Mathf.Abs(dl - dr) <= 1e-4f && tl >= tr);
                 right = !left;
             }
-            if (left) { s.Left = Lift(s.Left, idealLeft + lead, bodyYaw, height); s.LastLeft = true; }
-            if (right) { s.Right = Lift(s.Right, idealRight + lead, bodyYaw, height); s.LastLeft = false; }
+            if (left) { s.Left = Lift(s.Left, idealLeft + lead * leadL, bodyYaw, height, running); s.LastLeft = true; }
+            if (right) { s.Right = Lift(s.Right, idealRight + lead * leadR, bodyYaw, height, running); s.LastLeft = false; }
 
-            // Le corps monte quand il passe au-dessus du pied posé, et penche un peu de son côté.
+            // En marchant, le corps monte quand il passe au-dessus du pied posé ; en courant c'est l'inverse : il s'y enfonce, et saute d'un pied à l'autre.
             float walk = Mathf.InverseLerp(0.3f, 1.5f, speed), run = Mathf.InverseLerp(2f, 4f, speed);
             float swingL = s.Left.Stepping ? Mathf.Sin(Mathf.PI * s.Left.T) : 0f, swingR = s.Right.Stepping ? Mathf.Sin(Mathf.PI * s.Right.T) : 0f;
             var bob = new Vector2((swingL - swingR) * Mathf.Lerp(SwayWalk, SwayRun, run),
-                (2f * Mathf.Max(swingL, swingR) - 1f) * Mathf.Lerp(BobWalk, BobRun, run)) * (walk * scale);
+                (2f * Mathf.Max(swingL, swingR) - 1f) * Mathf.Lerp(BobWalk, 0f, run) + (4f * Mathf.Min(swingL, swingR) - 1f) * Mathf.Lerp(0f, BobRun, run)) * (walk * scale);
+            float onHurt = hurt ? swingR * walk : 0f;
+            bob.y -= onHurt * HurtDip * scale;
             s.Bob = Vector2.Lerp(s.Bob, bob, 1f - Mathf.Exp(-BobSmoothing * dt));
+            float gap = Vector3.Dot(Ankle(s.Left, scale) - Ankle(s.Right, scale), forward) / scale;
+            var wanted = GaitPose.Of(Vector3.Dot(s.Velocity, forward) / scale, Vector3.Dot(s.Velocity, toRight) / scale, Vector3.Dot(s.Push, forward) / scale, Vector3.Dot(s.Push, toRight) / scale, gap, swingL - swingR);
+            if (hurt) wanted = new GaitPose(wanted.Lean + HurtLean * walk, wanted.Roll - HurtRoll * onHurt, wanted.Shoulders, wanted.Hips, wanted.Sag);
+            s.Gait = GaitPose.Ease(s.Gait, wanted.Times(trunk), dt);
             return s;
         }
 
         static FootState Plant(Vector3 at, float yaw, float pitch = 0f) =>
             new FootState { Planted = at, From = at, To = at, Yaw = yaw, FromYaw = yaw, Pitch = pitch };
 
-        static FootState Lift(FootState f, Vector3 to, float yaw, float height)
+        static FootState Lift(FootState f, Vector3 to, float yaw, float height, float run)
         {
             f.Stepping = true;
             f.T = 0f;
@@ -171,6 +212,7 @@ namespace VRFPS.Core
             f.To = to;
             f.Yaw = yaw;
             f.Height = height;
+            f.Run = run;
             return f;
         }
 
@@ -184,6 +226,7 @@ namespace VRFPS.Core
                 f.Yaw = yaw;
                 f.T += rate;
                 f.Pitch = Mathf.Lerp(f.FromPitch, land, Mathf.SmoothStep(0f, 1f, f.T));
+                if (f.Run > 0f && f.T < 1f) f.Pitch += f.Run * 52f * Mathf.Sin(Mathf.PI * Mathf.Pow(f.T, 0.65f)) * (1f - f.T); // le pied traîne, semelle vers l'arrière
                 return f.T < 1f ? f : Plant(f.To, yaw, land);
             }
             float past = Vector3.Dot(ideal - f.Planted, forward) / scale; // devant sa place : négatif
@@ -198,7 +241,7 @@ namespace VRFPS.Core
         {
             float t = Mathf.Clamp01(f.T);
             var at = f.Stepping
-                ? Vector3.Lerp(f.From, f.To, Mathf.SmoothStep(0f, 1f, t)) + Vector3.up * (f.Height * scale * Mathf.Sin(Mathf.PI * t))
+                ? Vector3.Lerp(f.From, f.To, Mathf.SmoothStep(0f, 1f, t)) + Vector3.up * (f.Height * scale * Mathf.Sin(Mathf.PI * Mathf.Pow(t, Mathf.Lerp(1f, 0.72f, f.Run))))
                 : f.Planted;
             if (f.Pitch == 0f) return at;
             var pivot = (f.Pitch > 0f ? Toe : Heel) * scale;

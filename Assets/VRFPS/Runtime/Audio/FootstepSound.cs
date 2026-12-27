@@ -1,22 +1,21 @@
+using System;
 using UnityEngine;
+using VRFPS.Core;
 
 namespace VRFPS.Audio
 {
-    /// <summary>Pas d'un autre joueur ou d'un bot, entendus d'où il marche. Les siens : <see cref="SfxPlayer"/>.</summary>
+    /// <summary>Pas d'un autre joueur ou d'un bot, entendus quand et où son pied se pose. Les siens : <see cref="SfxPlayer"/>.</summary>
     public class FootstepSound : MonoBehaviour
     {
-        readonly FootstepTracker _steps = new FootstepTracker();
-        Transform _body;
-        float _down;
+        readonly LandingSteps _steps = new LandingSteps();
+        Func<FeetState> _feet;
         Player.BodyHeight _height;
 
-        /// <param name="body">Ce qui avance : la tête d'un joueur, ou l'objet d'un bot.</param>
-        /// <param name="down">Hauteur de <paramref name="body"/> au-dessus des pieds (m).</param>
-        public static void Attach(GameObject owner, Transform body, float down = SfxPlayer.HeadToFloor)
+        /// <param name="feet">Ses pieds plantés, à chaque image.</param>
+        public static void Attach(GameObject owner, Func<FeetState> feet)
         {
             var s = owner.AddComponent<FootstepSound>();
-            s._body = body;
-            s._down = down;
+            s._feet = feet;
             s._height = owner.GetComponent<Player.BodyHeight>();
         }
 
@@ -25,7 +24,23 @@ namespace VRFPS.Audio
 
         void Update()
         {
-            if (_body && _steps.Feed(_body.position, Time.deltaTime) && !Quiet(_height)) SfxPlayer.Ensure()?.Footstep(_body.position + Vector3.down * _down);
+            if (_feet != null && _steps.Feed(_feet(), out var at) && !Quiet(_height)) SfxPlayer.Ensure()?.Footstep(at);
+        }
+    }
+
+    /// <summary>Repère chaque pied qui se pose. Le premier relevé ne compte pas, ni un corps remis d'un coup à sa place.</summary>
+    public sealed class LandingSteps
+    {
+        int? _last;
+
+        public void Reset() => _last = null;
+
+        public bool Feed(in FeetState feet, out Vector3 at)
+        {
+            at = feet.LandedAt;
+            bool landed = _last is int last && feet.Landed > last;
+            _last = feet.Landed;
+            return landed;
         }
     }
 }

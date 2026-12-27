@@ -225,6 +225,93 @@ namespace VRFPS.Tests
             Assert.Less(s.Bob.magnitude, 0.002f);
         }
 
+        /// <summary>Avance à cette vitesse (m/s) pendant ce temps ; <paramref name="each"/> voit chaque image de la seconde moitié.</summary>
+        static FeetState Go(Vector3 speed, float seconds, System.Action<FeetState> each = null, bool hurt = false, float trunk = 1f)
+        {
+            var s = Run(default, Vector3.zero, 0f);
+            for (float t = 0f; t < seconds; t += Dt)
+            {
+                var (l, r) = Ideal(speed * t, 0f);
+                s = FootPlanter.Update(s, l, r, 0f, Dt, 1f, trunk, hurt);
+                if (t > seconds * 0.5f) each?.Invoke(s);
+            }
+            return s;
+        }
+
+        [Test]
+        public void Running_HasFlight_WalkingHasNot()
+        {
+            int air = 0, all = 0;
+            Go(Vector3.forward * RunRules.Run, 4f, s => { all++; if (s.Left.Stepping && s.Right.Stepping) air++; });
+            Assert.That(air / (float)all, Is.InRange(0.08f, 0.6f), "les deux pieds en l'air à chaque foulée de course");
+            Go(Vector3.forward * RunRules.Walk, 4f, s => Assert.IsFalse(s.Left.Stepping && s.Right.Stepping, "en marchant, toujours un pied au sol"));
+        }
+
+        [Test]
+        public void Trunk_LeansIntoTheRun_TwistsBothWays_AndComesBack()
+        {
+            float most = 0f, least = 0f;
+            var run = Go(Vector3.forward * RunRules.Run, 4f, s =>
+            {
+                most = Mathf.Max(most, s.Gait.Hips);
+                least = Mathf.Min(least, s.Gait.Hips);
+                Assert.LessOrEqual(s.Gait.Hips * s.Gait.Shoulders, 0f, "épaules et bassin en sens contraire");
+            });
+            Assert.That(run.Gait.Lean, Is.InRange(8f, 14f), "buste penché en courant");
+            Assert.Greater(most, 2f);
+            Assert.Less(least, -2f);
+            var walk = Go(Vector3.forward * RunRules.Walk, 4f);
+            Assert.That(walk.Gait.Lean, Is.InRange(0.5f, 5f), "presque droit en marchant");
+            // L'arrêt net : il freine en arrière, puis se redresse.
+            float back = 0f;
+            var s2 = run;
+            for (int i = 0; i < 144; i++) { s2 = Run(s2, Vector3.forward * (RunRules.Run * 4f), 0f); back = Mathf.Min(back, s2.Gait.Lean); }
+            Assert.Less(back, -1f, "freine");
+            Assert.Less(Mathf.Abs(s2.Gait.Lean), 0.3f, "puis se redresse");
+        }
+
+        [Test]
+        public void InTheHeadset_TheOwnTrunkKeepsStill()
+        {
+            Go(Vector3.forward * RunRules.Run, 3f, s => Assert.AreEqual(0f, Mathf.Abs(s.Gait.Lean) + Mathf.Abs(s.Gait.Hips) + Mathf.Abs(s.Gait.Roll), 1e-5f), trunk: 0f);
+        }
+
+        [Test]
+        public void SideSteps_NeverCrossTheFeet([Values(-1.8f, 1.8f)] float speed)
+        {
+            Go(Vector3.right * speed, 4f, s => Assert.Greater(FootPlanter.Ankle(s.Right, 1f).x - FootPlanter.Ankle(s.Left, 1f).x, 0.03f, "les pieds se croisent"));
+        }
+
+        [Test]
+        public void EachLanding_IsHeardOnce_AndNotWhenStanding()
+        {
+            var s = Go(Vector3.forward * RunRules.Walk, 5f);
+            Assert.That(s.Landed, Is.InRange(11, 20), "un bruit par pas");
+            int before = s.Landed;
+            s = Run(s, Vector3.forward * (RunRules.Walk * 5f), 0f, 1.5f);
+            Assert.LessOrEqual(s.Landed - before, 2, "à l'arrêt, plus de bruit");
+        }
+
+        [Test]
+        public void Hurt_HeLimps()
+        {
+            float Uneven(bool hurt)
+            {
+                float left = 0f, right = 0f;
+                bool l = false, r = false;
+                Go(Vector3.forward * 1.8f, 6f, s =>
+                {
+                    float gap = s.Left.Planted.z - s.Right.Planted.z;
+                    if (l && !s.Left.Stepping) left = gap;
+                    if (r && !s.Right.Stepping) right = -gap;
+                    (l, r) = (s.Left.Stepping, s.Right.Stepping);
+                }, hurt);
+                return left - right;
+            }
+            Assert.Less(Mathf.Abs(Uneven(false)), 0.06f, "bien portant : pas égaux");
+            Assert.Greater(Uneven(true), 0.10f, "blessé : un grand pas, un petit");
+        }
+
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
     }
 }

@@ -97,7 +97,8 @@ namespace VRFPS.Audio
         readonly System.Random _rng = new System.Random();
         AudioListener _listener;
         float _nextListenerSearch, _nextBird;
-        readonly FootstepTracker _steps = new FootstepTracker();
+        readonly LandingSteps _steps = new LandingSteps();
+        Net.PlayerBody _legs;
         Player.BodyHeight _height;
         readonly List<(float time, Vector3 pos, ImpactSurface surface)> _recentImpacts = new List<(float, Vector3, ImpactSurface)>();
 
@@ -563,8 +564,8 @@ namespace VRFPS.Audio
             var head = avatar ? avatar.Head : null;
             if (!head) { _steps.Reset(); return; }
             if (!_height || _height.gameObject != avatar.gameObject) _height = avatar.GetComponent<Player.BodyHeight>();
-            if (_steps.Feed(head.position, Time.deltaTime) && !FootstepSound.Quiet(_height))
-                Footstep(head.position + Vector3.down * HeadToFloor);
+            if (!_legs || _legs.gameObject != avatar.gameObject) { _legs = avatar.GetComponent<Net.PlayerBody>(); _steps.Reset(); }
+            if (_legs && _steps.Feed(_legs.Feet, out var at) && !FootstepSound.Quiet(_height)) Footstep(at);
         }
 
         public bool Footstep(Vector3 feet) => PlayNow(SoundId.FootstepGravel, feet, 1f, true, 1f);
