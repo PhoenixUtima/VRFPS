@@ -85,6 +85,9 @@ namespace VRFPS.Combat
             _ghost = null;
         }
         public WeaponView Gun => _puppet?.Gun;
+        public PlayerBody Body => _puppet?.Body;
+        /// <summary>Chez tous : un bot a tiré (arme, bouche du canon, direction).</summary>
+        public static event System.Action<WeaponId, Vector3, Vector3> AnyShot;
         public WeaponId Weapon => (WeaponId)_gun.Value;
         /// <summary>Hôte : numéro de l'arme qu'il va chercher (<see cref="LootDirector"/>), ou -1.</summary>
         public int Seeking { get; private set; } = -1;
@@ -658,6 +661,7 @@ namespace VRFPS.Combat
             var muzzle = Gun && Gun.Muzzle ? Gun.Muzzle.position : origin;
             FxManager.Ensure().Shot(Gun, Weapon, muzzle, direction, transform);
             VRFPS.Audio.SfxPlayer.Ensure().PlayShot(Weapon, muzzle, 1f);
+            AnyShot?.Invoke(Weapon, muzzle, direction);
             for (int i = 0; i < points.Length; i++)
                 WeaponFiring.RaiseImpact(new ImpactInfo(Weapon, points[i], normals[i], (ImpactSurface)kinds[i], origin));
         }

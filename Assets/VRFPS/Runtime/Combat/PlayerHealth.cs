@@ -78,6 +78,9 @@ namespace VRFPS.Combat
         {
             if (IsServer) Ballistics.Register(this);
             _health.OnValueChanged += OnHealth;
+            if (!IsOwner) return;
+            CameraTag.Reset();
+            Tape = DeathTape.Attach(this);
         }
 
         public override void OnNetworkDespawn()
@@ -157,22 +160,36 @@ namespace VRFPS.Combat
             else if (before <= 0f && now > 0f) Return();
         }
 
+        /// <summary>Joueur de cette machine : ses dernières secondes.</summary>
+        public DeathTape Tape { get; private set; }
+        Weapons.WeaponRig _rig;
+        /// <summary>Arme qu'on voit dans cette main.</summary>
+        public Weapons.WeaponView HeldIn(HandSide hand) => (_rig ? _rig : _rig = GetComponent<Weapons.WeaponRig>()) ? _rig.ViewIn(hand) : null;
+
         void Fall()
         {
             if (Fallen) Destroy(Fallen.gameObject);
             var rig = GetComponent<Weapons.WeaponRig>();
+            bool replay = IsOwner && Tape && Tape.Length > 0f && _body && _body.Built;
             if (_body && _body.Built)
-                Fallen = FallenBody.Create(_body, MatchDirector.Drops ? new Weapons.WeaponView[0] : new[] { rig.ViewIn(HandSide.Left), rig.ViewIn(HandSide.Right) }, _shotFrom.Value, IsOwner ? DeathRules.FallDelay : 0f);
+                Fallen = FallenBody.Create(_body, MatchDirector.Drops && !replay ? new Weapons.WeaponView[0] : new[] { rig.ViewIn(HandSide.Left), rig.ViewIn(HandSide.Right) }, _shotFrom.Value, IsOwner ? DeathRules.FallDelay : 0f);
             Hide(true);
             if (!IsOwner) return;
+            CameraTag.Next(Random.value); // une autre caméra prend la suite
             _fellAt = _cutAt = Time.time;
             if (Marks) Marks.Clear();
             var hud = GetComponent<UI.AimHud>();
-            View = DeathView.Begin(new Vector3(Eyes.position.x, FeetY, Eyes.position.z), _shotFrom.Value, hud ? hud.OverlayMaterial : null);
+            var feet = new Vector3(Eyes.position.x, FeetY, Eyes.position.z);
+            View = DeathView.Begin(feet, _shotFrom.Value, hud ? hud.OverlayMaterial : null, replay ? Tape.Path(feet) : null);
+            if (!replay) return;
+            Fallen.Await(MatchDirector.Drops);
+            Tape.Begin(Fallen, _shotFrom.Value);
+            if (View) View.Follow = Tape.Playing ? Fallen.Torso : null;
         }
 
         void Return()
         {
+            if (Tape) Tape.Live();
             Hide(false);
             if (Fallen) Destroy(Fallen.gameObject, City.Playing && !(MatchDirector.Active && Fallen.Near(_home.Value)) ? CorpseSeconds : 0f); // relevé sur place : plus de corps
             if (!IsOwner) return;
@@ -227,6 +244,7 @@ namespace VRFPS.Combat
                 Share();
             }
             if (!IsOwner) return;
+            if (Out && View) View.Replaying = Tape && Tape.Playing;
             if (Out && View && MatchDirector.Active) Watch();
             ShowVeil();
         }

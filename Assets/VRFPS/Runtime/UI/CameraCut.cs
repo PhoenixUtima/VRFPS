@@ -131,7 +131,7 @@ namespace VRFPS.UI
             }
             _lines = TapeLook.Lines(Mathf.Min(Screen.height, 1080));
             Picture("Lignes", _image, Vector2.zero, Vector2.one, _lines, new Color(0f, 0f, 0f, 0.30f));
-            Words("Date", DateTime.Now.ToString("yyyy-MM-dd  HH:mm:ss") + "\nCAM 07   VRFPS", new Vector2(0f, 1f), new Vector2(78f, -50f), 29f, TextAlignmentOptions.TopLeft);
+            Words("Date", DateTime.Now.ToString("yyyy-MM-dd  HH:mm:ss") + $"\n{VRFPS.Core.CameraTag.Text}   VRFPS", new Vector2(0f, 1f), new Vector2(78f, -50f), 29f, TextAlignmentOptions.TopLeft);
             _state = Words("Direct", "EN DIRECT", Vector2.one, new Vector2(-78f, -50f), 29f, TextAlignmentOptions.TopRight);
             _dot = Picture("Point", _state.transform, Vector2.one, Vector2.one, TapeLook.Disc, TapeLook.Red);
             (_dot.rectTransform.sizeDelta, _dot.rectTransform.anchoredPosition) = (new Vector2(20f, 20f), new Vector2(-172f, -16f));

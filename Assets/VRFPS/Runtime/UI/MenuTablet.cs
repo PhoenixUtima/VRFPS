@@ -205,7 +205,7 @@ namespace VRFPS.UI
             var now = DateTime.Now;
             if (now.Second == _second) return;
             _second = now.Second;
-            _date.Write(now.ToString("yyyy-MM-dd  HH:mm:ss") + "\nCAM 07   VRFPS");
+            _date.Write(now.ToString("yyyy-MM-dd  HH:mm:ss") + $"\n{CameraTag.Text}   VRFPS");
             float charge = SystemInfo.batteryLevel;
             int full = charge < 0f ? _cells.Length : Mathf.Clamp(Mathf.CeilToInt(charge * _cells.Length), 1, _cells.Length);
             for (int i = 0; i < _cells.Length; i++) _cells[i].enabled = i < full;

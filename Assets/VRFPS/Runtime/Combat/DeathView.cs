@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using VRFPS.Core;
@@ -23,16 +24,17 @@ namespace VRFPS.Combat
         TextMeshPro _label;
         Vector3 _from;
 
-        public static DeathView Begin(Vector3 feet, Vector3 from, Material overlay)
+        /// <param name="path">Chemin qu'on va revoir (<see cref="DeathTape"/>) ; null : le corps à terre, tout de suite.</param>
+        public static DeathView Begin(Vector3 feet, Vector3 from, Material overlay, List<Vector3> path = null)
         {
             var inputs = FindAnyObjectByType<PlayerInputs>();
             if (!inputs || !inputs.Head) return null;
             var v = new GameObject("DeathView").AddComponent<DeathView>();
-            v.Place(inputs, feet, from, overlay);
+            v.Place(inputs, feet, from, overlay, path);
             return v;
         }
 
-        void Place(PlayerInputs inputs, Vector3 feet, Vector3 from, Material overlay)
+        void Place(PlayerInputs inputs, Vector3 feet, Vector3 from, Material overlay, List<Vector3> path)
         {
             _inputs = inputs;
             _from = from;
@@ -45,7 +47,8 @@ namespace VRFPS.Combat
             _desktop = inputs.GetComponent<DesktopPlayer>();
             if (_desktop) _desktop.Frozen = true;
 
-            Look(feet, from);
+            Look(feet, path != null ? DeathRules.ReplayPoint(path, from, Room) : DeathRules.ViewPoint(feet, from, Room), path != null && _desktop ? path[0] : feet);
+            _replays = path != null;
 
             _label = new GameObject("Tireur").AddComponent<TextMeshPro>();
             _label.transform.SetParent(transform, false);
@@ -62,15 +65,14 @@ namespace VRFPS.Combat
         }
 
         /// <summary>Pose la vue d'un coup derrière ces pieds, à l'opposé de <paramref name="from"/>.</summary>
-        void Look(Vector3 feet, Vector3 from)
+        void Look(Vector3 feet, Vector3 at, Vector3 first)
         {
             var rig = _inputs.transform;
-            var at = DeathRules.ViewPoint(feet, from, Room);
             var ahead = Quaternion.Euler(0f, HolsterLayout.HeadYaw(_inputs.Head.rotation), 0f) * Vector3.forward;
             var wanted = Vector3.ProjectOnPlane(feet - at, Vector3.up);
             if (wanted.sqrMagnitude > 1e-4f) rig.Rotate(0f, Vector3.SignedAngle(ahead, wanted, Vector3.up), 0f, Space.World);
             rig.position += at - _inputs.Head.position;
-            if (_desktop) _desktop.LookAt(feet + Vector3.up * 0.55f);
+            if (_desktop) _desktop.LookAt(_aim = first + Vector3.up * (first == feet ? 0.55f : 1f));
         }
 
         /// <summary>Combattant regardé après la chute, quand le retour est loin.</summary>
@@ -85,11 +87,25 @@ namespace VRFPS.Combat
             if (_label) _label.gameObject.SetActive(false);
             var eyes = who.Eyes;
             var feet = new Vector3(eyes.position.x, who.FeetY, eyes.position.z);
-            Look(feet, feet + Vector3.ProjectOnPlane(eyes.rotation * Vector3.forward, Vector3.up).normalized * 10f);
+            Look(feet, DeathRules.ViewPoint(feet, feet + Vector3.ProjectOnPlane(eyes.rotation * Vector3.forward, Vector3.up).normalized * 10f, Room), feet);
         }
 
         static float Room(Vector3 from, Vector3 way, float length) =>
             Physics.SphereCast(from, 0.25f, way, out var hit, length, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.distance : length;
+
+        /// <summary>Pendant le passage revu, la caméra le suit de la tête, à l'écran seulement ; au casque elle reste fixe.</summary>
+        public Rigidbody Follow { get; set; }
+        /// <summary>Le passage tourne : le tireur n'est montré qu'à la chute.</summary>
+        public bool Replaying { get; set; }
+        Vector3 _aim;
+        bool _replays;
+
+        void Pan()
+        {
+            if (!_desktop || !Follow) return;
+            _aim = Vector3.Lerp(_aim, Follow.transform.position + Vector3.down * 0.35f, 1f - Mathf.Exp(-5f * Time.deltaTime));
+            _desktop.LookAt(_aim);
+        }
 
         /// <summary>À l'écran, la vue tourne lentement autour du corps ; au casque elle reste fixe (nausée).</summary>
         const float OrbitPerSecond = 5f;
@@ -97,7 +113,7 @@ namespace VRFPS.Combat
 
         void Orbit()
         {
-            if (!_desktop || !_inputs || Watching) return;
+            if (!_desktop || !_inputs || Watching || _replays) return;
             var rig = _inputs.transform;
             var eye = _inputs.Head.position;
             var to = Quaternion.Euler(0f, OrbitPerSecond * Time.deltaTime, 0f) * (eye - _feet) + _feet - eye;
@@ -107,8 +123,11 @@ namespace VRFPS.Combat
 
         void LateUpdate()
         {
+            if (Watching) Follow = null;
+            Pan();
             Orbit();
             if (!_label || !_inputs) return;
+            _label.enabled = !Replaying;
             var eye = _inputs.Head.position;
             var to = _from + Vector3.up * 0.4f - eye;
             float far = Mathf.Max(0.5f, to.magnitude);

@@ -125,13 +125,13 @@ namespace VRFPS.Desktop
         }
 
         string _stamp;
-        int _stampSecond = -1;
+        int _stampSecond = -1, _stampCamera;
 
         /// <summary>Incrustation de la caméra portée : point rouge qui bat, date et heure. En haut à droite ; au doigt, entre le sac et le milieu.</summary>
         void ShowStamp(float w, float h, float unit, float y)
         {
-            var now = System.DateTime.Now;
-            if (now.Second != _stampSecond) { _stampSecond = now.Second; _stamp = now.ToString("yyyy-MM-dd  HH:mm:ss") + "\nCAM 07   VRFPS"; }
+            var now = System.DateTime.Now.AddSeconds(-Combat.DeathTape.Behind); // ce qu'on revoit a sa propre heure
+            if (now.Second != _stampSecond || Core.CameraTag.Now != _stampCamera) { (_stampSecond, _stampCamera) = (now.Second, Core.CameraTag.Now); _stamp = now.ToString("yyyy-MM-dd  HH:mm:ss") + $"\n{Core.CameraTag.Text}   VRFPS"; }
             _small ??= new GUIStyle(_text) { alignment = TextAnchor.UpperLeft, fontStyle = FontStyle.Bold };
             _small.fontSize = Mathf.RoundToInt(unit * (TouchControls.Wanted ? 0.55f : 0.72f));
             float wide = _small.fontSize * 12.5f, dot = _small.fontSize * 0.6f;

@@ -16,8 +16,15 @@ namespace VRFPS.Urban
             Apply();
         }
 
+        bool _waits;
+
         void Update()
         {
+            // Le joueur revoit ses dernières secondes : ce qu'il a lâché tombera avec lui.
+            bool waits = Combat.DeathTape.Hides(transform.position);
+            if (waits || _waits) foreach (var r in GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = waits;
+            _waits = waits;
+            if (waits) { _t = 0f; return; }
             _t += Time.deltaTime;
             Apply();
             if (_t >= Seconds + Bounce) Destroy(this);

@@ -54,6 +54,66 @@ namespace VRFPS.Combat
             return f;
         }
 
+        /// <summary>Copie qui rejoue un passage et ne tombe jamais (<see cref="DeathTape"/>).</summary>
+        public static FallenBody Ghost(PlayerBody player, IEnumerable<WeaponView> held)
+        {
+            var f = new GameObject("Copie").AddComponent<FallenBody>();
+            f.Build(player, held, player.Pose.Torso.position + Vector3.forward);
+            f._fallsAt = float.PositiveInfinity;
+            foreach (var c in f._colliders) c.enabled = false;
+            return f;
+        }
+
+        /// <summary>Attend l'ordre de tomber (<see cref="Drop"/>), et prend d'ici là les postures qu'on lui donne.</summary>
+        /// <param name="drops">Son arme est déjà au sol pour de vrai : la copie disparaît au moment de tomber.</param>
+        public void Await(bool drops) { _fallsAt = float.PositiveInfinity; _dropsGuns = drops; }
+
+        public void Drop()
+        {
+            if (!float.IsPositiveInfinity(_fallsAt)) return;
+            _fallsAt = Time.time;
+            foreach (var b in _bones) b.interpolation = RigidbodyInterpolation.Interpolate;
+            if (!_dropsGuns) return;
+            foreach (var g in _guns)
+                if (g) { _bones.Remove(g); foreach (var c in g.GetComponents<Collider>()) _colliders.Remove(c); Destroy(g.gameObject); }
+        }
+
+        bool _dropsGuns;
+        readonly Rigidbody[] _guns = new Rigidbody[2], _uppers = new Rigidbody[2], _fores = new Rigidbody[2], _thighs = new Rigidbody[2], _shins = new Rigidbody[2];
+
+        /// <summary>Posture entre deux images d'un passage ; les armes : gauche, droite.</summary>
+        public void Take(in BodyPose a, in BodyPose b, Pose leftA, Pose leftB, Pose rightA, Pose rightB, float k)
+        {
+            void Set(Rigidbody bone, Vector3 p, Vector3 q, Quaternion r, Quaternion s)
+            {
+                if (!bone) return;
+                if (bone.interpolation != RigidbodyInterpolation.None) bone.interpolation = RigidbodyInterpolation.None;
+                bone.transform.SetPositionAndRotation(Vector3.Lerp(p, q, k), Quaternion.Slerp(r, s, k));
+            }
+            Set(_pelvis, a.Pelvis.position, b.Pelvis.position, a.Pelvis.rotation, b.Pelvis.rotation);
+            Set(Torso, a.Torso.position, b.Torso.position, a.Torso.rotation, b.Torso.rotation);
+            Set(Head, a.Head.position, b.Head.position, a.Head.rotation, b.Head.rotation);
+            foreach (var side in BothHands.Sides)
+            {
+                int i = (int)side;
+                ArmPose m = a.Arm(side), n = b.Arm(side);
+                Set(_uppers[i], m.Shoulder, n.Shoulder, m.Upper, n.Upper);
+                Set(_fores[i], m.Elbow, n.Elbow, m.Lower, n.Lower);
+                LegPose u = a.Leg(side), v = b.Leg(side);
+                Set(_thighs[i], u.Hip, v.Hip, u.Upper, v.Upper);
+                Set(_shins[i], u.Knee, v.Knee, u.Lower, v.Lower);
+            }
+            void Gun(Rigidbody gun, Pose p, Pose q)
+            {
+                if (!gun) return;
+                bool had = p.rotation != default && q.rotation != default; // pas encore en main à cet instant
+                if (gun.gameObject.activeSelf != had) gun.gameObject.SetActive(had);
+                if (had) Set(gun, p.position, q.position, p.rotation, q.rotation);
+            }
+            Gun(_guns[0], leftA, leftB);
+            Gun(_guns[1], rightA, rightB);
+        }
+
         /// <summary>Le corps est là : celui qui se relève ici, c'est lui.</summary>
         public bool Near(Vector3 feet) => Torso && Vector3.ProjectOnPlane(Torso.position - feet, Vector3.up).sqrMagnitude < 9f && Mathf.Abs(Torso.position.y - feet.y) < 2f;
 
@@ -97,6 +157,7 @@ namespace VRFPS.Combat
                 Socket(upper, Torso, arm.Shoulder, 35f, 75f);
                 Hinge(fore, upper, arm.Elbow, 140f);
                 forearms[(int)side] = fore;
+                (_uppers[(int)side], _fores[(int)side]) = (upper, fore);
                 limbs[left ? PlayerBody.Part.UpperArmL : PlayerBody.Part.UpperArmR] = upper;
                 limbs[left ? PlayerBody.Part.ForearmL : PlayerBody.Part.ForearmR] = fore;
 
@@ -111,6 +172,7 @@ namespace VRFPS.Combat
                 _colliders.Add(foot);
                 Socket(thigh, pelvis, leg.Hip, 20f, 50f);
                 Hinge(shin, thigh, leg.Knee, 135f);
+                (_thighs[(int)side], _shins[(int)side]) = (thigh, shin);
                 limbs[left ? PlayerBody.Part.ThighL : PlayerBody.Part.ThighR] = thigh;
                 limbs[left ? PlayerBody.Part.ShinL : PlayerBody.Part.ShinR] = shin;
                 limbs[left ? PlayerBody.Part.BootL : PlayerBody.Part.BootR] = shin;
@@ -126,7 +188,6 @@ namespace VRFPS.Combat
             float kind = Random.value;
             _force = kind < 0.35f ? 0.55f : kind < 0.75f ? 1.35f : 0.95f;
             _spin = Random.Range(1f, kind >= 0.75f ? 5f : 2f) * (Random.value < 0.5f ? -1f : 1f);
-            VRFPS.Fx.FxManager.Ensure().BodyHit(pose.Torso.position + Vector3.down * 0.15f, _way);
             foreach (var b in _bones) b.isKinematic = true;
         }
 
@@ -137,6 +198,7 @@ namespace VRFPS.Combat
             if (Torso.isKinematic)
             {
                 foreach (var b in _bones) b.isKinematic = false;
+                VRFPS.Fx.FxManager.Ensure().BodyHit(Torso.position + Vector3.down * 0.15f, _way);
                 float push = Push * _force * _slow;
                 Torso.linearVelocity = Head.linearVelocity = _way * push + Vector3.up * (0.35f * push);
                 _pelvis.linearVelocity = _way * (push * 0.45f);
@@ -276,8 +338,16 @@ namespace VRFPS.Combat
                 if (worn) Copy(r, part.Value); // même la tête, que le joueur ne voit pas d'ordinaire sur lui
             }
             var guns = new Dictionary<WeaponView, Rigidbody>();
+            int hand = 0;
             foreach (var v in held)
-                if (v && v.gameObject.activeInHierarchy && !guns.ContainsKey(v)) guns[v] = Weapon(v);
+            {
+                if (v && v.gameObject.activeInHierarchy && !guns.ContainsKey(v))
+                {
+                    guns[v] = Weapon(v);
+                    if (hand < 2) _guns[hand] = guns[v];
+                }
+                hand++;
+            }
             foreach (var r in player.GetComponentsInChildren<Renderer>())
             {
                 if (done.Contains(r) || !r.enabled || r.forceRenderingOff || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) continue;
