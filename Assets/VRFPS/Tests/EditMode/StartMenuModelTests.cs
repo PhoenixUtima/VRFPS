@@ -23,7 +23,7 @@ namespace VRFPS.Tests
             var pages = new Action[]
             {
                 () => { }, () => Press(m, StartAction.OpenCreate), () => { Press(m, StartAction.Back); Press(m, StartAction.OpenJoin); },
-                () => m.ShowBusy("…"), () => m.ShowMessage("…"),
+                () => m.ShowBusy("…"), () => m.ShowMessage("…"), () => m.OpenTapes(), () => m.SetTapes(TelevisionTests.Shelf()), () => Press(m, StartAction.PlayTape),
                 () => { m.ShowHome(); Press(m, StartAction.OpenSettings); }, () => Press(m, StartAction.OpenControls), () => Press(m, StartAction.Bind, 3), () => Press(m, StartAction.Back), () => { m.ShowHome(); Press(m, StartAction.OpenUpdate); }, () => { m.ShowHome(); m.OfferUpdate("9.9.9"); Press(m, StartAction.OpenUpdate); }, () => { m.ShowHome(); Press(m, StartAction.OpenQuit); }, () => { m.ShowHome(); Press(m, StartAction.OpenSettings); }, () => m.InHeadset = true, () => m.Remember(MenuChoices.Default), () => m.Touch = true,
                 () => m.Remember(MenuChoices.Default), () => m.AskHow(), () => { m.Headset = "Meta Quest Link"; m.AskHow(5); },
             };

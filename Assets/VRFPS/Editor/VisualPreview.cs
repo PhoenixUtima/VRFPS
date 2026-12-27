@@ -138,6 +138,15 @@ namespace VRFPS.EditorTools
             Page("update_recoit", null);
             menu.Model.ShowMessage("Impossible de chercher une mise à jour : vérifie ta connexion Internet, puis réessaie dans un moment. Rien n'a été changé sur ce PC.", "Pas de liaison");
             Page("update_echec", null);
+            menu.Model.OpenTapes();
+            Page("tele_vide", null);
+            var tapes = VRFPS.Core.VideoTape.Load(System.IO.Path.GetFullPath(".superpowers/bandes"));
+            if (tapes.Count > 0)
+            {
+                menu.Model.SetTapes(tapes);
+                Page("tele", null);
+                Page("tele_lecture", VRFPS.Core.StartAction.PlayTape);
+            }
             menu.Model.ShowHome();
             Page("quit", VRFPS.Core.StartAction.OpenQuit);
             Page("quit_vise", null);

@@ -120,6 +120,9 @@ namespace VRFPS.Urban
 
         void Choose()
         {
+            // Noté pendant la partie : quand le jeu se ferme, la ville et la manche sont parfois déjà parties.
+            if (City.Current && City.Current.Plan != null) _tape.Map = (MatchMap)((int)MatchMap.Clearing + (int)City.Current.Plan.Style);
+            if (MatchDirector.HasMode) _tape.Mode = MatchDirector.Current.State.Mode;
             var watch = StreetWatch.Current;
             if (_on >= 0 && !watch.Works(_on)) { _shot.Worth += 2f; Close(true); return; }
             int best = -1;
@@ -173,8 +176,6 @@ namespace VRFPS.Urban
             if (shot == null || shot.Seconds < Shortest && !cut) return;
             shot.Cut = cut;
             if (!_tape.Keep(shot)) return;
-            _tape.Map = City.Current && City.Current.Plan != null ? (MatchMap)((int)MatchMap.Clearing + (int)City.Current.Plan.Style) : MatchMap.AnyCity;
-            _tape.Mode = MatchDirector.HasMode ? MatchDirector.Current.State.Mode : MatchMode.Free;
             // Les passages gardés ne changent plus : l'écriture se fait à côté, l'une après l'autre.
             var copy = new VideoTape { Map = _tape.Map, Mode = _tape.Mode, Played = _tape.Played };
             copy.Shots.AddRange(_tape.Shots);

@@ -5,6 +5,7 @@ using System.Threading;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.SceneManagement;
 using VRFPS.Audio;
 using VRFPS.Core;
@@ -12,6 +13,7 @@ using VRFPS.Desktop;
 using VRFPS.Net;
 using VRFPS.Player;
 using VRFPS.Session;
+using VRFPS.Urban;
 
 namespace VRFPS.UI
 {
@@ -53,6 +55,8 @@ namespace VRFPS.UI
         public BoardFace Board;
         [Tooltip("Écran vert du poste de liaison : page Mise à jour.")]
         public TerminalFace Terminal;
+        [Tooltip("Télévision : les parties filmées ; un clic dessus y va.")]
+        public TapeFace Television;
         [Tooltip("Cases, stabilo, ratures et correcteur de la feuille : page Touches.")]
         public KeySheet Keysheet;
         [Tooltip("Mots au pochoir de la porte : page Quitter.")]
@@ -116,6 +120,7 @@ namespace VRFPS.UI
             Model.Headset = XrStart.Software;
             Model.Touch = TouchControls.Wanted;
             Model.Newcomer = !Training.Known;
+            StartCoroutine(ReadTapes());
             Model.Installed = Application.version;
             Model.KeyName = i => KeyMap.NameOf((GameKey)i);
             Model.KeyCode = i => KeyMap.Now[(GameKey)i];
@@ -469,6 +474,12 @@ namespace VRFPS.UI
             var h = Inputs.Hand(hand);
             if (!Ready) return;
             bool page = Aim(h.position, h.forward, out var at, out _);
+            if ((!page || Model.IndexAt(at) < 0) && ShowsTelevision(h.position, h.forward))
+            {
+                TurnOn();
+                VRFPS.Weapons.Haptics.Pulse(hand, 0.3f, 0.03f);
+                return;
+            }
             if ((!page || Model.IndexAt(at) < 0) && Filming && Filming.Pointed(h.position, h.forward))
             {
                 Sfx.Play2D(SoundId.MenuSelect);
@@ -579,6 +590,9 @@ namespace VRFPS.UI
                     }
                     if (hover < 0 && _walk == null && Annex) board = Annex.Under(ray);
                     if (board && pointer.press.wasPressedThisFrame) { Sfx.Play2D(SoundId.MenuSelect); board.Pressed?.Invoke(); }
+                    bool tele = hover < 0 && _glide >= 1f && ShowsTelevision(ray.origin, ray.direction);
+                    if (Television) Television.Hint(tele && Mouse.current != null);
+                    if (tele && !heard && pointer.press.wasPressedThisFrame) { TurnOn(); return; }
                     if (hover < 0 && !heard && pointer.press.wasPressedThisFrame && _glide >= 1f && Filming && Filming.Pointed(ray.origin, ray.direction)) { StartWatching(); return; }
                 }
             }
@@ -586,6 +600,8 @@ namespace VRFPS.UI
                 foreach (var side in BothHands.Sides)
                 {
                     var h = Inputs.Hand(side);
+                    if (side == BothHands.Sides[0] && Television) Television.Hint(false);
+                    if (Inputs.IsTracked(side) && ShowsTelevision(h.position, h.forward)) Television.Hint(true);
                     Touch(side, h);
                     bool hit = Aim(h.position, h.forward, out var at, out var world);
                     var line = _lasers[(int)side];
@@ -597,6 +613,7 @@ namespace VRFPS.UI
                 }
             if (board != _onBoard) { if (_onBoard) _onBoard.SetHover(false); _onBoard = board; if (board) board.SetHover(true); }
             if (!heard) Keys();
+            Model.Roll(Time.unscaledDeltaTime);
             Glow(hover);
         }
 
@@ -637,6 +654,25 @@ namespace VRFPS.UI
         (StartAction, int) _again; // bouton déjà survolé avant que la page soit refaite : il ne resonne pas
         bool ByCursor => _station != null && (_station.Surface == MenuSurface.Terminal || _station.Surface == MenuSurface.Door);
 
+        // ---------- Télévision ----------
+
+        bool ShowsTelevision(Vector3 from, Vector3 way) => Television && Model.Page == StartPage.Home && Television.Pointed(from, way);
+
+        void TurnOn()
+        {
+            Sfx.Play2D(SoundId.MenuTape);
+            Model.OpenTapes();
+        }
+
+        /// <summary>Lit les parties filmées, sans retenir le menu ; celle qui vient de finir est peut-être encore en train de s'écrire.</summary>
+        IEnumerator ReadTapes()
+        {
+            string folder = TapeRecorder.Folder;
+            var read = TapeRecorder.Writing.ContinueWith(_ => VideoTape.Load(folder));
+            while (!read.IsCompleted) yield return null;
+            if (read.Status == System.Threading.Tasks.TaskStatus.RanToCompletion) Model.SetTapes(read.Result);
+        }
+
         void MoveCursor(int step)
         {
             var items = Model.Items;
@@ -676,6 +712,12 @@ namespace VRFPS.UI
                 if (k.upArrowKey.wasPressedThisFrame) MoveCursor(-1);
                 if (k.downArrowKey.wasPressedThisFrame) MoveCursor(1);
                 if ((k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && _cursor >= 0) { PressItem(_cursor); return; }
+            }
+            if (Model.Page == StartPage.Tapes)
+            {
+                bool enter = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame;
+                int Step(ButtonControl more, ButtonControl less) => (more.wasPressedThisFrame ? 1 : 0) - (less.wasPressedThisFrame ? 1 : 0);
+                if (Model.TapeKey(Step(k.rightArrowKey, k.leftArrowKey), Step(k.downArrowKey, k.upArrowKey), enter)) Sfx.Play2D(enter ? SoundId.MenuTape : SoundId.MenuHover, enter ? 1f : 0.35f);
             }
             bool radio = Radio && Model.Page == StartPage.Join;
             if (k.backspaceKey.wasPressedThisFrame) { if (radio) Radio.Press(RadioKeys.Erase); Model.Erase(); }
@@ -1079,6 +1121,7 @@ namespace VRFPS.UI
             if (Radio) Radio.Show(Model, Application.isPlaying);
             if (Board) Board.Show(Model, Application.isPlaying);
             if (Terminal) Terminal.Show(Model, surface == MenuSurface.Terminal ? _texts : null, Application.isPlaying);
+            if (Television) Television.Show(Model, surface == MenuSurface.Television);
             if (Keysheet) Keysheet.Show(Model, surface == MenuSurface.Keys ? _texts : null, Application.isPlaying);
             int first = -1;
             if (surface == MenuSurface.Terminal) for (int i = items.Count - 1; i >= 0; i--) if (items[i].Button) first = i;
@@ -1143,6 +1186,16 @@ namespace VRFPS.UI
                 t.transform.localPosition = new Vector3(it.Center.x + (it.Button ? 22f * TerminalPage.Pixel : 0f), it.Center.y, TerminalFace.TextDepth);
                 return;
             }
+            if (surface == MenuSurface.Television)
+            {
+                _quads[i].gameObject.SetActive(false);
+                t.font = TapeLook.Screen ?? _plain;
+                (t.fontStyle, t.characterSpacing) = (FontStyles.Normal, 0f);
+                (t.alignment, t.textWrappingMode, t.overflowMode) = (!it.Button && it.Index == 1 ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, TextWrappingModes.NoWrap, TextOverflowModes.Overflow);
+                t.color = !it.Enabled ? TapeFace.Dim : it.Selected ? TapeDark : TapeFace.Ink;
+                t.transform.localPosition = new Vector3(it.Center.x + (it.Button ? (TapePage.Shift + (it.Action == StartAction.Tape ? 8f : 0f)) * TapePage.Pixel : 0f), it.Center.y, TapeFace.TextDepth);
+                return;
+            }
             if (surface == MenuSurface.Board)
             {
                 // Tout est modelé et gravé ; il ne reste que les chiffres des deux afficheurs.
@@ -1184,7 +1237,10 @@ namespace VRFPS.UI
             m.SetFloat(PanelKit.GlowId, Edge(it, surface, photo, false));
         }
 
+        static readonly Color TapeDark = new Color32(10, 18, 54, 255);
+
         static Color TextColor(StartItem it, MenuSurface surface, bool hover) =>
+            surface == MenuSurface.Television ? !it.Enabled ? (Color)TapeFace.Dim : hover || it.Selected ? TapeDark : (Color)TapeFace.Ink :
             surface == MenuSurface.Board ? new Color(1f, 0.60f, 0.21f, 1f) :
             surface == MenuSurface.Radio ? new Color(0.85f, 0.52f, 0.20f, 0.9f) :
             surface == MenuSurface.Map ? new Color(0.055f, 0.042f, 0.034f, it.Enabled ? 0.95f : 0.30f) :
@@ -1223,6 +1279,7 @@ namespace VRFPS.UI
             }
             if (ByCursor && hover >= 0) SetCursor(hover);
             Underline(hover);
+            if (Television && _station?.Surface == MenuSurface.Television) Television.Point(hover);
             if (Keysheet) Keysheet.Point(hover >= 0 && _station?.Surface == MenuSurface.Keys ? Model.Items[hover] : (StartItem?)null);
             if (Board) Board.Point(hover >= 0 && _station?.Surface == MenuSurface.Board ? Model.Items[hover] : (StartItem?)null);
             if (Radio) Radio.Point(hover >= 0 && _station?.Surface == MenuSurface.Radio && Model.Items[hover].Enabled ? RadioKeys.Of(Model.Items[hover]) : -1);

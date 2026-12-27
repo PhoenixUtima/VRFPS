@@ -122,6 +122,38 @@ namespace VRFPS.Tests
             finally { Time.timeScale = 1f; }
         }
 
+        /// <summary>La télévision : visible de l'accueil, elle s'ouvre, montre une vraie image, et s'éteint.</summary>
+        [UnityTest]
+        public IEnumerator Television_ShowsAPlayedTape()
+        {
+            var eye = _menu.Inputs.Head;
+            var tele = _menu.Television;
+            var seen = eye.GetComponent<Camera>().WorldToViewportPoint(tele.transform.position);
+            Assert.That(seen.z > 0f && seen.x > 0.05f && seen.x < 0.97f && seen.y > 0.05f && seen.y < 0.95f, "à l'image : " + seen);
+            Assert.IsTrue(tele.Pointed(eye.position, tele.transform.position - eye.position));
+            Assert.IsFalse(tele.Pointed(eye.position, eye.forward));
+
+            var picture = new Texture2D(32, 18);
+            var tape = new VideoTape { Map = MatchMap.Dense, Mode = MatchMode.Survival, Played = DateTime.Now };
+            var shot = new TapeShot { Camera = 4, At = DateTime.Now, Rate = 6f, Cut = true };
+            for (int i = 0; i < 6; i++) shot.Frames.Add(picture.EncodeToJPG());
+            tape.Shots.Add(shot);
+            UnityEngine.Object.Destroy(picture);
+            yield return new WaitForSecondsRealtime(0.5f); // les vraies, s'il y en a, sont lues
+            _menu.Model.SetTapes(new[] { tape });
+            _menu.Model.OpenTapes();
+            yield return new WaitForSecondsRealtime(1.4f);
+            Assert.Less(Vector3.Angle(eye.forward, tele.transform.position - eye.position), 10f, "on est devant");
+            Press(StartAction.PlayTape);
+            yield return null;
+            yield return null;
+            Assert.AreEqual("CAM 04", GameObject.Find("Caméra").GetComponent<TMPro.TextMeshPro>().text);
+            yield return Wait(() => !_menu.Model.Playing, 4f, "la bande finit d'elle-même");
+            Press(StartAction.Back);
+            yield return new WaitForSecondsRealtime(1.4f);
+            Assert.AreEqual(StartPage.Home, _menu.Model.Page);
+        }
+
         [UnityTest]
         public IEnumerator Panel_FacesThePlayer_AllButtonsInside()
         {

@@ -48,12 +48,13 @@ namespace VRFPS.EditorTools
             {
                 Station("Accueil", MenuSurface.Air, new Pose(new Vector3(-0.72f, 1.62f, 2.2f), Quaternion.identity), 1.55f, new Vector3(0f, 1.65f, -0.1f), Quaternion.identity,
                     StartPage.Home, StartPage.Gate),
-                Table(decor), Radio(decor), Panel(decor), Sheet(decor), Terminal(decor), Door(decor),
+                Table(decor), Radio(decor), Panel(decor), Sheet(decor), Terminal(decor), Door(decor), Television(decor),
             };
             menu.Sheet = Sheet(menu);
             menu.Radio = Object.FindAnyObjectByType<RadioFace>();
             menu.Board = Object.FindAnyObjectByType<BoardFace>();
             menu.Terminal = Object.FindAnyObjectByType<TerminalFace>();
+            menu.Television = Object.FindAnyObjectByType<TapeFace>();
             menu.Door = Object.FindAnyObjectByType<DoorFace>();
             menu.Keysheet = new GameObject("Marques de la feuille").AddComponent<KeySheet>();
             menu.Keysheet.transform.SetParent(menu.transform, false);
@@ -62,8 +63,8 @@ namespace VRFPS.EditorTools
 
             // Deux rondes qui ne se croisent pas : lui à droite, elle au milieu de la brèche.
             menu.Filming = SportCamera(decor); // une fois la radio en place
-            Fighter("Guetteur", WeaponId.Rifle, 0, 0, cam.transform, new GuardStop(1.62f, 3.0f, 222f, 15f), new GuardStop(1.50f, 2.35f, 200f, 9f), new GuardStop(1.36f, 3.25f, 8f, 10f, 1f));
-            Fighter("Guetteuse", WeaponId.Sniper, 1, 2, null, new GuardStop(0.72f, 3.35f, 12f, 12f), new GuardStop(-0.10f, 3.3f, -14f, 9f), new GuardStop(0.45f, 3.35f, 4f, 11f, 1f));
+            Fighter("Guetteur", WeaponId.Rifle, 0, 0, cam.transform, new GuardStop(1.12f, 3.0f, 214f, 15f), new GuardStop(1.00f, 2.45f, 200f, 9f), new GuardStop(0.98f, 3.25f, 8f, 10f, 1f));
+            Fighter("Guetteuse", WeaponId.Sniper, 1, 2, null, new GuardStop(0.32f, 3.35f, 12f, 12f), new GuardStop(-0.35f, 3.3f, -14f, 9f), new GuardStop(0.10f, 3.35f, 4f, 11f, 1f));
             AssetDatabase.SaveAssets(); // maillages réécrits : sinon la scène rouverte montrerait les anciens
             EditorSceneManager.SaveScene(scene, path);
         }
@@ -738,6 +739,24 @@ namespace VRFPS.EditorTools
             var s = Facing("Liaison", MenuSurface.Terminal, page, scale, StartPage.Update);
             s.ScreenOnly = true;
             return s;
+        }
+
+        /// <summary>Télévision sur son meuble, au fond à droite de la table : les parties filmées par les caméras de surveillance.</summary>
+        static MenuStation Television(Transform decor)
+        {
+            var turn = Quaternion.Euler(0f, 245f, 0f);
+            var at = new Vector3(2.39f, 0f, 2.90f);
+            foreach (var part in new[] { "Television", "Television_objet0", "Television_objet1" }) // le meuble, et ce qui est posé dessus
+            {
+                if (!BlenderModels.TryLoad($"Assets/VRFPS/Meshes/Furniture/{part}.asset", out var mesh, out _)) throw new System.Exception("Modèle absent : " + part);
+                RangeDecor.Place(part, decor, mesh, new[] { BlenderModels.Coat("Meuble_Television", "") }, at, turn);
+            }
+            // Dalle : 1,066 × 0,59 m, à 0,873 m du sol, face à 21,35 cm devant le mur (tools/blender/meubles.py).
+            const float scale = 1.066f / (TapePage.Wide * TapePage.Pixel);
+            var page = new Pose(at + turn * new Vector3(0f, 0.873f, 0.2195f), turn * Quaternion.Euler(0f, 180f, 0f));
+            var face = On<TapeFace>("Écran de la télévision", decor, page, scale);
+            face.Panel = Materials.WithShader("MenuPanel", "VRFPS/Panel");
+            return Station("Télévision", MenuSurface.Television, page, scale, page.position - page.rotation * Vector3.forward * 0.73f + Vector3.down * 0.05f, page.rotation, StartPage.Tapes);
         }
 
         /// <summary>Quitter : la porte.</summary>

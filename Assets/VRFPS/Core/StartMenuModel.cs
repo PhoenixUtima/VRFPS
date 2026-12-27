@@ -3,10 +3,10 @@ using UnityEngine;
 
 namespace VRFPS.Core
 {
-    public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit, Mirror, Bench, Counter }
+    public enum StartPage : byte { Home, Create, Join, Busy, Message, Gate, Settings, Controls, Update, Quit, Mirror, Bench, Counter, Tapes }
 
     /// <summary>Ce que fait un élément touché ; None : simple texte.</summary>
-    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training, Dress, Camp }
+    public enum StartAction : byte { None, Range, OpenCreate, OpenJoin, Quit, Back, Map, Opposition, Places, Access, Launch, Key, Erase, Paste, Join, Cancel, Mode, Returns, Headset, Keyboard, OpenSettings, Volume, Mouse, Quality, Screen, Steady, Update, Film, OpenControls, Bind, ResetKeys, OpenUpdate, OpenQuit, Immersion, Shop, BotLevel, Training, Dress, Camp, Tape, PlayTape, StopTape, SkipTape, PauseTape }
 
     /// <summary>Ce que le menu demande au jeu après un appui.</summary>
     public enum StartOrder : byte { None, Host, Join, Quit, Cancel, Paste, Headset, Keyboard, Settings, Update, ResetKeys, TouchKeys, Training }
@@ -131,6 +131,113 @@ namespace VRFPS.Core
         public void Open(StartPage page) => Go(page);
         public void Remember(MenuChoices c) { Choices = c; Layout(); }
 
+        // ---------- Télévision ----------
+
+        /// <summary>Parties filmées par les caméras de surveillance, la plus récente d'abord.</summary>
+        public IReadOnlyList<VideoTape> Tapes { get; private set; } = new VideoTape[0];
+        public int ChosenTape { get; private set; }
+        public VideoTape Tape => ChosenTape < Tapes.Count ? Tapes[ChosenTape] : null;
+        public bool Playing { get; private set; }
+        public bool Paused { get; private set; }
+        /// <summary>Où en est la lecture (s).</summary>
+        public float Clock { get; private set; }
+
+        public void SetTapes(IReadOnlyList<VideoTape> tapes) { Tapes = tapes; ChosenTape = 0; Playing = false; Layout(); }
+        public void OpenTapes() => Go(StartPage.Tapes);
+
+        void PlayTape()
+        {
+            if (Tape == null) return;
+            (Playing, Paused, Clock) = (true, false, 0f);
+            Layout();
+        }
+
+        /// <summary>La bande avance ; à la fin, retour à la liste.</summary>
+        public void Roll(float dt)
+        {
+            if (!Playing || Paused) return;
+            Clock += dt;
+            if (Clock < Tape.Seconds) return;
+            Playing = false;
+            Layout();
+        }
+
+        /// <summary>Passage suivant, ou début de celui-ci (tout juste commencé : le précédent).</summary>
+        void SkipShot(int way)
+        {
+            float start = 0f;
+            for (int i = 0; i < Tape.Shots.Count; i++)
+            {
+                float end = start + Tape.Shots[i].Seconds;
+                if (Clock < end || i == Tape.Shots.Count - 1)
+                {
+                    if (way > 0) Clock = end;
+                    else Clock = Clock - start > 1f || i == 0 ? start : start - Tape.Shots[i - 1].Seconds;
+                    break;
+                }
+                start = end;
+            }
+            if (Clock >= Tape.Seconds - 1e-3f) Playing = false;
+            Layout();
+        }
+
+        /// <summary>Flèches et Entrée devant la télévision.</summary>
+        public bool TapeKey(int across, int down, bool enter)
+        {
+            if (Page != StartPage.Tapes || Tape == null) return false;
+            if (Playing)
+            {
+                if (enter) { Paused = !Paused; Layout(); return true; }
+                if (across != 0) SkipShot(across);
+                return across != 0;
+            }
+            if (enter) { PlayTape(); return true; }
+            int next = Mathf.Clamp(ChosenTape + down, 0, Tapes.Count - 1);
+            if (next == ChosenTape) return false;
+            ChosenTape = next;
+            Layout();
+            return true;
+        }
+
+        void LayoutTapes()
+        {
+            void Say(string s, float left, float top, float wide, bool bright = true, bool middle = false, float pixels = TapePage.Letters)
+            {
+                var p = TapePage.Point(left + wide * 0.5f, top + 21f);
+                _items.Add(new StartItem(StartAction.None, middle ? 1 : 0, s, p, new Vector2(wide, 42f) * TapePage.Pixel, false, bright, pixels * TapePage.Pixel * 10f));
+            }
+            void Touch(StartAction a, string s, float left, float top, float wide, float high = 54f, int index = 0, bool selected = false)
+            {
+                var p = TapePage.Point(left + wide * 0.5f, top + high * 0.5f);
+                Button(a, s, p.x, p.y, wide * TapePage.Pixel, high * TapePage.Pixel, TapePage.Letters * TapePage.Pixel * 10f, index, selected);
+            }
+            const float low = 494f;
+            if (Playing) // l'heure, la caméra et le compteur changent sans cesse : TapeFace les écrit
+            {
+                Touch(StartAction.StopTape, "ARRÊT", 26f, low, 150f);
+                Touch(StartAction.SkipTape, "", 226f, low, 100f, index: -1);
+                Touch(StartAction.PauseTape, Paused ? "SUITE" : "PAUSE", 336f, low, 156f);
+                Touch(StartAction.SkipTape, "", 520f, low, 100f, index: 1);
+                return;
+            }
+            Say("MAGNÉTOSCOPE", TapePage.Left, 24f, 400f);
+            if (Tape == null)
+            {
+                Say("AUCUNE PARTIE JOUÉE", 0f, 222f, TapePage.Wide, middle: true, pixels: 54f);
+                Say("Les caméras attendent.", 0f, 282f, TapePage.Wide, middle: true);
+            }
+            else
+            {
+                for (int i = 0; i < Tapes.Count; i++)
+                    Touch(StartAction.Tape, TapePage.Row(Tapes[i]), TapePage.Left, TapePage.RowTop + i * TapePage.RowStep, TapePage.RowWide, TapePage.RowHigh, i, i == ChosenTape);
+                Say(MatchModes.Name(Tape.Mode).ToUpperInvariant(), TapePage.View.x, 346f, 400f);
+                Say($"CAMÉRA {Tape.Shots[0].Camera:00}   {TapePage.Clock(Tape.Seconds)}", TapePage.View.x, 388f, 400f);
+                Say("Les plus anciennes s'effacent seules.", 56f, 416f, 560f, false);
+                Touch(StartAction.PlayTape, "REVOIR", 616f, low, 176f);
+            }
+            Touch(StartAction.Back, "ÉTEINDRE", 26f, low, 206f);
+        }
+
         float _middle = -0.28f;
 
         void Go(StartPage page)
@@ -145,6 +252,7 @@ namespace VRFPS.Core
             if (stays && Page == StartPage.Settings) _middle = -0.28f; // le tableau n'a pas de place pour écrire : à l'accueil
             if (page == StartPage.Join) Radio = Code.Length > 0 ? RadioState.Typing : RadioState.Waiting;
             Page = page;
+            Playing = Paused = false;
             _warned = false;
             Listening = -1;
             Layout();
@@ -203,7 +311,7 @@ namespace VRFPS.Core
         {
             order = StartOrder.None;
             for (int i = 0; i < _items.Count; i++)
-                if (_items[i].Button && _items[i].Enabled && (_items[i].Action == StartAction.Back || (Page == StartPage.Join || _terminal) && _items[i].Action == StartAction.Cancel)) { order = Press(i); return true; }
+                if (_items[i].Button && _items[i].Enabled && (_items[i].Action == StartAction.Back || _items[i].Action == StartAction.StopTape || (Page == StartPage.Join || _terminal) && _items[i].Action == StartAction.Cancel)) { order = Press(i); return true; }
             return false;
         }
 
@@ -234,6 +342,14 @@ namespace VRFPS.Core
                     Camp = 1 - Camp;
                     Layout();
                     return StartOrder.Settings;
+                case StartAction.Tape: // déjà choisie : on la regarde
+                    if (ChosenTape == it.Index) PlayTape();
+                    else { ChosenTape = it.Index; Layout(); }
+                    break;
+                case StartAction.PlayTape: PlayTape(); break;
+                case StartAction.StopTape: Playing = false; Layout(); break;
+                case StartAction.PauseTape: Paused = !Paused; Layout(); break;
+                case StartAction.SkipTape: SkipShot(it.Index); break;
                 case StartAction.Training: return StartOrder.Training;
                 case StartAction.Headset: return StartOrder.Headset;
                 case StartAction.Keyboard: return StartOrder.Keyboard;
@@ -376,6 +492,7 @@ namespace VRFPS.Core
                 case StartPage.Join: LayoutJoin(); break;
                 case StartPage.Settings: LayoutSettings(); break;
                 case StartPage.Controls: LayoutControls(); break;
+                case StartPage.Tapes: LayoutTapes(); break;
                 case StartPage.Busy:
                     Note(Text, 0.10f, 0.6f);
                     Line(StartAction.Cancel, "Annuler", -0.30f, 0.10f, 0.5f);
