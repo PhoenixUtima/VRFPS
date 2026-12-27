@@ -172,6 +172,7 @@ namespace VRFPS.EditorTools
         public static Material Look(string set)
         {
             if (s_looks.TryGetValue(set, out var m) && m) return m;
+            if (!File.Exists($"{Textures}{set}_masque.png")) return null; // lumière cuite : une seule image (RegieBuilder)
             m = Materials.Cooked("Cuit_" + set, Texture(set, "couleur"), Texture(set, "relief"), Texture(set, "masque"));
             return s_looks[set] = m;
         }

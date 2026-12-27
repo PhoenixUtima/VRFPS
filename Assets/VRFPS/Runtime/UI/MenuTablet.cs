@@ -117,6 +117,8 @@ namespace VRFPS.UI
         public PointerScreen DockedOn { get; private set; }
         /// <summary>À plat devant l'image (clavier, téléphone) : jamais assombrie par la nuit, on clique dessus.</summary>
         public bool Flat;
+        /// <summary>Sur le grand écran du poste de l'opérateur (<see cref="OperatorDesk"/>) : ni nuit, ni fond, l'image est derrière.</summary>
+        public bool OnDesk;
         public Material Material => _material;
         /// <summary>Point visé au laser sur la tablette (affichée sur un écran), ou null : son bouton s'éclaire.</summary>
         public Vector3? LaserPoint;
@@ -388,7 +390,7 @@ namespace VRFPS.UI
             _shownPage = Model.Page;
             bool armes = Model.Page == MenuPage.Armes, keys = Model.KeysShown;
             _shownDarkness = Shader.GetGlobalFloat(TimeOfDay.DarknessId);
-            float k = Flat ? 1f : SunMath.NightTint(_shownDarkness, NightScale), fringes = !_shownTape ? 0f : Flat ? 1f : 0.5f;
+            float k = Flat || OnDesk ? 1f : SunMath.NightTint(_shownDarkness, NightScale), fringes = !_shownTape ? 0f : Flat ? 1f : 0.5f;
             _main.gameObject.SetActive(!keys);
             _keys.gameObject.SetActive(keys);
             for (int i = 0; i < MaxRows; i++)
@@ -441,7 +443,7 @@ namespace VRFPS.UI
             _goesOn.Paint(Dim(PanelKit.TextOn, k * 0.85f), fringes);
             for (int i = 0; i < _marks.Count; i++) SetColor(_marks[i], Dim(_markColors[i], k));
             // À plat, le jeu assombri se voit derrière ; au casque et sur un écran, un fond.
-            SetColor(_back, new Color(PanelKit.Back.r, PanelKit.Back.g, PanelKit.Back.b, Flat ? 0f : PanelKit.Back.a));
+            SetColor(_back, new Color(PanelKit.Back.r, PanelKit.Back.g, PanelKit.Back.b, Flat || OnDesk ? 0f : PanelKit.Back.a));
             _shownStatus = Status();
             _status.text = _shownStatus;
             _status.color = Dim(PanelKit.TextOn, k);

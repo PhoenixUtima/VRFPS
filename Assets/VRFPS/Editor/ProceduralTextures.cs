@@ -620,12 +620,12 @@ namespace VRFPS.EditorTools
                 ti.filterMode = FilterMode.Trilinear;
                 ti.anisoLevel = 4;
                 // Ce qu'on tient contre son œil garde toute sa finesse ; le reste se contente de la moitié.
-                bool held = System.Array.Exists(Held, name.StartsWith);
-                ti.maxTextureSize = mask ? (held ? 1024 : 512) : relief ? (held ? 2048 : 1024) : name.Contains("_brule") ? 1024 : 2048;
+                bool held = System.Array.Exists(Held, name.StartsWith), desk = name == "Regie_Mur_couleur" || name == "Regie_Objets_couleur"; // le poste : toute la pièce dans une image
+                ti.maxTextureSize = mask ? (held ? 1024 : 512) : relief ? (held ? 2048 : 1024) : name.Contains("_brule") ? 1024 : desk ? 4096 : 2048;
                 ti.textureCompression = held || mask ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Compressed;
                 ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
                 {
-                    name = "Android", overridden = true, maxTextureSize = held && !mask ? 1024 : 512, format = TextureImporterFormat.ASTC_6x6,
+                    name = "Android", overridden = true, maxTextureSize = desk ? 2048 : held && !mask ? 1024 : 512, format = TextureImporterFormat.ASTC_6x6,
                 });
                 return;
             }

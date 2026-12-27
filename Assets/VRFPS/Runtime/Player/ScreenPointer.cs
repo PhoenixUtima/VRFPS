@@ -34,7 +34,7 @@ namespace VRFPS.Player
         LineRenderer _line;
         Transform _dot;
         Material _laserMaterial;
-        bool _triggerWas;
+        bool _triggerWas, _desk;
         ScreenButton _hovered;
 
         /// <summary>Écran visé, ou null (rien, ou la tablette flottante).</summary>
@@ -70,6 +70,7 @@ namespace VRFPS.Player
         {
             get
             {
+                if (AtDesk) return DeskHand;
                 if (Armed) return _loadout.SoleGrip?.FiringHand;
                 var hand = _holsters && _holsters.LeftHanded ? HandSide.Left : HandSide.Right;
                 if (!HoldsWeapon(hand)) return HoldsObject(hand) ? (HandSide?)null : hand;
@@ -77,6 +78,10 @@ namespace VRFPS.Player
                 return HoldsWeapon(other) || HoldsObject(other) ? (HandSide?)null : other;
             }
         }
+
+        /// <summary>Au poste de l'opérateur : la main forte pointe, quoi que tienne son corps resté en ville.</summary>
+        bool AtDesk => _menu && _menu.AtDesk;
+        HandSide DeskHand => _holsters && _holsters.LeftHanded ? HandSide.Left : HandSide.Right;
 
         bool HoldsWeapon(HandSide hand) => _loadout && !_loadout.HandFree(hand);
 
@@ -91,6 +96,12 @@ namespace VRFPS.Player
         bool Ray(out Vector3 origin, out Vector3 dir)
         {
             origin = dir = default;
+            if (AtDesk && _inputs)
+            {
+                var pose = _inputs.HandPose(DeskHand);
+                (origin, dir) = (pose.position, pose.rotation * HandLaserTilt * Vector3.forward);
+                return true;
+            }
             if (Armed)
             {
                 origin = _rig.Current.Muzzle.position;
@@ -124,6 +135,7 @@ namespace VRFPS.Player
             float best = float.PositiveInfinity;
             foreach (var s in PointerScreen.All)
             {
+                if (AtDesk) break;
                 if (!ScreenRay.Hit(origin, dir, s.Pose, s.Size * s.Scale, out var p, out var local)) continue;
                 float d = (p - origin).sqrMagnitude;
                 if (d >= best) continue;
@@ -137,7 +149,7 @@ namespace VRFPS.Player
             if (t && t.IsOpen && !t.DockedOn)
             {
                 var pose = new Pose(t.transform.position, t.transform.rotation);
-                if (ScreenRay.Hit(origin, dir, pose, new Vector2(MenuTablet.Width, MenuTablet.Height), out var p, out _)
+                if (ScreenRay.Hit(origin, dir, pose, new Vector2(MenuTablet.Width, MenuTablet.Height) * t.transform.lossyScale.x, out var p, out _)
                     && (p - origin).sqrMagnitude < best)
                 {
                     Screen = null;
@@ -155,6 +167,7 @@ namespace VRFPS.Player
         /// </summary>
         public bool ConsumeTrigger(bool held)
         {
+            if (AtDesk && !_desk) return true; // l'arme se tait ; le menu lit lui-même la gâchette
             bool pointing = Refresh();
             bool press = held && !_triggerWas;
             _triggerWas = held;
@@ -182,7 +195,15 @@ namespace VRFPS.Player
         void Update()
         {
             // Avec une arme, c'est le tir (WeaponFiring) qui passe la gâchette ; sans arme, on la lit ici.
-            if (!IsSpawned || !IsOwner || !_inputs || Armed) return;
+            if (!IsSpawned || !IsOwner || !_inputs) return;
+            if (AtDesk)
+            {
+                _desk = true;
+                ConsumeTrigger(_inputs.RawTrigger(DeskHand));
+                _desk = false;
+                return;
+            }
+            if (Armed) return;
             var hand = LaserHand;
             ConsumeTrigger(hand.HasValue && _inputs.TriggerHeld(hand.Value));
         }
@@ -204,6 +225,8 @@ namespace VRFPS.Player
             EnsureLaser();
             Ray(out var origin, out _);
             _line.enabled = true;
+            _line.gameObject.layer = _dot.gameObject.layer = AtDesk ? OperatorDesk.Layer : 0;
+            _dot.localScale = Vector3.one * (DotSize * (AtDesk ? 2.2f : 1f));
             _line.SetPosition(0, origin);
             _line.SetPosition(1, Point);
             var face = Screen ? Screen.transform.rotation : Menu.transform.rotation;

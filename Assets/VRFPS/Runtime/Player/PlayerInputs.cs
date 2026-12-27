@@ -35,27 +35,46 @@ namespace VRFPS.Player
         public bool Suspended
         {
             get => _suspended;
-            set
-            {
-                if (_suspended == value) return;
-                if (value)
-                    foreach (var h in BothHands.Sides)
-                    {
-                        _frozenGrip[(int)h] = GripHeld(h);
-                        if (TriggerHeld(h)) RaiseTrigger(h, false);
-                    }
-                _suspended = value;
-                if (!value)
-                    foreach (var h in BothHands.Sides)
-                        if (_frozenGrip[(int)h] && !GripHeld(h)) RaiseGrip(h, false);
-            }
+            set { _cut = value; Suspend(); }
+        }
+        /// <summary>Coupées par autre chose que le menu : il n'est plus dans son corps.</summary>
+        public bool Cut => _cut;
+
+        /// <summary>
+        /// Au casque, menu ouvert : on est au poste de l'opérateur (<see cref="VRFPS.UI.OperatorDesk"/>). Son corps reste où il est ; seuls le bouton ≡ et
+        /// la visée du menu marchent encore.
+        /// </summary>
+        public bool AtDesk
+        {
+            get => _atDesk;
+            set { _atDesk = value; Suspend(); }
+        }
+        bool _cut, _atDesk;
+
+        /// <summary>Gâchette lue même au poste, pour le menu.</summary>
+        public bool RawTrigger(HandSide h) => Virtual != null ? Virtual.Trigger(h) : _trigger[(int)h]?.IsPressed() ?? false;
+
+        void Suspend()
+        {
+            bool value = _cut || _atDesk;
+            if (_suspended == value) return;
+            if (value)
+                foreach (var h in BothHands.Sides)
+                {
+                    _frozenGrip[(int)h] = GripHeld(h);
+                    if (TriggerHeld(h)) RaiseTrigger(h, false);
+                }
+            _suspended = value;
+            if (!value)
+                foreach (var h in BothHands.Sides)
+                    if (_frozenGrip[(int)h] && !GripHeld(h)) RaiseGrip(h, false);
         }
 
         void RaiseGrip(HandSide h, bool down) { if (!_suspended) (down ? GripPressed : GripReleased)?.Invoke(h); }
         void RaiseTrigger(HandSide h, bool down) { if (!_suspended) (down ? TriggerPressed : TriggerReleased)?.Invoke(h); }
         void RaiseFireMode(HandSide h) { if (!_suspended) FireModePressed?.Invoke(h); }
         void RaiseBoltCatch() { if (!_suspended) BoltCatchPressed?.Invoke(); }
-        void RaiseMenu() { if (!_suspended) MenuPressed?.Invoke(); }
+        void RaiseMenu() { if (!_cut) MenuPressed?.Invoke(); }
 
         public Vector2 Move => _suspended ? Vector2.zero : Virtual != null ? Virtual.Move : _move?.ReadValue<Vector2>() ?? Vector2.zero;
         /// <summary>Joystick gauche enfoncé à cette image : lance ou arrête la course.</summary>
