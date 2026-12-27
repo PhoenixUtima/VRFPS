@@ -115,6 +115,19 @@ namespace VRFPS.Desktop
         }
 
         ChamberState Chamber => _view ? _mags.Mirror.Chamber(_view.Item) : null;
+        /// <summary>Culasse arrêtée en arrière ; cartouches prêtes dans le chargeur en place.</summary>
+        public bool BoltOpen => Chamber != null && Chamber.BoltLocked;
+        public bool RoundsReady => _view && _mags.Mirror.LoadedRounds(_view.Item) > 0;
+        /// <summary>L'autre arme du dos que celle qu'on tient ; sinon celle de droite, si elle y est.</summary>
+        public WeaponLocation OtherBack
+        {
+            get
+            {
+                if (MainItem is ItemId held && _homeOf == held && _home == WeaponLocation.BackRight) return WeaponLocation.BackLeft;
+                bool left = MainItem is ItemId other && _homeOf == other && _home == WeaponLocation.BackLeft;
+                return left || !Ready || _loadout.Inventory.At(WeaponLocation.BackRight).HasValue ? WeaponLocation.BackRight : WeaponLocation.BackLeft;
+            }
+        }
         bool Creative => _mags.Mirror.Settings.Mode == GameMode.Creative;
 
         // ---------- Dégainer, ranger, lâcher ----------

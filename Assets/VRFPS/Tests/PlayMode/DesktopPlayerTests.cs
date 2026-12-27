@@ -1259,6 +1259,56 @@ namespace VRFPS.Tests
             yield return Wait(() => !tablet.Tablet.gameObject.activeSelf, 1f, "puis elle disparaît");
         }
 
+        /// <summary>Une touche pour deux commandes « sans gêne » : la situation choisit. Culasse ouverte et chargeur garni, on la ferme ; sinon, on recharge.</summary>
+        [UnityTest]
+        public IEnumerator SharedKeys_TheSituationChooses()
+        {
+            var controls = _p.GetComponent<DesktopControls>();
+            var keys = InputSystem.AddDevice<Keyboard>("clavier de test");
+            var mouse = InputSystem.AddDevice<Mouse>("souris de test");
+            controls.enabled = false;
+            var background = InputSystem.settings.backgroundBehavior;
+            var editor = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            InputSystem.EnableDevice(keys);
+            InputSystem.EnableDevice(mouse);
+            int bolt = KeyMap.Now[GameKey.BoltCatch], second = KeyMap.Now[GameKey.Slot2];
+            void Tap(int code)
+            {
+                InputSystem.QueueStateEvent(keys, new KeyboardState((Key)code));
+                InputSystem.Update();
+                controls.Read(keys, mouse);
+                InputSystem.QueueStateEvent(keys, new KeyboardState());
+                InputSystem.Update();
+                controls.Read(keys, mouse);
+            }
+            try
+            {
+                KeyMap.Set(GameKey.BoltCatch, KeyMap.Now[GameKey.Reload]);
+                KeyMap.Set(GameKey.Slot2, KeyMap.Now[GameKey.Slot1]);
+                Assert.AreEqual(KeyClash.Fine, KeyMap.ClashOf(GameKey.Reload).clash);
+                yield return Draw(WeaponId.Rifle);
+                yield return MakeReady();
+                Assert.IsFalse(_p.BoltOpen);
+                Tap(KeyMap.Now[GameKey.Reload]);
+                yield return Wait(() => _p.Reloading, 2f, "culasse fermée : on recharge");
+                _p.StopReload();
+                yield return Wait(() => !_p.Reloading, 4f, "fini");
+                yield return Idle();
+            }
+            finally
+            {
+                KeyMap.Set(GameKey.BoltCatch, bolt);
+                KeyMap.Set(GameKey.Slot2, second);
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.settings.editorInputBehaviorInPlayMode = editor;
+                InputSystem.RemoveDevice(keys);
+                InputSystem.RemoveDevice(mouse);
+                controls.enabled = true;
+            }
+        }
+
         /// <summary>Changer une touche sans quitter la partie : la même page, les mêmes touches qu'à l'accueil.</summary>
         [UnityTest]
         public IEnumerator Menu_ChangesAKey_InGame()

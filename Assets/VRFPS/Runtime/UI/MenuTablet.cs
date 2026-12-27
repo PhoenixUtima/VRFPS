@@ -413,7 +413,7 @@ namespace VRFPS.UI
                     case TabletButtonKind.Close: shown = !keys; break;
                     case TabletButtonKind.KeysBack:
                     case TabletButtonKind.KeysReset: shown = keys; break;
-                    case TabletButtonKind.Bind: shown = keys; if (keys) h.Text.text = Model.Listening == n ? "…" : KeyMap.NameOf((GameKey)n); break;
+                    case TabletButtonKind.Bind: shown = keys; if (keys) h.Text.text = Model.Listening == n ? "…" : KeyMap.NameOf((GameKey)n) + (KeyMap.ClashOf((GameKey)n).clash switch { KeyClash.Bad => "  !", KeyClash.Fine => "  =", _ => "" }); break;
                     default: shown = !keys && !armes && n < rows.Count; on = shown && rows[n].Editable; break;
                 }
                 h.Live = shown;
@@ -432,7 +432,7 @@ namespace VRFPS.UI
             _chosen.localPosition = new Vector3(0f, ListY(Model.Page), 0f);
             _title.Write(TabletMenuModel.PageNames[(int)Model.Page].ToUpper());
             _title.Paint(Dim(PanelKit.Accent, k), fringes);
-            _keysTitle.Write(Model.Listening < 0 ? "TOUCHES" : "APPUIE SUR UNE TOUCHE OU UN BOUTON DE SOURIS   [ÉCHAP] GARDER");
+            _keysTitle.Write(Model.Listening < 0 ? (KeyMap.Trouble(out string trouble) ? trouble.ToUpper() : "TOUCHES") : "APPUIE SUR UNE TOUCHE OU UN BOUTON DE SOURIS   [ÉCHAP] GARDER");
             _keysTitle.Paint(Dim(PanelKit.Accent, k), fringes);
             _date.Paint(Dim(PanelKit.TextOn, k * 0.85f), fringes);
             _live.Paint(Dim(PanelKit.TextOn, k * 0.85f), fringes);

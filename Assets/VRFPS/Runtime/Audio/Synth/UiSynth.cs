@@ -53,6 +53,18 @@ namespace VRFPS.Audio.Synth
             for (int n = 0; n < 3; n++) Dsp.AddNoise(b, Dsp.Index(n * 0.055), 0.006, t => Dsp.Decay(t, 0.0012), r, 0.35f, Biquad.BandPass(900, 1));
         }
 
+        /// <summary>Pointe ou pinceau sur le papier : autant d'allers et retours, un souffle qui monte et retombe à chacun.</summary>
+        public static void Rub(float[] b, Rng r, int strokes, double hz, float q)
+        {
+            var bp = Biquad.BandPass(hz, q);
+            for (int i = 0; i < b.Length; i++)
+            {
+                double at = i / (double)b.Length * strokes, k = at - Math.Floor(at);
+                float push = (float)Math.Pow(Math.Sin(Math.PI * k), 0.7) * ((int)at % 2 == 0 ? 1f : 0.75f);
+                b[i] += bp.Process(r.Signed()) * push * 0.8f;
+            }
+        }
+
         /// <summary>Note douce : fondamental + 2e harmonique (0,25) + 3e (0,08), attaque 4 ms, décroissance exponentielle.</summary>
         static void Note(float[] b, double t0, double hz, double tau, float gain)
         {

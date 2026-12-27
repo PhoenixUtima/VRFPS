@@ -75,6 +75,11 @@ namespace VRFPS.Core
 
         /// <summary>Nom de la touche d'une commande (<see cref="GameKey"/>), donné par le jeu.</summary>
         public System.Func<int, string> KeyName = _ => "";
+        /// <summary>Numéro de la touche d'une commande ; changée par le joueur : écrite à la main. Micro en appuyant : la touche Parler compte.</summary>
+        public System.Func<int, int> KeyCode = i => i + 1;
+        public System.Func<int, bool> KeyMoved = _ => false;
+        public bool PushToTalk { get; set; }
+        bool _warned; // il quitte la feuille avec des touches qui se gênent : prévenu une fois
         /// <summary>Commande dont on attend la nouvelle touche ; −1 : aucune.</summary>
         public int Listening { get; private set; } = -1;
         /// <summary>Touche reçue, ou renoncé.</summary>
@@ -140,6 +145,7 @@ namespace VRFPS.Core
             if (stays && Page == StartPage.Settings) _middle = -0.28f; // le tableau n'a pas de place pour écrire : à l'accueil
             if (page == StartPage.Join) Radio = Code.Length > 0 ? RadioState.Typing : RadioState.Waiting;
             Page = page;
+            _warned = false;
             Listening = -1;
             Layout();
         }
@@ -212,6 +218,11 @@ namespace VRFPS.Core
                     return StartOrder.Host;
                 case StartAction.OpenCreate: Go(StartPage.Create); break;
                 case StartAction.OpenJoin: Go(StartPage.Join); break;
+                case StartAction.Back when Page == StartPage.Controls && !_warned && Clashing():
+                    _warned = true;
+                    Listening = -1;
+                    Layout();
+                    break;
                 case StartAction.Back: Go(Page == StartPage.Controls ? StartPage.Settings : StartPage.Home); break;
                 case StartAction.Quit: return StartOrder.Quit;
                 case StartAction.Shop: OpenShop(it.Index); break;
@@ -236,9 +247,11 @@ namespace VRFPS.Core
                     break;
                 case StartAction.Bind:
                     Listening = it.Index;
+                    _warned = false;
                     Layout();
                     break;
                 case StartAction.ResetKeys:
+                    _warned = false;
                     Listening = -1;
                     return StartOrder.ResetKeys;
                 case StartAction.Quality: return Adjust(new MenuChoices(Choices.Volume, Choices.Mouse, it.Index, Choices.Window, Choices.Steady, Choices.Film));
@@ -585,20 +598,51 @@ namespace VRFPS.Core
             return c.Equals(Choices) ? StartOrder.None : Adjust(c);
         }
 
-        /// <summary>Une ligne par commande, sur deux colonnes : son nom, et sa touche à toucher pour la changer.</summary>
+        /// <summary>Feuille tapée à la machine : une ligne par commande, sur deux colonnes ; toute la ligne se touche pour changer sa touche.</summary>
         void LayoutControls()
         {
-            const int perColumn = (KeyChoices.Count + 1) / 2;
-            const float step = 0.735f / (perColumn - 1);
-            Words(Listening < 0 ? "Touches" : "Appuie sur une touche ou un bouton de souris (Échap : garder)", 0f, 0.455f, 1.6f, Listening < 0 ? 0.65f : 0.42f);
+            void Write(string s, float x, float y, float wide, float pixels, SheetText style)
+            {
+                var p = SheetPage.Point(style == SheetText.Left || style == SheetText.Sign ? x + wide * 0.5f : x, y);
+                _items.Add(new StartItem(StartAction.None, (int)style, s, p, new Vector2(wide, pixels) * SheetPage.Pixel, false, true, SheetPage.Font(pixels)));
+            }
+            Write("TOUCHES", 792f, 147f, 600f, 40f, SheetText.Center);
+            if (Listening >= 0) Write("Appuie sur une touche ou un bouton de souris (Échap : garder)", 792f, 180f, 1000f, 18f, SheetText.Center);
+            string trouble = null;
             for (int i = 0; i < KeyChoices.Count; i++)
             {
-                float x = i < perColumn ? -0.42f : 0.42f, y = 0.376f - i % perColumn * step;
-                Words(KeyChoices.Names[i], x - 0.19f, y, 0.42f, 0.38f);
-                Button(StartAction.Bind, Listening == i ? "…" : KeyName(i), x + 0.215f, y, 0.36f, step - 0.0025f, 0.37f, i, Listening == i);
+                var line = SheetPage.Line(i);
+                Write(KeyChoices.Names[i], line.x, line.y, SheetPage.NameWide, 21.5f, SheetText.Left);
+                var (clash, with) = ClashOf(i);
+                if (clash != KeyClash.None) Write(clash == KeyClash.Bad ? "!" : "=", line.x + 486f, line.y, 30f, 23f, SheetText.Sign);
+                if (clash == KeyClash.Bad) trouble ??= KeyChoices.Names[i] + " + " + KeyChoices.Names[(int)with].ToLowerInvariant() + " : " + KeySharing.Why((GameKey)i, with);
+                var at = SheetPage.Point(line.x + SheetPage.LineWide * 0.5f, line.y);
+                Button(StartAction.Bind, KeyName(i), at.x, at.y, SheetPage.LineWide * SheetPage.Pixel, SheetPage.LineHigh * SheetPage.Pixel, SheetPage.Font(20.5f), i, Listening == i);
             }
-            Button(StartAction.Back, "Retour", -0.36f, -0.44f, 0.6f, 0.10f, 0.55f);
-            Button(StartAction.ResetKeys, "Remettre d'origine", 0.36f, -0.44f, 0.6f, 0.10f, 0.5f);
+            if (_warned) trouble = "Des commandes se gênent encore. « Retour » encore une fois : garder ainsi.";
+            if (trouble != null) Write(trouble, 792f, 732f, 1040f, 16.5f, SheetText.Warn);
+            for (int i = 0; i < 2; i++)
+            {
+                var at = SheetPage.Legend(i);
+                Write(i == 0 ? "=" : "!", at.x - 6f, at.y, 20f, 18f, SheetText.Left);
+                Write(i == 0 ? "même touche, sans gêne" : "même touche, elles se gênent", 324f, at.y, 420f, 16f, SheetText.Left);
+            }
+            void Low(StartAction a, string s, float left)
+            {
+                var p = SheetPage.Point(left + 125f, 768f);
+                Button(a, s, p.x, p.y, 250f * SheetPage.Pixel, 40f * SheetPage.Pixel, SheetPage.Font(20f));
+            }
+            Low(StartAction.Back, "RETOUR", 764f);
+            Low(StartAction.ResetKeys, "Remettre d'origine", 1034f);
+        }
+
+        /// <summary>Cette commande partage-t-elle sa touche, avec laquelle, et se gênent-elles ?</summary>
+        public (KeyClash clash, GameKey with) ClashOf(int key) => KeySharing.Of((GameKey)key, KeyCode, PushToTalk);
+
+        bool Clashing()
+        {
+            for (int i = 0; i < KeyChoices.Count; i++) if (ClashOf(i).clash == KeyClash.Bad) return true;
+            return false;
         }
 
         /// <summary>Tout tient dans l'appareil : touches modelées à ces places, code en segments (<see cref="RadioKeys"/>) ; seule la ligne sous le code est un texte.</summary>

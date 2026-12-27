@@ -4,7 +4,7 @@ using VRFPS.Core;
 
 namespace VRFPS.UI
 {
-    public enum MenuSurface : byte { Air, Paper, Metal, Map, Radio, Board, Terminal, Door }
+    public enum MenuSurface : byte { Air, Paper, Metal, Map, Radio, Board, Terminal, Door, Keys }
 
     /// <summary>Endroit de la planque où se joue une page du menu : où elle est posée, sur quoi, et d'où on la regarde au clavier.</summary>
     [Serializable]

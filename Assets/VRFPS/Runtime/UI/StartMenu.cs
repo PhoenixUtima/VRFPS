@@ -53,6 +53,8 @@ namespace VRFPS.UI
         public BoardFace Board;
         [Tooltip("Écran vert du poste de liaison : page Mise à jour.")]
         public TerminalFace Terminal;
+        [Tooltip("Cases, stabilo, ratures et correcteur de la feuille : page Touches.")]
+        public KeySheet Keysheet;
         [Tooltip("Mots au pochoir de la porte : page Quitter.")]
         public DoorFace Door;
         [Tooltip("Caméra sport du décor ; un clic montre ce qu'elle filme.")]
@@ -116,6 +118,9 @@ namespace VRFPS.UI
             Model.Newcomer = !Training.Known;
             Model.Installed = Application.version;
             Model.KeyName = i => KeyMap.NameOf((GameKey)i);
+            Model.KeyCode = i => KeyMap.Now[(GameKey)i];
+            Model.KeyMoved = i => KeyMap.Moved((GameKey)i);
+            Model.PushToTalk = KeyMap.PushToTalk;
             Model.Camp = Preferences.Camp;
             Model.Immersion = SessionRules.Clamp(SettingId.Immersion, PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Immersion), 0));
             Model.Remember(Preferences.Load());
@@ -502,7 +507,8 @@ namespace VRFPS.UI
             if (lever) Board.Press(Model.Items[i]);
             int key = _station?.Surface == MenuSurface.Radio && Radio ? RadioKeys.Of(Model.Items[i]) : -1;
             if (key >= 0) Radio.Press(key);
-            if (key < 0 && !lever || !on) Sfx.Play2D(on ? SoundId.MenuSelect : SoundId.MenuDenied);
+            bool pen = _station?.Surface == MenuSurface.Keys && Model.Items[i].Action == StartAction.Bind; // le stylo fait son bruit
+            if (key < 0 && !lever && !pen || !on) Sfx.Play2D(on ? SoundId.MenuSelect : SoundId.MenuDenied);
             Do(Model.Press(i));
             return on;
         }
@@ -612,7 +618,7 @@ namespace VRFPS.UI
                 if (over >= 0 && !(Model.Items[over].Action == StartAction.Bind && Model.Items[over].Index == Model.Listening)) return false;
             }
             KeyMap.Set((GameKey)Model.Listening, code);
-            Sfx.Play2D(SoundId.MenuSelect);
+            if (_station?.Surface != MenuSurface.Keys) Sfx.Play2D(SoundId.MenuSelect);
             Model.StopListening();
             return true;
         }
@@ -724,6 +730,7 @@ namespace VRFPS.UI
                     break;
                 case StartOrder.ResetKeys:
                     KeyMap.Reset();
+                    Sfx.Play2D(SoundId.TicketPrint, 0.6f); // feuille neuve
                     Model.StopListening();
                     break;
                 case StartOrder.TouchKeys:
@@ -1072,6 +1079,7 @@ namespace VRFPS.UI
             if (Radio) Radio.Show(Model, Application.isPlaying);
             if (Board) Board.Show(Model, Application.isPlaying);
             if (Terminal) Terminal.Show(Model, surface == MenuSurface.Terminal ? _texts : null, Application.isPlaying);
+            if (Keysheet) Keysheet.Show(Model, surface == MenuSurface.Keys ? _texts : null, Application.isPlaying);
             int first = -1;
             if (surface == MenuSurface.Terminal) for (int i = items.Count - 1; i >= 0; i--) if (items[i].Button) first = i;
             SetCursor(first);
@@ -1115,6 +1123,15 @@ namespace VRFPS.UI
             t.OnPreRenderText -= MapSheet.Type;
             if (typed) t.OnPreRenderText += MapSheet.Type;
             if (typed) { _quads[i].gameObject.SetActive(false); return; } // rien que des mots sur la carte ; ses photos y sont punaisées
+            t.OnPreRenderText -= MapSheet.TypeSmall;
+            if (surface == MenuSurface.Keys)
+            {
+                _quads[i].gameObject.SetActive(false);
+                (t.characterSpacing, t.overflowMode, t.textWrappingMode) = (0f, TextOverflowModes.Overflow, TextWrappingModes.NoWrap);
+                KeySheet.Write(t, it, Model);
+                t.OnPreRenderText += MapSheet.TypeSmall;
+                return;
+            }
             if (surface == MenuSurface.Door) { t.gameObject.SetActive(false); _quads[i].gameObject.SetActive(false); return; } // peint sur l'écriteau
             if (surface == MenuSurface.Terminal)
             {
@@ -1201,11 +1218,12 @@ namespace VRFPS.UI
                 var m = _quads[i].sharedMaterial;
                 m.SetColor(PanelKit.ColorId, Fill(it, surface, photo, on));
                 m.SetFloat(PanelKit.GlowId, Edge(it, surface, photo, on));
-                if (!ByCursor) _texts[i].color = TextColor(it, surface, on);
+                if (!ByCursor && surface != MenuSurface.Keys) _texts[i].color = TextColor(it, surface, on);
                 _quads[i].gameObject.SetActive(it.Button && (surface == MenuSurface.Air || surface == MenuSurface.Paper || surface == MenuSurface.Metal));
             }
             if (ByCursor && hover >= 0) SetCursor(hover);
             Underline(hover);
+            if (Keysheet) Keysheet.Point(hover >= 0 && _station?.Surface == MenuSurface.Keys ? Model.Items[hover] : (StartItem?)null);
             if (Board) Board.Point(hover >= 0 && _station?.Surface == MenuSurface.Board ? Model.Items[hover] : (StartItem?)null);
             if (Radio) Radio.Point(hover >= 0 && _station?.Surface == MenuSurface.Radio && Model.Items[hover].Enabled ? RadioKeys.Of(Model.Items[hover]) : -1);
             if (Sheet && _station?.Surface == MenuSurface.Map) Sheet.Point(hover >= 0 ? Model.Items[hover] : (StartItem?)null, hover >= 0 ? _texts[hover].preferredWidth : 0f);

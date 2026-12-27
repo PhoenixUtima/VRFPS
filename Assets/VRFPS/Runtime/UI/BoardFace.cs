@@ -217,7 +217,7 @@ namespace VRFPS.UI
                     if (power < 0.004f) continue;
                     var p = row.Lamps[k];
                     _glow.Oval(p.x, p.y, Plate - 0.0008f, 0.55f * Unit, 0.55f * Unit, new Color(0.20f, 0.075f, 0.008f) * power); // sur la façade, autour du voyant
-                    _glow.Disc(p.x, p.y, Plate - 0.119f * Unit, 0.112f * Unit, new Color(3.4f, 1.15f, 0.16f) * power, new Color(1.6f, 0.42f, 0.03f) * power);
+                    _glow.Disc(p.x, p.y, Plate - 0.119f * Unit, 0.112f * Unit, new Color(2.1f, 0.66f, 0.07f) * power, new Color(1.3f, 0.32f, 0.02f) * power);
                     _glow.Oval(p.x, p.y, Plate - 0.13f * Unit, 0.30f * Unit, 0.30f * Unit, new Color(0.30f, 0.11f, 0.012f) * power);
                 }
             if (_hover != null && _near > 0.004f)

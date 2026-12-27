@@ -175,6 +175,8 @@ namespace VRFPS.Audio.Synth
             list.Add(Ui(SoundId.BeltRun, 2.1f, (b, v, r) => UiSynth.Belt(b, r), volume: 0.5f));
             list.Add(Ui(SoundId.PaintSpray, 0.5f, (b, v, r) => UiSynth.Spray(b, r), volume: 0.3f));
             list.Add(Ui(SoundId.TankShut, 0.3f, (b, v, r) => MechSynth.Clack(b, 0, 0.5f, 1.4f, 1f, r), volume: 0.5f));
+            list.Add(Ui(SoundId.PenStroke, 0.26f, (b, v, r) => UiSynth.Rub(b, r, 3, 4300, 0.9f), volume: 0.22f));
+            list.Add(Ui(SoundId.Corrector, 0.42f, (b, v, r) => UiSynth.Rub(b, r, 5, 1500, 0.6f), volume: 0.16f));
             list.Add(Ui(SoundId.OpticAttach, 0.36f, (b, v, r) => UiSynth.OpticAttach(b, r), volume: 0.8f, spatial: true));
             list.Add(Ui(SoundId.OpticDetach, 0.3f, (b, v, r) => UiSynth.OpticDetach(b, r), volume: 0.5f, spatial: true));
             list.Add(Ui(SoundId.WeaponGrab, 0.26f, (b, v, r) => UiSynth.Grab(b, r), volume: 0.45f, spatial: true));

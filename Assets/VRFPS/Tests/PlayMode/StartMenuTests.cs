@@ -288,6 +288,39 @@ namespace VRFPS.Tests
             Assert.AreEqual(before, _menu.Model.Choices);
         }
 
+        /// <summary>Feuille des touches : rayée, gardée (Échap), puis corrigée ; à la fin l'écriture de la case est bien là.</summary>
+        [UnityTest]
+        public IEnumerator Keys_StruckThenCorrected()
+        {
+            yield return MenuReady();
+            Press(StartAction.OpenSettings);
+            Press(StartAction.OpenControls);
+            yield return new WaitForSecondsRealtime(1.5f);
+            var sheet = _menu.Keysheet;
+            int was = VRFPS.Desktop.KeyMap.Now[GameKey.Cycle];
+            GameObject Mark(string name) => sheet.transform.Find(name).gameObject;
+            try
+            {
+                Press(StartAction.Bind, (int)GameKey.Cycle);
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.IsTrue(Mark("Rature").activeSelf);
+                _menu.Model.StopListening();
+                yield return Wait(() => !sheet.Working && !Mark("Rature").activeSelf, 1f, "la rature s'efface");
+                Press(StartAction.Bind, (int)GameKey.Cycle);
+                yield return new WaitForSecondsRealtime(0.4f);
+                VRFPS.Desktop.KeyMap.Set(GameKey.Cycle, (int)UnityEngine.InputSystem.Key.F7);
+                _menu.Model.StopListening();
+                yield return new WaitForSecondsRealtime(0.2f);
+                Assert.IsTrue(Mark("Correcteur").activeSelf);
+                yield return new WaitForSecondsRealtime(0.4f);
+                Assert.Greater(Mark("Nouvelle touche").GetComponent<TMPro.TextMeshPro>().textInfo.characterInfo.Count(c => c.isVisible), 0, "la nouvelle s'écrit sur le blanc");
+                yield return Wait(() => !sheet.Working && !Mark("Correcteur").activeSelf, 3f, "le blanc disparaît");
+                var word = _menu.GetComponentsInChildren<TMPro.TextMeshPro>().First(t => t.enabled && t.text == "F7");
+                Assert.AreEqual(TapeLook.Hand, word.font, "à la main");
+            }
+            finally { VRFPS.Desktop.KeyMap.Set(GameKey.Cycle, was); }
+        }
+
         /// <summary>Poste de liaison : l'écran s'écrit, une ligne est choisie d'avance ; ailleurs les écritures reviennent.</summary>
         [UnityTest]
         public IEnumerator Terminal_WritesItself_ThenTheOtherPagesAreIntact()

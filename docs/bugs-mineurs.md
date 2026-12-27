@@ -67,3 +67,4 @@ Consigne (2026-12-08) : seul un bug majeur interrompt l'étape en cours ; tout b
 - (0.7.0v) Clavier : en baissant les yeux, l'arme et le bras cachent les bandages à la ceinture, alors que leur nombre ne s'écrit plus à l'écran. Trouver une place mieux visible.
 - (0.7.0v) Écran de mort (bilan sous « Retour dans… ») : contrôlé par essai automatique, pas encore vu en image.
 - (0.7.1r) Dans l'éditeur seulement, la première photo prise de la carte a montré trois fois un papier ou des photos bleus, matière fausse pendant une image, sans cause trouvée. Jamais vu dans le jeu PC construit (dix photos, deux lancements).
+- 0.7.1v, touches partagées : « Ôter le viseur » et « Voir l'arme de près » restent en rouge (la maquette les proposait en jaune). Pour le jaune, il faudrait pouvoir ôter le viseur à la touche pendant qu'on regarde l'arme ; aujourd'hui on le fait glisser à la souris.

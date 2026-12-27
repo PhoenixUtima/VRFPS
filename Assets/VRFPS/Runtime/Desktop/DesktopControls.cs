@@ -62,6 +62,7 @@ namespace VRFPS.Desktop
         }
 
         bool _handsOn, _flat;
+        CareKind _care;
 
         /// <summary>Arme inclinée (viseur, rechargement) ou inventaire ouvert : on peut marcher, la souris attrape et déplace.</summary>
         void Inspect(Keyboard keys, Mouse mouse)
@@ -105,17 +106,30 @@ namespace VRFPS.Desktop
             Player.Peek = (Held(GameKey.LeanRight) ? 1 : 0) - (Held(GameKey.LeanLeft) ? 1 : 0);
             Player.CrouchKey(Pressed(GameKey.Crouch), Held(GameKey.Crouch));
 
-            Player.Care = Held(GameKey.Bandage) ? CareKind.Bandage : Held(GameKey.Plate) ? CareKind.Plate : (CareKind?)null;
+            // Une touche pour deux commandes : la situation choisit (KeySharing, paires « sans gêne »).
+            bool Same(GameKey a, GameKey b) => KeyMap.Now.Shared(a, b);
+            if (Same(GameKey.Bandage, GameKey.Plate))
+            {
+                if (Pressed(GameKey.Bandage)) _care = Player.CanCare(CareKind.Bandage) ? CareKind.Bandage : CareKind.Plate; // choisi à l'appui : un seul soin par appui
+                Player.Care = Held(GameKey.Bandage) ? _care : (CareKind?)null;
+            }
+            else Player.Care = Held(GameKey.Bandage) ? CareKind.Bandage : Held(GameKey.Plate) ? CareKind.Plate : (CareKind?)null;
             if (Pressed(GameKey.Frag)) Player.Grenade(GrenadeKind.Frag);
             if (Pressed(GameKey.Smoke)) Player.Grenade(GrenadeKind.Smoke);
             if (Pressed(GameKey.Molotov)) Player.Grenade(GrenadeKind.Molotov);
-            if (Pressed(GameKey.Slot1)) Draw(WeaponLocation.BackRight);
-            if (Pressed(GameKey.Slot2)) Draw(WeaponLocation.BackLeft);
+            if (Same(GameKey.Slot1, GameKey.Slot2)) { if (Pressed(GameKey.Slot1)) Draw(Player.OtherBack); }
+            else
+            {
+                if (Pressed(GameKey.Slot1)) Draw(WeaponLocation.BackRight);
+                if (Pressed(GameKey.Slot2)) Draw(WeaponLocation.BackLeft);
+            }
             if (Pressed(GameKey.Slot3)) Draw(WeaponLocation.Thigh);
-            if (Pressed(GameKey.Reload)) Player.ReloadByHand();
-            if (Pressed(GameKey.Cycle)) Player.Cycle();
+            bool release = Pressed(GameKey.BoltCatch) && Player.BoltOpen;
+            bool taken = Same(GameKey.BoltCatch, GameKey.Reload) || Same(GameKey.BoltCatch, GameKey.Cycle);
+            if (Pressed(GameKey.Reload) && !(Same(GameKey.BoltCatch, GameKey.Reload) && release && Player.RoundsReady)) Player.ReloadByHand();
+            if (Pressed(GameKey.Cycle) && !(Same(GameKey.BoltCatch, GameKey.Cycle) && release)) Player.Cycle();
             if (Pressed(GameKey.Mode)) Player.FireMode();
-            if (Pressed(GameKey.BoltCatch)) Player.BoltCatch();
+            if (Pressed(GameKey.BoltCatch) && (!taken || release && (Player.RoundsReady || !Same(GameKey.BoltCatch, GameKey.Reload)))) Player.BoltCatch();
             if (Pressed(GameKey.Optic)) Player.RemoveOptic();
             if (Pressed(GameKey.Light)) Player.SwitchSide();
             if (Pressed(GameKey.Inspect) || KeyMap.SpareWheel(mouse)) Player.Inspect();

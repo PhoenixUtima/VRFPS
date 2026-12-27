@@ -7,7 +7,7 @@ namespace VRFPS.Core
         Slot1, Slot2, Slot3, Interact, Drop, Bag, Inspect, Optic, Mode, BoltCatch, LeftHand, Frag, Smoke, Bandage, Plate, Talk, Light, LeanLeft, LeanRight, Strike, Mark, Molotov,
     }
 
-    /// <summary>Une touche par commande. Choisir une touche déjà prise échange les deux : aucune commande n'est jamais perdue.</summary>
+    /// <summary>Une touche par commande. Deux commandes peuvent garder la même : <see cref="KeySharing"/> dit si elles se gênent.</summary>
     public sealed class KeyChoices
     {
         public const int Count = 32;
@@ -27,16 +27,16 @@ namespace VRFPS.Core
 
         public void Set(GameKey k, int code)
         {
-            int other = System.Array.IndexOf(_codes, code);
-            if (other >= 0) _codes[other] = _codes[(int)k];
             _codes[(int)k] = code;
         }
+
+        public bool Shared(GameKey a, GameKey b) => this[a] == this[b];
 
         public bool Uses(int code) => System.Array.IndexOf(_codes, code) >= 0;
 
         public override string ToString() => string.Join(",", _codes);
 
-        /// <summary>Relit des touches gardées ; illisibles ou en double : celles d'origine. Une commande ajoutée depuis prend sa touche d'origine si elle est libre.</summary>
+        /// <summary>Relit des touches gardées ; illisibles : celles d'origine. Une commande ajoutée depuis prend sa touche d'origine si elle est libre.</summary>
         public static KeyChoices Parse(string text, int[] defaults)
         {
             var parts = string.IsNullOrEmpty(text) ? new string[0] : text.Split(',');
@@ -46,8 +46,6 @@ namespace VRFPS.Core
             for (int i = parts.Length; i < codes.Length; i++) // sa touche d'origine est prise : la première lettre libre
                 for (int c = FirstLetter; System.Array.IndexOf(codes, codes[i]) != i && c < FirstLetter + 26; c++)
                     if (System.Array.IndexOf(codes, c) < 0) codes[i] = c;
-            for (int i = 0; i < codes.Length; i++)
-                if (System.Array.IndexOf(codes, codes[i]) != i) return new KeyChoices(defaults);
             return new KeyChoices(codes);
         }
     }

@@ -249,6 +249,32 @@ namespace VRFPS.Tests
                         CollectionAssert.Contains(BoardPanel.Words, word);
         }
 
+        /// <summary>Deux commandes sur la même touche : signe, raison en bas ; on est prévenu une fois en partant, jamais bloqué.</summary>
+        [Test]
+        public void Controls_WarnAboutClashes_WithoutBlocking()
+        {
+            var keys = Enumerable.Range(1, KeyChoices.Count).ToArray();
+            var m = new StartMenuModel { KeyCode = i => keys[i], PushToTalk = true };
+            void Open() { m.ShowHome(); Press(m, StartAction.OpenSettings); Press(m, StartAction.OpenControls); }
+            int Count(string s) => m.Items.Count(i => !i.Button && i.Label == s);
+            Open();
+            Assert.AreEqual((1, 1), (Count("!"), Count("=")), "la légende seulement");
+            keys[(int)GameKey.Plate] = keys[(int)GameKey.Bandage];
+            Open();
+            Assert.AreEqual((1, 3), (Count("!"), Count("=")));
+            Press(m, StartAction.Back);
+            Assert.AreEqual(StartPage.Settings, m.Page, "sans gêne : rien à dire");
+            keys[(int)GameKey.Right] = keys[(int)GameKey.Left];
+            Open();
+            Assert.AreEqual(3, Count("!"));
+            Assert.IsTrue(m.Items.Any(i => i.Label.StartsWith("Aller à gauche + aller à droite : ")));
+            Press(m, StartAction.Back);
+            Assert.AreEqual(StartPage.Controls, m.Page);
+            Assert.IsTrue(m.Items.Any(i => i.Label.Contains("se gênent encore")));
+            Press(m, StartAction.Back);
+            Assert.AreEqual(StartPage.Settings, m.Page);
+        }
+
         [Test]
         public void Controls_WaitForAKey_ThenShowIt()
         {

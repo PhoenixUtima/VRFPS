@@ -55,6 +55,9 @@ namespace VRFPS.EditorTools
             menu.Board = Object.FindAnyObjectByType<BoardFace>();
             menu.Terminal = Object.FindAnyObjectByType<TerminalFace>();
             menu.Door = Object.FindAnyObjectByType<DoorFace>();
+            menu.Keysheet = new GameObject("Marques de la feuille").AddComponent<KeySheet>();
+            menu.Keysheet.transform.SetParent(menu.transform, false);
+            menu.Keysheet.Panel = Materials.WithShader("MenuPanel", "VRFPS/Panel");
             Annex(decor, menu);
 
             // Deux rondes qui ne se croisent pas : lui à droite, elle au milieu de la brèche.
@@ -711,7 +714,7 @@ namespace VRFPS.EditorTools
             q.transform.SetPositionAndRotation(page.position + page.rotation * Vector3.forward * 0.012f, page.rotation);
             q.transform.localScale = new Vector3(1.22f, 0.77f, 1f);
             q.GetComponent<MeshRenderer>().sharedMaterial = Materials.Get("MenuSheet", new Color(0.80f, 0.74f, 0.62f), smoothness: 0.06f);
-            return Facing("Feuille", MenuSurface.Paper, page, scale, StartPage.Controls);
+            return Facing("Feuille", MenuSurface.Keys, page, scale, StartPage.Controls);
         }
 
         /// <summary>Mise à jour : un poste de liaison au mur du fond.</summary>

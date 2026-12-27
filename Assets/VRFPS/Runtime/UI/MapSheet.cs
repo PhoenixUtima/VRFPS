@@ -26,18 +26,10 @@ namespace VRFPS.UI
         static readonly Color Wax = new Color(0.50f, 0.085f, 0.055f, 0.92f), Lead = new Color(0.05f, 0.04f, 0.035f, 0.80f), Dash = new Color(0.08f, 0.065f, 0.05f, 0.62f);
         static readonly Vector2 InkSize = new Vector2(0.522f, 0.435f);
 
-        sealed class Stroke
-        {
-            public Mesh Mesh;
-            public MeshRenderer Look;
-            public int Parts;
-            public float Born = -9f;
-        }
-
-        readonly List<Stroke> _rings = new List<Stroke>();
+        readonly List<Ink.Stroke> _rings = new List<Ink.Stroke>();
         readonly Dictionary<StartAction, int> _chosen = new Dictionary<StartAction, int>();
         readonly List<Material> _owned = new List<Material>();
-        Stroke _line, _frame;
+        Ink.Stroke _line, _frame;
         Renderer _mark;
         ParticleSystem _dust;
         Texture2D _wax;
@@ -61,88 +53,11 @@ namespace VRFPS.UI
 
         // ---------- Traits ----------
 
-        /// <summary>Crayon gras : bords rongés, grain du papier. Se répète le long du trait.</summary>
-        Texture2D WaxImage()
-        {
-            const int w = 256, h = 16;
-            var dice = new System.Random(5);
-            var grain = new float[w * h];
-            for (int i = 0; i < grain.Length; i++) grain[i] = (float)dice.NextDouble();
-            float At(int x, int y) => grain[Mathf.Clamp(y, 0, h - 1) * w + (x % w + w) % w];
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "Crayon gras", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp };
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                {
-                    float soft = (At(x, y) + At(x - 1, y) + At(x + 1, y) + At(x, y - 1) + At(x, y + 1)) / 5f;
-                    float edge = 1f - Mathf.Abs((y + 0.5f) / h * 2f - 1f);
-                    float a = Mathf.Clamp01(edge * 3.0f - soft * 1.9f) * Mathf.Clamp01(1.75f - soft * 1.7f);
-                    t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
-                }
-            t.Apply(true, false);
-            return t;
-        }
-
         Material Paint(Color color, Texture2D image)
         {
-            var m = new Material(Panel);
+            var m = Ink.Paint(Panel, color, image);
             _owned.Add(m);
-            m.SetTexture("_MainTex", image);
-            m.SetColor(PanelKit.ColorId, color);
-            m.SetFloat(PanelKit.EdgeId, 0f);
-            m.SetFloat(PanelKit.GlowId, 0f);
             return m;
-        }
-
-        Stroke NewStroke(string name, Material look)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
-            var s = new Stroke { Mesh = new Mesh { name = name } };
-            go.AddComponent<MeshFilter>().sharedMesh = s.Mesh;
-            s.Look = go.AddComponent<MeshRenderer>();
-            s.Look.sharedMaterial = look;
-            s.Look.shadowCastingMode = ShadowCastingMode.Off;
-            s.Look.receiveShadows = false;
-            return s;
-        }
-
-        /// <summary>Ruban qui suit ces points ; un point « brisé » (NaN) lève le crayon.</summary>
-        static void Lay(Stroke s, List<Vector2> path, float width, float z)
-        {
-            var v = new List<Vector3>();
-            var uv = new List<Vector2>();
-            var t = new List<int>();
-            float along = 0f;
-            for (int i = 0; i < path.Count; i++)
-            {
-                if (float.IsNaN(path[i].x)) continue;
-                bool first = i == 0 || float.IsNaN(path[i - 1].x), last = i == path.Count - 1 || float.IsNaN(path[i + 1].x);
-                var way = ((last ? path[i] : path[i + 1]) - (first ? path[i] : path[i - 1])).normalized;
-                var side = new Vector2(-way.y, way.x) * width / 2f;
-                if (!first)
-                {
-                    along += (path[i] - path[i - 1]).magnitude / (width * 14f);
-                    int n = v.Count;
-                    t.AddRange(new[] { n - 2, n - 1, n, n, n - 1, n + 1 });
-                }
-                v.Add(new Vector3(path[i].x + side.x, path[i].y + side.y, z));
-                v.Add(new Vector3(path[i].x - side.x, path[i].y - side.y, z));
-                uv.Add(new Vector2(along, 1f));
-                uv.Add(new Vector2(along, 0f));
-            }
-            s.Mesh.Clear();
-            s.Mesh.SetVertices(v);
-            s.Mesh.SetUVs(0, uv);
-            s.Mesh.SetTriangles(t, 0);
-            s.Mesh.RecalculateBounds();
-            s.Parts = t.Count;
-        }
-
-        /// <summary>Trace la première partie du trait seulement.</summary>
-        static void Reveal(Stroke s, float part)
-        {
-            int n = Mathf.Clamp(Mathf.CeilToInt(s.Parts / 6f * part), 0, s.Parts / 6) * 6;
-            s.Mesh.SetSubMesh(0, new SubMeshDescriptor(0, n), MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
         }
 
         /// <summary>Tour de crayon autour d'un mot : jamais deux fois le même, et ses bouts se croisent.</summary>
@@ -191,9 +106,9 @@ namespace VRFPS.UI
         void Make()
         {
             if (_line != null) return;
-            _wax = WaxImage();
-            _line = NewStroke("Souligné", Paint(Lead, _wax));
-            _frame = NewStroke("Place du tampon", Paint(Dash, Texture2D.whiteTexture));
+            _wax = Ink.Wax();
+            _line = Ink.New("Souligné", transform, Paint(Lead, _wax));
+            _frame = Ink.New("Place du tampon", transform, Paint(Dash, Texture2D.whiteTexture));
             _mark = PanelKit.Quad("Encre", transform, Vector2.zero, InkSize, Deep - 0.0006f, Panel);
             _owned.Add(_mark.sharedMaterial);
             _mark.sharedMaterial.SetFloat(PanelKit.EdgeId, 0f);
@@ -218,19 +133,19 @@ namespace VRFPS.UI
                 {
                     frame = true;
                     _place = it.Center;
-                    Lay(_frame, Dashes(it.Center, it.Size), 0.0030f, Deep);
+                    Ink.Lay(_frame, Dashes(it.Center, it.Size), 0.0030f, Deep);
                 }
                 if (!it.Button || !it.Selected) continue;
-                if (n == _rings.Count) _rings.Add(NewStroke("Anneau" + n, Paint(Wax, _wax)));
+                if (n == _rings.Count) _rings.Add(Ink.New("Anneau" + n, transform, Paint(Wax, _wax)));
                 var s = _rings[n++];
                 var (center, size) = Around(it);
                 // Une photo se relève : le trait passe devant elle.
-                Lay(s, Ring(center, size), it.Action == StartAction.Map ? 0.0080f : 0.0074f, it.Action == StartAction.Map ? 0.0005f : Deep - 0.0003f);
+                Ink.Lay(s, Ring(center, size), it.Action == StartAction.Map ? 0.0080f : 0.0074f, it.Action == StartAction.Map ? 0.0005f : Deep - 0.0003f);
                 s.Look.gameObject.SetActive(true);
                 bool fresh = animate && _open && _chosen.TryGetValue(it.Action, out int before) && before != it.Index;
                 _chosen[it.Action] = it.Index;
                 s.Born = fresh ? Time.unscaledTime : -9f;
-                if (fresh) Reveal(s, 0f);
+                if (fresh) Ink.Reveal(s, 0f);
             }
             for (int i = n; i < _rings.Count; i++) _rings[i].Look.gameObject.SetActive(false);
             _frame.Look.gameObject.SetActive(frame);
@@ -265,7 +180,7 @@ namespace VRFPS.UI
                 float k = i / 14f;
                 path.Add(new Vector2(it.Center.x + Mathf.Lerp(-w, w, k), y + 0.0016f * Mathf.Sin(k * 5f + it.Center.x * 40f) + 0.002f * k));
             }
-            Lay(_line, path, 0.0042f, Deep - 0.0002f);
+            Ink.Lay(_line, path, 0.0042f, Deep - 0.0002f);
         }
 
         // ---------- Tampon ----------
@@ -307,7 +222,7 @@ namespace VRFPS.UI
                 if (s.Born < 0f) continue;
                 float part = (Time.unscaledTime - s.Born) / 0.3f;
                 if (part >= 1f) s.Born = -9f; // fini, même si l'image a sauté
-                Reveal(s, 1f - (1f - Mathf.Min(1f, part)) * (1f - Mathf.Min(1f, part)));
+                Ink.Reveal(s, 1f - (1f - Mathf.Min(1f, part)) * (1f - Mathf.Min(1f, part)));
             }
             Step(Time.unscaledTime - _struck);
         }
@@ -396,14 +311,18 @@ namespace VRFPS.UI
         }
 
         /// <summary>Machine fatiguée : chaque lettre un rien plus haut, de travers ou plus pâle, toujours pareil pour le même mot.</summary>
-        public static void Type(TMP_TextInfo info)
+        public static void Type(TMP_TextInfo info) => Type(info, 0.0029f);
+        /// <summary>La même, pour les petites lettres de la feuille des touches.</summary>
+        public static void TypeSmall(TMP_TextInfo info) => Type(info, 0.0024f);
+
+        static void Type(TMP_TextInfo info, float jump)
         {
             for (int i = 0; i < info.characterCount; i++)
             {
                 var c = info.characterInfo[i];
                 if (!c.isVisible) continue;
                 float n = info.characterCount * 31 + info.characterInfo[0].character * 3 + i * 7 + c.character;
-                float up = (Dice(n) - 0.5f) * 0.0029f, turn = (Dice(n + 5f) - 0.5f) * 2.2f * Mathf.Deg2Rad, ink = 0.88f + 0.12f * Dice(n + 9f);
+                float up = (Dice(n) - 0.5f) * jump, turn = (Dice(n + 5f) - 0.5f) * 2.2f * Mathf.Deg2Rad, ink = 0.88f + 0.12f * Dice(n + 9f);
                 var v = info.meshInfo[c.materialReferenceIndex].vertices;
                 var paint = info.meshInfo[c.materialReferenceIndex].colors32;
                 Vector3 mid = (v[c.vertexIndex] + v[c.vertexIndex + 2]) / 2f;

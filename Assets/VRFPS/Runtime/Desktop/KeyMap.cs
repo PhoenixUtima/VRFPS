@@ -40,6 +40,29 @@ namespace VRFPS.Desktop
             s_now = null;
         }
 
+        /// <summary>Le micro s'ouvre-t-il en appuyant ? (réglage « Micro » de ce joueur)</summary>
+        public static bool PushToTalk => PlayerPrefs.GetInt(Weapons.HolsterRig.PrefKey(SettingId.Voice), (int)VoiceChoice.Listen) == (int)VoiceChoice.Press;
+
+        /// <summary>Cette commande partage-t-elle sa touche, avec laquelle, et se gênent-elles ?</summary>
+        public static (KeyClash clash, GameKey with) ClashOf(GameKey k) => KeySharing.Of(k, i => Now[(GameKey)i], PushToTalk);
+
+        /// <summary>Première paire de commandes qui se gênent, avec la raison.</summary>
+        public static bool Trouble(out string text)
+        {
+            for (int i = 0; i < KeyChoices.Count; i++)
+            {
+                var (clash, with) = ClashOf((GameKey)i);
+                if (clash != KeyClash.Bad) continue;
+                text = $"{KeyChoices.Names[i]} + {KeyChoices.Names[(int)with].ToLower()} : {KeySharing.Why((GameKey)i, with)}";
+                return true;
+            }
+            text = null;
+            return false;
+        }
+
+        /// <summary>Changée par le joueur : écrite à la main sur la feuille.</summary>
+        public static bool Moved(GameKey k) => Now[k] != Defaults[(int)k];
+
         static ButtonControl Button(Mouse mouse, int i) =>
             i switch { 0 => mouse.leftButton, 1 => mouse.rightButton, 2 => mouse.middleButton, 3 => mouse.backButton, _ => mouse.forwardButton };
 
