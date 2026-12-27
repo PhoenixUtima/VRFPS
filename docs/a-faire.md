@@ -318,6 +318,7 @@ Demandes du 2026-12-26 :
   - **Pour le code** : au casque, ne pas faire basculer la vue à la mort (n° 6), à cause de la nausée. L'écart de visibilité des tenues (n° 20) est mesuré hors du jeu : le refaire dans le jeu avant de changer les teintes.
 - **Ses réponses au deuxième tour des visuels (rapportées par la session de préparation, le 27 décembre 2026 ; remplacent la note du deuxième tour)** : détail dans `docs/preparation/visuels/choix.md`, section « Ses réponses au deuxième tour ».
   - **Validés, à coder** : 1, 16 et 17 (lumière selon l'heure : ville, campagne, stand) ; 7 (chargement sur la télévision) ; 8 (menu du casque, **version B, recul vers le poste**) ; 12 (rues) ; 18 (caisses d'armes) ; 19 (affiches, certaines éclairées) ; 20 (équilibre des tenues, à mesurer dans le jeu avant de changer les teintes) ; 21 (usure des armes) ; 24 (radio) ; 31 (comptoir) ; 32 (établi) ; 33, bras robotique seulement.
+  - **FAIT** : 24, radio (0.7.3c) : la touche enfoncée s'éclaire puis s'éteint, « Rejoindre » cligne deux fois puis reste allumé pendant l'appel.
   - **29, porte : celle d'origine, ne rien changer.**
   - **À confirmer par lui** : rails, chaînes et pinces de la penderie. Il n'a cité que le bras : **pas encore validés**.
   - **Refaits, troisième tour, attendre son accord avant de coder** (`visuels-3e-tour.pptx`, `mouvements-3.mp4`) : 5, 6, 9, 11, 14, 23, 25, 26, 28, 30, et l'éclairage de la tenue du 33.

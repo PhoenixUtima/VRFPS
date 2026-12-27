@@ -20,6 +20,8 @@ namespace VRFPS.UI
         public const float Unit = 100f * Pixel, LampAxis = Plate + 0.36f * Unit;
         public const int Lamps = 6;
         const float Down = 0.0045f, PressSeconds = 0.13f, LampSeconds = 0.5f, Between = 0.43f;
+        /// <summary>Une touche enfoncée s'éclaire, puis s'éteint en tant de secondes. « Rejoindre » cligne deux fois avant l'appel : chaque creux, puis chaque retour.</summary>
+        const float GlowSeconds = 0.55f, BlinkSeconds = 0.17f;
 
         [Tooltip("Toutes les touches, puis toutes les lettres, chacune en un seul maillage, dans l'ordre de RadioKeys.")]
         public MeshFilter Keys, Legends;
@@ -35,13 +37,13 @@ namespace VRFPS.UI
         }
 
         readonly float[] _now = new float[Lamps], _want = new float[Lamps];
-        float[] _pressed;
+        float[] _pressed, _litAt;
         Vector3[] _keys, _keysMoved, _legends, _legendsMoved;
         Mesh _keyMesh, _legendMesh;
         GlowMesh _glow;
         SegmentPanel _code;
         RadioState _state;
-        float _next, _join, _joinWant, _near;
+        float _next, _join, _joinWant, _near, _calledAt = -9f;
         int _hover = -1;
         bool _moving;
 
@@ -68,7 +70,8 @@ namespace VRFPS.UI
             _keysMoved = (Vector3[])_keys.Clone();
             _legendsMoved = (Vector3[])_legends.Clone();
             _pressed = new float[RadioKeys.Count];
-            for (int i = 0; i < _pressed.Length; i++) _pressed[i] = -9f;
+            _litAt = new float[RadioKeys.Count];
+            for (int i = 0; i < _pressed.Length; i++) _pressed[i] = _litAt[i] = -9f;
             _code = new SegmentPanel(transform, Light, 0.0330f) { Ink = SegmentPanel.Radio, Face = SegmentPanel.Codes };
             _glow = new GlowMesh(transform, Light);
             for (int i = 0; i < Lamps; i++) _now[i] = _want[i] = 0.16f;
@@ -95,7 +98,7 @@ namespace VRFPS.UI
             Write(here ? model.Code : "");
             var state = here ? model.Radio : RadioState.Waiting;
             bool start = here && JoinCode.IsComplete(model.Code) && (state == RadioState.Typing || state == RadioState.Failed);
-            _joinWant = start ? 1f : 0f;
+            _joinWant = start || here && (state == RadioState.Calling || state == RadioState.Linked) ? 1f : 0f;
             if (state != _state) Turn(state);
             if (live) return;
             float[] still = { 0.9f, 0.3f, 0.65f, 0.45f, 1f, 0.2f };
@@ -107,6 +110,7 @@ namespace VRFPS.UI
         void Turn(RadioState state)
         {
             _state = state;
+            if (state == RadioState.Calling) _calledAt = Time.unscaledTime;
             for (int i = 0; i < Lamps; i++) if (state != RadioState.Typing && state != RadioState.Calling) _want[i] = state == RadioState.Failed ? 0f : state == RadioState.Linked ? 0.72f : 0.16f;
         }
 
@@ -128,10 +132,20 @@ namespace VRFPS.UI
         {
             Ready();
             if (key < 0 || key >= RadioKeys.Count) return;
-            _pressed[key] = Time.unscaledTime;
+            _pressed[key] = _litAt[key] = Time.unscaledTime;
             _moving = true;
             Sfx.Play2D(SoundId.FireSelector, 0.45f);
         }
+
+        /// <summary>Lumière sous cette touche, 0 à 1 : à fond quand elle s'enfonce, puis en fondu.</summary>
+        public float GlowOf(int key)
+        {
+            float t = (Time.unscaledTime - _litAt[key]) / GlowSeconds, pressed = t < 0.25f ? 1f : Mathf.Clamp01((1f - t) / 0.75f);
+            return key == RadioKeys.Join ? _join * Blink(Time.unscaledTime - _calledAt) : pressed;
+        }
+
+        /// <summary>Deux creux doux, puis elle reste allumée.</summary>
+        static float Blink(float t) => t < 0f || t > BlinkSeconds * 4f ? 1f : 0.55f + 0.45f * Mathf.Cos(t / BlinkSeconds * Mathf.PI);
 
         /// <summary>Touche visée, ou −1.</summary>
         public void Point(int key) { _hover = key; }
@@ -156,7 +170,9 @@ namespace VRFPS.UI
             for (int i = 0; i < Lamps; i++) Ease(ref _now[i], _want[i], LampSeconds);
             Ease(ref _join, _joinWant, 0.25f);
             Ease(ref _near, _hover >= 0 ? 1f : 0f, 0.08f);
-            if ((changed || _hover >= 0) && _glow.Seen) Paint();
+            float now = Time.unscaledTime;
+            for (int i = 0; i < _litAt.Length; i++) if (_litAt[i] > 0f) { changed = true; if (now > _litAt[i] + GlowSeconds) _litAt[i] = -9f; }
+            if ((changed || _hover >= 0 || now < _calledAt + BlinkSeconds * 5f) && _glow.Seen) Paint();
         }
 
         void Move()
@@ -182,7 +198,7 @@ namespace VRFPS.UI
         {
             _glow.Clear();
             for (int i = 0; i < Lamps; i++) if (_now[i] > 0.004f) Lamp(LampAt(i), _now[i]);
-            if (_join > 0.004f) Join(_join);
+            for (int key = 0; key < RadioKeys.Count; key++) if (GlowOf(key) > 0.004f) Under(key, GlowOf(key));
             if (_near > 0.004f && _hover >= 0)
             {
                 var p = RadioKeys.CenterOf(_hover) * Scale;
@@ -206,12 +222,12 @@ namespace VRFPS.UI
             _glow.Oval(foot.x, middle, foot.z + 0.42f * Unit, 0.75f * Unit, 1.05f * Unit, new Color(0.30f, 0.095f, 0.009f) * power);
         }
 
-        void Join(float force)
+        void Under(int key, float force)
         {
-            var p = RadioKeys.CenterOf(RadioKeys.Join) * Scale;
-            var half = RadioKeys.SizeOf(RadioKeys.Join) * Scale * 0.5f;
+            var p = RadioKeys.CenterOf(key) * Scale;
+            var half = RadioKeys.SizeOf(key) * Scale * 0.5f;
             var light = new Color(0.62f, 0.27f, 0.026f) * force;
-            // La lampe est sous le milieu de la touche.
+            // Une lampe sous le milieu de chaque touche.
             _glow.Sheet(p.x, p.y, Top - 0.0003f, half.x - 4.5f * Pixel, half.y - 4.5f * Pixel, 14, 6, (u, v) =>
                 light * (0.35f + 0.65f * Mathf.Exp(-(u * u * 2f + v * v * 0.9f))) * Mathf.Min(1f, (1.06f - Mathf.Abs(u)) * 14f) * Mathf.Min(1f, (1.12f - Mathf.Abs(v)) * 4f));
             _glow.Oval(p.x, p.y, Plate - 0.0006f, half.x * 1.35f, half.y * 2.1f, new Color(0.17f, 0.065f, 0.007f) * force);

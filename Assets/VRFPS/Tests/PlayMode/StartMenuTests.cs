@@ -395,13 +395,18 @@ namespace VRFPS.Tests
             foreach (char c in "0K")
             {
                 Press(StartAction.Key, RadioKeys.Of(c));
+                Assert.Greater(radio.GlowOf(RadioKeys.Of(c)), 0.9f, c + " ne s'éclaire pas");
                 float most = rest;
                 for (float t = 0f; t < 1f && (t < 0.1f || radio.Moving); t += Time.unscaledDeltaTime) { most = Mathf.Max(most, Deepest()); yield return null; }
                 Assert.Greater(most, rest + 0.001f, c + " ne s'enfonce pas");
                 Assert.AreEqual(rest, Deepest(), 1e-5f, c + " ne remonte pas");
             }
             Assert.AreEqual("K", _menu.Model.Code, "le 0 n'écrit rien");
+            yield return Wait(() => radio.GlowOf(RadioKeys.Of('K')) < 0.01f, 1f, "la touche s'éteint");
             _menu.Model.Call("ABC234");
+            yield return Wait(() => radio.GlowOf(RadioKeys.Join) > 0.6f, 1f, "« Rejoindre » allumé");
+            yield return Wait(() => radio.GlowOf(RadioKeys.Join) < 0.4f, 1f, "un creux");
+            yield return Wait(() => radio.GlowOf(RadioKeys.Join) > 0.95f, 1f, "il revient");
             yield return Wait(() => radio.Lit.Any(l => l >= 0.25f), 6f, "lampes qui s'animent");
             _menu.Model.NoAnswer("Aucune partie à ce code");
             yield return Wait(() => radio.Lit.All(l => l == 0f), 2f, "lampes éteintes");
